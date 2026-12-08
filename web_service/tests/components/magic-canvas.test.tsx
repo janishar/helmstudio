@@ -76,7 +76,7 @@ const dialog = () => screen.getByRole("dialog", { name: "Canvas" });
 describe("the canvas", () => {
   it("the chip opens Canvas; a preset and fps apply as one edit, with the toast's Undo (frames 1, 4)", async () => {
     await board();
-    fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" }));
     const dlg = dialog();
     expect(within(dlg).getByText("now 1280 × 720 · 24 fps")).toBeTruthy();
     const apply = within(dlg).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
@@ -101,16 +101,16 @@ describe("the canvas", () => {
     expect(canvasCall()).toEqual([
       { op: "canvas", width: 1080, height: 1920, fps: 30, fit: "fit_width" },
     ]);
-    expect(screen.getByRole("button", { name: "1080 × 1920 · 30 fps" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Canvas 1080 × 1920 · 30 fps" })).toBeTruthy();
     const toast = screen.getByText("Canvas · 1080 × 1920 · 30 fps").parentElement!;
     fireEvent.click(within(toast).getByRole("button", { name: "Undo" }));
     await act(async () => {});
-    expect(screen.getByRole("button", { name: "1280 × 720 · 24 fps" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" })).toBeTruthy();
   });
 
   it("Draft, then upscale: the switch, the draft size and model go as the canvas op's draft (Upscale frame 4A)", async () => {
     await board();
-    fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" }));
     const dlg = dialog();
     fireEvent.click(within(dlg).getByRole("switch", { name: "Draft, then upscale" }));
     fireEvent.click(within(dlg).getByRole("button", { name: "640×368" }));
@@ -122,7 +122,7 @@ describe("the canvas", () => {
 
   it("Custom snaps to 8 on leaving a side; an fps only greys the Fit (frames 1c, 1d)", async () => {
     await board();
-    fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" }));
     const dlg = dialog();
     const w = within(dlg).getByRole("textbox", { name: "Width" });
     fireEvent.change(w, { target: { value: "1990" } });
@@ -188,7 +188,7 @@ describe("the canvas", () => {
 
   it("row 6's review: the toast's Undo takes back only the canvas edit; after another edit the toast goes", async () => {
     await board();
-    fireEvent.click(screen.getByRole("button", { name: "1280 × 720 · 24 fps" }));
+    fireEvent.click(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" }));
     fireEvent.click(within(dialog()).getByRole("button", { name: "30" }));
     fireEvent.click(within(dialog()).getByRole("button", { name: "Apply" }));
     await act(async () => {});

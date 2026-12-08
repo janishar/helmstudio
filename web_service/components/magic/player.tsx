@@ -1,11 +1,12 @@
 "use client";
-// The floating player (MagicBoard frame 1): small, dragged by its bar, resized at its corner, shrunk to a bar. It plays
+// The player (MagicBoard frame 1; plan 62 S5): docked at the side panel's top while it is open, else floating: small,
+// dragged by its bar, resized at its corner, shrunk to a bar. It plays
 // the board through the Timeline's player (lib/timeline-preview.ts) on the board as a sequence (lib/magic.ts
 // toSequence); phase B's fake takes have no files, so the stage shows the shot's picture under the playhead. API 1.112:
 // the stage has the canvas's shape and each take fills it by the board's fit; a video plays by its seconds, so a take
 // at another fps is retimed.
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play } from "lucide-react";
+import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
 import { clock, duration, objectFit, shown, type Doc, type Takes } from "@/lib/magic";
 import { pictures, playable } from "@/lib/magic-play";
 import { Preview } from "@/lib/timeline-preview";
@@ -42,6 +43,7 @@ export function Player({
   onFrame,
   onPlaying,
   apiRef,
+  docked = false,
 }: {
   doc: Doc;
   takes: Takes;
@@ -49,6 +51,8 @@ export function Player({
   onFrame: (f: number) => void;
   onPlaying: (p: boolean) => void;
   apiRef: React.RefObject<PlayerApi | null>;
+  /** at the side panel's top (S5), not floating */
+  docked?: boolean;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -99,7 +103,10 @@ export function Player({
       },
     );
     pv.current = p;
-    return () => p.destroy();
+    return () => {
+      p.destroy();
+      onPlaying(false); // docking or floating makes a new player: the old one stopped
+    };
     // the engine lives as long as the player; its callbacks are the board's setters
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -170,6 +177,84 @@ export function Player({
     el.addEventListener("pointerup", stop);
   };
 
+  const vid = (
+    <div className="vid" hidden={small && !docked} aria-label="Board preview" role="img">
+      {/* the canvas's shape inside the player, black round it; a fake take's still fills that shape, not the player */}
+      <div
+        ref={stage}
+        className="absolute inset-0 m-auto overflow-hidden bg-cover bg-center"
+        style={{
+          backgroundImage: art,
+          width: `min(100cqw, 100cqh * ${doc.target.width / doc.target.height})`,
+          height: `min(100cqh, 100cqw * ${doc.target.height / doc.target.width})`,
+        }}
+      />
+    </div>
+  );
+  const playBtn = (
+    <button
+      type="button"
+      className="pb"
+      aria-label={playing ? "Pause" : "Play"}
+      aria-keyshortcuts="Space"
+      onClick={() => (playing ? pv.current?.pause() : pv.current?.play())}
+    >
+      {playing ? (
+        <Pause size={10} fill="currentColor" aria-hidden />
+      ) : (
+        <Play size={10} fill="currentColor" aria-hidden />
+      )}
+    </button>
+  );
+  const scrub = (
+    <span
+      className="scrub"
+      onPointerDown={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        seek(Math.round(((e.clientX - r.left) / r.width) * total));
+      }}
+    >
+      <span style={{ width: `${total ? Math.min(100, (frame / total) * 100) : 0}%` }} />
+    </span>
+  );
+  const fullBtn = (
+    <button
+      type="button"
+      aria-label={full ? "Leave full screen" : "Full screen"}
+      aria-keyshortcuts="F"
+      title={full ? "Leave full screen (Esc)" : "Full screen (F)"}
+      onClick={() => toggleFull(root.current)}
+    >
+      ⛶
+    </button>
+  );
+
+  // S5 (open point 2): docked at the side panel's top: the picture in the canvas's shape, then ⏮ ▷ ⏭, the bar,
+  // the time and full screen
+  if (docked)
+    return (
+      <div ref={root} className="fp dk" role="region" aria-label="Player">
+        <div className="dkv" style={{ aspectRatio: `${doc.target.width} / ${doc.target.height}` }}>
+          {vid}
+        </div>
+        <div className="ctl">
+          <button type="button" className="skp" aria-label="To the start" onClick={() => seek(0)}>
+            <SkipBack size={13} aria-hidden />
+          </button>
+          {playBtn}
+          <button type="button" className="skp" aria-label="To the end" onClick={() => seek(total)}>
+            <SkipForward size={13} aria-hidden />
+          </button>
+          {scrub}
+          <span className="mono">
+            {clock(frame, fps, true)}
+            <span className="text-t2"> / {clock(total, fps, true)}</span>
+          </span>
+          <span className="skp">{fullBtn}</span>
+        </div>
+      </div>
+    );
+
   return (
     <div
       ref={root}
@@ -197,51 +282,12 @@ export function Player({
         >
           ▢
         </button>
-        <button
-          type="button"
-          aria-label={full ? "Leave full screen" : "Full screen"}
-          aria-keyshortcuts="F"
-          title={full ? "Leave full screen (Esc)" : "Full screen (F)"}
-          onClick={() => toggleFull(root.current)}
-        >
-          ⛶
-        </button>
+        {fullBtn}
       </div>
-      <div className="vid" hidden={small} aria-label="Board preview" role="img">
-        {/* the canvas's shape inside the player, black round it; a fake take's still fills that shape, not the player */}
-        <div
-          ref={stage}
-          className="absolute inset-0 m-auto overflow-hidden bg-cover bg-center"
-          style={{
-            backgroundImage: art,
-            width: `min(100cqw, 100cqh * ${doc.target.width / doc.target.height})`,
-            height: `min(100cqh, 100cqw * ${doc.target.height / doc.target.width})`,
-          }}
-        />
-      </div>
+      {vid}
       <div className="ctl">
-        <button
-          type="button"
-          className="pb"
-          aria-label={playing ? "Pause" : "Play"}
-          aria-keyshortcuts="Space"
-          onClick={() => (playing ? pv.current?.pause() : pv.current?.play())}
-        >
-          {playing ? (
-            <Pause size={10} fill="currentColor" aria-hidden />
-          ) : (
-            <Play size={10} fill="currentColor" aria-hidden />
-          )}
-        </button>
-        <span
-          className="scrub"
-          onPointerDown={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            seek(Math.round(((e.clientX - r.left) / r.width) * total));
-          }}
-        >
-          <span style={{ width: `${total ? Math.min(100, (frame / total) * 100) : 0}%` }} />
-        </span>
+        {playBtn}
+        {scrub}
         <span className="mono">
           {clock(frame, fps)}
           <span className="text-t2"> / {clock(total, fps)}</span>

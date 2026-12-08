@@ -42,7 +42,9 @@ test("Magic opens from the rail on a new board; the sample board is one pick awa
     await expect(page.getByRole("group", { name: `Lane ${lane}` })).toBeVisible();
   // kept in studio: no takes yet, so every block is a draft; the board can run
   await expect(page.getByRole("button", { name: /Video block Shot 3/ })).toContainText("Draft");
-  await expect(page.getByRole("button", { name: "Run board" })).toBeEnabled();
+  await expect(
+    page.getByRole("toolbar", { name: "Board tools" }).getByRole("button", { name: /^Run \d/ }),
+  ).toBeEnabled();
   await page.screenshot({ path: `${SHOTS}/1-board.png` });
 });
 
@@ -50,7 +52,7 @@ test("Add's From Gallery opens the Gallery for the point", async () => {
   const lane = page.getByRole("group", { name: "Lane Lane 7" });
   await lane.getByText("Empty · click to add").click({ position: { x: 7, y: 10 } });
   const add = page.getByRole("dialog", { name: /Add at 0:00 · Lane 7/ });
-  await add.getByRole("button", { name: "From Gallery" }).click();
+  await add.getByRole("button", { name: "Copy" }).click();
   await expect(add).toBeHidden();
   const picker = page.getByRole("dialog", { name: "From Gallery · Lane 7 at 0:00" });
   await expect(picker).toBeVisible();
@@ -119,23 +121,30 @@ test("tie Line 2 to Shot 3, then undo back to Shot 2", async () => {
   await expect(line.getByRole("button", { name: /Tie to/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(line.getByRole("button", { name: "Tie to Shot 2" })).toBeVisible();
-  // a snapshot, then the board and it are still there after a reload (kept in studio)
-  await page.getByRole("button", { name: /^Snapshots/ }).click();
-  await page.getByRole("button", { name: "Save snapshot" }).click();
+  // a snapshot (Versions › Snapshots › Save now, plan 62 S2), then the board and it are still there after a reload
+  // (kept in studio)
+  await page.getByRole("button", { name: "Versions" }).click();
+  const versions = page.getByRole("dialog", { name: "Versions" });
+  await versions.getByRole("button", { name: "Save now" }).click();
   await expect(status()).toHaveText("Saved Snapshot 1");
+  await page.screenshot({ path: `${SHOTS}/3-versions.png` });
   await page.reload();
   await expect(page.getByRole("button", { name: "Video block Shot 4, 5 s" })).toBeVisible();
   await expect(page.getByRole("button", { name: "The Last Tide" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Snapshots · 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Versions" }).click();
+  await expect(versions.getByText("Snapshot 1")).toBeVisible();
+  await page.keyboard.press("Escape");
 });
 
-test("Run board, then Stop runs (N): a running block's menu has Stop; the toolbar's asks first, then all stop", async () => {
-  // owner, 2026-11-27: "yes build it" (Stop on a running block, Stop runs (N) with a confirm); MagicBoard frame 10
-  await page.getByRole("button", { name: "Run board" }).click();
-  const ask = page.getByRole("alertdialog", { name: "Run the board?" });
+test("Run, then Stop: a running block's menu has Stop; the toolbar's asks first, then all stop", async () => {
+  // owner, 2026-11-27: "yes build it" (Stop on a running block, Stop runs with a confirm); MagicBoard frame 10;
+  // plan 62 S3: one main button by state, Run N, then Stop while the runs go
+  const tools = page.getByRole("toolbar", { name: "Board tools" });
+  await tools.getByRole("button", { name: /^Run \d/ }).click();
+  const ask = page.getByRole("alertdialog", { name: /^Run \d+\?$/ });
   if (await ask.isVisible().catch(() => false))
     await ask.getByRole("button", { name: "Run" }).click();
-  const stopAll = page.getByRole("button", { name: /^Stop runs \(\d+\)$/ });
+  const stopAll = tools.getByRole("button", { name: "Stop" });
   await expect(stopAll).toBeVisible();
   const going = page.getByRole("button", { name: /block/ }).filter({ hasText: /\d+%/ }).first();
   await going.click({ button: "right", position: { x: 40, y: 12 } });
@@ -145,7 +154,7 @@ test("Run board, then Stop runs (N): a running block's menu has Stop; the toolba
   const confirm = page.getByRole("alertdialog", { name: "Stop runs?" });
   await expect(confirm).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/4-stop-runs.png` });
-  await confirm.getByRole("button", { name: "Stop runs" }).click();
+  await confirm.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status()).toHaveText(/^Stopping \d+ runs?$/);
   // queued ones drop at once, the running one at its next safe point
   await expect(stopAll).toBeHidden({ timeout: 60_000 });

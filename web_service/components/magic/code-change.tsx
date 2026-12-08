@@ -94,17 +94,13 @@ function Body({
           {error}
         </p>
       )}
-      <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
-          onClick={onClose}
-        >
+      <div className="-mx-5 mt-1 flex items-center justify-end gap-2 border-t border-s5 px-5 pt-3">
+        <button type="button" className="ghost" onClick={onClose}>
           Cancel
         </button>
         <button
           type="submit"
-          className="key flex h-11 flex-col items-center justify-center rounded-xl px-4 text-[13px] leading-4"
+          className="key flex h-key flex-col items-center justify-center rounded-xl px-4 text-ui leading-4"
           disabled={busy || (!c.rerender && !change.trim())}
         >
           {c.rerender ? "Re-render" : "Change"}

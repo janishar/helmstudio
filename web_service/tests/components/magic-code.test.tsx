@@ -675,10 +675,11 @@ describe("Add and Run", () => {
   it("Run board above the limit: the card's GPU, Code, Tokens rows and writers busy", async () => {
     studio.ask = true;
     studio.writersBusy = 1;
-    await board();
-    fireEvent.click(screen.getByRole("button", { name: /^Run board/ }));
+    // nothing running: the main button is Run (plan 62 S3; Stop while runs go)
+    await board(undefined, (w) => void (w.runs = w.runs.filter((r) => r.status !== "running")));
+    fireEvent.click(screen.getByRole("button", { name: /^Run \d/ }));
     const card = (await screen.findByText("1 waits for a writer")).closest<HTMLElement>(
-      '[aria-label="Run the board?"]',
+      "[role=alertdialog]",
     )!;
     expect(within(card).getByText("1 · write ≈ 1 min")).toBeTruthy();
     expect(within(card).getByText("90k")).toBeTruthy();

@@ -5221,6 +5221,36 @@
      "on": [
       "sound"
      ]
+    },
+    "board.send": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.open_timeline": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.export": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.versions": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "board.shortcuts": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "multi.align": {
+     "on": [
+      "selection"
+     ]
     }
    }
   }

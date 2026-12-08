@@ -4,22 +4,15 @@
 // Break down (the Assistant) and Make frames), Import script (pasted, or a .txt or .fountain file: one scene per
 // heading) and the pipeline strip over the board.
 import { useState } from "react";
-import { Bot, Plus, X } from "lucide-react";
+import { Bot, MoreHorizontal, Plus, X } from "lucide-react";
 import { Modal } from "@/components/kit";
-import { openMenu } from "@/components/context-menu";
+import { openMenu, type MenuItem } from "@/components/context-menu";
+import { ItemButton } from "@/components/item-button";
 import { KIND_NAME } from "@/components/magic/icons";
-import type { Act } from "@/components/magic/menus";
+import { sceneMenu, type Act } from "@/components/magic/menus";
 import { LookSwitch } from "@/components/magic/request";
 import { clock, end, withLook, type AssetKind, type Block } from "@/lib/magic";
-import {
-  breakdown,
-  importOps,
-  makeFrameOps,
-  parseScript,
-  sceneNumber,
-  stages,
-  type Stage,
-} from "@/lib/magic-script";
+import { breakdown, importOps, makeFrameOps, parseScript, sceneNumber } from "@/lib/magic-script";
 
 const PARTS: [AssetKind, string][] = [
   ["character", "Cast"],
@@ -249,89 +242,73 @@ export function ImportScriptDialog({
   );
 }
 
-/** The pipeline strip (Preproduction frame 1): each stage and its counts; the first not done ringed; a click goes there. */
-export function PipelineStrip({
-  act: a,
-  shotDone,
-  onStage,
-}: {
-  act: Act;
-  shotDone: (b: Block) => boolean;
-  onStage: (s: Stage["id"]) => void;
-}) {
-  const fps = a.doc.target.fps;
-  const list = stages(a.doc, shotDone, (f) => clock(f, fps));
-  const now = list.find((s) => !s.done)?.id;
-  return (
-    <div className="strip" role="list" aria-label="Pre-production">
-      {list.map((s, i) => (
-        <span key={s.id} role="listitem" className="contents">
-          {i > 0 && (
-            <span className="arr" aria-hidden>
-              ›
-            </span>
-          )}
-          <button
-            type="button"
-            className={`stg ${s.done ? "done" : ""} ${s.id === now ? "now" : ""}`}
-            onClick={() => onStage(s.id)}
-          >
-            <b>{s.name}</b>
-            <small>{s.count}</small>
-          </button>
-        </span>
-      ))}
-    </div>
-  );
-}
-
-/** A scene in the side panel: its heading, times, script and breakdown; Edit script, Break down. */
+/** A scene in the side panel (MD2): "Scene 1 0:00–0:16 ⋯" (its menu), the script cut to a few lines with Show all,
+ * its breakdown as chips, then Edit and Make frames. */
 export function ScenePanel({ act: a, block: b }: { act: Act; block: Block }) {
   const d = a.doc;
   const parts = breakdown(d, b);
+  const [all, setAll] = useState(false);
+  const m = sceneMenu(a, b);
+  const make = m.items.find((x): x is MenuItem => !!x && x !== "-" && x.id === "scene.make_frames");
+  const text = [b.request.heading, b.request.text].filter(Boolean).join("\n\n");
+  const long = text.split("\n").length > 6 || text.length > 320;
   return (
     <>
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <span className="kb k-scene">{KIND_NAME.scene}</span>
-          <h2>Scene {sceneNumber(d, b)}</h2>
-        </div>
-        <span className="mono text-[12px] text-t2">
-          {clock(b.at, d.target.fps)} – {clock(end(b), d.target.fps)}
+      <div className="flex items-center gap-2">
+        <h2 className="min-w-0 truncate">Scene {sceneNumber(d, b)}</h2>
+        <span className="mono text-meta text-t2">
+          {clock(b.at, d.target.fps, true)}–{clock(end(b), d.target.fps, true)}
         </span>
+        <span className="grow" />
+        <button
+          type="button"
+          className="chip h-7 w-7 shrink-0 justify-center p-0"
+          aria-label={`Scene ${sceneNumber(d, b)}: menu`}
+          onClick={(e) => openMenu(e, m)}
+        >
+          <MoreHorizontal size={15} aria-hidden />
+        </button>
       </div>
-      <div className="script-ed max-h-[320px] overflow-auto">
+      <div className={`script-ed overflow-hidden ${all ? "" : "max-h-[132px]"}`}>
         <b>{b.request.heading}</b>
         {b.request.heading && b.request.text ? "\n\n" : ""}
         {b.request.text}
       </div>
-      {PARTS.map(([kind, label]) =>
-        parts[kind].length ? (
-          <div key={kind} className="flex flex-wrap items-center gap-1.5">
-            <span className="w-14 text-[12px] text-t2">{label}</span>
-            {parts[kind].map((x) => (
-              <span
-                key={x.id}
-                className={`rc big ${kind === "character" ? "ch" : kind === "place" ? "lk" : ""}`}
-              >
-                @{x.handle}
-              </span>
-            ))}
-          </div>
-        ) : null,
-      )}
-      <div className="flex gap-2">
-        <button type="button" className="act" onClick={() => a.open(b.id)}>
-          Edit script
-        </button>
+      {long && (
         <button
           type="button"
-          className="act"
-          disabled={!a.breakDown}
-          onClick={() => a.breakDown?.(b.id)}
+          className="ghost h-7 self-start px-2 text-meta"
+          aria-expanded={all}
+          onClick={() => setAll((x) => !x)}
         >
-          Break down
+          {all ? "Show less" : "Show all"}
         </button>
+      )}
+      <div className="flex flex-wrap items-center gap-1.5" aria-label="Breakdown">
+        {PARTS.flatMap(([kind]) =>
+          parts[kind].map((x) => (
+            <span
+              key={x.id}
+              className={`rc big ${kind === "character" ? "ch" : kind === "place" ? "lk" : ""}`}
+            >
+              @{x.handle}
+            </span>
+          )),
+        )}
+      </div>
+      <div className="flex gap-2">
+        <button type="button" className="chip bevel h-8" onClick={() => a.open(b.id)}>
+          Edit
+        </button>
+        {make && (
+          <ItemButton
+            item={make}
+            className="key flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-meta"
+            toggle="none"
+            iconOnly={false}
+            glyph={null}
+          />
+        )}
       </div>
     </>
   );

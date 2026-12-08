@@ -132,7 +132,8 @@ export function useItemKeys(
         if (!i || i === "-" || i.off || !i.onPick) continue;
         const k = parse(i.keys);
         if (!k || k.key.toUpperCase() !== key.toUpperCase()) continue;
-        if (k.mod === (e.metaKey || e.ctrlKey) && k.shift === e.shiftKey) {
+        // ? is Shift+/ on most layouts: its Shift is the key's own
+        if (k.mod === (e.metaKey || e.ctrlKey) && (k.shift === e.shiftKey || k.key === "?")) {
           if ((i.onPick as () => unknown)() !== false) e.preventDefault();
           return;
         }

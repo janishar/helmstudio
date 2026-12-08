@@ -3,6 +3,7 @@
 // library's, searched). Takes join an asset's sheet, or make a new asset; an Element becomes an asset with its
 // pictures, voice and words copied in. The board keeps its own copy: later changes in the Gallery don't reach it.
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Skeleton, EmptyState, Modal } from "@/components/kit";
 import { Picker } from "@/components/gallery/picker";
 import { groupLabel, reloadLibrary, useLibrary } from "@/lib/library";
@@ -135,7 +136,17 @@ function Elements({
         )}
         {lib && !shown.length && (
           <div className="col-span-full">
-            <EmptyState>{query ? "No match" : "No elements"}</EmptyState>
+            <EmptyState
+              action={
+                !query && (
+                  <Link href="/create" className="chip">
+                    Open Create
+                  </Link>
+                )
+              }
+            >
+              {query ? "No match" : "No elements"}
+            </EmptyState>
           </div>
         )}
         {shown.map((e) => (

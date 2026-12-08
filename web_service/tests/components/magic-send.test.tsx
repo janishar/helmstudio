@@ -14,7 +14,8 @@ import {
   when,
   boardSequence,
   currentSend,
-  SendButton,
+  useSendFlows,
+  sendSummary,
   type SendApi,
   type Send,
   type SendPlan,
@@ -107,6 +108,10 @@ describe("the send dialog's rows", () => {
       { kind: "voice", text: "2 lines on A2", note: "linked to their shots" },
       { kind: "music", text: "1 cue on A3", note: "" },
     ]);
+  });
+  it("MD14: one line of what goes", () => {
+    expect(sendSummary(plan)).toBe("3 shots · 2 lines · 1 cue · 4 joins");
+    expect(sendSummary({ ...plan, goes: [], joins: [] })).toBe("Nothing has a take yet");
   });
   it("the joins by what happens to them, the board's cuts kept with the dissolves", () => {
     expect(joinRows(plan, 1)).toEqual([
@@ -230,6 +235,22 @@ describe("Export: the board's sequence", () => {
   });
 });
 
+/** Send ▾'s picks (plan 62 S3, S10) as two buttons. */
+function Flows(p: Parameters<typeof useSendFlows>[0]) {
+  const f = useSendFlows(p);
+  return (
+    <>
+      <button type="button" onClick={f.send}>
+        Send to Timeline
+      </button>
+      <button type="button" onClick={() => void f.openTimeline()}>
+        Open in Timeline
+      </button>
+      {f.ui}
+    </>
+  );
+}
+
 describe("Send to Timeline: the board's current send", () => {
   const s = (over: Partial<Send>) =>
     ({
@@ -251,7 +272,7 @@ describe("Send to Timeline: the board's current send", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     render(
-      <SendButton
+      <Flows
         doc={sampleBoard().doc}
         sends={{ key: "b1", plan: async () => ({ plan, send: s({}), reused: true }) } as SendApi}
         current={s({})}
@@ -268,7 +289,7 @@ describe("Send to Timeline: the board's current send", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     render(
-      <SendButton
+      <Flows
         doc={sampleBoard().doc}
         sends={{ key: "b1", plan: async () => ({ plan }) } as SendApi}
         current={s({})}
@@ -287,7 +308,7 @@ describe("Send to Timeline: the board's current send", () => {
     const send = vi.fn(async () => baking);
     const onSent = vi.fn();
     render(
-      <SendButton
+      <Flows
         doc={sampleBoard().doc}
         sends={
           {

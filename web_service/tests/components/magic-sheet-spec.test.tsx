@@ -50,6 +50,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("magic-assets-folded", "0"); // the Assets row open (plan 62 S1 folds it)
   reset();
 });
 afterEach(() => {

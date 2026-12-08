@@ -40,14 +40,14 @@ describe("Add's From Gallery", () => {
     const onClose = vi.fn();
     open(onGallery, onClose);
     fireEvent.click(screen.getByRole("button", { name: "Overwrite" }));
-    fireEvent.click(screen.getByRole("button", { name: /From Gallery/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(onGallery).toHaveBeenCalledWith(where, "overwrite");
     expect(onClose).toHaveBeenCalled();
   });
 
   it("is greyed with no Gallery", () => {
     open(null);
-    const b = screen.getByRole("button", { name: /From Gallery/ });
+    const b = screen.getByRole("button", { name: "Copy" });
     expect(b).toHaveProperty("disabled", true);
     expect(b.getAttribute("title")).toBe("The Gallery is in studio");
   });

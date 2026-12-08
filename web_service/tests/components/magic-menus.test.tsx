@@ -344,6 +344,7 @@ describe("a block's menu, by kind", () => {
     expect(labels(m.items)).toEqual([
       "Run 3",
       "Move to lane",
+      "Align",
       "Fit",
       "Time",
       "Add effect",
@@ -360,6 +361,18 @@ describe("a block's menu, by kind", () => {
     ).toMatchObject({
       off: "Pick blocks from one lane",
     });
+    // plan 62 (MD12, open point 14): Align starts each block where the first selected one starts, one a lane
+    expect(item(m.items, "Align").off).toBe("Pick one block a lane");
+    const two = actOn({ sel: ["v1", "s1"] });
+    const [v1, s1] = [block(two.doc, "v1"), block(two.doc, "s1")];
+    const align = item(multiMenu(two, ["v1", "s1"]).items, "Align");
+    if (v1.at === s1.at) expect(align.off).toBe("Already aligned");
+    else {
+      align.onPick!();
+      expect(two.edit).toHaveBeenCalledWith([
+        { op: "move", ids: ["s1"], dt: v1.at - s1.at, mode: "insert" },
+      ]);
+    }
   });
 });
 
@@ -663,13 +676,7 @@ describe("sound and Turn off (API 1.115, SoundAndDisable frame 6)", () => {
     (a.takes[s1.pinned!] as { has_audio?: boolean }).has_audio = true;
     const m = blockMenu(a, s1);
     const sound = item(m.items, "Sound");
-    expect(labels(sound.items!)).toEqual([
-      "Mute sound",
-      "Level",
-      "-",
-      "Detach sound",
-      "Revoice…",
-    ]);
+    expect(labels(sound.items!)).toEqual(["Mute sound", "Level", "-", "Detach sound", "Revoice…"]);
     item(sound.items!, "Mute sound").onPick!();
     expect(a.edit).toHaveBeenCalledWith({ op: "block", id: "s1", set: { mute: true } });
     item(sound.items!, "Detach sound").onPick!();

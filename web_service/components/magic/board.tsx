@@ -15,16 +15,21 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
-  Camera,
-  Square,
-  Clock3,
-  X,
+  ChevronDown,
+  FileText,
+  Maximize,
+  Minus,
+  MoreHorizontal,
   Plus,
   RefreshCw,
+  Send as SendIcon,
   SlidersHorizontal,
+  Square,
+  Clock3,
   TriangleAlert,
   Undo2,
   Redo2,
+  ZoomIn,
 } from "lucide-react";
 import { key, mod, openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton, useItemKeys } from "@/components/item-button";
@@ -38,30 +43,24 @@ import { AddDialog, type AddAt } from "@/components/magic/add";
 import { AssetDialog } from "@/components/magic/asset-dialog";
 import { LookChip, LookPanel } from "@/components/magic/look-book";
 import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
-import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
 import { ImportDialog } from "@/components/magic/import";
 import { Animatic } from "@/components/magic/animatic";
-import {
-  ImportScriptDialog,
-  PipelineStrip,
-  SceneDialog,
-  ScenePanel,
-} from "@/components/magic/scene-dialog";
+import { ImportScriptDialog, SceneDialog, ScenePanel } from "@/components/magic/scene-dialog";
 import { breakDownText, scenesOf } from "@/lib/magic-script";
 import { sheetTake } from "@/lib/magic-assets";
 import { askAssistant } from "@/lib/assistant";
 import {
   MorphDialog,
-  ExportButton,
-  SendButton,
   currentSend,
   SendToast,
-  SendsChip,
+  useSendFlows,
   useSends,
   type Send,
 } from "@/components/magic/send";
+import { StageChip, Versions, toggleVersions } from "@/components/magic/header";
+import { ShortcutsSheet, MAGIC_SHORTCUTS } from "@/components/shortcuts";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useVoices } from "@/lib/library";
 import { api, message, ok, type S } from "@/lib/api";
@@ -77,9 +76,9 @@ import {
   blockMenu,
   effectMenu,
   fromGallery,
+  multiMenu,
   nextLaneName,
   proposalMenu,
-  snapshotMenu,
   type Act,
 } from "@/components/magic/menus";
 import { Player, type PlayerApi } from "@/components/magic/player";
@@ -110,6 +109,7 @@ import {
   speedWarning,
   canvasSummary,
   canvasText,
+  canvasShort,
   madeAtText,
   takeSizeText,
 } from "@/lib/magic";
@@ -119,8 +119,8 @@ import { detachOps, isOff, offOps, onOnly } from "@/lib/magic-off";
 import { LoadingBoard } from "@/components/magic/loading";
 import { OUTAGE_TEXT, retryNow } from "@/lib/health";
 import { useScreenTools } from "@/components/assistant/tools";
-import { HistoryChip, ProposalBar, magicTools, useProposal } from "@/components/magic/assistant";
-import { useApiBoard, type Board, type Snapshot } from "@/components/magic/use-board";
+import { ProposalBar, magicTools, useProposal } from "@/components/magic/assistant";
+import { useApiBoard, type Board } from "@/components/magic/use-board";
 import "./magic.css";
 import { Range } from "@/components/range";
 
@@ -212,7 +212,12 @@ function Editor({ board }: { board: Board }) {
   /** a block Generate made: it runs once the board has it */
   const toRun = useRef<string | null>(null);
   /** the ask card: a run of the board above the limit (plan 39 §45.8); API 1.138: its Code shots' line */
-  const [asking, setAsking] = useState<string | null>(null);
+  const [asking, setAsking] = useState<{
+    ids: string[] | "stale";
+    n: number;
+    rows: [string, string][];
+    over: string;
+  } | null>(null);
   const [askCode, setAskCode] = useState<ReturnType<typeof planCodeRows> | null>(null);
   /** API 1.138 (plan 60): Change… or Re-render… on a Code shot; the code styles once studio lists Code (a frame's
    * Generate may make a Code shot) or the board has one */
@@ -266,6 +271,8 @@ function Editor({ board }: { board: Board }) {
   );
   // the side panel: open by default, a closed one remembered in this browser ("0"), as on Create and the Timeline
   const [panel, setPanel] = useStoredFlag(PANEL);
+  // plan 62 (RedesignDialogs 4.7): the shortcuts sheet, on ?
+  const [keysOpen, setKeysOpen] = useState(false);
 
   /** One edit (one op, or several in order): applied all or nothing, one step of undo; a refusal says why. */
   // the Assistant's change, drawn on the board until Apply or Discard (plan 39 phase F, frame 8)
@@ -637,20 +644,43 @@ function Editor({ board }: { board: Board }) {
   const storyFrames = doc.blocks.filter((b) => b.kind === "frame"); // API 1.127: the pipeline strip
   const todo = runnable.filter((b) => statusOf(doc, b, takes).s !== "done");
   const ests = (todo.length ? todo : runnable).map(estOf);
-  const boardEst = ests.some((e) => e?.seconds == null)
-    ? null
-    : ests.reduce((n, e) => n + (e?.seconds ?? 0), 0);
   const boardHost = ests.find((e) => e?.host)?.host ?? "";
   const boardTokens = ests.reduce((n, e) => n + (e?.code?.tokens ?? 0), 0); // API 1.138: Code shots'
-  /** Run board: every block that isn't done; in studio, asking first above the limit */
+  // plan 62 (S1, open point 24): Run N runs the selection's blocks that run when there are any, else every block
+  // that isn't done; its estimate is theirs
+  const selRuns = runnable.filter((b) => sel.includes(b.id));
+  const runIds: string[] | "stale" = selRuns.length ? selRuns.map((b) => b.id) : "stale";
+  const runN = selRuns.length || todo.length;
+  const runEsts = selRuns.length ? selRuns.map(estOf) : ests;
+  const runEst = runEsts.some((e) => e?.seconds == null)
+    ? null
+    : runEsts.reduce((n, e) => n + (e?.seconds ?? 0), 0);
+  /** Run N: in studio, asking first above the limit (MD17: its blocks, GPU, Code, tokens, host) */
   const runBoard = async () => {
+    const ids = runIds;
+    const pick = ids === "stale" ? { stale: true as const } : { blocks: ids };
     try {
-      const p = await board.plan({ stale: true });
-      setAskCode(planCodeRows(p));
-      if (p.ask) setAsking(`${p.ask_text} · above your ${p.limit_minutes} min limit`);
-      else run("stale");
+      const p = await board.plan(pick);
+      const code = planCodeRows(p);
+      setAskCode(code);
+      if (p.ask)
+        setAsking({
+          ids,
+          n: p.blocks.length || runN,
+          rows: [
+            ["Blocks", String(p.blocks.length || runN)],
+            ...(code.rows.length
+              ? code.rows
+              : p.seconds != null
+                ? [["GPU", `≈ ${estText(p.seconds)}`] as [string, string]]
+                : []),
+            ...(boardHost ? [["Host", boardHost] as [string, string]] : []),
+          ],
+          over: `Over your ${p.limit_minutes} min limit`,
+        });
+      else run(ids);
     } catch {
-      run("stale");
+      run(ids);
     }
   };
   /** API 1.112: shots made at another canvas run again at the board's; in studio, asking first above the limit */
@@ -695,6 +725,30 @@ function Editor({ board }: { board: Board }) {
         role: doc.lanes.length ? "free" : "shots",
       },
     });
+  // plan 62 (S3, S10): Send ▾'s picks; Open in Timeline opens the board's own sequence, else the newest sent
+  const current = currentSend(sendsList.list, board.revision);
+  const latestSend =
+    current ?? sendsList.list.find((s) => s.status === "done" && s.timeline_id && !s.timeline_gone);
+  const flows = useSendFlows({
+    doc,
+    sends: board.sends,
+    current,
+    latest: latestSend,
+    onSent: (s) => {
+      setSent(s);
+      sendsList.reload();
+    },
+    onExport: sendsList.reload,
+  });
+  // a run under way (S3): Stop and the runs' progress
+  const runningPct = (() => {
+    const p = doc.blocks.flatMap((b) => {
+      const st = statusOf(doc, b, takes);
+      return st.s === "running" ? [st.progress] : [];
+    });
+    return p.length ? Math.round(p.reduce((n, x) => n + x, 0) / p.length) : null;
+  })();
+  const allDone = runnable.length > 0 && !todo.length && !board.going.length;
   // plan 46 phase 4: the header's and the board tools' buttons as items, one id each (the Assistant's `toolbar`);
   // Undo, Redo, Lane and Side panel render from them (ItemButton)
   /* eslint-disable react-hooks/refs -- the player is read when an item is picked, after render */
@@ -754,14 +808,51 @@ function Editor({ board }: { board: Board }) {
       },
       {
         id: "board.run",
-        label: "Run board",
-        off: runnable.length ? undefined : "Nothing to run",
+        label: runN ? `Run ${runN}` : "Run",
+        meta: runN && runEst != null ? `≈ ${clockEst(runEst)}` : undefined,
+        off: !runnable.length ? "Nothing to run" : runN ? undefined : "All done",
         onPick: () => void runBoard(),
       },
       board.going.length > 0 && {
         id: "board.stop_runs",
-        label: `Stop runs (${board.going.length})`,
+        label: "Stop",
+        meta: `${board.going.length} run${board.going.length > 1 ? "s" : ""}`,
         onPick: () => setStopAsk(true),
+      },
+      // the header (S2, S3, S10): Versions, and Send ▾'s three
+      { id: "board.versions", label: "Versions", onPick: toggleVersions },
+      {
+        id: "board.send",
+        label: "Send to Timeline",
+        off: board.sends ? undefined : "Sends need a board in studio",
+        onPick: flows.send,
+      },
+      {
+        id: "board.open_timeline",
+        label: latestSend ? `Open in Timeline · ${latestSend.name}` : "Open in Timeline",
+        off: !board.sends
+          ? "Sends need a board in studio"
+          : latestSend
+            ? undefined
+            : "Nothing sent",
+        onPick: () => void flows.openTimeline(),
+      },
+      {
+        id: "board.export",
+        label: "Export",
+        meta: flows.line ?? undefined,
+        off: !board.sends
+          ? "Exports need a board in studio"
+          : flows.line !== null
+            ? "Exporting"
+            : undefined,
+        onPick: () => void flows.exportBoard(),
+      },
+      {
+        id: "board.shortcuts",
+        label: "Shortcuts",
+        keys: "?",
+        onPick: () => setKeysOpen((x) => !x),
       },
     ] as (MenuItem | false)[]
   ).filter((x): x is MenuItem => !!x);
@@ -813,6 +904,16 @@ function Editor({ board }: { board: Board }) {
         act.paste?.(doc.blocks.find((b) => b.id === sel[0])?.lane ?? clip![0].lane, frame),
     },
     { id: "key.fit", label: "Fit", keys: "⇧Z", onPick: fit },
+    // plan 62 (4.7): the sheet's keys the board had no binding for
+    {
+      id: "key.select_all",
+      label: "Select all",
+      keys: mod("A"),
+      off: doc.blocks.length ? undefined : "Nothing on the board",
+      onPick: () => setSel(doc.blocks.map((b) => b.id)),
+    },
+    { id: "key.snap", label: "Snapping", keys: "N", onPick: () => setSnapOn((x) => !x) },
+    toolbar.find((x) => x.id === "board.shortcuts")!,
     {
       id: "key.turn_off",
       label: "Turn off",
@@ -861,13 +962,14 @@ function Editor({ board }: { board: Board }) {
         className="mg relative flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-3.5 pt-4 pb-5 md:px-5"
       >
         <h1 className="sr-only">Magic: {board.name}</h1>
-        {/* a long name (a board named from its prompt is up to 5 words) cuts short before the bar wraps (walk) */}
-        <div className="flex flex-wrap items-center gap-3 md:flex-nowrap md:[&>*:not(:first-child)]:shrink-0">
+        {/* plan 62 (S1, S3, S10): the compact header: name ▾, the canvas chip, the length; the stage chip; Versions,
+            Undo, Redo and Send ▾ (the primary once every block is done). A long name cuts short before the bar wraps */}
+        <header className="mgh flex min-h-header flex-wrap items-center gap-2.5 md:flex-nowrap md:[&>*:not(:first-child)]:shrink-0">
           <BoardSwitcher board={board} menus={boardsMenu} />
           {board.namedBy && (
             <span
               role="status"
-              className="fade-late -ml-2 rounded-full bg-s2 px-2 py-0.5 text-[11px] text-t2"
+              className="fade-late -ml-2 rounded-full bg-s2 px-2 py-0.5 text-micro text-t2"
             >
               named by {board.namedBy}
             </span>
@@ -876,62 +978,17 @@ function Editor({ board }: { board: Board }) {
           <button
             type="button"
             className="cvchip max-md:hidden"
-            title="Canvas: change size or fps"
+            title={`Canvas · ${canvasText(doc.target)}`}
+            aria-label={`Canvas ${canvasText(doc.target)}`}
             aria-haspopup="dialog"
             aria-expanded={canvasOpen}
             onClick={() => setCanvasOpen(true)}
           >
-            <CanvasGlyph />
-            {canvasText(doc.target)}
+            {canvasShort(doc.target)}
           </button>
-          <span className="mono text-[11px] text-t2 max-md:hidden">{clock(total, fps, true)}</span>
+          <span className="mono text-meta text-t2 max-md:hidden">{clock(total, fps, true)}</span>
           <span className="grow" />
-          <button
-            type="button"
-            className="chip bevel rounded-field bg-s4 max-md:hidden"
-            onClick={() => {
-              setSel([]);
-              setPanel(true);
-            }}
-          >
-            <Clock3 size={13} aria-hidden />
-            Snapshots{snapshots.length ? ` · ${snapshots.length}` : ""}
-          </button>
-          <HistoryChip
-            revisions={board.revisions}
-            revision={board.revision}
-            onRestore={(rev) => board.restoreSnapshot({ id: "", name: "", at: "", rev })}
-          />
-          <SendsChip
-            list={sendsList.list}
-            sends={board.sends}
-            onRestore={(rev) => board.restoreSnapshot({ id: "", name: "", at: "", rev })}
-            onChanged={sendsList.reload}
-          />
-          <ItemButton
-            item={undoItem}
-            iconOnly
-            className="chip bevel rounded-field bg-s4 px-0 w-9 justify-center max-md:hidden"
-          />
-          <ItemButton
-            item={redoItem}
-            iconOnly
-            className="chip bevel rounded-field bg-s4 px-0 w-9 justify-center max-md:hidden"
-          />
-          <SendButton
-            doc={doc}
-            sends={board.sends}
-            current={currentSend(sendsList.list, board.revision)}
-            onSent={(s) => {
-              setSent(s);
-              sendsList.reload();
-            }}
-          />
-          <ExportButton sends={board.sends} onSent={sendsList.reload} />
-        </div>
-
-        {(scenesOf(doc).length > 0 || doc.assets.length > 0 || storyFrames.length > 0) && (
-          <PipelineStrip
+          <StageChip
             act={act}
             shotDone={(b) => statusOf(doc, b, takes).s === "done"}
             onStage={(s) => {
@@ -950,390 +1007,460 @@ function Editor({ board }: { board: Board }) {
               setSel(ids(s === "storyboard" ? "frame" : "video"));
             }}
           />
-        )}
-        {!doc.lanes.length ? (
-          <>
-            {error && <ErrorNote>{error}</ErrorNote>}
-            <EmptyBoard onLane={addLane} onAsset={() => setAssetOpen("new")} />
-          </>
-        ) : (
-          <div className="mb">
-            <div className="btools" role="toolbar" aria-label="Board tools">
-              <ItemButton
-                item={tool("board.snap")}
-                className={`chip bevel ${snapOn ? "on" : ""}`}
-                title="Snap to edges, the playhead and the ruler"
-                glyph={<MagnetGlyph />}
-              />
-              <div className="seg" role="group" aria-label="Place">
-                {(["insert", "overwrite"] as const).map((m) => (
-                  <ItemButton
-                    key={m}
-                    item={tool(`board.mode.${m}`)}
-                    title={
-                      m === "insert"
-                        ? "Insert pushes what's after along"
-                        : "Overwrite covers what's there (or hold Alt while dragging)"
-                    }
-                  />
-                ))}
-              </div>
-              <ItemButton item={laneItem} size={13} className="chip bevel" />
-              <LookChip act={act} item={tool("board.look")} />
-              {hiddenLanes.length > 0 && (
-                <button
-                  type="button"
-                  className="chip bevel"
-                  onClick={(e) =>
-                    openMenu(e, {
-                      title: "Hidden lanes",
-                      items: hiddenLanes.map((l) => ({
-                        label: `Show ${l.name}`,
-                        onPick: () => edit({ op: "lane", id: l.id, set: { hidden: false } }),
-                      })),
-                    })
+          <span className="grow" />
+          <Versions
+            item={tool("board.versions")}
+            snapshots={snapshots}
+            onSave={() => {
+              const name = `Snapshot ${snapshots.length + 1}`;
+              board.saveSnapshot(name);
+              setSaid(`Saved ${name}`);
+            }}
+            onRestore={(s) => {
+              board.restoreSnapshot(s);
+              setSaid(`Restored ${s.name}`);
+            }}
+            onRename={(s) => {
+              void askName("Snapshot name", s.name).then(
+                (name) => name && board.renameSnapshot(s, name),
+              );
+            }}
+            onDelete={board.deleteSnapshot}
+            revisions={board.revisions}
+            revision={board.revision}
+            onRestoreRev={(rev) => board.restoreSnapshot({ id: "", name: "", at: "", rev })}
+            sends={sendsList.list}
+            sendsApi={board.sends}
+            onSendsChanged={sendsList.reload}
+          />
+          <ItemButton
+            item={undoItem}
+            iconOnly
+            className="chip bevel h-9 w-9 justify-center rounded-full px-0 max-md:hidden"
+          />
+          <ItemButton
+            item={redoItem}
+            iconOnly
+            className="chip bevel h-9 w-9 justify-center rounded-full px-0 max-md:hidden"
+          />
+          <button
+            type="button"
+            className={
+              allDone
+                ? "key flex h-9 items-center gap-1.5 rounded-field px-4 text-ui"
+                : "chip bevel h-9 rounded-field"
+            }
+            aria-haspopup="menu"
+            disabled={!board.sends}
+            title={board.sends ? undefined : "Sends need a board in studio"}
+            onClick={(e) =>
+              openMenu(e, {
+                title: "Send",
+                items: [tool("board.send"), tool("board.open_timeline"), "-", tool("board.export")],
+              })
+            }
+          >
+            <SendIcon size={14} aria-hidden />
+            Send
+            {flows.line !== null && (
+              <small className="mono text-meta font-medium" aria-live="polite">
+                {flows.line}
+              </small>
+            )}
+            <ChevronDown size={14} aria-hidden />
+          </button>
+          {flows.ui}
+        </header>
+        <div className="mb">
+          {/* plan 62 (S1, S3): the tool row: snap, Insert | Overwrite, Lane, Look, the side panel; the transport; one
+              main button by state (Run N while there is something to run, Stop and the runs' progress while they
+              go); then To fix and Zoom at the right */}
+          <div className="btools" role="toolbar" aria-label="Board tools">
+            <ItemButton
+              item={tool("board.snap")}
+              className={`chip bevel w-[30px] justify-center px-0 ${snapOn ? "on" : ""}`}
+              title="Snap to edges, the playhead and the ruler (N)"
+              glyph={<MagnetGlyph />}
+              iconOnly
+            />
+            <div className="seg" role="group" aria-label="Place">
+              {(["insert", "overwrite"] as const).map((m) => (
+                <ItemButton
+                  key={m}
+                  item={tool(`board.mode.${m}`)}
+                  title={
+                    m === "insert"
+                      ? "Insert pushes what's after along"
+                      : "Overwrite covers what's there (or hold Alt while dragging)"
                   }
-                >
-                  {hiddenLanes.length} hidden
-                </button>
-              )}
+                />
+              ))}
+            </div>
+            <ItemButton item={laneItem} size={13} className="chip bevel" />
+            <LookChip act={act} item={tool("board.look")} />
+            {hiddenLanes.length > 0 && (
               <button
                 type="button"
-                className="grid h-[30px] w-9 place-items-center rounded-field bg-s4 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
-                aria-label="Side panel"
-                title="Side panel"
-                aria-expanded={panel}
-                aria-controls="magic-side"
-                onClick={() => setPanel(!panel)}
-              >
-                <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />
-              </button>
-              <span className="bsep" />
-              {/* Play the board from the playhead (MagicBoard frame 1; owner, 2026-11-27: "keep it run add play button") */}
-              <ItemButton
-                item={tool("board.play")}
-                className="chip bevel max-md:hidden"
-                name={playing ? "Pause the board" : "Play the board"}
-                title={playing ? "Pause (Space)" : "Play the board from the playhead (Space)"}
-                glyph={playing ? <Pause10 /> : <Play10 />}
-                after={playing ? "Pause" : "Play"}
-                iconOnly
-              />
-              {/* the board's estimate is the key's short suffix, its words in the tooltip (owner, 2026-11-28) */}
-              <ItemButton
-                item={tool("board.run")}
                 className="chip bevel"
-                style={{ anchorName: "--magic-runboard" } as React.CSSProperties}
-                title={
-                  boardEst != null && runnable.length
-                    ? `About ${estText(boardEst)}${boardHost ? ` on ${boardHost}` : ""}${boardTokens ? ` and ${tokensText(boardTokens)} tokens` : ""}, from your own recent runs of these models`
-                    : "Runs every block that isn't done"
+                onClick={(e) =>
+                  openMenu(e, {
+                    title: "Hidden lanes",
+                    items: hiddenLanes.map((l) => ({
+                      label: `Show ${l.name}`,
+                      onPick: () => edit({ op: "lane", id: l.id, set: { hidden: false } }),
+                    })),
+                  })
                 }
-                glyph={<Play10 />}
-                after={
-                  boardEst != null &&
-                  runnable.length > 0 && (
-                    <span className="mono text-t2">· ≈ {clockEst(boardEst)}</span>
-                  )
-                }
-              />
-              {asking && (
-                <AskPop
-                  anchor="--magic-runboard"
-                  label="Run the board?"
-                  onClose={() => setAsking(null)}
-                >
-                  <b>Run the board?</b>
-                  <span>{asking}</span>
-                  {!!askCode?.rows.length && (
-                    <span className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                      {askCode.rows.map(([k, v]) => (
-                        <Fragment key={k}>
-                          <span className="text-t2">{k}</span>
-                          <b className="mono font-medium">{v}</b>
-                        </Fragment>
-                      ))}
-                    </span>
-                  )}
-                  {askCode?.wait && <span className="text-warn">{askCode.wait}</span>}
-                  <span className="flex justify-end gap-2">
-                    <button type="button" className="chip" onClick={() => setAsking(null)}>
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="chip on"
-                      onClick={() => {
-                        setAsking(null);
-                        run("stale");
-                      }}
-                    >
-                      Run
-                    </button>
-                  </span>
-                </AskPop>
-              )}
-              {board.going.length > 0 && (
+              >
+                {hiddenLanes.length} hidden
+              </button>
+            )}
+            <button
+              type="button"
+              className="chip bevel w-[30px] justify-center px-0"
+              aria-label="Side panel"
+              title="Side panel"
+              aria-expanded={panel}
+              aria-controls="magic-side"
+              onClick={() => setPanel(!panel)}
+            >
+              <SlidersHorizontal size={16} strokeWidth={1.75} aria-hidden />
+            </button>
+            {/* Play the board from the playhead, its time beside (S1; owner, 2026-11-27: "keep it run add play
+                button") */}
+            <ItemButton
+              item={tool("board.play")}
+              className="chip bevel max-md:hidden"
+              name={playing ? "Pause the board" : "Play the board"}
+              title={playing ? "Pause (Space)" : "Play the board from the playhead (Space)"}
+              glyph={playing ? <Pause10 /> : <Play10 />}
+              after={
+                <span className="mono">
+                  {clock(frame, fps, true)} / {clock(total, fps, true)}
+                </span>
+              }
+              iconOnly
+            />
+            {board.going.length > 0 ? (
+              <>
                 <ItemButton
                   item={tool("board.stop_runs")}
-                  className="chip bevel"
+                  className="danger h-[30px] rounded-[10px] px-2.5 text-meta"
                   title="Stops the board's queued and running runs (asks first)"
                   style={{ anchorName: "--magic-stopruns" } as React.CSSProperties}
                   glyph={<Square size={13} aria-hidden />}
                 />
-              )}
-              {stopAsk && board.going.length > 0 && (
-                <AskPop
-                  anchor="--magic-stopruns"
-                  label="Stop runs?"
-                  onClose={() => setStopAsk(false)}
-                >
-                  <b>
-                    Stop {board.going.length} run{board.going.length > 1 ? "s" : ""}?
-                  </b>
-                  <span>
-                    Queued ones drop at once; running ones stop at their next safe point. Takes
-                    already made stay.
+                {runningPct !== null && (
+                  <span className="mono text-meta text-t2" aria-label="Runs' progress">
+                    {runningPct}%
                   </span>
-                  <span className="flex justify-end gap-2">
-                    <button type="button" className="chip" onClick={() => setStopAsk(false)}>
-                      Not now
-                    </button>
-                    <button
-                      type="button"
-                      className="chip on"
-                      onClick={() => {
-                        setStopAsk(false);
-                        stop();
-                      }}
-                    >
-                      Stop runs
-                    </button>
-                  </span>
-                </AskPop>
-              )}
-              <span className="grow" />
+                )}
+              </>
+            ) : (
+              // the estimate is the key's value (Menus 1.4), its words in the tooltip (owner, 2026-11-28)
+              <ItemButton
+                item={tool("board.run")}
+                className={
+                  runN
+                    ? "key flex h-[30px] items-center gap-1.5 rounded-[10px] px-3 text-meta"
+                    : "chip bevel"
+                }
+                style={{ anchorName: "--magic-runboard" } as React.CSSProperties}
+                title={
+                  runEst != null && runN
+                    ? `About ${estText(runEst)}${boardHost ? ` on ${boardHost}` : ""}${boardTokens && !selRuns.length ? ` and ${tokensText(boardTokens)} tokens` : ""}, from your own recent runs of these models`
+                    : selRuns.length
+                      ? "Runs the selected blocks"
+                      : "Runs every block that isn't done"
+                }
+                glyph={<Play10 />}
+                after={
+                  tool("board.run").meta && (
+                    <span className="mono font-medium opacity-80">{tool("board.run").meta}</span>
+                  )
+                }
+              />
+            )}
+            {asking && (
+              <AskPop
+                anchor="--magic-runboard"
+                label={`Run ${asking.n}?`}
+                onClose={() => setAsking(null)}
+              >
+                <b className="text-ui">Run {asking.n}?</b>
+                <span className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                  {asking.rows.map(([k, v]) => (
+                    <Fragment key={k}>
+                      <span className="text-t2">{k}</span>
+                      <b className="mono font-medium">{v}</b>
+                    </Fragment>
+                  ))}
+                </span>
+                <span className="text-warn">{asking.over}</span>
+                {askCode?.wait && <span className="text-warn">{askCode.wait}</span>}
+                <span className="flex justify-end gap-2">
+                  <button type="button" className="ghost h-8" onClick={() => setAsking(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="chip on h-8"
+                    onClick={() => {
+                      const ids = asking.ids;
+                      setAsking(null);
+                      run(ids);
+                    }}
+                  >
+                    Run
+                  </button>
+                </span>
+              </AskPop>
+            )}
+            {stopAsk && board.going.length > 0 && (
+              <AskPop
+                anchor="--magic-stopruns"
+                label="Stop runs?"
+                onClose={() => setStopAsk(false)}
+              >
+                <b className="text-ui">
+                  Stop {board.going.length} run{board.going.length > 1 ? "s" : ""}?
+                </b>
+                <span className="text-t2">Takes made stay.</span>
+                <span className="flex justify-end gap-2">
+                  <button type="button" className="ghost h-8" onClick={() => setStopAsk(false)}>
+                    Not now
+                  </button>
+                  <button
+                    type="button"
+                    className="chip on h-8"
+                    onClick={() => {
+                      setStopAsk(false);
+                      stop();
+                    }}
+                  >
+                    Stop
+                  </button>
+                </span>
+              </AskPop>
+            )}
+            <span className="grow" />
+            {/* MD16: what to fix, as a ⚠ N chip */}
+            <span className="flex">
+              <FixButton
+                doc={doc}
+                takes={takes}
+                act={act}
+                over={over}
+                dips={dips}
+                onKeep={(id) => setKept((k) => [...k, id])}
+                madeAt={board.madeAt}
+                onRunAgain={(ids) => void runAgain(ids)}
+                ask={againAsk}
+                onAsk={(yes) => {
+                  if (yes && againAsk) run(againAsk.ids);
+                  setAgainAsk(null);
+                }}
+              />
+            </span>
+            {/* Zoom (S1): an icon; its popover holds −, the slider, +, what is in view and Fit */}
+            <span className="flex">
+              <button
+                type="button"
+                className="chip bevel w-[30px] justify-center px-0"
+                aria-label="Zoom"
+                title="Zoom: ⌘ + wheel or pinch at the pointer · ⇧Z fits"
+                popoverTarget="magic-zoom"
+                style={{ anchorName: "--magic-zoom" } as React.CSSProperties}
+              >
+                <ZoomIn size={15} aria-hidden />
+              </button>
               <div
+                id="magic-zoom"
+                popover="auto"
                 role="group"
                 aria-label="Zoom"
-                className="tl-zf h-[34px]"
-                title="Zoom: ⌘ + mouse wheel or pinch zooms at the pointer · Shift + wheel scrolls across · ⇧Z fits the whole board"
-              >
-                <button
-                  type="button"
-                  aria-label="Zoom out"
-                  title="Zoom out (⌘−)"
-                  onClick={() => setPps(zoomOut)}
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    aria-hidden
-                  >
-                    <path d="M5 12h14" />
-                  </svg>
-                </button>
-                <Range
-                  className="zr"
-                  aria-label="Zoom"
-                  min={0}
-                  max={100}
-                  value={zPct}
-                  onChange={(e) => setPps(clampZ(lo * (MAX_PPS / lo) ** (+e.target.value / 100)))}
-                />
-                <button
-                  type="button"
-                  aria-label="Zoom in"
-                  title="Zoom in (⌘=)"
-                  onClick={() => setPps(zoomIn)}
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    aria-hidden
-                  >
-                    <path d="M5 12h14M12 5v14" />
-                  </svg>
-                </button>
-                <span className="zv" aria-live="polite">
-                  {clock(Math.round((viewW / pps) * fps), fps, true)} in view
-                </span>
-                <button
-                  type="button"
-                  className="fit"
-                  aria-label="Zoom to fit"
-                  title="Fit the whole board (⇧Z)"
-                  onClick={fit}
-                >
-                  <svg
-                    width="15"
-                    height="15"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    aria-hidden
-                  >
-                    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-                  </svg>
-                  Fit
-                </button>
-              </div>
-            </div>
-            {error && <ErrorNote>{error}</ErrorNote>}
-            <AssetsRow
-              doc={doc}
-              act={act}
-              usedAsset={usedAsset}
-              voiceName={(id) => voices?.find((v) => v.id === id)?.name}
-            />
-            <Lanes
-              doc={doc}
-              takes={takes}
-              act={act}
-              pps={pps}
-              startLeft={saved.left}
-              onLeft={(left) => saveView(board.id, { left })}
-              frame={frame}
-              sel={sel}
-              snapOn={snapOn}
-              phone={phone}
-              renaming={renaming}
-              usedAsset={usedAsset}
-              onSelect={(id, addTo) =>
-                setSel((s) =>
-                  !id
-                    ? []
-                    : addTo
-                      ? s.includes(id)
-                        ? s.filter((x) => x !== id)
-                        : [...s, id]
-                      : [id],
-                )
-              }
-              onCommit={edit}
-              onSeek={seek}
-              onZoom={(p) => setPps(clampZ(p))}
-              onView={setViewW}
-              onRename={(lane, name) => {
-                setRenaming(null);
-                if (
-                  name !== null &&
-                  name.trim() &&
-                  name !== doc.lanes.find((l) => l.id === lane)?.name
-                )
-                  edit({ op: "lane", id: lane, set: { name: name.trim() } });
-              }}
-              onLaneClick={(lane, at) => {
-                setSel([]);
-                setAdding({ lane, at });
-              }}
-              proposal={proposed.proposal}
-              onProposalMenu={(e) =>
-                proposed.card &&
-                openMenu(
-                  e,
-                  proposalMenu(
-                    { apply: () => proposed.answer(true), discard: () => proposed.answer(false) },
-                    proposed.card.title,
-                  ),
-                )
-              }
-            />
-            {proposed.card && (
-              <ProposalBar card={proposed.card} why={proposed.why} onAnswer={proposed.answer} />
-            )}
-            <DipBars
-              dips={dips.filter((b) => sel.includes(b.id))}
-              act={act}
-              onKeep={(id) => setKept((k) => [...k, `dip:${id}`])}
-            />
-            {/* bottom left (MagicBoard frame 11): a fixed slot under the lane heads, so the icon showing moves nothing */}
-            <div className="flex items-center self-start">
-              <span className="flex" style={{ width: phone ? 64 : 120 }}>
-                <FixButton
-                  doc={doc}
-                  takes={takes}
-                  act={act}
-                  over={over}
-                  dips={dips}
-                  onKeep={(id) => setKept((k) => [...k, id])}
-                  madeAt={board.madeAt}
-                  onRunAgain={(ids) => void runAgain(ids)}
-                  ask={againAsk}
-                  onAsk={(yes) => {
-                    if (yes && againAsk) run(againAsk.ids);
-                    setAgainAsk(null);
-                  }}
-                />
-              </span>
-              <button type="button" className="chip bevel" onClick={addLane}>
-                <Plus size={13} aria-hidden />
-                Lane
-              </button>
-            </div>
-            <Player
-              doc={doc}
-              takes={takes}
-              frame={frame}
-              onFrame={setFrame}
-              onPlaying={setPlaying}
-              apiRef={player}
-            />
-            <div className="flex items-center gap-2 md:hidden" style={{ order: -1 }}>
-              <button
-                type="button"
-                className="chip bevel rounded-field bg-s4"
-                aria-label={playing ? "Pause" : "Play"}
-                onClick={() => (playing ? player.current?.pause() : player.current?.play())}
-              >
-                <Play10 />
-                {playing ? "Pause" : "Play"}
-              </button>
-              <span className="mono text-[12px]">
-                {clock(frame, fps)}
-                <span className="text-t2"> / {clock(total, fps)}</span>
-              </span>
-              <span className="grow" />
-              <button
-                type="button"
-                className="chip bevel rounded-field bg-s4"
-                onClick={() =>
-                  setAdding({ lane: (one ?? doc.blocks[0])?.lane ?? doc.lanes[0].id, at: frame })
+                className="pop p-1.5"
+                style={
+                  {
+                    positionAnchor: "--magic-zoom",
+                    positionArea: "bottom span-left",
+                    marginTop: 6,
+                  } as React.CSSProperties
                 }
               >
-                <Plus size={13} aria-hidden />
-                Add
-              </button>
-            </div>
-            {one && phone && (
-              <div className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2.5 text-[13px]">
-                <span className={`kb k-${one.kind}`}>{KIND_NAME[one.kind]}</span>
-                <b className="min-w-0 truncate">{one.name}</b>
-                <StatusChip d={doc} b={one} takes={takes} />
+                <div className="tl-zf h-[34px]">
+                  <button
+                    type="button"
+                    aria-label="Zoom out"
+                    title="Zoom out (⌘−)"
+                    onClick={() => setPps(zoomOut)}
+                  >
+                    <Minus size={15} aria-hidden />
+                  </button>
+                  <Range
+                    className="zr"
+                    aria-label="Zoom"
+                    min={0}
+                    max={100}
+                    value={zPct}
+                    onChange={(e) => setPps(clampZ(lo * (MAX_PPS / lo) ** (+e.target.value / 100)))}
+                  />
+                  <button
+                    type="button"
+                    aria-label="Zoom in"
+                    title="Zoom in (⌘=)"
+                    onClick={() => setPps(zoomIn)}
+                  >
+                    <Plus size={15} aria-hidden />
+                  </button>
+                  <span className="zv" aria-live="polite">
+                    {clock(Math.round((viewW / pps) * fps), fps, true)} in view
+                  </span>
+                  <button
+                    type="button"
+                    className="fit"
+                    aria-label="Zoom to fit"
+                    title="Fit the whole board (⇧Z)"
+                    onClick={fit}
+                  >
+                    <Maximize size={15} aria-hidden />
+                    Fit
+                  </button>
+                </div>
+              </div>
+            </span>
+          </div>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          {!doc.lanes.length ? (
+            <EmptyBoard
+              onScript={() => setImportingScript(true)}
+              onLane={addLane}
+              onAsset={() => setAssetOpen("new")}
+            />
+          ) : (
+            <>
+              <AssetsRow
+                doc={doc}
+                act={act}
+                usedAsset={usedAsset}
+                voiceName={(id) => voices?.find((v) => v.id === id)?.name}
+              />
+              <Lanes
+                doc={doc}
+                takes={takes}
+                act={act}
+                pps={pps}
+                startLeft={saved.left}
+                onLeft={(left) => saveView(board.id, { left })}
+                frame={frame}
+                sel={sel}
+                snapOn={snapOn}
+                phone={phone}
+                renaming={renaming}
+                usedAsset={usedAsset}
+                onSelect={(id, addTo) =>
+                  setSel((s) =>
+                    !id
+                      ? []
+                      : addTo
+                        ? s.includes(id)
+                          ? s.filter((x) => x !== id)
+                          : [...s, id]
+                        : [id],
+                  )
+                }
+                onCommit={edit}
+                onSeek={seek}
+                onZoom={(p) => setPps(clampZ(p))}
+                onView={setViewW}
+                onRename={(lane, name) => {
+                  setRenaming(null);
+                  if (
+                    name !== null &&
+                    name.trim() &&
+                    name !== doc.lanes.find((l) => l.id === lane)?.name
+                  )
+                    edit({ op: "lane", id: lane, set: { name: name.trim() } });
+                }}
+                onLaneClick={(lane, at) => {
+                  setSel([]);
+                  setAdding({ lane, at });
+                }}
+                proposal={proposed.proposal}
+                onProposalMenu={(e) =>
+                  proposed.card &&
+                  openMenu(
+                    e,
+                    proposalMenu(
+                      { apply: () => proposed.answer(true), discard: () => proposed.answer(false) },
+                      proposed.card.title,
+                    ),
+                  )
+                }
+              />
+              {proposed.card && (
+                <ProposalBar card={proposed.card} why={proposed.why} onAnswer={proposed.answer} />
+              )}
+              <DipBars
+                dips={dips.filter((b) => sel.includes(b.id))}
+                act={act}
+                onKeep={(id) => setKept((k) => [...k, `dip:${id}`])}
+              />
+              {/* S5 (open point 2): the player docks at the side panel's top while it is open, else it floats */}
+              {(!panel || phone) && (
+                <Player
+                  doc={doc}
+                  takes={takes}
+                  frame={frame}
+                  onFrame={setFrame}
+                  onPlaying={setPlaying}
+                  apiRef={player}
+                />
+              )}
+              <div className="flex items-center gap-2 md:hidden" style={{ order: -1 }}>
+                <button
+                  type="button"
+                  className="chip bevel rounded-field bg-s4"
+                  aria-label={playing ? "Pause" : "Play"}
+                  onClick={() => (playing ? player.current?.pause() : player.current?.play())}
+                >
+                  <Play10 />
+                  {playing ? "Pause" : "Play"}
+                </button>
+                <span className="mono text-[12px]">
+                  {clock(frame, fps)}
+                  <span className="text-t2"> / {clock(total, fps)}</span>
+                </span>
                 <span className="grow" />
                 <button
                   type="button"
-                  className="text-[12px] text-t2"
-                  onClick={() => act.open(one.id)}
+                  className="chip bevel rounded-field bg-s4"
+                  onClick={() =>
+                    setAdding({ lane: (one ?? doc.blocks[0])?.lane ?? doc.lanes[0].id, at: frame })
+                  }
                 >
-                  Open
+                  <Plus size={13} aria-hidden />
+                  Add
                 </button>
               </div>
-            )}
-          </div>
-        )}
+              {one && phone && (
+                <div className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2.5 text-[13px]">
+                  <span className={`kb k-${one.kind}`}>{KIND_NAME[one.kind]}</span>
+                  <b className="min-w-0 truncate">{one.name}</b>
+                  <StatusChip d={doc} b={one} takes={takes} />
+                  <span className="grow" />
+                  <button
+                    type="button"
+                    className="text-[12px] text-t2"
+                    onClick={() => act.open(one.id)}
+                  >
+                    Open
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
         <p role="status" className="m-0 -mt-2 min-h-4 px-1 text-[12px] text-t2">
           {said}
         </p>
@@ -1537,6 +1664,11 @@ function Editor({ board }: { board: Board }) {
           onEdit={board.codeEdit}
           onClose={() => setChanging(null)}
         />
+        <ShortcutsSheet
+          open={keysOpen}
+          onClose={() => setKeysOpen(false)}
+          groups={MAGIC_SHORTCUTS}
+        />
       </main>
 
       {panel && (
@@ -1545,59 +1677,38 @@ function Editor({ board }: { board: Board }) {
           aria-label="Block details"
           className="mg-side aside m-3.5 flex flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0"
         >
+          {/* S5 (open point 2): the player docked at the panel's top */}
+          {!phone && (
+            <Player
+              docked
+              doc={doc}
+              takes={takes}
+              frame={frame}
+              onFrame={setFrame}
+              onPlaying={setPlaying}
+              apiRef={player}
+            />
+          )}
           {one ? (
             one.kind === "scene" ? (
               <ScenePanel key={one.id} act={act} block={one} />
             ) : (
-              <BlockPanel key={one.id} d={doc} b={one} takes={takes} act={act} est={estOf(one)} />
+              <BlockPanel
+                key={one.id}
+                d={doc}
+                b={one}
+                takes={takes}
+                act={act}
+                est={estOf(one)}
+                docked={!phone}
+              />
             )
           ) : sel.length > 1 ? (
-            <div className="flex flex-col gap-2">
-              <h2>{sel.length} blocks</h2>
-              <button
-                type="button"
-                className="act"
-                onClick={(e) =>
-                  openMenu(
-                    e,
-                    blockMenu(
-                      act,
-                      doc.blocks.find((b) => b.id === sel[0])!,
-                    ),
-                  )
-                }
-              >
-                Actions…
-              </button>
-              <button
-                type="button"
-                className="act text-bad"
-                onClick={() => edit({ op: "delete", ids: sel, mode })}
-              >
-                Delete {sel.length}
-              </button>
-            </div>
+            <MultiPanel d={doc} takes={takes} act={act} ids={sel} />
           ) : (
             <BoardPanel
               d={doc}
               takes={takes}
-              snapshots={snapshots}
-              onClose={() => setPanel(false)}
-              onSave={() => {
-                const name = `Snapshot ${snapshots.length + 1}`;
-                board.saveSnapshot(name);
-                setSaid(`Saved ${name}`);
-              }}
-              onRestore={(s) => {
-                board.restoreSnapshot(s);
-                setSaid(`Restored ${s.name}`);
-              }}
-              onRename={(s) => {
-                void askName("Snapshot name", s.name).then(
-                  (name) => name && board.renameSnapshot(s, name),
-                );
-              }}
-              onDelete={board.deleteSnapshot}
               askAbove={board.askAbove}
               onAskAbove={board.setAskAbove}
               onDuck={(x) => edit({ op: "ducking", ...x })}
@@ -1640,22 +1751,6 @@ function describe(op: Op, d: Doc): string {
   }
 }
 
-const CanvasGlyph = () => (
-  <svg
-    width="13"
-    height="13"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <rect width="12" height="20" x="6" y="2" rx="2" />
-    <rect width="20" height="12" x="2" y="6" rx="2" />
-  </svg>
-);
 const MagnetGlyph = () => (
   <svg
     width="13"
@@ -1683,30 +1778,50 @@ const Play10 = () => (
   </svg>
 );
 
-/** A new board (frame 11): lanes in time; a brief (with the Assistant) or a lane. */
-function EmptyBoard({ onLane, onAsset }: { onLane: () => void; onAsset: () => void }) {
+/** A new board (S4): the tools and ruler stay; in the middle Import script (the first stage), Lane, Asset and Build
+ * from a brief (with the Assistant on boards, later). */
+function EmptyBoard({
+  onScript,
+  onLane,
+  onAsset,
+}: {
+  onScript: () => void;
+  onLane: () => void;
+  onAsset: () => void;
+}) {
   return (
-    <div className="mb items-center justify-center gap-3 py-16 text-center">
-      <h2 className="m-0 font-display text-xl font-bold">A new board</h2>
-      <p className="m-0 text-[13px] text-t2">Lanes in time. Start from a brief, or add a lane.</p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <button
-          type="button"
-          className="chip bevel rounded-field bg-s4"
-          disabled
-          title="Comes with the Assistant on boards"
-        >
-          Build from a brief
-        </button>
-        <button type="button" className="chip bevel rounded-field bg-s4" onClick={onLane}>
-          <Plus size={13} aria-hidden />
-          Lane
-        </button>
-        <button type="button" className="chip bevel rounded-field bg-s4" onClick={onAsset}>
-          <Plus size={13} aria-hidden />
-          Asset
-        </button>
-      </div>
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 py-16">
+      <h2 className="sr-only">A new board</h2>
+      <span
+        className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-s3 text-t2"
+        aria-hidden
+      >
+        <FileText size={20} />
+      </span>
+      <button
+        type="button"
+        className="key flex h-10 items-center gap-1.5 rounded-field px-4 text-ui"
+        onClick={onScript}
+      >
+        <FileText size={15} aria-hidden />
+        Import script
+      </button>
+      <button type="button" className="ghost" aria-label="Add a lane" onClick={onLane}>
+        <Plus size={14} aria-hidden />
+        Lane
+      </button>
+      <button type="button" className="ghost" aria-label="Add an asset" onClick={onAsset}>
+        <Plus size={14} aria-hidden />
+        Asset
+      </button>
+      <button
+        type="button"
+        className="ghost h-8 text-meta"
+        disabled
+        title="Comes with the Assistant on boards"
+      >
+        Build from a brief
+      </button>
     </div>
   );
 }
@@ -1770,7 +1885,7 @@ function AskPop({
  * dip. */
 function DipBars({ dips, act, onKeep }: { dips: Block[]; act: Act; onKeep: (id: string) => void }) {
   return dips.map((b) => (
-    <DipWarn key={b.id} text={`${b.name} was made before the crossfade: it dips instead.`}>
+    <DipWarn key={b.id} text={`${b.name.split(" · ")[0]} dips`}>
       <button
         type="button"
         className="chip"
@@ -1781,7 +1896,7 @@ function DipBars({ dips, act, onKeep }: { dips: Block[]; act: Act; onKeep: (id: 
         Run again
       </button>
       <button type="button" className="ghost h-[30px]" onClick={() => onKeep(b.id)}>
-        Keep dip
+        Keep
       </button>
     </DipWarn>
   ));
@@ -1924,60 +2039,111 @@ function FixButton({
         popover="auto"
         role="dialog"
         aria-label="Blocks to fix"
-        className="pop w-[min(420px,calc(100vw-32px))] p-2"
+        className="pop w-[min(400px,calc(100vw-32px))] p-2"
         style={
           {
             positionAnchor: "--magic-fix",
-            positionArea: "top span-right",
-            marginBottom: 6,
+            positionArea: "bottom span-left",
+            marginTop: 6,
           } as React.CSSProperties
         }
       >
         {visible > 0 && (
           <>
             <div className="flex items-center gap-2 px-1.5 pt-0.5 pb-1.5">
-              <b className="text-[13px]">Blocks to fix</b>
-              <span className="text-[11px] text-t2">{why}</span>
+              <b className="text-ui">To fix</b>
+              <span className="mono text-meta text-t2">{n || elsewhere.length}</span>
             </div>
             <div
               role="list"
               className="flex max-h-[min(60vh,400px)] flex-col gap-0.5 overflow-y-auto"
             >
-              {rows.map(({ b, st }) => {
-                const take = shown(b, takes);
-                const isFailed = st.s === "failed";
-                // a pin keeps an old take showing: pin the newest take made from the block's current inputs, else unpin
-                const fresh =
-                  b.pinned &&
-                  [...b.takes]
-                    .reverse()
-                    .map((id) => takes[id])
-                    .find((t) => t?.status === "done" && t.inputs === inputsOf(doc, b, takes));
-                return row(
-                  b,
-                  isFailed ? `failed: ${st.s === "failed" ? st.error : ""}` : "out of date",
-                  isFailed,
-                  <>
-                    {chip(isFailed ? "Retry" : "Run", () => act.run([b.id]))}
-                    {isFailed
-                      ? chip("Open", () => (hide(), act.open(b.id)))
-                      : b.pinned
-                        ? fresh && fresh.id !== b.pinned
-                          ? chip(
-                              "Pin newest",
-                              () => act.edit({ op: "block", id: b.id, set: { pinned: fresh.id } }),
-                              { title: "Show the newest take, made from the current words" },
-                            )
-                          : chip(
-                              "Unpin",
-                              () => act.edit({ op: "block", id: b.id, set: { pinned: null } }),
-                              { title: "Take the pin off: the newest take shows" },
-                            )
-                        : take &&
-                          chip("Pin take", () =>
-                            act.edit({ op: "block", id: b.id, set: { pinned: take.id } }),
-                          )}
-                  </>,
+              {/* MD16: Failed and Out of date, each a group; a row's Run, the rest in its ⋯ */}
+              {(["failed", "old"] as const).map((s) => {
+                const group = rows.filter((x) => x.st.s === s);
+                if (!group.length) return null;
+                return (
+                  <Fragment key={s}>
+                    <span className="px-1.5 pt-1 text-micro text-t2" role="presentation">
+                      {s === "failed" ? "Failed" : "Out of date"} · {group.length}
+                    </span>
+                    {group.map(({ b, st }) => {
+                      const take = shown(b, takes);
+                      const isFailed = st.s === "failed";
+                      // a pin keeps an old take showing: pin the newest take made from the block's current inputs,
+                      // else unpin
+                      const fresh =
+                        b.pinned &&
+                        [...b.takes]
+                          .reverse()
+                          .map((id) => takes[id])
+                          .find(
+                            (t) => t?.status === "done" && t.inputs === inputsOf(doc, b, takes),
+                          );
+                      const more: MenuItem[] = [
+                        {
+                          label: isFailed ? "Retry" : "Run",
+                          off: act.runOff,
+                          onPick: () => act.run([b.id]),
+                        },
+                        ...(isFailed
+                          ? []
+                          : b.pinned
+                            ? fresh && fresh.id !== b.pinned
+                              ? [
+                                  {
+                                    label: "Pin newest",
+                                    onPick: () =>
+                                      act.edit({
+                                        op: "block",
+                                        id: b.id,
+                                        set: { pinned: fresh.id },
+                                      }),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    label: "Unpin",
+                                    onPick: () =>
+                                      act.edit({ op: "block", id: b.id, set: { pinned: null } }),
+                                  },
+                                ]
+                            : take
+                              ? [
+                                  {
+                                    label: "Pin take",
+                                    onPick: () =>
+                                      act.edit({
+                                        op: "block",
+                                        id: b.id,
+                                        set: { pinned: take.id },
+                                      }),
+                                  },
+                                ]
+                              : []),
+                        { label: "Open", onPick: () => (hide(), act.open(b.id)) },
+                      ];
+                      return row(
+                        b,
+                        isFailed ? (st.s === "failed" ? st.error : "") : "",
+                        isFailed,
+                        <>
+                          {chip(isFailed ? "Retry" : "Run", () => act.run([b.id]), {
+                            disabled: !!act.runOff,
+                            title: act.runOff,
+                          })}
+                          <button
+                            type="button"
+                            className="chip w-8 justify-center px-0"
+                            aria-label={`${b.name.split(" · ")[0]}: more`}
+                            onClick={(e) => openMenu(e, { title: b.name, items: more })}
+                          >
+                            <MoreHorizontal size={14} aria-hidden />
+                          </button>
+                        </>,
+                      );
+                    })}
+                  </Fragment>
                 );
               })}
               {over.map((o) => {
@@ -2053,12 +2219,12 @@ function FixButton({
                 {rows.length > 0 && (
                   <button
                     type="button"
-                    className="chip on"
+                    className="key h-8 rounded-[10px] px-3 text-meta"
                     disabled={!!act.runOff}
                     title={act.runOff}
                     onClick={() => act.run(rows.map((x) => x.b.id))}
                   >
-                    Run all ({rows.length})
+                    Run all {rows.length}
                   </button>
                 )}
                 {elsewhere.length > 0 && (
@@ -2104,19 +2270,22 @@ function FixButton({
   );
 }
 
-/** One block's details (frame 1's side panel), with what to do when it failed or is out of date (frame 11). */
+/** One block's details (S1's side panel): its name, span and ⋯ (its menu), its picture unless the player sits above
+ * (S5: docked; a Code shot's stills and a running take still show), what went in, facts, Effects, Open, Run. */
 function BlockPanel({
   d,
   b,
   takes,
   act,
   est,
+  docked = false,
 }: {
   d: Doc;
   b: Block;
   takes: Takes;
   act: Act;
   est?: Estimate;
+  docked?: boolean;
 }) {
   const fps = d.target.fps;
   const take = shown(b, takes);
@@ -2143,48 +2312,60 @@ function BlockPanel({
   const [pick, setPick] = useState(0);
   const still = safeUrl(stills[Math.min(pick, stills.length - 1)]?.url);
   const art = still ? `url("${still}")` : take?.art;
+  const menu = (e: React.MouseEvent) => openMenu(e, blockMenu({ ...act, sel: [b.id] }, b));
   return (
     <>
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className={`kb k-${b.kind} ${code ? "cs-kb" : ""}`}>
-            {code ? "</>" : KIND_NAME[b.kind]}
-          </span>
-          <h2>{b.name}</h2>
+          {code && <span className={`kb k-${b.kind} cs-kb`}>{"</>"}</span>}
+          <h2 className="min-w-0 truncate" title={`${KIND_NAME[b.kind]} · ${b.name}`}>
+            {b.name}
+          </h2>
+          <span className="grow" />
+          <button
+            type="button"
+            className="chip h-7 w-7 shrink-0 justify-center p-0"
+            aria-label={`${b.name}: menu`}
+            onClick={menu}
+          >
+            <MoreHorizontal size={15} aria-hidden />
+          </button>
         </div>
-        <span className="text-[12px] text-t2">
+        <span className="text-meta text-t2">
           {lane?.name} ·{" "}
           <span className="mono">
             {clock(b.at, fps)} – {clock(end(b), fps)}
           </span>
         </span>
       </div>
-      <div
-        className="pic isolate"
-        style={{ backgroundColor: "var(--s2)", backgroundImage: look ? undefined : art }}
-      >
-        {look && (
-          <span className="absolute inset-0 -z-10 grid place-items-center">
-            <SoundMark look={look} art={take?.art} large />
-          </span>
-        )}
-        {wait ? (
-          <span className="mst wait">Stills · waiting</span>
-        ) : runningTake ? (
-          <span className="mst run rounded-full bg-black/60 px-2 py-0.5">
-            {nth(runningTake.id) ? `Take ${nth(runningTake.id)}` : "Running"} ·{" "}
-            {Math.round(runningTake.progress ?? 0)}%
-          </span>
-        ) : take ? (
-          <span className="rounded-full bg-black/60 px-2 py-0.5 text-[11px] text-white">
-            Take {nth(take.id)}
-            {b.pinned === take.id ? " · pinned" : ""}
-            {takeSizeText(take) && ` · ${takeSizeText(take)}`}
-          </span>
-        ) : (
-          <span className="text-[12px] text-t2">No take yet</span>
-        )}
-      </div>
+      {(!docked || wait || runningTake || look) && (
+        <div
+          className="pic isolate"
+          style={{ backgroundColor: "var(--s2)", backgroundImage: look ? undefined : art }}
+        >
+          {look && (
+            <span className="absolute inset-0 -z-10 grid place-items-center">
+              <SoundMark look={look} art={take?.art} large />
+            </span>
+          )}
+          {wait ? (
+            <span className="mst wait">Stills · waiting</span>
+          ) : runningTake ? (
+            <span className="mst run rounded-full bg-black/60 px-2 py-0.5">
+              {nth(runningTake.id) ? `Take ${nth(runningTake.id)}` : "Running"} ·{" "}
+              {Math.round(runningTake.progress ?? 0)}%
+            </span>
+          ) : take ? (
+            <span className="rounded-full bg-black/60 px-2 py-0.5 text-micro text-white">
+              Take {nth(take.id)}
+              {b.pinned === take.id ? " · pinned" : ""}
+              {takeSizeText(take) && ` · ${takeSizeText(take)}`}
+            </span>
+          ) : (
+            <span className="text-meta text-t2">No take yet</span>
+          )}
+        </div>
+      )}
       {stills.length > 0 && <CodeStills stills={stills} current={pick} onPick={setPick} />}
       {(b.request.refs?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1.5">
@@ -2404,9 +2585,6 @@ function BlockPanel({
           {est.host && ` · ${est.host}`}
         </span>
       )}
-      <p className="m-0 text-[11px] text-t2">
-        {mod("D")} duplicates · S splits at the playhead · ⌫ deletes
-      </p>
     </>
   );
 }
@@ -2420,16 +2598,10 @@ function openPopover() {
   }
 }
 
-/** Nothing selected: the board in numbers and its snapshots (frame 11). */
+/** Nothing selected (MD12): the board in numbers, the ask limit and Duck music; its versions are in Versions. */
 function BoardPanel({
   d,
   takes,
-  snapshots,
-  onClose,
-  onSave,
-  onRestore,
-  onRename,
-  onDelete,
   askAbove,
   onAskAbove,
   onDuck,
@@ -2438,25 +2610,12 @@ function BoardPanel({
   onDuck: (d: { on?: boolean; db?: number }) => void;
   d: Doc;
   takes: Takes;
-  snapshots: Snapshot[];
   /** Magic settings: ask before runs above this many GPU minutes (null: no setting) */
   askAbove: number | null;
   onAskAbove: (minutes: number) => void;
-  onClose: () => void;
-  onSave: () => void;
-  onRestore: (s: Snapshot) => void;
-  onRename: (s: Snapshot) => void;
-  onDelete: (s: Snapshot) => void;
 }) {
   const fps = d.target.fps;
   const by = (s: string) => d.blocks.filter((b) => statusOf(d, b, takes).s === s).length;
-  // past 8 snapshots, the browser searches their names (all loaded)
-  const search = useSearch({
-    items: snapshots,
-    text: (s) => [s.name],
-    id: (s) => s.id,
-    onPick: onRestore,
-  });
   return (
     <>
       <h2>Board</h2>
@@ -2478,10 +2637,9 @@ function BoardPanel({
           <b>{by("old")}</b>
         </div>
       </div>
-      <p className="m-0 text-[12px] text-t2">Select a block to see its details.</p>
       {askAbove != null && (
-        <label className="flex items-center gap-2 text-[12px] text-t2">
-          Ask before runs over
+        <label className="flex items-center gap-2 text-meta text-t2">
+          Ask above
           <input
             type="number"
             aria-label="Ask above GPU minutes"
@@ -2504,68 +2662,68 @@ function BoardPanel({
         db={(d.ducking ?? BOARD_DUCKING).db}
         onSet={onDuck}
       />
+    </>
+  );
+}
+
+/** Several blocks selected (MD12): their span and ⋯ (the selection's menu), counts, then Align, Turn off and Run N. */
+function MultiPanel({ d, takes, act, ids }: { d: Doc; takes: Takes; act: Act; ids: string[] }) {
+  const fps = d.target.fps;
+  const bs = d.blocks.filter((b) => ids.includes(b.id));
+  const m = multiMenu(act, ids);
+  const item = (id: string) => m.items.find((x): x is MenuItem => !!x && x !== "-" && x.id === id);
+  const align = item("multi.align");
+  const off = m.items.find((x): x is MenuItem => !!x && x !== "-" && x.id === "block.turn_off");
+  const runIt = item("multi.run");
+  const kinds = new Set(bs.map((b) => b.kind));
+  const noun =
+    kinds.size === 1
+      ? `${KIND_NAME[bs[0].kind].toLowerCase()}${bs.length > 1 ? "s" : ""}`
+      : "blocks";
+  const todo = bs.filter((b) => statusOf(d, b, takes).s !== "done").length;
+  const lo = Math.min(...bs.map((b) => b.at));
+  const hi = Math.max(...bs.map(end));
+  return (
+    <>
       <div className="flex items-center gap-2">
-        <h3 className="mr-auto">
-          Snapshots <small className="mono text-t2">{snapshots.length}</small>
-        </h3>
+        <h2 className="min-w-0 truncate">
+          {bs.length} {noun}
+        </h2>
+        <span className="mono text-meta text-t2">
+          {clock(lo, fps, true)}–{clock(hi, fps, true)}
+        </span>
+        <span className="grow" />
         <button
           type="button"
-          className="chip h-7 w-7 justify-center rounded-[9px] bg-s4 p-0"
-          aria-label="Close"
-          onClick={onClose}
+          className="chip h-7 w-7 justify-center p-0"
+          aria-label="Selection menu"
+          onClick={(e) => openMenu(e, m)}
         >
-          <X size={13} aria-hidden />
+          <MoreHorizontal size={15} aria-hidden />
         </button>
       </div>
-      <button
-        type="button"
-        className="chip bevel h-[30px] self-start rounded-field bg-s4 px-2.5 text-[12px]"
-        onClick={onSave}
-      >
-        <Camera size={13} aria-hidden />
-        Save snapshot
-      </button>
-      {search.show && <SearchField {...search.field} label="Search snapshots" />}
-      {search.q && !search.shown.length && (
-        <NoMatch what="snapshots" onClear={() => search.setQ("")} />
-      )}
-      {search.shown.map((s) => (
-        <div
-          key={s.id}
-          id={search.rowId(s)}
-          className={`nr ${search.rows[search.active] === s ? "sf-on" : ""}`}
-          onContextMenu={(e) =>
-            openMenu(
-              e,
-              snapshotMenu(s.name, {
-                restore: () => onRestore(s),
-                rename: () => onRename(s),
-                remove: () => onDelete(s),
-              }),
-            )
-          }
-        >
-          <b className="min-w-0 grow truncate">
-            <Marked text={s.name} q={search.q} />
-          </b>
-          <span className="mono">
-            {s.rev !== undefined && `rev ${s.rev} · `}
-            {new Date(s.at).toDateString() === new Date().toDateString()
-              ? new Date(s.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-              : new Date(s.at).toLocaleDateString([], { month: "short", day: "numeric" })}
-          </span>
-          <button
-            type="button"
-            className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
-            onClick={() => onRestore(s)}
-          >
-            Restore
-          </button>
+      <div className="kv">
+        <div>
+          <span>Lanes</span>
+          <b>{new Set(bs.map((b) => b.lane)).size}</b>
         </div>
-      ))}
-      {snapshots.length > 0 && (
-        <p className="m-0 text-[11px] text-t2">Restore makes a new revision; nothing is lost.</p>
-      )}
+        <div>
+          <span>Status</span>
+          <b>{todo ? `${todo} to do` : "Done"}</b>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {align && <ItemButton item={align} className="chip bevel h-8" toggle="none" />}
+        {off && <ItemButton item={off} className="chip bevel h-8" toggle="none" />}
+        {runIt && (
+          <ItemButton
+            item={runIt}
+            className="key flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-meta"
+            toggle="none"
+            after={runIt.meta && <span className="mono opacity-80">{runIt.meta}</span>}
+          />
+        )}
+      </div>
     </>
   );
 }

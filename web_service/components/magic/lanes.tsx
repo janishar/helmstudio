@@ -4,7 +4,8 @@
 // Drag a block to move it (snapping to edges, the playhead and the ruler; Alt is Overwrite), its right edge to trim;
 // the board draws the op's result while dragging, with dashed outlines where things were.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Square, Pin } from "lucide-react";
+import { ChevronDown, Square, Pin } from "lucide-react";
+import { useStoredFlag } from "@/lib/hydrated";
 import { Marks, OffBadge } from "@/components/fit";
 import { openMenu } from "@/components/context-menu";
 import { RevoiceIcon } from "@/components/gallery/revoice";
@@ -943,6 +944,8 @@ function BlockView({
           st.s === "failed" && "fl",
           held?.step === "wait" && "wt",
           off && "is-off",
+          // Cards 2.5: dense by width (status as a dot under 200 px, marks gone under 120)
+          width < 120 ? "w1" : width < 200 ? "w2" : undefined,
           ...cls,
         ]
           .filter(Boolean)
@@ -1205,13 +1208,37 @@ export function AssetsRow({
       ? { backgroundImage: art, backgroundSize: "cover", backgroundPosition: "center" }
       : { background: artOf(x.handle) };
   };
+  // plan 62 (S1): folded to one line (its count and pictures) until opened; remembered in this browser
+  const [folded, setFolded] = useStoredFlag("magic-assets-folded");
+  const toggle = (
+    <button
+      type="button"
+      className="ashd"
+      aria-expanded={!folded}
+      aria-controls="magic-assets"
+      onClick={() => setFolded(!folded)}
+    >
+      <b>Assets</b>
+      <small className="mono">{doc.assets.length}</small>
+      {folded &&
+        doc.assets
+          .slice(0, 8)
+          .map((x) => <span key={x.id} className="ath sm" style={thumbOf(x)} />)}
+      <ChevronDown size={14} className="ml-auto" aria-hidden />
+    </button>
+  );
+  if (folded)
+    return (
+      <div className="shelf folded" role="group" aria-label="Assets, off the time ruler">
+        {toggle}
+      </div>
+    );
   return (
     <div className="shelf" role="group" aria-label="Assets, off the time ruler">
       <div className="lh" style={{ position: "static" }}>
-        <b>Assets</b>
-        <small>{doc.assets.length} · this board&apos;s</small>
+        {toggle}
       </div>
-      <div className="shb overflow-x-auto">
+      <div id="magic-assets" className="shb overflow-x-auto">
         {doc.assets.map((x) => {
           const used = usedIn(doc, x.id);
           const count = (k: Block["kind"], w: string) => {

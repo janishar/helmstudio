@@ -57,6 +57,7 @@ beforeAll(() => {
 });
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem("magic-assets-folded", "0"); // the Assets row open (plan 62 S1 folds it)
   reset();
 });
 afterEach(() => {
@@ -330,11 +331,15 @@ describe("the storyboard", () => {
 describe("the board's Stop runs", () => {
   it("says Stopping, then Stopped once none of them is going (it stayed on for good)", async () => {
     await board();
-    fireEvent.click(screen.getByRole("button", { name: /^Stop runs/ }));
+    fireEvent.click(
+      within(screen.getByRole("toolbar", { name: "Board tools" })).getByRole("button", {
+        name: "Stop",
+      }),
+    );
     // a small confirm on its own button, not a bar that pushes the board
     const ask = document.querySelector<HTMLElement>('[aria-label="Stop runs?"]')!;
     expect(ask.textContent).toMatch(/^Stop \d/);
-    fireEvent.click(within(ask).getByText("Stop runs", { selector: "button" }));
+    fireEvent.click(within(ask).getByText("Stop", { selector: "button" }));
     await waitFor(() =>
       expect(screen.getAllByRole("status").map((s) => s.textContent)).toContain("Stopped 1 run"),
     );
