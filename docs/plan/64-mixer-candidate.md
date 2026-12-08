@@ -22,7 +22,7 @@ mastered, a "Reference Master" button (-14 LUFS). Screenshot: `assets/screenshot
 
 | Part | Licence | Verdict |
 |---|---|---|
-| Platform code (UI, mixer, knob, spectrum, automation.ts) | Apache-2.0 (LICENSE full text; GitHub shows "Other" only for the custom copyright line) | **Allowed.** Keep their copyright, add a NOTICE line with the pinned commit, mark changed files |
+| Platform code (UI, mixer, knob, spectrum, automation.ts) | Apache-2.0 (LICENSE full text; GitHub shows "Other" only for the custom copyright line) | **Allowed.** We take the design only and write our own code, so nothing to credit (owner, 2026-12-08: "why mention the repo its aphache i dont need so"); a credit is needed only if code is copied word for word |
 | Matchering (`backend/app/transcription/mastering.py`) | GPL-3.0 | **Do not take.** Use ffmpeg `loudnorm` / pyloudnorm |
 | MuScriptor weights, MelBand-Roformer checkpoints | CC BY-NC 4.0 | Not needed; if a separator is picked, it goes through the pack licence screen |
 | `backend/data/caption-library` | none stated | Leave out |
@@ -135,6 +135,5 @@ MIDI in this plan).
 6. **Automation.** **Volume and pan** · volume only · none. Default volume and pan.
 7. **Track count.** 8 like Timeline · **16** · unlimited. Default 16.
 8. **Output.** **One mixed take** · stems on Timeline tracks · both. Default mixed take, stems as a second action.
-9. **How much to copy.** Code with attribution · **layout only, rewrite**. Default rewrite, NOTICE line for any lifted
-   function.
+9. **How much to copy.** Decided (owner, 2026-12-08): design only, our own code, no credit needed.
 10. **Release.** alpha.13 rows · later. Default: a release row only once the owner says build.
