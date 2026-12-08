@@ -472,7 +472,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   const side = admin.getByRole("complementary", { name: "Selected model" });
   await expect(side.getByRole("heading", { name: "Echo (fake) · Plus" })).toBeVisible();
   const before = await side.textContent();
-  expect(before, "Plus starts missing on the fake host").toMatch(/fake\s*missing/);
+  expect(before, "Plus starts missing on the fake host").toMatch(/fake · missing/);
   await side.getByRole("button", { name: "Download", exact: true }).click();
   const dlg = admin.getByRole("dialog", { name: "Download Echo (fake) · Plus" });
   await expect(dlg).toBeVisible();
@@ -480,22 +480,24 @@ test("a10 download a model to a host, then delete it again", async () => {
   for (const box of await dlg.getByRole("checkbox").all()) await box.check(); // a licence to accept, if any
   await dlg.getByRole("button", { name: /^Download/ }).click();
   await expect(side.getByRole("status")).toContainText("Download queued on fake.");
-  await expect(side).toContainText(/fake\s*present/, { timeout: 180_000 });
+  await expect(side).toContainText(/fake · present/, { timeout: 180_000 });
   await shot(admin, "a10-downloaded");
   await side.getByRole("button", { name: "Delete…" }).click();
   const del = admin.getByRole("dialog", { name: "Delete Echo (fake) · Plus from fake?" });
   await del.getByRole("button", { name: /^Delete/ }).click();
-  await expect(side).toContainText(/fake\s*missing/, { timeout: 120_000 });
+  await expect(side).toContainText(/fake · missing/, { timeout: 120_000 });
 });
 
-test("a10b model folders: add the fake host's second folder, see it on the strip, remove it again", async () => {
+test("a10b model folders: add the fake host's second folder, see it in the Folders menu, remove it again", async () => {
   test.setTimeout(120_000);
   await admin.goto("/models");
   await admin.getByLabel("Host", { exact: true }).selectOption("fake");
-  const strip = admin.getByRole("group", { name: "Folders on fake" });
-  await expect(strip).toContainText("/models");
-  await strip.getByRole("button", { name: "Edit…" }).click();
-  const dlg = admin.getByRole("dialog", { name: "Folders · fake" });
+  // plan 62 M8: the header's Folders chip; its menu lists the folders and Edit…
+  const chip = admin.getByRole("button", { name: "Folders on fake" });
+  await expect(chip).toContainText("Folders 1");
+  await chip.click();
+  await admin.getByRole("menuitem", { name: "Edit…" }).click();
+  const dlg = admin.getByRole("dialog", { name: "Edit folders · fake" });
   await dlg.getByRole("textbox", { name: "Folder path" }).fill("/models2");
   await dlg.getByRole("button", { name: "Add" }).click();
   await expect(dlg.getByRole("listitem")).toHaveCount(2);
@@ -503,15 +505,16 @@ test("a10b model folders: add the fake host's second folder, see it on the strip
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toBeHidden();
   // the runner applies the list and reports both (the 15 s poll)
-  // by the chip's title: the strip's text runs "fake/models" into its free space ("27 GB"), so a text match on
-  // "/models2" also finds "/models27"
-  const second = strip.getByTitle("/models2", { exact: true });
-  await expect(second).toBeVisible({ timeout: 60_000 });
+  await expect(chip).toContainText("Folders 2", { timeout: 60_000 });
+  await chip.click();
   await shot(admin, "a10b-two-folders");
-  await second.click({ button: "right" });
+  await admin.getByRole("menuitem", { name: /^2 · / }).click();
   await admin.getByRole("menuitem", { name: "Remove…" }).click();
-  await admin.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await expect(second).toHaveCount(0, { timeout: 60_000 });
+  await admin
+    .getByRole("dialog", { name: /^Remove .* from the list\?$/ })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(chip).toContainText("Folders 1", { timeout: 60_000 });
 });
 
 test("a11 a user changes their password, signs out and back in", async () => {

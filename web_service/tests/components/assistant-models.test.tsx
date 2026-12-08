@@ -115,7 +115,7 @@ describe("the Models screen's actions", () => {
     const dialog = await screen.findByRole("dialog", { name: "Download Qwen Image 2.1 · Turbo" });
     const go = within(dialog).getByRole("button", { name: "Download" });
     expect(go.hasAttribute("disabled")).toBe(true); // the licence tick is not the assistant's
-    fireEvent.click(within(dialog).getByRole("checkbox", { name: "I accept this licence" }));
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: "Accept licence" }));
     fireEvent.click(go);
     expect(await yes).toMatchObject({
       status: "done",

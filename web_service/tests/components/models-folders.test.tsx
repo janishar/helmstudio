@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-// Model folders on the Models page (docs/mock/ModelFolders.dc.html, plan 40, API 1.78): the Folders strip and the
-// chips' disk tags (frame 1), T9 not connected (3), Edit folders (2: reorder, Downloads, Remove's confirm, Add, Save
-// as PUT …/folders), the folder row's menu (5a), Download's Folder pick (4), Delete's which copy (6), the model card's
-// Copies (5c) and the Mac app's Show in Finder.
+// Model folders on the Models page (docs/mock/ModelFolders.dc.html, plan 40, API 1.78; plan 62 M1, M5, M8, M9): the
+// header's Folders chip and its menu, the cards' disk tags (frame 1), T9 not connected (3), Edit folders (2: reorder,
+// Downloads, Remove's confirm, Add, Save as PUT …/folders), the folder row's menu (5a), Download's Folder pick (4),
+// Delete's which copy (6), the model card's Copies (5c) and the Mac app's Show in Finder.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { why } from "./why";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -128,7 +128,15 @@ function start(d: S<"ModelList">) {
   return { puts, posts, deletes };
 }
 
-const strip = () => screen.findByRole("group", { name: "Folders on mac" });
+const chip = () => screen.findByRole("button", { name: "Folders on mac" });
+/** Opens the Folders chip's menu. */
+const folders = async () => fireEvent.click(await chip());
+/** The chip's menu, then Edit…: the Edit folders dialog. */
+async function editFolders() {
+  await folders();
+  act(() => fireEvent.click(item("Edit…")));
+  return screen.findByRole("dialog", { name: "Edit folders · mac" });
+}
 const rows = () => [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")];
 const labels = () => rows().map((b) => b.querySelector(".lb")!.textContent);
 const item = (name: string) => rows().find((x) => x.querySelector(".lb")!.textContent === name)!;
@@ -136,22 +144,24 @@ const card = (title: string) =>
   screen.getAllByRole("button", { name: title })[0].closest<HTMLElement>("div.cursor-pointer")!;
 
 describe("Model folders: the strip and the chips (frames 1, 3)", () => {
-  it("All hosts: a strip for mac (two folders), none for gpu1; disk tags and also on T9", async () => {
+  it("All hosts: a Folders chip for mac (two folders), none for gpu1; disk tags and also on T9", async () => {
     start(data());
-    const s = await strip();
-    expect(s.textContent).toContain("Folders · mac");
-    expect(s.textContent).toMatch(/1Mac~\/GenAI\/models43 GB freeDownloads/);
-    expect(s.textContent).toMatch(/2T9\/Volumes\/T9\/models205 GB free/);
-    expect(screen.queryByRole("group", { name: "Folders on gpu1" })).toBeNull();
+    expect((await chip()).textContent).toContain("mac · Folders 2");
+    expect(screen.queryByRole("button", { name: "Folders on gpu1" })).toBeNull();
+    await folders();
+    expect(document.querySelector(".cm .hd")!.textContent).toBe("Folders · mac");
+    expect(labels()).toEqual(["1 · Mac", "2 · T9", "Edit…"]);
+    expect(item("1 · Mac").querySelector(".meta")!.textContent).toBe("43 GB free · Downloads");
+    expect(item("2 · T9").querySelector(".meta")!.textContent).toBe("205 GB free");
     const turbo = card("Turbo");
     expect(turbo.textContent).toContain("macMacalso on T9");
     expect(card("Distilled").textContent).toContain("macT9");
   });
 
-  it("T9 unplugged: Not connected on the strip; Turbo keeps Mac; LTX shows mac · T9 not connected", async () => {
+  it("T9 unplugged: Not connected in the menu; Turbo keeps Mac; LTX shows mac · T9 not connected", async () => {
     start(data(true));
-    const s = await strip();
-    expect(s.textContent).toContain("Not connected");
+    await folders();
+    expect(item("2 · T9").querySelector(".meta")!.textContent).toBe("Not connected");
     expect(card("Turbo").textContent).toContain("macMacT9 not connected");
     expect(card("Distilled").textContent).toContain("mac · T9 not connected");
   });
@@ -160,18 +170,18 @@ describe("Model folders: the strip and the chips (frames 1, 3)", () => {
     start(data());
     fireEvent.click((await screen.findAllByRole("button", { name: "Turbo" }))[0]);
     const side = screen.getByRole("complementary", { name: "Selected model" });
+    fireEvent.change(within(side).getByLabelText("Target host"), { target: { value: "mac" } });
     await waitFor(() => expect(side.textContent).toContain("present · Mac"));
-    expect(within(side).getByRole("heading", { name: /^Copies on mac/ })).toBeTruthy();
-    expect(side.textContent).toMatch(/1 · Macused~\/GenAI\/models\/Qwen-Image-2.1-Turbo/);
-    expect(side.textContent).toMatch(/2 · T9spare\/Volumes\/T9\/models\/Qwen-Image-2.1-Turbo/);
+    expect(within(side).getByRole("heading", { name: "Copies on mac" })).toBeTruthy();
+    expect(side.textContent).toMatch(/1Macused/);
+    expect(side.textContent).toMatch(/2T9spare/);
   });
 });
 
 describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
   it("reorder by drag, keep Downloads on Mac, add a path, Save sends the list", async () => {
     const { puts } = start(data());
-    fireEvent.click(within(await strip()).getByRole("button", { name: "Edit…" }));
-    const dlg = await screen.findByRole("dialog", { name: "Folders · mac" });
+    const dlg = await editFolders();
     const list = within(dlg).getByRole("list");
     const [mac, t9] = within(list).getAllByRole("listitem");
     expect(within(mac).getByRole("radio")).toHaveProperty("checked", true);
@@ -214,8 +224,7 @@ describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
 
   it("Alt+↑ moves a row; Remove asks first and says the files stay; the last can't go", async () => {
     start(data());
-    fireEvent.click(within(await strip()).getByRole("button", { name: "Edit…" }));
-    const dlg = await screen.findByRole("dialog", { name: "Folders · mac" });
+    const dlg = await editFolders();
     const list = within(dlg).getByRole("list");
     fireEvent.keyDown(within(list).getByRole("listitem", { name: "T9" }), {
       key: "ArrowUp",
@@ -223,10 +232,8 @@ describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
     });
     expect(within(list).getAllByRole("listitem")[0].getAttribute("aria-label")).toBe("T9");
     fireEvent.click(within(dlg).getByRole("button", { name: "Remove T9" }));
-    const confirm = within(dlg).getByRole("alertdialog", { name: "Remove T9?" });
-    expect(confirm.textContent).toContain(
-      "The files stay on disk. Models only there show as missing on mac.",
-    );
+    const confirm = screen.getByRole("dialog", { name: "Remove T9 from the list?" });
+    expect(confirm.textContent).toContain("Files stay.");
     fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(dlg).getByRole("button", { name: "Remove Mac" })).toHaveProperty(
@@ -237,8 +244,7 @@ describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
 
   it("a row's right-click: Move up greyed on the first, Use for downloads greyed where they go", async () => {
     start(data());
-    fireEvent.click(within(await strip()).getByRole("button", { name: "Edit…" }));
-    const dlg = await screen.findByRole("dialog", { name: "Folders · mac" });
+    const dlg = await editFolders();
     fireEvent.contextMenu(within(dlg).getByRole("listitem", { name: "Mac" }), { button: 2 });
     expect(document.querySelector(".cm .hd")!.textContent).toBe("Mac · ~/GenAI/models");
     expect(labels()).toEqual([
@@ -258,10 +264,10 @@ describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
     expect(order).toEqual(["T9", "Mac"]);
   });
 
-  it("the strip chip's Use for downloads saves at once", async () => {
+  it("the chip's menu: a folder's Use for downloads saves at once", async () => {
     const { puts } = start(data());
-    const s = await strip();
-    fireEvent.contextMenu(within(s).getByTitle("/Volumes/T9/models"), { button: 2 });
+    await folders();
+    act(() => fireEvent.click(item("2 · T9")));
     act(() => fireEvent.click(item("Use for downloads")));
     await waitFor(() => expect(puts).toHaveLength(1));
     expect(puts[0].body).toEqual({
@@ -279,8 +285,7 @@ describe("Model folders: Edit folders (frame 2) and the row menu (5a)", () => {
       chooseFolder,
     };
     start(data());
-    fireEvent.click(within(await strip()).getByRole("button", { name: "Edit…" }));
-    const dlg = await screen.findByRole("dialog", { name: "Folders · mac" });
+    const dlg = await editFolders();
     fireEvent.click(within(dlg).getByRole("button", { name: "Browse…" }));
     expect(await within(dlg).findByRole("listitem", { name: "Studio" })).toBeTruthy();
     fireEvent.contextMenu(within(dlg).getByRole("listitem", { name: "T9" }), { button: 2 });
@@ -305,7 +310,7 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     const pick = within(dlg).getByRole("radiogroup", { name: "Folder" });
     const radios = within(pick).getAllByRole("radio");
     expect(radios[0]).toHaveProperty("checked", true);
-    expect(pick.textContent).toMatch(/Mac~\/GenAI\/modelsDownloads43 GB free/);
+    expect(pick.textContent).toMatch(/^Mac· Downloads✓T9/);
     expect(dlg.textContent).toContain("~/GenAI/models/Qwen-Image-2.1");
     fireEvent.click(radios[1]);
     expect(dlg.textContent).toContain("/Volumes/T9/models/Qwen-Image-2.1");
