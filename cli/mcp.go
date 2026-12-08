@@ -735,7 +735,7 @@ func (s *mcpServer) image(ctx context.Context, link string, limit int64) ([]byte
 	if link == "" {
 		return nil, ""
 	}
-	base, err := url.Parse(s.c.cfg.URL + "/")
+	base, err := url.Parse(s.c.baseURL() + "/")
 	if err != nil {
 		return nil, ""
 	}
@@ -749,7 +749,7 @@ func (s *mcpServer) image(ctx context.Context, link string, limit int64) ([]byte
 	if err != nil {
 		return nil, ""
 	}
-	resp, err := s.c.http.Do(req)
+	resp, err := s.c.hc().Do(req)
 	if err != nil {
 		return nil, ""
 	}

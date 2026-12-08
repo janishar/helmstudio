@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
 	"net"
 	"net/http/httptest"
 	"os"
@@ -137,4 +140,65 @@ func TestMCPReasons(t *testing.T) {
 func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
+}
+
+// Two helm mcp (two Claude Code sessions) on one app.json: the second takes the tokens the first refreshed to, never
+// sending the spent refresh token (the auth service would revoke the session).
+func TestAppSharedRefresh(t *testing.T) {
+	_, keyFile := appHome(t)
+	f := &fakeAPI{t: t, access: "at9"}
+	srv := httptest.NewServer(f)
+	t.Cleanup(srv.Close)
+	p := writeApp(t, map[string]string{"url": srv.URL, "api_key_file": keyFile, "access_token": "at1", "refresh_token": "rt1"})
+	c1, c2 := mcpClient(), mcpClient()
+	if err := c1.call("GET", "/auth/me", nil, 200, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := c2.call("GET", "/auth/me", nil, 200, nil); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := readConfig(p)
+	if f.refreshes != 1 || a.RefreshToken != "rt2" || c2.token() != "at2" {
+		t.Fatalf("refreshes %d, file %+v, c2 %s", f.refreshes, a, c2.token())
+	}
+	if m, _ := filepath.Glob(filepath.Join(filepath.Dir(p), ".helm-*")); len(m) != 0 {
+		t.Fatalf("temp files left: %v", m)
+	}
+}
+
+// A helm mcp that started before Connect, or whose app moved to another port, reads app.json again; a shell's
+// HELM_API_KEY never goes to the app's stack.
+func TestAppReload(t *testing.T) {
+	_, keyFile := appHome(t)
+	t.Setenv("HELM_API_KEY", "the-dev-stack-key")
+	f := &fakeAPI{t: t, access: "at1"}
+	srv := httptest.NewServer(f)
+	t.Cleanup(srv.Close)
+	c := mcpClient() // no app.json yet
+	if err := c.call("GET", "/auth/me", nil, 200, nil); !errors.Is(err, errNotSignedIn) {
+		t.Fatalf("before Connect: %v", err)
+	}
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	closed := "http://" + ln.Addr().String()
+	ln.Close()
+	writeApp(t, map[string]string{"url": closed, "api_key_file": keyFile, "access_token": "at1", "refresh_token": "rt1"})
+	if err := c.call("GET", "/auth/me", nil, 200, nil); !errors.Is(err, errAppDown) {
+		t.Fatalf("app down: %v", err)
+	}
+	writeApp(t, map[string]string{"url": srv.URL, "api_key_file": keyFile, "access_token": "at1", "refresh_token": "rt1"})
+	if err := c.call("GET", "/auth/me", nil, 200, nil); err != nil {
+		t.Fatalf("app on another port: %v", err)
+	}
+}
+
+// A connection the app's port resets or closes counts as the app not running.
+func TestAppGone(t *testing.T) {
+	for _, err := range []error{io.EOF, io.ErrUnexpectedEOF, &net.OpError{Op: "dial", Err: errors.New("i/o timeout")}} {
+		if !appGone(fmt.Errorf("Get x: %w", err)) {
+			t.Errorf("%v", err)
+		}
+	}
+	if appGone(errors.New("x509: certificate signed by unknown authority")) {
+		t.Error("a certificate error")
+	}
 }

@@ -477,7 +477,7 @@ func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.W
 	if err := c.callCtx(ctx, http.MethodGet, "/v1/studio/takes/"+url.PathEscape(takeID), nil, http.StatusOK, &t); err != nil {
 		return "", err
 	}
-	base, err := url.Parse(c.cfg.URL + "/")
+	base, err := url.Parse(c.baseURL() + "/")
 	if err != nil {
 		return "", err
 	}
@@ -488,7 +488,7 @@ func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.W
 	if filepath.Ext(out) == "" {
 		out += path.Ext(link.Path)
 	}
-	if err := fetch(ctx, c.http, link.String(), out); err != nil {
+	if err := fetch(ctx, c.hc(), link.String(), out); err != nil {
 		return "", err
 	}
 	fmt.Fprintln(stdout, out)

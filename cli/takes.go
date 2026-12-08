@@ -251,7 +251,7 @@ var probeLength = func(path string) (float64, error) {
 
 // put sends a file's bytes to a signed files_service link (the signature is the auth: no key, no token).
 func (c *client) put(ctx context.Context, uploadURL string, body io.Reader, size int64, ct string) error {
-	base, err := url.Parse(c.cfg.URL + "/")
+	base, err := url.Parse(c.baseURL() + "/")
 	if err != nil {
 		return err
 	}
@@ -265,7 +265,7 @@ func (c *client) put(ctx context.Context, uploadURL string, body io.Reader, size
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", ct)
-	resp, err := c.http.Do(req)
+	resp, err := c.hc().Do(req)
 	if err != nil {
 		return err
 	}

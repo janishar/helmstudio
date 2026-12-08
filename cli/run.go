@@ -498,7 +498,7 @@ func (c *client) download(ctx context.Context, r run, dir, format string, stdout
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	base, err := url.Parse(c.cfg.URL + "/")
+	base, err := url.Parse(c.baseURL() + "/")
 	if err != nil {
 		return err
 	}
@@ -514,7 +514,7 @@ func (c *client) download(ctx context.Context, r run, dir, format string, stdout
 			return err
 		}
 		dest := filepath.Join(dir, r.ID+"_"+filepath.Base(name))
-		if err := fetch(ctx, c.http, link.String(), dest); err != nil {
+		if err := fetch(ctx, c.hc(), link.String(), dest); err != nil {
 			return fmt.Errorf("output %d: %w", o.Index, err)
 		}
 		if o.TakeID != "" {

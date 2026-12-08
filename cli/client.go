@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -116,15 +117,58 @@ func saveConfig(c config) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(p, b, 0o600); err != nil {
+	// a whole new file put in place: another helm (a second Claude Code session) never reads half of one
+	tmp, err := os.CreateTemp(filepath.Dir(p), ".helm-*.json")
+	if err != nil {
 		return err
 	}
-	return os.Chmod(p, 0o600) // WriteFile keeps the mode of an existing file
+	defer os.Remove(tmp.Name()) // gone after the rename
+	if _, err := tmp.Write(b); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), p)
 }
 
-// apiKey is HELM_API_KEY, else the contents of the configured key file.
+// loginPath is the file c's login came from: app.json or config.json.
+func loginPath(c config) (string, error) {
+	if c.fromApp {
+		return appConfigPath()
+	}
+	return configPath()
+}
+
+// lockLogin holds an exclusive lock (flock on <file>.lock) on the login file while one helm refreshes its tokens: each
+// helm mcp (one per Claude Code session) shares the session, and a refresh token is spent once.
+func lockLogin(c config) (unlock func(), err error) {
+	p, err := loginPath(c)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return nil, err
+	}
+	f, err := os.OpenFile(p+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+		f.Close()
+		return nil, err
+	}
+	return func() { _ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN); f.Close() }, nil
+}
+
+// apiKey is HELM_API_KEY, else the contents of the configured key file. For app.json it is always its key file: a
+// shell's HELM_API_KEY (the dev stack's) would be refused by the app's stack.
 func apiKey(c config) (string, error) {
-	if k := os.Getenv("HELM_API_KEY"); k != "" {
+	if k := os.Getenv("HELM_API_KEY"); k != "" && !c.fromApp {
 		return k, nil
 	}
 	if c.APIKeyFile == "" {
@@ -143,10 +187,19 @@ func apiKey(c config) (string, error) {
 	return strings.TrimSpace(string(b)), nil
 }
 
+// dialTimeout bounds a connect: the studio is local or near, so a stack that is gone answers fast, not at apiTimeout.
+const dialTimeout = 5 * time.Second
+
+func transport() *http.Transport {
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.DialContext = (&net.Dialer{Timeout: dialTimeout, KeepAlive: 30 * time.Second}).DialContext
+	return t
+}
+
 // httpClient trusts caFile's certificates besides the system's.
 func httpClient(caFile string) (*http.Client, error) {
 	if caFile == "" {
-		return &http.Client{}, nil
+		return &http.Client{Transport: transport()}, nil
 	}
 	pem, err := os.ReadFile(caFile)
 	if err != nil {
@@ -159,13 +212,14 @@ func httpClient(caFile string) (*http.Client, error) {
 	if !roots.AppendCertsFromPEM(pem) {
 		return nil, fmt.Errorf("ca_file %s: no certificate", caFile)
 	}
-	t := http.DefaultTransport.(*http.Transport).Clone()
+	t := transport()
 	t.TLSClientConfig = &tls.Config{RootCAs: roots}
 	return &http.Client{Transport: t}, nil
 }
 
 // client calls the API with the client's key and the user's token; a 401 refreshes the tokens once and retries.
-// helm mcp calls it from several goroutines: mu guards the tokens, and one refresh runs at a time (rmu).
+// helm mcp calls it from several goroutines: mu guards cfg, key, http and down (reload swaps them), and one refresh
+// runs at a time (rmu).
 type client struct {
 	cfg  config
 	key  string
@@ -173,13 +227,52 @@ type client struct {
 	http *http.Client
 	mu   sync.Mutex
 	rmu  sync.Mutex
-	down error // helm mcp with no usable login: every call answers this
+	down error // helm mcp with no usable login: every call answers this, until reload finds one
 }
 
 func (c *client) token() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.cfg.AccessToken
+}
+
+// baseURL is the studio's URL now (reload may change it).
+func (c *client) baseURL() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cfg.URL
+}
+
+// hc is the HTTP client now (reload may change it).
+func (c *client) hc() *http.Client {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.http
+}
+
+// reload reads the login again (loadLogin): a helm mcp that started before Connect, or that kept an old URL or tokens
+// while the app restarted on another port or was disconnected and connected again. changed says it now differs (a
+// call is worth sending again); a login that can't be read leaves the client as it was.
+func (c *client) reload() (changed bool) {
+	cfg, err := loadLogin()
+	if err != nil {
+		return false
+	}
+	key, err := apiKey(cfg)
+	if err != nil {
+		return false
+	}
+	hc, err := httpClient(cfg.CAFile)
+	if err != nil {
+		return false
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	changed = c.down != nil || cfg.URL != c.cfg.URL || cfg.AccessToken != c.cfg.AccessToken || key != c.key
+	if changed {
+		c.cfg, c.key, c.http, c.down = cfg, key, hc, nil
+	}
+	return changed
 }
 
 func newClient(c config) (*client, error) {
@@ -216,31 +309,45 @@ func readError(resp *http.Response) error {
 }
 
 func (c *client) send(ctx context.Context, method, path string, body []byte, hdr http.Header) (*http.Response, error) {
-	if c.down != nil {
-		return nil, c.down
+	c.mu.Lock()
+	down := c.down
+	c.mu.Unlock()
+	if down != nil && !c.reload() { // helm mcp started before Connect: read the login again
+		return nil, down
 	}
-	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.cfg.URL, "/")+path, bytes.NewReader(body))
+	c.mu.Lock()
+	base, key, tok, hc, fromApp := c.cfg.URL, c.key, c.cfg.AccessToken, c.http, c.cfg.fromApp
+	c.mu.Unlock()
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(base, "/")+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
 	for k, v := range hdr {
 		req.Header[k] = v
 	}
-	req.Header.Set("X-API-Key", c.key)
+	req.Header.Set("X-API-Key", key)
 	if c.app != "" {
 		req.Header.Set("X-Helm-Client", c.app)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if tok := c.token(); tok != "" {
+	if tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	resp, err := c.http.Do(req)
-	if err != nil && c.cfg.fromApp && errors.Is(err, syscall.ECONNREFUSED) {
+	resp, err := hc.Do(req)
+	if err != nil && fromApp && ctx.Err() == nil && appGone(err) {
 		return nil, errAppDown
 	}
 	return resp, err
+}
+
+// appGone is a connect or answer that failed the way a quit app's port does: refused, reset, closed or timed out on
+// connect (a VM port forwarder may still listen after the app quits).
+func appGone(err error) bool {
+	var op *net.OpError
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, io.EOF) ||
+		errors.Is(err, io.ErrUnexpectedEOF) || (errors.As(err, &op) && op.Op == "dial")
 }
 
 // do sends the request; on a 401 it refreshes the tokens (saving them) and sends it once more.
@@ -252,10 +359,13 @@ func (c *client) do(ctx context.Context, method, path string, in any, hdr http.H
 			return nil, err
 		}
 	}
+	resp, err := c.send(ctx, method, path, body, hdr)
+	if errors.Is(err, errAppDown) && c.reload() { // the app came back on another port, or was connected again
+		resp, err = c.send(ctx, method, path, body, hdr)
+	}
 	c.mu.Lock()
 	stale, canRefresh := c.cfg.AccessToken, c.cfg.RefreshToken != ""
 	c.mu.Unlock()
-	resp, err := c.send(ctx, method, path, body, hdr)
 	if err != nil || resp.StatusCode != http.StatusUnauthorized || !canRefresh {
 		return resp, err
 	}
@@ -266,44 +376,64 @@ func (c *client) do(ctx context.Context, method, path string, in any, hdr http.H
 	return c.send(ctx, method, path, body, hdr)
 }
 
-// refresh gets new tokens unless another call already replaced the stale one.
+// refresh gets new tokens unless another call or another helm already replaced the stale ones. Every helm on the same
+// login (each Claude Code session runs its own helm mcp) refreshes under one file lock and reads the file first: a
+// refresh token another helm spent is never sent again (the auth service would revoke the whole session).
 func (c *client) refresh(ctx context.Context, stale string) error {
 	c.rmu.Lock()
 	defer c.rmu.Unlock()
 	if c.token() != stale {
 		return nil
 	}
+	c.mu.Lock()
+	mine := c.cfg
+	c.mu.Unlock()
+	expired := func(err error) error {
+		if mine.fromApp {
+			return errNotSignedIn
+		}
+		return fmt.Errorf("session expired, run helm login (%w)", err)
+	}
+	unlock, err := lockLogin(mine)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	p, err := loginPath(mine)
+	if err != nil {
+		return err
+	}
+	cur, err := readConfig(p) // Disconnect deleted app.json, or helm logout emptied config.json: never made again here
+	if err != nil || cur.RefreshToken == "" {
+		return expired(errors.New("signed out"))
+	}
+	cur.fromApp = mine.fromApp
+	if cur.RefreshToken != mine.RefreshToken { // another helm refreshed (or Connect ran again): its tokens
+		c.mu.Lock()
+		c.cfg = cur
+		c.mu.Unlock()
+		return nil
+	}
+	c.mu.Lock()
+	c.cfg.URL = cur.URL // the app may have moved it
+	c.mu.Unlock()
 	var s session
-	resp, err := c.send(ctx, http.MethodPost, "/auth/refresh", mustJSON(map[string]string{"refresh_token": c.cfg.RefreshToken}), nil)
+	resp, err := c.send(ctx, http.MethodPost, "/auth/refresh", mustJSON(map[string]string{"refresh_token": mine.RefreshToken}), nil)
 	if err != nil {
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		if c.cfg.fromApp {
-			return errNotSignedIn
-		}
-		return fmt.Errorf("session expired, run helm login (%w)", readError(resp))
+		return expired(readError(resp))
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&s); err != nil {
 		return err
 	}
+	cur.AccessToken, cur.RefreshToken = s.AccessToken, s.RefreshToken
 	c.mu.Lock()
-	c.cfg.AccessToken, c.cfg.RefreshToken = s.AccessToken, s.RefreshToken
-	cfg := c.cfg
+	c.cfg = cur
 	c.mu.Unlock()
-	if cfg.fromApp { // keep the url the app may have rewritten; Disconnect deleted the file: never made again here
-		p, err := appConfigPath()
-		if err != nil {
-			return err
-		}
-		cur, err := readConfig(p)
-		if err != nil {
-			return errNotSignedIn
-		}
-		cfg.URL = cur.URL
-	}
-	return saveConfig(cfg)
+	return saveConfig(cur)
 }
 
 // call sends a JSON request and decodes a JSON answer into out (nil = discard); a status other than want is an error.
