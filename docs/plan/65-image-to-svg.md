@@ -191,3 +191,5 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 2. Mac runtime: **the runner's shared env first**, with a device patch; its own venv only if phase 0 shows a real
    clash on transformers 5 (owner, 2026-12-08: "yes try shared first"; their rule: one env, own venv only on a shown
    clash). Porting upstream's remote code wholesale not picked.
+3. vtracer trace mode: **only if needed**, when phase 0 shows Unlimited-SVG fails on the Mac or takes over 5 min a
+   logo (owner, 2026-12-08: "Only if needed").
