@@ -755,6 +755,7 @@ function Editor({ board }: { board: Board }) {
     current ?? sendsList.list.find((s) => s.status === "done" && s.timeline_id && !s.timeline_gone);
   const flows = useSendFlows({
     doc,
+    name: board.name,
     sends: board.sends,
     current,
     latest: latestSend,

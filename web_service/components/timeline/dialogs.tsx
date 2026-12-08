@@ -603,13 +603,17 @@ export function Export({
   onClose,
   tl,
   range = null,
+  sending,
 }: {
   open: boolean;
   onClose: () => void;
-  tl: Timeline;
+  /** null while Magic's board is still being sent (plan 62 MD15) */
+  tl: Timeline | null;
   range?: [number, number] | null;
+  /** MD15: the board's send before the export: its step ("baking 1/2"), or why it failed, with Retry */
+  sending?: { name: string; line: string | null; error?: string; onRetry: () => void };
 }) {
-  const [name, setName] = useState(tl.name);
+  const [name, setName] = useState(tl?.name ?? sending?.name ?? "");
   const [ext, setExt] = useState(".mp4");
   return (
     <Modal
@@ -624,10 +628,58 @@ export function Export({
         </label>
       }
     >
-      <ExportBody tl={tl} onClose={onClose} range={range} name={name} setExt={setExt} />
+      {tl ? (
+        <ExportBody tl={tl} onClose={onClose} range={range} name={name} setExt={setExt} />
+      ) : (
+        <div className={BOX}>
+          {/* MD15: the board's send first, said in the dialog, Cancel stops waiting; a failure inline with Retry */}
+          {sending?.error ? (
+            <div className="flex items-center gap-2.5 rounded-field bg-s2 px-3 py-2 text-meta">
+              <span className="grow text-bad">{sending.error}</span>
+              <button type="button" className="chip sm" onClick={sending.onRetry}>
+                Retry
+              </button>
+            </div>
+          ) : (
+            <div
+              role="status"
+              className="flex items-center gap-2.5 rounded-field bg-s2 px-3 py-2 text-meta"
+            >
+              <span className="grow">
+                Sending the board{sending?.line ? ` · ${sending.line}` : ""}
+              </span>
+              <span className="relative h-1 w-24 overflow-hidden rounded-full bg-s4">
+                <span
+                  className="absolute inset-y-0 left-0 rounded-full bg-a1"
+                  style={{ width: `${sendPct(sending?.line)}%` }}
+                />
+              </span>
+              <button type="button" className="chip sm" onClick={onClose}>
+                Cancel
+              </button>
+            </div>
+          )}
+          <Skeleton rows={5} />
+          <div className="mfoot mt-auto">
+            <span className="grow" />
+            <button type="button" className="ghost h-key" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="key h-key px-[18px] text-[13px]" disabled>
+              Export
+            </button>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }
+
+/** How far the board's send is ("baking 1/2": half), for its bar; sending alone a sliver. */
+export const sendPct = (line?: string | null) => {
+  const m = /(\d+)\/(\d+)/.exec(line ?? "");
+  return m ? Math.round((Number(m[1]) / Math.max(1, Number(m[2]))) * 100) : 8;
+};
 
 /** A popup's row: ✓ when picked, a value at the right; a pick closes the popup. */
 function Row({
