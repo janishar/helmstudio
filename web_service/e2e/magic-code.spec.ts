@@ -293,7 +293,9 @@ test("Done: its menu and the take's (frame 4); Send to Timeline takes it", async
   await page.screenshot({ path: `${SHOTS}/4-menu-rerender.png` });
   await page.keyboard.press("Escape");
   // Send to Timeline: a new sequence with the Code shot's take
-  await page.getByRole("button", { name: "Send to Timeline" }).click();
+  // plan 62 (S3): Send ▾ › Send to Timeline
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Send to Timeline" }).click();
   const send = page.getByRole("dialog", { name: /Send to Timeline/ });
   await expect(send).toContainText("1 shot on V1");
   await page.screenshot({ path: `${SHOTS}/5-send.png` });
@@ -353,8 +355,11 @@ test("Tabletop, the widest foot: one row, the dialog inside 1440 × 900", async 
 test("Run board above the limit: the ask card's rows (frame 5); the Assistant's magic_run card", async () => {
   await page.request.put("/api/v1/studio/magic/settings", { data: { ask_above_gpu_minutes: 0 } });
   await page.reload();
-  await page.getByRole("button", { name: /^Run board/ }).click();
-  const card = page.getByRole("alertdialog", { name: "Run the board?" });
+  await page
+    .getByRole("toolbar", { name: "Board tools" })
+    .getByRole("button", { name: /^Run \d/ })
+    .click();
+  const card = page.getByRole("alertdialog", { name: /^Run \d+\?$/ });
   await expect(card).toBeVisible({ timeout: 30_000 });
   await expect(card).toContainText("Tokens");
   await page.screenshot({ path: `${SHOTS}/5-ask.png` });

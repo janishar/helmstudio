@@ -290,10 +290,14 @@ describe("Magic's toolbar", () => {
     // a button's own words where the item's are shorter
     const TWIN: Record<string, string> = { "Play the board": "Play", "Pause the board": "Pause" };
     const missing = names.filter(
-      (n) => !labels.includes(TWIN[n] ?? n) && !/^\d+ hidden$/.test(n) && !/^Run board/.test(n),
+      (n) => !labels.includes(TWIN[n] ?? n) && !/^\d+ hidden$/.test(n) && !/^Run/.test(n),
     );
     expect(missing).toEqual([]);
-    expect(labels).toContain("Run board");
+    expect(labels.some((l) => /^Run( \d+)?$/.test(l))).toBe(true);
+    // plan 62: the header's Versions and Send ▾'s three are toolbar items too
+    expect(labels).toEqual(
+      expect.arrayContaining(["Versions", "Send to Timeline", "Export", "Shortcuts"]),
+    );
     expect(coverage("magic", [items]).unlisted).toEqual([]);
     // they render from their items: Snap, Insert / Overwrite, Play and Run board too
     for (const b of tools.querySelectorAll(

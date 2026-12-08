@@ -4,16 +4,14 @@
 // board_edit card (dashed green new, dashed blue moved, faded removed) with Apply and Discard, which answer the card,
 // and History: the board's kept revisions, "by Assistant" for the Assistant's, Restore rev N.
 import { noSubscribe } from "@/lib/hydrated";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Clock3, History as HistoryIcon, RotateCcw } from "lucide-react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { Clock3 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { historyMenu, proposalMenu, type Act } from "@/components/magic/menus";
+import { proposalMenu, type Act } from "@/components/magic/menus";
 import { magicMenu, magicPress } from "@/components/magic/press";
-import { ErrorNote, Modal } from "@/components/kit";
 import { useRegistry, type ScreenSpec, type ServerCards } from "@/components/assistant/tools";
-import { when } from "@/components/magic/send";
 import type { Proposal } from "@/components/magic/lanes";
-import { message, type S } from "@/lib/api";
+import type { S } from "@/lib/api";
 import { done, failed } from "@/lib/assistant";
 import { apply, secs, type Block, type Doc, type Op } from "@/lib/magic";
 
@@ -166,111 +164,12 @@ const OP_WORDS: Record<string, string> = {
   ducking: "Changed Duck music",
   canvas: "Changed the canvas",
 };
-const opWords = (s: string) => capital(OP_WORDS[s] ?? s.replace(/_/g, " "));
+export const opWords = (s: string) => capital(OP_WORDS[s] ?? s.replace(/_/g, " "));
 
 /** Who made a revision, in History's words. */
 export function byOf(r: Pick<Rev, "by" | "via">): { text: string; ai: boolean } {
   if (r.via === "assistant") return { text: "by Assistant", ai: true };
   return { text: r.by === "studio" ? "by studio" : "by you", ai: false };
-}
-
-/** "History": the board's kept revisions, newest first, each by you, by Assistant or by studio, and Restore. */
-export function HistoryChip({
-  revisions,
-  revision,
-  onRestore,
-}: {
-  revisions: (() => Promise<Rev[]>) | null;
-  revision: number;
-  onRestore: (revision: number) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [list, setList] = useState<Rev[] | null>(null);
-  const [pick, setPick] = useState<number | null>(null);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    if (!open || !revisions) return;
-    let gone = false;
-    revisions().then(
-      (l) => !gone && setList(l),
-      (e) => !gone && setError(message(e)),
-    );
-    return () => {
-      gone = true;
-    };
-  }, [open, revisions, revision]);
-  const restore = (r: Rev) => {
-    setOpen(false);
-    onRestore(r.revision);
-  };
-  const picked = pick ?? list?.find((r) => r.revision !== revision)?.revision ?? null;
-  return (
-    <>
-      <button
-        type="button"
-        className="chip bevel rounded-field bg-s4 max-md:hidden"
-        disabled={!revisions}
-        title={revisions ? undefined : "History needs a board in studio"}
-        onClick={() => {
-          setPick(null);
-          setOpen(true);
-        }}
-      >
-        <HistoryIcon size={13} aria-hidden />
-        History
-      </button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="History"
-        aside={<span className="text-[12px] text-t2">this board</span>}
-        width="w-[min(94vw,460px)]"
-      >
-        <div className="flex flex-col gap-1.5" role="listbox" aria-label="Revisions">
-          {error && <ErrorNote>{error}</ErrorNote>}
-          {!list && !error && <span className="text-[13px] text-t2">Reading…</span>}
-          {list?.map((r) => {
-            const by = byOf(r);
-            return (
-              <button
-                key={r.revision}
-                type="button"
-                role="option"
-                aria-selected={picked === r.revision}
-                onClick={() => setPick(r.revision)}
-                onDoubleClick={() => r.revision !== revision && restore(r)}
-                onContextMenu={(e) => openMenu(e, historyMenu({ restore }, r, revision))}
-                className={`flex min-h-9 items-center gap-2 rounded-field px-2.5 text-left text-[13px] ${picked === r.revision ? "bg-s4" : "bg-transparent"} ${r.revision === revision ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
-              >
-                <span
-                  className={`shrink-0 rounded-full px-1.5 text-[11px] leading-4 font-semibold ${by.ai ? "bg-[color-mix(in_srgb,#2f8f6a_50%,var(--s5))] text-[#d6f5e4]" : "bg-s5 text-t1b"}`}
-                >
-                  {by.text}
-                </span>
-                <span className="min-w-0 truncate">{opWords(r.ops_summary)}</span>
-                <span className="mono ml-auto shrink-0 text-[11px] text-t2">
-                  rev {r.revision} · {r.revision === revision ? "now" : when(r.saved_at)}
-                </span>
-              </button>
-            );
-          })}
-          {picked !== null && (
-            <button
-              type="button"
-              className="chip bevel mt-1 self-start rounded-field bg-s4"
-              disabled={picked === revision}
-              title={picked === revision ? "It's the board now" : undefined}
-              onClick={() => restore({ revision: picked } as Rev)}
-            >
-              <RotateCcw size={13} aria-hidden />
-              Restore rev {picked}
-            </button>
-          )}
-          <p className="m-0 text-[12px] text-t2">Restore makes a new revision; nothing is lost.</p>
-        </div>
-      </Modal>
-    </>
-  );
 }
 
 // ------------------------------------------------------------------ the screen's actions (tools/actions.json `magic`)

@@ -5,12 +5,11 @@
 import { SavedTextArea } from "@/components/expand-text";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Clapperboard, Clock, Download } from "lucide-react";
+import { Clock } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { ErrorNote, Modal, Toast } from "@/components/kit";
-import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { DissolveIcon, FadeIcon, KIND_NAME, MorphIcon } from "@/components/magic/icons";
-import { LENGTHS, joinMenu, sendMenu, type Act } from "@/components/magic/menus";
+import { LENGTHS, joinMenu, type Act } from "@/components/magic/menus";
 import { api, ApiError, getTimeline, message, ok, type S } from "@/lib/api";
 import { Export } from "@/components/timeline/dialogs";
 import {
@@ -193,43 +192,53 @@ export function currentSend(list: Send[], revision: number): Send | undefined {
   );
 }
 
-/** Send to Timeline: the icon button beside Export (the Timeline rail's icon). The board unchanged since a send: opens
- * that sequence once studio's dry run still has it (API 1.143: deleted in another tab, the dialog); else its dialog (a
- * new sequence). `onSent` gets the send it made. */
-export function SendButton({
+/** Send ▾'s three picks (RedesignMagicTimeline S3, S10): Send to Timeline (its dialog, a new sequence), Open in
+ * Timeline (the newest send's sequence; the board unchanged since a send: that one, once studio's dry run still has it,
+ * API 1.143; else the dialog) and Export (the board's sequence, then the Timeline's Export dialog over the board,
+ * alpha.11 row 30). `line` says an Export's step while it sends and bakes; `ui` holds the dialogs and the error. */
+export function useSendFlows({
   doc,
   sends,
   current,
+  latest,
   onSent,
+  onExport,
 }: {
   doc: Doc;
   sends: SendApi | null;
+  /** the board's own sequence: a send of this revision */
   current?: Send;
+  /** the newest send whose sequence is there */
+  latest?: Send;
   onSent: (s: Send) => void;
+  /** an Export's send (no toast: the Export dialog follows) */
+  onExport?: (s: Send) => void;
 }) {
   const [open, setOpen] = useState(false);
-  return (
+  const [line, setLine] = useState<string | null>(null);
+  const [tl, setTl] = useState<S<"Timeline"> | null>(null);
+  const [error, setError] = useState("");
+  const send = () => setOpen(true);
+  const openTimeline = async () => {
+    const s = current ? (await sends?.plan().catch(() => null))?.send : latest;
+    if (s?.status === "done" && s.timeline_id) window.location.assign(timelineHref(s.timeline_id));
+    else setOpen(true);
+  };
+  const exportBoard = async () => {
+    if (!sends || line !== null) return;
+    setError("");
+    setLine("sending");
+    try {
+      const s = await boardSequence(sends, setLine, onExport ?? onSent);
+      setTl(await getTimeline(s.timeline_id!));
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setLine(null);
+    }
+  };
+  const ui = (
     <>
-      <button
-        type="button"
-        className="chip bevel h-9 w-9 justify-center rounded-field bg-s4 px-0"
-        disabled={!sends}
-        aria-label={current ? "Open in Timeline" : "Send to Timeline"}
-        title={
-          sends
-            ? current
-              ? `Open in Timeline · ${current.name}`
-              : "Send to Timeline"
-            : "Sends need a board in studio"
-        }
-        onClick={async () => {
-          const s = current && (await sends?.plan().catch(() => null))?.send;
-          if (s?.status === "done" && s.timeline_id) window.location.assign(timelineHref(s.timeline_id));
-          else setOpen(true);
-        }}
-      >
-        <Clapperboard size={18} aria-hidden />
-      </button>
       {sends && (
         <SendDialog
           open={open}
@@ -242,8 +251,23 @@ export function SendButton({
           }}
         />
       )}
+      {tl && <Export open tl={tl} onClose={() => setTl(null)} />}
+      {error && (
+        <Toast
+          tone="bad"
+          onClose={() => setError("")}
+          actions={
+            <button type="button" className="chip" onClick={() => void exportBoard()}>
+              Retry
+            </button>
+          }
+        >
+          {error}
+        </Toast>
+      )}
     </>
   );
+  return { send, openTimeline, exportBoard, line, ui };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -270,63 +294,6 @@ export async function boardSequence(
     throw new Error(`Not sent${s.failure ? `: ${s.failure}` : ""}`);
   onSent(s);
   return s;
-}
-
-/** Export (the header's key): the board's sequence (sent first when the board changed), then the Timeline's Export
- * dialog over the board (alpha.11 row 30). */
-export function ExportButton({
-  sends,
-  onSent,
-}: {
-  sends: SendApi | null;
-  onSent: (s: Send) => void;
-}) {
-  const [line, setLine] = useState<string | null>(null);
-  const [tl, setTl] = useState<S<"Timeline"> | null>(null);
-  const [error, setError] = useState("");
-  const go = async () => {
-    if (!sends) return;
-    setError("");
-    setLine("sending");
-    try {
-      const s = await boardSequence(sends, setLine, onSent);
-      setTl(await getTimeline(s.timeline_id!));
-    } catch (e) {
-      setError(message(e));
-    } finally {
-      setLine(null);
-    }
-  };
-  return (
-    <>
-      <button
-        type="button"
-        className="key flex h-9 flex-col items-center justify-center rounded-field px-4 text-sm leading-tight"
-        disabled={!sends || line !== null}
-        title={sends ? undefined : "Exports need a board in studio"}
-        onClick={() => void go()}
-      >
-        <span className="flex items-center gap-1.5">
-          <Download size={14} aria-hidden className="max-md:hidden" />
-          Export
-        </span>
-        {line !== null && (
-          <small
-            className="mono text-[11px] font-medium tracking-normal max-md:hidden"
-            aria-live="polite"
-          >
-            {line}
-          </small>
-        )}
-      </button>
-      {tl && <Export open tl={tl} onClose={() => setTl(null)} />}
-      {error && (
-        <Toast tone="bad" onClose={() => setError("")}>
-          {error}
-        </Toast>
-      )}
-    </>
-  );
 }
 
 function SendDialog({
@@ -539,99 +506,6 @@ export function useSends(sends: SendApi | null) {
   }, [baking, tick]);
   const reload = useCallback(() => setTick((n) => n + 1), []);
   return { list: key ? list : [], reload };
-}
-
-/** "Sends · 2": the chip and the list (frame 9). */
-export function SendsChip({
-  list,
-  sends,
-  onRestore,
-  onChanged,
-}: {
-  list: Send[];
-  sends: SendApi | null;
-  onRestore: (revision: number) => void;
-  onChanged: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-  const act = {
-    open: (s: Send) => s.timeline_id && window.location.assign(timelineHref(s.timeline_id)),
-    restore: (s: Send) => {
-      setOpen(false);
-      onRestore(s.revision);
-    },
-    remove: (s: Send) => sends?.remove(s.id).then(onChanged, (e) => setError(message(e))),
-  };
-  // past 8 sends, the browser searches what was sent (all loaded)
-  const search = useSearch({ items: list, text: (s) => [s.name], id: (s) => s.id });
-  return (
-    <>
-      <button
-        type="button"
-        className="chip bevel rounded-field bg-s4 max-md:hidden"
-        disabled={!sends}
-        title={sends ? undefined : "Sends need a board in studio"}
-        onClick={() => setOpen(true)}
-      >
-        Sends · {list.length}
-      </button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title="Sends"
-        aside={<span className="text-[12px] text-t2">{list.length}</span>}
-        width="w-[min(94vw,420px)]"
-      >
-        <div className="mg-side flex flex-col gap-2">
-          {error && <ErrorNote>{error}</ErrorNote>}
-          {!list.length && <span className="text-[13px] text-t2">Nothing sent yet</span>}
-          {search.show && <SearchField {...search.field} label="Search sends" autoFocus />}
-          {search.q && !search.shown.length && (
-            <NoMatch what="sends" onClear={() => search.setQ("")} />
-          )}
-          {search.shown.map((s) => (
-            <div key={s.id} className="nr" onContextMenu={(e) => openMenu(e, sendMenu(act, s))}>
-              <Clapperboard size={14} aria-hidden />
-              <span className="min-w-0 truncate">
-                <b>
-                  <Marked text={s.name} q={search.q} />
-                </b>
-              </span>
-              <span className="mono">
-                rev {s.revision} ·{" "}
-                {s.status === "baking"
-                  ? `baking ${s.baked}/${s.bakes}`
-                  : s.status === "failed"
-                    ? "not sent"
-                    : when(s.made_at)}
-              </span>
-              {s.status === "done" && s.timeline_id && !s.timeline_gone ? (
-                <Link
-                  className="chip bevel h-7 rounded-[9px] bg-s4 text-[12px]"
-                  href={timelineHref(s.timeline_id)}
-                >
-                  Open
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  className="chip bevel h-7 rounded-[9px] bg-s4 text-[12px]"
-                  title={s.failure ?? (s.timeline_gone ? "Its sequence was deleted" : undefined)}
-                  onClick={(e) => openMenu(e, sendMenu(act, s))}
-                >
-                  ⋯
-                </button>
-              )}
-            </div>
-          ))}
-          <p className="m-0 text-[12px] text-t2">
-            Each send is its own sequence; editing it there never changes the board.
-          </p>
-        </div>
-      </Modal>
-    </>
-  );
 }
 
 /** The toast while a send bakes (it stays) and once it is sent or failed (6 s; kit Toast). */

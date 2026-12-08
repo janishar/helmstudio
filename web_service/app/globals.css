@@ -1672,6 +1672,43 @@
     background: var(--s3);
     color: var(--t1);
   }
+  /* plan 62 (RedesignDialogs 4.7): the shortcuts sheet: three columns of groups, a label then its key caps */
+  .sks {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px 28px;
+  }
+  .sks dl {
+    margin: 8px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sks dl div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .sks dt {
+    flex: 1 1 auto;
+    font-size: 13px;
+  }
+  .sks dd {
+    margin: 0;
+    display: flex;
+    gap: 3px;
+  }
+  .sks kbd {
+    min-width: 20px;
+    padding: 0 5px;
+    border-radius: 5px;
+    background: var(--s3);
+    color: var(--t1);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 20px;
+    text-align: center;
+  }
   /* the Assistant drawer (docs/mock/Assistant.dc.html: .drw, the phone .sheet and their parts), scoped to .ast */
   /* plan 62 P1 (RedesignShell 3.1): the Assistant open is a 1.5 px line ring on its item, its tile lit */
   .dock-item[aria-expanded="true"] {

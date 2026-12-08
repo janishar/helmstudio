@@ -35,7 +35,15 @@ const goingOf = (w: S<"MagicBoard">): Going[] => [
     .map((r) => ({ run: r.run_id, block: r.asset, by: "user" as const })),
 ];
 
-export type BoardRow = { id: string; name: string; lanes?: number; updated_at?: string };
+export type BoardRow = {
+  id: string;
+  name: string;
+  lanes?: number;
+  updated_at?: string;
+  /** its length (Cards 2.9) */
+  frames?: number;
+  fps?: number;
+};
 export type Snapshot = { id: string; name: string; at: string; rev?: number; doc?: Doc };
 
 /** One open board and what the page does to it. */
@@ -347,7 +355,16 @@ export function useApiBoard():
     () =>
       queue(async () => {
         const { boards: list } = await ok(api.GET("/v1/studio/magic/boards"));
-        setBoards(list.map(({ id, name, lanes, updated_at }) => ({ id, name, lanes, updated_at })));
+        setBoards(
+          list.map(({ id, name, lanes, updated_at, frames, fps }) => ({
+            id,
+            name,
+            lanes,
+            updated_at,
+            frames,
+            fps,
+          })),
+        );
         // the board the address names (the Assistant's navigate, API 1.87), else the one open last
         const asked = new URLSearchParams(location.search).get("b");
         const want =

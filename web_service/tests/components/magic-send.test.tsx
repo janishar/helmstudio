@@ -14,7 +14,7 @@ import {
   when,
   boardSequence,
   currentSend,
-  SendButton,
+  useSendFlows,
   type SendApi,
   type Send,
   type SendPlan,
@@ -230,6 +230,22 @@ describe("Export: the board's sequence", () => {
   });
 });
 
+/** Send ▾'s picks (plan 62 S3, S10) as two buttons. */
+function Flows(p: Parameters<typeof useSendFlows>[0]) {
+  const f = useSendFlows(p);
+  return (
+    <>
+      <button type="button" onClick={f.send}>
+        Send to Timeline
+      </button>
+      <button type="button" onClick={() => void f.openTimeline()}>
+        Open in Timeline
+      </button>
+      {f.ui}
+    </>
+  );
+}
+
 describe("Send to Timeline: the board's current send", () => {
   const s = (over: Partial<Send>) =>
     ({
@@ -251,7 +267,7 @@ describe("Send to Timeline: the board's current send", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     render(
-      <SendButton
+      <Flows
         doc={sampleBoard().doc}
         sends={{ key: "b1", plan: async () => ({ plan, send: s({}), reused: true }) } as SendApi}
         current={s({})}
@@ -268,7 +284,7 @@ describe("Send to Timeline: the board's current send", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     render(
-      <SendButton
+      <Flows
         doc={sampleBoard().doc}
         sends={{ key: "b1", plan: async () => ({ plan }) } as SendApi}
         current={s({})}
@@ -287,7 +303,7 @@ describe("Send to Timeline: the board's current send", () => {
     const send = vi.fn(async () => baking);
     const onSent = vi.fn();
     render(
-      <SendButton
+      <Flows
         doc={sampleBoard().doc}
         sends={
           {

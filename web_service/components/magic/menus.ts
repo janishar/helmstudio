@@ -5,6 +5,7 @@
 import { askName } from "@/components/name-dialog";
 import {
   ArrowDown,
+  AlignStartVertical,
   ArrowDownUp,
   ArrowUp,
   AtSign,
@@ -1037,6 +1038,24 @@ export function multiMenu(a: Act, ids: string[]): { title: string; items: Item[]
         icon: ArrowDownUp,
         off: lanes.size > 1 ? "Pick blocks from one lane" : undefined,
         items: laneItems(a, ids, [...lanes][0]),
+      },
+      // plan 62 (MD12, open point 14): each block starts where the first selected one starts (one per lane)
+      {
+        id: "multi.align",
+        label: "Align",
+        icon: AlignStartVertical,
+        off:
+          lanes.size < bs.length
+            ? "Pick one block a lane"
+            : bs.every((b) => b.at === bs[0].at)
+              ? "Already aligned"
+              : undefined,
+        onPick: () =>
+          a.edit(
+            bs
+              .filter((b) => b.at !== bs[0].at)
+              .map((b): Op => ({ op: "move", ids: [b.id], dt: bs[0].at - b.at, mode: a.mode })),
+          ),
       },
       ...fitTimeItems(a, bs),
       { id: "multi.add_effect", label: "Add effect", icon: Blend, items: effectItems(a, ids) },

@@ -107,7 +107,8 @@ describe("the board", () => {
     expect(screen.getByRole("button", { name: "Dissolve 0.5 s, join" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Cut, join" })).toBeTruthy();
     expect(screen.getByText("Empty · click to add")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Player, floating" })).toBeTruthy();
+    // plan 62 S5: the side panel open, the player docks at its top
+    expect(screen.getByRole("region", { name: "Player" })).toBeTruthy();
   });
 
   it("select a shot: its details and what is tied to it; Delete closes the gap; Undo puts it back", async () => {
@@ -312,19 +313,27 @@ describe("the board", () => {
     expect(blockEl(/Voice block Line 1, 3.4 s/)).toBeTruthy();
   });
 
-  it("what to fix is one warning icon at the bottom left, its list upward with each fix (frame 11)", async () => {
+  it("what to fix is a ⚠ N chip in the tool row, its list in groups, a row's Run and ⋯ (MD16)", async () => {
     await board();
-    const icon = screen.getByRole("button", { name: "1 block to fix: 1 out of date" });
+    const icon = within(screen.getByRole("toolbar", { name: "Board tools" })).getByRole("button", {
+      name: "1 block to fix: 1 out of date",
+    });
     expect(icon.getAttribute("aria-expanded")).toBe("false");
     // no bar under the toolbar any more
     expect(screen.queryByText("Shot 3 out of date")).toBeNull();
     const list = popOf("Blocks to fix");
+    expect(list.textContent).toContain("Out of date · 1");
     const [row] = within(list).getAllByRole("listitem", { hidden: true });
     expect(row.textContent).toContain("Shot 3");
-    expect(row.textContent).toContain("out of date");
     expect(within(row).getByText("Run", { selector: "button" })).toBeTruthy();
-    expect(within(row).getByText("Pin take", { selector: "button" })).toBeTruthy();
-    expect(within(list).getByText("Run all (1)", { selector: "button" })).toBeTruthy();
+    fireEvent.click(within(row).getByRole("button", { name: "Shot 3: more", hidden: true }));
+    expect(
+      within(popOf("Shot 3 · puddle"))
+        .getAllByRole("menuitem", { hidden: true })
+        .map((x) => x.textContent),
+    ).toEqual(expect.arrayContaining([expect.stringContaining("Pin take")]));
+    closeMenu();
+    expect(within(list).getByText("Run all 1", { selector: "button" })).toBeTruthy();
     // its name selects the block; a right-click gives the block's menu
     fireEvent.click(within(row).getByText("Shot 3").closest("button")!);
     expect(blockEl(/Video block Shot 3/).getAttribute("aria-pressed")).toBe("true");
@@ -333,11 +342,12 @@ describe("the board", () => {
     closeMenu();
   });
 
-  it("Play beside Run board plays the board from the playhead and turns into Pause (frame 1)", async () => {
+  it("Play beside Run plays the board from the playhead and turns into Pause (frame 1)", async () => {
     await board();
     const bar = screen.getByRole("toolbar", { name: "Board tools" });
     const play = within(bar).getByRole("button", { name: "Play the board" });
-    expect(play.nextElementSibling?.textContent).toContain("Run board");
+    // plan 62 S3: one main button by state: Stop while Shot 2 runs
+    expect(play.nextElementSibling?.textContent).toContain("Stop");
     fireEvent.click(play);
     expect(
       within(bar).getByRole("button", { name: /Pause the board|Play the board/ }),
@@ -350,9 +360,29 @@ describe("the board", () => {
       configurable: true,
     });
     await board();
-    const fp = screen.getByRole("region", { name: "Player, floating" });
+    const fp = screen.getByRole("region", { name: "Player" });
     fireEvent.click(within(fp).getByRole("button", { name: "Full screen" }));
     expect(req).toHaveBeenCalledTimes(1);
+  });
+  it("plan 62: Send ▾'s three, ? opens the shortcuts, the player floats once the side panel closes", async () => {
+    await board();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      within(popOf("Send"))
+        .getAllByRole("menuitem", { hidden: true })
+        .map((x) => x.textContent),
+    ).toEqual([
+      expect.stringContaining("Send to Timeline"),
+      expect.stringContaining("Open in Timeline"),
+      expect.stringContaining("Export"),
+    ]);
+    closeMenu();
+    fireEvent.keyDown(window, { key: "?", shiftKey: true });
+    expect(screen.getByRole("dialog", { name: "Shortcuts" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Player" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Side panel" }));
+    expect(screen.queryByRole("region", { name: "Player" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Player, floating" })).toBeTruthy();
   });
   it("the side panel's toggle is remembered in this browser", async () => {
     const { unmount } = await board();
@@ -388,7 +418,9 @@ describe("the board", () => {
     ).toEqual({
       target: { width: 720, height: 1280, fps: 30, sample_rate: 48000 },
     });
-    expect(screen.getByTitle("Canvas: change size or fps").textContent).toBe("720 × 1280 · 30 fps");
+    expect(screen.getByRole("button", { name: "Canvas 720 × 1280 · 30 fps" }).textContent).toBe(
+      "9:16 · 30",
+    );
     expect(
       (screen.getByRole("button", { name: "Build from a brief" }) as HTMLButtonElement).disabled,
     ).toBe(true);

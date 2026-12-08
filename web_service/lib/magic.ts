@@ -912,6 +912,23 @@ export const FIT_WORDS: Record<Fit, string> = {
 /** "848 × 480 · 24 fps" */
 export const canvasText = (t: { width: number; height: number; fps: number }) =>
   `${t.width} × ${t.height} · ${t.fps} fps`;
+/** The header's short canvas (RedesignMagicTimeline S1): "16:9 · 24" by the nearest common shape within 2 % (848 × 480
+ * is 16:9), else "1000×700 · 24". */
+export function canvasShort(t: { width: number; height: number; fps: number }): string {
+  const r = t.width / t.height;
+  const shape = (
+    [
+      [16, 9],
+      [9, 16],
+      [1, 1],
+      [4, 3],
+      [3, 4],
+      [21, 9],
+      [4, 5],
+    ] as const
+  ).find(([w, h]) => Math.abs(r / (w / h) - 1) < 0.02);
+  return `${shape ? `${shape[0]}:${shape[1]}` : `${t.width}×${t.height}`} · ${+t.fps.toFixed(3)}`;
+}
 /** Whether two sizes have the same shape (nothing to fit). */
 export const sameShape = (
   a: { width: number; height: number },

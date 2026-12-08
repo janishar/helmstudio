@@ -190,11 +190,11 @@ export async function magicPress(
       return {
         card: {
           kind: "magic_run",
-          title: "Run the board?",
-          rows: [["Runs", "every block that isn't done"]],
+          title: `${f!.item.label}?`,
+          rows: [["Runs", real.sel.length ? "the selected blocks" : "every block that isn't done"]],
           tags: ["uses the GPU"],
           go: "RUN",
-          fine: "The same as Run board. Above your limit the board asks again.",
+          fine: "The same as Run on the board. Above your limit the board asks again.",
         },
         yes: async () => (pick(f!.item), done(`You clicked RUN · ${line}`)),
       };
@@ -206,7 +206,7 @@ export async function magicPress(
           rows: [["Stops", f!.item.label]],
           tags: ["can't be undone"],
           go: "STOP",
-          fine: "The same as Stop runs: it asks there once more. What they made so far stays.",
+          fine: "The same as Stop on the board: it asks there once more. What they made so far stays.",
         },
         yes: async () => (pick(f!.item), done(`You clicked STOP · ${line}`)),
       };

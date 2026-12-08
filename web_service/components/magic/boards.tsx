@@ -10,7 +10,8 @@ import { openMenu, type Item } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
 import type { Board, BoardRow } from "@/components/magic/use-board";
 import { Marked, NoMatch, SearchField, useSearch, useSlashOpens } from "@/components/search";
-import { when } from "@/lib/format";
+import { clock } from "@/lib/format";
+import { age } from "@/components/magic/header";
 import { SIZES } from "@/components/magic/canvas";
 
 /** The board name's menu for the Assistant (plan 46): its items, and Rename's save with a name. */
@@ -92,7 +93,7 @@ export function BoardSwitcher({
       id={search.rowId(b)}
       type="button"
       aria-current={b.id === board.id || undefined}
-      className={`flex flex-col items-start gap-0.5 rounded-field px-3 py-1.5 text-left hover:bg-s3 aria-[current]:bg-s3 ${search.rows[search.active] === b ? "sf-on" : ""}`}
+      className={`flex items-center gap-2 rounded-field px-3 py-1.5 text-left hover:bg-s3 ${search.rows[search.active] === b ? "sf-on" : ""}`}
       onClick={() => pick(b)}
       onContextMenu={(e) =>
         openMenu(e, {
@@ -118,14 +119,25 @@ export function BoardSwitcher({
         })
       }
     >
-      <span className="w-full truncate text-[13px] font-medium">
-        <Marked text={b.name} q={search.q} />
-      </span>
-      {b.updated_at && (
-        <span className="mono text-[11px] text-t2">
-          edited {when(b.updated_at)}
-          {b.lanes != null && ` · ${b.lanes} ${b.lanes === 1 ? "lane" : "lanes"}`}
+      {/* Cards 2.9: the name, then "edited 2 h · 5 lanes · 0:42"; the open board's a1 dot */}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-ui font-medium">
+          <Marked text={b.name} q={search.q} />
         </span>
+        {b.updated_at && (
+          <span className="mono text-micro text-t2">
+            {[
+              `edited ${age(b.updated_at)}`,
+              b.lanes != null && `${b.lanes} ${b.lanes === 1 ? "lane" : "lanes"}`,
+              b.frames != null && b.fps && clock(b.frames / b.fps),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
+      </span>
+      {b.id === board.id && (
+        <span className="h-2 w-2 shrink-0 rounded-full bg-a1" aria-label="Open now" />
       )}
     </button>
   );

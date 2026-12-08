@@ -2034,3 +2034,158 @@
   background: color-mix(in srgb, var(--a1) 18%, var(--s4));
   box-shadow: inset 0 0 0 1.5px var(--a1);
 }
+
+/* plan 62 P6a (RedesignMagicTimeline S1–S5, Cards 2.5): the stage chip, Versions' rows, the docked player, a dense
+   block by its width */
+.mg .stgc {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--s2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.mg .stgc:hover,
+.mg .stgc[aria-expanded="true"] {
+  background: var(--s3);
+}
+.mg .stgc .dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.mg .stgc .dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--s5);
+}
+.mg .stgc .dots i.on {
+  background: var(--t2);
+}
+.mg .stgc .dots i.cur {
+  width: 16px;
+  background: var(--a1);
+}
+.vrs .vr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 6px 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: left;
+}
+.vrs .vr:hover,
+.vrs .vr:focus-visible {
+  background: var(--s3);
+}
+.vrs .vr.on {
+  box-shadow: inset 0 0 0 1.5px var(--a1);
+}
+.vrs .vr em {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.vrs .vr.add {
+  color: var(--t2);
+  border: 1px dashed var(--dash);
+}
+.vrs .vr .by {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--s5);
+  color: var(--t1b);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.vrs .vr .by.ai {
+  background: color-mix(in srgb, var(--agent) 45%, var(--s5));
+}
+.vrs .vr-none {
+  margin: 0;
+  padding: 10px;
+  font-size: 13px;
+  color: var(--t2);
+}
+:is(.mg, .mg-side) .fp.dk {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: auto;
+}
+:is(.mg, .mg-side) .fp.dk .dkv {
+  position: relative;
+  display: flex;
+  max-height: 240px;
+}
+:is(.mg, .mg-side) .fp.dk .vid {
+  flex: 1 1 auto;
+}
+:is(.mg, .mg-side) .fp.dk .ctl {
+  height: 36px;
+  gap: 6px;
+}
+:is(.mg, .mg-side) .fp .skp,
+:is(.mg, .mg-side) .fp .skp button {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--t2);
+}
+:is(.mg, .mg-side) .fp .skp:hover,
+:is(.mg, .mg-side) .fp .skp button:hover {
+  color: var(--t1);
+}
+/* Cards 2.5: under 200 px a block's status is its dot and its refs and effects go; under 120 its marks go too */
+:is(.mg, .mg-side) .blk:is(.w1, .w2) .mst {
+  font-size: 0;
+  gap: 0;
+}
+:is(.mg, .mg-side) .blk:is(.w1, .w2) .bf :is(.rc, .fx, .mbg),
+:is(.mg, .mg-side) .blk.w1 .bf .cmarks {
+  display: none;
+}
+/* S1: the Assets row folded to one line, its toggle the opened shelf's head too */
+:is(.mg, .mg-side) .ashd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--t1);
+  font-size: 12px;
+}
+:is(.mg, .mg-side) .ashd:hover {
+  background: var(--s3);
+}
+:is(.mg, .mg-side) .ashd small {
+  color: var(--t2);
+}
+:is(.mg, .mg-side) .shelf.folded .ashd {
+  flex: 1 1 auto;
+}
+:is(.mg, .mg-side) .ashd[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+:is(.mg, .mg-side) .ath.sm {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  border-radius: 999px;
+}

@@ -339,14 +339,18 @@ describe("the board in studio", () => {
     await screen.findByRole("heading", { name: "A new board" });
     fireEvent.click(screen.getByRole("button", { name: "Lane" }));
     await waitFor(() => expect(boards[0].revision).toBe(2));
-    fireEvent.click(screen.getByRole("button", { name: /^Snapshots/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Save snapshot" }));
-    const side = screen.getByRole("complementary", { name: "Block details" });
-    expect(await within(side).findByText("Snapshot 1")).toBeTruthy();
+    // plan 62 (S2): Versions › Snapshots, Save now
+    fireEvent.click(screen.getByRole("button", { name: "Versions" }));
+    const versions = document.getElementById("magic-versions")!;
+    fireEvent.click(within(versions).getByRole("button", { name: "Save now", hidden: true }));
+    expect(await within(versions).findByText("Snapshot 1")).toBeTruthy();
     expect(calls.find((c) => c.path.endsWith("/snapshots") && c.method === "POST")?.body).toEqual({
       name: "Snapshot 1",
     });
-    const runBoard = screen.getByRole("button", { name: "Run board" }) as HTMLButtonElement;
+    const runBoard = within(screen.getByRole("toolbar", { name: "Board tools" })).getByRole(
+      "button",
+      { name: "Run" },
+    ) as HTMLButtonElement;
     expect(runBoard.disabled).toBe(true);
   });
 });
