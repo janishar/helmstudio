@@ -10,3 +10,9 @@ The Assistant's chats list (assistant/assistant.tsx `ChatsList`, `chats`): a men
 - Past 8 chats a SearchField sits under the head, above New chat (Search.dc.html frame 4), and opening Chats focuses it; while a query is typed every match shows (no Show older), the words marked, the ringed row `sf-on`. Esc clears, a second Esc closes the list.
 
 Arrow keys, Home and End move; Escape closes and returns to the button. The consumer provides the chats and which is open. Each chat row has its right-click menu (ContextMenu).
+
+## As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- See AssistantDrawer's Chats line: search, rows with title and when, the open one ticked, Older ›, Rename and Delete chat… on the shared menu.

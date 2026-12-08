@@ -17,3 +17,10 @@ The consumer provides the title, rows, estimate, go label and handlers. Cards on
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G4: one confirm card with Always allow; the waiting card is pinned above the composer (G5); G6 "Claude limit reached · resets 4:30" is a notice bar with the composer off.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- One confirm card: the question and one tag (GPU, Board, Delete, Plugin, Web), rows, takes, the estimate, Yes · Not now · Always allow (sentence case). Only a delete says Can't be undone; only a search says what leaves.
+- The waiting card pins above the box; answered, one line ("✓ Yes · Search the web"). Right-click Yes ↵, Not now esc, Always allow, Copy.

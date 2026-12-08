@@ -14,3 +14,11 @@ The app draws nodes and wires with React Flow; the preview places them by hand. 
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. Pipelines' node inspector is one skeleton for every node kind (RedesignTimelinePipelinesDeep PD3.0–3.13); the Graph header, toolbar and panel per CreateDeep CD16.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- **Create's Graph** (CD16): header workflow ▾, "N nodes", "N problems" (opens them), Saved / Saving… / Not saved; the toolbar pill + Node, Tidy, Undo, Redo, the zoom (a click: 100%), Fit, the wire colours in its (i); the preview card with Generate or "N problems ›". Nothing selected: the workflow (Template · Mac), Problems with count and !, "Select a node". A node's head: group tag, the rest in (i), Bypass a switch. Selected nodes ring `a1`. Loading: node shimmers, after 10s "Graph didn't load" with Retry. Graph params still use the old controls.
+- Compare: Wipe or Grid, "A · take N ▾" and "B · take N ▾", "One take only". Explain run: title, What went in and × on one line, Workflow with host, `helm run` with copy (none for a code shot), option objects as JSON.
+- Pipelines' graph is PipelineGraph.

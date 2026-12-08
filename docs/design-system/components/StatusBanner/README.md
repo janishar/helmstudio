@@ -14,3 +14,9 @@ When the app itself can't load (Kong has no healthy upstream, e.g. web is being 
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G11: "Studio not answering · retry in 8 s" with Retry now; the rail's popover lists each runner and host.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- "Studio not answering · retry in N s" with Retry.

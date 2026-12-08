@@ -20,3 +20,14 @@ One host, mounted once in the shell; any screen opens either dialog with `openTa
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G1–G18: take panel (title and meta; Use in › · Reuse settings · Add to timeline, the rest in ⋯; Made with / Lineage / Versions fold), Edit image (G8), Edit video and audio (G9), saved and failed (G10), full screen with "12 / 48" (G11), What went in (G12), Compare with Wipe and side by side (G13, shared by Upscale and Revoice), Rename and Save as look (G14; LoRAs toggle only when the take used LoRAs), Save as element (G15). Footers are the Modal `foot`.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Full screen (G11): name, "12 / 48", a video's time, ⋯ and right-click for the take's menu.
+- What went in (G12): picture, name and line ("Music · 3:30"), Prompt and Lyrics each with Copy, Inputs (thumbs, template, host, LoRAs or —, size · seed, render time, song), Made from; shimmer while it reads; Copy all and Reuse settings in the foot.
+- Compare (G13): Wipe or Side by side, the handle on the line, both sides named with size, one play with the time, Hear A / Hear B for a revoice; shared by Compare with original, Upscale and Revoice.
+- Save as look (G14): name, group, Copy as Prompt, LoRAs only when used, Picture as switches; saved "Saved · Lighting" with Open. Save as element (G15): titled so, Add, "Words after the prompt". Rename uses the shared footer.
+- Edit (G8, G9): takes the main column; tools at the side with their values; the changes with ×; "Couldn't save" in the footer; Save frame and the playhead in the header; "Saved · name" with Undo. The crop box drags by its eight handles (a ratio keeps its shape), moves whole, or redraws outside.
+- Edit code shot: Size and fps chips, "Re-render · 0 tokens" in the shared footer.

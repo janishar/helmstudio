@@ -11,3 +11,10 @@ The consumer provides the line and the action.
 ## Redesign (plan 62)
 
 Replaces the one-sentence empty state ("Nothing here yet. What you make in Create lands here…") and the 13 "Loading…" lines.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- `EmptyState({children, action})` in Gallery, Pipelines, Magic import and Look book, Elements, Looks, the @ menu, Models ("No models yet · Open Hosts"), LoRAs, Providers, Plugins, Sequences.
+- `Skeleton` (the `sk` shimmer) replaces ten "Loading…" lines; `EditorSkeleton` for Magic and the Timeline; picker tiles, graph nodes and menu rows shimmer the same way. Reduced motion stops the shimmer.

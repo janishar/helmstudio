@@ -13,3 +13,9 @@ The consumer provides the glyph, text and actions; the queue handles timing.
 ## Redesign (plan 62)
 
 This page is the plan 62 Toast; the older `SavedToast` (8px `saving` dot, one toast at a time) is retired as each phase migrates its screens.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- One `Toast` in `kit.tsx` replaces seven copies (Magic undo, send and export errors, Gallery Saved as new, Timeline upscaled, revoiced, sequence size): a glyph, up to two actions, a 2px timer, 6s or 10s with Undo, hover holds, two at most, bottom centre of the page column.

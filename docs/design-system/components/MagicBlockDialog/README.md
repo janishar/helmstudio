@@ -72,3 +72,15 @@ A Video block whose model is **Code** opens the same one-screen dialog (1328 × 
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignMagicDeep MD3–MD11: asset dialog and box popup, frame dialog, block dialog, Takes / History / Notes with Compare, code shot dialog; the board header per MagicTimeline S1–S4 ("16:9 · 24", stage chip, Versions popover, one main button by state + Send ▾).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- **Asset dialog** (MD3–MD5): "Character @ezra · Ezra" with Used in N ▾ and ⋯ at the right (Modal `end`); the sheet big, its views one row of thumbs that scrolls, + under it; Sheet · Views · Voice tabs; Make sheet / Redraw sheet ≈ time alone in the foot; a box's popup with Remove in red; the size chip's popup W × H (1024, 1536, 2048), variant, precision. Fits 1440 × 900.
+- **Frame dialog** (MD7): title line "Frame · name", span, panels, status, ⋯; the panel big; the panel list (↻ only on drawn, + Panel); who and where with +; the action, camera, + Line and its length chip; foot chips Model, Shot model, Look, Length and one key: Draw N ≈ time, or Make shot once all are drawn.
+- **Block dialog** (MD9–MD11): title line span, status, Off, one Tied N ▾ (a row per tied block, Unlink) and ⋯; a shot from a frame: "From <frame> · N panels · Open"; Takes · History · Notes without counts; the foot in groups (Model, Variant, Mode, Panels, Run on), a default value left off its chip; a Code shot's Writer and Run on lead, its style's options in one "Options · N" chip.
+- **Add dialog** (MD19): Insert | Overwrite on the first line, the kinds as short tiles (the lane's own first, Copy for a Gallery take), Length 5 · 8 · 10 s, Gap, Custom; Add or Next alone in the foot.
+- **Scene panel** (MD2): "Scene 1 0:00–0:16" with ⋯, the script cut short with Show all, the breakdown as chips, Edit and Make frames.
+- **Send to Timeline** (MD14): the name, one line of what goes with Show, short warnings, Bake N · time by Send; at 100 sequences Open Timeline. Small surfaces (MD20): the Assistant's change bar, the dip bar (Shot 2 dips · Run again · Keep), Import's empty Elements, Morph (prompt, takes, Model and Length chips by Generate).
+- The header and stage pages are MagicHeader.

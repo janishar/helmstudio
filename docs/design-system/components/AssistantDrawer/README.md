@@ -26,3 +26,16 @@ The amber, coral and green values are literals in the code, not tokens. The cons
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G1–G3, G7, G8, G10 and RedesignCreate S4–S6: Full screen / Float / Minimize; docked header "Sees: Create"; "Best next"; chats list with search and menu; Memory tabs with counts and inline edit (Memory itself lives in Settings › You); the model card is info only with "Change in Settings" (open point 9 (a)).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- **Header**: Assistant, Chats, Memory, ⋯ (Settings for an admin, Full screen ⇧⌘J, Relaxed in full screen, Float or Dock, Minimize; a right-click on the header the same), Close. One quiet line under it: the screen it sees and "this machine".
+- **Footer**: the model chip names the model ("Claude Sonnet 4.6 ▾"); its card shows name, id, Thinking, Context, Cache, right-click Change in Settings, Copy model id. Auto's tip two short lines. The box reads "Ask · @ for takes" ("Steer…" while it works); no ⌘J hint.
+- **Setup and off** (G2): an admin not set up sees three asks, where it runs (Claude, DeepSeek, Local), Set up and "Later: ⌘J"; Off with Turn on, or "Ask your admin"; Not set up "Ask your admin".
+- **Thread** (G3–G5): a take in an answer has Open, Details › (What went in) and Use in › on the shared menu, Show in Gallery (`/gallery?take=<id>`); an answer's Copy on hover, Undo what it did last in red; Retry greyed "Runs going" while its runs go; Not checked; an option's Best. Steer and stop: Next step, "2 runs going", Stop runs, Leave.
+- **Chats** (G7): Chats and New chat on the head, Search, rows with title and when (14:02, Mon, 21 Nov), the open one ticked, Older ›, No chats; Rename (title 1–120) and Delete chat… (Can't be undone · Cancel · Delete).
+- **Memory** (G8): kinds as `.seg` tabs with counts (Chats reads Summaries); shimmer while reading; "Memory didn't load" with Retry; Nothing yet; edit in place with Cancel and Save; Only you and Clear all in the foot (Goes Likes, projects, summaries · Stays Chats · Can't be undone).
+- **@ picker** (G10): No match; keys ↑↓ ↵.
+- Errors: a provider's in one line ("deepseek busy") with Retry and Details on their own row; "Broken answer"; limits as the NoticeBar.

@@ -13,3 +13,15 @@ The consumer provides the current tool, the two toggles, the zoom text and the h
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignMagicTimeline S6–S9 and TimelinePipelinesDeep TD11: header with ↶ ↷, the tool row with Split, the I/O range chip, the shortcuts sheet on ? (shared with Magic, RedesignDialogs 4.7).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- **Header**: name ⌄, the "size · fps · length" chip, ↶ ↷, Sequences, New sequence, Export; a sequence sent from Magic links "from <board>" (`Timeline.from_board`, API 1.145).
+- **Transport**: I and O, the range as a chip (× clears). **Tool row**: Split, Add › Shot · Line (`tool.split`, `tool.add.*`).
+- **Side panel**: Inspect | Add tabs, the clip's ⋯; the sequence's facts (Length, fps, Size, Clips, Render; Size and fps…, Keys ?). The New shot dock holds Cast and Look, Cancel and Generate shot in its foot.
+- **Sequences** (TD2): rows "size · fps · length · clips" with ⋯; New in the title line; Close in the foot; empty "No sequences · New sequence". **New sequence** (TD3): a name and a Size chip (From first clip, presets, Custom…). **Re-render** (TD5): its clips, Own settings or a preset, the runs in the foot; "Nothing to re-render".
+- **Track panel** (TD7): name, what it holds, clips, ⋯, Gain with M, Duck on a music track; "Remove A2?" with its clip count. **Marker panel** (TD8): time, Go to, ⋯.
+- **New line** (TD9): the header says time and track only; empty "No voice workflow · Models"; failed "! Line failed", its raw text, Retry, Remove, Copy.
+- Shortcuts on the shared ShortcutsSheet (TD11). Not built: G8's "Fit ▾".

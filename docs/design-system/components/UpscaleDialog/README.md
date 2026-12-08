@@ -57,3 +57,9 @@ as web_service/app/globals.css); the steps, waiting and summary rows are Revoice
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G17: no "Upscale … to W × H?" confirm (open point 12 (a)); the key reads "Upscale · ≈ 3 min" with Fits / Too big beside the sizes; Compare is TakeDialogs' shared one.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- No confirm; each model's time and peak with Fits or Too big (not downloaded: Models); Tiles · Auto ▾; the key "Upscale · ≈ 3 min"; running "40% · 1:50 left"; "Stopped · why"; the result Again, Show, Done.

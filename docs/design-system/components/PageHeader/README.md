@@ -9,3 +9,11 @@ The 60px header on every page (plan 62, RedesignShell 3.5; kit.tsx `PageHeader`)
 - Create's header (a session chip, kind tabs and the workflow ▾) replaces the 40px hero title (open point 26).
 
 The consumer provides the title, the context chip, the tabs and the actions.
+
+## As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- `PageHeader({title, context, tabs, search, children})` in `kit.tsx`: 60px (`h-header`), the title in `text-display`, then the context chip, the tabs, search, a grow, the actions.
+- On Gallery (short search, Upload, Select, the count; Kind with Audio ▾, Filter, View ▾, Sort ▾ with Longest), Models (Models · LoRAs, search, Host chip, Downloads N while downloads run, Folders N ⌄), each Settings section, Create (session ▾ | kind seg with kind dots ▸ workflow ▾ … Studio | Graph, memory), Magic and the Timeline (their own compact headers).
+- Pipeline pages use Crumbs in its place.

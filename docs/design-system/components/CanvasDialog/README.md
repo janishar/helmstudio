@@ -28,3 +28,10 @@ A Magic board's size and fps after it is made (MagicCanvas frames 1 and 2, plan 
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. One dialog for Magic's Canvas and the Timeline's Sequence settings (MD18 + TimelinePipelinesDeep TD4, `components/fit.tsx`): TD4's layout, NTSC rates under More, the four Fit tiles; the Draft line on Magic only; "Re-render 2 at W×H…" on the Timeline only. Footer per Modal.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- `components/fit.tsx`: size chips grouped by shape, then Custom; fps 24 25 30 60 and More (typed; the Timeline adds 23.976 29.97 59.94); the four Fit tiles.
+- Magic: Draft on one line. Timeline: "N clips fitted · 0 re-rendered" and "Re-render N at W×H…" (applies the size, then Re-render on the clips made at another size).

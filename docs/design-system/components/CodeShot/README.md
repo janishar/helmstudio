@@ -69,3 +69,10 @@ As built, alpha.11 row 20 (Free):
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignCreateDeep CD14, CD15 and MagicDeep MD11: the code shot in Create, its wait bar and failures, the dialog in Magic; "Re-render · 0 tokens" in the take's edit (TakeDialogs G18).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Create (CD14, CD15): the header names its workflow ("Code (fake) ▾"); Studio | Graph with Graph greyed "Code has no graph"; Stills first a toggle chip; Generate's line "≈ 1 min · 30k"; Made with one line (style · tokens · render · host) with ⋯; no styles: "No styles" and Plugins › for admins.
+- The wait bar 36px: Change, Fix ≈ 2k, Stop as ghosts; Render with "≈ 30 s · 0 tokens"; after three rounds "3 / 3 fixes used"; a failed shot's Fix shows its guess.

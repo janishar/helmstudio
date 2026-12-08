@@ -17,3 +17,11 @@ Approved 2026-12-08; wins over the lines above where they differ.
 
 - Same media look as TakeCard: "seed · length" sub-line, the kind dot, the same five states (RedesignCards 2.1, 2.2). Create's strip shows tiles as cards with a "4 / 14" counter (RedesignCreate S3).
 - A Magic block uses the same look on `s3` with a 3px kind edge (`kedge k-*`); dense by width (2.5): under 120px the title only, under 200px title and marks, wide adds "Done" and "5 s · 848×480". Tied, stale and failed keep their own rings (`linked`, `stale`, `bad`).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Create's strip tiles lift and ring `a1` when picked; the take bar above them: Use in › first, Add to timeline, Extend, the offers, "4 / 14".
+- Magic block: `s3` with the 3px kind edge (`data-kind`); the kind word gives way to the edge; a Code shot keeps `</>`. Hover a `t2` ring, focus and selected `a1`; use, tied and old keep their rings; off 45%.
+- Block dialog takes (MD10): tiles with their number and Pin; a run on one line ("Run 3 · 41 s · 12:52"), Show all N; Compare as A and B with Pin A, Pin B.

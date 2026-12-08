@@ -53,3 +53,13 @@ Approved 2026-12-08; wins over the lines above where they differ.
 - **States** (2.2): hover lifts 1px with `shadow-pop`; focus the 2px `a1` ring outside; selected an `a1` ring; off 45%; loading the shimmer; failed a `bad` ring and the word "Failed".
 - **⋯ on hover** (2.4): a 28px round ⋯ top-right opens the take menu. The card is a `<button>`, so the card and the ⋯ sit side by side in a wrapping div.
 - **Select mode** (Create S8): unpicked cards dim 15% only while selecting; a floating bar with the count; Delete leaves "Deleted 3 · Undo".
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Gallery card: kind dot before the title; hover lifts 1px with `shadow-pop`; focus `a1` ring 3px out; corners as Cards 2.3 (select circle, star, marks, "8.0 s · ×3"); the ⋯ (`card-more`, "More for <name>") on hover.
+- Select mode: unpicked cards dim; a floating bar with the count. Keys S (star), ⌫, ⌘A, arrows, Space on an image.
+- **Delete with Undo** (`useUndoDelete`): hidden at once, a 10s Undo Toast, the DELETE when it ends, on another delete, on close or when the page is left; the Assistant's delete returns the Undo too. No confirm.
+- Audio shows as rows with their class tag; uploads as upload cards; empty "Nothing yet · Create · Upload".
+- **TakePanel** (S9, exported): title and line, Use in › (that submenu alone), Reuse settings, Add to timeline, Star · Rename · Download · ⋯ (the rest of the take's menu), then folds Made with, Lyrics with Copy, Lineage, Versions. The same panel is Create's Inspector Take tab.

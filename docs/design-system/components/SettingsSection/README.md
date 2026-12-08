@@ -20,3 +20,15 @@ The consumer provides the fields and the save handler. Words follow the content 
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. One Settings page (RedesignHubSystem S1–S4, S11): You (Account, Appearance, Memory), AI (Assistant, In pipelines, Providers, Plugins), Studio (Users, Hosts, API keys), each with a count; non-admins see You only. Editors open as dialogs (HubFull); the password is a dialog; Sign out sits under Account.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- `/settings` with SettingsNav; /hub, /system, /admin, /assistant and /plugins redirect to their tab; each section on its own PageHeader (the Assistant's on switch in it).
+- Account: the password is a dialog (Current, New, Confirm, Change; errors under each field, the server's above the footer); Sign out under Account. Memory moved to You.
+- **Assistant** (S2, S3, H1–H7): Model setup, Auto mode and Context open in a side panel beside the cards (Model open until set up); short card lines; Tools and Skills rows with their menu. Model panel: Who as two columns of one-line picks (letter tile, name, Personal / plugin / remote / local), Key and Model as plain section names; key states (✓ N models, Couldn't read key · Retry, Couldn't load models · Retry); Your Claude subscription: Key "None needed · your Claude login", Running :8420 / Starting… / Couldn't start · Try again, Bridge token (i), Personal use only (i) and Terms; foot Cancel and Save.
+- **In pipelines**: two cards (Pipeline steps, Session names) with Edit and ⋯, editors in the side panel; the caller's two switches.
+- **Providers** and **Plugins** as RowList; a provider's editor (H8): title with the on switch and ×, Preset (i) and Docs, Local server | Remote seg, Name, Title, Base URL, Key, Models, then Key file · In flight · Timeout; the key one status line (Found, Missing, Checking…, Refused, Couldn't check, Not writable; the path; ⟳); Models · N found · ⟳, each model one line (tick, id, custom, thinking seg, Always or —, ☆ default). A plugin's panel (H11): tags (kind or Pack, Personal, N styles, state with host on hover), description behind (i), "Personal use only" pill, Not running with Try again and Copy start command, ✓ Added with Open in Providers and Open Assistant.
+- **Users**: a full-width table, New user as a dialog, row menu; a reset password shown once with Copy. **Hosts**: no side panel; Running and Queued chips; card menu; Settings… a dialog (Memory budget, After run seg, Idle, Envs); `?host=` opens it. **API keys**: Active · Revoked with counts; "Revoke X?" short dialog.
+- Confirms sit in the Modal foot with a danger button.

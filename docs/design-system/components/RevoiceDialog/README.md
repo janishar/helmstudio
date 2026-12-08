@@ -60,3 +60,10 @@ as it is"); the result's sync line is the report's ("Timing exact · voice match
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G16: 1040 × 760; the consent line stays one plain sentence that says the voice is cloned and you have the right to use it (open point 11 (a)).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- One 1040 dialog: the picture left, All | Dialogue | Background over the player right; a ruler in m:ss; a lane per speaker (swatch that plays its spans, name, seconds, strip, a 150 wide pick chip); one Other lane; "Both kept as is" in `warn`; the Background lane with its slider and dB.
+- Speakers · Auto ▾ and the consent ("I have the right to clone this voice") in the footer. Running keeps the lanes read-only with step marks and the foot's bar ("20 s left · host", Stop, Close). The result: speakers and sync in one line, Done.

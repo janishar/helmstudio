@@ -17,3 +17,9 @@ What to fix on a board (Magic, MagicBoard frames 11 and 5b): one warning icon at
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignMagicDeep MD16: the board's fix list opens from a "⚠ N" chip in the header (`warn`), not a corner icon.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- As built the list opens from "To fix ⚠ N" at the right of Magic's tool row (MagicHeader), in groups, each row with its Run and ⋯.

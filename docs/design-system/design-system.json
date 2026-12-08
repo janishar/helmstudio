@@ -891,8 +891,8 @@
  },
  "lastChange": {
   "by": "Claude",
-  "at": "2026-12-08T12:00:00Z",
+  "at": "2026-12-08T18:00:00Z",
   "via": "Claude Code",
-  "note": "Plan 62 redesign, step 0 (16 Redesign boards approved 2026-12-08, all defaults): type roles, radius-bubble, chip 36/28, icons 14/16/18, menu 180-320, state and kind colours per theme (voice pink, coral into bad), Hub and System tiles gone; Button kinds x states, Chip, Seg, focus, Modal footer, Toast queue, EmptyState, ErrorNote, Rail, ContextMenu, TakeCard/TakeTile/TimelineClip; new PageHeader, PickerShell, PickerTile; verb and key tables"
+  "note": "Plan 62 as built (rounds 1-2, alpha.11 4616a2bc): As built sections on 35 component pages (ContextMenu meta, why tip, loading rows, Level slider, menus added; TakeCard, TakeTile, TimelineClip, ExportDialog, CanvasDialog, TimelineTools, PickerShell, PickerTile, Assistant, Settings, Modal, Toast, EmptyState and more); new Crumbs, StateDot, RowsBar, RowList, InspectorRow, ShortcutsSheet, NoticeBar, SettingsNav, SubmitEgress, MagicHeader, PipelineGraph, JudgeReview, Execution, ModelsPage, DesktopScreens; ok token; bundle.css classes for them"
  }
 }

@@ -21,3 +21,9 @@ Approved 2026-12-08; wins over the lines above where they differ.
 - Pipelines carries a badge (`a1`, `on1`, 11px) with its queued and running batches; nothing else has a badge.
 - The waiting dot is `warn`. Dock labels are 11px.
 - No rail tint per theme (open point 7 (a)).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Pipelines' badge refreshes every 20s. The Settings gear is a plain link to `/settings` (P1's interim admin menu is gone).

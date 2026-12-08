@@ -5013,3 +5013,58 @@ select.in, .dd { border-radius: var(--radius-field); }
 /* PickerShell (CreateDeep CD7-CD13) */
 .pshell { display: flex; flex-direction: column; width: min(92vw, 880px); max-height: 760px; }
 .pshell .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; overflow: auto; min-height: 0; }
+/* plan 62 rounds 1-2, as built (web_service/app/globals.css) */
+/* ContextMenu: a value column before the key (Menus 1.4), a greyed row's own tip (1.5), skeleton rows (1.3), Level's slider (1.8) */
+.cm .mi .meta { flex: 0 0 auto; font-size: 12px; color: var(--t2); font-variant-numeric: tabular-nums; }
+.cm .mi[aria-disabled="true"]:hover, .cm .mi[aria-disabled="true"]:focus { opacity: .75; background: transparent; box-shadow: inset 0 0 0 1px var(--ln); }
+.cm .cm-tip { display: none; position: absolute; z-index: 2; top: 3px; left: calc(100% + 14px); width: max-content; max-width: 230px; padding: 6px 10px; border-radius: 9px; background: var(--t1); color: var(--g); font-size: 12px; line-height: 16px; white-space: normal; pointer-events: none; box-shadow: var(--shadow-pop); }
+.cm .mi[aria-disabled="true"]:hover + .cm-tip, .cm .mi[aria-disabled="true"]:focus + .cm-tip, .cm .cm-tip.show { display: block; }
+.cm .mi.skl { pointer-events: none; } .cm .mi.skl .sk { flex: 1 1 auto; height: 10px; }
+.cm.sub.secs { width: 220px; gap: 8px; padding: 8px 10px 10px; border-radius: 16px; }
+.cm .secs-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cm .secs-val { font: 500 13px/18px var(--font-mono); } .cm .secs-m { font: 11px var(--font-mono); color: var(--t2); }
+.cm .secs-sl { width: 100%; }
+/* a row's or card's ⋯ (HubSystem): 28 px round, t2; s4 on hover and while its menu is open */
+.mo { display: inline-grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border: 0; border-radius: 999px; background: transparent; color: var(--t2); }
+.mo:hover, .mo[aria-expanded="true"] { background: var(--s4); color: var(--t1); }
+/* RowList: Settings' and Models' row lists (HubSystem S4) */
+.rows { margin: 0; padding: 6px; list-style: none; display: flex; flex-direction: column; gap: 2px; border-radius: 24px 24px 24px 10px; background: var(--s1); }
+.rows > li { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 10px 8px 14px; border-radius: 14px 14px 14px 6px; font-size: 13px; }
+.rows > li:hover, .rows > li[aria-current="true"] { background: var(--s3); }
+.rows .tg { padding: 1px 7px; border-radius: 999px; background: var(--s5); font-size: 11px; color: var(--t2); }
+.rows .ln { font: 12px/16px var(--font-mono); color: var(--t2); }
+/* InspectorRow: one setting per row (PD3, PD5) */
+.irow { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: var(--radius-field); background: var(--s2); font-size: 13px; color: var(--t1); }
+.irow > :first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.irow > .v { max-width: 62%; font-family: var(--font-mono); color: var(--t1); }
+.irow > .bad { color: var(--bad); }
+/* StateDot, RowsBar, count chips, Crumbs (PipelinesEntry P1, P5, P6) */
+.sdot { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; color: var(--t2); }
+.sdot::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sdot.wait { color: var(--warn); } .sdot.run { color: var(--linked); } .sdot.bad { color: var(--bad); }
+.sbar { display: flex; flex: 1 1 auto; min-width: 60px; height: 6px; gap: 2px; border-radius: 999px; overflow: hidden; background: var(--s4); }
+.sbar > i, .cntb > i { display: block; height: 100%; }
+.sb-done { background: color-mix(in srgb, var(--t2) 70%, var(--s4)); } .sb-run { background: var(--linked); } .sb-wait { background: var(--warn); } .sb-fail { background: var(--bad); }
+.cntb { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--s3); color: var(--t1); font-size: 12px; white-space: nowrap; }
+.cntb > i { width: 7px; height: 7px; border-radius: 50%; }
+.cntb[aria-pressed="true"] { background: var(--s5); box-shadow: inset 0 0 0 1px var(--ln); }
+.crumbs { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 13px; color: var(--t2); white-space: nowrap; }
+.crumbs a { color: var(--t2); text-decoration: none; } .crumbs a:hover { color: var(--t1); }
+.crumbs h1 { margin: 0; font: 700 22px/28px var(--font-display); color: var(--t1); }
+/* ShortcutsSheet (Dialogs 4.7) */
+.sks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 28px; }
+.sks h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--t2); }
+.sks dl { margin: 8px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.sks dl div { display: flex; align-items: center; gap: 10px; } .sks dt { flex: 1 1 auto; font-size: 13px; } .sks dd { margin: 0; display: flex; gap: 3px; }
+.sks kbd { min-width: 20px; padding: 0 5px; border-radius: 5px; background: var(--s3); color: var(--t1); font: 11px/20px var(--font-mono); text-align: center; }
+/* SettingsNav (HubSystem S1) */
+.snav { width: 232px; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; padding: 12px 10px 16px; border-radius: 24px 24px 24px 10px; background: var(--s1); }
+.snav h2 { margin: 0; padding: 4px 10px 0; font: 700 22px/28px var(--font-display); }
+.snav .gl { padding: 12px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: .04em; color: var(--t2); }
+.snav .si { display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; border-radius: 10px; font-size: 13px; font-weight: 500; color: var(--t1b); text-decoration: none; }
+.snav .si:hover { background: var(--s3); } .snav .si[aria-current="page"] { background: var(--s4); color: var(--t1); font-weight: 600; }
+.snav .si .grow { flex: 1; } .snav .cn { font: 11px var(--font-mono); color: var(--t2); }
+.snav .sdot { width: 8px; height: 8px; border-radius: 50%; background: var(--ln); } .snav .sdot::before { content: none; } .snav .sdot[data-on] { background: var(--ok); }
+/* NoticeBar: the Assistant's limit bar (AssistantGlobal G6) */
+.bar2 { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px 16px 16px 6px; font-size: 12px; line-height: 17px; color: var(--t1b); background: var(--s3); }
+.bar2.limit { align-items: flex-start; color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); box-shadow: inset 0 0 0 1px var(--bad); }

@@ -21,3 +21,13 @@ Approved 2026-12-08; wins over the lines above where they differ.
 - A clip is `s3` with a 3px kind edge (`kedge k-*`), title and "LTX · 5.0 s" (RedesignCards 2.1); states as TakeCard; offline is the failed look with "Offline".
 - **Trim handles** (2.6): a 4px bar shows on hover at each end; while dragging an `a1` bar, a ghost of the old edge and a readout "0:04.12 · −0:00.88".
 - The clip menu holds one "Re-render…" (alpha.12 row 17).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Trim handles: a 4px bar at each end on hover; while dragging the edge bar is `a1`.
+- Menu in the shared group order: the offers, Redo this shot and Re-render… under Run; What went in, Replace, Upscale…, Revoice…, the sound under Take; Fit, Speed, fades and cuts under Edit in time; Use in under Links; Turn off · Remove clip last. A code-shot clip shows Re-render… once (its own).
+- **Clip inspector** (S9, TD6): the title, the take's thumb (its facts on hover), a Code tag on a code shot, Off's badge; one key and value list (In, Out, Transition, Range, Gain, Fades "0 s · 0 s", Fit, Time, Linked to; numbers typed in place); Fit, Speed, Mute, Off as chips (Fit and Speed open the menu's rows); What went in and the take's buttons; Generate from this clip and Clip as chip rows (Replace, Remove clip in `bad`).
+- Audio clip: its lines as number, who, time and words; Make shot, Replace, Use in ›, Save as voice… as chips.
+- A take action's form: the seg and "New 3.0 s · after S2" on one line; the stretch "0:01.00–0:02.00 · 1.0 s" (frames on hover); model and length chips by Generate.

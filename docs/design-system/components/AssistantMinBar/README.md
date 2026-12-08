@@ -11,3 +11,9 @@ The consumer provides the state line and its sub-line.
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignAssistantGlobal G9: minimized, the Assistant is a pill above the rail's Assistant item, with its state.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- The pill: the state's dot and word, what, and its one action: "Working · 2 of 5 · Stop", "Waiting · <the card> · Review", "New answer · <first line>", "Stopping…". Idle: no pill (⌘J and the rail open it). Right-click Open ⌘J, Stop, Close.

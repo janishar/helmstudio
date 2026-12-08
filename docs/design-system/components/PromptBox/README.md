@@ -14,3 +14,14 @@ The consumer provides the workflow's fields; the shown prompt, model and handles
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. Focus is the text-field look: inset 1.5px `a1` and a 4px glow (RedesignShell 3.4). Shape chips (16:9, 5 s) sit by Generate and are the same controls as the Inspector's Size and Length (open point 25).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Create's header line: session ▾ | kind seg (kind dots) ▸ workflow ▾ … Studio | Graph, memory; no kind column, no hero line; the shape chips (size, length) before Run on.
+- Generate always reads Generate; why it is greyed sits in one slot before it ("2 problems · Graph ›").
+- Voice: the Voice-over | Dialogue seg leads the composer with the Lines tile ("N lines", the cast on hover); speakers under it as "@mara · Mara" chips with their menu.
+- Media input chip: ▶ (audio), its picture or wave, "audio 1 · 3.0 s", ×; a click on the name or a right-click opens its menu. + Audio / + Video as a ghost.
+- Song: style as tags (comma or Enter ends one, × removes, Backspace takes the last back); the lyrics bar Lyrics with + verse · + chorus… chips; Instrumental replaces the text. The count reads "– ×4 +" (Variations gone).
+- Not built: an orb or picture on CD10's voice tiles, the Lines tile's ≡ and (i), CD5's media section header.

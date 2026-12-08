@@ -12,3 +12,9 @@ The consumer provides the choices, which is picked and each one's state.
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignHubFull H8–H10: providers edit, add, row menu (shared ContextMenu) and Test.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Built as Settings › Providers rows (RowList) and the provider editor (SettingsSection). Delete: "Delete X? · Pipelines that use it stop."

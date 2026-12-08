@@ -13,3 +13,9 @@ The consumer provides the steps, the state and its tone. Words are examples.
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. Setup states for the Assistant model and plugins follow RedesignHubFull H1–H5, H12: a side panel with key states (Checking…, Couldn't read key + Retry, Ready).
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Mac app first open (P10): "Setting up", "Step N of 6 · about N min left", the rows, Show log; "Step N failed" with the log and the rows full width. See DesktopScreens.

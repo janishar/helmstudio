@@ -14,3 +14,9 @@ Below the list: a mono path field, Browse… (the Mac app only) and Add; Cancel 
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignModelsSystem M8, M9: a folder row in the popover and editor.
+
+### As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- Models (M1–M17): Folders is the header's "Folders N ⌄" chip, its menu each folder (free, Downloads) with its menu and Edit…; "Remove X from the list? · Files stay." as a dialog; Edit folders · host in the Modal foot (Checked on Save), Max 8. See ModelsPage.

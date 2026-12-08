@@ -9,3 +9,9 @@ A modal dialog (kit.tsx `Modal`): a native `<dialog>` in the `pop` look, `size-m
 - The title names the task in two or three words ("Rename take", "New sequence"); the body holds only what the task needs.
 
 The consumer provides `open`, `onClose`, `title`, an optional `back`, `width` and `foot`, and the body.
+
+## As built (plan 62, rounds 1–2)
+
+Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
+
+- `Modal` foot: an `s5` line, a mono status at the left, ghost Cancel, the 40px key. An `end` slot sits before × (the asset dialog's Used in and ⋯). Confirms put a danger key in the foot.
