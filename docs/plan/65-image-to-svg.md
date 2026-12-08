@@ -200,3 +200,5 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 7. Own tool: **none; `run_workflow` covers it** in the Assistant and helm mcp (owner, 2026-12-08: "Reuse run_workflow").
 8. Code view: **read-only code with Copy** (owner, 2026-12-08: "Read-only + Copy").
 9. SVG uploads: **backlog** (owner, 2026-12-08: "Backlog").
+10. Length cap: **30000 tokens**, Stop button, "Incomplete SVG" error; phase 0 may lower it (owner, 2026-12-08:
+    "30000 tokens").
