@@ -1,6 +1,6 @@
 "use client";
 // The frame of every signed-in page: the floating dock on the left, the page beside it.
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState } from "react";
 import {
@@ -76,6 +76,12 @@ const SETTINGS = {
 };
 type Item = (typeof ITEMS)[number];
 
+/** The clicked page's pill at once, while the server answers (owner, 2026-12-08: "like a user click its it lagging"). */
+function PendingPill() {
+  const { pending } = useLinkStatus();
+  return pending ? <span className="dock-pend" aria-hidden /> : null;
+}
+
 /** One page in the dock: the current one on an s3 pill (RedesignShell 3.1); `badge` a count on its tile. */
 function DockLink({
   it: { href, label, Icon, tile },
@@ -90,8 +96,9 @@ function DockLink({
     <Link
       href={href}
       aria-current={isCurrent(href, path) ? "page" : undefined}
-      className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
+      className="dock-item relative isolate flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
     >
+      <PendingPill />
       <span className="tile relative" style={{ "--tile": tile } as React.CSSProperties}>
         <Icon size={18} strokeWidth={1.75} aria-hidden />
         {!!badge && (

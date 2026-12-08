@@ -1809,6 +1809,20 @@
   .dock-item.dock-item[aria-expanded="true"] .tile {
     filter: drop-shadow(0 0 8px color-mix(in srgb, var(--a1) 55%, transparent));
   }
+  /* a clicked page while the server answers: its pill at once, breathing */
+  .dock-pend {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 16px;
+    background: var(--s3);
+    animation: dock-pend 0.9s ease-in-out infinite alternate;
+  }
+  @keyframes dock-pend {
+    from {
+      opacity: 0.5;
+    }
+  }
   /* a count on a rail tile (Pipelines: queued and running batches) */
   .rail-badge {
     position: absolute;
