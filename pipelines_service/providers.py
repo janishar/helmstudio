@@ -82,7 +82,8 @@ class CallError(Exception):
 
 # the provider's own usage limit in its error text (plan 62 P9, alpha.12 row 10): Claude Code's "Claude AI usage limit
 # reached|<epoch>", "5-hour limit reached ∙ resets 4:30am", "You've hit your limit · resets 4am (Asia/Calcutta)"
-LIMIT = re.compile(r"usage limit|limit reached|hit your limit", re.IGNORECASE)
+# never OpenAI's per-minute "Rate limit reached for ..." 429: that one is busy, retried after its retry-after
+LIMIT = re.compile(r"usage limit|(?<!rate )limit reached|hit your limit", re.IGNORECASE)
 RESET_EPOCH = re.compile(r"\|(\d{9,11})\b")
 RESET_AT = re.compile(r"resets?(?: at)? (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([\w+/-]+)\))?", re.IGNORECASE)
 

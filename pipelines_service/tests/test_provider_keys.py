@@ -213,6 +213,8 @@ def test_a_usage_limit_is_named_with_its_reset_and_never_retried():
     e = providers._classify("claude-code-bridge", refused("Claude AI usage limit reached|1765180800"))
     assert (e.kind, str(e), e.resets_at) == ("limit", "Claude limit reached", "2025-12-08T08:00:00Z")
     assert providers._classify("deepseek", refused("server overloaded")).kind == "network"
+    rate = "Rate limit reached for gpt-4o on tokens per min (TPM). Please try again in 1.2s."
+    assert providers._classify("openai", refused(rate, 429)).kind == "network"  # busy, retried
     assert assistant._failed(e)["error"] == {
         "code": "provider_limit",
         "text": "Claude limit reached",
