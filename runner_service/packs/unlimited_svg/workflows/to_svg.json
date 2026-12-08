@@ -1,0 +1,34 @@
+{
+  "id": "to-svg",
+  "title": "Image → SVG",
+  "family": "unlimited-svg",
+  "env": "native",
+  "media": "image",
+  "action": "To SVG",
+  "nodes": {
+    "model": {
+      "kind": "unlimited-svg/model",
+      "params": {
+        "variant": "base",
+        "precision": "bf16"
+      }
+    },
+    "to_svg": {
+      "kind": "unlimited-svg/to_svg",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null,
+        "detail": "exact",
+        "max_tokens": 30000
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "to_svg.svg"
+      }
+    }
+  }
+}

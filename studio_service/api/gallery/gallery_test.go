@@ -145,7 +145,10 @@ func TestParseFilter(t *testing.T) {
 		filter.BatchID != "" || filter.Limit != 60 {
 		t.Fatal("session_id read where it is not a filter", filter)
 	}
-	for _, bad := range []url.Values{{"kind": {"gif"}}, {"source": {"timeline"}}, {"starred": {"1"}}, {"session_id": {"x"}}, {"batch_id": {"x"}},
+	if filter, detail := ParseFilter(url.Values{"format": {"svg"}}, true); detail != "" || filter.Format != "svg" { // API 1.151
+		t.Fatal(filter, detail)
+	}
+	for _, bad := range []url.Values{{"format": {"gif"}}, {"kind": {"gif"}}, {"source": {"timeline"}}, {"starred": {"1"}}, {"session_id": {"x"}}, {"batch_id": {"x"}},
 		{"q": {strings.Repeat("a", 201)}}, {"limit": {"0"}}, {"limit": {"201"}}, {"limit": {"x"}}, {"cursor": {"nope"}},
 		{"cursor": {cursor{CreatedAt: time.Now(), ID: "x", Order: "newest"}.encode()}}, {"order": {"random"}},
 		{"order": {"name"}, "cursor": {cursor{CreatedAt: time.Now(), ID: userB, Order: "newest"}.encode()}}} {
@@ -690,6 +693,52 @@ func TestSweep(t *testing.T) {
 	})
 	if left != 5 {
 		t.Fatalf("%d of the kept rows left", left)
+	}
+}
+
+// API 1.151 (contracts/README.md, Image to SVG): an SVG output is an image take with format svg and its .svg signed;
+// the format filter lists it or the plain images; the sweep deletes its .svg with it.
+func TestSvgTakes(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	plain := f.record(0, "plain")
+	base := "u/" + userA + "/runs/" + f.runID + "/1"
+	var svg string
+	if err := common.System(ctx, f.pool, func(tx pgx.Tx) (err error) {
+		w := 64
+		svg, err = Record(ctx, tx, Output{OwnerID: userA, SessionID: f.sessionID, RunID: f.runID, Index: 1, Key: base + ".png",
+			Kind: "image", Width: &w, Height: &w, Bytes: 10, Svg: &dto.SvgFile{Key: base + ".svg", Bytes: 99},
+			MadeWith: dto.MadeWith{WorkflowID: "echo-to-svg", WorkflowTitle: "To SVG (fake)"}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.service.Get(ctx, callerA, svg)
+	if err != nil || got.Format != "svg" || got.Svg == nil || got.Svg.Bytes != 99 || !strings.Contains(got.Svg.URL, "/1.svg") ||
+		got.ContentType != "image/png" || !strings.Contains(got.URL, "/1.png") {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if other, _ := f.service.Get(ctx, callerA, plain); other.Format != "" || other.Svg != nil {
+		t.Fatalf("a plain take has a format: %+v", other)
+	}
+	for format, want := range map[string]string{"svg": svg, "png": plain} {
+		page, err := f.service.List(ctx, callerA, Filter{Format: format, Limit: 60})
+		if err != nil || len(page.Takes) != 1 || page.Takes[0].ID != want {
+			t.Fatalf("format %s: %v %v", format, page.Takes, err)
+		}
+	}
+	for _, key := range []string{base + ".png", base + ".svg"} {
+		_ = f.store.Put(ctx, key, strings.NewReader("x"), 1, "image/png")
+	}
+	_ = f.service.Delete(ctx, callerA, svg)
+	f.system(`UPDATE takes SET deleted_at = clock_timestamp() - interval '2 hours' WHERE id = $1`, svg)
+	if removed, err := NewSweeper(f.pool, f.store).Sweep(ctx); err != nil || removed != 1 {
+		t.Fatal(removed, err)
+	}
+	for _, key := range []string{base + ".png", base + ".svg"} {
+		if _, err := f.store.Stat(ctx, key); err == nil {
+			t.Fatal("left", key)
+		}
 	}
 }
 

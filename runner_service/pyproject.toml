@@ -10,6 +10,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pyyaml>=6.0.3",
     "huggingface-hub>=2.4.0,<3",  # model downloads (core/download.py)
+    "resvg-py==0.5.0",  # API 1.151: an SVG output's PNG poster (core/svg.py; MIT, abi3 wheels, no system libs)
 ]
 
 [project.optional-dependencies]
@@ -29,6 +30,10 @@ torch = [
     # the mmaudio pack's CLIP (DFN5B ViT-H-14-384) and its timm backbone (plan 38: as the samples' venv ran them)
     "open-clip-torch>=4.2.2",
     "timm>=1.0.31",
+    # the unlimited_svg pack's child (plan 65): upstream's remote code imports these two, nothing else beyond this set
+    # (phase 0, 2026-12-08); tiny, pure Python, so on the torch extra rather than a fourth extra to sync
+    "addict==2.4.0",
+    "easydict==1.14",
 ]
 # the revoice pack's child (plan 47: htdemucs, DiariZen, Seed-VC v2) on the runner's own torch, so no second torch
 # venv: synced with `--extra torch --extra revoice --extra seedvr2` (uv sync is exact: a sync without one removes it). Seed-VC
@@ -85,4 +90,4 @@ addopts = "-m 'not gpu'"
 [tool.ruff]
 line-length = 120
 target-version = "py314"
-extend-exclude = ["gen", "packs/ltx/vendor", "packs/qwen3_tts/vendor", "packs/mmaudio/vendor"]  # vendored unchanged (packs/ltx/vendor/VENDORED.md)
+extend-exclude = ["gen", "packs/ltx/vendor", "packs/qwen3_tts/vendor", "packs/mmaudio/vendor", "packs/unlimited_svg/vendor"]  # vendored unchanged (packs/ltx/vendor/VENDORED.md)

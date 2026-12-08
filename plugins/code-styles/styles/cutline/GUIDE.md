@@ -79,6 +79,10 @@ the four inks); credits in a lower-third box; cross-fades. Always: no copy of a 
 Texts: `title`, and `credits` (one line each, `Role: Name`). Inputs: `logo` (a picture, under the title,
 shown as itself, never redrawn), `music` (its beats may replace the tempo grid when you have them).
 
+An SVG input (a take made by Image → SVG) is `inputs/<name>.svg`. To move its parts, fetch its text in `setup()`
+and inline it (DOMParser): draw strokes on with `stroke-dasharray` and `stroke-dashoffset`, cut with a `clipPath`,
+morph between two paths with the same point count, recolour by `fill`. Else draw it as a picture, like any input.
+
 ## Sound
 
 Ask for: a 1960s crime caper band (baritone sax riff, hammond organ, tight snare, finger snaps, electric bass) at

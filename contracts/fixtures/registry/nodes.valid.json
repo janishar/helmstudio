@@ -425,6 +425,60 @@
       "peak_gb": "0.01"
     },
     {
+      "kind": "echo/to_svg",
+      "title": "To SVG (fake)",
+      "family": "echo",
+      "params": [
+        {
+          "name": "source",
+          "type": "image",
+          "label": "Take",
+          "default": null,
+          "help": "The image take."
+        },
+        {
+          "name": "detail",
+          "type": "enum",
+          "label": "Detail",
+          "default": "exact",
+          "enum": [
+            "exact",
+            "loose"
+          ]
+        },
+        {
+          "name": "max_tokens",
+          "type": "int",
+          "label": "Length cap",
+          "default": 30000,
+          "min": 2000,
+          "max": 30000,
+          "step": 1000
+        },
+        {
+          "name": "delay_ms",
+          "type": "int",
+          "label": "Delay per step (ms)",
+          "default": 300,
+          "min": 0,
+          "max": 10000
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "svg",
+          "type": "Svg"
+        },
+        {
+          "name": "report",
+          "type": "Text"
+        }
+      ],
+      "help": "Fake To SVG: the take's mean colour as a rectangle, a white circle and its size as text, an SVG at the take's size; the report as the real one's.",
+      "peak_gb": "0.01"
+    },
+    {
       "kind": "echo/split",
       "title": "Split stems (fake)",
       "family": "echo",

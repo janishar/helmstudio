@@ -9,7 +9,13 @@ import batchFixture from "../../../contracts/fixtures/http/Batch.valid.3.json";
 import type { S } from "@/lib/api";
 import { closeMenu } from "@/components/context-menu";
 import { Review } from "@/components/pipelines/review";
-import { openTakeDialog, originalOf, takeActions, TakeDialogs } from "@/components/take/dialogs";
+import {
+  openTakeDialog,
+  originalOf,
+  svgDownload,
+  takeActions,
+  TakeDialogs,
+} from "@/components/take/dialogs";
 import { answer, take, video } from "./helpers";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
@@ -123,6 +129,59 @@ describe("the dialog host", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Side by side" }));
     expect(within(d).queryByRole("slider", { name: "Wipe" })).toBeNull();
     expect(d.querySelectorAll("video")[1].getAttribute("style")).toBeNull();
+  });
+});
+
+describe("an SVG take (plan 65, SV2 and SV3)", () => {
+  const src = take({ title: "North logo" });
+  const svg = take({
+    title: "North logo · SVG",
+    format: "svg",
+    svg: { url: "/files/u/x/0.svg?sig=1", bytes: 18_000 },
+    parents: [src.id],
+    made_with: {
+      workflow_id: "to-svg",
+      workflow_title: "Image → SVG",
+      inputs: { "to_svg.source": { take_id: src.id }, "to_svg.detail": "exact" },
+      prompt: "",
+      seed: null,
+      model: null,
+    },
+  });
+
+  it("Copy SVG copies its text; Download › SVG · PNG; another take keeps its own Download", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<svg/>"));
+    const write = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText: write } });
+    const copy = takeActions(svg).find((x) => x.id === "take.copy_svg")!;
+    await act(async () => copy.onPick!());
+    expect(fetch).toHaveBeenCalledWith("/files/u/x/0.svg?sig=1");
+    expect(write).toHaveBeenCalledWith("<svg/>");
+    const base = { id: "take.export_file", label: "Download", onPick: () => {} };
+    expect(svgDownload(svg, base).items?.map((x) => x && x !== "-" && x.label)).toEqual([
+      "SVG",
+      "PNG",
+    ]);
+    expect(svgDownload(src, base)).toBe(base);
+    expect(takeActions(src).some((x) => x.id === "take.copy_svg")).toBe(false);
+  });
+
+  it("its view: Preview, the read-only Code, the Original; Exact and its size", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response('<svg viewBox="0 0 8 8"/>'));
+    serve([src, svg]);
+    render(<TakeDialogs />);
+    act(() => openTakeDialog({ svg: svg.id, title: svg.title }));
+    const d = await screen.findByRole("dialog", { name: "North logo · SVG" });
+    expect(await within(d).findByText("Exact · 18 KB")).toBeTruthy();
+    expect(within(d).getByRole("img", { name: "North logo · SVG" }).getAttribute("src")).toBe(
+      "/files/u/x/0.svg?sig=1",
+    );
+    fireEvent.click(within(d).getByRole("tab", { name: "Code" }));
+    expect((await within(d).findByLabelText("SVG code")).textContent).toBe(
+      '<svg viewBox="0 0 8 8"/>',
+    );
+    fireEvent.click(within(d).getByRole("tab", { name: "Original" }));
+    expect(await within(d).findByRole("img", { name: "North logo, the original" })).toBeTruthy();
   });
 });
 

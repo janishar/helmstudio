@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/messages/evt.run.output.schema.json",
   "title": "runner → studio: one output object written",
-  "description": "Subject evt.run.<host>.<session_id>.output (stream EVT), Nats-Msg-Id <run_id>:<attempt>:<seq>. Sent after the object is fully written to the object store, before the terminal status. `key` is under the command's output_prefix: an image is <output_prefix><index>.png, a video <output_prefix><index>.mp4 (H.264 yuv420p + AAC, moov atom first: -movflags +faststart) with its poster <output_prefix><index>.poster.png (frame 0, the video's size), both written before this event; from API 1.30 an audio output <output_prefix><index>.wav (RIFF WAVE, PCM 16-bit, mono or from API 1.79 stereo, the model's own sample rate). From API 1.48 an image or video output may carry `thumb`: <output_prefix><index>.thumb.webp, written before the main object.",
+  "description": "Subject evt.run.<host>.<session_id>.output (stream EVT), Nats-Msg-Id <run_id>:<attempt>:<seq>. Sent after the object is fully written to the object store, before the terminal status. `key` is under the command's output_prefix: an image is <output_prefix><index>.png, a video <output_prefix><index>.mp4 (H.264 yuv420p + AAC, moov atom first: -movflags +faststart) with its poster <output_prefix><index>.poster.png (frame 0, the video's size), both written before this event; from API 1.30 an audio output <output_prefix><index>.wav (RIFF WAVE, PCM 16-bit, mono or from API 1.79 stereo, the model's own sample rate). From API 1.48 an image or video output may carry `thumb`: <output_prefix><index>.thumb.webp, written before the main object. From API 1.151 an image output may be an SVG (contracts/README.md, Image to SVG): `format: svg` with `svg`: <output_prefix><index>.svg (image/svg+xml, sanitised), written before this event; `key` is then its PNG poster.",
   "allOf": [
     {
       "$ref": "envelope.schema.json"
@@ -279,6 +279,38 @@
             }
           ],
           "description": "API 1.48, an image or video output: its thumbnail (of the image, or of the poster), <output_prefix><index>.thumb.webp, under the same prefix; absent when it would save nothing (contracts/README.md, Thumbnails)"
+        },
+        "format": {
+          "enum": [
+            "svg"
+          ],
+          "description": "API 1.151, kind image only: svg = the output is an SVG drawing (`svg` required then) and `key` its PNG poster; absent = a plain image"
+        },
+        "svg": {
+          "type": "object",
+          "required": [
+            "key",
+            "bytes"
+          ],
+          "additionalProperties": false,
+          "description": "API 1.151, format svg only (required then, absent otherwise): the sanitised SVG file",
+          "properties": {
+            "key": {
+              "allOf": [
+                {
+                  "$ref": "defs.schema.json#/$defs/objectKey"
+                },
+                {
+                  "pattern": "/[0-9]+\\.svg$"
+                }
+              ],
+              "description": "<output_prefix><index>.svg"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       },
       "allOf": [
@@ -357,6 +389,40 @@
             "not": {
               "required": [
                 "audio"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "format": {
+                "const": "svg"
+              }
+            },
+            "required": [
+              "format"
+            ]
+          },
+          "then": {
+            "required": [
+              "svg",
+              "width",
+              "height"
+            ],
+            "properties": {
+              "kind": {
+                "const": "image"
+              },
+              "key": {
+                "pattern": "\\.png$"
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "svg"
               ]
             }
           }

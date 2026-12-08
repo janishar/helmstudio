@@ -217,6 +217,33 @@ func TestCodeShotIsHeldWrittenAndReleased(t *testing.T) {
 	}
 }
 
+// plan 65 phase 5: an SVG take is copied as its .svg (inputs/<name>.svg in the bundle), not its PNG poster.
+func TestCodeShotCopiesAnSvgTakeAsSvg(t *testing.T) {
+	e := setup(t)
+	e.codeSetup()
+	e.call(userA, "POST", "/v1/studio/sessions", nil, 201)
+	logo := e.image(userA)
+	svgKey := "u/" + userA + "/runs/x/0.svg"
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)
+	if err := e.store.Put(context.Background(), svgKey, bytes.NewReader(svg), int64(len(svg)), "image/svg+xml"); err != nil {
+		t.Fatal(err)
+	}
+	e.exec(`UPDATE takes SET svg = jsonb_build_object('key', $2::text, 'bytes', $3::int) WHERE id = $1`, logo, svgKey, len(svg))
+	run := e.shot(userA, map[string]any{"style": "cutline", "prompt": "The mark drawn on", "inputs": map[string]any{"logo": logo},
+		"texts": map[string]any{"title": "North"}, "width": 1280, "height": 720, "length_s": 4}, 202)
+	id := run["id"].(string)
+	sent, _ := e.codeSent()
+	var w message.CodeWrite
+	_ = json.Unmarshal(sent["cmd.code.write "+id].Data, &w)
+	in := fmt.Sprintf("u/%s/code/%s/in/logo.svg", userA, id)
+	if len(w.Inputs) != 1 || w.Inputs[0].Key != in || w.Inputs[0].Kind != "image" {
+		t.Fatalf("%+v", w.Inputs)
+	}
+	if _, err := e.store.Stat(context.Background(), in); err != nil {
+		t.Fatal("svg not copied:", err)
+	}
+}
+
 func TestCodeShotRefusals(t *testing.T) {
 	e := setup(t)
 	e.call(userA, "POST", "/v1/studio/sessions", nil, 201)

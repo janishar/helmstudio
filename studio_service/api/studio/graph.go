@@ -35,7 +35,7 @@ var handles = map[string]bool{"Model": true, "Conditioning": true, "Latent": tru
 // fits reports whether a wire of type got may feed a port of type want: the same type, or Media taking Image, Video or
 // (API 1.30) Audio.
 func fits(got, want string) bool {
-	return got == want || want == "Media" && (got == "Image" || got == "Video" || got == "Audio")
+	return got == want || want == "Media" && (got == "Image" || got == "Video" || got == "Audio" || got == "Svg")
 }
 
 // workflowMedia is what a graph's takes are: text when it answers text, else video when any output node's media is

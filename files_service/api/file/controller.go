@@ -138,6 +138,13 @@ var lookThumb = regexp.MustCompile(`^packs/[a-z0-9][a-z0-9_-]{0,63}/looks/[a-z0-
 // look thumbnails are (contracts/README.md, Voices).
 var voicePreview = regexp.MustCompile(`^packs/[a-z0-9][a-z0-9_-]{0,63}/voices/[a-z0-9][a-z0-9-]{0,63}-[0-9a-f]{16}\.wav$`)
 
+// svgType is an SVG take's .svg (the runner PUTs it sanitised) and svgCSP its Content-Security-Policy: no script, no
+// outside fetch, inline styles and data: images only (API 1.151).
+const (
+	svgType = "image/svg+xml"
+	svgCSP  = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
+)
+
 // styleThumb is a code shot style's thumb (API 1.137, contracts/README.md "Code shots: the writer"), PUT by studio
 // from a code-styles pack that is on, named by its content's hash, served as the look thumbnails are.
 var styleThumb = regexp.MustCompile(`^plugins/code-styles/[a-z][a-z0-9-]{0,22}/[a-z][a-z0-9-]{0,30}-[0-9a-f]{16}\.webp$`)
@@ -165,8 +172,13 @@ func (c *controller) serveHandler(ctx *gin.Context) {
 		network.SendError(ctx, http.StatusForbidden, "invalid or expired link")
 		return
 	}
-	// uploaded documents bring arbitrary files (.html, .svg): never run them as active content on this origin
-	ctx.Header("Content-Security-Policy", "sandbox")
+	// uploaded documents bring arbitrary files (.html, .svg): never run them as active content on this origin; an SVG
+	// take's drawing (API 1.151, contracts/README.md "Image to SVG") opened on its own also loads nothing from outside
+	csp := "sandbox"
+	if strings.HasPrefix(info.ContentType, svgType) {
+		csp = svgCSP
+	}
+	ctx.Header("Content-Security-Policy", csp)
 	ctx.Header("X-Content-Type-Options", "nosniff")
 	ctx.Header("Accept-Ranges", "bytes")
 	first, last, ranged := byteRange(ctx.GetHeader("Range"), info.Size)

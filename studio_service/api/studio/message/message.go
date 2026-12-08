@@ -119,6 +119,9 @@ type Output struct {
 	Audio *dto.AudioInfo `json:"audio"`
 	// API 1.48, an image or a video: its thumbnail <output_prefix><index>.thumb.webp
 	Thumb *dto.Poster `json:"thumb"`
+	// API 1.151, an SVG image: format svg and its <output_prefix><index>.svg (Key is then its PNG poster)
+	Format *string      `json:"format"`
+	Svg    *dto.SvgFile `json:"svg"`
 }
 
 // Resolved is an output's resolved: "<node>.<param>" → the value the runner chose for "auto" (a predicted length).

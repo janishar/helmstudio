@@ -44,6 +44,7 @@ import {
   Plus,
   SlidersHorizontal,
   Star,
+  Wand2,
   X,
   RotateCcw,
 } from "lucide-react";
@@ -108,7 +109,7 @@ import { menuGroups, openMenu, type Item, type MenuItem } from "@/components/con
 import { PANEL, RenameForm, TakePanel } from "@/components/gallery/gallery";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
-import { takeGroups } from "@/components/take/dialogs";
+import { openTakeDialog, svgDownload, takeGroups } from "@/components/take/dialogs";
 import { ElementEditor, ElementsPicker } from "@/components/create/elements";
 import {
   AddToTimeline,
@@ -200,6 +201,7 @@ import {
   fraction,
   progressText,
   isActive,
+  incompleteSvg,
   lastDuration,
   pinnedNote,
   mergeRuns,
@@ -214,7 +216,7 @@ import {
   type RunTrack,
 } from "@/lib/runs";
 import { isDown, onBack, OUTAGE_TEXT, useHealth } from "@/lib/health";
-import { kindFits, soundOf, soundTakeOf, stripItems } from "@/lib/takes";
+import { isSvg, kindFits, soundOf, soundTakeOf, splitOffers, stripItems } from "@/lib/takes";
 import { hostMemory } from "@/lib/hosts";
 import { estimateText, Memory, useHosts, usePlan } from "@/components/create/memory-chip";
 import { RunOnChip } from "@/components/create/run-on";
@@ -1762,7 +1764,12 @@ export function Create({
       )
     : undefined;
   const shownTake = gridTake ?? (inGrid ? undefined : picked?.take);
-  useFullScreenKey(!!shownTake && !full, () => setFull(true));
+  // plan 65 (SV2): an SVG take's full view is its Preview · Code · Original
+  const openFull = () =>
+    shownTake && isSvg(shownTake)
+      ? openTakeDialog({ svg: shownTake.id, title: shownTake.title })
+      : setFull(true);
+  useFullScreenKey(!!shownTake && !full, openFull);
   const offers = useUses(shownTake?.id);
   const takeFamily =
     workflows?.find((w) => w.id === shownTake?.made_with?.workflow_id)?.family ?? workflow?.family;
@@ -1850,7 +1857,7 @@ export function Create({
     const base = { id: "take.download", yours: true, label: "Download", icon: Download };
     // an audio take: MP3 or WAV each time (API 1.131)
     if (t.kind === "audio") return audioDownloadItem(base, t.id, setError);
-    return {
+    return svgDownload(t, {
       ...base, // a file saved to your machine (plan 18 decision 6)
       onPick: () => {
         const a = document.createElement("a");
@@ -1858,7 +1865,7 @@ export function Create({
         a.download = t.title || t.id;
         a.click();
       },
-    };
+    });
   };
   /** The right-click menu of a music or sound take, a variation, and a video made with its sound (3d, 4b, 5c, 5d):
    * Play, Use in › (Timeline and the offers that are not the strip's), Repaint…, Cover… or Vary…, Extend…, Save
@@ -2056,7 +2063,11 @@ export function Create({
             label: "Full screen",
             icon: Maximize,
             keys: "F",
-            onPick: () => (setSelected(t.id), setFull(true)),
+            // plan 65 (SV2): an SVG take opens its view (Preview · Code · Original)
+            onPick: () =>
+              isSvg(t)
+                ? openTakeDialog({ svg: t.id, title: t.title })
+                : (setSelected(t.id), setFull(true)),
           },
           stage &&
             pictures.length > 1 &&
@@ -2080,6 +2091,13 @@ export function Create({
         ],
         take: [
           ...g.take,
+          // plan 65 (SV3): an image's To SVG… (its offer, as the Gallery's), into the form
+          ...(t ? splitOffers(t, uses ?? []).edits : []).map((o) => ({
+            id: `take.offer.${o.workflow_id}.${o.param}`,
+            label: `${o.action}…`,
+            icon: Wand2,
+            onPick: () => applyOffer(o),
+          })),
           stage &&
             shownWorkflow &&
             (t?.made_with || shown) && {
@@ -2102,8 +2120,8 @@ export function Create({
                         { label: "", loading: true },
                         { label: "", loading: true },
                       ]
-                    : uses.length
-                      ? uses.map((o) => ({
+                    : splitOffers(t, uses).rest.length
+                      ? splitOffers(t, uses).rest.map((o) => ({
                           id: `take.use_in.${o.workflow_id}.${o.param}`,
                           label: offerLabel(o),
                           onPick: () => applyOffer(o),
@@ -2128,6 +2146,8 @@ export function Create({
               checked: t.starred,
               onPick: () => void star(t),
             },
+          // plan 65 (SV3): an SVG take's Download › SVG · PNG
+          t && isSvg(t) && downloadItem(t),
         ],
         end: [del],
       });
@@ -2877,7 +2897,7 @@ export function Create({
               ];
             })()}
             onStar={shownTake && (() => void star(shownTake))}
-            onFull={() => setFull(true)}
+            onFull={openFull}
             onMenu={
               shownTake &&
               ((e) => {
@@ -3758,7 +3778,7 @@ export function Create({
               take={shownTake}
               onStar={() => void star(shownTake)}
               onRename={() => setRenamingTake(shownTake)}
-              onFull={() => setFull(true)}
+              onFull={openFull}
               onMore={(e) => panelMenu(e, shownTake, "more")}
               onUseIn={(e) => panelMenu(e, shownTake, "use")}
               onError={setError}
@@ -4567,6 +4587,8 @@ function TakeTile({
       {take.starred && (
         <Star size={12} aria-hidden className="absolute top-1 right-1 fill-a1 text-a1" />
       )}
+      {/* plan 65 (SV4): an SVG take's badge */}
+      {isSvg(take) && <span className="svg-badge sm">SVG</span>}
     </button>
   );
 }
@@ -4660,7 +4682,7 @@ function RunTile({
             </>
           ) : run.status === "failed" ? (
             <>
-              <span>Failed</span>
+              <span>{incompleteSvg(run.error) ? "Incomplete SVG" : "Failed"}</span>
               <span className="mono font-normal">{label}</span>
             </>
           ) : (

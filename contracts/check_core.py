@@ -455,7 +455,7 @@ def upload_limits(nodes: list[dict]) -> dict:
 HANDLES = {"Model", "Conditioning", "Latent"}
 
 
-MEDIA = {"Image", "Video", "Audio"}  # what an input of type Media accepts (Audio from API 1.30)
+MEDIA = {"Image", "Video", "Audio", "Svg"}  # what an input of type Media accepts (Audio from API 1.30, Svg 1.151)
 
 
 def fits(got: str | None, want: str) -> bool:

@@ -143,11 +143,13 @@ type Take struct {
 	Parents     []string   `json:"parents"`
 	Children    *[]TakeRef `json:"children,omitempty"` // only GET /takes/{id}
 	BatchID     *string    `json:"batch_id,omitempty"`
-	StackID     string     `json:"stack_id"`        // API 1.126 (contracts/README.md, Stacks)
-	Stack       *TakeStack `json:"stack,omitempty"` // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
-	Place       *TakePlace `json:"place,omitempty"` // API 1.126 (contracts/README.md, Places)
-	Code        *TakeCode  `json:"code,omitempty"`  // API 1.137: a code shot's style, writer and tokens
-	Video       *VideoInfo `json:"video,omitempty"` // kind video only
+	StackID     string     `json:"stack_id"`         // API 1.126 (contracts/README.md, Stacks)
+	Stack       *TakeStack `json:"stack,omitempty"`  // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
+	Place       *TakePlace `json:"place,omitempty"`  // API 1.126 (contracts/README.md, Places)
+	Code        *TakeCode  `json:"code,omitempty"`   // API 1.137: a code shot's style, writer and tokens
+	Format      string     `json:"format,omitempty"` // API 1.151, kind image: svg for an SVG take; absent = png
+	Svg         *TakeSvg   `json:"svg,omitempty"`    // API 1.151, format svg only: its .svg, signed
+	Video       *VideoInfo `json:"video,omitempty"`  // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
 	// only GET /takes/{id}, a video or audio take: its facts (API 1.104, openapi TakeFacts); null until made
@@ -283,6 +285,18 @@ type Video struct {
 }
 
 // Poster is a video's frame 0 as PNG: the take's thumbnail.
+// SvgFile is an SVG take's .svg as evt.run.output sends it and takes.svg keeps it (API 1.151).
+type SvgFile struct {
+	Key   string `json:"key"`
+	Bytes int64  `json:"bytes"`
+}
+
+// TakeSvg is Take.svg (API 1.151): the SVG file, signed.
+type TakeSvg struct {
+	URL   string `json:"url"`
+	Bytes int64  `json:"bytes"`
+}
+
 type Poster struct {
 	Key    string `json:"key"`
 	Width  int    `json:"width"`

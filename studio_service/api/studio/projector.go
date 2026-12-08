@@ -209,7 +209,7 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	prefix := OutputPrefix(run)
 	if terminal[run.Status] || !common.Owns(run.OwnerID, data.Key) || !strings.HasPrefix(data.Key, prefix) ||
 		(data.Kind != "image" && data.Kind != "video" && data.Kind != "audio") || data.Index < 0 || badVideo(data, prefix) ||
-		badAudio(data) {
+		badAudio(data) || badSvg(data, prefix) {
 		log.Printf("projector: dropping output %d of run %s (%s)", data.Index, run.ID, data.Key)
 		return nil, nil
 	}
@@ -257,7 +257,7 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	takeID, err := gallery.Record(ctx, tx, gallery.Output{OwnerID: run.OwnerID, SessionID: run.SessionID, RunID: run.ID,
 		Index: data.Index, Key: data.Key, Kind: data.Kind, Width: data.Width, Height: data.Height, Bytes: data.Bytes,
 		Etag: data.Etag, MadeWith: made, BatchID: run.BatchID, Parents: lineage, Video: data.Video, SourceMap: data.SourceMap,
-		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version})
+		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version, Svg: data.Svg})
 	if err == nil {
 		err = magicTitle(ctx, tx, run, takeID) // API 1.126: "<board> · <block>", "<asset> · <view>"
 	}
@@ -334,6 +334,18 @@ func badVideo(data message.Output, prefix string) bool {
 		video.Frames < 1 || video.FPS <= 0 || video.DurationS <= 0 || !strings.HasPrefix(video.Poster.Key, prefix) ||
 		!strings.HasSuffix(video.Poster.Key, ".poster.png") || strings.Contains(video.Poster.Key, "..") ||
 		strings.Contains(video.Poster.Key, "//")
+}
+
+// badSvg reports whether an output's SVG part breaks evt.run.output (API 1.151, contracts/README.md Image to SVG): an
+// SVG is an image whose key is <prefix><index>.png (its poster) with format svg and its <prefix><index>.svg; anything
+// else has neither.
+func badSvg(data message.Output, prefix string) bool {
+	if data.Format == nil && data.Svg == nil {
+		return false
+	}
+	base := prefix + strconv.Itoa(data.Index)
+	return data.Format == nil || *data.Format != "svg" || data.Svg == nil || data.Kind != "image" ||
+		data.Key != base+".png" || data.Svg.Key != base+".svg" || data.Svg.Bytes < 1 || data.Width == nil || data.Height == nil
 }
 
 // badAudio reports whether an output's audio part breaks evt.run.output (API 1.30): an audio output is a .wav with

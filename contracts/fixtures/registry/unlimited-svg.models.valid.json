@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-11-21T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "models": [
+    {
+      "id": "unlimited-svg-v1",
+      "family": "unlimited-svg",
+      "title": "Unlimited-SVG (To SVG)",
+      "media": [
+        "image"
+      ],
+      "runtimes": [
+        {
+          "runtime": "native",
+          "env": "native",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "base",
+          "presence": "present",
+          "bytes": 6689832538,
+          "precisions": [
+            "bf16"
+          ],
+          "title": "Unlimited-SVG",
+          "dir": "Unlimited-SVG",
+          "source": {
+            "repo": "baidu/Unlimited-SVG",
+            "revision": "b639846504cd82058351bd2db65da17c4a848b6c",
+            "allow_patterns": [
+              "config.json",
+              "configuration.json",
+              "processor_config.json",
+              "special_tokens_map.json",
+              "tokenizer.json",
+              "tokenizer_config.json",
+              "model.safetensors.index.json",
+              "model-00001-of-000001.safetensors",
+              "LICENSE",
+              "README.md"
+            ],
+            "licence": "unlimited-svg",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 6683931847
+          },
+          "components": [
+            {
+              "component": "weights",
+              "from_variant": "base",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 6672547088
+            }
+          ],
+          "files": [
+            {
+              "path": "LICENSE",
+              "bytes": 1060
+            },
+            {
+              "path": "README.md",
+              "bytes": 11152
+            },
+            {
+              "path": "README.txt",
+              "bytes": 406
+            },
+            {
+              "path": "assets/logo.png",
+              "bytes": 129618
+            },
+            {
+              "path": "assets/unlimited-svg-case-studies.gif",
+              "bytes": 5589663
+            },
+            {
+              "path": "config.json",
+              "bytes": 2898
+            },
+            {
+              "path": "configuration.json",
+              "bytes": 76
+            },
+            {
+              "path": "configuration_deepseek_v2.py",
+              "bytes": 10646
+            },
+            {
+              "path": "conversation.py",
+              "bytes": 9253
+            },
+            {
+              "path": "deepencoder.py",
+              "bytes": 38008
+            },
+            {
+              "path": "model-00001-of-000001.safetensors",
+              "bytes": 6672547088,
+              "component": "weights"
+            },
+            {
+              "path": "model.safetensors.index.json",
+              "bytes": 257611
+            },
+            {
+              "path": "modeling_deepseekv2.py",
+              "bytes": 82954
+            },
+            {
+              "path": "modeling_unlimitedsvg.py",
+              "bytes": 40143
+            },
+            {
+              "path": "processor_config.json",
+              "bytes": 460
+            },
+            {
+              "path": "special_tokens_map.json",
+              "bytes": 801
+            },
+            {
+              "path": "tokenizer.json",
+              "bytes": 10350376
+            },
+            {
+              "path": "tokenizer_config.json",
+              "bytes": 760325
+            }
+          ],
+          "memory": [
+            {
+              "precision": "bf16",
+              "peak_gb": 15.5,
+              "components": [],
+              "planned_at": {
+                "mp": 0.0,
+                "frames": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "licences": [
+    {
+      "id": "unlimited-svg",
+      "title": "Unlimited-SVG weights and code: MIT",
+      "url": "https://huggingface.co/baidu/Unlimited-SVG",
+      "text": "To SVG downloads Unlimited-SVG (Baidu). Read its licence before you accept:\n\n- Unlimited-SVG weights and code (baidu/Unlimited-SVG): MIT License, https://huggingface.co/baidu/Unlimited-SVG\n  (the LICENSE file in the model's folder). helmstudio runs a copy of its code patched for transformers 5\n  (runner_service/packs/unlimited_svg/vendor), under the same licence.\n\nBy accepting you confirm that you have read this licence and will use the weights and the code as it allows.\n"
+    }
+  ]
+}

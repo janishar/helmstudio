@@ -6253,6 +6253,44 @@ picked per split"; the 6-stem model BS-Roformer-SW "with our own code").
 - **Fake**: `echo/split` makes six tones as long as the source, one per stem, each tagged; `echo-split` wires four,
   `echo-split-6` six.
 
+## Image to SVG (API 1.151; alpha.13 row 2, plan 65, board docs/mock/ImageToSvgBoard.dc.html; normative)
+
+An image take redrawn as an editable SVG by Unlimited-SVG (owner, 2026-12-08: "Unlimited-SVG"; "Image take + svg").
+
+- **The workflow**: `to-svg` (family `unlimited-svg`, env native, `action: "To SVG"`, `media: image`): node
+  `unlimited-svg/to_svg` with params `source` (type `image`: the take), `detail` (`exact` = temperature 0, the
+  default; `loose` = 0.6, for photos and painted art) and `max_tokens` (2000-30000, default 30000); outputs `svg: Svg`
+  and `report: Text`. The fake `echo-to-svg` (`echo/to_svg`, env fake) draws the source's size and colour as a
+  small SVG. Both are ordinary workflows: listed, run by POST …/runs, and a "Use in…" offer on every image take
+  (`GET /v1/studio/takes/{take_id}/uses`, label `To SVG · <title>`); no route and no tool of their own (the
+  Assistant and helm mcp use `run_workflow`).
+- **The `Svg` value** (registry.schema.json portType): `{svg: text, width, height}`, the drawing and the size of the
+  take it was drawn from; the `output` node's `media` accepts it. The runner **sanitises** it before storing:
+  parsed as XML (a DOCTYPE or an entity is refused), the root must be `<svg>`; it drops `script`, `foreignObject`,
+  `iframe`, `object`, `embed`, `audio`, `video`, `animate*`/`set` elements, every `on*` attribute, every `href` /
+  `xlink:href` that is not `#…` or `data:image/{png,jpeg,webp,gif};base64,…`, and any `url(…)` in an attribute or
+  style that is not `url(#…)`. No `<svg>` in the model's text, or text that does not parse, fails the run
+  `Incomplete SVG: the drawing stopped at the length cap; try Loose or a crop` (or `… is not an SVG`).
+- **The output**: `<output_prefix><n>.svg` (`image/svg+xml`, the sanitised text) is written first, then the poster
+  `<output_prefix><n>.png` (the SVG rasterised at the value's width × height, resvg) and its thumbnail as for any
+  image. `evt.run.output`: `kind: image`, `key` the PNG, `width`/`height` the poster's, `format: svg`, `svg: {key,
+  bytes}`. Studio keeps `svg` only with `format: svg` on an image whose key is `<prefix><n>.png` and whose svg key is
+  `<prefix><n>.svg`; otherwise the output is dropped.
+- **The take**: `kind: image`, `format: svg`, `svg: {url, bytes}`; `url`, `content_type` (image/png), `width`,
+  `height`, `bytes` and `thumb_url` are the poster's, so every reader of an image (cards, the Timeline, Magic, other
+  workflows' image inputs) reads the poster. `format` is absent on every other take (png); GET /v1/studio/takes
+  `format=svg` lists only SVG takes, `format=png` every image take that is not one. Deleting the take deletes the
+  `.svg` with it.
+- **Serving**: files_service serves an `.svg` object as `image/svg+xml` with `Content-Security-Policy: default-src
+  'none'; img-src data:; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff` (every other
+  object keeps `sandbox`); the web shows it only through `<img>`.
+- **Code shots**: an SVG take picked as a code shot's input is copied as its `.svg` (`…/in/<name>.svg`, so the
+  bundle's `inputs/<name>.svg` and helm.json's `inputs.<name>` path end `.svg`: that is its format, no field of its
+  own); the poster is not copied. The styles' GUIDE.md says how to inline it.
+- **The web** (board SV1-SV6): the Create template `Image → SVG`; "To SVG…" (the offer, `take.offer.<workflow>.<param>`)
+  at the top level of an image take's menu after Upscale…, never on an SVG take; an SVG take shows an SVG badge, its
+  view Preview · Code (read-only, Copy SVG) · Original, and Download › SVG · PNG.
+
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 
 - `DELETE /v1/studio/runs/{run_id}` removes a **finished** run (`failed`, `cancelled` or `succeeded`) from its

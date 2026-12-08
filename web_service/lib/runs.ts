@@ -301,11 +301,21 @@ export function segments(w: S<"Workflow">, run: Run, t?: RunTrack): Segment[] {
 export const fraction = (r: Run) => (r.progress ? Math.min(1, r.progress.step / r.progress.of) : 0);
 
 /** The stage's progress text: the share done ("62%"), or a phase without steps (1 of 1, SGLang's "starting sglang")
- * by its text alone: its 1 / 1 is no share of the work. */
+ * by its text alone: its 1 / 1 is no share of the work. To SVG while drawing: its tokens ("1,290 tokens", SV4: a
+ * share of the 30k cap says nothing, a logo ends near 0%). */
 export const progressText = (r: Run) => {
   const p = r.progress;
+  if (p && p.phase === "drawing" && SVG_WORKFLOWS.includes(r.workflow_id))
+    return `${p.step.toLocaleString("en")} tokens`;
   return p && p.of <= 1 && p.phase ? p.phase : `${Math.round(fraction(r) * 100)}%`;
 };
+
+/** Plan 65: the To SVG workflows (the real pack's and the echo fake). */
+export const SVG_WORKFLOWS = ["to-svg", "echo-to-svg"];
+/** A To SVG run cut off at its length cap (the runner's "Incomplete SVG: …"). */
+export const incompleteSvg = (error: string | null | undefined) =>
+  /\bIncomplete SVG\b/.test(error ?? "");
+export const INCOMPLETE_SVG = "Incomplete SVG · try Loose or crop";
 
 /** Fetches the session's events after `since` (the JSON form of the events route, no Accept: text/event-stream). */
 const eventPage = (sessionId: string, since: number) =>
@@ -505,6 +515,7 @@ export function failWords(
     return `${m[1]} went offline. A run set to ${label(m[1])} never moves to another machine. Pick Auto, or Retry when it’s back.`;
   if ((m = /^no live host for env (\S+)$/.exec(e)))
     return `No runner for ${m[1]} was on when this run started. ${startHint(m[1])}, then Retry.`;
+  if (incompleteSvg(e)) return INCOMPLETE_SVG; // plan 65 (SV4)
   return GENERIC_FAIL;
 }
 /** failWords for an error it has no plain words for. */

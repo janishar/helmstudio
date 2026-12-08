@@ -25,3 +25,9 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Create's strip tiles lift and ring `a1` when picked; the take bar above them: Use in › first, Add to timeline, Extend, the offers, "4 / 14".
 - Magic block: `s3` with the 3px kind edge (`data-kind`); the kind word gives way to the edge; a Code shot keeps `</>`. Hover a `t2` ring, focus and selected `a1`; use, tied and old keep their rings; off 45%.
 - Block dialog takes (MD10): tiles with their number and Pin; a run on one line ("Run 3 · 41 s · 12:52"), Show all N; Compare as A and B with Pin A, Pin B.
+
+### Image → SVG (alpha.13 row 2, plan 65; ImageToSvgBoard SV4)
+
+- An SVG take's tile: the SVG badge (`svg-badge sm`, 4px in). A To SVG run's tile while drawing reads "1,290 tokens"
+  (not a share of the 30k cap); one cut off at the cap reads "Incomplete SVG", its tip "Incomplete SVG · try Loose or
+  crop" (Retry in its menu).

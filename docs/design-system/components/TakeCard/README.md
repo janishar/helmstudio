@@ -67,3 +67,8 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 ### As built (plan 63)
 
 - RedesignCards' "↔" mark is dropped as built: the Edited mark already says a take was changed.
+
+### Image → SVG (alpha.13 row 2, plan 65; ImageToSvgBoard SV4)
+
+- An SVG take's card: the **SVG badge** (`svg-badge`: `s3` pill, 10px bold, 0.06em tracking, `t1`) at the
+  picture's top left, 8px in (hidden while selecting: the tick sits there); the take panel's picture shows it too.

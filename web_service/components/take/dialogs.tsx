@@ -1,9 +1,10 @@
 "use client";
 // Plan 56, take dialogs everywhere: What went in and Compare with original, mounted once (TakeDialogs in the shell),
 // opened from any screen's take menu through takeActions (Gallery, Create, Magic, Timeline, batch review); plan 59
-// phase 4 adds a code take's Edit code shot…, Re-render… and Download code.
-import { useSyncExternalStore } from "react";
-import { Columns2, Download, FileText, Pencil, RefreshCw, Save, Star } from "lucide-react";
+// phase 4 adds a code take's Edit code shot…, Re-render… and Download code; plan 65 an SVG take's view (Preview · Code
+// · Original), Copy SVG and Download › SVG · PNG (docs/mock/ImageToSvgBoard.dc.html SV2, SV3).
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { Columns2, Copy, Download, FileText, Pencil, RefreshCw, Save, Star } from "lucide-react";
 import type { S } from "@/lib/api";
 import { peekTake, setStarred, useTakes } from "@/lib/take-cache";
 import { isUpscaled, UPSCALE_WORKFLOWS } from "@/lib/upscale";
@@ -16,6 +17,8 @@ import { CodeEdit } from "@/components/take/code-edit";
 import { isCodeTake } from "@/lib/code";
 import { api, message, ok } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
+import { isSvg, svgText } from "@/lib/takes";
+import { openMenu } from "@/components/context-menu";
 
 type Take = S<"Take">;
 
@@ -24,7 +27,9 @@ export type TakeDialog =
   | { title: string; went?: string; board?: string; block?: string; prompt?: string }
   | { title: string; compare: string; original: string }
   /** plan 59 phase 4: Edit code shot… (`change`) or Re-render… */
-  | { title?: string; code: string; change: boolean };
+  | { title?: string; code: string; change: boolean }
+  /** plan 65 (SV2): an SVG take's view */
+  | { title: string; svg: string };
 
 let open: TakeDialog | null = null;
 const subs = new Set<() => void>();
@@ -43,6 +48,7 @@ export function TakeDialogs() {
   );
   if (!d) return null;
   const close = () => openTakeDialog(null);
+  if ("svg" in d) return <SvgView key={d.svg} take={d.svg} title={d.title} onClose={close} />;
   if ("code" in d)
     return (
       <CodeEdit key={d.code} take={d.code} title={d.title} change={d.change} onClose={close} />
@@ -89,6 +95,9 @@ export type TakeRef = {
   code?: unknown;
   /** absent (a Timeline, Magic or batch take): the take known here (take-cache) */
   starred?: boolean;
+  /** plan 65: svg on an SVG take (Take.format) */
+  format?: string | null;
+  svg?: { url: string; bytes: number } | null;
 };
 
 const MADE_FROM = [...UPSCALE_WORKFLOWS, ...REVOICE_WORKFLOWS];
@@ -130,8 +139,69 @@ export function takeActions(
   ];
   return [
     ...rows.filter((x): x is MenuItem => !!x),
+    ...svgActions(t, o),
     ...(o.code === false ? [] : codeActions(t, o)),
   ];
+}
+
+/** Plan 65 (SV3): an SVG take's Copy SVG; none for another take. */
+export function svgActions(t: TakeRef, o: { onError?: (msg: string) => void } = {}): MenuItem[] {
+  if (!isSvg(t) || !t.svg) return [];
+  const svg = t.svg;
+  return [
+    {
+      id: "take.copy_svg",
+      label: "Copy SVG",
+      icon: Copy,
+      onPick: () =>
+        void svgText({ svg })
+          .then((x) => navigator.clipboard.writeText(x))
+          .catch((e) => o.onError?.(message(e))),
+    },
+  ];
+}
+
+/** A link saved as a file named `name`. */
+function save(url: string | undefined, name: string) {
+  if (!url) return;
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+}
+
+/** Download: an SVG take's Download › SVG · PNG (SV2, SV3; its .svg and its poster); else `base` as it is. */
+export function svgDownload(
+  t: {
+    title?: string;
+    id: string;
+    url?: string;
+    format?: string | null;
+    svg?: { url: string } | null;
+  },
+  base: MenuItem,
+): MenuItem {
+  if (!isSvg(t) || !t.svg) return base;
+  const name = t.title || t.id;
+  const svg = t.svg;
+  return {
+    ...base,
+    onPick: undefined,
+    items: [
+      {
+        id: "take.download.svg",
+        yours: true,
+        label: "SVG",
+        onPick: () => save(safeUrl(svg.url), name),
+      },
+      {
+        id: "take.download.png",
+        yours: true,
+        label: "PNG",
+        onPick: () => save(safeUrl(t.url), name),
+      },
+    ],
+  };
 }
 
 /** The take rows in the shared group order (Menus 1.2): a code take's Re-render… under Run; What went in, Compare
@@ -260,3 +330,120 @@ function CompareOriginal({
     </Modal>
   );
 }
+
+/** Plan 65 (SV2): an SVG take: Preview (its .svg on a checker), Code (read-only) and Original (the take it was drawn
+ * from); its line (Detail · size), Copy SVG and Download ›. */
+function SvgView({ take, title, onClose }: { take: string; title: string; onClose: () => void }) {
+  const t = useTakes([take])(take);
+  const src = t ? sourceOf(t) : undefined;
+  const o = useTakes(src ? [src] : [])(src ?? "");
+  const [tab, setTab] = useState<"preview" | "code" | "original">("preview");
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (t?.svg && code === null) svgText(t).then(setCode, (e) => setError(message(e)));
+  }, [t, code]);
+  const detail =
+    t?.made_with && Object.entries(t.made_with.inputs).find(([k]) => k.endsWith(".detail"))?.[1];
+  const line = [
+    typeof detail === "string" && detail[0].toUpperCase() + detail.slice(1),
+    t?.svg && kb(t.svg.bytes),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const tabs: [typeof tab, string][] = [
+    ["preview", "Preview"],
+    ["code", "Code"],
+    ...(src ? [["original", "Original"] as [typeof tab, string]] : []),
+  ];
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      heading={
+        <span className="flex items-center gap-2">
+          {title}
+          <span className="svg-badge static">SVG</span>
+        </span>
+      }
+      end={
+        <span role="tablist" aria-label="View" className="flex gap-1.5">
+          {tabs.map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              role="tab"
+              aria-selected={tab === v}
+              aria-pressed={tab === v}
+              className="chip h-7 px-2.5 text-[12px]"
+              onClick={() => setTab(v)}
+            >
+              {l}
+            </button>
+          ))}
+        </span>
+      }
+      width="w-[min(94vw,960px)]"
+      foot={{
+        status: error || line,
+        cancel: false,
+        actions: t && (
+          <>
+            <button
+              type="button"
+              className="chip"
+              disabled={code === null}
+              onClick={() =>
+                void navigator.clipboard.writeText(code ?? "").catch((e) => setError(message(e)))
+              }
+            >
+              Copy SVG
+            </button>
+            <button
+              type="button"
+              className="chip"
+              onClick={(e) =>
+                openMenu(e, {
+                  title: "Download",
+                  items: svgDownload(t, { label: "Download" }).items ?? [],
+                })
+              }
+            >
+              Download ›
+            </button>
+          </>
+        ),
+      }}
+    >
+      <div className="flex h-[min(64vh,600px)] min-h-0">
+        {tab === "code" ? (
+          <pre
+            aria-label="SVG code"
+            className="min-h-0 flex-1 overflow-auto rounded-[14px] bg-inset p-3.5 font-mono text-[12px] whitespace-pre-wrap text-t1b"
+          >
+            {code ?? "Reading…"}
+          </pre>
+        ) : (
+          <div className="svg-stage min-h-0 flex-1">
+            {tab === "original"
+              ? o && <img src={safeUrl(o.url)} alt={`${o.title}, the original`} />
+              : t?.svg && <img src={safeUrl(t.svg.url)} alt={title} />}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** The take an SVG was drawn from: its `source` input, else its first parent. */
+function sourceOf(t: Take): string | undefined {
+  const v =
+    t.made_with && Object.entries(t.made_with.inputs).find(([k]) => k.endsWith(".source"))?.[1];
+  const id = v && typeof v === "object" && "take_id" in v ? String(v.take_id) : undefined;
+  return id ?? t.parents[0];
+}
+
+/** "18 KB", "1.2 MB". */
+const kb = (n: number) =>
+  n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`;

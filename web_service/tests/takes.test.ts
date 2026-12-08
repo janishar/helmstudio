@@ -537,6 +537,19 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
     expect(two.rest.map((x) => x.action)).toEqual(["Audio to video"]);
   });
 
+  it("lifts an image's To SVG out of Use in (plan 65, SV3); an SVG take is never offered it", () => {
+    const o = (action: string) =>
+      ({ workflow_id: action, action, title: "x", param: "a.b", inputs: {} }) as S<"TakeOffer">;
+    const offers = [o("Animate"), o("To SVG"), { ...o("To SVG"), workflow_id: "fake" }];
+    const pic = take({ kind: "image" });
+    const { edits, rest } = splitOffers(pic, offers);
+    expect(edits.map((x) => x.workflow_id)).toEqual(["To SVG"]);
+    expect(rest.map((x) => x.action)).toEqual(["Animate"]);
+    const svg = splitOffers({ ...pic, format: "svg" }, offers);
+    expect(svg.edits).toEqual([]);
+    expect(svg.rest.map((x) => x.action)).toEqual(["Animate"]);
+  });
+
   it("finds the sound a video was made with: its run's audio take, or its audio parent", () => {
     const fx = take({ id: "fx", kind: "audio", sound: "sound", run_id: "r2" });
     const vid = take({ id: "v", kind: "video", run_id: "r2" });

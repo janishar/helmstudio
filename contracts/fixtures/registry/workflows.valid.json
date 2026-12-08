@@ -568,6 +568,31 @@
       }
     },
     {
+      "id": "echo-to-svg",
+      "title": "To SVG (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "image",
+      "action": "To SVG",
+      "nodes": {
+        "to_svg": {
+          "kind": "echo/to_svg",
+          "params": {
+            "source": null,
+            "detail": "exact",
+            "max_tokens": 30000,
+            "delay_ms": 300
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "to_svg.svg"
+          }
+        }
+      }
+    },
+    {
       "id": "echo-upscale",
       "title": "Upscale (fake)",
       "family": "echo",
