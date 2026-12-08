@@ -42,6 +42,8 @@ CASES = {
     "music-sft-s42": {"workflow": "ace-step-music", "variant": "xl-sft", "seed": 42, "seconds": 20},
     "music-base-s42": {"workflow": "ace-step-music", "variant": "base-2b", "seed": 42, "seconds": 30,
                        "song": {"instrumental": True}},
+    "music-xlbase-s42": {"workflow": "ace-step-music", "variant": "xl-base", "seed": 42, "seconds": 30,
+                         "song": {"instrumental": True}},
     "repaint-2b-s7": {"workflow": "ace-step-repaint", "variant": "turbo-2b", "seed": 7,
                       "params": {"span": {"start": 2.0, "end": 4.0}}},
     "cover-2b-s7": {"workflow": "ace-step-cover", "variant": "turbo-2b", "seed": 7, "params": {"strength": 0.6},
@@ -161,7 +163,7 @@ def bench():
 def test_matches_the_golden(bench, name):
     from core import pack
 
-    folder = {"xl-turbo": "ACE-Step-1.5-XL-Turbo", "xl-sft": "ACE-Step-1.5-XL-SFT",
+    folder = {"xl-turbo": "ACE-Step-1.5-XL-Turbo", "xl-sft": "ACE-Step-1.5-XL-SFT", "xl-base": "ACE-Step-1.5-XL-Base",
               "base-2b": "ACE-Step-1.5/acestep-v15-base"}.get(CASES[name]["variant"])  # fmt: skip
     if folder and not (pack.models_root() / folder).is_dir():
         pytest.skip(f"{folder} is not in the models folder")

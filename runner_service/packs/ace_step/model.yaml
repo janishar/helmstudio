@@ -6,6 +6,7 @@
 # encoder and VAE are the 2B repo's, shared. XL sft (alpha.10 row 51): the XL's 50-step SFT DiT with APG guidance,
 # the authors' best quality (owner: "do the integration then"). 2B base (alpha.13): the 2B's base DiT, 50 steps with
 # APG as XL sft, in the 2B's folder (acestep-v15-base/) (owner: "also allow step 2b base for music generation").
+# XL base (alpha.13): the XL's base DiT, XL sft's layout and sampler (owner: "yes 4th option in song gen").
 # Lego (plan 66 phase 7) runs on it only: one part made to fit a song, the Mixer's New part.
 # Measured on the M5 Pro 64 GB (tests/test_ace_step_golden.py).
 # Generates exactly the canonical ace-step fixtures (contracts/fixtures/registry/ace-step.*.valid.json).
@@ -20,7 +21,7 @@ licences:
   mit: {title: MIT License, url: https://opensource.org/license/mit}
 model:
   help: Which DiT makes the song; the planner, text encoder and VAE are shared.
-  variant: {label: Model, help: "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied; the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."}
+  variant: {label: Model, help: "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base and XL base: 50 steps with guidance, most varied; the 2B base the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."}
   precision: {label: Precision, help: "Fixed: the 2B DiTs run in float32, XL's in bf16; the planner and text encoder in float32, the VAE in float16."}
 variants:
   turbo-2b:
@@ -62,12 +63,21 @@ variants:
     sources:
       - {repo: ACE-Step/acestep-v15-base, revision: e432212fec32b8965a14ffa57ae653438d6abd14,
          allow_patterns: [config.json, model.safetensors, silence_latent.pt], dir: ACE-Step-1.5/acestep-v15-base}
+  xl-base:
+    dir: ACE-Step-1.5-XL-Base
+    title: XL base
+    precision: [bf16]
+    shares: [lm, text_encoder, vae]
+    source: {repo: ACE-Music/acestep-v15-xl-base, revision: 220c1166efbdd9583eafcb12eb160594bbfcb241,
+             allow_patterns: [config.json, model.safetensors.index.json, "model-*-of-00004.safetensors",
+                              silence_latent.pt],
+             licence: mit, must_accept: false, gated: false}
 components:
   # the DiT checkpoint holds four diffusers modules (decoder, condition encoder, audio tokenizer and detokenizer):
   # one component each variant, so the 2B loads float32 and XL bf16 (a component's dtype is its own)
   transformer: {files: acestep-v15-turbo/model.safetensors, dtype: fp32, precision: [fp32], variants: [turbo-2b]}
   transformer_base: {files: acestep-v15-base/model.safetensors, dtype: fp32, precision: [fp32], variants: [base-2b]}
-  transformer_xl: {files: "model-*-of-00004.safetensors", dtype: bf16, precision: [bf16], variants: [xl-turbo, xl-sft]}
+  transformer_xl: {files: "model-*-of-00004.safetensors", dtype: bf16, precision: [bf16], variants: [xl-turbo, xl-sft, xl-base]}
   lm: {files: acestep-5Hz-lm-1.7B/model.safetensors, dtype: fp32, precision: [fp32]}   # Qwen3 1.7B + audio codes
   text_encoder: {files: Qwen3-Embedding-0.6B/model.safetensors, dtype: fp32, precision: [fp32]}
   vae: {files: vae/diffusion_pytorch_model.safetensors, dtype: fp16, precision: [fp16]}
@@ -113,7 +123,7 @@ stages:
   compose:
     title: Compose
     component: transformer
-    help: "Makes the song with the DiT (8 steps turbo, 50 XL sft and 2B base) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s)."
+    help: "Makes the song with the DiT (8 steps turbo, 50 sft and base) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s)."
     uses: [transformer, transformer_base, transformer_xl, text_encoder, vae]
     inputs: {model: Model, song: Conditioning, text: Text, seed: Seed}
     outputs: {latent: Latent}
@@ -128,12 +138,12 @@ stages:
           audio: {type: media, label: Song, default: null, accepts: [audio], max_s: 600,
                   help: "A song, voice or sound whose sound the new song borrows; the first 30 s are read."}
         help: "A song whose sound (timbre, mix) the new one borrows; the first 30 s are used."
-      # Auto: 8 turbo (distilled), 50 XL sft and 2B base (the model cards; model_config.py has 32 for a pure base)
+      # Auto: 8 turbo (distilled), 50 XL sft, 2B base and XL base (the model cards; model_config.py has 32 for a pure base)
       steps: &steps {type: int, label: Steps, default: 0, auto: true, min: 1, max: 100, step: 1,
-                     help: "Auto: 8 turbo, 50 XL sft and 2B base."}
-      # XL sft and 2B base: APG (the official sampler's guidance), scale 7 as the authors' default; turbo has none
+                     help: "Auto: 8 turbo, 50 sft and base."}
+      # XL sft, 2B base and XL base: APG (the official sampler's guidance), scale 7 as the authors' default; turbo has none
       guidance: &guidance {type: float, label: Guidance, default: 7, min: 1, max: 15, step: 0.5,
-                           when: "model.variant == 'xl-sft' || model.variant == 'base-2b'", help: "Higher follows the style more closely."}
+                           when: "model.variant == 'xl-sft' || model.variant == 'base-2b' || model.variant == 'xl-base'", help: "Higher follows the style more closely."}
     peak_gb: &dit_peak "3"        # measured 1.8 GB over the resident 18.4 GB (2B) at 10 and 30 s; XL sft (CFG, a batch
                                   # of 2) stays under decode's: 24.6 GB at 30 s, 26.9 at 2 min in all (GOTCHAS.md)
     stall_s: 300
