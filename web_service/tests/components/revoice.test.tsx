@@ -264,7 +264,7 @@ describe("the Revoice dialog", () => {
     expect(screen.getByText("Speaker 1 → Narrator")).toBeTruthy();
     expect(screen.getByText("Speaker 2 kept")).toBeTruthy();
     expect(onMade).toHaveBeenCalledWith(made);
-    for (const name of ["Revoice again", "Show in Gallery", "Keep", "Hear A", "Hear B"])
+    for (const name of ["Revoice again", "Show in Gallery", "Done", "Hear A", "Hear B"])
       expect(screen.getByRole("button", { name })).toBeTruthy();
   });
 
@@ -414,13 +414,13 @@ describe("the dialog in Magic and by hand (API 1.123)", () => {
     ]);
   });
 
-  it("Speakers under More: a hint scans again with max_speakers", async () => {
+  it("Speakers · Auto ▾ (G16): a hint scans again with max_speakers", async () => {
     const posts = serve(ready());
     open();
     await screen.findByLabelText("Speaker 1");
-    fireEvent.click(screen.getByRole("button", { name: "More" }));
-    const hint = within(screen.getByRole("group", { name: "Speakers" }));
-    expect(hint.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    fireEvent.click(screen.getByRole("button", { name: /^Speakers/ }));
+    const items = screen.getAllByRole("menuitemcheckbox", { hidden: true });
+    expect(items.map((b) => b.textContent!.replace("✓", ""))).toEqual([
       "Auto",
       "1",
       "2",
@@ -431,7 +431,7 @@ describe("the dialog in Magic and by hand (API 1.123)", () => {
       "7",
       "8",
     ]);
-    fireEvent.click(hint.getByRole("button", { name: "3" }));
+    fireEvent.click(items[3]);
     await waitFor(() =>
       expect(posts.filter((p) => p.path === "speakers").map((p) => p.body)).toEqual([
         {},

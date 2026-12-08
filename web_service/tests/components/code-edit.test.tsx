@@ -136,9 +136,8 @@ describe("the Edit dialog", () => {
       "value",
       "Mara Okafor",
     );
-    expect(
-      within(dlg).getByRole("button", { name: "1920 × 1080" }).getAttribute("aria-pressed"),
-    ).toBe("true");
+    // TakeDialogs G18: Size and fps as chips with their menus
+    expect(within(dlg).getByRole("button", { name: /^Size/ }).textContent).toBe("Size1080p ▾");
     // no change: a re-render, 0 tokens
     await waitFor(() =>
       expect(within(dlg).getByRole("button", { name: /Re-render/ }).textContent).toContain(
@@ -148,7 +147,8 @@ describe("the Edit dialog", () => {
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Change" }), {
       target: { value: "end on the logo" },
     });
-    fireEvent.click(within(dlg).getByRole("button", { name: "60 fps" }));
+    fireEvent.click(within(dlg).getByRole("button", { name: /^fps/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /60/, hidden: true }));
     const key = await within(dlg).findByRole("button", { name: /^Edit/ });
     await waitFor(() => expect(key.textContent).toContain("25k tokens"));
     fireEvent.click(key);

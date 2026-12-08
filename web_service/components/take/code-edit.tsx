@@ -9,6 +9,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { Skeleton, Modal } from "@/components/kit";
+import { openMenu } from "@/components/context-menu";
+
+/** A size by its height ("720p", "1080p", "4K"). */
+const sizeName = (w: number, h: number) => (Math.min(w, h) >= 2160 ? "4K" : `${Math.min(w, h)}p`);
 import { CodeOptions, CodeTexts } from "@/components/create/code-form";
 import { CodeMark, LengthChip, SoundChip, useCodeStyles, usePlan } from "@/components/create/code";
 import {
@@ -212,11 +216,7 @@ function EditForm({
     >
       {withChange && (
         <label className="flex flex-col gap-1.5">
-          <span className="heading flex items-center">
-            Change
-            <span className="grow" />
-            <span className="font-normal">optional</span>
-          </span>
+          <span className="heading">Change</span>
           <input
             autoFocus
             aria-label="Change"
@@ -256,30 +256,44 @@ function EditForm({
             role="group"
             aria-label="Size, fps, length and sound"
           >
-            {SIZES.map(([w, h]) => (
-              <button
-                key={`${w}x${h}`}
-                type="button"
-                className="opt bevel mono text-[12px]"
-                aria-pressed={sizeOn(w, h)}
-                onClick={() => setForm({ ...form, width: w, height: h })}
-              >
-                {w} × {h}
-              </button>
-            ))}
-            <span className="w-2.5" />
-            {FPS.map((n) => (
-              <button
-                key={n}
-                type="button"
-                className="opt bevel text-[13px]"
-                aria-pressed={form.fps === n}
-                onClick={() => setForm({ ...form, fps: n })}
-              >
-                {n} fps
-              </button>
-            ))}
-            <span className="w-2.5" />
+            {/* TakeDialogs G18: Size and fps as chips (RedesignCreate S3), each a menu of its picks */}
+            <button
+              type="button"
+              className="chip"
+              aria-haspopup="menu"
+              onClick={(e) =>
+                openMenu(e, {
+                  title: "Size",
+                  items: SIZES.map(([w, h]) => ({
+                    label: sizeName(w, h),
+                    meta: `${w} × ${h}`,
+                    checked: sizeOn(w, h),
+                    onPick: () => setForm({ ...form, width: w, height: h }),
+                  })),
+                })
+              }
+            >
+              <span className="text-t2">Size</span>
+              {sizeName(form.width, form.height)} ▾
+            </button>
+            <button
+              type="button"
+              className="chip"
+              aria-haspopup="menu"
+              onClick={(e) =>
+                openMenu(e, {
+                  title: "fps",
+                  items: FPS.map((n) => ({
+                    label: String(n),
+                    checked: form.fps === n,
+                    onPick: () => setForm({ ...form, fps: n }),
+                  })),
+                })
+              }
+            >
+              <span className="text-t2">fps</span>
+              {form.fps} ▾
+            </button>
             <LengthChip
               id="edit-length"
               value={form.length}
@@ -303,24 +317,16 @@ function EditForm({
           {error}
         </p>
       )}
-      <div className="flex items-center gap-2.5">
+      {/* G18: the shared footer; the key says what it costs ("Re-render · 0 tokens"), a reason greys it */}
+      <div className="mfoot">
+        {(why || fits) && <span className="mfoot-st truncate">{line}</span>}
         <span className="grow" />
-        <button
-          type="button"
-          className="bevel h-11 rounded-field border border-s5 bg-s3 px-4 text-[13px] font-medium"
-          onClick={onClose}
-        >
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="key flex h-12 flex-col items-center justify-center gap-px bg-a2 px-6 text-[var(--on2)]"
-          disabled={busy || !!why || !!fits}
-        >
-          <span className="text-sm">
-            {busy ? "Sending…" : change.trim() ? "Edit" : "Re-render"}
-          </span>
-          {!busy && line && <span className="mono text-[11px] font-medium">{line}</span>}
+        <button type="submit" className="key" disabled={busy || !!why || !!fits}>
+          {busy ? "Sending…" : change.trim() ? "Edit" : "Re-render"}
+          {!busy && line && !why && !fits ? ` · ${line}` : ""}
         </button>
       </div>
     </form>

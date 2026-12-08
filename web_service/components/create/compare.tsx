@@ -14,6 +14,9 @@ import { Range } from "@/components/range";
 
 type Take = S<"Take">;
 
+/** 0:01.20 */
+const clock2 = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
+
 /** A take's name in Compare: its seed, else its title; `short` keeps a 16-digit random seed's ends (the strip's). */
 function nameOf(t: Take, short = false) {
   const seed = t.made_with?.seed;
@@ -30,12 +33,15 @@ function Picture({
   still,
   ref,
   onTimeUpdate,
+  heard,
 }: {
   take: Take;
   style?: React.CSSProperties;
   still?: boolean;
   ref?: React.Ref<HTMLVideoElement>;
   onTimeUpdate?: () => void;
+  /** its sound plays (Hear A / Hear B) */
+  heard?: boolean;
 }) {
   const cls = "absolute inset-0 size-full object-cover";
   return take.kind === "video" ? (
@@ -46,7 +52,7 @@ function Picture({
       poster={safeUrl(take.video?.poster_url)}
       aria-label={nameOf(take)}
       autoPlay={!still}
-      muted
+      muted={!heard}
       loop
       playsInline
       className={cls}
@@ -57,22 +63,82 @@ function Picture({
   );
 }
 
+/** Compare one for all (TakeDialogs G13; Compare with original, Upscale's and Revoice's results): Wipe or Side by
+ * side, each side labelled; two videos play together with their time; `hear`: Hear A / Hear B picks whose sound
+ * plays. */
+export function CompareView({
+  a,
+  b,
+  aLabel,
+  bLabel,
+  hear,
+}: {
+  a: Take;
+  b: Take;
+  aLabel: string;
+  bLabel: string;
+  hear?: boolean;
+}) {
+  const [side, setSide] = useState(false);
+  const [ear, setEar] = useState<"a" | "b">("b");
+  return (
+    <div className="flex min-h-0 w-full grow flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="seg" role="group" aria-label="Compare">
+          <button type="button" aria-pressed={!side} onClick={() => setSide(false)}>
+            Wipe
+          </button>
+          <button type="button" aria-pressed={side} onClick={() => setSide(true)}>
+            Side by side
+          </button>
+        </div>
+        <span className="grow" />
+        {hear && (
+          <div className="seg" role="group" aria-label="Hear">
+            <button type="button" aria-pressed={ear === "a"} onClick={() => setEar("a")}>
+              Hear A
+            </button>
+            <button type="button" aria-pressed={ear === "b"} onClick={() => setEar("b")}>
+              Hear B
+            </button>
+          </div>
+        )}
+      </div>
+      <Wipe
+        a={a}
+        b={b}
+        aLabel={aLabel}
+        bLabel={bLabel}
+        synced
+        side={side}
+        ear={hear ? ear : undefined}
+      />
+    </div>
+  );
+}
+
 /** The A/B wipe: A under, B over it right of the slider, each side labelled. `synced` (plan 56, Compare with
- * original): two videos wait, then play and pause together, B following A. */
+ * original): two videos wait, then play and pause together, B following A, with their time. `side`: the two side by
+ * side; `ear`: whose sound plays. */
 export function Wipe({
   a,
   b,
   aLabel,
   bLabel,
   synced,
+  side,
+  ear,
 }: {
   a: Take;
   b: Take;
   aLabel: string;
   bLabel: string;
   synced?: boolean;
+  side?: boolean;
+  ear?: "a" | "b";
 }) {
   const [at, setAt] = useState(50);
+  const [now, setNow] = useState(0);
   const [playing, setPlaying] = useState(false);
   const va = useRef<HTMLVideoElement>(null);
   const vb = useRef<HTMLVideoElement>(null);
@@ -80,6 +146,7 @@ export function Wipe({
   const sync = !!synced && a.kind === "video" && b.kind === "video";
   const follow = () => {
     const [x, y] = [va.current, vb.current];
+    if (x) setNow(x.currentTime);
     if (x && y && y.readyState >= 2 && Math.abs(x.currentTime - y.currentTime) > 0.15)
       y.currentTime = x.currentTime;
   };
@@ -95,27 +162,75 @@ export function Wipe({
       className="flex min-h-0 w-full grow flex-col items-center gap-2"
       style={{ containerType: "size" }}
     >
-      <div
-        className="relative overflow-hidden rounded-field bg-black"
-        style={{
-          width: `min(100cqw, (100cqh - 40px) * ${size.w / size.h})`,
-          aspectRatio: `${size.w} / ${size.h}`,
-        }}
-      >
-        <Picture take={a} still={sync} ref={va} onTimeUpdate={sync ? follow : undefined} />
-        <Picture take={b} still={sync} ref={vb} style={{ clipPath: `inset(0 0 0 ${at}%)` }} />
-        <span
-          aria-hidden
-          className="absolute inset-y-0 w-0.5 bg-white/80"
-          style={{ left: `calc(${at}% - 1px)` }}
-        />
-        <span className="mono absolute top-2 left-2 rounded-lg bg-s2/90 px-2 py-1 text-[12px]">
-          {aLabel}
-        </span>
-        <span className="mono absolute top-2 right-2 rounded-lg bg-s2/90 px-2 py-1 text-[12px]">
-          {bLabel}
-        </span>
-      </div>
+      {side ? (
+        <div className="flex w-full gap-2">
+          {(
+            [
+              [a, va, aLabel, "a"],
+              [b, vb, bLabel, "b"],
+            ] as const
+          ).map(([k, r, label, x]) => (
+            <div
+              key={x}
+              className="relative flex-1 overflow-hidden rounded-field bg-black"
+              style={{ aspectRatio: `${size.w} / ${size.h}` }}
+            >
+              <Picture
+                take={k}
+                still={sync}
+                ref={r}
+                heard={ear === x}
+                onTimeUpdate={sync && x === "a" ? follow : undefined}
+              />
+              <span className="mono absolute top-2 left-2 rounded-lg bg-s2/90 px-2 py-1 text-meta">
+                {label}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          className="relative overflow-hidden rounded-field bg-black"
+          style={{
+            width: `min(100cqw, (100cqh - 40px) * ${size.w / size.h})`,
+            aspectRatio: `${size.w} / ${size.h}`,
+          }}
+        >
+          <Picture
+            take={a}
+            still={sync}
+            ref={va}
+            heard={ear === "a"}
+            onTimeUpdate={sync ? follow : undefined}
+          />
+          <Picture
+            take={b}
+            still={sync}
+            ref={vb}
+            heard={ear === "b"}
+            style={{ clipPath: `inset(0 0 0 ${at}%)` }}
+          />
+          <span
+            aria-hidden
+            className="absolute inset-y-0 w-0.5 bg-white/80"
+            style={{ left: `calc(${at}% - 1px)` }}
+          />
+          {/* the handle on the line (G13) */}
+          <span
+            aria-hidden
+            className="absolute top-1/2 grid size-7 -translate-1/2 place-items-center rounded-full bg-white text-meta text-black"
+            style={{ left: `${at}%` }}
+          >
+            ⇔
+          </span>
+          <span className="mono absolute top-2 left-2 rounded-lg bg-s2/90 px-2 py-1 text-meta">
+            {aLabel}
+          </span>
+          <span className="mono absolute top-2 right-2 rounded-lg bg-s2/90 px-2 py-1 text-meta">
+            {bLabel}
+          </span>
+        </div>
+      )}
       <div className="flex w-full max-w-[480px] items-center gap-2">
         {sync && (
           <button
@@ -127,14 +242,21 @@ export function Wipe({
             {playing ? <Pause size={14} aria-hidden /> : <Play size={14} aria-hidden />}
           </button>
         )}
-        <Range
-          aria-label="Wipe"
-          min={0}
-          max={100}
-          value={at}
-          onChange={(e) => setAt(Number(e.target.value))}
-          className="w-full accent-[var(--a1)]"
-        />
+        {!side && (
+          <Range
+            aria-label="Wipe"
+            min={0}
+            max={100}
+            value={at}
+            onChange={(e) => setAt(Number(e.target.value))}
+            className="w-full accent-[var(--a1)]"
+          />
+        )}
+        {sync && a.video && (
+          <span className="mono shrink-0 text-meta text-t2" aria-label="Time">
+            {clock2(now)} / {clock2(a.video.duration_s)}
+          </span>
+        )}
       </div>
     </div>
   );

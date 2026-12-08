@@ -343,7 +343,8 @@ export function ElementEditor({
     <Modal
       open={open}
       onClose={onClose}
-      title={item ? "Edit element" : "New element"}
+      // TakeDialogs G15: from takes it is Save as element
+      title={item ? "Edit element" : takes?.length ? "Save as element" : "New element"}
       width="w-[min(94vw,600px)]"
     >
       <Editor
@@ -525,7 +526,7 @@ function Editor({
                 className="aspect-square w-full rounded-lg border border-dashed border-dash text-[12px] text-t2"
                 onClick={() => setPicking(true)}
               >
-                Add from gallery
+                Add
               </button>
             </li>
           )}
@@ -550,28 +551,26 @@ function Editor({
           rows={3}
           maxLength={2000}
           value={text}
-          placeholder="Optional: words added after the prompt where it is mentioned"
+          placeholder="Words after the prompt"
           onChange={(e) => setText(e.target.value)}
           className="resize-none rounded-field bg-s4 px-3 py-2 text-[13px] text-t1"
         />
       </label>
-      <p className="m-0 text-[12px] text-t2">
-        The text is added after the prompt as “{name.trim() || "Name"}: …”. Takes already made keep
-        the version they used.
-      </p>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {!error && problem && (name || touched || item) && (
-        <p className="m-0 text-[12px] text-t2">{problem}</p>
-      )}
-      <div className="flex items-center justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onClose}>
+      {/* G15: the shared footer, a problem or error at its left */}
+      <div className="mfoot">
+        {(error || (problem && (name || touched || item))) && (
+          <span
+            role={error ? "alert" : undefined}
+            className={`mfoot-st truncate ${error ? "text-bad" : ""}`}
+          >
+            {error || problem}
+          </span>
+        )}
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          disabled={!!problem || busy}
-        >
+        <button type="submit" className="key" disabled={!!problem || busy}>
           {busy ? "Saving…" : "Save"}
         </button>
       </div>

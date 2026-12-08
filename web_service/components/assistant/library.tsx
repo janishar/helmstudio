@@ -26,7 +26,7 @@ export type LibraryAsk = (
 /** The dialog's title, as its line says it: "Waiting for you · Save in Clone a voice". */
 export function dialogTitle(a: LibraryAsk) {
   if (a.kind === "look") return "Save as look";
-  if (a.kind === "element") return "New element";
+  if (a.kind === "element") return a.takes?.length ? "Save as element" : "New element";
   if (a.kind === "edit") return a.item.kind === "look" ? "Edit look" : "Edit element";
   return a.kind === "clone" ? "Clone a voice" : "Design a voice";
 }

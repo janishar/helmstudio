@@ -267,7 +267,7 @@ describe("Timeline", () => {
     await screen.findByLabelText("Speaker 1");
     fireEvent.change(screen.getByLabelText("Background level"), { target: { value: "-6" } });
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Keep" }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }, { timeout: 3000 }));
     // never a silent replace: the toast asks
     expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
     expect(await screen.findByText(/Revoiced · /)).toBeTruthy();
@@ -354,8 +354,8 @@ describe("Timeline", () => {
       plan: true,
       timeline: { timeline_id: TL.id },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Upscale" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Keep" }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Upscale · / }));
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }, { timeout: 3000 }));
     expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
     expect(await screen.findByText(/Upscaled · /)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use on clip" }));
