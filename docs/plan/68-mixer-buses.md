@@ -176,3 +176,4 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 2. FX effects: **Reverb (Room, Hall, Plate), Delay and Chorus** (+10 h) (owner, 2026-12-09: "Add Chorus").
 3. Send tap: **a pre/post switch per send**, post by default (+4 h) (owner, 2026-12-09: "Pre/post switch").
 4. FX return EQ: **yes**, and the EQ itself gets **more bands** for tracks, groups, FX buses and master (owner, 2026-12-09: "yes eq but more bands to existing eq as well"); the band count is point 4b.
+4b. EQ: **8-band parametric** (each band any type: bell, low/high shelf, low/high cut, notch; frequency, gain, Q; draggable dots), existing 3-band settings carried over; ~18 h (owner, 2026-12-09: "8-band parametric").
