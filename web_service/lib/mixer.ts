@@ -161,6 +161,16 @@ export const DEFAULTS = {
   limiter: { on: true, ceiling_db: -1, release_ms: 50 },
 } satisfies Record<Effect, object>;
 
+/** Reset (the popup's icon, the chip's menu): the effect's values back to its defaults in one op, its switch kept;
+ * null when it is off or already there. */
+export function resetOp(t: Track, fx: Effect): Op | null {
+  const v = t[fx] as Record<string, unknown> | undefined;
+  const d = DEFAULTS[fx] as Record<string, unknown>;
+  if (!v || (Object.keys(d).every((k) => k === "on" || v[k] === d[k]) && v.time_ms == null))
+    return null;
+  return { op: fx, track: t.id, set: { ...d, on: v.on } } as Op;
+}
+
 // ------------------------------------------------------------------ the EQ curve's dots (MX4)
 
 export type EqBand = "low" | "mid" | "high";

@@ -4,6 +4,7 @@
 // spectrum, true peak, limiter, Reference and target, and the effect popups. A drag shows and sounds at once
 // (`onDrag`, laid over the mix on the page) and saves on release (`onSet`).
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import {
   CHIPS,
@@ -25,6 +26,7 @@ import {
   hzText,
   meterTop,
   panText,
+  resetOp,
   stemVars,
   type Colour,
   type EqBand,
@@ -758,6 +760,30 @@ export function MasterStrip({
 
 // ------------------------------------------------------------------ effect popups (MX4)
 
+/** A popup's Reset (`mx-rst`): a quiet icon before its switch, greyed when already at defaults. */
+function ResetBtn({
+  name,
+  ops,
+  onSet,
+}: {
+  name: string;
+  ops: Op[] | null;
+  onSet: (ops: Op[]) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="mx-rst"
+      title="Reset"
+      aria-label={`Reset ${name}`}
+      disabled={!ops}
+      onClick={() => ops && onSet(ops)}
+    >
+      <RotateCcw size={14} aria-hidden />
+    </button>
+  );
+}
+
 /** A knob with its caps label over it and its value under it (`mx-kc`). */
 function KnobCell({
   label,
@@ -921,12 +947,14 @@ export function EffectPopup({
     limiter: "Limiter",
   }[fx];
   const on = !!t[fx]?.on;
+  const reset = resetOp(t, fx);
   return (
     <>
       <div className="hd">
         <b>{name}</b>
         <span className="zdim">{t.name}</span>
         <span className="grow" />
+        <ResetBtn name={name} ops={reset && [reset]} onSet={onSet} />
         <button
           type="button"
           role="switch"
@@ -1240,6 +1268,11 @@ export function ReferencePopup({
         <b>Reference</b>
         <span className="zdim">Master</span>
         <span className="grow" />
+        <ResetBtn
+          name="Reference"
+          ops={r && r.strength !== 70 ? set({ strength: 70 }) : null}
+          onSet={onSet}
+        />
         {r && (
           <button
             type="button"

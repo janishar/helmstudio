@@ -34,6 +34,7 @@ import {
   find,
   freshId,
   ms,
+  resetOp,
   type Effect,
   type Lane,
   type Mix,
@@ -420,6 +421,7 @@ export function masterMenu(a: Act): Item[] {
 export function chipMenu(a: Act, t: Track, fx: Effect): Item[] {
   const v = t[fx];
   const set = (s: object | null) => a.edit([{ op: fx, track: t.id, set: s } as Op]);
+  const reset = resetOp(t, fx);
   return [
     {
       id: "chip.bypass",
@@ -446,7 +448,12 @@ export function chipMenu(a: Act, t: Track, fx: Effect): Item[] {
         set(p);
       },
     },
-    { id: "chip.reset", label: "Reset", off: v ? undefined : "Off", onPick: () => set(null) },
+    {
+      id: "chip.reset",
+      label: "Reset",
+      off: reset ? undefined : v ? "At defaults" : "Off",
+      onPick: () => reset && a.edit([reset]),
+    },
   ];
 }
 
