@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.144.0
+  version: 1.145.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -9459,7 +9459,7 @@ components:
           type: object
           required: [board_id, name]
           additionalProperties: false
-          description: 'plan 62 S6: the Magic board this sequence was sent from (its latest send), absent when none or that board is deleted'
+          description: 'from 1.145 (plan 62 S6): the Magic board this sequence was sent from (its latest send), absent when none or that board is deleted'
           properties:
             board_id: {type: string, format: uuid}
             name: {type: string}

@@ -5190,7 +5190,7 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   `reused` (never the 409). The Assistant's `send_to_timeline` then asks no card: its result is `Already sent: <name>`
   (`Still sending: <name>` while it bakes) with the send and its `timeline_id`. The web's clapperboard asks the dry run
   before it opens the sequence (a sequence deleted elsewhere: the dialog instead).
-  **Plan 62 S6:** a sequence made by a send reads its board back: `Timeline.from_board {board_id, name}` (the
+  **From 1.145 (plan 62 S6):** a sequence made by a send reads its board back: `Timeline.from_board {board_id, name}` (the
   latest send that made it; absent when none or the board is deleted). The Timeline's header links it ("from
   <board>"); nothing else changes.
 - **The doc builder** (`studio_service/api/magic` `BuildSend`, a pure function of the document, its takes and
@@ -6566,7 +6566,7 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   `off` is the greyed reason, `value` a length's popover {title, value, min, max, unit}). `on` on Magic: a block id,
   `selection`, a lane id, `<lane>@<seconds>` (the empty lane there), an asset id, `<asset>/<take>` (a view),
   `<block>#<n>` (its nth effect), a join's key, `tie:<block>`, from 1.127 `look` (the Look chip) and `look/<take>` (a
-  mood picture), from 1.128 `box:<asset>/<n>` (the nth box of its next sheet: Edit, Remove), from plan 62 `stage:<id>`
+  mood picture), from 1.128 `box:<asset>/<n>` (the nth box of its next sheet: Edit, Remove), from 1.145 `stage:<id>`
   (a stage, `script` … `shots`: Open, Run this stage) and `look:colour/<n>` (the Look's nth colour: Remove); on the
   Timeline: a clip id, `selection`,
   `sound:<clip>` (a V1 clip's own sound), a marker id, an audio track's name, `ruler`, `gap:<track>` (both at the
