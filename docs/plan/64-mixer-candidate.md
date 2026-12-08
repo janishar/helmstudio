@@ -104,8 +104,19 @@ mastered, a "Reference Master" button (-14 LUFS). Screenshot: `assets/screenshot
 
 ## Assistant and helm mcp
 
-`list_mixes`, `show_mix`, `try_mix_edit`, `edit_mix` (base_revision), `render_mix`, `split_stems`, `restore_mix`; same
-shapes as the board tools.
+The whole Mixer runs from the Assistant and helm mcp, not only the page (owner, 2026-12-08: "make sure entire thing
+can run via our assitant and mcp"): every action a user can take on the page has a tool or an op, built in the same phase
+as its UI, never left to a last phase.
+
+- Tools (surfaces assistant and mcp, served by studio): `list_mixes`, `create_mix`, `show_mix` (tracks, clips, strips,
+  effects, automation, master, revision), `try_mix_edit` and `edit_mix` (base_revision; ops: add/move/trim/remove clip,
+  add/remove/rename track, set gain, pan, mute, solo, eq, compressor, reverb send, automation points, master target and
+  limiter, sections), `mix_frame` (levels and loudness at a time, like board_frame), `split_stems`, `regenerate_part`
+  (a stem through ACE-Step Repaint or Cover), `render_mix` (mix, stems or master; LUFS target) with `wait_run`,
+  `send_to_timeline`, `mix_revisions` and `restore_mix`, `delete_mix` (destructive, confirm).
+- The Assistant also presses every menu item on the page (contracts/tools/actions.json: mix.*, strip.*, clip.*, master.*).
+- Done means: a contract test drives a full mix (create, add takes, split stems, set levels and effects, automate, render,
+  send to Timeline) through the tools alone, and helm mcp's tools/list carries them.
 
 ## Phases
 
@@ -118,7 +129,7 @@ shapes as the board tools.
 | 4 | Live engine: buffers, gain, pan, solo, effects, bus, meters, automation | 36 | Sync with long songs; CPU with 8+ strips |
 | 5 | Offline render (Go, ffmpeg) → take; Send to Timeline / Magic | 28 | Preview vs export not sounding alike |
 | 6 | Stems: htdemucs `split` workflow, grouping, "Split" entry | 16 | htdemucs quality below Roformer |
-| 7 | Assistant + helm mcp, release row, full `make test` | 16 | |
+| 7 | Assistant + helm mcp end-to-end contract test (each earlier phase ships its own tools), release row, full `make test` | 16 | |
 | | **Total** | **~190** | |
 
 Top risks: preview/export mismatch (keep effects few, each with a tested ffmpeg twin); single-author upstream that churns
