@@ -113,20 +113,26 @@ func (s *Service) designVoice(ctx context.Context, caller common.Caller, call ma
 	case a.VoiceID != nil && !utility.IsUUID(*a.VoiceID):
 		return toolErr("invalid", "args: voice_id must be a uuid")
 	}
-	var view dto.MagicAgentView
-	if refused := call(http.MethodGet, base+"?view=agent", nil, &view); refused != nil {
+	if refused := boardOrName(a); refused != nil {
 		return *refused
 	}
-	if err := s.boardSince(ctx, caller, a.BoardID, a.Revision); err != nil {
-		return apiRefused(err, "design_voice")
-	}
-	ai := slices.IndexFunc(view.Assets, func(x magic.AgentAsset) bool { return x.ID == a.Asset })
-	if ai < 0 {
-		return toolErr("invalid", "unknown asset %s", a.Asset)
-	}
-	asset := view.Assets[ai]
-	if asset.Kind == "freeform" {
-		return toolErr("invalid", "A freeform asset has no voice.")
+	name := strings.TrimSpace(deref(a.Name)) // alpha.13 row 11: without a board, the library voice's own name
+	if a.BoardID != "" {
+		var view dto.MagicAgentView
+		if refused := call(http.MethodGet, base+"?view=agent", nil, &view); refused != nil {
+			return *refused
+		}
+		if err := s.boardSince(ctx, caller, a.BoardID, a.Revision); err != nil {
+			return apiRefused(err, "design_voice")
+		}
+		ai := slices.IndexFunc(view.Assets, func(x magic.AgentAsset) bool { return x.ID == a.Asset })
+		if ai < 0 {
+			return toolErr("invalid", "unknown asset %s", a.Asset)
+		}
+		if view.Assets[ai].Kind == "freeform" {
+			return toolErr("invalid", "A freeform asset has no voice.")
+		}
+		name = view.Assets[ai].Name
 	}
 	w, promptKey, voiceKey, ok := designWorkflow(s.registry.Workflows())
 	if !ok {
@@ -138,10 +144,18 @@ func (s *Service) designVoice(ctx context.Context, caller common.Caller, call ma
 	}
 	if !confirmed && (ask || seconds == nil || *seconds > limit*60 || limit == 0) {
 		text := askText([]string{"voice"}, seconds)
-		return message.ToolsReply{Preview: map[string]any{"revision": a.Revision,
+		label := "the voice"
+		if name != "" {
+			label = name + "'s voice"
+		}
+		preview := map[string]any{
 			"plan":   map[string]any{"limit_minutes": limit, "seconds": seconds, "ask": true, "ask_text": text},
-			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{asset.Name + "'s voice"},
-				"seconds": seconds, "host": nil, "ask_text": text}}}
+			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{label},
+				"seconds": seconds, "host": nil, "ask_text": text}}
+		if a.BoardID != "" {
+			preview["revision"] = a.Revision
+		}
+		return message.ToolsReply{Preview: preview}
 	}
 	voice := map[string]any{"design": design}
 	if a.Language != nil {
@@ -149,28 +163,64 @@ func (s *Service) designVoice(ctx context.Context, caller common.Caller, call ma
 	}
 	var item designedVoice
 	if a.VoiceID == nil { // Create's Hear it: the description saved as a designed voice, named after the character
-		name := string([]rune(asset.Name)[:min(len([]rune(asset.Name)), 80)])
+		name := string([]rune(name)[:min(len([]rune(name)), 80)])
 		if refused := call(http.MethodPost, "/v1/studio/library", map[string]any{"kind": "voice", "group": "designed",
 			"name": name, "voice": voice}, &item); refused != nil {
 			return *refused
 		}
-	} else { // tried again with other words: the same voice
+	} else { // tried again with other words: the same voice (without a board, renamed when name is given)
 		lib := "/v1/studio/library/" + url.PathEscape(*a.VoiceID)
 		if refused := call(http.MethodGet, lib, nil, &item); refused != nil {
 			return *refused
 		}
-		if refused := call(http.MethodPut, lib, map[string]any{"group": "designed", "name": item.Name, "text": "",
-			"images": []any{}, "voice": voice, "version": item.Version}, &item); refused != nil {
+		if refused := call(http.MethodPut, lib, map[string]any{"group": "designed", "name": cmp.Or(deref(a.Name), item.Name),
+			"text": "", "images": []any{}, "voice": voice, "version": item.Version}, &item); refused != nil {
 			return *refused
 		}
 	}
-	run, err := s.voiceRun(ctx, caller, a.BoardID, a.Revision, w, map[string]any{promptKey: line,
-		voiceKey: map[string]any{"voice_id": item.ID}})
+	inputs := map[string]any{promptKey: line, voiceKey: map[string]any{"voice_id": item.ID}}
+	if a.BoardID == "" { // alpha.13 row 11: in the given session, else a new one named after the voice
+		sid := deref(a.SessionID)
+		if sid == "" {
+			var sess struct {
+				ID string `json:"id"`
+			}
+			if refused := call(http.MethodPost, "/v1/studio/sessions", map[string]any{"title": item.Name + " voice"}, &sess); refused != nil {
+				return *refused
+			}
+			sid = sess.ID
+		}
+		var run dto.Run
+		if refused := call(http.MethodPost, "/v1/studio/sessions/"+url.PathEscape(sid)+"/runs",
+			map[string]any{"workflow_id": w.ID, "inputs": inputs}, &run); refused != nil {
+			return *refused
+		}
+		return message.ToolsReply{Result: map[string]any{"voice_id": item.ID, "session_id": sid,
+			"started": []map[string]any{{"run_id": run.ID}}, "seconds": seconds}}
+	}
+	run, err := s.voiceRun(ctx, caller, a.BoardID, a.Revision, w, inputs)
 	if err != nil {
 		return apiRefused(err, "design_voice")
 	}
 	return message.ToolsReply{Result: map[string]any{"revision": a.Revision, "voice_id": item.ID,
 		"started": []map[string]any{{"run_id": run.ID}}, "seconds": seconds}}
+}
+
+// boardOrName checks the voice tools' two forms (alpha.13 row 11): on a board (board_id, revision and asset, no
+// name or session) or without one (none of those; design_voice then needs name, or voice_id).
+func boardOrName(a magicArgs) *message.ToolsReply {
+	refuse := func(text string) *message.ToolsReply { r := toolErr("invalid", "%s", text); return &r }
+	switch {
+	case a.BoardID != "" && (a.Revision < 1 || a.Asset == ""):
+		return refuse("args: on a board, board_id, revision and asset")
+	case a.BoardID != "" && (a.Name != nil || a.SessionID != nil):
+		return refuse("args: name and session_id are for a voice without a board")
+	case a.BoardID == "" && (a.Revision != 0 || a.Asset != ""):
+		return refuse("args: revision and asset need board_id")
+	case a.Design != nil && a.BoardID == "" && a.VoiceID == nil && strings.TrimSpace(deref(a.Name)) == "":
+		return refuse("args: without board_id, name the voice (name)")
+	}
+	return nil
 }
 
 // designedVoice is the part of a voice (LibraryItem) the voice tools read.
@@ -191,6 +241,9 @@ type designedVoice struct {
 func (s *Service) saveVoice(ctx context.Context, caller common.Caller, call magicCall, base string, a magicArgs, confirmed bool) message.ToolsReply {
 	if a.TakeID == nil || !utility.IsUUID(*a.TakeID) {
 		return toolErr("invalid", "args: take_id must be a uuid")
+	}
+	if refused := boardOrName(a); refused != nil {
+		return *refused
 	}
 	var take struct {
 		MadeWith struct {
@@ -220,6 +273,9 @@ func (s *Service) saveVoice(ctx context.Context, caller common.Caller, call magi
 	ea := a
 	ea.BaseRevision = a.Revision
 	ea.Ops = json.RawMessage(toJSON([]map[string]any{{"op": "asset", "id": a.Asset, "set": map[string]any{"voice_id": item.ID}}}))
+	if !confirmed && a.BoardID == "" { // alpha.13 row 11: the library card, the voice-rights Yes
+		return message.ToolsReply{Preview: map[string]any{"voice_id": item.ID, "name": item.Name}}
+	}
 	if !confirmed {
 		out, _, refused := s.magicEditPreview(ctx, caller, call, base, ea, false)
 		if refused != nil {
@@ -239,6 +295,9 @@ func (s *Service) saveVoice(ctx context.Context, caller common.Caller, call magi
 	if refused := call(http.MethodPut, lib, map[string]any{"group": item.Group, "name": item.Name, "text": "",
 		"images": []any{}, "voice": voice, "version": item.Version}, nil); refused != nil {
 		return *refused
+	}
+	if a.BoardID == "" {
+		return message.ToolsReply{Result: map[string]any{"voice_id": item.ID, "name": item.Name}}
 	}
 	var done struct {
 		Revision int `json:"revision"`
@@ -305,6 +364,21 @@ func (s *Service) MagicVoiceSave(ctx context.Context, caller common.Caller, id, 
 	}
 	a := magicArgs{BoardID: id, Revision: body.Revision, Asset: asset, TakeID: &body.TakeID}
 	return toolAnswer(s.saveVoice(ctx, caller, s.magicCaller(ctx, caller), magicBase(id), a, true))
+}
+
+// VoiceDesign is POST /voices/design (alpha.13 row 11, helm mcp's design_voice without a board): at once, no card.
+func (s *Service) VoiceDesign(ctx context.Context, caller common.Caller, body *dto.VoiceDesignRun) (any, error) {
+	a := magicArgs{Name: &body.Name, Design: &body.Design, Line: &body.Line, Language: body.Language,
+		VoiceID: body.VoiceID, SessionID: body.SessionID}
+	return toolAnswer(s.designVoice(ctx, caller, s.magicCaller(ctx, caller), "", a, true, false))
+}
+
+// VoiceSave is POST /voices/save (alpha.13 row 11, helm mcp's save_voice without a board): once `consent` is true.
+func (s *Service) VoiceSave(ctx context.Context, caller common.Caller, body *dto.VoiceSave) (any, error) {
+	if !body.Consent {
+		return nil, network.NewUnprocessableError("consent: say you have the right to use this voice (consent: true)", nil)
+	}
+	return toolAnswer(s.saveVoice(ctx, caller, s.magicCaller(ctx, caller), "", magicArgs{TakeID: &body.TakeID}, true))
 }
 
 func magicBase(id string) string { return "/v1/studio/magic/boards/" + url.PathEscape(id) }

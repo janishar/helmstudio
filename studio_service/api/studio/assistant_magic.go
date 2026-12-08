@@ -77,6 +77,8 @@ type magicArgs struct {
 	TakeID   *string `json:"take_id"`
 	// helm mcp's save_voice: the voice-rights OK the card's Yes is in the app (ignored there)
 	Consent *bool `json:"consent"`
+	// alpha.13 row 11: design_voice without a board, its run's session
+	SessionID *string `json:"session_id"`
 }
 
 // magicFramePreview is a board frame run_blocks started before asking.
@@ -278,6 +280,8 @@ func (s *Service) magicConfirmed(ctx context.Context, caller common.Caller, req 
 			out = s.editCodeShotTool(ctx, caller, req)
 		} else if req.Tool == "delete_take" { // 1.135: the delete card's Yes, kept so a replay deletes nothing twice
 			out = s.deleteTakeTool(ctx, caller, req, true)
+		} else if createCards[req.Tool] { // alpha.13: Create's card tools
+			out = s.createTool(ctx, caller, req, true)
 		} else {
 			out = s.magicTool(ctx, caller, req, &asked)
 		}

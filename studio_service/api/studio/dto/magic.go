@@ -620,6 +620,41 @@ type MagicVoiceSave struct {
 	Consent  bool   `json:"consent"`
 }
 
+// VoiceDesignRun is POST /voices/design (alpha.13 row 11): design_voice's input without a board.
+type VoiceDesignRun struct {
+	Name      string  `json:"name"`
+	Design    string  `json:"design"`
+	Line      string  `json:"line"`
+	Language  *string `json:"language,omitempty"`
+	VoiceID   *string `json:"voice_id,omitempty"`
+	SessionID *string `json:"session_id,omitempty"`
+}
+
+// VoiceSave is POST /voices/save (alpha.13 row 11): save_voice's input without a board, with the voice-rights OK.
+type VoiceSave struct {
+	TakeID  string `json:"take_id"`
+	Consent bool   `json:"consent"`
+}
+
+// Validate requires a name and a uuid session (design and line are design_voice's own checks).
+func (b *VoiceDesignRun) Validate() string {
+	switch {
+	case strings.TrimSpace(b.Name) == "" || len([]rune(strings.TrimSpace(b.Name))) > 80:
+		return "name must be 1-80 characters"
+	case b.SessionID != nil && !utility.IsUUID(*b.SessionID):
+		return "session_id must be a uuid"
+	}
+	return ""
+}
+
+// Validate requires the take.
+func (b *VoiceSave) Validate() string {
+	if b.TakeID == "" {
+		return "take_id: required"
+	}
+	return ""
+}
+
 // Validate requires the revision (design and line are design_voice's own checks).
 func (b *MagicVoiceDesign) Validate() string {
 	if b.Revision < 1 {

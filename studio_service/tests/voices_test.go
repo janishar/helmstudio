@@ -117,8 +117,8 @@ func TestRunWithVoice(t *testing.T) {
 	theirs := e.call(userB, "POST", library, map[string]any{"kind": "voice", "group": "designed", "name": "B",
 		"voice": map[string]any{"design": "low"}}, 201)["id"].(string)
 	for want, voice := range map[string]any{
-		"speak.voice: a voice is required":                                nil,
-		`speak.voice: must be {"voice_id": <id>}`:                         map[string]any{"voice_id": "Ada"},
+		"speak.voice: a voice is required": nil,
+		`speak.voice: must be {"voice_id": <id>}: a voice id from list_library kind voice, or a new one from design_voice`: map[string]any{"voice_id": "Ada"},
 		"speak.voice: voice echo/zed not found":                           map[string]any{"voice_id": "echo/zed"},
 		"speak.voice: voice " + theirs + " not found":                     map[string]any{"voice_id": theirs},
 		"prompt.text: mentions are not read aloud; use a dialogue script": nil,
