@@ -485,6 +485,9 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       ph.current?.style.setProperty("--ph", `${l.time * f.pps}px`);
       // playing past the view's edge pages it so the playhead sits a tenth in (the Timeline's)
       const sc = ph.current?.parentElement;
+      // the playhead hides once it reaches the track names (owner, 2026-12-09: "i want red line to not show
+      // once it goes behind the track names")
+      if (sc) ph.current?.classList.toggle("phu", l.time * f.pps - sc.scrollLeft < 2);
       if (e.isPlaying && sc) {
         const x = HEAD + l.time * f.pps - sc.scrollLeft;
         if (x < HEAD || x > sc.clientWidth - 2)

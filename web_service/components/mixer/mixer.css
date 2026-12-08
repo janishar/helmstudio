@@ -1143,6 +1143,9 @@
   left: calc(132px + var(--ph));
   pointer-events: none;
 }
+.mx .mx-in.phu .mx-ph {
+  visibility: hidden;
+}
 .mx .mx-rul,
 .mx .mx-secs {
   cursor: col-resize;

@@ -7,7 +7,7 @@ The Mixer's playhead (`mx-ph`; board docs/mock/MixerBoard.dc.html, MX1, MX5, MX7
 ## Anatomy
 
 - Line: 2px `#f43f5e`, full height of the tracks panel, `margin-left:-1px`, glow `0 0 10px rgba(244,63,94,.55)`, z 4 (over pills, under popups).
-- Head `::before`: a 10px (border-box) `#f43f5e` dot with a 2px white ring at the top (4px down), shadow `0 2px 6px rgba(244,63,94,.5)`; centred on the line exactly: `left:50%` + `translateX(-50%)`, at every zoom and scroll.
+- Head `::before`: a 10px (border-box) `#f43f5e` dot with a 2px white ring at the top (4px down), shadow `0 2px 6px rgba(244,63,94,.5)`; centred on the line exactly: `left:50%` + `translateX(-50%)`, at every zoom and scroll. The playhead (line and dot) hides once it reaches the track names (class `phu`; owner, 2026-12-09).
 - The pills left of it draw their bars brighter (StemWaveform, played).
 
 ## Behaviour
