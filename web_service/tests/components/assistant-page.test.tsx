@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// Hub › Assistant (components/assistant/page.tsx; plans 32, 33; docs/mock/Assistant.dc.html frames 19, 20, 23):
+// Settings › Assistant (components/assistant/page.tsx; plans 32, 33; docs/mock/Assistant.dc.html frames 19, 20, 23):
 // the admin's sections in the board's order and what each saves (the on/off switch, a plugin's switch, web search's
 // Search with, Auto mode's caps, Context's chat window and the prompt cache table), the setup form (cards greyed
 // while remote models are off, a remote preset's key checked before Save, the models fetched by themselves, Save
-// creating the provider, saving the Assistant on and opening the drawer). Hub is admin only (no read-only page).
+// creating the provider, saving the Assistant on and opening the drawer). Settings › Assistant is admin only (no read-only page).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import assistantOn from "../../../contracts/fixtures/http/AssistantSettings.valid.1.json";
@@ -160,7 +160,7 @@ describe("the admin's page", () => {
         .getAllByRole("region")
         .map((r) => r.getAttribute("aria-label"))
         .filter(Boolean),
-    ).toEqual(["Model", "Tools", "Skills", "Auto mode", "Context", "Memory"]);
+    ).toEqual(["Model", "Tools", "Skills", "Auto mode", "Context"]); // Memory: Settings › You
     expect(screen.queryAllByRole("form")).toEqual([]); // every editor closed until Edit
     expect(screen.getByText("On")).toBeTruthy();
     expect(within(model).getByText("deepseek-chat · thinking off")).toBeTruthy();
@@ -171,20 +171,10 @@ describe("the admin's page", () => {
       ),
     ).toBeTruthy();
     expect(within(model).getByRole("link", { name: "Providers" }).getAttribute("href")).toBe(
-      "/hub?tab=providers",
+      "/settings?tab=providers",
     );
-    // plan 33: Hub's header and tabs above the Assistant tab
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hub");
-    expect(
-      within(screen.getByRole("tablist", { name: "Hub sections" }))
-        .getAllByRole("tab")
-        .map((t) => [t.textContent, t.getAttribute("aria-selected")]),
-    ).toEqual([
-      ["Assistant", "true"],
-      ["In pipelines", "false"],
-      ["Providers", "false"],
-      ["Plugins", "false"],
-    ]);
+    // plan 62 P5: its own header with the switch (Settings' nav is the page's)
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Assistant");
     const put = echo();
     fireEvent.click(screen.getByRole("switch", { name: "Assistant on" }));
     await waitFor(() => expect(put).toHaveBeenCalled());
@@ -442,7 +432,7 @@ describe("the admin's page", () => {
         },
       },
     ]);
-    expect(replace).toHaveBeenCalledWith("/hub");
+    expect(replace).toHaveBeenCalledWith("/settings?tab=assistant");
   });
 
   it("Change opens the form; Cancel goes back", async () => {

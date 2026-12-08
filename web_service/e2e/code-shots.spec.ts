@@ -241,12 +241,12 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   await expect(fix).toBeHidden({ timeout: 30_000 });
 });
 
-// plan 59 phase 5 (frame 6): Hub › Plugins lists the style packs (the built-in one on; yours from the test
+// plan 59 phase 5 (frame 6): Settings › Plugins lists the style packs (the built-in one on; yours from the test
 // ~/.helm/plugins off; a broken .zip faded), a pack's menu and aside with its styles; Create shows the five styles
 test("Style packs: the Plugins rows, menu and aside; five styles in Create", async () => {
   test.setTimeout(120_000);
   await admin.setViewportSize({ width: 1440, height: 900 });
-  await admin.goto("/hub?tab=plugins");
+  await admin.goto("/settings?tab=plugins");
   const row = (title: string) =>
     admin.getByRole("row").filter({ has: admin.getByRole("button", { name: title, exact: true }) });
   await expect(row("Code styles")).toContainText("16 styles");

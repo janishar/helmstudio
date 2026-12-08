@@ -255,7 +255,7 @@ describe("the browser", () => {
     expect(off.className).toContain("off");
     fireEvent.click(off);
     expect(onUse).not.toHaveBeenCalled();
-    expect(within(browser()).getByTitle("Hub › Plugins").textContent).toContain("+ Styles");
+    expect(within(browser()).getByTitle("Settings › Plugins").textContent).toContain("+ Styles");
   });
 });
 

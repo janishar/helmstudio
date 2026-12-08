@@ -1,11 +1,10 @@
 "use client";
 // Admin > Users: every account, add one, set roles, reset a password, disable or enable. The root admin's row is
 // locked: its roles, password and state come from ADMIN_EMAIL / ADMIN_PASSWORD in auth_service's .env.
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { KeyRound, Power, ShieldCheck } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
@@ -57,21 +56,11 @@ export function UsersAdmin({ initialUsers }: { initialUsers?: User[] }) {
     id: (u) => u.id,
   });
 
-  if (me && !me.roles.includes("admin"))
-    return (
-      <main id="main" className="flex flex-1 items-center justify-center p-6 text-t2">
-        Admins only.
-      </main>
-    );
+  if (me && !me.roles.includes("admin")) return <p className="m-0 p-6 text-t2">Admins only.</p>;
   return (
     <>
-      <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-[22px] font-bold tracking-[0.01em]">System</h1>
-          <div className="grow" />
-          <span className="tag tag-accent">Signed in as root admin</span>
-        </div>
-        <SystemTabs current="users" />
+      <div className="flex min-w-0 flex-col gap-4">
+        <PageHeader title="Users" />
         {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
         {search.show && (
           <div className="flex justify-end">
@@ -115,28 +104,9 @@ export function UsersAdmin({ initialUsers }: { initialUsers?: User[] }) {
             </p>
           )}
         </div>
-      </main>
+      </div>
       <AddUser onAdded={(u) => setUsers((list) => [u, ...(list ?? [])])} />
     </>
-  );
-}
-
-/** The System sections (plan 33: was Admin; its Model providers and AI agents tabs moved to Hub), in the boards' order
- * (docs/mock/Users.dc.html, Hosts.dc.html, ApiKeys.dc.html). */
-export function SystemTabs({ current }: { current: "users" | "hosts" | "keys" }) {
-  const tabs = [
-    ["users", "Users", "/system"],
-    ["hosts", "Hosts", "/system?tab=hosts"],
-    ["keys", "API keys", "/system?tab=keys"],
-  ] as const;
-  return (
-    <div role="tablist" aria-label="System sections" className="seg flex-wrap">
-      {tabs.map(([id, label, href]) => (
-        <Link key={id} href={href} role="tab" aria-selected={current === id}>
-          {label}
-        </Link>
-      ))}
-    </div>
   );
 }
 

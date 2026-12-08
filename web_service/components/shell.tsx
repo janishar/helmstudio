@@ -1,16 +1,14 @@
 "use client";
 // The frame of every signed-in page: the floating dock on the left, the page beside it.
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { createContext, use, useEffect, useRef, useState } from "react";
 import {
-  Blocks,
   Bot,
   Boxes,
   Clapperboard,
   Images,
   Settings,
-  ShieldCheck,
   Sparkles,
   WandSparkles,
   Workflow,
@@ -22,7 +20,6 @@ import {
   type AssistantApi,
 } from "@/components/assistant/assistant";
 import { ToolsContext } from "@/components/assistant/tools";
-import { openMenu } from "@/components/context-menu";
 import { MarkPaths } from "@/components/kit";
 import { Banner, StatusLogo } from "@/components/status";
 import { TakeDialogs } from "@/components/take/dialogs";
@@ -36,7 +33,7 @@ export const useUser = () => use(UserContext);
 const AssistantContext = createContext<AssistantApi | null>(null);
 export const useAssistantApi = () => use(AssistantContext);
 
-/** Dock items: route, label, glyph and the tile's gradient. Hub and System follow for admins (plan 33), as a group. */
+/** Dock items: route, label, glyph and the tile's gradient (Hub and System live in Settings, plan 62 P5). */
 const ITEMS = [
   { href: "/", label: "Create", Icon: Sparkles, tile: "linear-gradient(155deg,#a393ff,#4a2fe0)" },
   // plan 39: lanes in time, right after Create (owner, 2026-11-27)
@@ -69,17 +66,6 @@ const ITEMS = [
     label: "Models",
     Icon: Boxes,
     tile: "linear-gradient(155deg,#7af5d6,#12967f)",
-  },
-];
-/** plan 33 37.9: everything AI (Hub) and the deployment (System), admins only. Plan 62 P1 (RedesignHubSystem S1):
- * they leave the rail; until P5 moves their pages into Settings, an admin's Settings gear opens a menu with them */
-const ADMIN_ITEMS = [
-  { href: "/hub", label: "Hub", Icon: Blocks, tile: "linear-gradient(155deg,#d8f58c,#3c9a2e)" },
-  {
-    href: "/system",
-    label: "System",
-    Icon: ShieldCheck,
-    tile: "linear-gradient(155deg,#c9ced9,#5b6478)",
   },
 ];
 const SETTINGS = {
@@ -116,40 +102,6 @@ function DockLink({
       </span>
       {label}
     </Link>
-  );
-}
-
-/** The rail's foot: Settings. An admin's opens the shared menu with Hub and System too (the current page ticked)
- * until P5 folds them into Settings; anyone else's is a plain link. */
-function SettingsGear({ admin, path }: { admin: boolean; path: string }) {
-  const router = useRouter();
-  if (!admin) return <DockLink it={SETTINGS} path={path} />;
-  const all = [SETTINGS, ...ADMIN_ITEMS];
-  const here = all.some((it) => isCurrent(it.href, path));
-  return (
-    <button
-      type="button"
-      aria-haspopup="menu"
-      aria-current={here ? "page" : undefined}
-      onClick={(e) =>
-        openMenu(e, {
-          title: "Settings",
-          beside: true,
-          items: all.map((it) => ({
-            label: it.label,
-            icon: it.Icon,
-            checked: isCurrent(it.href, path),
-            onPick: () => router.push(it.href),
-          })),
-        })
-      }
-      className="dock-item flex h-16 w-[58px] shrink-0 flex-col md:h-14 items-center justify-center gap-[5px] rounded-2xl text-[11px] font-medium text-t2 aria-[current]:text-t1"
-    >
-      <span className="tile" style={{ "--tile": SETTINGS.tile } as React.CSSProperties}>
-        <Settings size={18} strokeWidth={1.75} aria-hidden />
-      </span>
-      Settings
-    </button>
   );
 }
 
@@ -327,7 +279,8 @@ export function AppShell({
                     a rule the free space pushes down */}
                 <span className="sticky right-0 flex shrink-0 items-center gap-3.5 bg-s1 shadow-[12px_0_0_var(--s1)] md:static md:mt-auto md:flex-col md:gap-2.5 md:bg-transparent md:shadow-none">
                   <span aria-hidden className="h-8 w-px shrink-0 bg-s4 md:h-px md:w-8" />
-                  <SettingsGear admin={admin} path={path} />
+                  {/* plan 62 P5: Hub and System live in Settings (RedesignHubSystem S1) */}
+                  <DockLink it={SETTINGS} path={path} />
                 </span>
               </nav>
             </div>

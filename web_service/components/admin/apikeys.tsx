@@ -4,9 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
-import { SystemTabs } from "@/components/admin/users";
 import { api, message, ok, type S } from "@/lib/api";
 import { CLIENT_NOTE, CREATE_COMMAND, keyCounts, keyOrder, lastUsed } from "@/lib/apikeys";
 import { when } from "@/lib/format";
@@ -54,13 +53,8 @@ export function ApiKeysAdmin() {
   const cell = "border-b border-s3 p-2.5";
   return (
     <>
-      <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-[22px] font-bold tracking-[0.01em]">System</h1>
-          <div className="grow" />
-          <span className="tag tag-accent">Signed in as root admin</span>
-        </div>
-        <SystemTabs current="keys" />
+      <div className="flex min-w-0 flex-col gap-4">
+        <PageHeader title="API keys" />
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className={tile}>
             <span className="heading">Active keys</span>
@@ -207,7 +201,7 @@ export function ApiKeysAdmin() {
             </p>
           )}
         </div>
-      </main>
+      </div>
       <NewKeyPanel />
       <Modal open={!!revoking} onClose={() => setRevoking(null)} title="Revoke this key?">
         <p className="mb-4 text-[13px] text-t2">

@@ -1,36 +1,91 @@
 "use client";
-// Hub (plan 33 37.9; docs/mock/Assistant.dc.html frames 23-26): the admin's one place for everything AI. Its header
-// (Hub, the On tag, the Assistant's on/off switch for everyone) stays above the tabs Assistant · In pipelines ·
-// Providers · Plugins. The page itself is admin only (app/(app)/hub/page.tsx).
+// One Settings (plan 62 P5, RedesignHubSystem S1): Hub, System and Settings fold into /settings. Its nav: You (Account,
+// Appearance, Memory), AI (Assistant, In pipelines, Providers, Plugins) and Studio (Users, Hosts, API keys), each with
+// its count; anyone who is not an admin sees You only. A section is `?tab=`; /hub and /system redirect here.
 import Link from "next/link";
-import { useState } from "react";
-import { Blocks } from "lucide-react";
-import { ErrorNote } from "@/components/kit";
-import { useAssistantApi } from "@/components/shell";
-import { message } from "@/lib/api";
-import { putAssistantEnabled } from "@/lib/assistant";
+import { useEffect, useState } from "react";
+import { useAssistantApi, useUser } from "@/components/shell";
+import { api } from "@/lib/api";
+import { GROUPS, settingsHref, type SettingsTab } from "@/lib/settings-tabs";
 
-export type HubTab = "assistant" | "pipelines" | "providers" | "plugins";
+export { settingsHref, type SettingsTab };
 
-const TABS: [HubTab, string][] = [
-  ["assistant", "Assistant"],
-  ["pipelines", "In pipelines"],
-  ["providers", "Providers"],
-  ["plugins", "Plugins"],
-];
+type Counts = Partial<Record<SettingsTab, number>>;
 
-/** A tab's address: /hub is the Assistant tab. */
-export const hubHref = (tab: HubTab) => (tab === "assistant" ? "/hub" : `/hub?tab=${tab}`);
+/** The admin's counts, read again when the section changes (an added user shows on the next move). */
+function useCounts(admin: boolean, tab: SettingsTab): Counts {
+  const [c, setC] = useState<Counts>({});
+  useEffect(() => {
+    if (!admin) return;
+    let live = true;
+    const put = (k: SettingsTab, n: number | undefined) =>
+      live && n != null && setC((x) => ({ ...x, [k]: n }));
+    void api.GET("/v1/studio/admin/providers").then(
+      (r) => put("providers", r.data?.providers.length),
+      () => {},
+    );
+    void api.GET("/v1/studio/admin/plugins").then(
+      (r) => put("plugins", r.data?.plugins.length),
+      () => {},
+    );
+    void api.GET("/auth/admin/users").then(
+      (r) => put("users", r.data?.users.length),
+      () => {},
+    );
+    void api.GET("/v1/studio/hosts").then(
+      (r) => put("hosts", r.data?.hosts.length),
+      () => {},
+    );
+    void api.GET("/auth/admin/apikeys").then(
+      (r) => put("keys", r.data?.api_keys.filter((k) => !k.revoked_at).length),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [admin, tab]);
+  // the two shared jobs: Pipeline steps and Session names
+  return { ...c, pipelines: 2 };
+}
 
-export function HubTabs({ current }: { current: HubTab }) {
+/** Settings' own nav (232 px; a scrolling row on a phone). */
+export function SettingsNav({ tab }: { tab: SettingsTab }) {
+  const me = useUser();
+  const admin = !!me?.roles.includes("admin");
+  const counts = useCounts(admin, tab);
+  const on = !!useAssistantApi()?.status?.enabled;
   return (
-    <div role="tablist" aria-label="Hub sections" className="seg flex-wrap">
-      {TABS.map(([id, label]) => (
-        <Link key={id} href={hubHref(id)} role="tab" aria-selected={current === id}>
-          {label}
-        </Link>
+    <nav aria-label="Settings" className="snav">
+      <h2 className="max-md:hidden">Settings</h2>
+      {GROUPS.filter((_, i) => admin || i === 0).map(([group, tabs]) => (
+        <div key={group} role="group" aria-label={group} className="contents">
+          <span className="gl" aria-hidden>
+            {group}
+          </span>
+          {tabs.map(([id, label]) => (
+            <Link
+              key={id}
+              href={settingsHref(id)}
+              aria-current={tab === id ? "page" : undefined}
+              className="si"
+            >
+              {label}
+              <span className="grow" />
+              {id === "assistant" ? (
+                <i
+                  className="sdot"
+                  data-on={on || undefined}
+                  aria-label={on ? "On" : "Off"}
+                  role="img"
+                />
+              ) : (
+                counts[id] != null && <span className="cn">{counts[id]}</span>
+              )}
+            </Link>
+          ))}
+        </div>
       ))}
-    </div>
+    </nav>
   );
 }
 
@@ -60,18 +115,8 @@ export function Switch({
   );
 }
 
-/** The header every tab shares: Hub, its state, the switch (children), the tabs, then the tab's line. Under .apage. */
-export function Head({
-  tab,
-  chip,
-  line,
-  children,
-}: {
-  tab: HubTab;
-  chip: "On" | "Off" | "Not set up";
-  line: React.ReactNode;
-  children?: React.ReactNode;
-}) {
+/** A state chip on a section's header: On (a1), Off (t2) or Not set up (warn). */
+export function StateChip({ chip }: { chip: "On" | "Off" | "Not set up" }) {
   const tone =
     chip === "On"
       ? { boxShadow: "inset 0 0 0 1px var(--a1)", color: "var(--a1)" }
@@ -79,48 +124,8 @@ export function Head({
         ? { boxShadow: "inset 0 0 0 1px var(--ln)", color: "var(--t2)" }
         : { boxShadow: "inset 0 0 0 1px var(--warn)", color: "var(--warn)" };
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="pt">
-          <i className="lgp" aria-hidden>
-            <Blocks size={18} strokeWidth={2} />
-          </i>
-          Hub
-        </h1>
-        <span className="stp" style={tone}>
-          {chip}
-        </span>
-        <div className="grow" />
-        {children}
-      </div>
-      <HubTabs current={tab} />
-      <div className="text-[13px] text-t2">{line}</div>
-    </>
-  );
-}
-
-/** Head for the tabs that do not load the Assistant's settings: its state from the drawer's status. */
-export function HubHead({ tab, line }: { tab: HubTab; line: React.ReactNode }) {
-  const a = useAssistantApi();
-  const st = a?.status;
-  const on = !!st?.enabled;
-  const [error, setError] = useState("");
-  return (
-    <>
-      <Head tab={tab} chip={on ? "On" : st?.set_up ? "Off" : "Not set up"} line={line}>
-        <Switch
-          on={on}
-          label="Assistant on"
-          disabled={!st?.set_up}
-          onClick={() =>
-            void putAssistantEnabled(!on).then(
-              () => setError(""),
-              (e) => setError(message(e)),
-            )
-          }
-        />
-      </Head>
-      {error && <ErrorNote>{error}</ErrorNote>}
-    </>
+    <span className="stp" style={tone}>
+      {chip}
+    </span>
   );
 }

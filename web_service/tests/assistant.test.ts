@@ -91,15 +91,21 @@ describe("navigate's route table", () => {
     expect(routeUrl({ to: "/", query: { w: "qwen-image" } }, [])).toEqual({
       error: "w goes with use (a take); to pick a workflow, go to / and switchTo it",
     });
-    expect(routeUrl({ to: "/admin" }, ["user"])).toEqual({ error: "System is for admins only" });
-    // plan 33: the catalog's /admin opens System; its providers tab is Hub's
+    expect(routeUrl({ to: "/admin" }, ["user"])).toEqual({
+      error: "Settings › Studio is for admins only",
+    });
+    // plan 62 P5: the catalog's /admin opens Settings, Users with no tab
+    expect(routeUrl({ to: "/admin" }, ["admin"])).toEqual({
+      url: "/settings?tab=users",
+      path: "/settings",
+    });
     expect(routeUrl({ to: "/admin", query: { tab: "hosts" } }, ["admin"])).toEqual({
-      url: "/system?tab=hosts",
-      path: "/system",
+      url: "/settings?tab=hosts",
+      path: "/settings",
     });
     expect(routeUrl({ to: "/admin", query: { tab: "providers" } }, ["admin"])).toEqual({
-      url: "/hub?tab=providers",
-      path: "/hub",
+      url: "/settings?tab=providers",
+      path: "/settings",
     });
   });
   it("tells the model what each query param is, and that a workflow is picked with switchTo", () => {
@@ -113,8 +119,7 @@ describe("navigate's route table", () => {
     expect(screenLabel("/pipelines/batches/x/review")).toBe("Review");
     expect(screenLabel("/pipelines/x")).toBe("Pipeline");
     expect(screenLabel("/")).toBe("Create");
-    expect(screenLabel("/hub")).toBe("Hub");
-    expect(screenLabel("/system")).toBe("System");
+    expect(screenLabel("/settings")).toBe("Settings");
     expect(onRoute(["/pipelines/{id}"], "/pipelines/abc")).toBe(true);
     expect(onRoute(["/pipelines/{id}"], "/pipelines/batches/abc")).toBe(false);
     expect(onRoute(["*"], "/anything")).toBe(true);

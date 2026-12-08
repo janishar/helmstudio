@@ -2,7 +2,7 @@
 // The shell asks /auth/me again when the layout could not load the user (auth restarting): the Admin item appears
 // without a reload; a 401 stops asking; the workflow picker greys a workflow whose model is not on any live host.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { AppShell } from "@/components/shell";
 import { WorkflowPicker } from "@/components/create/workflows";
 import { api, type S } from "@/lib/api";
@@ -26,7 +26,7 @@ afterEach(() => {
 const admin = { id: "u1", email: "a@x.test", roles: ["admin"] } as unknown as S<"User">;
 
 describe("sign-in check retry", () => {
-  it("retries /auth/me with a backoff until it answers, then shows the admin's Settings menu", async () => {
+  it("retries /auth/me with a backoff until it answers, then stops asking", async () => {
     vi.useFakeTimers();
     let calls = 0;
     answer("GET", {
@@ -34,10 +34,9 @@ describe("sign-in check retry", () => {
         ++calls < 3 ? { status: 503, error: { detail: "down" } } : { data: admin },
     });
     render(<AppShell user={null}>page</AppShell>);
-    expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(1000 + 2000 + 4000));
     expect(calls).toBe(3);
-    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
   });
   it("stops after about 30 s, and at once on a 401", async () => {
     vi.useFakeTimers();
@@ -58,7 +57,7 @@ describe("sign-in check retry", () => {
     render(<AppShell user={admin}>page</AppShell>);
     // (the assistant's status is asked once the user is known)
     expect(spy.mock.calls.filter((c) => c[0] === "/auth/me")).toEqual([]);
-    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
   });
 });
 
@@ -91,12 +90,9 @@ describe("rail (RedesignShell 3.1, HubSystem S1)", () => {
     );
     expect(screen.queryByRole("link", { name: "Hub" })).toBeNull();
   });
-  it("an admin's Settings opens a menu with Hub and System until P5 moves them", () => {
+  it("an admin's Settings is a plain link too: Hub and System live in Settings (plan 62 P5)", () => {
     render(<AppShell user={admin}>page</AppShell>);
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    const menu = screen.getByRole("menu");
-    for (const n of ["Settings", "Hub", "System"])
-      expect(within(menu).getByRole("menuitemcheckbox", { name: n })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
   });
   it("badges Pipelines with the queued and running batches", async () => {
     answer("GET", { "/v1/studio/batches": () => ({ data: { batches: [{}, {}] } }) });

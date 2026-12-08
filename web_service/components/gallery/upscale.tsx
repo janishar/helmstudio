@@ -413,7 +413,7 @@ function Pick({
                 <>
                   {" · "}
                   <Link
-                    href={`/system?tab=hosts&host=${encodeURIComponent(plan.host)}`}
+                    href={`/settings?tab=hosts&host=${encodeURIComponent(plan.host)}`}
                     className="underline"
                   >
                     Memory budget

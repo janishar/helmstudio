@@ -431,7 +431,7 @@ test("J4 take me to the gallery (and what happens to the rest of that reply)", a
   );
   await say("open the admin page");
   await replied("Admin is only for admins.");
-  await expect(line("Can't go there · System is for admins only")).toBeVisible();
+  await expect(line("Can't go there · Settings › Studio is for admins only")).toBeVisible();
   await expect(page).toHaveURL(/\/gallery/);
 });
 
@@ -816,8 +816,8 @@ test("J11b after the admin raises the daily cap, I can write again", async () =>
   await replied("Here again.");
 });
 
-test("J12 the admin turns the assistant off and on in Hub: the drawer follows", async () => {
-  await admin.goto("/hub");
+test("J12 the admin turns the assistant off and on in Settings: the drawer follows", async () => {
+  await admin.goto("/settings?tab=assistant");
   const sw = admin.getByRole("switch", { name: "Assistant on" });
   try {
     await expect(sw).toHaveAttribute("aria-checked", "true");

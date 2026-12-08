@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Hub › In pipelines (components/admin/agents.tsx; plan 33; docs/mock/Assistant.dc.html frame 24): the Pipeline steps
+// Settings › In pipelines (components/admin/agents.tsx; plan 33; docs/mock/Assistant.dc.html frame 24): the Pipeline steps
 // and Session names rows and their editors. Default model: Local LLM by default, a shared provider model (never an
 // Only-you one), Same as Assistant (greyed while it is not set up); Save's PUT. Session names: Local greyed while
 // Qwen3.8 is not downloaded, Provider model greyed while remote models are off and no server is on this network, a
@@ -99,9 +99,7 @@ describe("InPipelines", () => {
     expect(screen.getByRole("link", { name: "Models" }).getAttribute("href")).toBe("/models");
     expect((radio(/Provider model/) as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText("remote models are off on this deployment")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "In pipelines" }).getAttribute("aria-selected")).toBe(
-      "true",
-    );
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("In pipelines");
   });
 
   it("Default model: Local LLM by default; a judge keeps its family's vision model; nothing goes out", async () => {

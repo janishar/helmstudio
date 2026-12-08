@@ -12,11 +12,9 @@ import { sleep } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Brain } from "lucide-react";
-import { ErrorNote, Info } from "@/components/kit";
-import { Head, Switch, hubHref } from "@/components/hub";
+import { ErrorNote, Info, PageHeader } from "@/components/kit";
+import { StateChip, Switch, settingsHref } from "@/components/hub";
 import { KeyArea } from "@/components/admin/providers";
-import { MemoryList } from "@/components/assistant/assistant";
 import { useAssistantApi, useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
 import { ASSISTANT_CHANGED } from "@/lib/assistant";
@@ -77,7 +75,7 @@ const Tile = ({ id, title }: { id: string; title: string }) => (
 const changed = () => window.dispatchEvent(new Event(ASSISTANT_CHANGED)); // the drawer follows at once
 
 /** "12 chats · 9 likes · 2 projects", or "empty". */
-function countLine(items: MemoryItem[]) {
+export function countLine(items: MemoryItem[]) {
   const n = (k: MemoryItem["kind"]) => items.filter((x) => x.kind === k).length;
   return items.length
     ? `${n("summary")} chats · ${n("preference")} likes · ${n("project")} projects`
@@ -121,7 +119,7 @@ const capsText = (l: Limits) =>
  * Set up). */
 export function AssistantScreen({ setup }: { setup: boolean }) {
   const me = useUser();
-  if (!me) return <main id="main" className="apage flex-1" aria-busy />;
+  if (!me) return <div className="apage flex-1" aria-busy />;
   return <AdminPage setup={setup} />;
 }
 
@@ -149,25 +147,6 @@ function Row({
       </div>
       <Switch on={on} label={`${title} on`} disabled={readOnly} onClick={onToggle} />
     </div>
-  );
-}
-
-function MemorySection() {
-  const [items, setItems] = useState<MemoryItem[] | null>(null);
-  return (
-    <section aria-label="Memory" className="panel sec">
-      <div className="pgh">
-        <h2>Memory</h2>
-        {items && <span className="line">{countLine(items)}</span>}
-      </div>
-      <div className="ast inline">
-        <MemoryList onItems={setItems} />
-      </div>
-      <p className="fine flex items-center gap-1">
-        Only yours. Also in the drawer, under <Brain size={12} strokeWidth={2} aria-hidden />{" "}
-        Memory.
-      </p>
-    </section>
   );
 }
 
@@ -238,9 +217,10 @@ function AdminPage({ setup }: { setup: boolean }) {
 
   if (!settings || !list)
     return (
-      <main id="main" className="apage flex min-w-0 flex-1 flex-col gap-4 px-5 pt-4" aria-busy>
+      <div className="apage flex min-w-0 flex-1 flex-col gap-4" aria-busy>
+        <PageHeader title="Assistant" />
         {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
-      </main>
+      </div>
     );
   const remoteOn = settings.remote_enabled;
   const providers = list.providers;
@@ -311,7 +291,7 @@ function AdminPage({ setup }: { setup: boolean }) {
         close();
         load();
         changed();
-        router.replace("/hub");
+        router.replace(settingsHref("assistant"));
         a?.setOpen(true); // done: the drawer opens
       }}
     />
@@ -319,18 +299,10 @@ function AdminPage({ setup }: { setup: boolean }) {
   const mine = !!settings.personal; // the caller's own Only-you provider answers: their switches are offered
 
   return (
-    <main
-      id="main"
-      className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-16"
-    >
-      <Head
-        tab="assistant"
-        chip={on ? "On" : setUp ? "Off" : "Not set up"}
-        line={
-          open || editing === "model"
-            ? "Pick who answers, then it is ready. You can change it later."
-            : "Who answers, what it can use and what it remembers. Set here for everyone; Memory is yours."
-        }
+    <div className="apage flex min-w-0 flex-col gap-4 pb-16">
+      <PageHeader
+        title="Assistant"
+        context={<StateChip chip={on ? "On" : setUp ? "Off" : "Not set up"} />}
       >
         <Switch
           on={on}
@@ -338,7 +310,7 @@ function AdminPage({ setup }: { setup: boolean }) {
           disabled={!setUp}
           onClick={() => void tryPut({ enabled: !on })}
         />
-      </Head>
+      </PageHeader>
       {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
       {open ? (
         <div className="flex max-w-[860px] flex-col gap-4">
@@ -373,7 +345,8 @@ function AdminPage({ setup }: { setup: boolean }) {
                   </span>
                 </div>
                 <span className="line">
-                  Thinking is set per model in <Link href={hubHref("providers")}>Providers</Link>.
+                  Thinking is set per model in{" "}
+                  <Link href={settingsHref("providers")}>Providers</Link>.
                 </span>
                 <span className={live!.kind === "remote" ? "warn" : "line"}>
                   {sendsLine(titleOf(live!), live!.kind === "server")}
@@ -403,7 +376,7 @@ function AdminPage({ setup }: { setup: boolean }) {
             <section aria-label="Tools" className="panel sec">
               <div className="pgh">
                 <h2>Tools</h2>
-                <Link href={hubHref("plugins")}>Plugins</Link>
+                <Link href={settingsHref("plugins")}>Plugins</Link>
               </div>
               {plugins && !tools.length && (
                 <span className="line">No assistant tools in Plugins.</span>
@@ -426,7 +399,7 @@ function AdminPage({ setup }: { setup: boolean }) {
             <section aria-label="Skills" className="panel sec">
               <div className="pgh">
                 <h2>Skills</h2>
-                <Link href={hubHref("plugins")}>Plugins</Link>
+                <Link href={settingsHref("plugins")}>Plugins</Link>
               </div>
               {plugins && !skills.length && <span className="line">No skills in Plugins.</span>}
               {skills.map((p) => (
@@ -464,11 +437,10 @@ function AdminPage({ setup }: { setup: boolean }) {
               onOpen={() => setEditing("context")}
               onClose={close}
             />
-            <MemorySection />
           </div>
         </div>
       )}
-    </main>
+    </div>
   );
 }
 
@@ -717,9 +689,7 @@ function ContextSection({
               onChange={(e) => setWin(e.target.value)}
             />
           </div>
-          <span className="line pb-[9px]">
-            for {model}
-          </span>
+          <span className="line pb-[9px]">for {model}</span>
         </div>
       ) : (
         <span className="line">
@@ -1014,12 +984,18 @@ function SetupForm({
                 {st && (
                   <span
                     className="pst"
-                    style={{ color: st.ok ? "#7fd88f" : st.tone === "red" ? "var(--bad)" : "var(--warn)" }}
+                    style={{
+                      color: st.ok ? "#7fd88f" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
+                    }}
                   >
                     <span
                       className="dt"
                       style={{
-                        background: st.ok ? "#7fd88f" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
+                        background: st.ok
+                          ? "#7fd88f"
+                          : st.tone === "red"
+                            ? "var(--bad)"
+                            : "var(--warn)",
                       }}
                     />
                     {st.text}
@@ -1292,7 +1268,7 @@ function SavedStep({ saved, settings, onCancel, saveWith }: Step & { saved: Prov
   return (
     <>
       <span className="line">
-        Its key is set in <Link href={hubHref("providers")}>Providers</Link>.
+        Its key is set in <Link href={settingsHref("providers")}>Providers</Link>.
       </span>
       <ModelPick
         id="f-saved"
@@ -1520,7 +1496,7 @@ function LocalStep({
   if (!c)
     return (
       <span className="line">
-        No local server yet: add one in <Link href={hubHref("providers")}>Providers</Link>.
+        No local server yet: add one in <Link href={settingsHref("providers")}>Providers</Link>.
       </span>
     );
   const title = "saved" in c ? titleOf(c.saved) : c.preset.title;

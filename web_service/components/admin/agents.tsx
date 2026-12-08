@@ -1,5 +1,5 @@
 "use client";
-// Hub › In pipelines (plan 33 37.9; docs/mock/Assistant.dc.html frame 24): the silent assistant, AI work done without a
+// Settings › In pipelines (plan 33 37.9; docs/mock/Assistant.dc.html frame 24): the silent assistant, AI work done without a
 // chat. A table of each job and the model that does it; Edit opens that job's editor right under its row, one at a time
 // (opening one closes the other; Cancel, Save or Esc closes it, dropping what was not saved):
 // - Default model: what a pipeline write, decide or agent step's Runs on · Auto runs on (API 1.74): Local LLM (as
@@ -7,11 +7,11 @@
 //   Only-you provider (Your Claude subscription) is never offered: pipelines run for every account.
 // - Session names (was Admin › AI agents): Off · Local LLM (greyed while no host has it) · a provider model.
 // Edit marks its row and moves focus to its editor. Under each, a note: each user may name their own sessions, or run
-// their own pipeline steps, with their own subscription (Hub › Assistant; API 1.119).
+// their own pipeline steps, with their own subscription (Settings › Assistant; API 1.119).
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ErrorNote, Info, ModelsLink } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { ErrorNote, Info, ModelsLink, PageHeader } from "@/components/kit";
+import { settingsHref } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { pickable, sendsTo, titleOf, withThinking } from "@/lib/providers";
 
@@ -109,23 +109,14 @@ export function InPipelines() {
       <span className="text-[12px] text-t2">—</span>
     );
   return (
-    <main
-      id="main"
-      className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-16"
-    >
-      <HubHead
-        tab="pipelines"
-        line={
-          <span className="flex items-center">
-            The silent assistant: AI work done without a chat, in pipelines and on sessions.
-            <Info>
-              Local runs on your own GPU hosts in the shared queue and sends nothing out. A provider
-              model sends what the row says to that provider, and only while the deployment&apos;s
-              remote switch (REMOTE_MODELS) is on.
-            </Info>
-          </span>
-        }
-      />
+    <div className="apage flex min-w-0 flex-col gap-4 pb-16">
+      <PageHeader title="In pipelines">
+        <Info>
+          AI work done without a chat. Local runs on your own GPU hosts in the shared queue and
+          sends nothing out. A provider model sends what the row says to that provider, and only
+          while the deployment&apos;s remote switch (REMOTE_MODELS) is on.
+        </Info>
+      </PageHeader>
       {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
       <div className="panel min-h-0 overflow-auto px-2 py-1.5" aria-busy={!names && !error}>
         <table className="w-full min-w-[620px] border-collapse text-[13px]">
@@ -269,7 +260,7 @@ export function InPipelines() {
           </tbody>
         </table>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -646,7 +637,7 @@ function NamesPanel({
             />
             {p.thinking_levels && (
               <span className="line">
-                Set per model in <Link href={hubHref("providers")}>Providers</Link>.
+                Set per model in <Link href={settingsHref("providers")}>Providers</Link>.
               </span>
             )}
             <span className={p.kind === "remote" ? WARN : "line"}>
@@ -666,7 +657,7 @@ function NamesPanel({
   );
 }
 
-/** Your own Claude subscription for your own jobs, as a line in this panel: the switch lives in Hub › Assistant (owner
+/** Your own Claude subscription for your own jobs, as a line in this panel: the switch lives in Settings › Assistant (owner
  * 2026-11-29: "remove the subsription switch from here and show onlny a message that your claude is used when i toggle
  * from the assistant"); the shared choice above still covers everyone else. */
 function MySubscription({ which }: { which: "name_sessions" | "run_pipelines" }) {
@@ -682,13 +673,13 @@ function MySubscription({ which }: { which: "name_sessions" | "run_pipelines" })
     return (
       <p className="fine">
         Your Claude subscription {does}; everyone else keeps the choice above. Change it in{" "}
-        <Link href={hubHref("assistant")}>Assistant</Link>.
+        <Link href={settingsHref("assistant")}>Assistant</Link>.
       </p>
     );
   return (
     <p className="fine">
       Your Claude subscription can {can}: turn it on in{" "}
-      <Link href={hubHref("assistant")}>Assistant</Link>.
+      <Link href={settingsHref("assistant")}>Assistant</Link>.
     </p>
   );
 }

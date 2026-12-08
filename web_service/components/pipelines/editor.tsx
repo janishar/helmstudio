@@ -1282,7 +1282,7 @@ function GatePanel({
 }
 
 /** The model a judge, write, decide or agent runs on (docs/mock/AgentSettings.dc.html "Runs on"; Assistant.dc.html
- * frame 27 b, c): Auto (a write, decide or agent: the default set in Hub › In pipelines, API 1.74; a judge, and every
+ * frame 27 b, c): Auto (a write, decide or agent: the default set in Settings › In pipelines, API 1.74; a judge, and every
  * step while that is the local LLM: the step's family's own vision model, else the llm pack's), a named ask workflow, and (not for a judge, which sends
  * thumbnails) a local server's or, when this deployment allows them, a remote provider's models. */
 function ModelChoice({
@@ -1330,9 +1330,9 @@ function ModelChoice({
     typeof x === "string" ? x : x[0],
   );
   const where = admin ? (
-    <Link href="/hub?tab=pipelines">Hub › In pipelines</Link>
+    <Link href="/settings?tab=pipelines">Settings › In pipelines</Link>
   ) : (
-    "Hub › In pipelines"
+    "Settings › In pipelines"
   );
   return (
     <div className="flex flex-col gap-1">

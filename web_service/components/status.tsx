@@ -84,7 +84,7 @@ export function StatusLogo({
       admin && {
         label: "Open in Hosts",
         icon: Server,
-        onPick: () => router.push("/system?tab=hosts"),
+        onPick: () => router.push("/settings?tab=hosts"),
       },
       !admin && { label: "Open Models", icon: Boxes, onPick: () => router.push("/models") },
     ];

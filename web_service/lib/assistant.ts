@@ -299,9 +299,8 @@ const LABEL: [string, string][] = [
   ["/timeline", "Timeline"],
   ["/magic", "Magic"],
   ["/models", "Models"],
-  ["/admin", "System"],
-  ["/system", "System"],
-  ["/hub", "Hub"],
+  ["/admin", "Settings"],
+  ["/settings", "Settings"],
   ["/", "Create"],
 ];
 /** A screen's name for a line ("Gallery", "Batch"). */
@@ -315,7 +314,8 @@ export function routeUrl(
 ): { url: string; path: string } | { error: string } {
   const allowed = QUERY[a.to];
   if (!allowed) return { error: `${a.to} is not a screen` };
-  if (a.to === "/admin" && !roles.includes("admin")) return { error: "System is for admins only" };
+  if (a.to === "/admin" && !roles.includes("admin"))
+    return { error: "Settings › Studio is for admins only" };
   if (a.to.includes("{id}") && !a.id) return { error: "id is required" };
   if (a.to.includes("{row}") && !a.row) return { error: "row is required" };
   const path = a.to
@@ -332,10 +332,9 @@ export function routeUrl(
     return { error: "w goes with use (a take); to pick a workflow, go to / and switchTo it" };
   if (q.has("use") && !q.has("w")) return { error: "use and w go together" };
   const qs = q.toString();
-  // plan 33: /admin (the tools catalog's name) is System; its providers tab is Hub's
-  if (a.to === "/admin" && q.get("tab") === "providers")
-    return { url: "/hub?tab=providers", path: "/hub" };
-  if (a.to === "/admin") return { url: qs ? `/system?${qs}` : "/system", path: "/system" };
+  // plan 62 P5: /admin (the tools catalog's name) is Settings; no tab is its Users
+  if (a.to === "/admin")
+    return { url: `/settings?tab=${q.get("tab") ?? "users"}`, path: "/settings" };
   return { url: qs ? `${path}?${qs}` : path, path };
 }
 

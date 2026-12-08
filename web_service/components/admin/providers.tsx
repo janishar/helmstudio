@@ -1,5 +1,5 @@
 "use client";
-// Hub › Providers (was Admin › Model providers; docs/mock/Providers.dc.html, Assistant.dc.html frame 25): local
+// Settings › Providers (was Admin › Model providers; docs/mock/Providers.dc.html, Assistant.dc.html frame 25): local
 // servers (any OpenAI-compatible endpoint on a loopback or private address, with the memory their GPU host keeps
 // reserved) and remote providers (https, only while the deployment's remote switch is on). Test, Edit, Enable/Disable, Delete… in each row's ⋯ menu; the form adds or replaces one. A
 // provider names the key file pipelines_service reads. API 1.51 (plan 25): a Preset fills the form, Fetch lists the
@@ -12,8 +12,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Power, Trash2, Zap } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { matches, SearchField } from "@/components/search";
-import { ErrorNote, Info, Modal } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
+import { settingsHref } from "@/components/hub";
 import { useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
 import {
@@ -125,40 +125,25 @@ export function ProvidersAdmin() {
     }
   }
 
-  if (me && !me.roles.includes("admin"))
-    return (
-      <main id="main" className="flex flex-1 items-center justify-center p-6 text-t2">
-        Admins only.
-      </main>
-    );
+  if (me && !me.roles.includes("admin")) return <p className="m-0 p-6 text-t2">Admins only.</p>;
   const cell = "border-b border-s3 p-2.5 align-top"; // cells wrap as the board's do
   return (
     <>
-      <main
-        id="main"
-        className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6"
-      >
-        <HubHead
-          tab="providers"
-          line={
-            <span className="flex items-center">
-              Every AI job picks from here: the Assistant, pipeline steps and session names.
-              <Info>
-                A local server runs on your own network; a remote provider gets what each job sends,
-                and only while the deployment&apos;s remote switch (REMOTE_MODELS) is on.
-              </Info>
-            </span>
-          }
-        />
-        <div className="-mb-2 flex justify-end">
+      <div className="apage flex min-w-0 flex-col gap-4">
+        <PageHeader title="Providers">
           <button
             type="button"
-            className="chip h-[34px] bg-a1 font-semibold text-on1"
+            className="key h-chip px-4 text-ui"
             onClick={() => setForm(blankForm())}
           >
             Add provider
           </button>
-        </div>
+          <Info>
+            Every AI job picks from here: the Assistant, pipeline steps and session names. A local
+            server runs on your own network; a remote provider gets what each job sends, and only
+            while the deployment&apos;s remote switch (REMOTE_MODELS) is on.
+          </Info>
+        </PageHeader>
         {list && !list.remote_enabled && (
           <p className="m-0 text-[13px] text-t2">
             Remote models are off on this deployment (REMOTE_MODELS in deploy/.env). Local servers
@@ -198,7 +183,7 @@ export function ProvidersAdmin() {
                       <>
                         <br />
                         <Link
-                          href={hubHref("assistant")}
+                          href={settingsHref("assistant")}
                           className="text-[12px] text-a1 underline underline-offset-2"
                         >
                           used by the Assistant
@@ -271,7 +256,7 @@ export function ProvidersAdmin() {
             </tbody>
           </table>
         </div>
-      </main>
+      </div>
       <ProviderPanel
         form={form}
         setForm={setForm}

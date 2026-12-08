@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, X } from "lucide-react";
 import { useUser } from "@/components/shell";
-import { hubHref } from "@/components/hub";
+import { settingsHref } from "@/lib/settings-tabs";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField } from "@/components/search";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -136,7 +136,7 @@ function useStyleMenu(reload: () => void) {
           )
             .then(() => (setError(""), reload(), after?.()))
             .catch((x) => setError(message(x))),
-        plugins: () => router.push(hubHref("plugins")),
+        plugins: () => router.push(settingsHref("plugins")),
       }),
     });
   };
@@ -237,7 +237,7 @@ export function StylePicker({
         <ErrorNote>
           Style is off
           {menu.admin && (
-            <Link className="ml-auto text-t1 underline" href={hubHref("plugins")}>
+            <Link className="ml-auto text-t1 underline" href={settingsHref("plugins")}>
               Plugins
             </Link>
           )}
@@ -455,7 +455,7 @@ function StyleBrowser({
                 {s.problem !== undefined ? (
                   <ErrorNote>
                     {s.problem}
-                    <Link className="chip ml-auto h-7 text-t1" href={hubHref("plugins")}>
+                    <Link className="chip ml-auto h-7 text-t1" href={settingsHref("plugins")}>
                       Plugins
                     </Link>
                   </ErrorNote>
@@ -517,7 +517,11 @@ function StyleBrowser({
             ))}
             {menu.admin && !filtering && (
               <div className="sg">
-                <Link className="cs-st more" href={hubHref("plugins")} title="Hub › Plugins">
+                <Link
+                  className="cs-st more"
+                  href={settingsHref("plugins")}
+                  title="Settings › Plugins"
+                >
                   <i>+ Styles</i>
                   <b>&nbsp;</b>
                 </Link>

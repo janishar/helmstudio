@@ -1,7 +1,7 @@
 "use client";
-// Hub › Plugins (docs/mock/Plugins.dc.html, Assistant.dc.html frame 26; API 1.61; plan 33): admins only. The table
+// Settings › Plugins (docs/mock/Plugins.dc.html, Assistant.dc.html frame 26; API 1.61; plan 33): admins only. The table
 // lists what studio found in plugins/ (Rescan reads it again); rows have no on/off: tools and skills are turned on in
-// Hub › Assistant (their only home). A row opens its aside: a model-provider plugin's switch, its rows, MAY DO, the disclaimer and, for a
+// Settings › Assistant (their only home). A row opens its aside: a model-provider plugin's switch, its rows, MAY DO, the disclaimer and, for a
 // model-provider plugin that is on, Add as provider (a personal plugin's provider is its admin's own). From API 1.64
 // skills (board SKILLS): built in or yours (~/.helm/plugins), a faded row with only Remove when it can't be used.
 // From API 1.137 (plan 59 phase 5; docs/mock/CodeShots.dc.html frame 6) style packs: Enable or Disable on the row and in
@@ -11,8 +11,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
 import { Bot, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
+import { settingsHref } from "@/components/hub";
 import { ApiError, api, message, ok, type S } from "@/lib/api";
 import {
   KEY_REFUSED,
@@ -37,15 +37,15 @@ import {
 } from "@/lib/plugins";
 
 type Plugin = S<"Plugin">;
-/** Tools and skills are switched on and off only in Hub › Assistant (plan 33 37.9). */
+/** Tools and skills are switched on and off only in Settings › Assistant (plan 33 37.9). */
 const turnedOnElsewhere = (p: Plugin) => p.kind === "assistant-tools" || p.kind === "skill";
 const TurnedOnIn = () => (
   <Link
-    href={hubHref("assistant")}
+    href={settingsHref("assistant")}
     className="text-[12px] text-t2 underline underline-offset-2"
     onClick={(e) => e.stopPropagation()}
   >
-    Turned on in Hub › Assistant
+    Turned on in Settings › Assistant
   </Link>
 );
 const path = (plugin: string) => ({ params: { path: { plugin } } });
@@ -83,7 +83,7 @@ export function PluginsScreen() {
                 ? {
                     label: "Open in Providers",
                     icon: Server,
-                    onPick: () => router.push(hubHref("providers")),
+                    onPick: () => router.push(settingsHref("providers")),
                   }
                 : {
                     label: "Add as provider",
@@ -99,7 +99,7 @@ export function PluginsScreen() {
               {
                 label: "Open Assistant",
                 icon: Bot,
-                onPick: () => router.push(hubHref("assistant")),
+                onPick: () => router.push(settingsHref("assistant")),
               },
               "-",
               remove,
@@ -160,31 +160,20 @@ export function PluginsScreen() {
   const cell = "border-b border-s3 p-2.5 align-top";
   return (
     <>
-      <main
-        id="main"
-        className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6"
-      >
-        <HubHead
-          tab="plugins"
-          line={
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="flex flex-auto items-center">
-                Add-ons that plug new features in. Found in plugins/ on start. Tools and skills turn
-                on in Hub › Assistant.
-                <Info>
-                  A plugin is a folder in plugins/ with a manifest: name, kind, version, source,
-                  what it may do. The studio lists it on start and never runs it until an admin
-                  turns it on. Kinds: Model provider, Assistant tools, Media tools, Skill, Code
-                  styles.
-                </Info>
-              </span>
-              <button type="button" className="chip bevel" onClick={() => void rescan()}>
-                Rescan
-              </button>
-              <AddMenu onRescan={() => void rescan()} />
-            </div>
-          }
-        />
+      <div className="apage flex min-w-0 flex-col gap-4">
+        <PageHeader title="Plugins">
+          <button type="button" className="chip" onClick={() => void rescan()}>
+            Rescan
+          </button>
+          <AddMenu onRescan={() => void rescan()} />
+          <Info>
+            Add-ons that plug new features in, found in plugins/ on start. A plugin is a folder in
+            plugins/ with a manifest: name, kind, version, source, what it may do. The studio lists
+            it on start and never runs it until an admin turns it on. Kinds: Model provider,
+            Assistant tools, Media tools, Skill, Code styles. Tools and skills turn on in Settings ›
+            Assistant.
+          </Info>
+        </PageHeader>
         {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
         {note.text && (
           <p role="status" className="flex flex-wrap items-center gap-2.5 text-[13px]">
@@ -305,7 +294,7 @@ export function PluginsScreen() {
                             <>
                               {/* one line at 1440 px: the aside has Open in Providers and Open Assistant */}
                               <Link
-                                href={hubHref("providers")}
+                                href={settingsHref("providers")}
                                 title="Open in Providers"
                                 className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-[#7fd88f]"
                               >
@@ -340,7 +329,7 @@ export function PluginsScreen() {
             </table>
           </div>
         )}
-      </main>
+      </div>
       {shown && (
         <PluginPanel
           key={shown.name}
@@ -731,7 +720,7 @@ function Added({ title, onDone }: { title: string; onDone: () => void }) {
       </div>
       <span className="text-[12px] text-t2">Next: use it for the Assistant.</span>
       <div className="flex gap-1.5">
-        <Link href={hubHref("assistant")} className={`${CHIP} bg-a1 font-semibold text-on1`}>
+        <Link href={settingsHref("assistant")} className={`${CHIP} bg-a1 font-semibold text-on1`}>
           Open Assistant
         </Link>
         <button type="button" className={CHIP} onClick={onDone}>
@@ -752,10 +741,10 @@ function AlreadyAdded({ title }: { title: string }) {
         {title} added
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Link href={hubHref("providers")} className={CHIP}>
+        <Link href={settingsHref("providers")} className={CHIP}>
           Open in Providers
         </Link>
-        <Link href={hubHref("assistant")} className={CHIP}>
+        <Link href={settingsHref("assistant")} className={CHIP}>
           Open Assistant
         </Link>
       </div>

@@ -6,8 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Monitor, Pin, PinOff, Server, X } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
-import { SystemTabs } from "@/components/admin/users";
+import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { api, message, ok, type S } from "@/lib/api";
 import { MAC_RUNTIMES } from "@/lib/models";
 import {
@@ -139,13 +138,8 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
 
   return (
     <>
-      <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-[22px] font-bold tracking-[0.01em]">System</h1>
-          <div className="grow" />
-          <span className="tag tag-accent">Signed in as root admin</span>
-        </div>
-        <SystemTabs current="hosts" />
+      <div className="flex min-w-0 flex-col gap-4">
+        <PageHeader title="Hosts" />
         <div className="flex items-center gap-2 text-[13px] text-t2">
           <span className="mono text-[12px]">
             {cards.length} host{cards.length === 1 ? "" : "s"} ·{" "}
@@ -181,7 +175,7 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
             />
           ))}
         </div>
-      </main>
+      </div>
       {card && (
         <SettingsPanel
           key={card.host}

@@ -82,14 +82,15 @@ const panel = () => admin.getByRole("complementary", { name: "Add a model provid
 const field = (label: string | RegExp) => panel().getByLabel(label, { exact: true });
 const row = (name: string) => admin.getByRole("row").filter({ hasText: name });
 const dock = (p: Page) => p.getByRole("navigation", { name: "Sections" });
+const snav = (p: Page = admin) => p.getByRole("navigation", { name: "Settings" });
 
 test("a01 add DeepSeek from the preset, with my own model name and less thinking", async () => {
-  // plan 33: the old link opens Hub › Providers
+  // plan 62 P5: the old link opens Settings › Providers
   await admin.goto("/admin?tab=providers");
-  await expect(admin).toHaveURL(/\/hub\?tab=providers/);
-  await expect(admin.getByRole("tab", { name: "Providers" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await expect(admin).toHaveURL(/\/settings\?tab=providers/);
+  await expect(snav().getByRole("link", { name: /^Providers/ })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
   await expect(panel().getByRole("heading", { name: /Add a model provider/ })).toBeVisible();
   await field("Preset").selectOption({ label: "DeepSeek" });
@@ -220,13 +221,17 @@ test("a03 test the provider from the list, switch it off and on", async () => {
   await admin.keyboard.press("Escape");
 });
 
-test("a04 make it the assistant in Hub, ask it something, then turn it off", async () => {
+test("a04 make it the assistant in Settings, ask it something, then turn it off", async () => {
   // plan 33: In pipelines holds the silent assistant's jobs; the Assistant tab holds the chat's settings
-  await admin.getByRole("tab", { name: "In pipelines" }).click();
+  await snav()
+    .getByRole("link", { name: /^In pipelines/ })
+    .click();
   await expect(admin).toHaveURL(/tab=pipelines/);
   await expect(admin.getByRole("row").filter({ hasText: "Pipeline steps" })).toHaveCount(1);
-  await admin.getByRole("tab", { name: "Assistant" }).click();
-  await expect(admin).toHaveURL(/\/hub$/);
+  await snav()
+    .getByRole("link", { name: /^Assistant/ })
+    .click();
+  await expect(admin).toHaveURL(/\/settings\?tab=assistant$/);
   const change = admin.getByRole("button", { name: "Change" });
   const form = admin.getByRole("region", { name: "Set up the Model" });
   await expect(change.or(form)).toBeVisible();
@@ -267,13 +272,15 @@ test("a04 make it the assistant in Hub, ask it something, then turn it off", asy
   // the Assistant stays in the dock; its drawer says it is off, with Turn on
   await dock(admin).getByRole("button", { name: "Assistant" }).click();
   await expect(drawer).toContainText("The Assistant is off");
-  await expect(drawer).toContainText("Turn it on for everyone in Hub.");
+  await expect(drawer).toContainText("Turn it on for everyone in Settings.");
   await expect(drawer.getByRole("button", { name: "Turn on" })).toBeVisible();
   await drawer.getByRole("button", { name: /^Close \(/ }).click();
 });
 
 test("a05 delete a provider, after changing my mind once", async () => {
-  await admin.getByRole("tab", { name: "Providers" }).click();
+  await snav()
+    .getByRole("link", { name: /^Providers/ })
+    .click();
   const r = row(PROV);
   const del = async () => {
     await r.getByRole("button", { name: "Actions for this provider" }).click();
@@ -320,10 +327,12 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
     .toBe("succeeded");
   await op.context().close();
 
-  // plan 62 P1: Hub and System are off the rail; an admin's Settings gear opens a menu with them
-  await dock(admin).getByRole("button", { name: "Settings" }).click();
-  await admin.getByRole("menuitemcheckbox", { name: "System" }).click();
-  await expect(admin).toHaveURL(/\/system$/);
+  // plan 62 P5: Hub and System live in Settings; Studio › Users
+  await dock(admin).getByRole("link", { name: "Settings" }).click();
+  await snav()
+    .getByRole("link", { name: /^Users/ })
+    .click();
+  await expect(admin).toHaveURL(/\/settings\?tab=users$/);
   const add = admin.getByRole("complementary", { name: "Add a user" });
   person = { name: `Rita ${t}`, email: `rita-${t}@example.com`, password: "" };
   await add.getByLabel("Name").fill(person.name);
@@ -343,7 +352,7 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
   await shot(admin, "a06-user-added");
 
   personPage = await signedIn(browser, person);
-  // plan 33: no Hub or System for a user; the Assistant is there in every state
+  // plan 62 P5: a user's Settings is You only; the Assistant is there in every state
   await expect(dock(personPage).getByRole("link", { name: "System" })).toHaveCount(0);
   await expect(dock(personPage).getByRole("link", { name: "Hub" })).toHaveCount(0);
   await expect(dock(personPage).getByRole("button", { name: "Assistant" })).toBeVisible();
@@ -403,7 +412,7 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
     });
   expect((await me()).status()).toBe(200);
 
-  await admin.goto("/system?tab=keys");
+  await admin.goto("/settings?tab=keys");
   const r = row(`e2e-${t}`);
   await expect(r).toContainText(key!.slice(0, 12) + "…");
   await expect(r).toContainText("Active");
@@ -430,7 +439,7 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
 });
 
 test("a09 check the hosts", async () => {
-  await admin.goto("/system?tab=hosts");
+  await admin.goto("/settings?tab=hosts");
   const card = admin.getByRole("region", { name: /^fake / });
   await expect(card).toBeVisible();
   await expect(card.getByRole("meter", { name: "Memory used" })).toBeVisible();
@@ -501,29 +510,28 @@ test("a11 a user changes their password, signs out and back in", async () => {
   await expect(acct).toContainText(person.name);
   await expect(acct).toContainText(person.email);
   await expect(acct).toContainText("user");
-  const pw = p.getByRole("region", { name: "Password" });
-  await pw.getByLabel("Current password").fill("not my password 1");
-  await pw.getByLabel("New password").fill("short");
+  // plan 62 P5 (S11, M17): the password is a dialog
+  await acct.getByRole("button", { name: "Change…" }).click();
+  const pw = p.getByRole("dialog", { name: "Change password" });
+  await pw.getByLabel("Current").fill("not my password 1");
+  await pw.getByLabel("New").fill("short");
   await pw.getByLabel("Confirm").fill("short");
-  await pw.getByRole("button", { name: "Change password" }).click();
+  await pw.getByRole("button", { name: "Change", exact: true }).click();
   await expect(pw).toContainText("At least 10 characters");
   const next = `Brand-new-${t}-pass`;
-  await pw.getByLabel("New password").fill(next);
+  await pw.getByLabel("New").fill(next);
   await pw.getByLabel("Confirm").fill(next);
-  await pw.getByRole("button", { name: "Change password" }).click();
+  await pw.getByRole("button", { name: "Change", exact: true }).click();
   await expect(pw).toContainText("Current password is incorrect.");
   await shot(p, "a11-wrong-current");
-  await pw.getByLabel("Current password").fill(person.password);
-  await pw.getByLabel("New password").fill(next);
+  await pw.getByLabel("Current").fill(person.password);
+  await pw.getByLabel("New").fill(next);
   await pw.getByLabel("Confirm").fill(next);
-  await pw.getByRole("button", { name: "Change password" }).click();
-  await expect(pw.getByRole("status")).toContainText("Password changed.");
+  await pw.getByRole("button", { name: "Change", exact: true }).click();
+  await expect(acct.getByRole("status")).toContainText("Changed · other sessions signed out");
   await shot(p, "a11-changed");
 
-  await p
-    .getByRole("region", { name: "Sign out" })
-    .getByRole("button", { name: "Sign out" })
-    .click();
+  await p.getByRole("button", { name: "Sign out" }).click();
   await expect(p).toHaveURL(/\/signin|\/welcome|\/$/);
   await p.goto("/signin");
   await p.getByLabel("Email").fill(person.email);

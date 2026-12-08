@@ -214,7 +214,7 @@ test("an admin: off and unreadable packs, + Styles, Pack ›, and a chosen style
   const dlg = admin.getByRole("dialog", { name: "Styles" });
   await expect(dlg.getByRole("heading", { level: 3 })).toContainText(["Fake styles · 0.1.0off1"]);
   await expect(dlg.getByText("can't read")).toBeVisible();
-  await expect(dlg.getByTitle("Hub › Plugins")).toContainText("+ Styles");
+  await expect(dlg.getByTitle("Settings › Plugins")).toContainText("+ Styles");
   await dlg.getByTitle("Pack is off").click({ button: "right", force: true }); // aria-disabled: not usable, its menu still opens
   await admin.getByRole("menuitem", { name: "Pack" }).click();
   await expect(admin.getByRole("menuitem", { name: "Enable" })).toBeVisible();

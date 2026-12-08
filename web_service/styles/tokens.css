@@ -32,6 +32,7 @@
   --stale: #d8c9a3;
   --linked: #5fd4c6;
   --agent: #9fe0a8;
+  --ok: #9fe0a8;
   --kind-video: #ff9a6e;
   --on-kind-video: #2b0c02;
   --kind-image: #b8abff;
@@ -186,6 +187,7 @@
   --stale: #746238;
   --linked: #0f6e78;
   --agent: #256a29;
+  --ok: #256a29;
   --kind-video: #b0461a;
   --on-kind-video: #ffffff;
   --kind-image: #5b4bc4;
