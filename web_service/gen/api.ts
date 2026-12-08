@@ -5324,7 +5324,7 @@ export interface components {
                 tokens: number;
             } | null;
         };
-        /** @description from 1.15: a local server the pipeline uses, and the memory the host reserves for it (always, while the provider is enabled) */
+        /** @description from 1.15: a local server the pipeline uses, and the memory the host reserves for it (while the provider is enabled and its port answers studio's 5 s probe) */
         PipelineReserved: {
             provider: string;
             host: string;
@@ -8129,7 +8129,7 @@ export interface components {
             timeout_s: number;
             /** @description server: the GPU host whose memory it shares */
             host?: string;
-            /** @description server: declared; the host reserves it while enabled */
+            /** @description server: declared; the host reserves it while enabled and its port answers studio's 5 s probe */
             memory_gb?: number;
             /** @description remote: the secret file's name; from 1.51 a server may have one too */
             key_secret?: string;
