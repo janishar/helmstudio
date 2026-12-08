@@ -137,9 +137,19 @@ describe("Create on a dialogue template", () => {
     const go = composer.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(go.disabled).toBe(true);
     expect(document.getElementById("gen-why")?.textContent).toContain("Fix line 2 first");
-    expect(within(composer).getByRole("button", { name: /^Lines/ }).textContent).toContain(
+    // RedesignCreateDeep CD4: the tile counts the lines, the cast on hover
+    const linesTile = within(composer).getByRole("button", { name: /^Lines/ });
+    expect([linesTile.textContent, linesTile.title]).toEqual([
+      "Lines2 lines",
       "Mara, Kai · 1 to fix",
-    );
+    ]);
+    // the speakers under the script, each with its menu
+    const speakers = within(composer).getByRole("group", { name: "Speakers" });
+    expect(
+      within(speakers)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["@mara · Ada", "@kai · no voice"]);
 
     // edit the script: Kai's line goes, and Generate sends the script as typed (studio expands it)
     fireEvent.click(within(script).getByText("Noon."));

@@ -165,7 +165,8 @@ describe("Create on an audio workflow", () => {
     fireEvent.click(within(tabs).getByRole("tab", { name: "Voice" }));
     const composer = screen.getByRole("form", { name: "Composer" });
     const tile = await within(composer).findByRole("button", { name: "Voice: Pick a voice" });
-    expect(within(composer).getByRole("button", { name: /^Seed/ }).textContent).toBe("SeedRandom");
+    // the seed is the Inspector's Shape now (RedesignCreateDeep CD2), not a composer tile
+    expect(within(composer).queryByRole("button", { name: /^Seed/ })).toBeNull();
     expect(within(composer).queryByRole("button", { name: /^Elements/ })).toBeNull();
     expect(within(composer).queryByRole("button", { name: "Insert element" })).toBeNull();
     expect(within(composer).getByPlaceholderText("Type the words to speak")).toBeTruthy();
@@ -406,13 +407,13 @@ describe("Create on an audio workflow", () => {
     expect(within(composer).getByRole("button", { name: /^Language/ }).textContent).toBe(
       "LanguageAuto",
     );
-    expect(within(composer).getByRole("button", { name: /^Seed/ }).textContent).toBe("SeedRandom");
+    expect(within(composer).queryByRole("button", { name: /^Seed/ })).toBeNull();
     const inspector = screen.getByRole("complementary", { name: "Inspector" });
     expect(
       within(inspector)
         .getAllByRole("heading")
         .map((h) => h.textContent),
-    ).toEqual(["Preset", "Inputs"]); // the voice leads as Inputs (CD2); Language and Seed are composer tiles only
+    ).toEqual(["Preset", "Inputs", "Shape"]); // the voice leads as Inputs, the seed is Shape (CD2); Language a tile
     expect(within(inspector).getByRole("button", { name: /^Voice/ }).textContent).toMatch(/^Voice/);
     expect(
       within(inspector).getByRole("button", { name: "Steady" }).getAttribute("aria-pressed"),

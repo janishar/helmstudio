@@ -4,13 +4,14 @@
 // Cast tile and the inspector's cast rows, Style per line, and the Voice-over | Dialogue switch. A script line speaks in
 // its element's voice (`voice_id`); the voice is set on the element (PUT /v1/studio/library/{id}).
 import { useMemo, useRef, useState } from "react";
-import { Mic } from "lucide-react";
+import { ChevronDown, Mic, Plus } from "lucide-react";
 import { Expand } from "@/components/expand-text";
 import { Modal } from "@/components/kit";
 import { PromptArea } from "@/components/create/prompt";
 import { TileWords, tileClass } from "@/components/create/elements";
 import { VoicePicker, type VoiceCtx } from "@/components/create/voices";
 import { api, message, ok, type S } from "@/lib/api";
+import { safeUrl } from "@/lib/format";
 import { reloadLibrary, useLibrary, useVoices } from "@/lib/library";
 import {
   clipText,
@@ -379,10 +380,13 @@ export function castText(cast: Speaker[]) {
 export function CastTile({
   cast,
   label,
+  lines,
   onVoice,
 }: {
   cast: Speaker[];
   label: string;
+  /** the script's spoken lines (RedesignCreateDeep CD4: "Lines · 2 lines") */
+  lines: number;
   onVoice: (el: Item) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -391,10 +395,15 @@ export function CastTile({
       <button
         type="button"
         aria-haspopup="dialog"
+        title={castText(cast)}
         className={tileClass("card")}
         onClick={() => setOpen(true)}
       >
-        <TileWords big="card" label={label} value={castText(cast)} />
+        <TileWords
+          big="card"
+          label={label}
+          value={lines ? `${lines} line${lines === 1 ? "" : "s"}` : "Write a script"}
+        />
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={label}>
         <div className="flex flex-col gap-2">
@@ -415,6 +424,112 @@ export function CastTile({
     </>
   );
 }
+
+/** The Inspector's Inputs for a dialogue (RedesignCreateDeep CD2, CD4): each speaker's picture, @handle and its voice
+ * as a "Mara ▾" chip (red and dashed when it cannot speak here), then + Style per line, which opens the styles. */
+export function CastInputs({
+  cast,
+  onVoice,
+  script,
+  onScript,
+}: {
+  cast: Speaker[];
+  onVoice: (el: Item) => void;
+  script: string;
+  onScript: (v: string) => void;
+}) {
+  const [styles, setStyles] = useState(false);
+  return (
+    <div className="flex flex-col gap-2">
+      {cast.map((s) => {
+        const bad = !!s.reason || !s.voice;
+        const pic = safeUrl(s.el?.thumb_url ?? null);
+        return (
+          <div key={s.handle} className="flex items-center gap-2.5 text-[13px]">
+            {pic ? (
+              <img src={pic} alt="" className="size-8 shrink-0 rounded-lg object-cover" />
+            ) : (
+              <i
+                aria-hidden
+                className="grid size-8 shrink-0 place-items-center rounded-lg border border-dashed border-dash bg-s1 text-[11px] font-semibold text-t2 not-italic"
+              >
+                {(s.el?.name ?? s.handle).slice(0, 1).toUpperCase()}
+              </i>
+            )}
+            <span className="mono min-w-0 truncate">@{s.handle}</span>
+            <span className="grow" />
+            {s.el ? (
+              <button
+                type="button"
+                aria-label={`@${s.handle}: ${s.voice ? s.voice.name : "no voice"}, change the voice`}
+                title={s.reason ?? undefined}
+                onClick={() => onVoice(s.el!)}
+                className={`chip h-chip-sm shrink-0 gap-1 px-2.5 text-[12px] ${bad ? "border border-dashed border-bad text-bad" : ""}`}
+              >
+                {s.voice && !s.reason ? s.voice.name : "Pick a voice"}
+                <ChevronDown size={12} aria-hidden />
+              </button>
+            ) : (
+              <span className="mono text-[12px] text-bad">no such element</span>
+            )}
+          </div>
+        );
+      })}
+      {cast.length > 0 &&
+        (styles ? (
+          <StylePerLine value={script} onChange={onScript} />
+        ) : (
+          <button
+            type="button"
+            className="ghost h-chip-sm self-start px-2.5 text-[12px]"
+            onClick={() => setStyles(true)}
+          >
+            <Plus size={12} aria-hidden />
+            Style per line
+          </button>
+        ))}
+    </div>
+  );
+}
+
+/** The script's speakers under it (RedesignCreateDeep CD4): "@mara · Mara" chips, each opening its menu (Pick voice…,
+ * Edit element, Remove lines) on a click or a right-click; red and dashed when it cannot speak here. */
+export function SpeakerChips({
+  cast,
+  onMenu,
+}: {
+  cast: Speaker[];
+  onMenu: (e: React.MouseEvent, s: Speaker) => void;
+}) {
+  if (!cast.length) return null;
+  return (
+    <div role="group" aria-label="Speakers" className="flex flex-wrap gap-1.5">
+      {cast.map((s) => {
+        const bad = !!s.reason || !s.voice;
+        return (
+          <button
+            key={s.handle}
+            type="button"
+            aria-haspopup="menu"
+            title={s.reason ?? undefined}
+            onClick={(e) => onMenu(e, s)}
+            onContextMenu={(e) => onMenu(e, s)}
+            className={`chip h-chip-sm px-2.5 text-[12px] ${bad ? "border border-dashed border-bad text-bad" : ""}`}
+          >
+            @{s.handle} · {s.voice && !s.reason ? s.voice.name : s.el ? "no voice" : "unknown"}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** A script with every line of `handle` taken out (a speaker's Remove lines). */
+export const withoutSpeaker = (script: string, handle: string) =>
+  script
+    .split("\n")
+    .filter((l) => !new RegExp(`^\\s*@${handle}(\\s*\\(|\\s*:)`).test(l))
+    .join("\n");
 
 /** The inspector's cast (the board's kv rows): each @handle and its voice, with its source; a speaker that cannot
  * speak here offers its voice picker. `familyTitle` names a preset's family; `takeTitle` a clip's take. */

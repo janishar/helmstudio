@@ -26,6 +26,8 @@ import {
   Trash2,
   StepForward,
   Minus,
+  Mic,
+  Pencil,
   Pause,
   Play,
   Plus,
@@ -94,7 +96,7 @@ import { menuGroups, openMenu, type Item } from "@/components/context-menu";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
 import { takeGroups } from "@/components/take/dialogs";
-import { ElementsPicker } from "@/components/create/elements";
+import { ElementEditor, ElementsPicker } from "@/components/create/elements";
 import {
   AddToTimeline,
   AddedNote,
@@ -107,11 +109,13 @@ import { LooksPicker, LooksSection, QuickTiles } from "@/components/create/looks
 import { LyricsBox, MentionChips, insertAtCaret } from "@/components/create/prompt";
 import { VariationCard, WavePlayer, usePlayer } from "@/components/create/audio";
 import {
-  CastRows,
+  CastInputs,
   CastTile,
   ElementVoicePicker,
   ScriptEditor,
-  StylePerLine,
+  SpeakerChips,
+  withoutSpeaker,
+  type Speaker,
   linesKeyOf,
   scriptFieldOf,
   speakerOf,
@@ -119,7 +123,7 @@ import {
   useCast,
   useLocalErrors,
 } from "@/components/create/dialogue";
-import { scriptErrors } from "@/lib/voices";
+import { scriptErrors, scriptLines } from "@/lib/voices";
 import {
   SaveAsVoice,
   VoiceTile,
@@ -403,6 +407,8 @@ export function Create({
   } | null>(null);
   // the element whose voice the picker sets (a script line's chip, the cast, a line's fix)
   const [voiceFor, setVoiceFor] = useState<S<"LibraryItem"> | null>(null);
+  // a speaker's Edit element (RedesignCreateDeep CD4)
+  const [editEl, setEditEl] = useState<S<"LibraryItem"> | null>(null);
   // the chosen looks per group (the composer's look tiles), and the group whose picker is open
   const [looksPicked, setLooksChosen] = useState<Chosen>((back?.looks as Chosen) ?? {});
   const [lookGroup, setLookGroup] = useState<S<"LibraryGroup"> | null>(null);
@@ -767,9 +773,6 @@ export function Create({
   const cast = useCast(script, workflow);
   // Voice-over / Dialogue: a voice family's switch, never Music's or Sound's
   const modes = workflows && kindOf(workflow) === "voice" ? speechModes(workflows, workflow) : null;
-  const castTake = useTakes(
-    cast.flatMap((c) => (c.voice?.voice?.clip ? [c.voice.voice.clip.take_id] : [])),
-  );
   // an audio workflow reads it too: the voice picker names each family's starter voices by its title
   const palette = usePalette(
     view === "graph"
@@ -1058,18 +1061,50 @@ export function Create({
   const spokenVoices = fields.filter((f) => f.param.type === "voice");
   // a dialogue (API 1.32): its Cast section lists the speakers, its Voice section each line's style
   const castHead = scriptField && (
-    <CastRows
+    <CastInputs
       cast={cast}
       onVoice={setVoiceFor}
-      familyTitle={(f) => palette?.groups.find((g) => g.family === f)?.title ?? f}
-      takeTitle={(id) => castTake(id)?.title}
+      script={script}
+      onScript={(v) => change(scriptField.key, v)}
     />
   );
-  const styleHead = scriptField && (
-    <StylePerLine value={script} onChange={(v) => change(scriptField.key, v)} />
-  );
-  const groups =
-    audio && placed && (spokenVoices.length || scriptField)
+  const castAt = placed?.find((g) => g.title === "Cast" || g.title === "Voice")?.title;
+  // speech's seed is the Inspector's Shape (RedesignCreateDeep CD2, CD4), not a composer tile
+  const speechSeed =
+    audio && !musical && seedField && fields.includes(seedField) ? seedField : undefined;
+  // a speech workflow without a studio block: Inputs (the voice, the cast), Shape (the pause, the seed), Quality
+  const speechFallback =
+    audio && !musical && !placed && (spokenVoices.length || scriptField)
+      ? (() => {
+          const used = new Set<string>([
+            ...spokenVoices.map((f) => f.key),
+            ...(linesKey ? [linesKey] : []),
+          ]);
+          const shape = fields.filter(
+            (f) =>
+              f === seedField ||
+              (f.param.name === "pause" && (f.param.type === "float" || f.param.type === "int")),
+          );
+          shape.forEach((f) => used.add(f.key));
+          const rest = fields.filter(
+            (f) => !used.has(f.key) && f.param.type !== "text" && f.param.type !== "rows",
+          );
+          const gs: { title: string; fields: Field[]; head?: React.ReactNode; choices?: never }[] =
+            [
+              {
+                title: "Inputs",
+                fields: spokenVoices,
+                head: (cast.length && castHead) || undefined,
+              },
+              { title: "Shape", fields: shape },
+              { title: "Quality", fields: rest },
+            ];
+          return gs.filter((g) => g.fields.length || g.head);
+        })()
+      : null;
+  const groups = speechFallback
+    ? speechFallback
+    : audio && placed && (spokenVoices.length || scriptField)
       ? [
           ...(spokenVoices.length
             ? [
@@ -1094,11 +1129,11 @@ export function Create({
                 : [
                     {
                       ...g,
-                      head:
-                        g.title === "Cast" ? castHead : g.title === "Voice" ? styleHead : undefined,
+                      head: g.title === castAt ? castHead : undefined,
                     },
                   ],
           ),
+          ...(speechSeed ? [{ title: "Shape", fields: [speechSeed] }] : []),
         ]
       : placed;
   // media inputs (API 1.19): composer tiles, the source on the stage, the family's frame grid for the readouts
@@ -1356,10 +1391,7 @@ export function Create({
               !["voice", "bool", "text", "rows", "image", "media", "span"].includes(f.param.type) &&
               !(f.model && f.param.type === "enum"),
           ),
-          ...(seedField && !quick.includes(seedField) && fields.includes(seedField)
-            ? [seedField]
-            : []),
-        ]
+        ].filter((f) => f !== seedField)
       : [];
 
   async function newSession(title?: string) {
@@ -2108,6 +2140,38 @@ export function Create({
   // the Inspector shows while the drawer is open (a setting's error opens it too), the empty screen too; else the
   // stage and composer take the page width (owner, 2026-11-26). Elements open from Insert element, as elsewhere
   const inspector = drawer || settingErrors;
+  /** A script speaker's menu (RedesignCreateDeep CD4): Pick voice…, Edit element, Remove lines (its every line). */
+  const speakerMenu = (sp: Speaker): { title: string; items: Item[] } => ({
+    title: `@${sp.handle}${sp.el ? ` · ${sp.el.name}` : ""}`,
+    items: [
+      {
+        id: "speaker.pick_voice",
+        label: "Pick voice…",
+        icon: Mic,
+        off: sp.el ? undefined : "No element with this handle",
+        onPick: () => sp.el && setVoiceFor(sp.el),
+      },
+      {
+        id: "speaker.edit",
+        label: "Edit element",
+        icon: Pencil,
+        off: !sp.el
+          ? "No element with this handle"
+          : sp.el.source === "starter"
+            ? "A starter element is read-only"
+            : undefined,
+        onPick: () => sp.el && setEditEl(sp.el),
+      },
+      "-",
+      {
+        id: "speaker.remove_lines",
+        label: "Remove lines",
+        icon: Trash2,
+        danger: true,
+        onPick: () => scriptField && change(scriptField.key, withoutSpeaker(script, sp.handle)),
+      },
+    ],
+  });
   const insert = (h: string) =>
     scriptField
       ? // a new line for the element at the script's end (the board's @ chip by the model chip)
@@ -2345,26 +2409,6 @@ export function Create({
           onGraph={code ? undefined : () => setView("graph")}
         />
       )}
-      {/* a family with a voice-over and a dialogue template: the switch between them (docs/mock/CreateAudio.dc.html) */}
-      {modes && (
-        <div role="group" aria-label="Template" className="seg">
-          {(
-            [
-              ["Voice-over", modes.voice],
-              ["Dialogue", modes.dialogue],
-            ] as const
-          ).map(([label, w]) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={workflow?.id === w.id}
-              onClick={() => workflow?.id !== w.id && switchTo(w.id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
       <div className="grow" />
       {extra}
       {/* a code shot has no graph to edit: studio fills its render node */}
@@ -2448,6 +2492,8 @@ export function Create({
   );
   const tools = createTools({
     menu: (on) => {
+      const sp = on.startsWith("@") ? cast.find((c) => `@${c.handle}` === on) : undefined;
+      if (sp && scriptField) return speakerMenu(sp);
       const t = takes.find((x) => x.id === on);
       if (t) return takeMenuOf({ take: t }, t.title, t.id !== shownTake?.id);
       const r = runs?.find((x) => x.id === on && x.status === "failed");
@@ -3148,23 +3194,58 @@ export function Create({
                         : "flex flex-wrap items-center gap-2"
                   }`}
                 >
-                  {scriptField && linesKey && (
-                    <CastTile
-                      cast={cast}
-                      label={fields.find((f) => f.key === linesKey)?.param.label ?? "Cast"}
-                      onVoice={setVoiceFor}
-                    />
-                  )}
-                  {voiceCtx &&
-                    voiceFields.map((f) => (
-                      <VoiceTile
-                        key={f.key}
-                        f={f}
-                        raws={raws}
-                        onChange={(k, v) => change(k, v)}
-                        ctx={voiceCtx}
-                      />
-                    ))}
+                  {/* a family with a voice-over and a dialogue template: the switch between them, first in the
+                      composer (RedesignCreateDeep CD4) */}
+                  {(() => {
+                    const first = (
+                      <>
+                        {scriptField && linesKey && (
+                          <CastTile
+                            cast={cast}
+                            label={fields.find((f) => f.key === linesKey)?.param.label ?? "Cast"}
+                            lines={scriptLines(script).filter((l) => "handle" in l).length}
+                            onVoice={setVoiceFor}
+                          />
+                        )}
+                        {voiceCtx &&
+                          voiceFields.map((f) => (
+                            <VoiceTile
+                              key={f.key}
+                              f={f}
+                              raws={raws}
+                              onChange={(k, v) => change(k, v)}
+                              ctx={voiceCtx}
+                            />
+                          ))}
+                      </>
+                    );
+                    // a family with a voice-over and a dialogue template: the switch between them leads the
+                    // composer, its Lines or Voice tile beside it (RedesignCreateDeep CD4)
+                    return modes ? (
+                      <div className="col-span-full flex flex-wrap items-center gap-2 [&>button]:w-52">
+                        <div role="group" aria-label="Template" className="seg">
+                          {(
+                            [
+                              ["Voice-over", modes.voice],
+                              ["Dialogue", modes.dialogue],
+                            ] as const
+                          ).map(([label, w]) => (
+                            <button
+                              key={label}
+                              type="button"
+                              aria-pressed={workflow?.id === w.id}
+                              onClick={() => workflow?.id !== w.id && switchTo(w.id)}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        {first}
+                      </div>
+                    ) : (
+                      first
+                    );
+                  })()}
                   {paramCards.map((f) => {
                     const raw = raws[f.key] ?? toRaw(f.initial, f.param);
                     const d = display(f, raw);
@@ -3265,6 +3346,9 @@ export function Create({
                   cast={cast}
                   onVoice={setVoiceFor}
                 />
+              )}
+              {scriptField && (
+                <SpeakerChips cast={cast} onMenu={(e, sp) => openMenu(e, speakerMenu(sp))} />
               )}
               <TextFields
                 fields={(layout ? fields.filter((f) => layout.text.includes(f)) : fields).filter(
@@ -3545,6 +3629,7 @@ export function Create({
             onInsert={insert}
           />
         )}
+        <ElementEditor open={!!editEl} onClose={() => setEditEl(null)} item={editEl ?? undefined} />
         {voiceCtx && (
           <ElementVoicePicker
             el={voiceFor}

@@ -1033,6 +1033,21 @@
      "on": [
       "ref"
      ]
+    },
+    "speaker.pick_voice": {
+     "on": [
+      "speaker"
+     ]
+    },
+    "speaker.edit": {
+     "on": [
+      "speaker"
+     ]
+    },
+    "speaker.remove_lines": {
+     "on": [
+      "speaker"
+     ]
     }
    }
   },
