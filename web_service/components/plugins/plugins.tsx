@@ -272,6 +272,13 @@ export function PluginsScreen() {
                         <span className={ME_TAG}>{p.problem}</span>
                       )}
                       {p.replaces && <span className={ME_TAG}>Replaces built-in {p.replaces}</span>}
+                      {/* its status on the name's line (owner, 2026-12-08: "the status is sepeate side not the same line") */}
+                      <span
+                        className={`flex items-center gap-1.5 text-meta font-semibold ${toneText(st)}`}
+                      >
+                        <Dot ok={st.ok} tone={st.tone} />
+                        {p.provider ? "Added" : st.text}
+                      </span>
                     </span>
                     {dead ? (
                       <span className="text-meta text-t2">{problemCell(p)}</span>
@@ -281,12 +288,6 @@ export function PluginsScreen() {
                       )
                     )}
                   </div>
-                  <span className="flex shrink-0 flex-col items-end gap-0.5">
-                    <span className={`flex items-center gap-1.5 font-semibold ${toneText(st)}`}>
-                      <Dot ok={st.ok} tone={st.tone} />
-                      {p.provider ? "Added" : st.text}
-                    </span>
-                  </span>
                   <button
                     type="button"
                     className="mo"
