@@ -202,3 +202,4 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 9. SVG uploads: **backlog** (owner, 2026-12-08: "Backlog").
 10. Length cap: **30000 tokens**, Stop button, "Incomplete SVG" error; phase 0 may lower it (owner, 2026-12-08:
     "30000 tokens").
+11. Release: **alpha.13 row 2** (owner, 2026-12-08: "alpha.13").
