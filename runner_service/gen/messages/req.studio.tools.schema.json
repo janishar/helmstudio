@@ -182,6 +182,7 @@
       "revoice",
       "upscale",
       "split_stems",
+      "regenerate_part",
       "code_styles",
       "code_style_guide",
       "make_code_shot",
@@ -638,6 +639,22 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/split_stems/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "regenerate_part"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/regenerate_part/input"
        }
       }
      }
@@ -1509,6 +1526,7 @@
       "revoice",
       "upscale",
       "split_stems",
+      "regenerate_part",
       "code_styles",
       "code_style_guide",
       "make_code_shot",
@@ -2036,6 +2054,25 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/split_stems/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "regenerate_part"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/regenerate_part/output"
        }
       }
      }

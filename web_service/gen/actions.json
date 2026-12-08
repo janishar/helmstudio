@@ -5466,6 +5466,7 @@
     "list_mixes",
     "mix_frame",
     "mix_revisions",
+    "regenerate_part",
     "rename_mix",
     "render_mix",
     "restore_mix",

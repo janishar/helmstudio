@@ -371,6 +371,16 @@
           "help": "The part to make again, in the song's seconds."
         },
         {
+          "name": "context_s",
+          "type": "float",
+          "label": "Context",
+          "default": 0,
+          "min": 0,
+          "max": 120,
+          "step": 1,
+          "help": "Seconds of the song each side of the range the model hears (0: the whole song); the rest is kept sample for sample."
+        },
+        {
           "name": "steps",
           "type": "int",
           "label": "Steps",
