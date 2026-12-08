@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -13,7 +12,6 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/storage"
 
 	"github.com/helmstudio/studio_service/api/gallery"
@@ -161,24 +159,17 @@ func checkMedia(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID str
 		return "", err
 	}
 	found := slices.Collect(maps.Values(rows))
-	there, err := present(ctx, store, len(found), func(i int) (string, int64) { return found[i].Key, found[i].Bytes })
+	etags, err := present(ctx, store, len(found), func(i int) (string, int64) { return found[i].Key, found[i].Bytes })
 	if err != nil {
 		return "", err
 	}
 	takes := map[string]gallery.MediaTake{}
 	for i, row := range found {
-		if !there[i] {
+		if etags[i] == "" {
 			continue
-		} else if row.Etag == nil { // a run output recorded without its etag: hashed on first use (as images)
-			etag, err := contentHash(ctx, store, row.Key)
-			if errors.Is(err, storage.ErrNotFound) {
-				continue
-			} else if err != nil {
-				return "", network.NewServiceUnavailableError("could not read an input take; try again", err)
-			}
-			if _, err := tx.Exec(ctx, `UPDATE takes SET etag = $2 WHERE id = $1 AND etag IS NULL`, row.ID, etag); err != nil {
-				return "", err
-			}
+		}
+		if err := keepEtag(ctx, tx, row.ID, row.Etag, etags[i]); err != nil {
+			return "", err
 		}
 		takes[row.ID] = gallery.FactsOf(gallerymodel.Take{ID: row.ID, Kind: row.Kind, Width: row.Width, Height: row.Height,
 			Video: row.Video, Audio: row.Audio, Sound: row.Sound, Title: row.Title})

@@ -2062,8 +2062,8 @@ A batch runs one workflow once per row of inputs. Studio owns the API and the ba
   Inputs row; get_take and helm mcp return it as is.
 - **Studio resolves** each one when it creates the run (Create, and `studio.runs.create` for a batch row), as the
   caller (row-level security): the take must be the caller's, completed, not deleted, `kind: image`; studio HEADs its
-  object (it must exist) and takes its ETag (a run output's comes from `evt.run.output` `etag`; one recorded without it
-  is hashed on first use). Errors are 422 naming the param and item from 1:
+  object (it must exist) and takes its ETag: the HEAD's, kept on the take when the take has none or another (a file
+  output recorded without one; an object copied or restored in other parts, alpha.13 row 43). Errors are 422 naming the param and item from 1:
   `encode.refs[2].image: take <id> not found` (unknown, another user's, deleted, pending, object missing: one
   message, nothing leaks), `… take <id> is not an image` (a video take included: reference rows, `image` params,
   element and look images and "Use in…" stay image-only; a video's poster is never used in its place), `… take <id> has no size` (an output recorded without

@@ -29,11 +29,11 @@ func (s *statStore) Stat(_ context.Context, key string) (storage.Info, error) {
 	if !ok {
 		return storage.Info{}, storage.ErrNotFound
 	}
-	return storage.Info{Key: key, Size: size}, nil
+	return storage.Info{Key: key, Size: size, ETag: `"` + key + `-2"`}, nil // a multipart ETag, quoted
 }
 
-// present HEADs every object, at most statHeads at once: there with the expected size, missing, or another size; a
-// store error is a 503.
+// present HEADs every object, at most statHeads at once: there with the expected size (its ETag as the store has it,
+// unquoted: alpha.13 row 43), missing, or another size; a store error is a 503.
 func TestPresent(t *testing.T) {
 	store := &statStore{sizes: map[string]int64{}}
 	var keys []string
@@ -50,9 +50,13 @@ func TestPresent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, ok := range there {
-		if want := i%3 != 0 && i != 4; ok != want {
-			t.Errorf("%d: %v", i, ok)
+	for i, etag := range there {
+		want := ""
+		if i%3 != 0 && i != 4 {
+			want = fmt.Sprint(i) + "-2"
+		}
+		if etag != want {
+			t.Errorf("%d: %q", i, etag)
 		}
 	}
 	if store.most.Load() > statHeads {

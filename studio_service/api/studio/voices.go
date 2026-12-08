@@ -3,7 +3,6 @@ package studio
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -307,8 +306,8 @@ func runVoices(ctx context.Context, tx pgx.Tx, store storage.Store, reg *registr
 }
 
 // voiceClips reads the clip takes of the voices params send by their clip (found: the voices by id), deleted or not,
-// with an explicit owner check, and keeps those whose object is there (HEADed; a take recorded without its etag gets
-// it now, as checkMedia).
+// with an explicit owner check, and keeps those whose object is there (HEADed; its etag kept as
+// HEADed, as checkMedia).
 func voiceClips(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID string, refs []voiceAt,
 	found map[string]voiceItem) (map[string]inputTake, error) {
 	var ids []string
@@ -326,26 +325,18 @@ func voiceClips(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID str
 		return nil, err
 	}
 	all := slices.Collect(maps.Values(rows))
-	there, err := present(ctx, store, len(all), func(i int) (string, int64) { return all[i].Key, all[i].Bytes })
+	etags, err := present(ctx, store, len(all), func(i int) (string, int64) { return all[i].Key, all[i].Bytes })
 	if err != nil {
 		return nil, err
 	}
 	for i, row := range all {
-		if !there[i] {
+		if etags[i] == "" {
 			continue
 		}
-		if row.Etag == nil {
-			etag, err := contentHash(ctx, store, row.Key)
-			if errors.Is(err, storage.ErrNotFound) {
-				continue
-			} else if err != nil {
-				return nil, network.NewServiceUnavailableError("could not read a voice's clip; try again", err)
-			}
-			if _, err := tx.Exec(ctx, `UPDATE takes SET etag = $2 WHERE id = $1 AND etag IS NULL`, row.ID, etag); err != nil {
-				return nil, err
-			}
-			row.Etag = &etag
+		if err := keepEtag(ctx, tx, row.ID, row.Etag, etags[i]); err != nil {
+			return nil, err
 		}
+		row.Etag = &etags[i]
 		out[row.ID] = row
 	}
 	return out, nil

@@ -92,7 +92,9 @@ func TestImageInputs(t *testing.T) {
 		t.Fatal(bad)
 	}
 
-	// a good run keeps {take_id}; the command carries the descriptors, the content hash computed lazily
+	// a good run keeps {take_id}; the command carries the descriptors, each ETag as the store has it: none recorded
+	// (first) or another (second: an object copied or restored in other parts, alpha.13 row 43)
+	e.exec(`UPDATE takes SET etag = 'stale' WHERE id = $1`, second)
 	made := run(userA, []string{second, first, second}, 202)
 	if got, _ := json.Marshal(made["inputs"].(map[string]any)["echo.refs"]); string(got) != `[{"image":{"take_id":"`+second+
 		`"}},{"image":{"take_id":"`+first+`"}},{"image":{"take_id":"`+second+`"}}]` {
@@ -114,6 +116,9 @@ func TestImageInputs(t *testing.T) {
 		ref["width"] != float64(64) || ref["height"] != float64(32) || ref["bytes"] != float64(len("png bytes of "+userA)) ||
 		ref["etag"] != hex.EncodeToString(sum[:]) || len(ref) != 7 {
 		t.Fatal(ref)
+	}
+	if stale := command.Workflow.Nodes["echo"].Params["refs"].([]any)[0].(map[string]any)["image"].(map[string]any); stale["etag"] != ref["etag"] {
+		t.Fatal(stale)
 	}
 
 	// lineage: the output's take has its references as parents, each once, in input order; the reference lists it

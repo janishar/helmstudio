@@ -92,7 +92,7 @@ func TestMediaRows(t *testing.T) {
 	v := sent["videos"].([]any)[0].(map[string]any)["video"].(map[string]any)
 	a := sent["audios"].([]any)[0].(map[string]any)["audio"].(map[string]any)
 	if v["kind"] != "video" || v["in"] != 0.5 || v["fps"] != float64(24) || !strings.HasPrefix(v["key"].(string), "u/"+userA+"/") ||
-		a["kind"] != "audio" || a["out"] != float64(3) || a["etag"] != "e" {
+		a["kind"] != "audio" || a["out"] != float64(3) || a["etag"] != "8302f00496a1b1d9edb6ba2979e379af" { // the store's ETag, not the take's "e" (alpha.13 row 43)
 		t.Fatal(sent)
 	}
 	// its take's lineage: every row's take

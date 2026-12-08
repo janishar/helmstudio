@@ -2,12 +2,9 @@ package studio
 
 import (
 	"context"
-	"crypto/md5"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -91,24 +88,16 @@ func vetTakes(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID strin
 			usable = append(usable, take)
 		}
 	}
-	there, err := present(ctx, store, len(usable), func(i int) (string, int64) { return usable[i].Key, usable[i].Bytes })
+	etags, err := present(ctx, store, len(usable), func(i int) (string, int64) { return usable[i].Key, usable[i].Bytes })
 	if err != nil {
 		return nil, err
 	}
 	for i, take := range usable {
-		if !there[i] {
+		if etags[i] == "" {
 			continue // not found
 		}
-		if take.Etag == nil {
-			etag, err := contentHash(ctx, store, take.Key)
-			if errors.Is(err, storage.ErrNotFound) {
-				continue
-			} else if err != nil {
-				return nil, network.NewServiceUnavailableError("could not read a reference image; try again", err)
-			}
-			if _, err := tx.Exec(ctx, `UPDATE takes SET etag = $2 WHERE id = $1 AND etag IS NULL`, take.ID, etag); err != nil {
-				return nil, err
-			}
+		if err := keepEtag(ctx, tx, take.ID, take.Etag, etags[i]); err != nil {
+			return nil, err
 		}
 		delete(problems, take.ID)
 	}
@@ -118,9 +107,10 @@ func vetTakes(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID strin
 // statHeads is how many objects vetTakes HEADs at once.
 const statHeads = 16
 
-// present HEADs n objects (key and expected size of each), statHeads at a time: whether each is there with that size.
-func present(ctx context.Context, store storage.Store, n int, object func(int) (string, int64)) ([]bool, error) {
-	there, errs := make([]bool, n), make([]error, n)
+// present HEADs n objects (key and expected size of each), statHeads at a time: each one's ETag (unquoted) when it is
+// there with that size, else "".
+func present(ctx context.Context, store storage.Store, n int, object func(int) (string, int64)) ([]string, error) {
+	etags, errs := make([]string, n), make([]error, n)
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, statHeads)
 	for i := range n {
@@ -130,9 +120,9 @@ func present(ctx context.Context, store storage.Store, n int, object func(int) (
 			defer func() { <-slots; wg.Done() }()
 			key, size := object(i)
 			info, err := store.Stat(ctx, key)
-			if err == nil {
-				there[i] = info.Size == size
-			} else if !errors.Is(err, storage.ErrNotFound) {
+			if err == nil && info.Size == size {
+				etags[i] = strings.Trim(info.ETag, `"`)
+			} else if err != nil && !errors.Is(err, storage.ErrNotFound) {
 				errs[i] = err
 			}
 		}()
@@ -141,21 +131,18 @@ func present(ctx context.Context, store storage.Store, n int, object func(int) (
 	if err := errors.Join(errs...); err != nil {
 		return nil, network.NewServiceUnavailableError("could not reach the object store; try again", err)
 	}
-	return there, nil
+	return etags, nil
 }
 
-// contentHash is the md5 hex of an object: the S3 ETag of a single-part PUT.
-func contentHash(ctx context.Context, store storage.Store, key string) (string, error) {
-	body, err := store.Get(ctx, key)
-	if err != nil {
-		return "", err
+// keepEtag puts the object's ETag (as HEADed) on its take when the take has none (a file output recorded without
+// one) or another (an object copied or restored, so uploaded in other parts: alpha.13 row 43), so the runner's
+// If-Match reads the object as it is.
+func keepEtag(ctx context.Context, tx pgx.Tx, id string, stored *string, etag string) error {
+	if stored != nil && *stored == etag {
+		return nil
 	}
-	defer body.Close()
-	hash := md5.New()
-	if _, err := io.Copy(hash, body); err != nil {
-		return "", err
-	}
-	return hex.EncodeToString(hash.Sum(nil)), nil
+	_, err := tx.Exec(ctx, `UPDATE takes SET etag = $2 WHERE id = $1`, id, etag)
+	return err
 }
 
 // resolveImages returns run's graph with every {take_id} replaced by the take's object descriptor (defs image; from
