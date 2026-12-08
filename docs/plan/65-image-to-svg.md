@@ -155,9 +155,9 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 | # | Phase | Hours | Risk |
 |---|---|---|---|
 | 0 | Spike: scratch venv, device patch, one logo and one photo on MPS, bf16 vs fp32, tok/s, peak, time; write numbers here. **Done 2026-12-08: shared env works, bf16 on MPS (see "Phase 0 results")** | 4 | MPS ops missing or bf16 broken (fallback: fp32, then vtracer) |
-| 1 | Contracts: TakeFormat, Svg output, events, fixtures, API 1.151, `make contracts-check` | 6 | |
-| 2 | Pack: model.yaml, native.py, child, workflow, sanitiser, rasteriser, assistant.md, guide, licence, echo fake, tests | 14 | Runaway outputs (cap and timeout) |
-| 3 | Studio and files: take format, `.svg` serving with CSP, Download, uses offer | 6 | SVG served unsafe |
+| 1 | Contracts: TakeFormat, Svg output, events, fixtures, API 1.151, `make contracts-check`. **Built 2026-12-08 (feat/image-to-svg)** | 6 | |
+| 2 | Pack: model.yaml, native.py, child, workflow, sanitiser, rasteriser, assistant.md, guide, licence, echo fake, tests. **Built 2026-12-08** | 14 | Runaway outputs (cap and timeout) |
+| 3 | Studio and files: take format, `.svg` serving with CSP, Download, uses offer. **Built 2026-12-08** (Download's buttons are phase 4) | 6 | SVG served unsafe |
 | 4 | Web: Create tile and form, result view (preview, Code tab, Copy), "To SVG…" in menus, SVG badge | 12 | |
 | 5 | Code shots: SVG inputs copied as `.svg`, `helm.json` format, style GUIDE paragraph | 6 | |
 | 6 | Assistant + helm mcp end to end, contract test, release row, design system parts, full `make test` | 8 | |
@@ -217,6 +217,40 @@ as the card does.
 **Decision 10 (cap)**: keep 30000 (a logo is 171 tokens, a simple photo ~3000; at ~50 tok/s the cap is ~10 min, the
 stage timeout should allow ~12 min). Memory line for the card: ~15 GB (bf16).
 **Open**: NVIDIA path untested (backlog, GCP run); a busy real photo near the cap not yet measured.
+
+## Built: phases 1-3 (2026-12-08, branch feat/image-to-svg from alpha.11)
+
+Owner's go-ahead (2026-12-08): "Approve, build it". Calls made while building, logged here:
+
+- **The take's file is the PNG poster**; the SVG is `Take.svg {url, bytes}` (`takes.svg` jsonb `{key, bytes}`), not
+  the main key. So every reader of an image (cards, thumbs, the Timeline, Magic, other workflows' image inputs, the
+  runner's input fetch) reads the poster with no change; `bytes` and `content_type` are the poster's (the plan said
+  the SVG's: the SVG's size is `svg.bytes`). Download's SVG · PNG reads `svg.url` and `url` (phase 4).
+- **The stage's `source` is an `image` param**, not `media` with accepts image: that is what "Use in…" offers on image
+  takes already (`ImageInput`), so the offer, `POST …/use` and the run's image fetch work unchanged.
+- **Family `unlimited-svg`** (hyphen, as every other family: `minimax-h3`, `ace-step`), pack folder `unlimited_svg`,
+  licence key `unlimited-svg`, workflow `to-svg`, kind `unlimited-svg/to_svg`; the fake `echo/to_svg`, `echo-to-svg`.
+- **The Svg value** is `{svg, width, height}`; the output node sanitises (core/svg.py, stdlib ElementTree: a DOCTYPE or
+  entity is refused outright, so no defusedxml) and rasterises with **resvg-py 0.5.0** (MIT, abi3 wheels for Mac,
+  Linux and Windows, no system libs) at the take's size on white. resvg-py is a base dependency (the fake runner in
+  Docker rasterises too).
+- **addict and easydict ride on the torch extra**, not a fourth extra (tiny, pure Python; no sync command changes).
+- **The vendored code**: the five `.py` files of the phase 0 patch in `packs/unlimited_svg/vendor/` (ruff skips it);
+  each run builds a model folder in its temp folder (vendor copies + links to the weights folder's other files), so
+  the weights folder (the T9) is never written; `HF_MODULES_CACHE` is the temp folder too.
+- **Time**: the child stops drawing after 12 min (a StoppingCriteria) and the run fails Incomplete SVG; between
+  progress lines the child may be quiet 10 min (a cold first load from the T9). Peak 15.5 GB (phase 0 measured 15.2).
+- **Files**: an `image/svg+xml` object is served with `Content-Security-Policy: default-src 'none'; img-src data:;
+  style-src 'unsafe-inline'; sandbox` (every other object keeps `sandbox`) and `nosniff`.
+- **Tools**: none changed. `run_workflow`'s descriptions are at their 300-character caps, so the SVG path is named
+  in the pack's card (model guides) and README only; `get_take` returns `format` and `svg` through the Take schema.
+- **Measured through the pack** (MPS, bf16, the real child): a 512² logo 142 tokens, 5.8 s drawing, 15.1 s load (warm),
+  15.22 GB peak, 3 shapes; the phase 0 photo-like scene at Loose comes back with its viewBox cut to the take's band
+  and the poster lined up with the source.
+
+Left for phase 4 onwards: the Create tile and form, the result view (preview, Code, Copy), "To SVG…" in the menus
+(now offered under Use in › as `To SVG · <title>`), the SVG badge and Download › SVG · PNG; code shots copying an SVG
+take as `.svg` (phase 5; `req.code.*` `format` not added yet); Assistant and helm mcp end to end, the design system.
 
 ## SVG style (phase 7, built)
 
