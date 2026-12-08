@@ -411,7 +411,7 @@ describe("Create on an audio workflow", () => {
       within(inspector)
         .getAllByRole("heading")
         .map((h) => h.textContent),
-    ).toEqual(["Preset", "Voice"]); // the board's Voice section leads; Language and Seed are composer tiles only
+    ).toEqual(["Preset", "Inputs"]); // the voice leads as Inputs (CD2); Language and Seed are composer tiles only
     expect(within(inspector).getByRole("button", { name: /^Voice/ }).textContent).toMatch(/^Voice/);
     expect(
       within(inspector).getByRole("button", { name: "Steady" }).getAttribute("aria-pressed"),

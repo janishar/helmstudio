@@ -234,6 +234,47 @@ const loraHelp = (title: string, f?: Field) =>
       : "Changing strength re-runs Sample without reloading the model."
   } Drag a LoRA, or focus it and press Alt with an arrow key, to change the order; Delete removes it.`;
 
+type Group = {
+  title: string;
+  help?: string;
+  fields: Field[];
+  choices?: Choice[];
+  head?: React.ReactNode;
+};
+/** The Inspector's group names (RedesignCreateDeep CD1, CD2): what you give is Inputs (a voice, a cast), the canvas,
+ * length and a song's quick settings are Shape; a workflow's own titles otherwise. Neighbours of one name merge. */
+const GROUP_AS: Record<string, string> = {
+  Canvas: "Shape",
+  Duration: "Shape",
+  Quick: "Shape",
+  Voice: "Inputs",
+  Cast: "Inputs",
+};
+export function shaped(groups: Group[]): Group[] {
+  return groups.reduce<Group[]>((out, g) => {
+    const title = GROUP_AS[g.title] ?? g.title;
+    const last = out[out.length - 1];
+    if (last?.title === title && GROUP_AS[g.title])
+      out[out.length - 1] = {
+        ...last,
+        help: last.help ?? g.help,
+        fields: [...last.fields, ...g.fields],
+        choices: [...(last.choices ?? []), ...(g.choices ?? [])],
+        head:
+          last.head && g.head ? (
+            <>
+              {last.head}
+              {g.head}
+            </>
+          ) : (
+            (last.head ?? g.head)
+          ),
+      };
+    else out.push({ ...g, title });
+    return out;
+  }, []);
+}
+
 /** The params other than the prompt: References (rows editors), Canvas, Quality (tiles), LoRA, Options (switches),
  * More. With `groups` (a workflow's Studio block), its sections instead, in its order. `familyTitle` names the
  * workflow's family in the LoRA note ("Qwen Image 2.1"). */
@@ -571,7 +612,7 @@ export function Inspector({
       .map(([k]) => k.slice(0, -".bypass".length));
     return [
       presetChips,
-      ...groups.map((all, i) => {
+      ...shaped(groups).map((all, i) => {
         const g = { ...all, fields: all.fields.filter((f) => !off.includes(f.node)) };
         const refs = g.fields.filter((f) => s.refs.includes(f) || s.rows.includes(f));
         const loras = g.fields.filter((f) => s.loras.includes(f));
@@ -633,10 +674,11 @@ export function Inspector({
       {s.media.map((f, i) =>
         section(`sec-media-${i}`, f.param.label ?? f.param.name, [f], undefined, f.param.help),
       )}
+      {/* RedesignCreateDeep CD1: the canvas and the length are one Shape group */}
       {section(
         "sec-canvas",
-        "Canvas",
-        extra,
+        "Shape",
+        [...extra, ...s.duration],
         c && (
           <CanvasPicker
             c={c}
@@ -646,9 +688,8 @@ export function Inspector({
             stage1={stage1}
           />
         ),
-        s.canvas[0]?.nodeHelp,
+        s.canvas[0]?.nodeHelp ?? s.duration[0]?.nodeHelp,
       )}
-      {section("sec-duration", "Duration", s.duration, undefined, s.duration[0]?.nodeHelp)}
       {section("sec-quality", "Quality", s.tiles, undefined, undefined, "gap-3")}
       {s.loras.map((f, i) =>
         section(
@@ -2183,6 +2224,7 @@ export function RefChips({
             empty={f.optional ? "None · optional" : "None"}
             id={refIds(f, raws[f.key])[0]}
             onPick={(id) => onChange(f.key, id)}
+            onClear={f.optional ? () => onChange(f.key, "") : undefined}
             card={card}
             frames={frames}
             openerRef={i === 0 ? openerRef : undefined}

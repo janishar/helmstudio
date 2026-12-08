@@ -4,16 +4,24 @@
 // Alt + arrow keys. Each item shows how the prompt names it (the param's `mention`, "<image1>").
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeft,
+  ArrowRight,
   AudioLines,
+  Eye,
   Film,
   Image as ImageIcon,
   ImageOff,
   ImagePlus,
   Loader2,
+  Plus,
+  Replace,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
 import { Info, UploadStatus } from "@/components/kit";
+import { key, openMenu } from "@/components/context-menu";
+import { FullScreen } from "@/components/media";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { frameTake } from "@/components/create/frame-in";
 import { message, type S } from "@/lib/api";
@@ -114,7 +122,8 @@ export function takeDrop(
   return true;
 }
 
-/** The editor: `compact` is the composer's chips row, else the inspector's grid with Upload and a hint. */
+/** The editor: `compact` is the composer's chips row, else the inspector's grid under a line with the count, + and
+ * Upload. */
 export function RowsEditor({
   f,
   raw,
@@ -142,6 +151,9 @@ export function RowsEditor({
   const pending = uploads.list.filter((u) => u.key === f.key);
   const room = max - ids.length - pending.filter((u) => !u.error).length;
   const [picking, setPicking] = useState(false);
+  // the reference a menu's Replace… swaps, and the one Show opens full screen
+  const [replacing, setReplacing] = useState<number | null>(null);
+  const [showing, setShowing] = useState<S<"Take"> | null>(null);
   const [over, setOver] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -173,6 +185,50 @@ export function RowsEditor({
         aria-label={`${label(i)}: ${t ? t.title : t === null ? "gone" : "loading"}`}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight Delete"
         title={`${t?.title ?? ""} · drag or Alt + arrow keys to move`}
+        // RedesignCreateDeep CD6: a reference's menu (the shared one; Magic's ref.* ids)
+        onContextMenu={(e) =>
+          openMenu(e, {
+            title: label(i),
+            items: [
+              {
+                id: "ref.show",
+                label: "Show",
+                icon: Eye,
+                off: t ? undefined : "Not loaded",
+                onPick: () => t && setShowing(t),
+              },
+              {
+                id: "ref.replace",
+                label: "Replace…",
+                icon: Replace,
+                onPick: () => setReplacing(i),
+              },
+              {
+                id: "ref.move_earlier",
+                label: "Move left",
+                icon: ArrowLeft,
+                off: i ? undefined : "First",
+                onPick: () => set(move(ids, i, i - 1)),
+              },
+              {
+                id: "ref.move_later",
+                label: "Move right",
+                icon: ArrowRight,
+                off: i < ids.length - 1 ? undefined : "Last",
+                onPick: () => set(move(ids, i, i + 1)),
+              },
+              "-",
+              {
+                id: "ref.remove",
+                label: "Remove",
+                icon: Trash2,
+                keys: key("Delete"),
+                danger: true,
+                onPick: () => set(ids.filter((x) => x !== id)),
+              },
+            ],
+          })
+        }
         onDragStart={(e) => {
           dragFrom.current = i;
           e.dataTransfer.effectAllowed = "move";
@@ -351,13 +407,8 @@ export function RowsEditor({
     <button
       type="button"
       onClick={() => setPicking(true)}
-      className={
-        compact
-          ? "h-8 rounded-lg border border-dashed border-dash bg-transparent px-2.5 text-[12px] text-t2"
-          : "flex h-10 items-center justify-center gap-1.5 rounded-field border border-dashed border-dash text-[13px]"
-      }
+      className="h-8 rounded-lg border border-dashed border-dash bg-transparent px-2.5 text-[12px] text-t2"
     >
-      {!compact && <ImagePlus size={14} aria-hidden />}
       Add from gallery
     </button>
   );
@@ -383,12 +434,42 @@ export function RowsEditor({
         if (takeDrop(e.clipboardData, f, room, onChange, uploads)) e.preventDefault();
       }}
     >
+      {/* RedesignCreateDeep CD1: the count, + (from the gallery) and ↑ (upload) on one line; the drop hint in the (i) */}
       {!compact && (
-        <span className="mono flex justify-between gap-2 text-[12px] text-t2">
+        <span className="flex items-center gap-1.5 text-[12px] text-t2">
           <span className="min-w-0">{f.optional && "Optional: may stay empty"}</span>
-          <span aria-label={`${ids.length} of ${max}`} className="shrink-0">
+          <span className="grow" />
+          <span aria-label={`${ids.length} of ${max}`} className="mono shrink-0">
             {ids.length} / {max}
           </span>
+          {room > 0 && (
+            <>
+              <button
+                type="button"
+                aria-label="Add from gallery"
+                title="Add from gallery"
+                onClick={() => setPicking(true)}
+                className="grid size-7 place-items-center rounded-lg bg-s3 text-t1 hover:bg-s4"
+              >
+                <Plus size={14} aria-hidden />
+              </button>
+              <button
+                type="button"
+                aria-label="Upload"
+                title="Upload"
+                onClick={() => fileInput.current?.click()}
+                className="grid size-7 place-items-center rounded-lg bg-s3 text-t1 hover:bg-s4"
+              >
+                <Upload size={14} aria-hidden />
+              </button>
+            </>
+          )}
+          <Info>
+            Drop or paste images here, or onto the stage.
+            {positionOf(f.param) && " A new one goes on the first free end of the clip."} Each image
+            is added to the gallery first. Drag to reorder, or focus one and press Alt with an arrow
+            key; Delete removes it.
+          </Info>
         </span>
       )}
       {compact ? (
@@ -416,19 +497,6 @@ export function RowsEditor({
               {busy}
             </div>
           )}
-          {room > 0 && (
-            <div className="grid grid-cols-2 gap-2">
-              {addButton}
-              <button
-                type="button"
-                onClick={() => fileInput.current?.click()}
-                className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-dashed border-dash text-[13px]"
-              >
-                <Upload size={14} aria-hidden />
-                Upload
-              </button>
-            </div>
-          )}
           <input
             ref={fileInput}
             type="file"
@@ -440,17 +508,23 @@ export function RowsEditor({
               e.target.value = "";
             }}
           />
-          <span className="flex items-center text-[12px] text-t2">
-            Drop or paste images here, or onto the stage.
-            {positionOf(f.param) && " A new one goes on the first free end of the clip."}
-            <Info>
-              Each image is added to the gallery first. Drag to reorder, or focus one and press Alt
-              with an arrow key; Delete removes it.
-            </Info>
-          </span>
         </>
       )}
       {error && <span className="text-[12px] text-bad">{error}</span>}
+      <GalleryPicker
+        open={replacing !== null}
+        onClose={() => setReplacing(null)}
+        max={1}
+        onPick={(takes) => {
+          const t = takes[0];
+          if (!t || replacing === null) return;
+          remember([t]);
+          set(
+            ids.map((x, j) => (j === replacing ? t.id : x)).filter((x, j, a) => a.indexOf(x) === j),
+          );
+        }}
+      />
+      {showing && <FullScreen take={showing} onClose={() => setShowing(null)} />}
       <GalleryPicker
         open={picking}
         onClose={() => setPicking(false)}
@@ -528,10 +602,13 @@ export function FirstFrameTile({
   card,
   openerRef,
   frames,
+  onClear,
 }: {
   id?: string;
   more?: number;
   onPick: (takeId: string) => void;
+  /** an optional image: the menu's Clear (RedesignCreateDeep CD6) */
+  onClear?: () => void;
   /** API 1.37 (docs/mock/H3Options.dc.html frame 8): the picker shows videos too, and a video offers its last or
    * first frame (made as an image take) */
   frames?: boolean;
@@ -558,6 +635,27 @@ export function FirstFrameTile({
         aria-haspopup="dialog"
         aria-label={`${label}: ${shown}`}
         onClick={() => setPicking(true)}
+        // RedesignCreateDeep CD6: Pick…, Clear
+        onContextMenu={(e) =>
+          openMenu(e, {
+            title: label,
+            items: [
+              {
+                id: "ref.pick",
+                label: "Pick…",
+                icon: ImagePlus,
+                onPick: () => setPicking(true),
+              },
+              onClear && {
+                id: "ref.clear",
+                label: "Clear",
+                icon: X,
+                off: id ? undefined : "Nothing picked",
+                onPick: onClear,
+              },
+            ],
+          })
+        }
         className={
           card
             ? "bevel flex min-h-12 flex-[1_1_130px] items-center gap-2 rounded-xl bg-s3 px-3 py-1.5 text-left"
