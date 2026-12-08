@@ -408,6 +408,19 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     const t = setInterval(() => void reloadMix(), 2000);
     return () => clearInterval(t);
   }, [running, reloadMix]);
+  // the header's "Regenerating" ends with the run (owner's user test, 2026-12-09: it stayed after the part landed)
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !running)
+      setSaid((s) =>
+        s === "Regenerating"
+          ? mix?.regens?.some((g) => g.state === "failed")
+            ? "Regenerate failed"
+            : "Regenerated"
+          : s,
+      );
+    wasRunning.current = running;
+  }, [running, mix]);
   const bus = useMemo<LevelBus>(() => new Map(), []);
   const ph = useRef<HTMLDivElement>(null);
   const timeText = useRef<HTMLSpanElement>(null);
