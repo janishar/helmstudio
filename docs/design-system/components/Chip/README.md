@@ -21,3 +21,14 @@ Approved 2026-12-08; wins over the lines above where they differ.
 - Two heights only: 36 (`chip`) and 28 (`chip sm`, 12px text, 10px sides).
 - States as the Button table: hover `s4`, press `s5`, open (`aria-expanded`) `s5` with a 1px `ln` ring.
 - **The inverted chip is retired**: a pressed filter (`aria-pressed`) is `s5` with a 1px `ln` ring, never `t1` with `p0` text. Tabs are a Seg.
+
+## Link chip (alpha.12 row 37)
+
+Owner, 2026-12-08: "see wherever underline replace with better ui". No link is underlined.
+
+- **Link chip** (kit `LinkChip`, `chip h-chip-sm`; `chip link` here): a link that goes somewhere from a card, a head or a line. 28px pill, `s3`, 12px/500 `t2`, an optional 13px glyph first, a 13px `›` last; hover `s4` and `t1`; focus the 2px `a1` ring. "Turned on in Settings › Assistant ›" (Bot), a settings card head's "Plugins ›" (Puzzle), "Set in Providers ›", the composer's "Style is off · Plugins ›".
+- A button that goes somewhere takes the same look (kit `LINK_CHIP`): the setting popup's "All settings ›".
+- **Inline** (`lk`): inside a sentence or a tooltip a chip is too heavy: `a2`, 500, brighter on hover, no underline ("Open the batch", "Added 2 clips to Trailer · Open ›", "Set per model in Providers").
+- **Leaves the app** (Terms, docs): a 13px `↗` in place of `›`; opens a new tab.
+- A value that opens a popup (a LoRA's strength) is a small `s4` pill, never a dotted underline; a link-like value in an Inspector row is `t2`, `t1` on hover.
+- The one underline left is not a link: an unknown mention's wavy `bad` underline (PromptBox).

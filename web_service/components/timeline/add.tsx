@@ -143,8 +143,8 @@ export function AddedNote({ id, name, n }: { id: string; name: string; n: number
   return (
     <p role="status" className="col-span-full m-0 text-[13px]">
       Added {n === 1 ? "1 clip" : `${n} clips`} to {name} ·{" "}
-      <Link href={`/timeline?t=${encodeURIComponent(id)}`} className="underline">
-        Open
+      <Link href={`/timeline?t=${encodeURIComponent(id)}`} className="lk">
+        Open ›
       </Link>
     </p>
   );

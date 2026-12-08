@@ -722,7 +722,11 @@ function NamesPanel({
             />
             {p.thinking_levels && (
               <span className="line">
-                Set per model in <Link href={settingsHref("providers")}>Providers</Link>.
+                Set per model in{" "}
+                <Link href={settingsHref("providers")} className="lk">
+                  Providers
+                </Link>
+                .
               </span>
             )}
             <span className={p.kind === "remote" ? WARN : "line"}>

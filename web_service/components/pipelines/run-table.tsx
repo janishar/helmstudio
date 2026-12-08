@@ -122,7 +122,7 @@ export function RunTable({
                         <button
                           type="button"
                           aria-haspopup="dialog"
-                          className={`max-w-[280px] truncate p-0 text-left hover:underline ${TONE[j.tone]}`}
+                          className={`max-w-[280px] truncate p-0 text-left hover:brightness-125 ${TONE[j.tone]}`}
                           title="Every attempt with its reasons"
                           onClick={() => setJudged({ row: r, cell, title: c.title })}
                         >
@@ -144,7 +144,7 @@ export function RunTable({
                       {l.takes.length ? (
                         <button
                           type="button"
-                          className={`p-0 text-left hover:underline ${tone}`}
+                          className={`p-0 text-left hover:brightness-125 ${tone}`}
                           aria-label={`Open the takes of row ${r.row}, ${c.title}: ${l.text}`}
                           onClick={() => onOpen(l.takes)}
                         >

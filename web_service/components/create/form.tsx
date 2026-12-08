@@ -3,7 +3,7 @@
 // generically (the canvas node, label-over-value tiles, switches, the rest); the composer's chips summarise them.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
-import { Info } from "@/components/kit";
+import { Info, LINK_CHIP } from "@/components/kit";
 import { PromptArea, StyleTags } from "@/components/create/prompt";
 import { FirstFrameTile, RowsEditor, type Opener, type RefUploads } from "@/components/create/refs";
 import { LoraRows } from "@/components/create/loras";
@@ -1737,13 +1737,14 @@ export function ChipPop({
             {all && (
               <button
                 type="button"
-                className="h-7 self-start rounded-lg px-2.5 text-[12px] text-t2 underline underline-offset-3"
+                className={LINK_CHIP}
                 onClick={() => {
                   setOpen(null);
                   all();
                 }}
               >
                 All settings
+                <ChevronRight size={13} aria-hidden />
               </button>
             )}
           </div>

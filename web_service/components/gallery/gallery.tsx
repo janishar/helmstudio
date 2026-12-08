@@ -2460,7 +2460,7 @@ export function TakePanel({
               <Link
                 href={placeHref(t.place)}
                 onContextMenu={(e) => onPlace?.(e, t.place!)}
-                className="mono truncate text-right text-meta text-t2 underline-offset-2 hover:text-t1 hover:underline"
+                className="mono truncate text-right text-meta text-t2 hover:text-t1"
               >
                 {t.place.title}
               </Link>
@@ -2562,11 +2562,7 @@ export function TakePanel({
                   <span className="mono flex flex-wrap justify-end gap-x-1 text-right text-meta text-t2">
                     {used.map((c, i) => (
                       <span key={c.id}>
-                        <button
-                          type="button"
-                          className="underline-offset-2 hover:text-t1 hover:underline"
-                          onClick={() => onPick(c)}
-                        >
+                        <button type="button" className="hover:text-t1" onClick={() => onPick(c)}>
                           {c.title}
                         </button>
                         {i < used.length - 1 && " ·"}

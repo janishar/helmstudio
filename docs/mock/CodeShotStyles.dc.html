@@ -266,7 +266,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:var(--t1);bor
 .fcs{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}
 .fc{height:30px;padding:0 12px;border-radius:999px;border:0;background:var(--s3);font-size:13px;font-weight:500;white-space:nowrap}
 .fc[aria-pressed="true"]{background:var(--t1);color:var(--p0);font-weight:600}
-.lnk{border:0;background:transparent;box-shadow:none!important;color:var(--t2);font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:0 4px;white-space:nowrap}
+.lnk{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:0;border-radius:999px;background:var(--s3);color:var(--t2);font-size:12px;font-weight:500;text-decoration:none;white-space:nowrap;align-self:flex-start}.lnk:hover{color:var(--t1);background:var(--s4)}
 .cs-sb .pane{position:relative;flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px;padding-right:10px}
 .cs-sb .pane::after{content:"";position:absolute;right:0;top:4px;width:4px;height:46%;background:var(--a1)}
 .cs-sb .pane.nosb::after{display:none}
@@ -578,7 +578,7 @@ mark{background:color-mix(in srgb,var(--a1) 28%,transparent);color:var(--t1);bor
 <div class="ecs">
 <div class="ec"><span class="cap">chosen style's pack turned off</span>
 <button class="cs-sc gone" aria-haspopup="dialog" aria-label="Style: Neonwork"><i><span class="th neon xs"><span class="w">OPEN</span></span></i><span class="tx"><span class="nm">Neonwork<span class="dm">2D</span></span><span class="fr">Night city, titles</span></span><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>
-<p class="err" style="padding:8px 10px"><span>Style is off</span><span class="sp"></span><button class="lnk">Plugins</button></p>
+<p class="err" style="padding:8px 10px"><span>Style is off</span><span class="sp"></span><button class="lnk">Plugins ›</button></p>
 <button class="key" aria-disabled="true" style="align-self:flex-start"><b>Generate</b><span>Style is off</span></button>
 </div>
 <div class="ec"><span class="cap">first use: no code takes yet</span>

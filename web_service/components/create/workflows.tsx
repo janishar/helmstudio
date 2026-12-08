@@ -251,7 +251,7 @@ export function WorkflowPicker({
               {onGraph ? (
                 <button
                   type="button"
-                  className="text-a2 hover:underline"
+                  className="lk"
                   title="Edit a template in Graph"
                   onClick={() => (hide(), onGraph())}
                 >

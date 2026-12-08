@@ -3991,13 +3991,6 @@
   font-size: 16px;
   font-weight: 700;
 }
-.apage .pgh a,
-.apage .line a {
-  font-size: 12px;
-  color: var(--t2);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
 .apage .line {
   font-size: 12px;
   color: var(--t2);
@@ -4538,9 +4531,6 @@ li:is(:hover, :focus-within) > .tmore,
 .why > svg {
   flex: 0 0 auto;
   color: var(--bad);
-}
-.why a {
-  text-decoration: underline;
 }
 /* c1, e: a progress piece that waits (amber); c2: the failed piece */
 .step.wait {

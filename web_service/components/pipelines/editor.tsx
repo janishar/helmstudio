@@ -1448,7 +1448,7 @@ function ModelChoice({
       </button>
       {m === "auto" && n.kind !== "judge" && (
         <>
-          <span className="self-end text-[11px] text-t2 [&_a]:underline [&_a]:underline-offset-2">
+          <span className="self-end text-[11px] text-t2 [&_a]:text-a2 [&_a]:hover:text-t1">
             Auto · set in {where}
           </span>
           {auto?.kind === "remote" && (

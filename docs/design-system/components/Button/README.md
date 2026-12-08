@@ -7,7 +7,7 @@ Every press in helmstudio is one of six kinds: the key, a chip, an action, a gho
 - **Action** (`act`): a take action in a side panel, 40px, `s3`, `radius-field`, `shadow-bevel`, left aligned.
 - **Ghost**: a dialog footer's quiet press, 36px, transparent, 13px/500 `t2`, `radius-field`: Cancel beside the key. Greyed at 0.5 with why as its hover reason ("The Gallery is in studio").
 - **Icon button**: Magic's Send to Timeline (36px square beside the Export key, both the header chips' height (owner, 2026-12-07: "make button size timeline and export smaller"), the Timeline rail's Clapperboard glyph at 18px, tooltip "Send to Timeline", or "Open in Timeline · <send>" when the board is unchanged since that send, and a click opens it), Magic's Undo and Redo (square header chips, 36px, the Undo2 / Redo2 glyph, the name in aria-label and the shortcut in the tooltip), the composer's square chips (`chip sq icon`: 36px, `s4`, `radius-field`), the modal's close (`hs-x`, 28px, transparent, `s3` on hover) and back (`hs-back`, 32px, `s3`, `t2` glyph). Always give an `aria-label`; the glyph is a 14 or 16px lucide icon.
-- **Text link** (`hs-link`): "All settings" under a chip's popup, 12px `t2`, underlined 3px below.
+- **Link chip** (`hs-link` on a button, kit `LINK_CHIP`): "All settings ›" under a chip's popup; never underlined. See Chip › Link chip.
 
 The consumer provides the label (shortest words that say it, no repeated context), the disabled reason, and for icon buttons the accessible name. One key per screen; never two accents side by side.
 

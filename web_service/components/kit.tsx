@@ -5,7 +5,7 @@ import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "re
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, X, type LucideIcon } from "lucide-react";
 import { THEMES } from "@/lib/themes";
 import { progressText, type UploadProgress } from "@/lib/takes";
 import { OUTAGE_TEXT, useHealth } from "@/lib/health";
@@ -483,6 +483,57 @@ export function ModelsLink({
       {children}
       {arrow && <span aria-hidden> ›</span>}
     </Link>
+  );
+}
+
+/** The link chip's look, for a button that goes somewhere ("All settings ›"): the chip, t2, t1 on hover. */
+export const LINK_CHIP = "chip h-chip-sm gap-1.5 self-start text-[12px] text-t2 hover:text-t1";
+
+/** A link that goes somewhere, never underlined (owner, 2026-12-08: "see wherever underline replace with better
+ * ui"): a small chip with an optional icon and "›" (↗ when it leaves the app). `inline` is the `.lk` look for a link
+ * inside a sentence or a tooltip; focus shows the ring as every control does. */
+export function LinkChip({
+  href,
+  icon: Icon,
+  external = false,
+  inline = false,
+  onClick,
+  className = "",
+  children,
+  ...aria
+}: {
+  href: string;
+  icon?: LucideIcon;
+  external?: boolean;
+  inline?: boolean;
+  onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
+  className?: string;
+  children: ReactNode;
+  "aria-label"?: string;
+}) {
+  const props = {
+    href,
+    onClick,
+    className: `${inline ? "lk inline-flex items-center gap-0.5" : LINK_CHIP} ${className}`.trim(),
+    ...aria,
+  };
+  const body = (
+    <>
+      {Icon && <Icon size={13} aria-hidden className="shrink-0" />}
+      {children}
+      {external ? (
+        <ArrowUpRight size={13} aria-hidden className="shrink-0" />
+      ) : (
+        !inline && <ChevronRight size={13} aria-hidden className="shrink-0" />
+      )}
+    </>
+  );
+  return external ? (
+    <a {...props} target="_blank" rel="noreferrer">
+      {body}
+    </a>
+  ) : (
+    <Link {...props}>{body}</Link>
   );
 }
 
