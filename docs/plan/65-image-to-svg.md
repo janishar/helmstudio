@@ -1,0 +1,186 @@
+# Plan 65 · Image → SVG
+
+**alpha.13 row 2** (owner, 2026-12-08: asked "Plan Image → SVG (alpha.13 row 2) next?", answered "yes Image → SVG").
+Planning only: this doc and the board docs/mock/ImageToSvgBoard.dc.html; no service code until the owner approves.
+
+An image take (a logo, title art, an icon) redrawn as an editable SVG: an **Image → SVG** workflow in Create, a
+**To SVG…** item on an image take's right-click menu, and SVG takes that code shots can draw, cut, morph and recolour.
+
+## Corrections from the scout
+
+1. **No new route and no new menu plumbing.** A pack workflow with `"action": "To SVG"` and an image `media` param is
+   already offered by `GET /takes/{id}/uses` (TakeOffer, openapi.yaml l.7070) under Use in ›. The take menu lifts some
+   offers to the top level by action (`splitOffers`, web_service/lib/takes.ts l.302: `EDITS`, audio only today). "To
+   SVG…" is that list widened to image takes, not a new route like `POST /takes/{id}/upscale`.
+2. **No new Assistant or helm mcp tool.** `run_workflow` (both) runs any registry workflow with a take as input; the
+   pack's `assistant.md` and a recipe tell the Assistant when to use it. A dedicated tool is open point 7.
+3. **A take cannot hold an SVG today.** `TakeKind` is `[image, video, audio]` (openapi.yaml l.6624); the runner's
+   `output` node stores a PNG or an MP4 (runner_service/packs/README.md l.30). Plan: an SVG take is **kind image with
+   `format: svg`** (as SoundClass is a class on kind audio, never a kind of its own), stored as `<n>.svg` plus a
+   `<n>.png` poster. Everything that shows images (cards, Timeline stills, Magic refs) keeps working off the poster.
+4. **files_service refuses SVG uploads** (`uploadTypes` = png, jpeg, webp; files_service/api/file/controller.go l.47).
+   This plan does not add SVG uploads (open point 9); it only serves the runner's own, sanitised SVGs.
+5. **Code shots already allow `.svg`** in a bundle (code_service/ops.py l.70, req.code.ws.schema.json l.152, plan 59
+   l.315). Inputs are `image | audio | video` and copied into the bundle at pack time (plan 59 l.216). The SVG take only
+   needs to be copied as `inputs/<name>.svg` instead of its PNG, with `format` in `helm.json`.
+6. **Unlimited-SVG is CUDA-only as shipped.** Its `modeling_unlimitedsvg.py` hardcodes `.cuda()` and
+   `torch.autocast("cuda")` (l.505, l.914–971), and its card pins `transformers==4.46.3`; the runner's venv has
+   transformers 5.23 and torch 2.15 (MPS available). So it needs a native pack (child process) with its own venv, and a
+   small device patch (open point 2). Upstream says x86-64 Linux + NVIDIA only; no MPS or MLX in the repo.
+7. **There is no prompt.** The model takes one fixed prompt, `<image> SVG:`. The only user setting upstream names is
+   temperature (0–0.3 exact, 0.5–0.8 photos). The Create form has no prompt box.
+8. **Local load test not run.** It needs `transformers==4.46.3`, `addict`, `easydict` installed (downloads) plus the
+   device patch; the brief said no downloads. It is phase 0's spike, with numbers recorded here.
+
+## Model comparison (2026-12-08)
+
+Licence is not a filter (owner rule). Stars as of today.
+
+| | Unlimited-SVG (Baidu) | OmniSVG 1.1 | StarVector | vtracer | potrace |
+|---|---|---|---|---|---|
+| Kind | VLM writes SVG (DeepSeek-OCR encoder + MoE decoder) | VLM (Qwen2.5-VL) + SVG tokens | VLM (StarCoder) | Classic colour tracing | Classic 1-bit tracing |
+| Size | 3.34B, ~0.5B active, 6.2 GB bf16 | 4B 7.7 GB · 8B 17.2 GB | 1B · 8B | ~5 MB wheel | tiny |
+| Input | any image, 2048² padded | icons, illustrations, characters | icons, logos, diagrams; "will not work" on photos | any | black and white only |
+| Output | structured, few paths, real text and shapes, up to ~30k tokens | structured, up to ~4k tokens | structured, short | exact but many stacked paths, not semantic | exact outlines |
+| Speed | upstream: "real-time past 10k tokens" (CUDA); community MLX port: 78 tok/s on a 16 GB M5 (unverified) | 2k tokens ≈ 37 s (4B, GPU) | 8–16 s each (A100, third-party) | ms–1 s | ms |
+| Mac (MPS) | not official; `.cuda()` patch needed; MLX port reported, repo not found | not mentioned (CUDA 12.1) | not mentioned | yes (CPU) | yes (CPU) |
+| NVIDIA | yes (transformers, vLLM) | yes, 17 GB for 4B | yes, vLLM | n/a | n/a |
+| Maintained | released 2026-12-01, 4.1k stars | weights 2025-12, 2.7k stars | last news 2025-09, 4.7k stars | 1.0.0, 7.7k stars | stable, old |
+| Licence | MIT | code Apache-2.0 | Apache-2.0 | MIT | GPL-2.0 |
+| On disk | yes, T9 (`~/GenAI/models/Unlimited-SVG`) | no | no | no | no |
+
+**Verdict.** Unlimited-SVG is the only one that redraws anything (logos, title art and photos) as structured,
+editable SVG at a long length, with the smallest active compute, MIT, and already downloaded. OmniSVG is the runner-up
+(shorter outputs, 2.5× the weights, no Mac path either). StarVector is icons-only. vtracer is the cheap exact fallback
+that runs anywhere but gives stacked blobs that code shots cannot morph meaningfully.
+
+**Recommendation: Unlimited-SVG** (open point 1), vtracer held back as a fallback only if the Mac spike fails or is
+slow (open point 3). The owner picks.
+
+Sources: [Unlimited-SVG repo](https://github.com/baidu/Unlimited-SVG),
+[model card](https://huggingface.co/baidu/Unlimited-SVG), [OmniSVG](https://github.com/OmniSVG/OmniSVG),
+[StarVector](https://github.com/joanrod/star-vector), [vtracer](https://github.com/visioncortex/vtracer),
+[MLX port report](https://www.besthub.dev/articles/baidu-unlimited-svg-0-5b-active-params-editable-svg-generation-mac-local-run-via-mlx-280f8d353fef),
+[VectorArk CVPR 2026 supplement](https://openaccess.thecvf.com/content/CVPR2026/supplemental/Gehlaut_VectorArk_Learning_Practical_CVPR_2026_supplemental.pdf)
+(third-party speed numbers).
+
+## Official usage guide
+
+There is no prompt guide: the model card's **Inference** section is the guide
+([model card](https://huggingface.co/baidu/Unlimited-SVG), also `README.md` in the weights folder). It says:
+
+- Prompt is always `<image> SVG:`; `base_size = image_size = 2048`, `crop_mode=False`.
+- Pre-process: EXIF transpose, alpha composited onto white, `ImageOps.pad` to 2048 × 2048 on grey (127) without tiling.
+- Greedy by default (`do_sample=False`, `repetition_penalty=1`, `max_new_tokens=30000`); temperature 0–0.3 for CAD,
+  diagrams, charts and exact detail; 0.5–0.8 for natural scenes and photos to avoid loops.
+- Output: the first `<svg …>…</svg>` in the text; parse it as XML; no match means "Incomplete SVG".
+
+The pack keeps that card as `guide/model-card.md` (as written; packs README l.597). `assistant.md` would say:
+
+- **Card**: Unlimited-SVG redraws one image take as an editable SVG (shapes, paths, real text). Best on logos, icons,
+  title art, flat illustrations, diagrams; works on photos but heavy and painterly. Use before a code shot that draws,
+  cuts, morphs or recolours a logo or title. No prompt.
+- Settings: Detail Exact (temperature 0) for logos, text, diagrams; Loose (0.6) for photos and painted art.
+- Good: flat colour, clean edges, text. Weak: gradients, fine texture, noise (long outputs, may stop at the cap).
+- Speed and memory: phase 0 numbers. Pitfalls: a busy image can hit the length cap ("Incomplete SVG"; crop or use
+  Loose); transparent areas become white.
+- Recipes: `to-svg-logo` (Exact), `to-svg-art` (Loose). Then `make_code_shot` with the SVG take as an input.
+
+## Scope
+
+In: the pack (Mac + NVIDIA), SVG takes (format svg, poster PNG), Create tile and form, take result view (preview +
+code), "To SVG…" on image takes (Gallery, take dialog, Magic and Timeline menus that already show image take items),
+code shots taking an SVG input as `.svg`, Assistant and helm mcp through `run_workflow`, the release row.
+
+Out (backlog unless the owner pulls them in): SVG uploads, an SVG editor, text-to-SVG, SVG on the Timeline as vectors
+(the poster is used), batch tracing.
+
+## Design
+
+- **Pack** `runner_service/packs/unlimited_svg/` (native, as seedvr2): model.yaml (`family: unlimited_svg`,
+  `media: [image]`, `runtimes.native.devices: [mps, cuda]`, one variant `dir: Unlimited-SVG`, `source` baidu/
+  Unlimited-SVG pinned, MIT), `native.py`, `child/to_svg.py` (the card's code, device patched, streaming token count
+  as progress), `workflows/to_svg.json` (`"action": "To SVG"`, `media: image`), `assistant.md`, `guide/model-card.md`,
+  `licences/unlimited_svg.md`, `GOTCHAS.md`.
+- **Stage** `to_svg`: params `source` (media, accepts image), `detail` (enum `exact` | `loose` → temperature 0 / 0.6),
+  `max_tokens` (int, default 30000, 2000–30000). Outputs `svg: Svg`, `report: Text`. Phases: Load, Draw (n tokens),
+  Check. `peak_gb` from phase 0.
+- **Runner output**: the `output` node takes an `Svg` value: the runner **sanitises** it (drop `<script>`,
+  `<foreignObject>`, `on*` attributes, `href`s that are not `#…` or `data:image/…`; parse with defusedxml), stores
+  `<n>.svg`, and rasterises `<n>.png` (resvg-py, MIT) at the source take's size as the poster.
+- **Take**: `kind: image`, `format: svg`; `width`, `height` from the poster; `bytes` of the SVG. Files serves `.svg` as
+  `image/svg+xml` with `Content-Security-Policy: sandbox` and `nosniff`; the web shows it only through `<img>`.
+- **Code shots**: an input pick of an SVG take copies `<n>.svg` into `inputs/<name>.svg`; `helm.json` inputs gain
+  `format`. Cutline's and the built-in styles' GUIDE.md gain one paragraph: inline the SVG, draw with
+  `stroke-dasharray`, cut with `clipPath`, morph between paths with equal point counts, recolour by `fill`.
+
+## Contracts
+
+API **1.151** (from 1.150):
+
+- `openapi.yaml`: `TakeFormat` enum `[png, svg]` and `Take.format` (absent = png on image; never on audio or video);
+  the take list filter `format`; Download offers `.svg` and `.png` on an SVG take.
+- Registry: the `Svg` value type for the `output` node (registry.schema.json), fixtures
+  `contracts/fixtures/registry/unlimited_svg.{nodes,workflows}.valid.json`.
+- Messages: the runner's output event carries `format` (`evt.runner.*` output schema); `req.code.*` inputs carry
+  `format`.
+- Tools: no new tool. `get_take` returns `format`; catalog descriptions of `run_workflow` and `make_code_shot` name the
+  SVG path.
+
+## Assistant and helm mcp
+
+- Assistant: `run_workflow` with `unlimited_svg/to_svg` and the take; the pack card says when; two recipes.
+  `make_code_shot` inputs take the SVG take.
+- helm mcp: `run_workflow`, `wait_run`, `get_take` (shows `format: svg` and the `.svg` key). One contract test: run
+  the fake to_svg, then a code shot with it as input.
+- Menu action id `take.offer.<workflow>.source.source` as every offer; the Assistant's screen actions list it.
+
+## Right-click menu
+
+"To SVG…" in the take section, after Upscale…, on image takes only (Gallery, take dialog, Magic, Timeline image
+clips): it opens the To SVG dialog (Take, Detail chip, Run). Greyed "Not downloaded" when the weights are missing.
+On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Download.
+
+## Mac and NVIDIA fit
+
+- **Mac**: own venv under `runner_service/envs/svg` (transformers 4.46.3 clashes with the runner's 5.23: a shown clash,
+  so a separate venv is allowed), torch MPS, the child patched `cuda` → the run's device. bf16 on MPS may degrade
+  (the sibling Unlimited-OCR fork runs fp32 on MPS): phase 0 measures bf16 vs fp32. Expected peak 8 GB (bf16) to
+  15 GB (fp32) on the 64 GB Mac.
+- **NVIDIA**: the same child on CUDA with bf16 (upstream's path). vLLM is faster but a second stack; not now.
+  Untested until a GCP run (as seedvr2), listed in the backlog.
+
+## Phases
+
+| # | Phase | Hours | Risk |
+|---|---|---|---|
+| 0 | Spike: scratch venv, device patch, one logo and one photo on MPS, bf16 vs fp32, tok/s, peak, time; write numbers here | 4 | MPS ops missing or bf16 broken (fallback: fp32, then vtracer) |
+| 1 | Contracts: TakeFormat, Svg output, events, fixtures, API 1.151, `make contracts-check` | 6 | |
+| 2 | Pack: model.yaml, native.py, child, workflow, sanitiser, rasteriser, assistant.md, guide, licence, echo fake, tests | 14 | Runaway outputs (cap and timeout) |
+| 3 | Studio and files: take format, `.svg` serving with CSP, Download, uses offer | 6 | SVG served unsafe |
+| 4 | Web: Create tile and form, result view (preview, Code tab, Copy), "To SVG…" in menus, SVG badge | 12 | |
+| 5 | Code shots: SVG inputs copied as `.svg`, `helm.json` format, style GUIDE paragraph | 6 | |
+| 6 | Assistant + helm mcp end to end, contract test, release row, design system parts, full `make test` | 8 | |
+| | **Total** | **~56** | |
+
+## Open points
+
+1. **Model.** **A Unlimited-SVG** · B OmniSVG 1.1 4B · C StarVector 1B · D vtracer only. Default **A** (structured,
+   any image, MIT, on disk).
+2. **Mac runtime.** **A own venv with transformers 4.46.3 and a device patch** · B port the remote code to the
+   runner's transformers 5 (one venv, more patching, breaks on upstream updates) · C the MLX port (repo not found,
+   unverified). Default **A**.
+3. **Fast trace mode (vtracer).** **A not now; only if phase 0 shows MPS fails or takes over 5 min a logo** · B add
+   it as Detail "Trace" now (+4 h). Default **A**.
+4. **Where an SVG lives.** **A image take with `format: svg` and a PNG poster** · B a new take kind `svg` (every
+   switch on kind changes). Default **A**.
+5. **Detail chip.** **A Exact (0) / Loose (0.6), Exact by default** · B a temperature number · C hidden, always 0.
+   Default **A**.
+6. **Menu place.** **A top level "To SVG…" after Upscale…** · B only under Use in ›. Default **A**.
+7. **Own tool.** **A none, `run_workflow` covers it** · B a `to_svg` tool in the catalog and helm mcp (+3 h).
+   Default **A**.
+8. **Code view.** **A read-only code with Copy** · B editable code with live preview (+8 h). Default **A**.
+9. **SVG uploads** (user's own .svg into Gallery, sanitised). **A backlog** · B now (+4 h). Default **A**.
+10. **Length cap.** **A 30000 tokens (upstream), stop button, "Incomplete SVG" error** · B 12000 for speed. Default
+    **A**; phase 0 may lower it if a logo is short anyway.
+11. **Release.** **A alpha.13 row 2** · B later. Default **A**.
