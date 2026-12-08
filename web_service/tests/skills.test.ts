@@ -10,7 +10,6 @@ import {
   rescanLine,
   sourceRow,
   statusOf,
-  subline,
   unusable,
   whenLine,
 } from "@/lib/plugins";
@@ -28,11 +27,6 @@ describe("skills on the Plugins page", () => {
       text: "Can't be read",
       ok: false,
     });
-    expect(subline(animator)).toBe("0.1.0 · built in · plugins/animator");
-    expect(subline({ ...storyboard, source: "~/.helm/plugins/storyboard.zip" })).toBe(
-      "1.0.0 · yours · ~/.helm/plugins/storyboard.zip",
-    );
-    expect(subline(bridge)).toBe("0.1.0 · this repo · plugins/claude-code-bridge");
     expect(unusable(animator)).toBe(false);
     expect(unusable(storyboard)).toBe(true);
     expect(problemCell(storyboard)).toBe(

@@ -54,8 +54,8 @@ describe("Plugins: a style pack (plan 59 phase 5, CodeShots board frame 6)", () 
     render(<PluginsScreen />);
     const title = await screen.findByRole("button", { name: "Code styles" });
     const row = within(title.closest("li")!);
-    // plan 62 P5 (S4): one line, its styles counted on it
-    expect(row.getByText("1.0.0 · helmstudio · Apache-2.0 · built in · 2 styles")).toBeTruthy();
+    // the row: name, kind and status only (owner, 2026-12-08: "clutered"); the rest in its aside
+    expect(row.queryByText(/1\.0\.0/)).toBeNull();
     fireEvent.click(title);
     const aside = within(screen.getByRole("complementary", { name: "Plugin: Code styles" }));
     const rowOf = (k: string) =>

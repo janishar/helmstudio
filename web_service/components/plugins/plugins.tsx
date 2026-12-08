@@ -39,8 +39,6 @@ import {
   sourceOf,
   sourceRow,
   statusOf,
-  stylesCell,
-  subline,
   unusable,
   whenLine,
 } from "@/lib/plugins";
@@ -257,10 +255,6 @@ export function PluginsScreen() {
                       )}
                       {p.replaces && <span className={ME_TAG}>Replaces built-in {p.replaces}</span>}
                     </span>
-                    <span className="mono truncate text-meta text-t2">
-                      {subline(p)}
-                      {pack(p) && !dead && ` · ${stylesCell(p)}`}
-                    </span>
                     {dead && <span className="text-meta text-t2">{problemCell(p)}</span>}
                   </div>
                   <span className="flex shrink-0 flex-col items-end gap-0.5">
@@ -268,7 +262,6 @@ export function PluginsScreen() {
                       <Dot ok={st.ok} tone={st.tone} />
                       {p.provider ? "Added" : st.text}
                     </span>
-                    {st.sub && <span className="mono text-micro text-t2">{st.sub}</span>}
                   </span>
                   <button
                     type="button"
@@ -445,6 +438,7 @@ function PluginPanel({
           ["Source", sourceOf(p)],
           ["Author", p.author],
         ];
+  if (st.sub) rows.push(["Address", st.sub]); // off the row (owner, 2026-12-08: "clutered")
   if (p.starts) rows.push(["Starts", `On its own, ${onHost(p.starts.host)}`]);
   // API 1.70 (board MEDIA TOOLS): takes, never asks first, what it needs on its host
   if (p.takes) rows.push(["Takes", "Reads yours, saves new ones"]);
