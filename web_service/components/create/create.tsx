@@ -2192,8 +2192,7 @@ export function Create({
         change(scriptField.key, `${script.trimEnd()}${script.trim() ? "\n" : ""}@${h}: `)
       : textFields[0] &&
         insertAtCaret(idOf(textFields[0].key), texts[0], h, (v) => change(textFields[0].key, v));
-  // the reference control and the prompt's @mentions: in the tiles row, or on the empty screen in the bottom row
-  // by Generate, as the board's + and @ (docs/mock/Direct.dc.html)
+  // the reference control and the prompt's @mentions: first in the tiles row (RedesignCreate S1, S2)
   // a video workflow's composer tiles are cards, label over value (docs/mock/TextToVideo.dc.html)
   const card = (video || audio) && !empty;
   // what opens the first tile's picker (the + chip)
@@ -2207,8 +2206,7 @@ export function Create({
   // its + and @ chips (docs/mock/TextToVideo.dc.html, VideoSource.dc.html); a workflow with its own add controls
   // (reference rows, image params, video or audio rows: docs/mock/CreateMediaRefs.dc.html) has none
   const plusAt =
-    card &&
-    !audio &&
+    video &&
     !mediaRowFields.length &&
     !imageInputs(fields).some((f) => f.param.type === "image" || !positionOf(f.param));
   const refsAndMentions = (
@@ -2450,6 +2448,8 @@ export function Create({
           ))}
         </div>
       )}
+      {/* RedesignCreate S1: the Inspector's toggle on the header line (a code shot keeps it in its composer) */}
+      {!badge && !code && settingsButton}
       {host && <Memory memory={host} />}
     </header>
   );
@@ -3206,17 +3206,15 @@ export function Create({
                 voiceFields.length > 0 ||
                 !!scriptField ||
                 paramCards.length > 0) && (
-                // the empty screen's big tiles: equal columns, so a tile that wraps keeps their width; the cards of a
-                // video or audio workflow too, one width per line however they wrap (alpha.2 item 16)
+                // RedesignCreate S1: the empty screen's row is compact chips, Add from gallery first; the cards of a
+                // video or audio workflow in equal columns, one width per line however they wrap (alpha.2 item 16)
                 <div
                   // empty:hidden: a row whose tiles all render nothing (a song's, until the prompt has an @mention) takes
                   // no place and no gap (owner, 2026-11-27: "switch between audio, video etc make blank spaces")
                   className={`empty:hidden ${
-                    empty
-                      ? "grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2"
-                      : card
-                        ? "grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
-                        : "flex flex-wrap items-center gap-2"
+                    card
+                      ? "grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
+                      : "flex flex-wrap items-center gap-2"
                   }`}
                 >
                   {/* a family with a voice-over and a dialogue template: the switch between them, first in the
@@ -3341,7 +3339,7 @@ export function Create({
                       }}
                     />
                   )}
-                  {!empty && refsAndMentions}
+                  {refsAndMentions}
                   {mediaRowFields.map((f) => (
                     <MediaRows
                       key={f.key}
@@ -3470,20 +3468,10 @@ export function Create({
                 )
               )}
               <div className="flex flex-wrap items-center gap-2">
-                {empty && refsAndMentions}
                 {plusAt && (
                   <>
-                    {/* the first tile that opens a picker: the first frame, the source video or the audio */}
-                    {(refField || firstFrameIn || mediaFields.length > 0) && (
-                      <button
-                        type="button"
-                        className="chip bevel rounded-field bg-s4"
-                        aria-label="Add image, video or audio"
-                        onClick={() => firstPicker.current?.()}
-                      >
-                        <Plus size={14} aria-hidden />
-                      </button>
-                    )}
+                    {/* RedesignCreate S1: @, then + (the first tile that opens a picker: the first frame, the
+                        source video or the audio) */}
                     {textFields[0] && (
                       <button
                         type="button"
@@ -3492,6 +3480,16 @@ export function Create({
                         onClick={() => setElementsOpen(true)}
                       >
                         <AtSign size={14} aria-hidden />
+                      </button>
+                    )}
+                    {(refField || firstFrameIn || mediaFields.length > 0) && (
+                      <button
+                        type="button"
+                        className="chip bevel rounded-field bg-s4"
+                        aria-label="Add image, video or audio"
+                        onClick={() => firstPicker.current?.()}
+                      >
+                        <Plus size={14} aria-hidden />
                       </button>
                     )}
                   </>
@@ -3578,7 +3576,6 @@ export function Create({
                     </button>
                   </div>
                 )}
-                {settingsButton}
                 {/* RedesignCreate S3: why Generate is greyed sits in one slot before it ("2 problems · Graph ›");
                     the key always reads Generate (Sending…, Add to queue while it sends or queues) */}
                 <span className="grow" />

@@ -25,3 +25,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Media input chip: ▶ (audio), its picture or wave, "audio 1 · 3.0 s", ×; a click on the name or a right-click opens its menu. + Audio / + Video as a ghost.
 - Song: style as tags (comma or Enter ends one, × removes, Backspace takes the last back); the lyrics bar Lyrics with + verse · + chorus… chips; Instrumental replaces the text. The count reads "– ×4 +" (Variations gone).
 - Not built: an orb or picture on CD10's voice tiles, the Lines tile's ≡ and (i), CD5's media section header.
+
+### As built (plan 62, round 3)
+
+- First use (RedesignCreate S1): the tiles row is compact chips on the empty screen too, Add from gallery first, then Elements and the look chips (no big tiles); the bottom row @, +, the shape chips, Run on, then Generate. CD5's media section header is built (SettingsDrawer).

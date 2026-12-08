@@ -15,3 +15,7 @@ The consumer provides the label and the pressed state; a filter that cannot appl
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G1, G2: a short search, Kind ▾, Filter with a count and its popover, View ▾ (Group None / Similar / Name; Sort Newest / Oldest / Longest / Starred). Pressed filters are `s5` with an `ln` ring, never the inverted chip.
+
+### As built (plan 62, round 3)
+
+- Gallery (RedesignCreate S7): one header line; View ▾ is the shared menu with a Group section (None, Similar, Name) and a Sort section (Newest, Oldest, Longest, Starred, Name); the filters that are on wrap under it.

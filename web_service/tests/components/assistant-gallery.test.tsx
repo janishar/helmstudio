@@ -3,7 +3,8 @@
 // and sort send the list's own query (sort is the API 1.44 `order`, shown as a clearable chip); select; star and
 // rename with Undo; Save as pipeline opens it; delete is a card and deletes nothing until its Yes.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
 import { Registry, ToolsContext } from "@/components/assistant/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { api, type S } from "@/lib/api";
@@ -94,6 +95,17 @@ function start() {
     )) as Outcome | Asked;
   return { a, b, reg, call, queries, patches, deletes };
 }
+/** the Sort ticked in View ▾ (RedesignCreate S7: its last five items) */
+const sorted = () => {
+  fireEvent.click(screen.getByRole("button", { name: /^View/ }));
+  const on = screen
+    .getAllByRole("menuitemcheckbox", { hidden: true })
+    .slice(3)
+    .find((m) => m.getAttribute("aria-checked") === "true");
+  act(closeMenu);
+  return on?.textContent!.replace("✓", "");
+};
+
 const out = (o: Outcome | Asked) => {
   if (asked(o)) throw new Error("a card");
   return o;
@@ -133,12 +145,12 @@ describe("the Gallery's actions", () => {
     const o = await call("sort", { order: "oldest" });
     expect(out(o)).toMatchObject({ text: "Sorted: Oldest" });
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ order: "oldest", kind: "video" }));
-    // Sort ▾ names the order (RedesignCreate S7)
-    expect(screen.getByRole("button", { name: /^Sort/ }).textContent).toBe("SortOldest");
+    // View ▾ ticks the order (RedesignCreate S7)
+    expect(sorted()).toBe("Oldest");
     expect(reg.current()?.spec.sees).toContain("Sort: Oldest");
     expect((reg.summary().fields as unknown as { sort: string }).sort).toBe("oldest");
     await act(async () => void (await out(o).undo!.undo()));
-    expect(screen.getByRole("button", { name: /^Sort/ }).textContent).toBe("SortNewest");
+    expect(sorted()).toBe("Newest");
   });
 
   it("select, star and rename with Undo, Save as pipeline opens it", async () => {

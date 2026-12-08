@@ -342,7 +342,8 @@ test("j14 settings in popups: a chip's popup edits its setting, Esc closes it, A
   };
   await echoVideo();
   const composer = page.getByRole("form", { name: "Composer" });
-  const sliders = composer.getByRole("button", { name: "All settings" });
+  // RedesignCreate S1: the Inspector toggle is on the header line
+  const sliders = page.locator("header").getByRole("button", { name: "All settings" });
   await expect(sliders).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByRole("complementary", { name: "Inspector" })).toHaveCount(0);
   // the size chip: its popup, a change shows on the chip at once
@@ -449,7 +450,7 @@ test("j15 make a song: Music, a style and tagged lyrics, Generate; its sections 
   await expect(sections.getByRole("button")).toHaveCount(2);
   // the drawer shows the plan the run wrote. j14 closed it and this browser remembers a closed drawer (alpha.5 item
   // 11), as a person's would: open it with All settings, as they would
-  const sliders = composer().getByRole("button", { name: "All settings" });
+  const sliders = page.locator("header").getByRole("button", { name: "All settings" });
   if ((await sliders.getAttribute("aria-expanded")) === "false") await sliders.click();
   await expect(
     page.getByRole("complementary", { name: "Inspector" }).getByText(/90 BPM/),

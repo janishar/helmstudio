@@ -580,6 +580,7 @@ export function PipelineStudio({
             setOpen={setOpenKey}
             uploads={uploads}
             compact={video}
+            rows
           />
         )}
       </aside>

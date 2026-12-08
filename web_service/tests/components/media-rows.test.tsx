@@ -219,6 +219,8 @@ describe("MediaRows: the inspector's cards", () => {
     expect(screen.getByRole("button", { name: "Add audio" }).title).toMatch(
       /upload wav, mp3 or m4a/,
     );
+    // CD5: the header line's upload button takes an audio file
+    expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("slider", { name: "In" }), { key: "ArrowRight" });
     const v = (seen.at(-1) as S<"RowItem">[])[0].audio as S<"MediaRef">;
     expect(v.in).toBeCloseTo(0.01, 9);

@@ -20,3 +20,10 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - With a take shown the Inspector is Settings | Take; Take is TakePanel.
 - Sliders: label, (i), an Auto chip, the value with its unit at the right ("Delay 300 ms"; a short length "2 s", a long one a clock). Length · BPM's popup: a slider row each with its own Auto.
 - A reference list's head is its count with + (gallery) and Upload; the drop hint in its (i). A media input's total reads "8.0 / 15.0 s"; Set part… trims there. Avoid is a field with its −.
+
+### As built (plan 62, round 3)
+
+- The All settings toggle sits on Create's header line, after Studio | Graph (RedesignCreate S1); a code shot keeps it in its composer.
+- A video's Size tile reads "256 × 128", no megapixels and no line under the picker (stage 1's size on hover); Auto length has no helper sentence (the span on hover) (CD1).
+- A media input's head is its count with + (gallery) and, for audio, ↑ Upload; the dashed Add button is gone (CD5).
+- A pipeline's Studio aside (`rows`, PD5): one setting a row, label left and value right; references counted in their heading ("References · 0/10") with Add from gallery and Upload as text chips.

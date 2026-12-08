@@ -127,10 +127,11 @@ describe("Create on LTX video", () => {
     expect(
       within(composer).getByRole("button", { name: "First frame: None · text only" }).textContent,
     ).toBe("First frameNone · text only");
-    // the canvas line: no megapixels, stage 1's size
-    expect(
-      within(inspector).getByText("704 × 448 · on the 64 px grid · stage 1 runs at 352 × 224"),
-    ).toBeTruthy();
+    // RedesignCreateDeep CD1: Size reads W × H, no megapixels and no line; stage 1's size on hover
+    const size = within(inspector).getByRole("button", { name: /^Size/ });
+    expect(size.textContent).toBe("Size704 × 448");
+    expect(size.title).toBe("stage 1 runs at 352 × 224");
+    expect(within(inspector).queryByText(/px grid|MP/)).toBeNull();
     expect(within(composer).getByRole("button", { name: "Audio on" })).toBeTruthy();
   });
 
