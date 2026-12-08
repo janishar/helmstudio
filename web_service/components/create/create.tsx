@@ -3,7 +3,15 @@
 // schemas; progress comes live from the session's event stream (SSE through the BFF, ?since= polling when the stream
 // can't be held).
 import { stored, useStoredFlag } from "@/lib/hydrated";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import dynamic from "next/dynamic";
 import {
   ArrowRight,
@@ -4344,12 +4352,74 @@ function RunStrip({
   );
 }
 
+/** A step's run report (a JSON object with total_s or peak_gb, e.g. LTX's upscale): its stats, not raw JSON
+ * (owner, 2026-12-08: "what is this", "yes do that"); null for any other text. */
+export function stepReport(text: string): { line: string; rows: [string, string][] } | null {
+  let r: Record<string, unknown>;
+  try {
+    r = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!r || typeof r !== "object" || Array.isArray(r) || (r.total_s == null && r.peak_gb == null))
+    return null;
+  const t = (v: unknown) => {
+    const n = Math.round(Number(v));
+    return n >= 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}` : `${n} s`;
+  };
+  const gb = (v: unknown) => `${Number(v).toFixed(1)} GB`;
+  const line = [
+    r.total_s != null && t(r.total_s),
+    r.peak_gb != null && `peak ${gb(r.peak_gb)}`,
+    typeof r.device === "string" && r.device,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const pairs = (o: unknown, f: (v: unknown) => string) =>
+    o && typeof o === "object"
+      ? Object.entries(o)
+          .map(([k, v]) => `${k} ${f(v)}`)
+          .join(" · ")
+      : "";
+  const rows: [string, string][] = [];
+  const time = pairs(r.seconds, t);
+  if (time) rows.push(["Time", time]);
+  const mem = pairs(r.peaks_gb, gb);
+  if (mem) rows.push(["Memory", mem]);
+  const size = Array.isArray(r.size) ? r.size.join("×") : "";
+  const shape = [size, r.frames != null && `${r.frames} frames`].filter(Boolean).join(" · ");
+  if (shape) rows.push(["Made", shape]);
+  return { line, rows };
+}
+
 /** The texts the runner wrote that the user did not (`Run.resolved.texts`: an enhancer's prompt), each under its
- * node's title, one line until opened (docs/mock/CreateEnhance.dc.html). */
+ * node's title, one line until opened (docs/mock/CreateEnhance.dc.html); a step's run report as its stats. */
 function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> }) {
   return Object.entries(run.resolved?.texts ?? {}).map(([path, text]) => {
     const node = path.split(".")[0];
     const title = workflow.node_schemas[workflow.nodes[node]?.kind]?.title ?? node;
+    const rep = stepReport(text);
+    if (rep)
+      return (
+        <details
+          key={path}
+          aria-label={title}
+          className="shrink-0 rounded-xl border border-s3 bg-s1 px-3.5 py-2.5 text-[13px]"
+        >
+          <summary className="flex cursor-pointer list-none items-baseline gap-2">
+            <span className="heading shrink-0">{title}</span>
+            <span className="mono min-w-0 truncate text-[var(--t1b)]">{rep.line}</span>
+          </summary>
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+            {rep.rows.map(([k, v]) => (
+              <Fragment key={k}>
+                <dt className="text-t2">{k}</dt>
+                <dd className="mono m-0 text-[var(--t1b)]">{v}</dd>
+              </Fragment>
+            ))}
+          </dl>
+        </details>
+      );
     return (
       <details
         key={path}
