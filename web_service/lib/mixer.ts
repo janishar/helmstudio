@@ -519,7 +519,10 @@ export function magicSendOps(
     let lane = stems
       ? undefined
       : doc.lanes.find(
-          (l) => l.role === "music" && !doc.blocks.some((b) => b.lane === l.id && b.at < length),
+          (l) =>
+            l.role === "music" &&
+            !l.off &&
+            !doc.blocks.some((b) => b.lane === l.id && b.at < length),
         )?.id;
     if (!lane) {
       lane = fresh("l");
@@ -556,16 +559,14 @@ export async function sendToMagic(
   const job = await renderMix(m, { mode: to.stems ? "takes" : "mix" }, wait);
   const ids = to.stems ? (job.take_ids ?? []) : job.take_id ? [job.take_id] : [];
   if (!ids.length) throw new Error("Nothing rendered.");
-  // the tracks a takes render plays, in order (studio's Rendered: unmuted, on, with clips)
-  const names = to.stems
-    ? m.doc.tracks.filter((t) => t.clips.length && !t.mute && !t.off).map((t) => t.name)
-    : [m.name];
+  const prefix = `${m.name} · `; // a stem take is titled "<mix> · <track>"
   const items = await Promise.all(
-    ids.map(async (take, i) => {
+    ids.map(async (take) => {
       const t = await ok(
         api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take } } }),
       );
-      return { take, name: names[i] ?? m.name, seconds: t.audio?.duration_s ?? lengthOf(m.doc) };
+      const name = to.stems && t.title.startsWith(prefix) ? t.title.slice(prefix.length) : m.name;
+      return { take, name, seconds: t.audio?.duration_s ?? lengthOf(m.doc) };
     }),
   );
   const b = (
@@ -577,12 +578,21 @@ export async function sendToMagic(
         )
       : await ok(api.POST("/v1/studio/magic/boards", { body: { name: m.name.slice(0, 80) } }))
   ) as Board;
-  const r = await ok(
-    api.POST("/v1/studio/magic/boards/{board_id}/edits", {
-      params: { path: { board_id: b.id } },
-      headers: { "X-Helm-Client": "web" },
-      body: { base_revision: b.revision, ops: magicSendOps(b.doc, items, to.stems, m.name) },
-    }),
-  );
-  return r.board;
+  try {
+    const r = await ok(
+      api.POST("/v1/studio/magic/boards/{board_id}/edits", {
+        params: { path: { board_id: b.id } },
+        headers: { "X-Helm-Client": "web" },
+        body: { base_revision: b.revision, ops: magicSendOps(b.doc, items, to.stems, m.name) },
+      }),
+    );
+    return r.board;
+  } catch (e) {
+    if (!to.board)
+      // the new board stays empty: take it away
+      await api.DELETE("/v1/studio/magic/boards/{board_id}", {
+        params: { path: { board_id: b.id } },
+      });
+    throw e;
+  }
 }

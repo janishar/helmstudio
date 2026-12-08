@@ -307,6 +307,7 @@ describe("calls to studio", () => {
       target: { fps: 24 },
       lanes: [
         { id: "l1", name: "Music", role: "music" },
+        { id: "l0", name: "Off", role: "music", off: true },
         { id: "l2", name: "Score", role: "music" },
       ],
       blocks: [{ id: "b1", lane: "l1", at: 48 }],
@@ -357,7 +358,16 @@ describe("calls to studio", () => {
                 doc: { target: { fps: 24 }, lanes: [], blocks: [] },
               }),
       )) as never);
-    vi.spyOn(api, "GET").mockResolvedValue(ok({ audio: { duration_s: 3 } }) as never);
+    vi.spyOn(api, "GET").mockImplementation(((
+      _: string,
+      o: { params: { path: { take_id: string } } },
+    ) =>
+      Promise.resolve(
+        ok({
+          title: o.params.path.take_id === "a" ? "Hill · Keys" : "Hill · Bass",
+          audio: { duration_s: 3 },
+        }),
+      )) as never);
     const m = {
       id: "m1",
       revision: 2,
@@ -376,6 +386,7 @@ describe("calls to studio", () => {
     const ops = (post.mock.calls[2][1] as { body: { ops: { lane?: { name: string } }[] } }).body
       .ops;
     expect(ops[0].lane?.name).toBe("Keys");
+    expect(ops[2].lane?.name).toBe("Bass");
   });
 });
 

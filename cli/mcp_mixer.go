@@ -87,8 +87,8 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 				return nil, err
 			}
 			raw, err := s.renderMix(ctx, in, in.pick("mode", "lufs"))
-			// API 1.154: takes waits for its take_ids (Send to Magic: edit_board adds them next)
-			if err != nil || out == "" && in.str("mode") != "takes" {
+			// API 1.154: mix and takes wait for take_id / take_ids (Send to Magic: edit_board adds them next)
+			if mode := in.str("mode"); err != nil || out == "" && mode != "takes" && mode != "mix" {
 				return map[string]any{"job": raw}, err
 			}
 			return s.waitMix(ctx, raw, out)

@@ -392,6 +392,10 @@ export function MagicDialog({
   const [to, setTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const close = () => {
+    setError(""); // a stale error never shows on the next open
+    onClose();
+  };
   useEffect(() => {
     if (!open) return;
     ok(api.GET("/v1/studio/magic/boards", { params: { query: { limit: 8 } } }))
@@ -401,7 +405,7 @@ export function MagicDialog({
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="Send to Magic"
       width="w-[min(92vw,460px)]"
       foot={{
