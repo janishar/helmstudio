@@ -204,3 +204,23 @@ reduced"), and the field never allows one. Nothing deletes the profile or its da
     loads the images straight from the local Docker into its VM (`docker save` | the VM's `docker load`), tagged
     prod from `make prod`'s build. The registry push (35.1 item 2) waits for the public release, where public
     packages are free. Step 3b (image access) stays on the board but is not built.
+
+### HTTPS with HTTP/2 for the app's studio (2026-12-08, alpha.12 row 34)
+
+Over `http://` Chromium opens at most six connections per host, so a page waited seconds behind Magic's video and
+live updates (plan 63 phase G). Owner: "do this only for mac app". As built:
+
+- `deploy/compose/app-https.yml`, an overlay only `desktop/stack.json` adds: Kong also listens `8443 ssl http2`,
+  published on `127.0.0.1:KONG_HTTPS_PORT` (8320), with `stack_tls_cert`/`stack_tls_key`, the cert make-secrets
+  already makes in the app's folder (SANs localhost, 127.0.0.1; never in the repo). The dev and test stacks never add it.
+- `studioUrl` and `PUBLIC_BASE_URL` (signed file links) are `https://127.0.0.1:8320`; `WEB_COOKIE_SECURE=true`;
+  the first open's sign-in sets its cookies Secure.
+- The studio session trusts exactly that cert (`rules.trustsCert`: same SHA-256 fingerprint, host 127.0.0.1;
+  `setCertificateVerifyProc`); anything else keeps Chromium's verdict. Only Kong holds the key, so the port is not
+  checked (the verify proc does not get it).
+- Kong's http port 8310 stays: the app's health checks and first sign-in (Node's fetch) and `helm login --url
+  http://127.0.0.1:8310` use it. A picked port (2c) is asked for either: "the studio" (https) or "the studio over http".
+- An update moves the window to a new origin: the page's local storage (drafts, panel sizes) starts empty once, and
+  the user may sign in once more if Chromium keys cookies by scheme or port.
+- Checked: `docker compose config` with the app's files (dev's unchanged); Kong's image with the listener answers
+  HTTP/2 over TLS. Not done: a full app build and a VM walk.
