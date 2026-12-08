@@ -149,10 +149,13 @@ describe("the Judge panel (PipelineGraph board)", () => {
     expect(p.queryByRole("button", { name: /Remove check/ })).toBeNull();
     const tile = (name: string) => p.getByText(name).closest("label")!.querySelector("select")!;
     expect(tile("Keep").selectedOptions[0].textContent).toBe("Best 1 of 4");
+    // PD3.4: Checks, Outcome and Model are tabs
+    fireEvent.click(p.getByRole("tab", { name: "Model" }));
+    expect(p.getByRole("button", { name: "Open memory" })).toBeTruthy();
+    fireEvent.click(p.getByRole("tab", { name: "Outcome" }));
     expect(tile("If none pass").selectedOptions[0].textContent).toBe("Retry, max 2");
     expect(tile("On retry").value).toBe("rewrite");
     expect(tile("Then").selectedOptions[0].textContent).toBe("Ask me");
-    expect(p.getByRole("button", { name: "Open memory" })).toBeTruthy();
     // Then → a node, and back to Ask me: the branch's then set and dropped
     fireEvent.change(tile("Then"), { target: { value: "clip" } });
     expect(latest().edges.find((e) => e[0] === "judge")?.[1]).toMatchObject({ then: "clip" });
@@ -181,6 +184,7 @@ describe("the Judge panel (PipelineGraph board)", () => {
   it("tests the saved judge on picked takes and shows each verdict and reason", async () => {
     const { panel, posts } = open();
     answer("GET", { "/v1/studio/judge-tests/{test_id}": () => ({ data: test }) });
+    fireEvent.click(within(panel).getByRole("tab", { name: "Model" }));
     fireEvent.click(within(panel).getByRole("button", { name: "Test on takes" }));
     fireEvent.click(screen.getByRole("button", { name: "pick two" }));
     await waitFor(() =>
