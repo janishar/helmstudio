@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net"
 	"net/netip"
 	"os"
 	"path/filepath"
@@ -471,6 +472,32 @@ func TestServerMemoryReserved(t *testing.T) {
 	second, _ := e.start(userA, "qwen-image", turbo)
 	if got := e.gatePass(d, time.Now()); !slices.Equal(got, []string{"cmd.run.mac.torch " + second}) || budgets[second] != float64(48) {
 		t.Fatal("disabled: nothing reserved", got, budgets[second])
+	}
+}
+
+// Plan 63 row 3: a server reserves its memory only while its port answers the probe: up, 48 less 6.5; its port closed,
+// the whole 48.
+func TestServerMemoryOnlyWhileUp(t *testing.T) {
+	e := setup(t)
+	e.twoEnvs()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := studio.NewDispatcher(e.pool, e.registry, nil, nil)
+	e.call(admin, "PUT", "/v1/studio/admin/providers/local", map[string]any{"kind": "server", "models": []string{"m"},
+		"base_url": "http://" + ln.Addr().String() + "/v1", "host": "mac", "memory_gb": 6.5}, 201)
+	d.ProbeServers(context.Background())
+	first, session := e.start(userA, "qwen-image", turbo)
+	if got := e.gatePass(d, time.Now()); !slices.Equal(got, []string{"cmd.run.mac.torch " + first}) || budgets[first] != 41.5 {
+		t.Fatal("up: reserved", got, budgets[first])
+	}
+	e.done(userA, session, first)
+	ln.Close()
+	d.ProbeServers(context.Background())
+	second, _ := e.start(userA, "qwen-image", turbo)
+	if got := e.gatePass(d, time.Now()); !slices.Equal(got, []string{"cmd.run.mac.torch " + second}) || budgets[second] != float64(48) {
+		t.Fatal("down: nothing reserved", got, budgets[second])
 	}
 }
 

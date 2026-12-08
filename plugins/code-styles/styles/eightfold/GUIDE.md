@@ -111,4 +111,4 @@ the time after the card).
 Ask for: chiptune, square and triangle leads, a noise-channel drum kit, a bouncy bass, upbeat, looping; it is made
 apart from the page, so never time a moment to its beat. Effects (`window.EV`): `title` when the card or title lands,
 `jump` at each take-off, `pickup` at each gem, `text` when a line starts typing. Keep those types; a new kind of
-moment gets no sound.
+moment gets no sound unless the brief lists it.

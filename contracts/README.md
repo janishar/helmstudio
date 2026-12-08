@@ -1710,6 +1710,15 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   last `Sound:` to the line's end) else the style's line, its length a quarter longer than the shot's, at least 30 s and
   at most 600 s (the model's own ending falls after the cut), BPM from `bpm_option`, the shot's seed) unless the style's `music` input names a take (that take is the
   music, whatever the chip), and with `music_effects` one effect per cue type (`sa3-sound`, else `echo-sound`; 2 s).
+  **The prompt's Effects line** (plan 63, alpha.12 row 2): the text after the prompt's last `Effects:` to the line's
+  end, items `type: prompt` separated by commas (`Effects: gull: a seagull cry, waves: waves on sand`); a type is
+  lowercased, spaces to `_`, other characters outside `[a-z0-9_-]` dropped, kept when it matches
+  `^[a-z][a-z0-9_-]{0,31}$` with a prompt (cut at 200 characters). Honoured only with `music_effects`: the style's
+  effects first, then the line's (a type the style has takes the line's prompt), at most 6 in all; a style with no
+  effects passes `music_effects` when the line names some (a style with no `sound` still refuses). The `Sound:` line
+  stays the music only and never reads past an `Effects:` on its line. cmd.code.write carries the merged `effects` with
+  `cues`, and the writer's brief lists each type and its prompt, so the page places `window.EV` cues of those types
+  (each style's GUIDE.md: a new kind of moment gets no sound unless the brief lists it).
   When the last ends, its takes fill the render node's `music` and `effects` (a run that failed or could not be made
   leaves its part out: `Run.code.note` `No music: <reason>`, the shot still renders) and the run is released. An Edit
   at the take's length and sound reuses the takes still there and makes only the rest. Stop stops the chained runs
@@ -3376,9 +3385,12 @@ a local model (`model_media`): server and remote calls carry **text only** in 1.
   path, found, saved, check, detail?}`, never the key. **Remove**: `DELETE` on the same path deletes the first folder's
   file (5 s) and answers `ProviderKey`. Studio logs `provider key <name> saved|refused|removed … by <admin id>`, pipelines
   `key file <name> written|removed`, never the key.
-- **A local server** declares `host` (a GPU host) and `memory_gb`. While it is enabled, the dispatcher subtracts its
-  `memory_gb` from that host's shared budget B in every admission (its memory is outside the app's control, so it is
-  always reserved); Submit lists it (`reserved`). Its calls are **batch-lane queue items**: `studio.runs.create` with
+- **A local server** declares `host` (a GPU host) and `memory_gb`. While it is enabled and its port answers, the
+  dispatcher subtracts its `memory_gb` from that host's shared budget B in every admission (its memory is outside the
+  app's control). From plan 63 (alpha.12, no API change) studio probes each enabled server every 5 s, outside the
+  dispatcher's transaction: a TCP connect to its `base_url` host:port (80 or 443 by scheme when it names none) with a
+  300 ms timeout; a server that refused or timed out at the last probe reserves nothing, and one never probed yet (studio
+  just started, the server just added) counts as up. Submit lists it (`reserved`) either way. Its calls are **batch-lane queue items**: `studio.runs.create` with
   `workflow_id: server-ask` (a built-in text workflow, `fixtures/registry/server.*`: kind `server/ask`, params
   `provider`, `model`, `system`, `prompt`, `schema`, `tools`, `max_tokens`; inputs `ask.*`), eligible only on the
   provider's host, released by the dispatcher in the host's order (one run at a time per host, batch lane after

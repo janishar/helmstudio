@@ -1,0 +1,85 @@
+{
+  "type": "cmd.code.write",
+  "version": 1,
+  "id": "6f1c2d3e-4b5a-4c7d-8e9f-000000000308",
+  "job_id": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35",
+  "owner_id": "7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13",
+  "occurred_at": "2026-12-06T23:15:37Z",
+  "trace": {
+    "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+  },
+  "data": {
+    "run_id": "3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35",
+    "style": {
+      "pack": "code-styles",
+      "name": "cutline",
+      "version": "1.0.0"
+    },
+    "prompt": "A title card for a short film about a lighthouse",
+    "options": {
+      "palette": "ink",
+      "pace": 1.0
+    },
+    "texts": {
+      "title": "The Last Light",
+      "credits": [
+        "Written by Ana",
+        "Music by Leo"
+      ]
+    },
+    "inputs": [
+      {
+        "name": "logo",
+        "take_id": "9b2f4c1a-6e3d-4a8b-b7c2-1d5e8f0a3b60",
+        "key": "u/7d1e5c2a-9b3f-4e8d-a1c6-2f4b8e9d0a13/code/3c9a7e21-5d4b-4f6a-8b1c-9e2d7f0a4b35/in/logo.png",
+        "kind": "image"
+      }
+    ],
+    "width": 1920,
+    "height": 1080,
+    "fps": 24,
+    "duration_s": 12,
+    "dim": "2d",
+    "seed": 7,
+    "stills_first": false,
+    "cues": true,
+    "effects": {
+      "Gull": "a seagull cry"
+    },
+    "writer": {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5"
+    },
+    "budget": {
+      "tokens": 300000,
+      "calls": 40,
+      "rounds": 3
+    },
+    "settings": {
+      "source": {
+        "kind": "remote",
+        "provider": "anthropic",
+        "model": "claude-sonnet-5"
+      },
+      "providers": {
+        "anthropic": {
+          "kind": "remote",
+          "api": "openai",
+          "base_url": "https://api.anthropic.com/v1",
+          "timeout_s": 120,
+          "key_secret": "provider-anthropic",
+          "max_in_flight": 2
+        }
+      },
+      "search": null,
+      "limits": {
+        "model_calls_per_day": 200,
+        "tokens_per_day": 2000000,
+        "look_at_per_hour": 20,
+        "messages_per_minute": 6
+      },
+      "sees": true,
+      "window_tokens": 200000
+    }
+  }
+}

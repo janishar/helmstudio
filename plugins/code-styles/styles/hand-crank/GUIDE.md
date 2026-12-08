@@ -95,4 +95,4 @@ set, in greys under the print; it is the set: never draw again what it shows).
 
 The music is a 1920s theatre pit band (upright piano, clarinet, muted cornet, tuba, brushed snare, about 104 bpm),
 made apart from the page: never time a moment to its beat. Effects: a wood block knock at each `card` cue and an old
-projector's click at each `cut` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+projector's click at each `cut` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

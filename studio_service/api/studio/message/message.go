@@ -947,8 +947,9 @@ type CodeWrite struct {
 	Dim         string             `json:"dim"`
 	Seed        int64              `json:"seed"`
 	StillsFirst bool               `json:"stills_first"`
-	Cues        bool               `json:"cues,omitempty"`   // plan 59 phase 6: the pack reads the page's cues (effects)
-	Writer      *CodeWriterModel   `json:"writer,omitempty"` // nil: a re-render (no writer)
+	Cues        bool               `json:"cues,omitempty"`    // plan 59 phase 6: the pack reads the page's cues (effects)
+	Effects     map[string]string  `json:"effects,omitempty"` // plan 63: with cues, cue type → prompt (the writer's brief lists them)
+	Writer      *CodeWriterModel   `json:"writer,omitempty"`  // nil: a re-render (no writer)
 	Budget      CodeBudget         `json:"budget"`
 	Edit        *CodeEditFrom      `json:"edit,omitempty"`
 	Settings    *AssistantSettings `json:"settings,omitempty"` // nil: a re-render

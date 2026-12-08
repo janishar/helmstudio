@@ -95,4 +95,4 @@ Texts: `title` (the cover), `captions` (one per spread). Input: `hero` (a pictur
 
 The music is chamber music for a picture book (harp, clarinet, bassoon, light hand percussion), made apart from the
 page: never time a fold to its beat. Effects: an old book spine's creak at each `creak` cue and card stock snapping
-upright at each `snap` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+upright at each `snap` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

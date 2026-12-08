@@ -116,4 +116,4 @@ second copy of what it shows).
 The music is a small folk-theatre band (frame drum, wooden flute, plucked lute, hand cymbals, about 72 bpm), made
 apart from the page: never time a move to its beat. Effects: two wooden rods knocked together at each `clack` cue (a
 figure's entrance and its gesture) and a small bronze gong at each `gong` cue (the title landing) (`window.EV`). Keep
-those types; a new kind of moment gets no sound.
+those types; a new kind of moment gets no sound unless the brief lists it.

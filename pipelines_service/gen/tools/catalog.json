@@ -2858,7 +2858,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 8000,
-            "description": "what the shot shows, beat by beat"
+            "description": "what the shot shows, beat by beat; a line \"Sound: ...\" is the music; with sound music_effects a line \"Effects: gull: a seagull cry, waves: waves on sand\" adds effects (up to 6 with the style's)"
           },
           "options": {
             "type": "object",
@@ -2943,7 +2943,7 @@
               "music",
               "music_effects"
             ],
-            "description": "music (and effects at the page's cues) from our models, made after it is written; default off"
+            "description": "music (and effects at the page's cues: the style's and the prompt's Effects line, with music_effects) from our models, made after it is written; default off"
           },
           "plan": {
             "type": "boolean",

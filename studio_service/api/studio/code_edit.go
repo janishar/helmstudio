@@ -274,14 +274,16 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 	mode := cmp.Or(deref(body.Sound), src.state.Sound)
 	if body.Sound == nil && sound.Sound == nil { // the take's sound, not asked: what the style can still make
 		mode = "off"
-	} else if body.Sound == nil && mode == "music_effects" && len(sound.Sound.Effects) == 0 {
+	}
+	fx := editEffects(deref(body.Change), src.state.Prompt, was, sound.Sound)
+	if body.Sound == nil && mode == "music_effects" && sound.Sound != nil && len(sound.Sound.Effects) == 0 && len(fx) == 0 {
 		mode = "music"
 	}
 	styleSound := sound.Sound
 	if fromWas { // the pack is off: no style line to tell from the take's
 		styleSound = nil
 	}
-	if out.sound, err = planSound(&sound, st.Title, mode, editSoundLine(deref(body.Change), src.state.Prompt, was, styleSound), opts, out.seconds, manifestMusic(m)); err != nil {
+	if out.sound, err = planSound(&sound, st.Title, mode, editSoundLine(deref(body.Change), src.state.Prompt, was, styleSound), fx, opts, out.seconds, manifestMusic(m)); err != nil {
 		return out, err
 	}
 	if out.sound != nil && fromWas {
@@ -302,7 +304,7 @@ func (s *Service) planCodeEdit(ctx context.Context, tx pgx.Tx, src codeFrom, m c
 		n + ".height": float64(h), n + ".fps": float64(fps), n + ".frames": float64(out.frames)}
 	out.write = message.CodeWrite{Style: message.CodeStyle(m.Style), Prompt: src.state.Prompt, Options: opts, Texts: texts,
 		Inputs: []message.CodeInput{}, Width: w, Height: h, FPS: fps, DurationS: out.seconds, Dim: st.Dim, Seed: m.Seed,
-		StillsFirst: out.stillsFirst, Cues: out.sound != nil && len(out.sound.Effects) > 0,
+		StillsFirst: out.stillsFirst, Cues: out.sound != nil && len(out.sound.Effects) > 0, Effects: out.sound.cueEffects(),
 		Budget: message.CodeBudget{Tokens: 1000, Calls: 1, Rounds: 0},
 		Edit:   &message.CodeEditFrom{BundleKey: *src.state.BundleKey, Change: body.Change}}
 	if body.Change != nil {
@@ -326,6 +328,26 @@ func editSoundLine(change, prompt string, was *codeSoundPlan, style *codeStyleSo
 		line = was.Music
 	}
 	return cmp.Or(line, soundLine(prompt))
+}
+
+// editEffects is an Edit's Effects line: the change's, else the effects the take made that are not the style's (an
+// earlier change's or its prompt's), else the prompt's.
+func editEffects(change, prompt string, was *codeSoundPlan, style *codeStyleSound) [][2]string {
+	if fx := promptEffects(change); fx != nil {
+		return fx
+	}
+	if was != nil && style != nil {
+		var own [][2]string
+		for _, typ := range slices.Sorted(maps.Keys(was.Effects)) {
+			if style.Effects[typ] != was.Effects[typ] {
+				own = append(own, [2]string{typ, was.Effects[typ]})
+			}
+		}
+		if own != nil {
+			return own
+		}
+	}
+	return promptEffects(prompt)
 }
 
 // manifestMusic is the take a bundle's `music` audio input came from (nil: none).

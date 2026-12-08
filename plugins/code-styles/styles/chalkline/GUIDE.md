@@ -100,4 +100,4 @@ Texts: `title` (one line), `steps` (one step a line). No inputs.
 
 The music is a light bed made apart from the page: never time the writing to its beat. Effects: chalk writing at each
 `chalk` cue, a marker squeak at each `marker` cue (Whiteboard and Glass), and a felt eraser at each `wipe` cue
-(`window.EV`). Keep those types; a new kind of moment gets no sound.
+(`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

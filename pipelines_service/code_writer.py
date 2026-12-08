@@ -654,9 +654,14 @@ class Writer:
         elif any(i["kind"] == "image" for i in d["inputs"]):
             ins += (". You don't see the pictures: the prompt says what they show; python (Pillow) can find where "
                     "things are in them")  # fmt: skip
+        fx = ""
+        if d.get("cues") and d.get("effects"):  # plan 63 row 2: the cue types the shot's effects play at
+            kinds = ", ".join(f"{k} ({v})" for k, v in d["effects"].items())
+            fx = (f" Sound effects play at the page's window.EV cues by type: {kinds}. Place a cue {{t, type}} of "
+                  "these types at each moment one fits, the style's own and these alike.")  # fmt: skip
         return (f"<<<The shot (data)\n{d['prompt']}\n>>>\nSize {d['width']}×{d['height']}, {d['fps']} fps, "
                 f"{d['duration_s']} s, {d['dim'].upper()}. Options: {json.dumps(d['options'], ensure_ascii=False)}. "
-                f"Texts: {json.dumps(d['texts'], ensure_ascii=False)}. Inputs: {ins}.")  # fmt: skip
+                f"Texts: {json.dumps(d['texts'], ensure_ascii=False)}. Inputs: {ins}.{fx}")  # fmt: skip
 
     def task(self, job: Job, change: str | None) -> str:
         if change:

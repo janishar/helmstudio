@@ -45,6 +45,9 @@ When unsure, say which you would use and why, and let the user pick.
 - **Stills first** stops at six stills before the render so the user can check the look: Render, or Fix with one
   line (at most 3 fixes). It is on for 3D and for shots over 20 s. For a quick or obvious shot, turn it off.
 - **Sound**: off, music, or music + effects (our music and sound models, mixed under the shot).
+  A `Sound:` line in the prompt is the music ("Sound: soft guitar, calm"). An `Effects:` line adds sounds the style
+  lacks, `type: what it sounds like` separated by commas ("Effects: gull: a seagull cry, waves: waves on sand"):
+  with music + effects only, up to 6 with the style's; the writer places a cue of each type where it fits.
 - **Cost**: tokens to write (a 10 s shot is about 50k to 150k; longer shots more) plus render time (seconds for 10 s at
   1080p). The plan shows both; say them before a long shot. A writer that runs past its budget stops with
   "Token budget spent".
