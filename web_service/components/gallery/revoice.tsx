@@ -425,7 +425,8 @@ export function RevoiceDialog({
       heading={heading}
       width="w-[min(94vw,1040px)]"
     >
-      <div className="flex max-h-[min(80vh,640px)] flex-col gap-3 overflow-y-auto">
+      {/* the footers bleed to the dialog edge (.mfoot -20px): the pane reaches into the padding so nothing scrolls */}
+      <div className="-mx-5 -mb-5 flex max-h-[min(80vh,640px)] flex-col gap-3 overflow-y-auto px-5 pb-5">
         {stage.at === "result" ? (
           <Result
             take={t}

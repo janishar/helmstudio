@@ -490,7 +490,10 @@ export function Rerender({
   onDone: (r: S<"TimelineRerenderAnswer">) => void;
 }) {
   const v1 = tl.tracks[0].clips.filter((c) => c.take_id && !c.offline);
-  const chosen = clips.length ? v1.filter((c) => clips.includes(c.id)) : v1;
+  // only clips a workflow made re-render (TD5: the others are listed greyed and not counted)
+  const chosen = (clips.length ? v1.filter((c) => clips.includes(c.id)) : v1).filter(
+    (c) => !!tl.takes[c.take_id!]?.workflow_id,
+  );
   const wf = chosen.map((c) => workflows.find((w) => w.id === tl.takes[c.take_id!]?.workflow_id));
   const presets = wf.length
     ? presetNames(wf[0]?.studio).filter((p) =>
@@ -551,7 +554,7 @@ export function Rerender({
         <div className="flex flex-col gap-3">
           <ul className="m-0 flex max-h-[40dvh] list-none flex-col gap-1 overflow-y-auto p-0">
             {asked.map((c) => {
-              const made = chosen.includes(c) && !!tl.takes[c.take_id!]?.workflow_id;
+              const made = chosen.includes(c);
               return (
                 <li
                   key={c.id}

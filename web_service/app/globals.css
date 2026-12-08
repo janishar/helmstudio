@@ -3892,7 +3892,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.apage .sw {
+/* the hub Switch, anywhere it is used (Settings pages, the Canvas dialog's Draft, the Timeline's dialogs) */
+.sw {
   flex: 0 0 auto;
   width: 44px;
   height: 26px;
@@ -3904,22 +3905,22 @@
   background: var(--s1);
   box-shadow: inset 0 0 0 1px var(--ln);
 }
-.apage .sw span {
+.sw span {
   width: 20px;
   height: 20px;
   border-radius: 50%;
   display: block;
   background: var(--t2);
 }
-.apage .sw[aria-checked="true"] {
+.sw[aria-checked="true"] {
   justify-content: flex-end;
   background: var(--a1);
   box-shadow: none;
 }
-.apage .sw[aria-checked="true"] span {
+.sw[aria-checked="true"] span {
   background: var(--on1);
 }
-.apage .sw:disabled {
+.sw:disabled {
   opacity: 0.55;
   cursor: default;
 }
@@ -5097,6 +5098,22 @@ li:is(:hover, :focus-within) > .tmore,
 .rvln.rul {
   min-height: 14px;
 }
+/* the ruler's marks, each at its time */
+.rvrt {
+  position: relative;
+  height: 14px;
+  font: 11px var(--font-mono);
+  color: var(--t3);
+}
+.rvrt > span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.rvrt > span:first-child {
+  transform: none;
+}
 .rvln .nm {
   display: flex;
   align-items: center;
@@ -5402,8 +5419,8 @@ li:is(:hover, :focus-within) > .tmore,
 }
 .upm {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 10px;
   padding: 10px 12px;
   border-radius: 14px 14px 14px 6px;
   border: 0;
@@ -5421,6 +5438,18 @@ li:is(:hover, :focus-within) > .tmore,
 .upm[aria-checked="true"] {
   background: var(--s4);
   box-shadow: inset 0 0 0 2px var(--a1);
+}
+/* G17: a model row's radio */
+.upm::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--t3);
+}
+.upm[aria-checked="true"]::before {
+  box-shadow: inset 0 0 0 4px var(--a1);
 }
 .upm[aria-disabled="true"] {
   opacity: 0.5;
@@ -6402,6 +6431,10 @@ li:is(:hover, :focus-within) > .tmore,
   }
   .bdlg .dd::picker-icon {
     display: none; /* it draws its own arrow */
+  }
+  /* a select drawn as a flex box (.in) keeps its value on the middle line, not at the top */
+  select {
+    align-items: center;
   }
   /* Menus 1.10: the dropdown is the menu (radius, shadow, 30 px rows, the tick slot on the left) */
   select::picker(select) {

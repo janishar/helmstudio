@@ -208,7 +208,7 @@ describe("the block dialog without scrolling (plan 53)", () => {
     expect(src).toContain("md:h-[min(92vh,820px)] open:flex open:flex-col");
     expect(src).toContain("grid min-h-0 grow");
     // the stage gives way first on a short window
-    expect(src).toContain("max-h-[min(430px,46vh)]");
+    expect(src).toContain("max-h-[min(430px,44vh)]"); // 44: a row of takes stays whole at 900
   });
   it("Sound: on/off, level and Detach sound in its popup", async () => {
     const dlg = await open(/Video block Shot 1/, /^Video · Shot 1/, undefined, (w) => {

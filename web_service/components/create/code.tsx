@@ -131,7 +131,7 @@ export function CodeMark({ children = "Code" }: { children?: React.ReactNode }) 
   );
 }
 
-/** The Inspector of a code shot (frame 1): Made with on a code take (frame 4), Style, Options, Text, Advanced. */
+/** The Inspector of a code shot (frame 1): Style, Options, Text, Advanced, then Made with on a code take (CD14). */
 export function CodeInspector({
   list,
   stylesError,
@@ -160,7 +160,6 @@ export function CodeInspector({
   const [open, setOpen] = useState<string | null>(null);
   return (
     <>
-      {take?.code && <MadeWith take={take} styles={list?.styles ?? null} hostLabel={hostLabel} />}
       <StylePicker
         list={list}
         error={stylesError}
@@ -222,6 +221,8 @@ export function CodeInspector({
           />
         </div>
       </section>
+      {/* CD14: Made with last, one line */}
+      {take?.code && <MadeWith take={take} styles={list?.styles ?? null} hostLabel={hostLabel} />}
     </>
   );
 }

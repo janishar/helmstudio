@@ -62,7 +62,8 @@ export function StateDot({ batch }: { batch: Batch }) {
 export function RowsBar({ counts: c, tall }: { counts: S<"BatchCounts">; tall?: boolean }) {
   const left = c.total - c.succeeded - c.running - (c.waiting ?? 0) - c.failed;
   const bar = (
-    <span className="sbar" style={tall ? { height: 10 } : undefined} aria-hidden>
+    // tall: the batch page's own bar, in a column (flex: none, or .sbar's grow takes the page's height)
+    <span className="sbar" style={tall ? { height: 10, flex: "none" } : undefined} aria-hidden>
       {(
         [
           ["sb-done", c.succeeded],

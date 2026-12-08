@@ -715,7 +715,7 @@ function Body({
             </section>
             <section className="pane" aria-label="Takes">
               {own ?? (
-                <Stage b={b} t={stage} n={n(picked)} cls="max-h-[min(430px,46vh)] shrink-0" />
+                <Stage b={b} t={stage} n={n(picked)} cls="max-h-[min(430px,44vh)] shrink-0" />
               )}
               {stage && (
                 <span className="tl">

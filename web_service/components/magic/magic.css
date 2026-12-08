@@ -1173,7 +1173,7 @@
   background: var(--s2);
   min-width: 0;
 }
-.mg-side .kv span {
+.mg-side .kv > div > span {
   display: block;
   font-size: 11px;
   color: var(--t2);

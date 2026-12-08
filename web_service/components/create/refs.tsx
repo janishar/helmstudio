@@ -711,7 +711,7 @@ export function FirstFrameTile({
           </span>
         ) : (
           <>
-            <span className="mono text-[11px] text-t2">{label}</span>
+            <span className="mono shrink-0 text-[11px] whitespace-nowrap text-t2">{label}</span>
             <b className="truncate font-semibold">{shown}</b>
           </>
         )}

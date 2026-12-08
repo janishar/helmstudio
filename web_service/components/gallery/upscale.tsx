@@ -410,7 +410,7 @@ function Pick({
             <button
               key={v}
               type="button"
-              className="upm flex-row items-center"
+              className="upm"
               role="radio"
               aria-checked={v === model}
               aria-disabled={cost && !cost.present ? true : undefined}

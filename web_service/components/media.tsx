@@ -3,7 +3,17 @@
 // through the list it was opened from, video plays with the native controls.
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ImageOff, Mic, MoreHorizontal, Pause, Play, X } from "lucide-react";
+import {
+  AudioLines,
+  ChevronLeft,
+  ChevronRight,
+  ImageOff,
+  Mic,
+  MoreHorizontal,
+  Pause,
+  Play,
+  X,
+} from "lucide-react";
 import { clock, safeUrl } from "@/lib/format";
 import { thumbOf } from "@/lib/media";
 import { coverOf, soundOf } from "@/lib/takes";
@@ -408,6 +418,19 @@ export function FullScreen({
             : "max-h-dvh max-w-dvw object-contain"
         }
       />
+      {/* G11: ‹ › at the sides step through the list, as the arrow keys do */}
+      {onStep &&
+        ([-1, 1] as const).map((d) => (
+          <button
+            key={d}
+            type="button"
+            aria-label={d < 0 ? "Previous" : "Next"}
+            onClick={() => onStep(d)}
+            className={`absolute top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-s3/80 text-t1 hover:bg-s3 ${d < 0 ? "left-4" : "right-4"}`}
+          >
+            {d < 0 ? <ChevronLeft aria-hidden size={18} /> : <ChevronRight aria-hidden size={18} />}
+          </button>
+        ))}
       <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/70 to-transparent px-4 pt-3 pb-6 text-white">
         <span className="min-w-0 truncate font-display text-title">{take.title}</span>
         {pos && <span className="mono shrink-0 text-meta text-white/70">{pos}</span>}
