@@ -10,7 +10,7 @@ import pipelineFixture from "../../../contracts/fixtures/http/Pipeline.valid.1.j
 import { Execution } from "@/components/pipelines/execution";
 import { Pipelines } from "@/components/pipelines/pipelines";
 import type { CanvasProps } from "@/components/pipelines/canvas";
-import { api, type S } from "@/lib/api";
+import type { S } from "@/lib/api";
 import { needsLayout } from "@/lib/pipeline-run";
 import type { PDoc } from "@/lib/pipeline";
 import { answer } from "./helpers";
