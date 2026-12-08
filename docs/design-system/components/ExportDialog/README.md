@@ -85,3 +85,10 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - TD1: the settings are one column of rows (`.xset .sc`, TimelinePipelinesDeep T1 After `.lv`): the label left, its
   value right in mono, then ›; each opens the same popup as before (Video, Size, Frame rate, Quality, Audio, Range,
   Runs on).
+
+### As built (alpha.13 row 7, the Mixer)
+
+- The Mixer's Export (MX6) uses the option-A parts: presets Mix WAV (16-bit: the render's format), Mix MP3, Stems
+  ZIP, Master −14; cards Format, Range (Whole only: the render has no range yet), Loudness, Runs on. Export renders
+  (a master when a loudness is picked) and saves the file. Send to Timeline: Mix to a new or picked sequence (an
+  audio track), Stems to a new sequence only.

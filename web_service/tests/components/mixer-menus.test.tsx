@@ -78,6 +78,7 @@ function actOn(over: Partial<Act> = {}): Act {
     setAB: vi.fn(),
     copied: { fx: "eq", value: {} },
     copy: vi.fn(),
+    split: vi.fn(),
     ...over,
   };
 }
@@ -136,6 +137,8 @@ describe("Mixer menus", () => {
     expect((mixerPress(a, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(
       /Not ready yet/,
     );
+    expect((mixerPress(a, "t1", "strip.split_stems") as Outcome).status).toBe("done");
+    expect(a.split).toHaveBeenCalledWith(T);
     expect((mixerPress(a, "master", "master.compare") as Outcome).status).toBe("done");
     expect(a.setAB).toHaveBeenCalledWith("master");
   });

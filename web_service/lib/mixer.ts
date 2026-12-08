@@ -199,7 +199,7 @@ export function freshId(d: MixDoc, p: "t" | "c" | "s", taken: string[] = []): st
 /** The ops that put each take on a new track of its own, its whole length at 0:00 (Add from Gallery). */
 export function addTakesOps(
   d: MixDoc,
-  takes: { id: string; title: string; seconds: number }[],
+  takes: { id: string; title: string; seconds: number; stem?: Stem }[],
 ): Op[] {
   const ids: string[] = [];
   return takes.flatMap((t) => {
@@ -208,7 +208,14 @@ export function addTakesOps(
     const clip = freshId(d, "c", ids);
     ids.push(clip);
     return [
-      { op: "track_add", track: { id: track, name: t.title.slice(0, 80) || "Track" } },
+      {
+        op: "track_add",
+        track: {
+          id: track,
+          name: t.title.slice(0, 80) || "Track",
+          ...(t.stem && { stem: t.stem }),
+        },
+      },
       { op: "clip_add", track, clip: { id: clip, take_id: t.id, at: 0, out: ms(t.seconds) } },
     ] as Op[];
   });
@@ -321,3 +328,71 @@ export const restoreMix = (m: Pick<Mix, "id" | "revision">, to: number) =>
   );
 /** A 409: the mix moved on (another tab, the Assistant). */
 export const stale = (e: unknown) => e instanceof ApiError && e.status === 409;
+
+// ------------------------------------------------------------------ render and stems (plan 64 phases 5 and 6)
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+const ended = (s: string) => s === "failed" || s === "cancelled";
+
+/** POST …/render at the mix's revision (README, Mixer: render), then the media job asked about once a second until it
+ * succeeds; a failed or cancelled one throws its detail. */
+export async function renderMix(
+  m: Pick<Mix, "id" | "revision">,
+  body: Omit<S<"MixRender">, "revision">,
+  wait = sleep,
+): Promise<S<"MediaJob">> {
+  let job = await ok(
+    api.POST("/v1/studio/mixer/mixes/{mix_id}/render", {
+      ...path(m.id),
+      body: { ...body, revision: m.revision },
+    }),
+  );
+  while (job.status !== "succeeded") {
+    if (ended(job.status)) throw new Error(job.failure?.detail ?? `Render ${job.status}.`);
+    await wait(1000);
+    job = await ok(
+      api.GET("/v1/studio/media-jobs/{job_id}", { params: { path: { job_id: job.id } } }),
+    );
+  }
+  return job;
+}
+
+/** The parts each model makes (README, Stems), in the run's order. */
+export const STEM_MODELS: [S<"StemModel">, string, Stem[]][] = [
+  ["htdemucs", "htdemucs", ["vocals", "drums", "bass", "other"]],
+  ["bs-roformer-sw", "BS-Roformer-SW", ["vocals", "drums", "bass", "guitar", "piano", "other"]],
+];
+
+/** POST …/takes/{id}/stems (README, Stems), then the run asked about once a second until it ends: its stems in order,
+ * each a take with its part. `onStep` gets the run's progress (0..1). */
+export async function splitStems(
+  takeId: string,
+  model: S<"StemModel">,
+  onStep?: (f: number) => void,
+  wait = sleep,
+): Promise<{ id: string; title: string; seconds: number; stem?: Stem }[]> {
+  let run = await ok(
+    api.POST("/v1/studio/takes/{take_id}/stems", {
+      params: { path: { take_id: takeId } },
+      body: { model },
+    }),
+  );
+  while (run.status !== "succeeded") {
+    if (ended(run.status)) throw new Error(run.error ?? `Split ${run.status}.`);
+    if (run.progress) onStep?.(run.progress.step / Math.max(1, run.progress.of));
+    await wait(1000);
+    run = await ok(api.GET("/v1/studio/runs/{run_id}", { params: { path: { run_id: run.id } } }));
+  }
+  return run.outputs.flatMap((o) =>
+    o.take_id
+      ? [
+          {
+            id: o.take_id,
+            stem: o.audio?.stem,
+            title: o.audio?.stem ? o.audio.stem[0].toUpperCase() + o.audio.stem.slice(1) : "Stem",
+            seconds: o.audio?.duration_s ?? 0,
+          },
+        ]
+      : [],
+  );
+}

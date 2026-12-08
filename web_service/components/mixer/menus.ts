@@ -40,7 +40,7 @@ import {
   type Track,
 } from "@/lib/mixer";
 
-/** Not built yet (stems: plan 64 phase 6; Regenerate part: the music pack; render: phase 5). */
+/** Not built yet (Regenerate part and Repaint: the music pack; Send to Magic). */
 export const NOT_YET = "Not ready yet";
 
 /** What the menus act through: the page's own entry points. */
@@ -70,9 +70,8 @@ export type Act = {
   setAB: (ab: "mix" | "master") => void;
   copied: { fx: Effect; value: unknown } | null;
   copy: (fx: Effect, value: unknown) => void;
-  /** the render (phase 5) and the split (phase 6) once studio has them */
-  canRender?: boolean;
-  canSplit?: boolean;
+  /** opens Split stems (MX2) on a take, or with none picked */
+  split: (take?: string) => void;
 };
 
 const trackOf = (a: Act, id: string) => a.doc.tracks.find((t) => t.id === id);
@@ -95,8 +94,8 @@ export function addMenu(a: Act): Item[] {
       id: "mix.split_stems",
       label: "Split stems",
       icon: AudioLines,
-      off: a.canSplit ? undefined : NOT_YET,
-      onPick: () => undefined,
+      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined,
+      onPick: () => a.split(),
     },
     "-",
     {
@@ -186,8 +185,12 @@ export function stripMenu(a: Act, t: Track): Item[] {
       id: "strip.split_stems",
       label: "Split stems",
       icon: AudioLines,
-      off: a.canSplit ? undefined : NOT_YET,
-      onPick: () => undefined,
+      off: !take
+        ? "No take on it"
+        : t.stem || a.mix.takes[take]?.stem
+          ? "Already a stem"
+          : undefined,
+      onPick: () => take && a.split(take),
     },
     { id: "strip.regenerate", label: "Regenerate part", items: regen("strip") },
     {

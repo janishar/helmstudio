@@ -230,7 +230,7 @@ last; a lane replaces the control it automates.
 | Clip | take `in`..`out` at `at`; `gain_db`; `fade_in`, `fade_out` | `atrim=start:end,asetpts,aresample=48000,aformat=fltp:stereo`, `volume=<g>dB`, `afade=t=in:st=0:d:curve=tri`, `afade=t=out:st=len-d:d:curve=tri`, `adelay=delays=<at·48000>S:all=1` | AudioBufferSourceNode `start(at, in, out-in)`; GainNode with linear ramps over the fades; a mono buffer at 0.7071 into both sides |
 | Track sum | the track's clips | `amix=inputs=n:normalize=0:duration=longest`, `apad=whole_len=<total>` | the clips into one GainNode |
 | EQ | `low_db`@`low_hz`, `mid_db`@`mid_hz`, `high_db`@`high_hz`; bands at 0 dB skipped | `lowshelf=f:t=s:w=1:g`, `equalizer=f:t=q:w=1:g`, `highshelf=f:t=s:w=1:g` (RBJ biquads) | BiquadFilterNode lowshelf, peaking (Q 1), highshelf |
-| Compressor | `threshold_db`, `ratio`, `makeup_db` | `acompressor=threshold=<lin>:ratio:attack=3:release=250:makeup=<lin>:knee=8:link=maximum:detection=peak` | DynamicsCompressorNode (attack 0.003, release 0.25, knee 8), its own make-up gain divided out, then a GainNode of `makeup_db` |
+| Compressor | `threshold_db`, `ratio`, `makeup_db` | `acompressor=threshold=<lin>:ratio:attack=3:release=250:makeup=<lin>:knee=8:link=maximum:detection=peak` | DynamicsCompressorNode (attack 0.003, release 0.25, knee 18 dB: 20·log10 of ffmpeg's knee ratio 8), its own make-up gain divided out, then a GainNode of `makeup_db` |
 | Delay | step = `time_ms`, or `note` at `bpm` (120 absent): 1/4 = 60/bpm s, 1/8 half, 1/8. three quarters, 1/16 a quarter; `feedback` %; `mix` % (lane `delay`) | `asplit` → dry `volume=1-m`; wet `aecho=0:1:<step·k>…:<fb^(k-1)>…` (echo k at k·step, level fb^(k-1), down to -60 dB, at most 32); ping-pong: the wet from `pan=mono|c0=0.5*c0+0.5*c1`, odd echoes left, even right, `join`; wet `volume=m`; `amix` | DelayNode + feedback GainNode (fb) → wet GainNode (m), dry GainNode (1-m); ping-pong: two delays crossing L/R |
 | Limiter (track) | `ceiling_db`, `release_ms` | `alimiter=limit=<lin>:attack=5:release:level=false:latency=true` | DynamicsCompressorNode ratio 20, knee 0, attack 0.005, threshold the ceiling |
 | Fader | `gain_db` (lane `volume`) | `volume=<g>dB`; a lane: `volume=eval=frame:volume='pow(10,(<lane>)/20)'` | GainNode; a lane: ramps in dB sampled every 20 ms |
@@ -303,9 +303,8 @@ Phases 3 and 4 (2026-12-08, branch feat/mixer-web from feat/mixer-store; alpha.1
 - Reference A/B: the Reference popup's **Hear** switch plays the reference take in place of the mix. Tone matching is
   the render's (server matcher); live B (Master) is the master gain, a loudness gain toward the target from the
   K-weighted loudness measured since Play (±24 dB), then the limiter.
-- Not ready yet, greyed with that reason: Split stems (phase 6), Regenerate part and Repaint section (music pack),
-  Send to Magic; Export and Send to Timeline open their dialogs but the button waits for `render_mix` (phase 5:
-  `ExportDialog onRender`, `SendDialog onSend`).
+- Not ready yet, greyed with that reason: Regenerate part and Repaint section (music pack), Send to Magic. Export,
+  Send to Timeline and Split stems are wired at the merge (below, "Merged").
 - The Inspector lists Delay and Limiter too; the delay's tempo is a number field; the first clip of a track carries
   its name (design system ChannelStrip and MasterStrip "As built").
 
@@ -321,13 +320,16 @@ lane) → mute/solo → pan (or its lane) → sum; a post-fader send (or its lan
 | Level | Gain, 10^(dB/20); −60 dB is silence | `volume=<dB>dB` (−60: `volume=0`) |
 | Pan | StereoPannerNode on stereo (equal power) | `pan=stereo|c0=ll*c0+rl*c1|c1=lr*c0+rr*c1` from `panMatrix` |
 | EQ | three biquads: low shelf S 1, peak Q 1, high shelf S 1 | `lowshelf=f:t=s:w=1:g`, `equalizer=f:t=q:w=1:g`, `highshelf=f:t=s:w=1:g` |
-| Compressor | threshold, ratio, attack 10 ms, release 100 ms, knee 2.83 dB, make-up gain | `acompressor=threshold=<amp>:ratio:attack=10:release=100:knee=2.82843:makeup=<amp>` |
-| Delay | feedback line (ping-pong alternates), dry 1 − mix, wet mix; synced: 60/bpm × 1, ½, ¾, ¼ | taps at n × time, feedback^(n−1), to −60 dB (≤ 40; `delayTaps`), `adelay` + `volume`, `amix normalize=0` |
-| Reverb | convolver with `reverbImpulse`: mulberry32 noise (seed 1 L, 2 R), exp fall to −60 dB at decay (room 0.8 s, hall 2.6 s, plate 1.6 s), pre-delay 10/30/0 ms, energy 1 | the same impulse as a WAV, `afir=gtype=none` |
-| Limiter | compressor, ratio 20, knee 0, attack 5 ms, its release, ceiling as threshold | `alimiter=limit=<amp>:attack=5:release=<ms>:level=disabled` |
+| Compressor | threshold, ratio, attack 3 ms, release 250 ms, knee 18 dB (20·log10 of ffmpeg's ratio 8), make-up gain | `acompressor=threshold=<amp>:ratio:attack=3:release=250:makeup=<amp>:knee=8:link=maximum:detection=peak` |
+| Delay | feedback line (ping-pong alternates), dry 1 − mix, wet mix; synced: 60/bpm × 1, ½, ¾, ¼ | taps at n × time, feedback^(n−1), to −60 dB (≤ 32; `delayTaps`), `adelay` + `volume`, `amix normalize=0` |
+| Reverb | convolver with `reverbImpulse`: mulberry32 noise (seed 1 L, 2 R), exp fall to −60 dB at decay (room 0.8 s, hall 2.5 s, plate 1.6 s), pre-delay 5/20/0 ms, energy 1 | the same envelope over ffmpeg's own noise (`aevalsrc` random), `afir=irnorm=2` (Render mapping) |
+| Limiter | compressor, ratio 20, knee 0, attack 5 ms, its release, ceiling as threshold | `alimiter=limit=<amp>:attack=5:release=<ms>:level=false:latency=true` |
 | Automation | value curves, linear between points in the lane's units, then mapped | `volume=eval=frame` (and the sends' gains) interpolating the same way |
 | Fades | linear | `afade` `tri` |
-| Loudness | live gain toward the target (±24 dB) | two-pass `loudnorm=I=<target>:TP=-1:LRA=11` |
+| Loudness | live gain toward the target (±24 dB) | pass 1 `loudnorm` measures, pass 2 a plain `volume` gain to the target (Render mapping) |
+
+At the merge the live numbers moved to the render's (the Render mapping is normative): compressor 3/250 ms and knee,
+limiter string, rooms hall 2.5 s and pre-delays 5/20 ms, at most 32 delay taps.
 
 Known gaps: the live limiter has no look-ahead (a transient may pass that `alimiter` catches); live loudness is a
 running estimate, not `loudnorm`'s two passes.

@@ -33,8 +33,8 @@ import { ErrorNote, Modal } from "@/components/kit";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useRegistry, useScreenTools, type ServerCards } from "@/components/assistant/tools";
 import { noSubscribe } from "@/lib/hydrated";
-import { message } from "@/lib/api";
-import { clock } from "@/lib/format";
+import { message, type S } from "@/lib/api";
+import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
 import {
   CHIPS,
@@ -65,6 +65,8 @@ import {
   type Mix,
   type MixDoc,
   type Op,
+  renderMix,
+  splitStems,
 } from "@/lib/mixer";
 import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
 import {
@@ -87,7 +89,9 @@ import {
   type StripAct,
 } from "@/components/mixer/strips";
 import { HEAD, MiniWave, Tracks, type TracksAct } from "@/components/mixer/tracks";
-import { ExportDialog, SendDialog, Versions } from "@/components/mixer/dialogs";
+import { ExportDialog, SendDialog, SplitDialog, Versions } from "@/components/mixer/dialogs";
+import { addToTimeline } from "@/components/timeline/add";
+import { audioFile } from "@/lib/audio-download";
 import "./mixer.css";
 
 const OPEN_KEY = "mixer-open";
@@ -296,10 +300,14 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const [copied, setCopied] = useState<{ fx: Effect; value: unknown } | null>(null);
   const [zoom, setZoom] = useState(1);
   const [tab, setTab] = useState<"track" | "clip">("track");
-  const [dialog, setDialog] = useState<null | "export" | "send" | "stems" | "versions" | "delete">(
+  const [dialog, setDialog] = useState<
+    null | "export" | "send" | "stems" | "versions" | "delete" | "split"
+  >(null);
+  const [picking, setPicking] = useState<null | "add" | "reference" | "upload" | "split">(null);
+  // Split stems' source take (MX2)
+  const [splitOf, setSplitOf] = useState<{ id: string; title: string; seconds: number } | null>(
     null,
   );
-  const [picking, setPicking] = useState<null | "add" | "reference" | "upload">(null);
   const [playing, setPlaying] = useState(false);
   const [said, setSaid] = useState("");
 
@@ -470,6 +478,11 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             setAB,
             copied,
             copy: (fx, value) => setCopied({ fx, value }),
+            split: (take) => {
+              const tk = take ? mix.takes[take] : undefined;
+              setSplitOf(tk ? { id: take!, title: tk.title, seconds: tk.duration_s } : null);
+              setDialog("split");
+            },
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -777,7 +790,11 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
                   </span>
                   From Create
                 </button>
-                <button type="button" className="mx-tile" aria-disabled title={NOT_YET}>
+                <button
+                  type="button"
+                  className="mx-tile"
+                  onClick={() => (setSplitOf(null), setDialog("split"))}
+                >
                   <span className="mx-orb" style={{ "--k": "#d59bf6" } as React.CSSProperties}>
                     <AudioLines size={18} aria-hidden />
                   </span>
@@ -922,11 +939,19 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         kind="audio"
         max={picking === "add" ? Math.max(1, 16 - doc.tracks.length) : 1}
         audioUpload={picking === "upload"}
-        title={picking === "add" ? "Add from Gallery" : "Reference"}
+        title={
+          picking === "add" ? "Add from Gallery" : picking === "split" ? "Split stems" : "Reference"
+        }
         onPick={(ts) => {
           const kind = picking;
           setPicking(null);
           if (!ts.length) return;
+          if (kind === "split")
+            return void setSplitOf({
+              id: ts[0].id,
+              title: ts[0].title ?? "Take",
+              seconds: ts[0].audio?.duration_s ?? 0,
+            });
           if (kind === "add") {
             if (!mix) return void m.create(ts.map((t) => t.id));
             edit(
@@ -948,6 +973,19 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             ]);
         }}
       />
+      <SplitDialog
+        open={dialog === "split"}
+        onClose={() => setDialog(null)}
+        source={splitOf}
+        change={() => setPicking("split")}
+        onSplit={async (model, keep, onStep) => {
+          const stems = (await splitStems(splitOf!.id, model, onStep)).filter(
+            (t) => !t.stem || keep.includes(t.stem),
+          );
+          if (!mix) return void (await m.create(stems.map((t) => t.id)));
+          edit(addTakesOps(mix.doc, stems));
+        }}
+      />
       {mix && (
         <>
           <ExportDialog
@@ -955,7 +993,24 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             onClose={() => setDialog(null)}
             mix={mix}
             length={lengthOf(doc)}
-            loop={loopSpan ? { name: loopSpan.s.name, from: loopSpan.from, to: loopSpan.to } : null}
+            loop={null}
+            onRender={async (r) => {
+              const job = await renderMix(
+                mix,
+                r.kind === "stems"
+                  ? { mode: "stems" }
+                  : r.lufs != null
+                    ? { mode: "master", lufs: r.lufs as S<"MixLUFS"> }
+                    : { mode: "mix" },
+              );
+              const f = job.take_id
+                ? await audioFile(job.take_id, r.format)
+                : { url: safeUrl(job.url) ?? "" };
+              const a = document.createElement("a");
+              a.href = f.url;
+              a.download = `${r.name}.${r.kind === "stems" ? "zip" : r.format}`;
+              a.click();
+            }}
             wave={(() => {
               const c = doc.tracks
                 .flatMap((t) => t.clips)
@@ -976,6 +1031,16 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             open={dialog === "send" || dialog === "stems"}
             stems={dialog === "stems"}
             onClose={() => setDialog(null)}
+            onSend={async ({ stems, timeline }) => {
+              if (stems) {
+                await renderMix(mix, { mode: "send", name: mix.name });
+                setSaid("Sent");
+                return;
+              }
+              const job = await renderMix(mix, { mode: "mix" });
+              const t = await addToTimeline([job.take_id!], true, timeline ?? "new");
+              setSaid(`Sent to ${t.name}`);
+            }}
           />
           <Versions
             open={dialog === "versions"}

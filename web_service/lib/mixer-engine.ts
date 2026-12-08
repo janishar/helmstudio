@@ -48,9 +48,10 @@ export function eqBands(e: NonNullable<Track["eq"]>): Band[] {
 export const eqFilter = (e: NonNullable<Track["eq"]>) =>
   `lowshelf=f=${e.low_hz}:t=s:w=1:g=${e.low_db},equalizer=f=${e.mid_hz}:t=q:w=${EQ_Q}:g=${e.mid_db},highshelf=f=${e.high_hz}:t=s:w=1:g=${e.high_db}`;
 
-/** The compressor: threshold, ratio, a fixed 10 ms attack, 100 ms release and 2.83 dB knee, then make-up gain.
- * ffmpeg: `acompressor=threshold=<amp>:ratio=<r>:attack=10:release=100:knee=2.82843:makeup=<amp>`. */
-export const COMP = { attack: 0.01, release: 0.1, knee: 2.82843 };
+/** The compressor as the render's (plan 64 Render mapping, normative): threshold, ratio, a fixed 3 ms attack, 250 ms
+ * release, then make-up gain; ffmpeg's knee 8 is a ratio around the threshold, 20·log10(8) ≈ 18 dB wide here.
+ * ffmpeg: `acompressor=threshold=<amp>:ratio=<r>:attack=3:release=250:makeup=<amp>:knee=8:link=maximum:detection=peak`. */
+export const COMP = { attack: 0.003, release: 0.25, knee: 18.0618 };
 export function compressorParams(c: NonNullable<Track["compressor"]>) {
   return {
     threshold: c.threshold_db,
@@ -62,10 +63,10 @@ export function compressorParams(c: NonNullable<Track["compressor"]>) {
   };
 }
 export const compressorFilter = (c: NonNullable<Track["compressor"]>) =>
-  `acompressor=threshold=${+dbToGain(c.threshold_db).toFixed(6)}:ratio=${c.ratio}:attack=10:release=100:knee=${COMP.knee}:makeup=${+dbToGain(c.makeup_db).toFixed(6)}`;
+  `acompressor=threshold=${+Math.max(dbToGain(c.threshold_db), 0.000976563).toFixed(6)}:ratio=${c.ratio}:attack=3:release=250:makeup=${+dbToGain(c.makeup_db).toFixed(6)}:knee=8:link=maximum:detection=peak`;
 
 /** A limiter (a track's and the master's): ratio 20, hard knee, 5 ms attack, its release, its ceiling as the
- * threshold. ffmpeg: `alimiter=limit=<amp>:attack=5:release=<ms>:level=disabled`. The live one is a fast compressor
+ * threshold. ffmpeg: `alimiter=limit=<amp>:attack=5:release=<ms>:level=false:latency=true`. The live one is a fast compressor
  * (no look-ahead): it may let a transient through that the render's catches. */
 export function limiterParams(l: { ceiling_db: number; release_ms: number }) {
   return {
@@ -77,7 +78,7 @@ export function limiterParams(l: { ceiling_db: number; release_ms: number }) {
   };
 }
 export const limiterFilter = (l: { ceiling_db: number; release_ms: number }) =>
-  `alimiter=limit=${+dbToGain(l.ceiling_db).toFixed(6)}:attack=5:release=${l.release_ms}:level=disabled`;
+  `alimiter=limit=${+dbToGain(l.ceiling_db).toFixed(6)}:attack=5:release=${l.release_ms}:level=false:latency=true`;
 
 /** A note's length at a tempo (bpm absent: 120); a dotted eighth is ¾ of a beat. */
 const BEATS: Record<string, number> = { "1/4": 1, "1/8": 0.5, "1/8.": 0.75, "1/16": 0.25 };
@@ -85,25 +86,25 @@ export function delaySeconds(d: NonNullable<Track["delay"]>, bpm = 120): number 
   return d.note ? (60 / bpm) * BEATS[d.note] : (d.time_ms ?? 250) / 1000;
 }
 /** The delay's echoes: a feedback line is the sum of taps at n × time, each `feedback`^(n−1) of the input, down to
- * −60 dB (at most 40); ping-pong puts odd taps left and even taps right. The live engine runs the feedback line (the
+ * −60 dB (at most 32, the render's MaxTaps); ping-pong puts odd taps left and even taps right. The live engine runs the feedback line (the
  * same sum); the render writes these taps (`adelay` + `volume` per tap, `amix normalize=0`), the wet sum at `mix`
  * and the dry at 1 − `mix`. */
 export function delayTaps(d: NonNullable<Track["delay"]>, bpm = 120) {
   const t = delaySeconds(d, bpm);
   const fb = d.feedback / 100;
   const taps: { at: number; gain: number; side: "both" | "left" | "right" }[] = [];
-  for (let n = 1, g = 1; n <= 40 && g >= 0.001; n++, g *= fb)
+  for (let n = 1, g = 1; n <= 32 && g >= 0.001; n++, g *= fb)
     taps.push({ at: n * t, gain: g, side: d.ping_pong ? (n % 2 ? "left" : "right") : "both" });
   return taps;
 }
 
 /** The reverb bus's rooms: decay to −60 dB and pre-delay, seconds. */
 export const ROOMS = {
-  room: { decay: 0.8, pre: 0.01 },
-  hall: { decay: 2.6, pre: 0.03 },
+  room: { decay: 0.8, pre: 0.005 },
+  hall: { decay: 2.5, pre: 0.02 },
   plate: { decay: 1.6, pre: 0 },
 } as const;
-/** mulberry32: the impulse's noise, the same numbers in the render. */
+/** mulberry32: the impulse's noise (the render draws ffmpeg's own noise under the same envelope). */
 function rng(seed: number) {
   let a = seed >>> 0;
   return () => {

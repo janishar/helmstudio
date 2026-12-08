@@ -48,4 +48,8 @@ Every surface is a token; the stem colours, S and M colours and LED colours are 
 - Delay popup: Tempo is a number field (20-300 BPM); the knob's Time steps through 1/4, 1/8, 1/8., 1/16 when synced.
 - The Inspector (Track) lists Volume, Pan, EQ, Comp, Reverb, **Delay, Limiter**, Automation; a row opens its popup. Clip: Start, Length, Level, Fade in, Fade out, Clip ›.
 - A clip pill names its track on the track's first clip only (as the board draws it).
-- Split stems (Add, strip menu) and Regenerate part are greyed with "Not ready yet" until their phases land.
+- Regenerate part is greyed with "Not ready yet" (the music pack). Split stems (the empty state's tile, Add, the strip
+  menu) opens the Split stems dialog (MX2, a Modal 460 wide in ExportDialog's option-A parts): the source take with
+  Change, the parts as a Segmented of toggles (Vocals Drums Bass Other, plus Guitar Piano for BS-Roformer-SW), a Model
+  setting card; foot "4 stems", then "Splitting 40%", errors inline (a model not on this Mac links to Models). Its
+  stems land as tracks named by part. A strip already a stem greys Split stems "Already a stem".

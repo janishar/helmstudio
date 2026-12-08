@@ -9,6 +9,8 @@ import {
   colourOf,
   dbText,
   editMix,
+  renderMix,
+  splitStems,
   faderDb,
   faderTop,
   freshId,
@@ -186,6 +188,48 @@ describe("calls to studio", () => {
     ]);
     expect(post.mock.calls[0][1]).toMatchObject({ body: { revision: 5 } });
   });
+
+  it("renders at the mix's revision and waits for the job; a failed one throws its detail", async () => {
+    const post = vi
+      .spyOn(api, "POST")
+      .mockResolvedValue(ok({ id: "j1", status: "queued" }) as never);
+    const get = vi
+      .spyOn(api, "GET")
+      .mockResolvedValueOnce(ok({ id: "j1", status: "running" }) as never)
+      .mockResolvedValueOnce(ok({ id: "j1", status: "succeeded", take_id: "t9" }) as never);
+    const job = await renderMix({ id: "m1", revision: 4 }, { mode: "master", lufs: -14 }, () =>
+      Promise.resolve(),
+    );
+    expect(job.take_id).toBe("t9");
+    expect(post.mock.calls[0][1]).toMatchObject({
+      body: { mode: "master", lufs: -14, revision: 4 },
+    });
+    expect(get).toHaveBeenCalledTimes(2);
+    get.mockResolvedValueOnce(
+      ok({ id: "j1", status: "failed", failure: { detail: "ffmpeg broke" } }) as never,
+    );
+    await expect(
+      renderMix({ id: "m1", revision: 4 }, { mode: "mix" }, () => Promise.resolve()),
+    ).rejects.toThrow("ffmpeg broke");
+  });
+
+  it("splits a take and answers its stems in order with their parts", async () => {
+    vi.spyOn(api, "POST").mockResolvedValue(ok({ id: "r1", status: "queued" }) as never);
+    vi.spyOn(api, "GET").mockResolvedValue(
+      ok({
+        id: "r1",
+        status: "succeeded",
+        outputs: [
+          { take_id: "a", audio: { stem: "vocals", duration_s: 2 } },
+          { take_id: "b", audio: { stem: "drums", duration_s: 2 } },
+        ],
+      }) as never,
+    );
+    expect(await splitStems("s1", "htdemucs", undefined, () => Promise.resolve())).toEqual([
+      { id: "a", stem: "vocals", title: "Vocals", seconds: 2 },
+      { id: "b", stem: "drums", title: "Drums", seconds: 2 },
+    ]);
+  });
 });
 
 describe("engine graph", () => {
@@ -265,10 +309,10 @@ describe("mapping (the render's twin)", () => {
       }),
     ).toBe("lowshelf=f=120:t=s:w=1:g=-2,equalizer=f=1200:t=q:w=1:g=1,highshelf=f=8000:t=s:w=1:g=4");
     expect(compressorFilter({ on: true, threshold_db: -20, ratio: 4, makeup_db: 6 })).toBe(
-      "acompressor=threshold=0.1:ratio=4:attack=10:release=100:knee=2.82843:makeup=1.995262",
+      "acompressor=threshold=0.1:ratio=4:attack=3:release=250:makeup=1.995262:knee=8:link=maximum:detection=peak",
     );
     expect(limiterFilter({ ceiling_db: -1, release_ms: 50 })).toBe(
-      "alimiter=limit=0.891251:attack=5:release=50:level=disabled",
+      "alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true",
     );
   });
 
@@ -288,8 +332,8 @@ describe("mapping (the render's twin)", () => {
 
   it("makes the same reverb impulse every time, energy 1 per channel", () => {
     const [l, r] = reverbImpulse("room", 8000);
-    expect(l.length).toBe(Math.round(0.81 * 8000));
-    expect(Array.from(l.slice(0, 80)).every((x) => x === 0)).toBe(true); // the pre-delay
+    expect(l.length).toBe(Math.round(0.805 * 8000));
+    expect(Array.from(l.slice(0, 40)).every((x) => x === 0)).toBe(true); // the pre-delay
     expect(l.reduce((a, x) => a + x * x, 0)).toBeCloseTo(1, 4);
     expect(l).not.toEqual(r);
     expect(reverbImpulse("room", 8000)[0]).toEqual(l);

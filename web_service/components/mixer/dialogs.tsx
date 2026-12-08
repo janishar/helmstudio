@@ -1,8 +1,9 @@
 "use client";
 // The Mixer's dialogs (board docs/mock/MixerBoard.dc.html MX6; design system ExportDialog, option A): Export with its
-// four presets and setting cards, Send to Timeline (Mix | Stems), and Versions. Export and Send need the render
-// (`render_mix`, plan 64 phase 5): until studio has it their button is greyed with why; `onRender` is the call.
+// four presets and setting cards, Send to Timeline (Mix | Stems), Split stems (MX2) and Versions. Export and Send
+// render through `renderMix` (plan 64 phase 5), Split through `splitStems` (phase 6).
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   AudioLines,
   Clock3,
@@ -21,7 +22,7 @@ import { age } from "@/components/magic/header";
 import { byOf } from "@/components/magic/assistant";
 import { api, message, ok, type S } from "@/lib/api";
 import { clock } from "@/lib/format";
-import { LUFS, dbText, mixRevisions, type Mix } from "@/lib/mixer";
+import { LUFS, STEM_MODELS, dbText, mixRevisions, type Mix, type Stem } from "@/lib/mixer";
 
 export type RenderRequest = {
   kind: "mix" | "stems";
@@ -75,7 +76,7 @@ function Card({
 }
 
 const PRESETS = [
-  ["wav", "Mix WAV", "24-bit", Disc3, "#c48bf0"],
+  ["wav", "Mix WAV", "16-bit", Disc3, "#c48bf0"],
   ["mp3", "Mix MP3", "320 kb/s", Music, "#b8abff"],
   ["stems", "Stems ZIP", "WAV", FileArchive, "#9fd88a"],
   ["master", "Master −14", "LUFS", Gauge, "#ff9a6e"],
@@ -114,7 +115,7 @@ export function ExportDialog({
   const range = ranged && loop ? { from: loop.from, to: loop.to } : null;
   const secs = range ? range.to - range.from : length;
   const bytes =
-    format === "mp3" ? (320_000 / 8) * secs : 48_000 * 2 * 3 * secs * (stems ? tracks : 1);
+    format === "mp3" ? (320_000 / 8) * secs : 48_000 * 2 * 2 * secs * (stems ? tracks : 1);
   const pick = (p: Preset) => {
     setPreset(p);
     if (p === "master") setLufs(-14);
@@ -210,12 +211,12 @@ export function ExportDialog({
         <div className="sets">
           <Card
             label="Format"
-            value={format === "mp3" ? "MP3 · 320" : "WAV · 24-bit"}
+            value={format === "mp3" ? "MP3 · 320" : "WAV · 16-bit"}
             Icon={AudioLines}
             k="#c48bf0"
             items={[
               {
-                label: "WAV · 24-bit",
+                label: "WAV · 16-bit",
                 checked: format === "wav",
                 onPick: () => pick(stems ? "stems" : "wav"),
               },
@@ -307,7 +308,9 @@ export function SendDialog({
             disabled={!onSend}
             title={onSend ? undefined : NOT_YET}
             onClick={() =>
-              onSend?.({ stems, timeline: to }).then(onClose, (e) => setError(message(e)))
+              onSend?.({ stems, timeline: stems ? null : to }).then(onClose, (e) =>
+                setError(message(e)),
+              )
             }
           >
             Send
@@ -333,12 +336,12 @@ export function SendDialog({
         <div className="sets">
           <Card
             label="Sequence"
-            value={seq?.name ?? "New"}
+            value={(!stems && seq?.name) || "New"}
             Icon={Disc3}
             k="#f2b84b"
             items={[
               { label: "New sequence", checked: !to, onPick: () => setTo(null) },
-              ...list.map((t) => ({
+              ...(stems ? [] : list).map((t) => ({
                 label: t.name,
                 checked: t.id === to,
                 onPick: () => setTo(t.id),
@@ -407,6 +410,113 @@ export function Versions({
             </div>
           );
         })}
+      </div>
+    </Modal>
+  );
+}
+
+/** Split stems (MX2): the source take, the parts to keep, the model; then Splitting with the run's progress. A model
+ * not on this Mac is studio's 409, shown with a link to Models. */
+export function SplitDialog({
+  open,
+  onClose,
+  source,
+  change,
+  onSplit,
+}: {
+  open: boolean;
+  onClose: () => void;
+  source: { title: string; seconds: number } | null;
+  /** picks another source (the Gallery) */
+  change: () => void;
+  onSplit: (model: S<"StemModel">, keep: Stem[], onStep: (f: number) => void) => Promise<void>;
+}) {
+  const [model, setModel] = useState<S<"StemModel">>("htdemucs");
+  const [drop, setDrop] = useState<Stem[]>([]);
+  const [step, setStep] = useState<number | null>(null);
+  const [error, setError] = useState("");
+  const parts = STEM_MODELS.find((m) => m[0] === model)![2];
+  const keep = parts.filter((p) => !drop.includes(p));
+  const close = () => (setStep(null), setError(""), onClose());
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Split stems"
+      width="w-[min(92vw,460px)]"
+      foot={{
+        status: error ? (
+          <span className="text-bad">
+            {error}
+            {/Models/.test(error) && (
+              <>
+                {" "}
+                <Link className="underline" href="/models">
+                  Models
+                </Link>
+              </>
+            )}
+          </span>
+        ) : step != null ? (
+          `Splitting ${Math.round(step * 100)}%`
+        ) : (
+          `${keep.length} stems`
+        ),
+        actions: (
+          <button
+            type="button"
+            className="key"
+            disabled={!source || !keep.length || step != null}
+            onClick={() => {
+              setError("");
+              setStep(0);
+              onSplit(model, keep, setStep).then(
+                close,
+                (e) => (setStep(null), setError(message(e))),
+              );
+            }}
+          >
+            Split
+          </button>
+        ),
+      }}
+    >
+      <div className="xset flex flex-col gap-3.5">
+        <div className="flex items-center gap-2.5 rounded-field bg-s1 px-3 py-2">
+          <Music size={15} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">
+            {source ? `${source.title} · ${clock(source.seconds)}` : "No take"}
+          </span>
+          <button type="button" className="chip sm" disabled={step != null} onClick={change}>
+            Change
+          </button>
+        </div>
+        <div className="seg w-full" role="group" aria-label="Stems">
+          {parts.map((p) => (
+            <button
+              key={p}
+              type="button"
+              className="flex-1"
+              aria-pressed={!drop.includes(p)}
+              onClick={() => setDrop((d) => (d.includes(p) ? d.filter((x) => x !== p) : [...d, p]))}
+            >
+              {p[0].toUpperCase() + p.slice(1)}
+            </button>
+          ))}
+        </div>
+        <div className="sets">
+          <Card
+            label="Model"
+            value={STEM_MODELS.find((m) => m[0] === model)![1]}
+            Icon={AudioLines}
+            k="#d59bf6"
+            items={STEM_MODELS.map(([v, label, ps]) => ({
+              label: `${label} · ${ps.length}`,
+              checked: v === model,
+              onPick: () => setModel(v),
+            }))}
+          />
+        </div>
       </div>
     </Modal>
   );
