@@ -1885,7 +1885,7 @@ function AskPop({
  * dip. */
 function DipBars({ dips, act, onKeep }: { dips: Block[]; act: Act; onKeep: (id: string) => void }) {
   return dips.map((b) => (
-    <DipWarn key={b.id} text={`${b.name} was made before the crossfade: it dips instead.`}>
+    <DipWarn key={b.id} text={`${b.name.split(" · ")[0]} dips`}>
       <button
         type="button"
         className="chip"
@@ -1896,7 +1896,7 @@ function DipBars({ dips, act, onKeep }: { dips: Block[]; act: Act; onKeep: (id: 
         Run again
       </button>
       <button type="button" className="ghost h-[30px]" onClick={() => onKeep(b.id)}>
-        Keep dip
+        Keep
       </button>
     </DipWarn>
   ));

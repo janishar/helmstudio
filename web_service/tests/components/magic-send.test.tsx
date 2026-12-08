@@ -15,6 +15,7 @@ import {
   boardSequence,
   currentSend,
   useSendFlows,
+  sendSummary,
   type SendApi,
   type Send,
   type SendPlan,
@@ -107,6 +108,10 @@ describe("the send dialog's rows", () => {
       { kind: "voice", text: "2 lines on A2", note: "linked to their shots" },
       { kind: "music", text: "1 cue on A3", note: "" },
     ]);
+  });
+  it("MD14: one line of what goes", () => {
+    expect(sendSummary(plan)).toBe("3 shots · 2 lines · 1 cue · 4 joins");
+    expect(sendSummary({ ...plan, goes: [], joins: [] })).toBe("Nothing has a take yet");
   });
   it("the joins by what happens to them, the board's cuts kept with the dissolves", () => {
     expect(joinRows(plan, 1)).toEqual([

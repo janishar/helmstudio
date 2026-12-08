@@ -139,7 +139,7 @@ describe("the change drawn on the board", () => {
     expect(added.className).toContain("outline-dashed");
     const bar = screen.getByRole("group", { name: "Assistant's change" });
     expect(bar.textContent).toContain("Added Shot 9");
-    expect(bar.textContent).toContain("≈ 6 min to run · mac-studio");
+    expect(bar.textContent).toContain("≈ 6 min · mac-studio");
     // its menu, on the bar and on a block it draws
     fireEvent.contextMenu(added);
     expect(screen.getByRole("menuitem", { name: /Apply/ })).toBeTruthy();

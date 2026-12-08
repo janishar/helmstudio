@@ -70,7 +70,7 @@ export function useProposal(board: { id: string; doc: Doc; revision: number; rel
       drawn && "error" in drawn
         ? drawn.error
         : card?.board && card.board.base_revision !== board.revision
-          ? "The board changed since; Apply will be refused"
+          ? "Board changed"
           : "",
     answer: (yes: boolean) => card && server.answer(card.id, yes),
   };
@@ -112,7 +112,7 @@ export function ProposalBar({
           title="The estimate to run what it adds"
         >
           <Clock3 size={13} aria-hidden />
-          <b className="text-t1">{run.replace(/^about /, "≈ ")} to run</b>
+          <b className="text-t1">{run.replace(/^about /, "≈ ")}</b>
           {host && ` · ${host}`}
         </span>
       )}

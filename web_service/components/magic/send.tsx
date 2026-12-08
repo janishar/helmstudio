@@ -141,6 +141,22 @@ export function goesRows(p: SendPlan): { kind: string; text: string; note: strin
   });
 }
 
+/** MD14's one line: "4 shots · 1 cue · 3 sounds · 2 joins" (the rows behind Show). */
+export function sendSummary(p: SendPlan): string {
+  const n = new Map<string, number>();
+  for (const g of p.goes) {
+    const k = BADGE[g.kind] ?? "sound";
+    n.set(k, (n.get(k) ?? 0) + g.blocks);
+  }
+  const parts = [...n].map(([k, c]) => {
+    const [one, many] = NOUN[k] ?? ["block", "blocks"];
+    return `${c} ${c === 1 ? one : many}`;
+  });
+  const joins = p.joins.filter((j) => j.how !== "skipped").length;
+  if (joins) parts.push(`${joins} join${joins === 1 ? "" : "s"}`);
+  return parts.join(" · ") || "Nothing has a take yet";
+}
+
 /** The joins grouped by what happens to them (frame 9's Joins): "Dissolve, Cut" kept as they are. */
 export function joinRows(
   p: SendPlan,
@@ -310,13 +326,7 @@ function SendDialog({
   onSent: (s: Send) => void;
 }) {
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Send to Timeline"
-      aside={<span className="text-[12px] text-t2">a new sequence</span>}
-      width="w-[min(96vw,560px)]"
-    >
+    <Modal open={open} onClose={onClose} title="Send to Timeline" width="w-[min(96vw,560px)]">
       {open && <SendBody doc={doc} sends={sends} onClose={onClose} onSent={onSent} />}
     </Modal>
   );
@@ -338,6 +348,7 @@ function SendBody({
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [full, setFull] = useState(false);
+  const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let gone = false;
@@ -372,93 +383,89 @@ function SendBody({
     }
   };
   const bakes = plan?.bakes ?? 0;
+  // MD14: the name, one line of what goes (its rows behind Show), the warnings short; Bake N · ≈ time by Send
   return (
     <div className="mg-side flex flex-col gap-2.5">
-      {full && <Full />}
       {error && <ErrorNote>{error}</ErrorNote>}
-      {!plan && !full && !error && <p className="text-[13px] text-t2">Looking at the board…</p>}
+      {!plan && !full && !error && (
+        <div role="status" aria-label="Loading" className="skl">
+          <span className="sk h-9" />
+          <span className="sk h-4" style={{ width: "60%" }} />
+        </div>
+      )}
       {plan && (
         <>
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="flex flex-col gap-1 text-[12px] text-t2">
-              Name
-              <input
-                className="in h-9 px-2.5 text-[13px] text-t1"
-                value={name}
-                maxLength={80}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <div className="flex flex-col gap-1 text-[12px] text-t2">
-              From
-              <span className="in mono flex h-9 items-center px-2.5 text-[13px] text-t1">
-                rev {plan.revision} · now
-              </span>
-            </div>
+          <input
+            aria-label="Name"
+            className="in h-10 px-2.5 text-ui text-t1"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <div className="flex items-center gap-2 text-ui">
+            <span className="min-w-0 truncate">{sendSummary(plan)}</span>
+            <button
+              type="button"
+              className="ghost h-7 px-2 text-meta"
+              aria-expanded={more}
+              aria-controls="send-rows"
+              onClick={() => setMore((x) => !x)}
+            >
+              {more ? "Hide" : "Show"}
+            </button>
           </div>
-          <h3 className="m-0 mt-1 text-[13px]">Goes</h3>
-          {goesRows(plan).map((g, i) => (
-            <div key={i} className="nr">
-              <span className={`kb k-${g.kind}`}>
-                {KIND_NAME[g.kind as keyof typeof KIND_NAME]}
-              </span>
-              {g.text}
-              {g.note && <span className="mono">{g.note}</span>}
-            </div>
-          ))}
-          {!plan.goes.length && <span className="text-[12px] text-t2">Nothing has a take yet</span>}
-          {(plan.joins.length > 0 || plan.effects.length > 0 || cutsOf(doc) > 0) && (
-            <h3 className="m-0 mt-1 text-[13px]">Joins</h3>
-          )}
-          {joinRows(plan, cutsOf(doc)).map((j) => (
-            <div key={j.note} className="nr">
-              {JOIN_HOW_ICON[j.how]?.({ size: 14 })}
-              {j.names}
-              <span className="mono">{j.note}</span>
-            </div>
-          ))}
-          {plan.effects.map((e, i) => (
-            <div key={`${e.block}-${i}`} className="nr">
-              <EffectIcon />
-              Effects · {e.name.split(" · ")[0]} on{" "}
-              {doc.blocks.find((b) => b.id === e.block)?.name.split(" · ")[0] ?? e.block}
-              <span className="mono">
-                {e.how === "baked" ? "baked into its clip" : "not baked"}
-              </span>
-            </div>
-          ))}
-          {plan.warnings.map((w) => {
-            const [head, rest] = w.split(": ");
-            return (
-              <div key={w} className="warn" role="note">
-                <b>{head}</b>
-                {rest && <span>{rest}</span>}
+          <div id="send-rows" hidden={!more} className="flex flex-col gap-1.5">
+            {goesRows(plan).map((g, i) => (
+              <div key={i} className="nr">
+                <span className={`kb k-${g.kind}`}>
+                  {KIND_NAME[g.kind as keyof typeof KIND_NAME]}
+                </span>
+                {g.text}
+                {g.note && <span className="mono">{g.note}</span>}
               </div>
-            );
-          })}
-          <p className="m-0 text-[12px] text-t2">
-            Storyboard frames and assets stay here. The board stays as it is.
-          </p>
+            ))}
+            {joinRows(plan, cutsOf(doc)).map((j) => (
+              <div key={j.note} className="nr">
+                {JOIN_HOW_ICON[j.how]?.({ size: 14 })}
+                {j.names}
+                <span className="mono">{j.note}</span>
+              </div>
+            ))}
+            {plan.effects.map((e, i) => (
+              <div key={`${e.block}-${i}`} className="nr">
+                <EffectIcon />
+                {e.name.split(" · ")[0]} on{" "}
+                {doc.blocks.find((b) => b.id === e.block)?.name.split(" · ")[0] ?? e.block}
+                <span className="mono">{e.how === "baked" ? "baked" : "not baked"}</span>
+              </div>
+            ))}
+          </div>
+          {plan.warnings.map((w) => (
+            <span key={w} className="text-meta text-warn" role="note">
+              {w.split(": ")[0]}
+            </span>
+          ))}
         </>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      {full && <Full />}
+      <div className="-mx-5 mt-1 flex flex-wrap items-center gap-2 border-t border-s5 px-5 pt-3">
         {plan && bakes > 0 && (
           <span className="est" title="How long the bakes take on the media host">
             <Clock size={13} aria-hidden />
             <b>
-              Bake {bakes} {bakes === 1 ? "join" : "joins"}
+              Bake {bakes}
               {plan.bake_seconds != null ? ` · ${estText(plan.bake_seconds, true)}` : ""}
             </b>
             {plan.host ? ` · ${plan.host}` : ""}
           </span>
         )}
         <span className="grow" />
-        <button type="button" className="chip bevel rounded-field bg-s4" onClick={onClose}>
+        <button type="button" className="ghost" onClick={onClose}>
           Cancel
         </button>
         <button
           type="button"
-          className="key h-9 rounded-xl px-4 text-[13px]"
+          className="key h-key rounded-xl px-4 text-ui"
           disabled={!plan || full || busy}
           onClick={() => void go()}
         >
@@ -469,12 +476,15 @@ function SendBody({
   );
 }
 
-/** At 100 sequences (frame 9). */
+/** At 100 sequences (MD14): the count and the way out, Open Timeline. */
 function Full() {
   return (
-    <div className="warn" role="alert">
-      <b>100 sequences is the most</b>
-      <span>Delete one in Timeline to send again</span>
+    <div className="flex items-center gap-2 text-meta text-warn" role="alert">
+      <b>100 sequences</b>
+      <span className="grow" />
+      <Link className="chip h-8" href="/timeline">
+        Open Timeline
+      </Link>
     </div>
   );
 }
@@ -640,15 +650,71 @@ export function MorphDialog({
     <Modal
       open={!!t}
       onClose={onClose}
-      title={t?.between ? `Morph · ${short(t.between[0])} → ${short(t.between[1])}` : "Morph"}
+      title="Morph"
+      aside={
+        t?.between && (
+          <span className="text-meta text-t2">
+            {short(t.between[0])} → {short(t.between[1])}
+          </span>
+        )
+      }
       width="w-[min(94vw,460px)]"
     >
+      {/* MD20: the prompt, the takes, then Model ▾ and Length ▾ as chips by Generate */}
       {t && (
         <div className="mg-side flex flex-col gap-2.5">
-          <label className="flex flex-col gap-1 text-[12px] text-t2">
-            Model
+          {/* API 1.89: the morph's own prompt (absent: the clip goes from one frame to the other with none) */}
+          <SavedTextArea
+            expand="Prompt"
+            aria-label="Prompt"
+            className="in min-h-[77px] px-2.5 py-2 text-ui leading-[19px] text-t1"
+            placeholder="Prompt"
+            saved={t.request?.prompt ?? ""}
+            onSave={(text) => {
+              const prompt = text.trim();
+              if (prompt === (t.request?.prompt ?? "")) return;
+              const request: MagicRequest = {
+                ...(t.request ?? { kind: "video" }),
+                kind: "video",
+                prompt,
+              };
+              if (!prompt) delete request.prompt;
+              set({ request });
+            }}
+          />
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Takes">
+            {(t.takes ?? []).map((tid, i) => {
+              const shown = morphTake(t) === tid;
+              return (
+                <button
+                  key={tid}
+                  type="button"
+                  className="h-12 w-20 rounded-[9px] bg-s4 bg-cover bg-center"
+                  style={{
+                    backgroundImage: act.takes[tid]?.art,
+                    boxShadow: shown ? "0 0 0 2px var(--a1)" : undefined,
+                  }}
+                  aria-pressed={t.pinned === tid}
+                  aria-label={`Take ${i + 1}${t.pinned === tid ? ", pinned" : ""}`}
+                  title={t.pinned === tid ? "Pinned: click to unpin" : "Pin this take"}
+                  onClick={() => set({ pinned: t.pinned === tid ? null : tid })}
+                />
+              );
+            })}
+            {!t.takes?.length && (
+              <span className="text-meta text-t2">
+                {st.s === "running"
+                  ? `${st.progress}%`
+                  : st.s === "failed"
+                    ? `Failed: ${st.error}`
+                    : "No takes yet"}
+              </span>
+            )}
+          </div>
+          <div className="-mx-5 flex flex-wrap items-center gap-2 border-t border-s5 px-5 pt-3">
             <select
-              className="in h-9 px-2 text-[13px] text-t1"
+              aria-label="Model"
+              className="chip h-8 text-meta"
               value={model ?? ""}
               disabled={!models.length}
               onChange={(e) =>
@@ -663,100 +729,34 @@ export function MorphDialog({
             >
               {models.map((m) => (
                 <option key={m.workflow_id} value={m.workflow_id}>
-                  {m.name} · first + last
+                  {m.name}
                 </option>
               ))}
-              {!models.length && <option value="">No model takes a first and a last frame</option>}
+              {!models.length && <option value="">Model</option>}
             </select>
-          </label>
-          {/* API 1.89: the morph's own prompt (absent: the clip goes from one frame to the other with none) */}
-          <label className="flex flex-col gap-1 text-[12px] text-t2">
-            Prompt
-            <SavedTextArea
-              expand="Prompt"
-              aria-label="Prompt"
-              className="in min-h-[77px] px-2.5 py-2 text-[13px] leading-[19px] text-t1"
-              placeholder="How one becomes the other (optional)"
-              saved={t.request?.prompt ?? ""}
-              onSave={(text) => {
-                const prompt = text.trim();
-                if (prompt === (t.request?.prompt ?? "")) return;
-                const request: MagicRequest = {
-                  ...(t.request ?? { kind: "video" }),
-                  kind: "video",
-                  prompt,
-                };
-                if (!prompt) delete request.prompt;
-                set({ request });
-              }}
-            />
-          </label>
-          <div className="flex flex-col gap-1 text-[12px] text-t2">
-            Length
-            <div className="flex gap-1.5" role="group" aria-label="Length">
-              {LENGTHS.map((s) => {
-                const f = Math.round(s * fps);
-                return (
-                  <button
-                    key={s}
-                    type="button"
-                    className={`chip bevel h-8 rounded-[9px] text-[12px] ${t.length === f ? "on" : ""}`}
-                    aria-pressed={t.length === f}
-                    onClick={() => set({ length: f })}
-                  >
-                    {s} s
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1 text-[12px] text-t2">
-            Takes
-            <div className="flex flex-wrap gap-1.5">
-              {(t.takes ?? []).map((tid, i) => {
-                const shown = morphTake(t) === tid;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    className="h-12 w-20 rounded-[9px] bg-s4 bg-cover bg-center"
-                    style={{
-                      backgroundImage: act.takes[tid]?.art,
-                      boxShadow: shown ? "0 0 0 2px var(--acc, #ff9ad0)" : undefined,
-                    }}
-                    aria-pressed={t.pinned === tid}
-                    aria-label={`Take ${i + 1}${t.pinned === tid ? ", pinned" : ""}`}
-                    title={t.pinned === tid ? "Pinned: click to unpin" : "Pin this take"}
-                    onClick={() => set({ pinned: t.pinned === tid ? null : tid })}
-                  />
-                );
-              })}
-              {!t.takes?.length && (
-                <span className="text-[12px] text-t2">
-                  {st.s === "running"
-                    ? `Generating… ${st.progress}%`
-                    : st.s === "failed"
-                      ? `Failed: ${st.error}`
-                      : "No takes yet"}
-                </span>
-              )}
-            </div>
-          </div>
-          <p className="m-0 text-[12px] text-t2">
-            From {short(t.between![0])}&rsquo;s last frame to {short(t.between![1])}&rsquo;s first;
-            sent as its own clip.
-          </p>
-          <div className="flex items-center gap-2">
+            <select
+              aria-label="Length"
+              className="chip h-8 text-meta"
+              value={t.length}
+              onChange={(e) => set({ length: +e.target.value })}
+            >
+              {[...new Set([...LENGTHS.map((s) => Math.round(s * fps)), t.length])].map((f) => (
+                <option key={f} value={f}>
+                  {secs(f, fps)}
+                </option>
+              ))}
+            </select>
+            {!models.length && <span className="text-meta text-t2">No first-and-last model</span>}
+            <span className="grow" />
             {estimate?.seconds != null && (
               <span className="est">
                 <b>{estText(estimate.seconds, true)}</b>
                 {estimate.host ? ` · ${estimate.host}` : ""}
               </span>
             )}
-            <span className="grow" />
             <button
               type="button"
-              className="key h-9 rounded-xl px-4 text-[13px]"
+              className="key h-key rounded-xl px-4 text-ui"
               disabled={!!act.runOff || !models.length || st.s === "running"}
               title={act.runOff}
               onClick={() => act.run([t.id])}
