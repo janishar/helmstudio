@@ -3,7 +3,10 @@
   "version": "0.1.0-alpha.12",
   "private": true,
   "scripts": {
+    "wasm": "node -e \"require('fs').cpSync('node_modules/pdfjs-dist/wasm', 'public/pdfjs/wasm', { recursive: true })\"",
+    "predev": "npm run wasm",
     "dev": "next dev",
+    "prebuild": "npm run wasm",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

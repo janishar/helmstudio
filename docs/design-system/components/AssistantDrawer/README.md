@@ -49,9 +49,9 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 ### Attach any file, 2026-12-08 (alpha.12 row 4; board Assistant 12g; API 1.146)
 
-- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text, at most 4 and 60k characters in all. Video from alpha.13 row 3 (below).
+- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text (a scan as pictures, below), at most 4 and 60k characters in all. Video from alpha.13 row 3 (below).
 - Chips `att-chip` in a wrapping row (`att-row` in your message, 4px apart): an image its 36 × 24 picture; audio `i.ico` "♪" and its length ("rain-loop · 0:12"); a file `i.ico` a page icon (lucide FileText 13px) and its size ("script.fountain · 12 KB", a PDF "brief.pdf · 3 pages"). `i.ico`: `s5`, `t1b`, centred. In the box each has × "Remove <name>".
-- A file the message can't take: the chip `att-chip bad` (1px `bad` ring) and one `att-err` line under the chips (11/15, `bad`, `role="alert"`): "No text in this PDF", "Files over 60k characters" (the file that passes the cap and those after it). Send waits until it is removed.
+- A file the message can't take: the chip `att-chip bad` (1px `bad` ring) and one `att-err` line under the chips (11/15, `bad`, `role="alert"`): "Files over 60k characters" (the file that passes the cap and those after it). Send waits until it is removed.
 - Refused on attach (the drawer's error line): "Attach images, audio, video, text or PDF", "At most 4 files", "At most 8 images, audio and video" (video from alpha.13 row 3).
 - "This model can't see images" shows only for an attached image.
 
@@ -61,3 +61,10 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Chip: the poster as the 36 × 24 picture (`i.pic.vid`, cover) with a 9px white "▶" centred (text-shadow), then name and length ("street.mp4 · 0:24"); the same in your message.
 - While busy the chip says its step: "clip.mov · Optimising 40%", "· Uploading 48%"; × stops the conversion or the upload.
 - Can't convert: the drawer's error line "Can't convert this video here. Use MP4 (H.264)."; no chip.
+
+### Attach a PDF, 2026-12-09 (alpha.13 row 53; board Assistant 12i)
+
+- The file chip (page icon). Long: cut at a page, "script.pdf · 40 of 120 pages". Scanned (no text): its first 4 pages upload as pictures, "· uploading…" until they have, then "scan.pdf · 4 of 9 pages"; Send waits.
+- Your message: the page pictures as image chips ("scan p1"), then the PDF chip ("scan.pdf · 9 pages").
+- Page pictures count with images, audio and video: past 8 the PDF's chip goes `bad` with "At most 8 images, audio and video".
+- A blank drawn page is left out. The chip goes `bad`: "Can't read this file" (no page drew), "Can't upload", "Over 100 MB".
