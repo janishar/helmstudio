@@ -6,7 +6,7 @@
 // part, named, with the consent tick, heard through the workflow that clones (ZONOS3) before Save voice. The take
 // action Save as voice opens it with that take. An element's Voice tile comes with API 1.32.
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Ellipsis, Mic, Pause, Play, Scissors, Wand2 } from "lucide-react";
+import { Ellipsis, Mic, Pause, Play, Plus, Upload as UploadIcon } from "lucide-react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
 import { key, openMenu, type Item as Entry } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
@@ -285,7 +285,8 @@ export function VoicePicker({
     onClose();
   };
   const [picked, setPicked] = useState(value);
-  const [tab, setTab] = useState<"presets" | "mine">("presets");
+  // a preset family's tab, or Mine ("" = the first family, RedesignCards 2.8 open point 8 a)
+  const [tab, setTab] = useState<string>("");
   // each opening starts on the voice the param holds (Save as voice: on the clone view)
   const [was, setWas] = useState(open);
   if (was !== open) {
@@ -303,18 +304,47 @@ export function VoicePicker({
     setView("list");
   };
   const designed = view === "clone" && !!take && !!designedOf(take);
+  // RedesignCreateDeep CD10: + New opens "New voice", Design | Clone on its title line (a take's Save as voice keeps
+  // its own title: it clones that take)
+  const both = !!ctx.design && !!ctx.clone && !take;
   return (
     <Modal
       open={open}
       onClose={close}
       title={
-        view === "design"
-          ? "Design a voice"
-          : view === "clone"
+        view === "list"
+          ? "Voice"
+          : take
             ? designed
               ? "Save as voice"
               : "Clone from a clip"
-            : "Voice"
+            : "New voice"
+      }
+      tools={
+        view !== "list" &&
+        both && (
+          <div role="group" aria-label="New voice from" className="seg">
+            {(
+              [
+                ["design", "Design"],
+                ["clone", "Clone"],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => {
+                  if (view === v) return;
+                  drop();
+                  setView(v);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )
       }
       width="w-[min(94vw,880px)]"
       back={
@@ -333,8 +363,9 @@ export function VoicePicker({
           setPicked={setPicked}
           tab={tab}
           setTab={setTab}
-          onDesign={ctx.design && (() => setView("design"))}
-          onClone={ctx.clone && (() => setView("clone"))}
+          onNew={
+            ctx.design || ctx.clone ? () => setView(ctx.design ? "design" : "clone") : undefined
+          }
           onCancel={close}
           onUse={(id) => {
             onPick(id);
@@ -408,20 +439,20 @@ function VoiceList({
   ctx,
   picked,
   setPicked,
-  tab,
+  tab: tabValue,
   setTab,
-  onDesign,
-  onClone,
+  onNew,
   onCancel,
   onUse,
 }: {
   ctx: VoiceCtx;
   picked: string;
   setPicked: (id: string) => void;
-  tab: "presets" | "mine";
-  setTab: (t: "presets" | "mine") => void;
-  onDesign?: () => void;
-  onClone?: () => void;
+  /** a preset family, "mine", or "" (the first family) */
+  tab: string;
+  setTab: (t: string) => void;
+  /** + New: the New voice step (Design, Clone) */
+  onNew?: () => void;
   onCancel: () => void;
   onUse: (id: string) => void;
 }) {
@@ -429,8 +460,6 @@ function VoiceList({
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [lang, setLang] = useState<Record<string, string>>({});
-  // a family none of whose voices fit starts folded (docs/mock/VoicePickerZonos3.dc.html: Qwen3-TTS on ZONOS3)
-  const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const { playing, toggle } = usePlayer();
@@ -464,6 +493,11 @@ function VoiceList({
     .sort((a, b) => +b.fits - +a.fits || a.i - b.i);
   const mine = all.filter((x) => x.source === "mine");
   const presets = groups.reduce((n, g) => n + g.voices.length, 0);
+  // the tab shown: the one picked if it is still there, else the first family, else Mine
+  const tab =
+    tabValue === "mine" || groups.some((g) => g.family === tabValue)
+      ? tabValue
+      : (groups[0]?.family ?? "mine");
   // a workflow that takes clips (ZONOS3): Mine counts what fits and says why each does
   const clips = takesClips(wf);
   const mineFit = mine.filter((x) => !reason(x)).length;
@@ -639,50 +673,38 @@ function VoiceList({
     );
   };
 
+  // RedesignCreateDeep CD10: a read that failed is the empty state's "Voices didn't load · Retry"
   const status = !items ? (
-    !error && <p className="text-[13px] text-t2">Loading voices…</p>
+    error ? (
+      <div className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2" title={error}>
+        Voices didn&apos;t load
+        <button type="button" className="chip" onClick={() => void load()}>
+          Retry
+        </button>
+      </div>
+    ) : (
+      <div aria-label="Loading voices" className="grid grid-cols-3 gap-2.5">
+        {[0, 1, 2].map((i) => (
+          <i key={i} aria-hidden className="block h-14 animate-pulse rounded-xl bg-s3" />
+        ))}
+      </div>
+    )
   ) : tab === "mine" && !mine.length ? (
-    <p className="text-[13px] text-t2">
-      No voices of your own yet
-      {onClone && onDesign
-        ? ": clone one from a clip or design one from words."
-        : onDesign
-          ? ": design one from words."
-          : onClone
-            ? ": clone one from a clip."
-            : "."}
-    </p>
-  ) : tab === "presets" && !presets ? (
-    <p className="text-[13px] text-t2">No runner publishes starter voices now.</p>
+    <p className="py-6 text-center text-[13px] text-t2">None yet</p>
+  ) : !presets && tab !== "mine" ? (
+    <p className="text-[13px] text-t2">No presets now</p>
   ) : null;
+  const family = groups.find((g) => g.family === tab);
 
   return (
-    <VisualPicker<"presets" | "mine", never>
+    <VisualPicker<string, never>
       info="Presets come with the models; play one to hear it. Yours are voices you cloned from a clip or designed from words. Saved voices count toward the 200 items you can keep."
       action={
-        (onClone || onDesign) && (
-          <>
-            {onClone && (
-              <button
-                type="button"
-                onClick={onClone}
-                className="flex h-8 items-center gap-1.5 rounded-full bg-s3 px-3 text-[12px] font-semibold"
-              >
-                <Scissors size={14} aria-hidden />
-                Clone from a clip
-              </button>
-            )}
-            {onDesign && (
-              <button
-                type="button"
-                onClick={onDesign}
-                className="flex h-8 items-center gap-1.5 rounded-full bg-s3 px-3 text-[12px] font-semibold"
-              >
-                <Wand2 size={14} aria-hidden />
-                Design a voice
-              </button>
-            )}
-          </>
+        onNew && (
+          <button type="button" className="ghost" onClick={onNew}>
+            <Plus size={14} aria-hidden />
+            New
+          </button>
         )
       }
       search={{
@@ -692,31 +714,25 @@ function VoiceList({
         onChange: setQ,
         className: "flex-[1_1_260px]",
       }}
+      // RedesignCards 2.8 (open point 8 a): a tab per preset family and Mine, each with its count
       filters={[
         {
           label: "Voices",
           kind: "tab",
           options: [
-            ["presets", `Presets · ${presets}`],
-            ["mine", clips ? `Mine · ${mineFit} fit` : `Mine · ${mine.length}`],
+            ...groups.map((g) => [g.family, `${ctx.familyTitle(g.family)} ${g.voices.length}`] as const),
+            ["mine", clips ? `Mine ${mineFit} fit` : `Mine ${mine.length}`] as const,
           ],
           value: tab,
           onChange: setTab,
         },
       ]}
-      error={error}
+      error={items ? error : undefined}
       status={status}
       listLabel="Voices"
-      grid={tab === "presets" ? "gap-3.5" : "grid-cols-2 gap-2.5"}
+      grid={tab !== "mine" ? "gap-3.5" : "grid-cols-2 gap-2.5"}
       footer={
         <>
-          {tab === "mine" && clips && mine.length > 0 && (
-            <p className="m-0 text-[12px] text-t2">
-              {mineFit === mine.length ? `All ${mine.length}` : `${mineFit} of ${mine.length}`} fit{" "}
-              {wfTitle}. A cloned voice is a voice print of its clip. A designed voice fits once it
-              is saved with the clip you heard: {wfTitle} clones that clip, not the words.
-            </p>
-          )}
           {/* PickerShell's footer (RedesignCreateDeep CD10): picked / 1, Cancel, Use */}
           <div className="mfoot">
             <span className="mfoot-st">{pickable ? 1 : 0} / 1</span>
@@ -737,8 +753,9 @@ function VoiceList({
         </>
       }
     >
-      {tab === "presets"
-        ? groups.map((g) => {
+      {tab !== "mine"
+        ? family &&
+          [family].map((g) => {
             // the chips by their names (VoicePickerZonos3.dc.html: English, French, … Telugu)
             const langs = [...new Set(g.voices.map((x) => baseLanguage(x.voice?.language)))]
               .filter(Boolean)
@@ -749,80 +766,44 @@ function VoiceList({
             const shown = g.voices.filter(
               (x) => (!many || !at || baseLanguage(x.voice?.language) === at) && matches(x, q),
             );
-            const title = `${ctx.familyTitle(g.family)} · ${g.voices.length} preset${g.voices.length === 1 ? "" : "s"}`;
-            // a short family none of whose voices fit folds to one line with the reason (a long one keeps its
-            // language chips, docs/mock/VoicePicker.dc.html)
-            const foldable = !g.fits && !many;
-            const open = !foldable || !!unfolded[g.family] || !!q.trim();
             return (
               <li key={g.family} className="flex flex-col gap-2">
-                {foldable ? (
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    onClick={() => setUnfolded((m) => ({ ...m, [g.family]: !open }))}
-                    className="flex h-10 items-center gap-2 rounded-xl border border-dashed border-s5 px-2.5 text-left text-t2"
-                  >
-                    <ChevronRight
-                      size={16}
-                      aria-hidden
-                      className={`shrink-0 transition-transform ${open ? "rotate-90" : ""}`}
-                    />
-                    <span className="heading">{title}</span>
-                    <span className="mono truncate text-[11px]">
-                      {/* the board's words: "Ryan is for Qwen3-TTS" (the reason names the family's id) */}
-                      {(reason(g.voices[0]) ?? "").replace(
-                        /^voice (.+) is for \S+$/,
-                        (_, name) => `${name} is for ${ctx.familyTitle(g.family)}`,
-                      )}{" "}
-                      · none of these fit {wfTitle}
-                    </span>
-                  </button>
-                ) : (
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="heading mr-1.5">{title}</h3>
-                    {many ? (
-                      <div role="group" aria-label="Language" className="flex flex-wrap gap-1">
-                        {[["", "All"], ...langs.map((l) => [l, languageName(l, g.family)])].map(
-                          ([l, name]) => (
-                            <button
-                              key={l}
-                              type="button"
-                              aria-pressed={at === l}
-                              onClick={() => setLang((m) => ({ ...m, [g.family]: l }))}
-                              className="chip h-7 px-2.5 text-[12px]"
-                            >
-                              {name}
-                            </button>
-                          ),
-                        )}
-                      </div>
-                    ) : (
-                      langs.length > 1 && (
-                        <span className="mono text-[11px] text-t2">
-                          each with its native language
-                        </span>
-                      )
+                {/* a family none of whose voices fit says so once (each voice keeps its reason) */}
+                {!g.fits && (
+                  <span className="mono text-[11px] text-t2">None fit {wfTitle}</span>
+                )}
+                {many && (
+                  <div role="group" aria-label="Language" className="flex flex-wrap gap-1">
+                    {[["", "All"], ...langs.map((l) => [l, languageName(l, g.family)])].map(
+                      ([l, name]) => (
+                        <button
+                          key={l}
+                          type="button"
+                          aria-pressed={at === l}
+                          onClick={() => setLang((m) => ({ ...m, [g.family]: l }))}
+                          className="chip h-chip-sm px-2.5 text-[12px]"
+                        >
+                          {name}
+                        </button>
+                      ),
                     )}
                   </div>
                 )}
-                {open && (
-                  <ul
-                    aria-label={ctx.familyTitle(g.family)}
-                    className={`m-0 grid list-none grid-cols-3 gap-2.5 p-0.5 ${many ? "max-h-[274px] overflow-y-auto" : foldable ? "max-h-[178px] overflow-y-auto" : ""}`}
-                  >
-                    {shown.map((x) => (
-                      <li
-                        key={x.id}
-                        className={card(picked === x.id, reason(x))}
-                        onContextMenu={(e) => voiceMenu(e, x)}
-                      >
-                        {preview(x, `Play the preview of ${x.name}`)}
-                        {pickButton(x, voiceLine(x))}
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                <ul
+                  aria-label={ctx.familyTitle(g.family)}
+                  className="m-0 grid list-none grid-cols-3 gap-2.5 p-0.5"
+                >
+                  {shown.map((x) => (
+                    <li
+                      key={x.id}
+                      className={card(picked === x.id, reason(x))}
+                      onContextMenu={(e) => voiceMenu(e, x)}
+                    >
+                      {preview(x, `Play the preview of ${x.name}`)}
+                      {pickButton(x, voiceLine(x))}
+                    </li>
+                  ))}
+                </ul>
               </li>
             );
           })
@@ -1089,11 +1070,15 @@ function Designer({
 
   const cannot = !!t.busy || !text.trim() || !line.trim();
   return (
+    // RedesignCreateDeep CD10: Describe (i), Name, Line to say with ▶ Hear, then Cancel and Save
     <div className="flex flex-col gap-3.5">
       <label className={fieldClass}>
-        <span className="flex justify-between">
-          Describe the voice
-          <span className="mono">{text.length} / 2000</span>
+        <span className="flex items-center">
+          Describe
+          <Info>
+            Words for the voice: who, age, tone, pace. Hear it saves them; each line spoken from
+            them may sound a little different. {text.length} / 2000
+          </Info>
         </span>
         <TextArea
           expand="Description"
@@ -1107,63 +1092,56 @@ function Designer({
         />
       </label>
       <label className={fieldClass}>
-        A line to hear it say
-        <input
-          value={line}
-          onChange={(e) => setLine(e.target.value)}
-          className={`${inputClass} h-[38px]`}
-        />
-      </label>
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          disabled={cannot}
-          onClick={() => void t.hear(save, line)}
-          className="bevel flex h-10 items-center gap-2 rounded-field bg-a2 px-4 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
-        >
-          <Play size={14} aria-hidden className="fill-current" />
-          Hear it
-        </button>
-        <span className="mono text-[12px] text-t2">{t.busy || design.label}</span>
-      </div>
-      {t.error && <ErrorNote>{t.error}</ErrorNote>}
-      {t.n > 0 ? (
-        <TryRow n={t.n} clip={t.clip} disabled={cannot} onAgain={() => void t.hear(save, line)} />
-      ) : (
-        <p className="m-0 text-[12px] text-t2">
-          Hear it first. Saves the description; each line spoken from it may sound a little
-          different.
-        </p>
-      )}
-      <label className={fieldClass}>
         Name
         <input
           value={name}
           maxLength={80}
-          placeholder="Untitled voice"
+          placeholder="Name"
           onChange={(e) => setName(e.target.value)}
           className={`${inputClass} h-[38px]`}
         />
       </label>
-      <p className="m-0 text-[12px] text-t2">
-        Save as voice keeps the description. Each try speaks the description again.
-      </p>
-      <div className="flex items-center gap-2">
+      <div className={fieldClass}>
+        <label htmlFor="design-line">Line to say</label>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={cannot}
+            aria-label="Hear it"
+            title={t.busy || design.label}
+            onClick={() => void t.hear(save, line)}
+            className="bevel flex h-[38px] shrink-0 items-center gap-1.5 rounded-field bg-a2 px-3 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
+          >
+            <Play size={14} aria-hidden className="fill-current" />
+            Hear
+          </button>
+          <input
+            id="design-line"
+            value={line}
+            placeholder="Line"
+            onChange={(e) => setLine(e.target.value)}
+            className={`${inputClass} h-[38px] min-w-0 grow`}
+          />
+        </div>
+      </div>
+      {t.busy && <span className="mono text-[12px] text-t2">{t.busy}</span>}
+      {t.error && <ErrorNote>{t.error}</ErrorNote>}
+      {t.n > 0 && (
+        <TryRow n={t.n} clip={t.clip} disabled={cannot} onAgain={() => void t.hear(save, line)} />
+      )}
+      <div className="mfoot">
         <span className="grow" />
-        <button
-          type="button"
-          onClick={onCancel}
-          className="bevel h-9 rounded-field bg-s4 px-3.5 text-[13px]"
-        >
+        <button type="button" onClick={onCancel} className="ghost h-key">
           Cancel
         </button>
         <button
           type="button"
           disabled={!t.n || !!t.busy}
+          title={t.n ? undefined : "Hear it first"}
           onClick={() => void keep()}
-          className="bevel h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
+          className="key"
         >
-          Save as voice
+          Save
         </button>
       </div>
     </div>
@@ -1371,14 +1349,17 @@ function Cloner({
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-2">
-        <span className="text-[12px] text-t2">
-          An audio take, or a video&apos;s sound
-          <Info>Voice clips are never converted: the clone reads the WAV.</Info>
+        <span className="flex items-center text-[12px] text-t2">
+          Clip
+          <Info>
+            An audio take, or a video&apos;s sound, 3 s or more. Voice clips are never converted:
+            the clone reads the WAV.
+          </Info>
         </span>
         {list.error && <ErrorNote>{list.error}</ErrorNote>}
         {list.takes && !takes.length && !up ? (
           <p className="m-0 text-[13px] text-t2">
-            No audio takes or videos with sound of 3 s or more yet.
+            No clips yet
           </p>
         ) : (
           <ul
@@ -1442,7 +1423,8 @@ function Cloner({
           disabled={!!up && !up.error}
           onClick={() => fileInput.current?.click()}
         >
-          Upload a clip
+          <UploadIcon size={14} aria-hidden className="mr-1.5 inline" />
+          Upload
         </button>
         {up &&
           (up.error ? (
@@ -1504,62 +1486,9 @@ function Cloner({
             </div>
           </div>
           {err && <span className="mono text-[12px] text-bad">{err}</span>}
-          {cloner && hears && (
-            <p className="m-0 text-[12px] text-t2">
-              {cloner} makes a voice print from this part. The part is kept with the voice, so
-              deleting the take later doesn&apos;t break it.
-            </p>
-          )}
+
         </div>
       )}
-      <div className={hears ? "grid grid-cols-2 gap-3" : ""}>
-        <label className={fieldClass}>
-          Name
-          <input
-            value={name}
-            maxLength={80}
-            placeholder="Untitled voice"
-            onChange={(e) => setName(e.target.value)}
-            className={`${inputClass} h-[38px]`}
-          />
-        </label>
-        {hears && (
-          <label className={fieldClass}>
-            A line to hear it say
-            <input
-              value={line}
-              onChange={(e) => setLine(e.target.value)}
-              className={`${inputClass} h-[38px]`}
-            />
-          </label>
-        )}
-      </div>
-      {hears && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            disabled={!ready || !!t.busy || !line.trim()}
-            onClick={() => void t.hear(save, line)}
-            className="bevel flex h-10 items-center gap-2 rounded-field bg-a2 px-4 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
-          >
-            <Play size={14} aria-hidden className="fill-current" />
-            Hear it
-          </button>
-          {t.n > 0 ? (
-            <TryRow
-              n={t.n}
-              clip={t.clip}
-              disabled={!ready || !!t.busy || !line.trim()}
-              onAgain={() => void t.hear(save, line)}
-            />
-          ) : (
-            <span className="text-[12px] text-t2">
-              Hear the line in the cloned voice before you save
-            </span>
-          )}
-        </div>
-      )}
-      {t.error && <ErrorNote>{t.error}</ErrorNote>}
       <label className="flex items-start gap-2.5 text-[13px]">
         <input
           type="checkbox"
@@ -1567,36 +1496,74 @@ function Cloner({
           onChange={(e) => setConsent(e.target.checked)}
           className="mt-0.5 size-4 accent-a1"
         />
-        <span className="flex flex-col">
-          I have the right to use this voice
-          <small className="mono text-[11px] text-t2">required · kept with the voice</small>
-        </span>
+        <span title="Required · kept with the voice">I have the right to use this voice</span>
       </label>
-      {!hears && cloner && (
-        <p className="m-0 text-[12px] text-t2">
-          {cloner} clones this voice. {ctx.familyTitle(ctx.workflow.family)} presets cannot be
-          cloned.
-        </p>
+      <div>
+        <label className={fieldClass}>
+          Name
+          <input
+            value={name}
+            maxLength={80}
+            placeholder="Name"
+            onChange={(e) => setName(e.target.value)}
+            className={`${inputClass} h-[38px]`}
+          />
+        </label>
+      </div>
+      {hears && (
+        <div className={fieldClass}>
+          <label htmlFor="clone-line">Line to say</label>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label="Hear it"
+              disabled={!ready || !!t.busy || !line.trim()}
+              onClick={() => void t.hear(save, line)}
+              className="bevel flex h-[38px] shrink-0 items-center gap-1.5 rounded-field bg-a2 px-3 text-[13px] font-semibold text-[var(--on2)] disabled:opacity-50"
+            >
+              <Play size={14} aria-hidden className="fill-current" />
+              Hear
+            </button>
+            <input
+              id="clone-line"
+              value={line}
+              placeholder="Line"
+              onChange={(e) => setLine(e.target.value)}
+              className={`${inputClass} h-[38px] min-w-0 grow`}
+            />
+          </div>
+          {t.n > 0 && (
+            <TryRow
+              n={t.n}
+              clip={t.clip}
+              disabled={!ready || !!t.busy || !line.trim()}
+              onAgain={() => void t.hear(save, line)}
+            />
+          )}
+        </div>
       )}
-      <div className="flex items-center gap-2">
-        <span role="status" className="mono text-[12px] text-t2">
+      {t.error && <ErrorNote>{t.error}</ErrorNote>}
+      <div className="mfoot">
+        <span role="status" className="mfoot-st">
           {status}
         </span>
+        {!hears && cloner && (
+          <Info>
+            {cloner} clones this voice. {ctx.familyTitle(ctx.workflow.family)} presets cannot be
+            cloned.
+          </Info>
+        )}
         <span className="grow" />
-        <button
-          type="button"
-          onClick={onCancel}
-          className="bevel h-9 rounded-field bg-s4 px-3.5 text-[13px]"
-        >
+        <button type="button" onClick={onCancel} className="ghost h-key">
           Cancel
         </button>
         <button
           type="button"
           disabled={!ready || !!t.busy || (hears && !t.n)}
           onClick={() => void keep()}
-          className="bevel h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
+          className="key"
         >
-          Save voice
+          Save
         </button>
       </div>
     </div>

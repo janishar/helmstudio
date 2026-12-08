@@ -150,8 +150,11 @@ const pick = (ctx: VoiceCtx) =>
 
 async function openClone() {
   const list = await screen.findByRole("dialog", { name: "Voice" });
-  fireEvent.click(within(list).getByRole("button", { name: "Clone from a clip" }));
-  return screen.findByRole("dialog", { name: "Clone from a clip" });
+  fireEvent.click(within(list).getByRole("button", { name: "New" }));
+  const d = await screen.findByRole("dialog", { name: "New voice" });
+  const clone = within(d).queryByRole("button", { name: "Clone" });
+  if (clone) fireEvent.click(clone);
+  return d;
 }
 const length = (d: HTMLElement) =>
   within(d).getByText("Length · 3 – 30 s").nextSibling?.textContent;
@@ -190,13 +193,13 @@ describe("Clone from a clip on a workflow that clones", () => {
     fireEvent.click(within(d).getByLabelText(/I have the right to use this voice/));
     expect(within(d).getByRole("status").textContent).toBe("Trim to 3 – 30 s");
     expect(button(d, "Hear it").disabled).toBe(true);
-    expect(button(d, "Save voice").disabled).toBe(true);
+    expect(button(d, "Save").disabled).toBe(true);
 
     fireEvent.change(within(d).getByLabelText(/^Out ·/), { target: { value: "16" } });
     fireEvent.change(within(d).getByLabelText(/^In ·/), { target: { value: "4" } });
     expect(length(d)).toBe("12.0 s");
     expect(within(d).getByRole("status").textContent).toBe("Hear it first");
-    expect(button(d, "Save voice").disabled).toBe(true);
+    expect(button(d, "Save").disabled).toBe(true);
     // consent off again: nothing can be saved or heard
     fireEvent.click(within(d).getByLabelText(/I have the right to use this voice/));
     expect(button(d, "Hear it").disabled).toBe(true);
@@ -221,12 +224,12 @@ describe("Clone from a clip on a workflow that clones", () => {
     expect(String(runs[0].inputs["prompt.text"])).toMatch(/\w/);
     await vi.advanceTimersByTimeAsync(1100);
     expect(await within(d).findByText("Try 1")).toBeTruthy();
-    await waitFor(() => expect(button(d, "Save voice").disabled).toBe(false));
-    fireEvent.click(button(d, "Save voice"));
+    await waitFor(() => expect(button(d, "Save").disabled).toBe(false));
+    fireEvent.click(button(d, "Save"));
     // the voice saved is picked in Mine
     const list = await screen.findByRole("dialog", { name: "Voice" });
     await waitFor(() => expect(within(list).getByText("1 / 1")).toBeTruthy());
-    expect(within(list).getByRole("tab", { name: "Mine · 1 fit" })).toBeTruthy();
+    expect(within(list).getByRole("tab", { name: "Mine 1 fit" })).toBeTruthy();
     expect(made).toHaveLength(1);
   });
 });
@@ -242,11 +245,11 @@ describe("Clone from a clip on Qwen3-TTS", () => {
     expect(
       within(d).getByText("ZONOS3 clones this voice. Qwen3-TTS presets cannot be cloned."),
     ).toBeTruthy();
-    expect(button(d, "Save voice").disabled).toBe(true);
+    expect(button(d, "Save").disabled).toBe(true);
     fireEvent.click(within(d).getByLabelText(/I have the right to use this voice/));
     expect(within(d).getByRole("status").textContent).toBe("Ready");
     fireEvent.change(within(d).getByLabelText("Name"), { target: { value: "Grandad" } });
-    fireEvent.click(button(d, "Save voice"));
+    fireEvent.click(button(d, "Save"));
     await waitFor(() => expect(made).toHaveLength(1));
     expect(made[0]).toMatchObject({
       group: "cloned",
@@ -255,7 +258,7 @@ describe("Clone from a clip on Qwen3-TTS", () => {
     });
     // Qwen takes no clips: Mine counts every voice, no "fit"
     const list = await screen.findByRole("dialog", { name: "Voice" });
-    expect(await within(list).findByRole("tab", { name: "Mine · 1" })).toBeTruthy();
+    expect(await within(list).findByRole("tab", { name: "Mine 1" })).toBeTruthy();
   });
 });
 
@@ -298,7 +301,7 @@ describe("The fit on ZONOS3", () => {
     voice: { source: "designed", design: "Male, 17, tenor, nervous" },
   });
 
-  it("presets: ZONOS3 first with its language chips, Qwen3-TTS folded with the reason", async () => {
+  it("presets: a tab per family, ZONOS3 first with its language chips, Qwen3-TTS's says none fit", async () => {
     // more than nine: the family gets its language chips
     const more = [
       "Imogen",
@@ -321,8 +324,12 @@ describe("The fit on ZONOS3", () => {
     const list = await screen.findByRole("dialog", { name: "Voice" });
     const chips = await within(list).findByRole("group", { name: "Language" });
     expect(within(chips).getByRole("button", { name: "English" })).toBeTruthy();
-    const groups = within(list).getAllByRole("heading", { level: 3 });
-    expect(groups[0].textContent).toBe("ZONOS3 · 10 presets");
+    // RedesignCards 2.8: a tab per family with its count, the one that fits first
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "ZONOS3 10",
+      "Qwen3-TTS 1",
+      "Mine 0 fit",
+    ]);
     expect(within(chips).getByRole("button", { name: "French" })).toBeTruthy();
     // the chips by their names, as the board
     expect(
@@ -333,17 +340,19 @@ describe("The fit on ZONOS3", () => {
     expect(within(list).getAllByText("American female · English")).toHaveLength(9);
     // English by default: Gaspard waits for French
     expect(within(list).queryByText("Gaspard")).toBeNull();
-    const fold = within(list).getByRole("button", { name: /^Qwen3-TTS · 1 preset/ });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.textContent).toContain("Ryan is for Qwen3-TTS · none of these fit ZONOS3");
     expect(within(list).queryByRole("button", { name: /^Ryan/ })).toBeNull();
+    fireEvent.click(within(list).getByRole("tab", { name: "Qwen3-TTS 1" }));
+    expect(within(list).getByText("None fit ZONOS3")).toBeTruthy();
+    expect(
+      within(list).getByRole("button", { name: /^Ryan/ }).getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("Mine · N fit, why each fits, and the reason of one that does not", async () => {
     serve([jon, radio, teen]);
     pick(ctxOf(zonos, zonos));
     const list = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(await within(list).findByRole("tab", { name: "Mine · 2 fit" }));
+    fireEvent.click(await within(list).findByRole("tab", { name: "Mine 2 fit" }));
     const card = (name: string) =>
       [...list.querySelectorAll("[data-pick]")].find((b) => b.textContent?.includes(name))
         ?.textContent;
@@ -352,7 +361,6 @@ describe("The fit on ZONOS3", () => {
     expect(card("Jon")).toContain("cloned · a voice print of its clip");
     expect(card("Night radio host")).toContain("designed · has its clip");
     expect(card("Nervous teen")).toContain("this workflow cannot use a designed voice");
-    expect(within(list).getByText(/^2 of 3 fit ZONOS3\./)).toBeTruthy();
   });
 });
 

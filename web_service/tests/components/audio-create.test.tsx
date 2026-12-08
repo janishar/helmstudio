@@ -180,16 +180,18 @@ describe("Create on an audio workflow", () => {
 
     fireEvent.click(tile);
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    expect(within(dialog).getByRole("tab", { name: "Presets · 2" })).toBeTruthy();
-    expect(within(dialog).getByRole("tab", { name: "Mine · 0 fit" })).toBeTruthy();
-    // grouped by family, each with its count; Ryan greyed with the reason, his preview playable
-    expect(within(dialog).getByText("echo · 1 preset")).toBeTruthy();
-    expect(within(dialog).getByText("qwen3-tts · 1 preset")).toBeTruthy();
-    // a family none of whose voices fit is folded to one line with the reason (VoicePickerZonos3.dc.html)
-    const fold = within(dialog).getByRole("button", { name: /^qwen3-tts · 1 preset/ });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.textContent).toContain("Ryan is for qwen3-tts · none of these fit echo");
-    fireEvent.click(fold);
+    // RedesignCards 2.8 (open point 8 a): a tab per family with its count, the one that fits first, and Mine
+    expect(within(dialog).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "echo 1",
+      "qwen3-tts 1",
+      "Mine 0 fit",
+    ]);
+    expect(within(dialog).getByRole("tab", { name: "echo 1" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    // a family none of whose voices fit says so once; Ryan greyed with the reason, his preview playable
+    fireEvent.click(within(dialog).getByRole("tab", { name: "qwen3-tts 1" }));
+    expect(within(dialog).getByText("None fit echo")).toBeTruthy();
     const r = within(dialog).getByRole("button", { name: /^Ryan/ });
     // greyed, still focusable, its reason read with it; a click picks nothing
     expect(r.getAttribute("aria-disabled")).toBe("true");
@@ -201,9 +203,10 @@ describe("Create on an audio workflow", () => {
     expect(within(dialog).getByText("0 / 1")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Play the preview of Ryan" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Play the preview of Ada" })).toBeNull();
-    // no design template among these workflows that takes only designed voices, but echo's takes them
-    expect(within(dialog).getByRole("button", { name: "Design a voice" })).toBeTruthy();
+    // no design template among these workflows that takes only designed voices, but echo's takes them: + New
+    expect(within(dialog).getByRole("button", { name: "New" })).toBeTruthy();
 
+    fireEvent.click(within(dialog).getByRole("tab", { name: "echo 1" }));
     fireEvent.click(within(dialog).getByRole("button", { name: /^Ada/ }));
     expect(within(dialog).getByText("1 / 1")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Use" }));
@@ -273,17 +276,17 @@ describe("Create on an audio workflow", () => {
     start([], [run({ workflow_id: "echo-voice-over", status: "queued" })]);
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Design a voice" }));
-    const d = await screen.findByRole("dialog", { name: "Design a voice" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "New" }));
+    const d = await screen.findByRole("dialog", { name: "New voice" });
     const hear = within(d).getByRole("button", { name: "Hear it" });
     expect(hear.hasAttribute("disabled")).toBe(true);
-    expect(within(d).getByRole("button", { name: "Save as voice" }).hasAttribute("disabled")).toBe(
+    expect(within(d).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
       true,
     );
     fireEvent.change(within(d).getByLabelText(/Describe the voice/), {
       target: { value: "Male, about 60" },
     });
-    fireEvent.change(within(d).getByLabelText("A line to hear it say"), {
+    fireEvent.change(within(d).getByLabelText("Line to say"), {
       target: { value: "The tide waits." },
     });
     fireEvent.change(within(d).getByLabelText("Name"), { target: { value: "Old captain" } });
@@ -445,12 +448,12 @@ describe("Design a voice: closing and tries", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Design a voice" }));
-    const d = await screen.findByRole("dialog", { name: "Design a voice" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "New" }));
+    const d = await screen.findByRole("dialog", { name: "New voice" });
     fireEvent.change(within(d).getByLabelText(/Describe the voice/), {
       target: { value: "Male, about 60" },
     });
-    fireEvent.change(within(d).getByLabelText("A line to hear it say"), {
+    fireEvent.change(within(d).getByLabelText("Line to say"), {
       target: { value: "Hi." },
     });
     fireEvent.change(within(d).getByLabelText("Name"), { target: { value: "Old captain" } });
@@ -554,7 +557,7 @@ describe("Design a voice: closing and tries", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(await within(dialog).findByRole("tab", { name: "Mine · 1 fit" }));
+    fireEvent.click(await within(dialog).findByRole("tab", { name: "Mine 1 fit" }));
     // the ⋯ opens the shared menu (RedesignCards 2.4), inside the dialog
     const more = within(dialog).getByRole("button", { name: "More for Old captain" });
     more.focus();
