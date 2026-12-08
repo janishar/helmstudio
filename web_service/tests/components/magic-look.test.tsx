@@ -105,7 +105,9 @@ describe("the Look book", () => {
     await act(async () => {});
     fireEvent.doubleClick(await screen.findByRole("button", { name: /Video block Shot 1/ }));
     // plan 53: the Look chip on the dialog's foot; its popup holds the switch (a popover: hidden in jsdom)
-    const chip = await screen.findByRole("button", { name: "Look Board" });
+    // a default value is left off the chip (MD9)
+    const shotDlg = await screen.findByRole("dialog", { name: /Shot 1/ });
+    const chip = within(shotDlg).getByRole("button", { name: /^Look$/ });
     expect(chip.getAttribute("aria-haspopup")).toBe("dialog");
     const sw = () => screen.getByRole("group", { name: "Look", hidden: true });
     const pressed = () =>

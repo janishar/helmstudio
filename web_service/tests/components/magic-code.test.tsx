@@ -517,7 +517,7 @@ const chips = (dlg: HTMLElement) =>
   );
 
 describe("the Code block dialog (frames 2 and 3)", () => {
-  it("the badge, the style, Text, the options as chips, Stills first; no Upscale or Sound; Run with time and tokens", async () => {
+  it("the badge, the style, Text, Writer first, the options in one chip, Stills first; no Upscale or Sound; Run with time and tokens", async () => {
     await board();
     const blk = await screen.findByRole("button", { name: /^Code block Title/ });
     expect(blk.querySelector(".cs-kb")!.textContent).toBe("</>");
@@ -526,18 +526,22 @@ describe("the Code block dialog (frames 2 and 3)", () => {
     expect(await within(dlg).findByRole("button", { name: "Style: Cutline" })).toBeTruthy();
     expect(within(dlg).getByRole("textbox", { name: "Title" })).toBeTruthy();
     expect(within(dlg).getByRole("group", { name: "Credits" })).toBeTruthy();
+    // MD11: Writer leads; the style's options are one chip, a row each in its popup
     expect(chips(dlg)).toEqual([
+      "Writer",
       "Length",
       "Size",
       "Seed",
       "Fit",
       "Time",
       "Look",
-      "Palette",
-      "Tempo",
+      "Options",
       "Stills first",
       "Advanced",
     ]);
+    const opts = within(dlg).getByRole("group", { name: "Options", hidden: true });
+    expect(within(opts).getByText("Palette")).toBeTruthy();
+    expect(within(opts).getByText("Tempo")).toBeTruthy();
     await waitFor(() =>
       expect(dlg.querySelector(".bb .key")!.textContent).toBe("Run≈ 3 min · 90k tokens"),
     );
