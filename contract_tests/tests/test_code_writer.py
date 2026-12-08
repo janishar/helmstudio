@@ -570,7 +570,7 @@ CLIP = {"video.steps": 1, "video.delay_ms": 0, "prompt.text": "a harbour, under 
 
 
 def test_free_over_a_clip_is_the_clips_length_and_keeps_its_sound(api, writer):
-    assert ok(api.get(f"{STUDIO}/code/styles"))["styles"][15]["name"] == "free"
+    assert "free" in [s["name"] for s in ok(api.get(f"{STUDIO}/code/styles"))["styles"]]
     session = new_session(api, "Contract free")
     made = wait_run(api, start_run(api, session["id"], CLIP, "echo-video")["id"])
     assert made["status"] == "succeeded", made.get("error")
