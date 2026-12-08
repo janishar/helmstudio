@@ -51,7 +51,7 @@ type Plugin = S<"Plugin">;
 const turnedOnElsewhere = (p: Plugin) => p.kind === "assistant-tools" || p.kind === "skill";
 /** Where it is switched: a small chip, not an underlined line (owner, 2026-12-08: "no underline design but better"). */
 const TurnedOnIn = () => (
-  <LinkChip href={settingsHref("assistant")} icon={Bot} onClick={(e) => e.stopPropagation()}>
+  <LinkChip className="self-start" href={settingsHref("assistant")} icon={Bot} onClick={(e) => e.stopPropagation()}>
     Turned on in Settings › Assistant
   </LinkChip>
 );

@@ -1737,7 +1737,7 @@ export function ChipPop({
             {all && (
               <button
                 type="button"
-                className={LINK_CHIP}
+                className={`${LINK_CHIP} self-start`}
                 onClick={() => {
                   setOpen(null);
                   all();

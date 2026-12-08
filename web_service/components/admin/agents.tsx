@@ -263,7 +263,7 @@ export function InPipelines() {
                   ) : (
                     <>
                       Pick Your Claude subscription in{" "}
-                      <Link href={settingsHref("assistant")}>Assistant</Link> to use these.
+                      <Link href={settingsHref("assistant")} className="lk">Assistant</Link> to use these.
                     </>
                   )}
                 </p>

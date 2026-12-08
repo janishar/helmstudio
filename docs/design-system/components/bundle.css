@@ -132,9 +132,6 @@ button { font: inherit; color: inherit; }
 .chip.link, .hs-link { height: 28px; align-self: flex-start; gap: 6px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: var(--s3); box-shadow: var(--shadow-bevel); font-size: 12px; font-weight: 500; color: var(--t2); text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
 .chip.link:hover, .hs-link:hover { background: var(--s4); color: var(--t1); }
 .hs-link::after { content: "›"; }
-/* a link inside a sentence or a tooltip: a2, 500, no underline, brighter on hover; focus shows the ring */
-.lk { color: var(--a2); font-weight: 500; text-decoration: none; cursor: pointer; }
-.lk:hover { filter: brightness(1.15); }
 .hs-seeds { display: flex; align-items: center; height: 36px; border-radius: var(--radius-field); background: var(--s4); font-size: 13px; font-weight: 500; box-shadow: var(--shadow-bevel); }
 .hs-seeds button { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: var(--radius-field); background: transparent; }
 .hs-seeds button:disabled { color: var(--t2); opacity: 0.6; }
@@ -3069,7 +3066,6 @@ outline-offset: 2px;
 /* b, f: why the key is greyed, a visible line under the composer (never hover-only) */
 .why { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--t1b); }
 .why > svg { flex: 0 0 auto; color: var(--bad); }
-.why a { color: var(--a2); font-weight: 500; text-decoration: none; }
 /* c1, e: a progress piece that waits (amber) */
 .step.wait { background: color-mix(in srgb, #f2c14e 12%, var(--s1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, #f2c14e 70%, transparent); color: #f2c14e; font-weight: 500; }
 /* a run tile that tries again or waits (amber), or failed (red) */

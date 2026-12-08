@@ -487,7 +487,7 @@ export function ModelsLink({
 }
 
 /** The link chip's look, for a button that goes somewhere ("All settings ›"): the chip, t2, t1 on hover. */
-export const LINK_CHIP = "chip h-chip-sm gap-1.5 self-start text-[12px] text-t2 hover:text-t1";
+export const LINK_CHIP = "chip h-chip-sm gap-1.5 text-[12px] text-t2 hover:text-t1";
 
 /** A link that goes somewhere, never underlined (owner, 2026-12-08: "see wherever underline replace with better
  * ui"): a small chip with an optional icon and "›" (↗ when it leaves the app). `inline` is the `.lk` look for a link
