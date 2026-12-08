@@ -429,5 +429,10 @@ describe("Hub and System", () => {
     rightClick(screen.getByText("ci-runner").closest("tr")!);
     pick("Revoke…");
     expect(await screen.findByRole("dialog", { name: "Revoke ci-runner?" })).toBeTruthy();
+    // New key is a dialog, never a side panel (alpha.12 row 29)
+    expect(screen.queryByRole("complementary", { name: "New key" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "New key" }));
+    const dialog = screen.getByRole("dialog", { name: "New key" });
+    expect(within(dialog).getByRole("button", { name: "Copy command" })).toBeTruthy();
   });
 });

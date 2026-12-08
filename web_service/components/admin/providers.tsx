@@ -7,7 +7,8 @@
 // provider's models (asked by pipelines, from the preset's or the saved URL only) as a tick list, and the key file's
 // status line says Found or Missing with Recheck. API 1.52 (plan 27): the key area takes a key (a password field, its
 // value in its own state, never in the form, a URL or storage), checked with the provider, then saved to the file and
-// never shown again; Replace key and Remove key once Found.
+// never shown again; Replace key and Remove key once Found. The editor is a dialog (alpha.12 row 29; owner, 2026-12-08:
+// "in poupup"): a row's click, its Edit… and Add provider open it; the page never shifts.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, MoreHorizontal, Pencil, Power, RefreshCw, Star, Trash2, X, Zap } from "lucide-react";
@@ -43,6 +44,11 @@ export function ProvidersAdmin() {
   const [list, setList] = useState<S<"ProviderList"> | null>(null);
   const [error, setError] = useState("");
   const [form, setForm] = useState<ProviderForm>(blankForm());
+  const [editing, setEditing] = useState(false);
+  const edit = (f: ProviderForm) => {
+    setForm(f);
+    setEditing(true);
+  };
   const [tests, setTests] = useState<Record<string, string>>({});
   const [deleting, setDeleting] = useState<Provider | null>(null);
   const [presets, setPresets] = useState<Preset[]>([]);
@@ -104,7 +110,7 @@ export function ProvidersAdmin() {
     title: p.title || p.name,
     items: [
       { id: "provider.test", label: "Test", icon: Zap, onPick: () => void test(p) },
-      { id: "provider.edit", label: "Edit…", icon: Pencil, onPick: () => setForm(formOf(p)) },
+      { id: "provider.edit", label: "Edit…", icon: Pencil, onPick: () => edit(formOf(p)) },
       "-" as const,
       {
         id: "provider.toggle",
@@ -147,7 +153,7 @@ export function ProvidersAdmin() {
           <button
             type="button"
             className="key h-chip px-4 text-ui"
-            onClick={() => setForm(blankForm())}
+            onClick={() => edit(blankForm())}
           >
             Add provider
           </button>
@@ -161,7 +167,7 @@ export function ProvidersAdmin() {
         {list?.providers.length === 0 ? (
           <EmptyState
             action={
-              <button type="button" className="chip" onClick={() => setForm(blankForm())}>
+              <button type="button" className="chip" onClick={() => edit(blankForm())}>
                 Add provider
               </button>
             }
@@ -174,7 +180,13 @@ export function ProvidersAdmin() {
               const offRemote = p.kind === "remote" && !list.remote_enabled;
               const t = tests[p.name];
               return (
-                <li key={p.name} onContextMenu={(e) => openMenu(e, menuOf(p))}>
+                <li
+                  key={p.name}
+                  className="cursor-pointer"
+                  onContextMenu={(e) => openMenu(e, menuOf(p))}
+                  // a click on the row edits it; its ⋯, the Assistant tag and an open Info popover do their own
+                  onClick={(e) => !(e.target as Element).closest("button, a, [popover]") && edit(formOf(p))}
+                >
                   <div className="flex min-w-0 flex-auto flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-1.5">
                       <b className="font-semibold">{p.title || p.name}</b>
@@ -229,6 +241,8 @@ export function ProvidersAdmin() {
         )}
       </div>
       <ProviderPanel
+        open={editing}
+        onClose={() => setEditing(false)}
         form={form}
         setForm={setForm}
         remoteOn={list?.remote_enabled ?? false}
@@ -237,7 +251,7 @@ export function ProvidersAdmin() {
         saved={list?.providers ?? []}
         onSaved={(p) => {
           upsert(p);
-          setForm(blankForm());
+          setEditing(false);
         }}
       />
       <Modal
@@ -271,8 +285,48 @@ type Fetched = {
   filter: string;
 };
 
-/** Add a model provider (or edit one: same name replaces it). */
+type FieldsProps = Omit<Parameters<typeof ProviderFields>[0], "onCancel">;
+
+/** Add a model provider (or edit one: same name replaces it), as a dialog (HubFull H8): the provider's title, its on
+ * switch and × in the head; the fields; Cancel and Save at the foot. */
 function ProviderPanel({
+  open,
+  onClose,
+  ...rest
+}: FieldsProps & { open: boolean; onClose: () => void }) {
+  const f = rest.form;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Provider"
+      heading={
+        <span className="block truncate">
+          {rest.exists ? f.title.trim() || f.name : "Add provider"}
+        </span>
+      }
+      end={
+        <button
+          type="button"
+          role="switch"
+          aria-checked={f.enabled}
+          aria-label="Enabled"
+          className="dk-tog"
+          onClick={() => rest.setForm({ ...f, enabled: !f.enabled })}
+        />
+      }
+      width="w-[min(94vw,560px)]"
+    >
+      {/* Escape is the native dialog's cancel: it closes only the top layer (an Info popover, "Remove … key?") */}
+      <div className="ed apage flex flex-col">
+        <ProviderFields {...rest} onCancel={onClose} />
+      </div>
+    </Modal>
+  );
+}
+
+/** The provider dialog's form; mounted while the dialog is open, so each opening starts fresh. */
+function ProviderFields({
   form: f,
   setForm,
   remoteOn,
@@ -280,7 +334,9 @@ function ProviderPanel({
   presets,
   saved,
   onSaved,
+  onCancel,
 }: {
+  onCancel: () => void;
   form: ProviderForm;
   setForm: React.Dispatch<React.SetStateAction<ProviderForm>>;
   remoteOn: boolean;
@@ -301,6 +357,11 @@ function ProviderPanel({
   // the key's lookup failed (H8 "Couldn't read key", Retry): the name it failed for
   const [keyFailed, setKeyFailed] = useState("");
   const [recheck, setRecheck] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    // the first field takes focus after the dialog's showModal (its effect runs after this one)
+    queueMicrotask(() => formRef.current?.querySelector<HTMLElement>("select, input")?.focus());
+  }, []);
   const set = (k: keyof ProviderForm) => (v: string | boolean) => setForm({ ...f, [k]: v });
   const preset = presets.find((p) => p.id === f.preset);
   const from = fetchFrom(f, presets, saved);
@@ -440,151 +501,116 @@ function ProviderPanel({
       )
     );
   return (
-    <aside
-      aria-label="Provider"
-      className="aside m-3.5 flex flex-[1_1_340px] flex-col px-[18px] pt-4 pb-6 md:ml-0"
-    >
-      {/* HubFull H8: the provider's title, its on switch and × in the head; the fields; Cancel and Save at the foot */}
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-auto truncate font-display text-base leading-5 font-bold">
-            {exists ? f.title.trim() || f.name : "Add provider"}
-          </h2>
+    <form ref={formRef} onSubmit={submit} className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <select
+          id="p-preset"
+          aria-label="Preset"
+          className="in min-w-0 flex-auto"
+          value={f.preset}
+          onChange={(e) => {
+            const p = presets.find((x) => x.id === e.target.value);
+            setForm(p ? presetForm(p, f) : { ...f, preset: "", thinking: {}, levels: {} }); // no preset: no rules
+          }}
+        >
+          <option value="">None</option>
+          {(["server", "remote"] as const).map(
+            (kind) =>
+              group(kind).length > 0 && (
+                <optgroup
+                  key={kind}
+                  label={kind === "server" ? "Local" : remoteOn ? "Remote" : "Remote · off"}
+                >
+                  {group(kind).map((p) => (
+                    <option key={p.id} value={p.id} disabled={kind === "remote" && !remoteOn}>
+                      {p.title}
+                    </option>
+                  ))}
+                </optgroup>
+              ),
+          )}
+        </select>
+        {preset && (
+          <>
+            {preset.note && <Info>{preset.note}</Info>}
+            <a
+              href={preset.docs}
+              target="_blank"
+              rel="noreferrer"
+              className="lk text-[12px] whitespace-nowrap"
+            >
+              Docs
+            </a>
+          </>
+        )}
+      </div>
+      <div role="group" aria-label="Kind" className="seg self-start">
+        {(["server", "remote"] as const).map((k) => (
           <button
+            key={k}
             type="button"
-            role="switch"
-            aria-checked={f.enabled}
-            aria-label="Enabled"
-            className="dk-tog"
-            onClick={() => set("enabled")(!f.enabled)}
-          />
-          {exists && (
-            <button
-              type="button"
-              aria-label="Close"
-              className="mo"
-              onClick={() => setForm(blankForm())}
-            >
-              <X size={16} aria-hidden />
-            </button>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <select
-            id="p-preset"
-            aria-label="Preset"
-            className="in min-w-0 flex-auto"
-            value={f.preset}
-            onChange={(e) => {
-              const p = presets.find((x) => x.id === e.target.value);
-              setForm(p ? presetForm(p, f) : { ...f, preset: "", thinking: {}, levels: {} }); // no preset: no rules
-            }}
+            aria-pressed={f.kind === k}
+            disabled={k === "remote" && !remoteOn && f.kind !== "remote"}
+            onClick={() => setForm({ ...f, kind: k })}
           >
-            <option value="">None</option>
-            {(["server", "remote"] as const).map(
-              (kind) =>
-                group(kind).length > 0 && (
-                  <optgroup
-                    key={kind}
-                    label={kind === "server" ? "Local" : remoteOn ? "Remote" : "Remote · off"}
-                  >
-                    {group(kind).map((p) => (
-                      <option key={p.id} value={p.id} disabled={kind === "remote" && !remoteOn}>
-                        {p.title}
-                      </option>
-                    ))}
-                  </optgroup>
-                ),
-            )}
-          </select>
-          {preset && (
-            <>
-              {preset.note && <Info>{preset.note}</Info>}
-              <a
-                href={preset.docs}
-                target="_blank"
-                rel="noreferrer"
-                className="lk text-[12px] whitespace-nowrap"
-              >
-                Docs
-              </a>
-            </>
-          )}
-        </div>
-        <div role="group" aria-label="Kind" className="seg self-start">
-          {(["server", "remote"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              aria-pressed={f.kind === k}
-              disabled={k === "remote" && !remoteOn && f.kind !== "remote"}
-              onClick={() => setForm({ ...f, kind: k })}
-            >
-              {k === "server" ? "Local server" : "Remote"}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {field("name", "Name", "ollama", { maxLength: 32, readOnly: exists })}
-          {field("title", "Title", "Ollama on the Mac", { maxLength: 60 })}
-        </div>
-        {field(
-          "base_url",
-          "Base URL",
-          f.kind === "server"
-            ? "http://host.docker.internal:11434/v1"
-            : "https://api.example.com/v1",
-          { maxLength: 300 },
-        )}
-        {keyArea}
-        <ModelsArea
-          form={f}
-          setForm={setForm}
-          preset={preset}
-          fetched={fetched}
-          fetchError={fetchError}
-          note={tickError}
-          setNote={(n) => setFx({ ...cur, tickError: n })}
-          filter={filter}
-          setFilter={(v) => setFx({ ...cur, filter: v })}
-          fetching={fetching}
-          canFetch={!!from}
-          noKey={f.kind === "remote" && key?.key_secret === keyName && !key.found}
-          onFetch={() => void fetchModels()}
-        />
-        {!from && f.base_url.trim() && (
-          <span className="text-[12px] text-t2">Save first to refresh</span>
-        )}
-        {compatLine(f.compat) && (
-          <span className="text-[12px] text-t2">{compatLine(f.compat)}</span>
-        )}
-        {f.kind === "server" ? (
-          <div className="grid grid-cols-4 gap-2">
-            {field("host", "GPU host", "mac", { maxLength: 32 })}
-            {field("memory_gb", "Memory, GB", "6.5", { inputMode: "decimal" })}
-            {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
-            {field("key_secret", "Key file", "none", { maxLength: 64 })}
-          </div>
-        ) : (
-          <div className="grid grid-cols-3 gap-2">
-            {field("key_secret", "Key file", "provider-name", { maxLength: 64 })}
-            {field("max_in_flight", "In flight", "2", { inputMode: "numeric" })}
-            {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
-          </div>
-        )}
-        {error && <ErrorNote>{error}</ErrorNote>}
-        <div className="flex items-center justify-end gap-2 border-t border-s5 pt-3">
-          {exists && (
-            <button type="button" className="ghost h-key" onClick={() => setForm(blankForm())}>
-              Cancel
-            </button>
-          )}
-          <button type="submit" className="key h-key px-[18px]" disabled={busy}>
-            Save
+            {k === "server" ? "Local server" : "Remote"}
           </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {field("name", "Name", "ollama", { maxLength: 32, readOnly: exists })}
+        {field("title", "Title", "Ollama on the Mac", { maxLength: 60 })}
+      </div>
+      {field(
+        "base_url",
+        "Base URL",
+        f.kind === "server" ? "http://host.docker.internal:11434/v1" : "https://api.example.com/v1",
+        { maxLength: 300 },
+      )}
+      {keyArea}
+      <ModelsArea
+        form={f}
+        setForm={setForm}
+        preset={preset}
+        fetched={fetched}
+        fetchError={fetchError}
+        note={tickError}
+        setNote={(n) => setFx({ ...cur, tickError: n })}
+        filter={filter}
+        setFilter={(v) => setFx({ ...cur, filter: v })}
+        fetching={fetching}
+        canFetch={!!from}
+        noKey={f.kind === "remote" && key?.key_secret === keyName && !key.found}
+        onFetch={() => void fetchModels()}
+      />
+      {!from && f.base_url.trim() && (
+        <span className="text-[12px] text-t2">Save first to refresh</span>
+      )}
+      {compatLine(f.compat) && <span className="text-[12px] text-t2">{compatLine(f.compat)}</span>}
+      {f.kind === "server" ? (
+        <div className="grid grid-cols-4 gap-2">
+          {field("host", "GPU host", "mac", { maxLength: 32 })}
+          {field("memory_gb", "Memory, GB", "6.5", { inputMode: "decimal" })}
+          {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
+          {field("key_secret", "Key file", "none", { maxLength: 64 })}
         </div>
-      </form>
-    </aside>
+      ) : (
+        <div className="grid grid-cols-3 gap-2">
+          {field("key_secret", "Key file", "provider-name", { maxLength: 64 })}
+          {field("max_in_flight", "In flight", "2", { inputMode: "numeric" })}
+          {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
+        </div>
+      )}
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <div className="flex items-center justify-end gap-2 border-t border-s5 pt-3">
+        <button type="button" className="ghost h-key" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="submit" className="key h-key px-[18px]" disabled={busy}>
+          Save
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -927,7 +953,7 @@ function ModelsArea({
           role="group"
           aria-labelledby="p-models"
           aria-busy={fetching}
-          className="flex max-h-[260px] flex-col gap-0.5 overflow-auto rounded-xl bg-s1 p-1.5"
+          className="flex max-h-[200px] flex-col gap-0.5 overflow-auto rounded-xl bg-s1 p-1.5"
         >
           {shown.map((m) => (
             <ModelRow

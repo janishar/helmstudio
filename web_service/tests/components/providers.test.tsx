@@ -79,7 +79,13 @@ const ticked = () =>
     .filter((c) => (c as HTMLInputElement).checked)
     .map((c) => c.getAttribute("aria-label")!.replace(/^Use /, ""));
 
+/** Add provider opens the editor dialog (alpha.12 row 29), unless it is open. */
+const add = async () => {
+  if (!screen.queryByLabelText("Preset"))
+    fireEvent.click((await screen.findAllByRole("button", { name: "Add provider" }))[0]);
+};
 const pick = async (title: string) => {
+  await add();
   const select = (await screen.findByLabelText("Preset")) as HTMLSelectElement;
   await screen.findByRole("option", { name: title });
   fireEvent.change(select, {
@@ -106,6 +112,7 @@ describe("ProvidersAdmin", () => {
   it("the picker: Local and Remote groups; remote presets greyed while remote is off", async () => {
     serve(false);
     render(<ProvidersAdmin />);
+    await add();
     expect(await screen.findByRole("group", { name: "Remote · off" })).toBeTruthy();
     expect((screen.getByRole("option", { name: "DeepSeek" }) as HTMLOptionElement).disabled).toBe(
       true,
@@ -585,7 +592,8 @@ describe("ProvidersAdmin", () => {
     expect(screen.getByText("New API key")).toBeTruthy();
     expect(keyField().value).toBe("");
     fireEvent.change(keyField(), { target: { value: KEY } });
-    fireEvent.click(button("Cancel"));
+    // the key's own Cancel, not the dialog's
+    fireEvent.click(within(keyField().parentElement!).getByRole("button", { name: "Cancel" }));
     expect(screen.queryByLabelText(/API key$/)).toBeNull();
     fireEvent.click(button("Replace key"));
     expect(keyField().value).toBe("");
@@ -649,6 +657,56 @@ describe("ProvidersAdmin", () => {
       target: { value: "https://proxy.example.com/v1" },
     });
     expect(button("Save key").disabled).toBe(true);
+  });
+});
+
+// alpha.12 row 29 (owner, 2026-12-08: "in poupup"): the editor is a dialog, never a side panel
+describe("the editor dialog", () => {
+  it("opens from Add provider, a row's click and its Edit…; Cancel, Escape and Save close it", async () => {
+    serve(true);
+    render(<ProvidersAdmin />);
+    await screen.findByText("fakeai");
+    expect(screen.queryByRole("dialog", { name: "Provider" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Provider" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add provider" }));
+    const dialog = screen.getByRole("dialog", { name: "Provider" });
+    expect(within(dialog).getByRole("heading", { name: "Add provider" })).toBeTruthy();
+    expect(within(dialog).getByRole("switch", { name: "Enabled" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Preset")));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByLabelText("Preset")).toBeNull();
+
+    // a row's click: that provider, Name read-only
+    fireEvent.click(screen.getByText("fakeai"));
+    expect(value("Name")).toBe("fakeai");
+    expect((screen.getByLabelText("Name") as HTMLInputElement).readOnly).toBe(true);
+    // Escape: the browser cancels and closes the native dialog (jsdom has no Escape on dialogs)
+    (screen.getByRole("dialog", { name: "Provider" }) as HTMLDialogElement).close();
+    await waitFor(() => expect(screen.queryByLabelText("Preset")).toBeNull());
+
+    // its ⋯ opens the menu, not the dialog; Edit… opens it
+    fireEvent.click(screen.getByRole("button", { name: "Actions for this provider" }));
+    expect(screen.queryByLabelText("Preset")).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit…" }));
+    expect(value("Name")).toBe("fakeai");
+    const put = answer("PUT", {
+      "/v1/studio/admin/providers/{name}": (init) => ({
+        data: { ...remote, ...(init.body as object) },
+      }),
+    });
+    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Fake AI" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByLabelText("Preset")).toBeNull());
+    expect(
+      within(screen.getByRole("list", { name: "Providers" })).getByText("Fake AI"),
+    ).toBeTruthy();
+  });
+  it("a click inside the row's off (i) popover does not open it", async () => {
+    serve(false);
+    render(<ProvidersAdmin />);
+    fireEvent.click(await screen.findByText(/Remote models are off on this deployment/));
+    expect(screen.queryByLabelText("Preset")).toBeNull();
   });
 });
 

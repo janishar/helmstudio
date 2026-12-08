@@ -1,7 +1,7 @@
 "use client";
 // Settings › API keys (plan 62 P5; RedesignHubSystem S10, ModelsSystem M16): Active · Revoked with their counts, each
-// key's prefix and dates, its menu (⋯ and right-click: Copy prefix, Revoke… as a dialog); the New key panel gives the
-// server command that makes one (it prints the full key once).
+// key's prefix and dates, its menu (⋯ and right-click: Copy prefix, Revoke… as a dialog); New key opens a dialog with the
+// server command that makes one (it prints the full key once; alpha.12 row 29, owner: "in poupup").
 import { useCallback, useEffect, useState } from "react";
 import { Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
@@ -19,6 +19,7 @@ export function ApiKeysAdmin() {
   const [now, setNow] = useState(0);
   const [error, setError] = useState("");
   const [revoking, setRevoking] = useState<Key | null>(null);
+  const [adding, setAdding] = useState(false);
   const hydrated = useHydrated();
   const load = useCallback(() => {
     ok(api.GET("/auth/admin/apikeys"))
@@ -90,7 +91,11 @@ export function ApiKeysAdmin() {
               <SearchField {...search.field} label="Search keys" className="w-56 max-md:w-full" />
             )
           }
-        />
+        >
+          <button type="button" className="key h-chip px-4 text-ui" onClick={() => setAdding(true)}>
+            New key
+          </button>
+        </PageHeader>
         {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
         <div className="panel min-h-0 overflow-auto px-2 py-1.5" aria-busy={!keys && !error}>
           <table className="w-full min-w-[760px] border-collapse text-[13px]">
@@ -182,7 +187,23 @@ export function ApiKeysAdmin() {
           )}
         </div>
       </div>
-      <NewKeyPanel />
+      <Modal
+        open={adding}
+        onClose={() => setAdding(false)}
+        title="New key"
+        heading={
+          <span className="flex items-center">
+            New key
+            <Info>
+              Keys are made on the server, not in the browser. Run the command where the auth
+              service runs; the new key appears in this list.
+            </Info>
+          </span>
+        }
+        width="w-[min(94vw,560px)]"
+      >
+        <NewKey />
+      </Modal>
       <Modal
         open={!!revoking}
         onClose={() => setRevoking(null)}
@@ -207,24 +228,14 @@ export function ApiKeysAdmin() {
   );
 }
 
-/** The board's New key panel: keys are made on the server, never in the browser. */
-function NewKeyPanel() {
+/** The New key dialog's body: keys are made on the server, never in the browser. */
+function NewKey() {
   const [copied, setCopied] = useState(false);
   const box = "flex flex-col gap-2.5 rounded-[18px_18px_18px_8px] bg-s2 p-3.5";
   const code =
     "mono m-0 rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] font-medium break-all whitespace-pre-wrap text-a1";
   return (
-    <aside
-      aria-label="New key"
-      className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-3.5 px-[18px] pt-4 pb-6 md:ml-0"
-    >
-      <h2 className="flex items-center font-display text-base leading-5 font-bold">
-        New key
-        <Info>
-          Keys are made on the server, not in the browser. Run the command where the auth service
-          runs; the new key appears in this list.
-        </Info>
-      </h2>
+    <div className="flex flex-col gap-3.5">
       <div className={box}>
         <span className="heading">Run where the auth service runs</span>
         <pre className={code} aria-label="Command to create a key">
@@ -269,6 +280,6 @@ function NewKeyPanel() {
           </div>
         ))}
       </div>
-    </aside>
+    </div>
   );
 }
