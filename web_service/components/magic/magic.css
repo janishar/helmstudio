@@ -2141,6 +2141,23 @@
   height: 36px;
   gap: 6px;
 }
+/* the docked player filling the window (⛶ where the browser refuses full screen): over everything, the picture takes
+   all but the controls (owner, 2026-12-08: "bug on clicking exapnd on view left panel") */
+:is(.mg, .mg-side) .fp.dk.fp-max {
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+}
+:is(.mg, .mg-side) .fp.dk.fp-max .dkv {
+  flex: 1 1 auto;
+  max-height: none;
+  aspect-ratio: auto !important;
+}
+.mg-side:has(.fp-max) {
+  position: relative;
+  z-index: 60;
+}
 :is(.mg, .mg-side) .fp .skp,
 :is(.mg, .mg-side) .fp .skp button {
   display: grid;
