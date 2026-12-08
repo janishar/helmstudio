@@ -1036,15 +1036,15 @@ function AddMenu({
   onClose: () => void;
 }) {
   const kinds: [Kind, string, string, S<"CustomNode">?][] = [
-    ...(hasInputs ? [] : [["inputs", "Inputs", "the batch's columns"] as [Kind, string, string]]),
-    ["step", "Step", "runs a workflow"],
-    ["gate", "Gate", "stops the row for your pick"],
-    ["judge", "Judge", "checks takes, keeps the best"],
-    ["write", "Write", "rewrites a text input"],
-    ["decide", "Decide", "routes the row by an answer"],
-    ["memory", "Memory", "reads what past batches learnt"],
-    ["agent", "Agent", "an LLM with tools; can direct"],
-    ["output", "Output", "names the collection"],
+    ...(hasInputs ? [] : [["inputs", "Inputs", "columns"] as [Kind, string, string]]),
+    ["step", "Step", "runs workflow"],
+    ["gate", "Gate", "waits for pick"],
+    ["judge", "Judge", "checks takes"],
+    ["write", "Write", "rewrites text"],
+    ["decide", "Decide", "routes rows"],
+    ["memory", "Memory", "reads memory"],
+    ["agent", "Agent", "LLM with tools"],
+    ["output", "Output", "names collection"],
     ...custom.map((c): [Kind, string, string, S<"CustomNode">] => [
       "custom",
       c.title,
