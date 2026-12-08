@@ -4,6 +4,7 @@
 // and reads the meters. Every number goes through the mapping below, which is the render's twin: each function says
 // the ffmpeg filter and arguments the offline render (studio api/mixer/render.go) uses for the same sound
 // (docs/plan/64-mixer-candidate.md "Live engine mapping"; docs/plan/68-mixer-buses.md "Live engine", "Built").
+import { safeUrl } from "@/lib/format";
 import type { Bus, Clip, EQ, EQBand, FxEffect, Lane, MixDoc, Point, Track } from "@/lib/mixer";
 import { audible, busAudible, clipEnd, lengthOf, rbj, stepped } from "@/lib/mixer";
 
@@ -670,14 +671,14 @@ export class MixEngine {
         if (this.buffers.has(id)) return;
         let p = this.loading.get(id);
         if (!p) {
-          p = fetch(t.url)
+          p = fetch(safeUrl(t.url) ?? t.url) // same-origin, whatever host signed it
             .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
             .then((b) => ctx.decodeAudioData(b))
             .then((b) => {
               this.buffers.set(id, b);
               added = true;
             })
-            .catch(() => undefined);
+            .catch((e: unknown) => console.warn(`Take ${id} not loaded:`, e));
           this.loading.set(id, p);
         }
         return p;

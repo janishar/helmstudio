@@ -5,11 +5,15 @@
 // is skipped (the stripe stays). Only what a drawn strip still wants is decoded: a strip that scrolls away or
 // unmounts drops its wants. Listeners hear every new tile or peaks (and a theme change) and redraw.
 
+import { safeUrl } from "@/lib/format";
+
 const MAX_TILES = 300;
 const DECODERS = 2;
 const PEAK_RATE = 8000;
 const PEAK_BUCKET = 64; // samples per level-0 bucket (8 ms)
 const MAX_PEAK_S = 20 * 60;
+const PEAK_TRIES = 3;
+const PEAK_RETRY_MS = 5000;
 /** A tile's pixels: twice the board's 26 px strip, 16:9. */
 const TILE_H = 52;
 const TILE_W = 92;
@@ -175,6 +179,7 @@ export function poster(url: string): HTMLImageElement | undefined {
 /** A take's peaks: level 0 holds max |x| per 64 samples at 8 kHz, each next level the max of two. */
 export type Peaks = Float32Array[];
 const peaks = new Map<string, Peaks | "loading" | "none">();
+const tries = new Map<string, number>();
 let decoding = 0;
 const waiting: (() => void)[] = [];
 
@@ -190,8 +195,19 @@ export function peaksOf(take: string, url: string | undefined, duration: number)
   // counted when scheduled, not when run: many strips ask in one render, before any idle callback runs
   const run = () => {
     void decode(url)
-      .then((p) => peaks.set(take, p ?? "none"))
-      .catch(() => peaks.set(take, "none"))
+      .then((p) => peaks.set(take, p))
+      .catch((e: unknown) => {
+        // no fake bars: the pill stays plain, but the reason is said once and the take asked again a few times
+        const n = (tries.get(take) ?? 0) + 1;
+        tries.set(take, n);
+        if (n === 1) console.warn(`No peaks for take ${take}:`, e);
+        peaks.set(take, "none");
+        if (n < PEAK_TRIES)
+          setTimeout(() => {
+            if (peaks.get(take) === "none") peaks.delete(take);
+            changed();
+          }, PEAK_RETRY_MS * n);
+      })
       .finally(() => {
         decoding--;
         waiting.shift()?.();
@@ -210,9 +226,10 @@ export function peaksOf(take: string, url: string | undefined, duration: number)
 /** The peaks of `take` were asked for and will never come (offline, too long, undecodable). */
 export const peaksFailed = (take: string) => peaks.get(take) === "none";
 
-async function decode(url: string): Promise<Peaks | null> {
-  const r = await fetch(url);
-  if (!r.ok) return null;
+async function decode(url: string): Promise<Peaks> {
+  // safeUrl: a signed link under another host (localhost vs 127.0.0.1) is fetched same-origin, not blocked as CORS
+  const r = await fetch(safeUrl(url) ?? url);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const buf = await new OfflineAudioContext(1, 1, PEAK_RATE).decodeAudioData(await r.arrayBuffer());
   return pyramid(Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)));
 }

@@ -274,3 +274,33 @@ it("decodes at most 2 takes' peaks at once, however many strips ask in one rende
     vi.unstubAllGlobals();
   }
 });
+
+it("fetches peaks same-origin whatever host signed the link, warns once and asks again (why no audio wave)", async () => {
+  vi.resetModules(); // the test above leaves its decoders busy
+  const { peaksOf: fresh } = await import("@/lib/timeline-detail");
+  const fetch = vi.fn(async () => {
+    throw new TypeError("Failed to fetch");
+  });
+  vi.stubGlobal("fetch", fetch);
+  vi.stubGlobal("OfflineAudioContext", class {});
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.useFakeTimers();
+  try {
+    const url = "http://localhost:8300/files/u/o/runs/r/1/0.wav?exp=1&sig=s";
+    expect(fresh("cors-1", url, 305)).toBeNull();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fetch).toHaveBeenCalledWith("/files/u/o/runs/r/1/0.wav?exp=1&sig=s");
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(fresh("cors-1", url, 305)).toBeNull(); // failed: no fake bars, no new fetch yet
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(fresh("cors-1", url, 305)).toBeNull(); // asked again
+    await vi.advanceTimersByTimeAsync(300);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.useRealTimers();
+    warn.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
