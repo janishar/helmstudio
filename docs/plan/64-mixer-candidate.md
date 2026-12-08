@@ -230,3 +230,43 @@ than the 30 s loudest-section window.
 
 Upgrade path, only if listening tests say the curve match is too crude: ST-ITO, after checking its checkpoint licence;
 owner picks.
+
+## Stem models (2026-12-08)
+
+Owner: stems "both, picked per split"; BS-Roformer needs its checkpoints researched, the owner picks. Research only.
+
+Local first (names only): `htdemucs` is on the Mac and the T9 (80 MB, 4 stems, `955717e8-8726e21a.th`). No Roformer, SCNet or 6-stem
+checkpoint exists in `~/GenAI/models` or the T9, so every row below except htdemucs 4-stem is a new download.
+
+Facts that decide it: only one open 6-stem Roformer exists (BS-Roformer-SW, ZFTurbo/jarredou lineage, on MVSEP). All
+MelBand, SCNet and other BS-Roformer checkpoints are 2 or 4 stems. Roformer weights have no clear licence; code licences
+are MIT. SDR is MVSEP Multisong unless noted; guitar and piano figures come from MVSEP's separate leaderboards, so only
+roughly comparable. Speed and size not measured by us (marked ~ = derived, not stated by source).
+
+| # | Candidate | Stems | Quality (SDR dB) | Size | Speed (Mac / NVIDIA) | Code licence | Weights licence | Maintained | Runs via |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | **BS-Roformer-SW** (`BS-Roformer-SW.ckpt` + yaml; mirror HF `enerjazzer/BS-ROFO-SW-Fixed`; MVSEP default model) | 6: vocals, drums, bass, guitar, piano, other | vocals 11.30, bass 14.62, drums 14.11, other 8.71, guitar 9.05, piano 7.83 ([MVSEP](https://mvsep.com/news/64)) | ~0.7 GB fp32 (~0.2B params; an F16 GGUF is 350 MB) | Not published. Heavier than htdemucs (transformer over bands); expect slower on MPS, fine on CUDA | MIT (ZFTurbo MSST, audio-separator) | Unknown / unlicensed on the mirror; one catalogue says CC-BY-NC-SA-4.0; origin repo (jarredou) deleted, mirror only | Checkpoint frozen; runners active | audio-separator (`BS-Roformer-SW.ckpt`), MSST, unblend ONNX |
+| 2 | htdemucs_6s (Meta) | 6, same stems | bass 11.22, drums 10.22, vocals 8.05 (MSST doc); guitar and piano weak, known poor | ~55 MB (`5c90dfd2-34c22ccb.th`, ~0.05 GB) | Already proven in our runner on MPS and CUDA | MIT (demucs 4.1.0, already pinned) | MIT (as listed in `revoice-weights.md`) | demucs archived by Meta; stable | Already installed (`demucs`), no new dep |
+| 3 | htdemucs (4 stems, installed) | 4 | avg 9.16 | 80 MB, local | Proven | MIT | MIT | Stable | Installed |
+| 4 | SCNet XL IHF (MSST) | 4 only | avg 10.08 (Multisong 9.92) | not stated, ~0.3 to 0.5 GB | Not published | MIT | Unlicensed | Community | MSST, audio-separator |
+| 5 | MelBand-Roformer (Kim, viperx) | 2 (vocals/other) | vocals 9.67 to 10.98 | ~0.9 GB | Not published | MIT | Kim's is MIT; viperx unlicensed | Community | audio-separator |
+| 6 | BS-Roformer (viperx 317, ep_17 MUSDB) | 2 / 4 | vocals ~10.9 to 12.98; 4-stem avg 9.65 | ~0.7 GB | Not published | MIT | Unlicensed | Frozen | audio-separator, MSST |
+| 7 | MVSEP Mega 53-stem BS-Roformer | 53 | not published | large | n/a | n/a | MVSEP (non-public weights via bs-roformer-infer) | Closed | Not usable |
+
+Runners compared (how a Roformer would run in our `runner_service`):
+
+| Option | Licence | MPS | CUDA | Weight | Maintenance | Take |
+|---|---|---|---|---|---|---|
+| [python-audio-separator](https://github.com/nomadkaraoke/python-audio-separator) | MIT | Yes (torch 2.13+) | Yes | ~1.5k stars, 393 commits; pulls onnx, onnxruntime, librosa, pydub | Active | Easiest: downloads checkpoint and config by name; adds deps we do not need |
+| [ZFTurbo MSST](https://github.com/ZFTurbo/Music-Source-Separation-Training) | MIT | Not stated (CUDA documented) | Yes | 1.7k stars, 693 commits; training repo, heavy deps | Active | Reference code; vendor only the Roformer model file |
+| [unblend](https://huggingface.co/Ryan5453/unblend) (Python + ONNX) | MIT code | Via onnxruntime CoreML, untested | Yes | Small; ONNX fp16 or fp32 | New | Also ships htdemucs_6s and bs_roformer_sw behind one API; weights "unlicensed" |
+| [bs-roformer-infer](https://github.com/openmirlab/bs-roformer-infer) | MIT | No: MPS removed, CPU and CUDA only | Yes | 66 stars | Young | Rejected: no MPS |
+| Own code (port BS-Roformer, ~300 lines, `rotary-embedding-torch`, `einops`) | Ours | Yes if ops allow | Yes | Smallest | Ours | Best fit for "our own code" and a shared torch; most work |
+
+Recommendation:
+- Default stays htdemucs 4-stem (installed, MIT, proven). Keep htdemucs_6s as the free 6-stem fallback: 55 MB, same dep, but guitar and piano are weak.
+- Add **BS-Roformer-SW** as the quality 6-stem option: clearly the best open 6-stem (vocals 11.3 vs 8.05, drums 14.1 vs 10.2, bass 14.6 vs 11.2). Run it with **own code** (vendored Roformer model file in the pack, on the runner's torch, like revoice does for demucs), or audio-separator if speed of build matters more than deps.
+- Cost: download ~0.7 GB (to the T9, linked into `~/GenAI/models`); new deps `einops` (already in the torch extra) and `rotary-embedding-torch`; with audio-separator add onnx, onnxruntime, librosa, pydub (avoid). No new torch.
+- Risk for the owner: SW weights licence is unknown, possibly non-commercial; mirror only, origin deleted. Licence is not a filter per the owner's rule, so noted, not blocking. The pack should show a licence note and keep the checkpoint out of the app bundle (download on demand).
+- Not worth it: 2-stem Roformers and 4-stem SCNet (htdemucs already gives 4 stems at 80 MB; SCNet XL gains ~1 dB).
+- Unverified, measure at build: MPS speed and memory of SW on the 64 GB Mac, and fp16 on CUDA. Open: pick runner (own code vs audio-separator).
