@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// alpha.5 items 12 and 14: the Sequences dialog's Clone (Rename · Clone · Delete) makes "<name> clone" and opens it;
+// alpha.5 items 12 and 14, plan 62 TD2: a Sequences row's ⋯ › Clone makes "<name> clone" and opens it;
 // a sequence's name follows its session's `session` events while nobody chose it (a typed name stays).
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -32,8 +32,10 @@ const tl = {
   named_by: null,
 } as S<"Timeline">;
 
-it("Clone sits between Rename and Delete, posts from_timeline_id and opens the clone", async () => {
-  answer("GET", { "/v1/studio/timelines": () => ({ data: { timelines: [] } }) });
+it("the open sequence's ⋯ › Clone posts from_timeline_id and opens the clone (TD2)", async () => {
+  answer("GET", {
+    "/v1/studio/timelines": () => ({ data: { timelines: [{ ...tl, clips: 2, duration_s: 4 }] } }),
+  });
   const post = answer("POST", {
     "/v1/studio/timelines": () => ({
       status: 201,
@@ -53,19 +55,17 @@ it("Clone sits between Rename and Delete, posts from_timeline_id and opens the c
       onDeleted={vi.fn()}
     />,
   );
-  const names = screen
-    .getAllByRole("button")
-    .map((b) => b.textContent)
-    .filter((t) => ["Rename", "Clone", "Delete"].includes(t ?? ""));
-  expect(names).toEqual(["Rename", "Clone", "Delete"]);
-  fireEvent.click(screen.getByRole("button", { name: "Clone" }));
+  fireEvent.click(await screen.findByRole("button", { name: "The Last Tide: menu" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Clone/ }));
   await waitFor(() => expect(onOpen).toHaveBeenCalledWith("t2"));
   expect(post.mock.calls[0][1]).toEqual({ body: { from_timeline_id: "t1" } });
   expect(onClose).toHaveBeenCalled();
 });
 
 it("a clone that fails says why and opens nothing", async () => {
-  answer("GET", { "/v1/studio/timelines": () => ({ data: { timelines: [] } }) });
+  answer("GET", {
+    "/v1/studio/timelines": () => ({ data: { timelines: [{ ...tl, clips: 2, duration_s: 4 }] } }),
+  });
   answer("POST", {});
   const onOpen = vi.fn();
   render(
@@ -79,7 +79,8 @@ it("a clone that fails says why and opens nothing", async () => {
       onDeleted={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Clone" }));
+  fireEvent.click(await screen.findByRole("button", { name: "The Last Tide: menu" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Clone/ }));
   await screen.findByText("Not found.");
   expect(onOpen).not.toHaveBeenCalled();
 });
@@ -97,7 +98,7 @@ it("retitled: prompt then model replace a default name; a typed or model name st
   ).toBeUndefined();
 });
 
-it("a sequence row's menu (Menus 1.11): Open, Rename, Duplicate, Export… on the open one, Delete with its confirm", async () => {
+it("a sequence row's menu (Menus 1.11, TD2): Open, Rename, Clone, Export… on the open one, Delete… with its confirm", async () => {
   const other = { id: "t2", name: "Fox teaser", clips: 2, duration_s: 9 };
   answer("GET", {
     "/v1/studio/timelines": () => ({
@@ -122,15 +123,15 @@ it("a sequence row's menu (Menus 1.11): Open, Rename, Duplicate, Export… on th
       onExport={onExport}
     />,
   );
-  const row = await screen.findByRole("button", { name: /Fox teaser/ });
+  const row = await screen.findByRole("button", { name: /^Fox teaser(?!:)/ });
   fireEvent.contextMenu(row, { button: 2, clientX: 10, clientY: 10 });
   const items = () => screen.getAllByRole("menuitem");
   expect(items().map((b) => b.querySelector(".lb")!.textContent)).toEqual([
     "Open",
     "Rename",
-    "Duplicate",
+    "Clone",
     "Export…",
-    "Delete",
+    "Delete…",
   ]);
   expect(screen.getByRole("menuitem", { name: /Export…/ }).getAttribute("aria-disabled")).toBe(
     "true",
@@ -138,17 +139,21 @@ it("a sequence row's menu (Menus 1.11): Open, Rename, Duplicate, Export… on th
   giveName("Fox cut");
   fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
   await waitFor(() => expect(patch.mock.calls[0][1]).toMatchObject({ body: { name: "Fox cut" } }));
-  fireEvent.contextMenu(await screen.findByRole("button", { name: /Fox cut/ }), {
+  fireEvent.contextMenu(await screen.findByRole("button", { name: /^Fox cut(?!:)/ }), {
     button: 2,
     clientX: 10,
     clientY: 10,
   });
   fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
-  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Delete" }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Delete Fox cut?" })).getByRole("button", {
+      name: "Delete",
+    }),
+  );
   await waitFor(() => expect(del).toHaveBeenCalled());
   expect(onDeleted).not.toHaveBeenCalled();
-  await waitFor(() => expect(screen.queryByRole("button", { name: /Fox cut/ })).toBeNull());
-  fireEvent.contextMenu(screen.getByRole("button", { name: /The Last Tide/ }), {
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^Fox cut(?!:)/ })).toBeNull());
+  fireEvent.contextMenu(screen.getByRole("button", { name: /^The Last Tide(?!:)/ }), {
     button: 2,
     clientX: 10,
     clientY: 10,

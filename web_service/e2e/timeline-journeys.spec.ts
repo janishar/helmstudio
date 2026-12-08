@@ -124,24 +124,28 @@ test("j02 give the sequence a name I will recognise", async () => {
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
   const list = page.getByRole("dialog", { name: "Sequences" });
   await expect(list).toBeVisible();
-  const row = list.getByRole("button", { name: / · 3 clips · / });
+  // plan 62 TD2: a row is the name and its size · fps · length · clips; its ⋯ holds Rename, Clone, Delete…
+  const row = list.getByRole("button", { name: / · 3 clips$/ });
   await expect(row).toHaveAttribute("aria-current", "true");
-  await list.getByRole("button", { name: "Rename" }).click();
-  await list.getByRole("textbox", { name: "Name" }).fill("Harbour cut");
-  await list.getByRole("button", { name: "Save" }).click();
-  await expect(row).toHaveAccessibleName(/^Harbour cut · 3 clips/);
+  await list
+    .getByRole("button", { name: /: menu$/ })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: /Rename/ }).click();
+  const ask = page.getByRole("dialog", { name: "Rename sequence" });
+  await ask.getByRole("textbox").fill("Harbour cut");
+  await ask.getByRole("button", { name: "Save" }).click();
+  await expect(row).toHaveAccessibleName(/^Harbour cut/);
   await shot("j02-named");
-  await list.getByRole("button", { name: "Close" }).click();
+  await list.getByRole("button", { name: "Close" }).last().click();
   await expect(list).toBeHidden();
   await expect(page.getByRole("heading", { name: "Timeline: Harbour cut" })).toBeAttached();
 });
 
-test("j02b after renaming, Esc closes the Sequences dialog", async () => {
+test("j02b Esc closes the Sequences dialog", async () => {
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
   const list = page.getByRole("dialog", { name: "Sequences" });
-  await list.getByRole("button", { name: "Rename" }).click();
-  await list.getByRole("button", { name: "Save" }).click();
-  await expect(list.getByRole("button", { name: "Rename" })).toBeVisible();
+  await expect(list).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden({ timeout: 3000 });
 });
@@ -150,11 +154,12 @@ test("j02c clone the sequence from the Sequences dialog, then go back to it (alp
   await closeDialogs();
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
   const list = page.getByRole("dialog", { name: "Sequences" });
-  await list.getByRole("button", { name: "Clone" }).click();
+  await list.getByRole("button", { name: "Harbour cut: menu" }).click();
+  await page.getByRole("menuitem", { name: /Clone/ }).click();
   await expect(page.getByRole("heading", { name: "Timeline: Harbour cut clone" })).toBeAttached();
   await expect(v1()).toHaveCount(3);
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
-  await list.getByRole("button", { name: /^Harbour cut · 3 clips/ }).click();
+  await list.getByRole("button", { name: /^Harbour cut(?! clone)(?!:)/ }).click();
   await expect(page.getByRole("heading", { name: "Timeline: Harbour cut" })).toBeAttached();
 });
 
