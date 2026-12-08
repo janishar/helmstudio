@@ -690,7 +690,7 @@ describe("Create", () => {
     await waitFor(() => expect(row.parentElement!.textContent).toContain("running"));
     rightClick(row);
     expect(labels()).toEqual(["Open", "Rename", "Delete"]);
-    expect(why(item("Delete"))).toBe("A run is going: stop it first to delete");
+    expect(why(item("Delete"))).toBe("Stop its runs first");
     fireEvent.click(item("Open"));
     expect(onOpen).toHaveBeenCalledWith("s2");
   });
