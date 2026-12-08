@@ -1753,6 +1753,21 @@
      "on": [
       "row"
      ]
+    },
+    "step.show_state": {
+     "on": [
+      "step"
+     ]
+    },
+    "step.retry_from": {
+     "on": [
+      "step"
+     ]
+    },
+    "step.copy_state": {
+     "on": [
+      "step"
+     ]
     }
    }
   },

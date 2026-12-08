@@ -14,6 +14,8 @@ import { api, type S } from "@/lib/api";
 import { needsLayout } from "@/lib/pipeline-run";
 import type { PDoc } from "@/lib/pipeline";
 import { answer } from "./helpers";
+import { coverage } from "./coverage";
+import { Registry, ToolsContext } from "@/components/assistant/tools";
 
 const canvas: CanvasProps[] = [];
 vi.mock("next/dynamic", () => ({
@@ -89,23 +91,39 @@ function judged(): S<"RowExecution"> {
 }
 
 describe("Execution", () => {
-  it("opens Rename and All pipelines from the title, and renames the pipeline", async () => {
+  it("P5, P8: the breadcrumb with the row's stepper, attempts as tabs, a step's menu (PD10)", async () => {
     answer("GET", { "/v1/studio/hosts": () => ({ data: { hosts: [] } }) });
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue({
-      data: { ...pipelineFixture, title: "Night fox" },
-      error: undefined,
-      response: new Response(null, { status: 200 }),
-    } as never);
-    render(<Execution batch={{ ...batch, pipeline_id: pipelineFixture.id }} initial={exec} />);
-    const items = screen.getAllByRole("menuitem", { hidden: true }).map((m) => m.textContent);
-    expect(items[0]).toBe("Rename");
-    expect(items.at(-1)).toBe("All pipelines");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename", hidden: true }));
-    const input = screen.getByRole("textbox", { name: "Title", hidden: true });
-    fireEvent.change(input, { target: { value: "Night fox" } });
-    fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Night fox/ })).toBeTruthy());
-    expect(patch.mock.calls[0][1]).toMatchObject({ body: { title: "Night fox" } });
+    const b = { ...batch, pipeline_id: pipelineFixture.id };
+    const reg = new Registry();
+    reg.setPath(`/pipelines/batches/${exec.batch_id}/rows/${exec.row}`);
+    render(
+      <ToolsContext value={reg}>
+        <Execution batch={b} initial={{ ...exec, attempts: 2, attempt: 2 }} />
+      </ToolsContext>,
+    );
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(
+      within(crumbs)
+        .getAllByRole("link")
+        .map((l) => l.getAttribute("href")),
+    ).toEqual([
+      "/pipelines?tab=batches",
+      `/pipelines/${pipelineFixture.id}`,
+      `/pipelines/batches/${exec.batch_id}`,
+    ]);
+    expect(within(crumbs).getByRole("heading", { level: 1 }).textContent).toBe(`Row ${exec.row}`);
+    expect(screen.getByRole("tab", { name: "Attempt 2" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    // a step's right-click: Show state, Retry from here, Copy state
+    const first = screen.getByRole("button", { name: /^Step 1: / }).closest("tr")!;
+    fireEvent.contextMenu(first, { button: 2, clientX: 10, clientY: 10 });
+    const labels = within(screen.getByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((m) => m.querySelector(".lb")!.textContent);
+    expect(labels).toEqual(["Show state", "Retry from here", "Copy state"]);
+    const menus = exec.steps.map((t) => reg.current()!.spec.menu!(String(t.step))!.items);
+    expect(coverage("batches", menus).unlisted).toEqual([]);
   });
 
   it("folds a judge's checkpoints under one line that opens on click", () => {

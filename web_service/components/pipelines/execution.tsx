@@ -6,21 +6,31 @@
 // decide step shows its decision: a judge's verdict per check, the thumbnails it saw, the model and what it read from
 // memory (Execution.dc.html); a write's text before and after as a diff, a decide's route (AgentSteps.dc.html). A
 // judge's checkpoints fold under one line per decision that opens on click (owner's Q8). The graph keeps its saved
-// positions; elkjs lays it out left to right only when they overlap or sit off-screen (Q10). The header's title opens
-// a menu (Rename, all pipelines: Q4); the batch is a link in the row's line; its Studio | Graph switch opens the
-// pipeline's Studio view (Q2); the memory chip is Create's.
+// positions; elkjs lays it out left to right only when they overlap or sit off-screen (Q10). Plan 62 P8
+// (RedesignPipelinesEntry P5, P8; PD10): the breadcrumb (Pipelines › the pipeline › the batch › ‹ Row 7 of 500 ›, J / K
+// the next and previous row, "Go to row" with Row # and the next failed or waiting row), the attempts as tabs, and a
+// step's right-click menu (Show state, Copy state, Retry from here); its Studio | Graph switch opens the pipeline's
+// Studio view (Q2); the memory chip is Create's.
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, ChevronRight, ImageOff } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCopy,
+  Eye,
+  ImageOff,
+  ListFilter,
+  RotateCcw,
+} from "lucide-react";
 import { Thumb } from "@/components/media";
-import { ErrorNote } from "@/components/kit";
+import { Crumbs, ErrorNote } from "@/components/kit";
+import { menuGroups, openMenu, type Item } from "@/components/context-menu";
+import { useScreenTools } from "@/components/assistant/tools";
 import { FullScreen } from "@/components/media";
 import { followBatch } from "@/components/pipelines/pipelines";
 import { Memory, useHosts } from "@/components/create/memory-chip";
 import type { CanvasProps } from "@/components/pipelines/canvas";
-import { TitleMenu } from "@/components/pipelines/title-menu";
 import { ViewSwitch } from "@/components/pipelines/studio";
 import { api, ApiError, message, ok, type S } from "@/lib/api";
 import { nodeLabel, stepNumbers, type PDoc } from "@/lib/pipeline";
@@ -100,8 +110,6 @@ export function Execution({
   const [busy, setBusy] = useState(false);
   const [state, setState] = useState<{ key: string; text: string; gone?: boolean } | null>(null);
   const [full, setFull] = useState<{ ids: string[]; i: number } | null>(null);
-  // the pipeline's title once renamed here (the row ran the version it was submitted with)
-  const [title, setTitle] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -145,20 +153,23 @@ export function Execution({
       : (detail && "takes" in detail && detail.takes) || [];
   const take = useTakes(takeIds);
 
+  const readState = async (n: number) => {
+    const r = await ok(
+      api.GET("/v1/studio/batches/{batch_id}/rows/{row}/execution/{step}/state", {
+        params: {
+          path: { batch_id: x.batch_id, row: String(x.row), step: String(n) },
+          query: { attempt: x.attempt },
+        },
+      }),
+    );
+    return JSON.stringify(r.state, null, 2);
+  };
   async function showState() {
     if (!s) return;
     const key = `${x.attempt}:${s.step}`;
     setState({ key, text: "Reading…" });
     try {
-      const r = await ok(
-        api.GET("/v1/studio/batches/{batch_id}/rows/{row}/execution/{step}/state", {
-          params: {
-            path: { batch_id: x.batch_id, row: String(x.row), step: String(s.step) },
-            query: { attempt: x.attempt },
-          },
-        }),
-      );
-      setState({ key, text: JSON.stringify(r.state, null, 2) });
+      setState({ key, text: await readState(s.step) });
     } catch (e) {
       const gone = e instanceof ApiError && e.status === 404;
       setState({
@@ -180,15 +191,15 @@ export function Execution({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per step chosen
   }, [wantState]);
 
-  async function retryFrom() {
-    if (!s) return;
+  async function retryFrom(n = s?.step) {
+    if (!n) return;
     setBusy(true);
     setError("");
     try {
       await ok(
         api.POST("/v1/studio/batches/{batch_id}/rows/{row}/retry", {
           params: { path: { batch_id: x.batch_id, row: String(x.row) } },
-          body: { from_step: s.step },
+          body: { from_step: n },
         }),
       );
       // the new attempt: the current one again
@@ -217,76 +228,192 @@ export function Execution({
   const host = hostMemory(hosts, at?.kind === "step" ? envs[at.workflow] : undefined);
   const rowsTotal = batch.counts.total;
   const picked = detail?.kind === "gate" ? detail.picked : null;
+  const goRow = (r: number) =>
+    r >= 1 && r <= rowsTotal && router.push(`/pipelines/batches/${x.batch_id}/rows/${r}`);
+  /** the next row after this one (wrapping) whose status the rows' search matches */
+  async function nextRow(status: "failed" | "waiting") {
+    try {
+      const p = await ok(
+        api.GET("/v1/studio/batches/{batch_id}/rows", {
+          params: { path: { batch_id: x.batch_id }, query: { q: status, limit: 200 } },
+        }),
+      );
+      const rs = p.rows.filter((r) => r.status === status).map((r) => r.row);
+      const to = rs.find((r) => r > x.row) ?? rs[0];
+      if (to) goRow(to);
+    } catch (e) {
+      setError(message(e));
+    }
+  }
+  /** Go to row (P5): Row # filters the rows; the next failed or waiting row */
+  const rowsMenu = () => ({
+    title: "Go to row",
+    find: { label: "Row #", what: "rows" },
+    items: [
+      ...Array.from({ length: rowsTotal }, (_, i) => i + 1).map((r): Item => ({
+        label: `Row ${r}`,
+        checked: r === x.row,
+        onPick: () => goRow(r),
+      })),
+      "-" as const,
+      {
+        label: `Failed · ${batch.counts.failed}`,
+        off: batch.counts.failed ? undefined : "None failed",
+        onPick: () => void nextRow("failed"),
+      },
+      {
+        label: `Waiting · ${batch.counts.waiting ?? 0}`,
+        off: batch.counts.waiting ? undefined : "None waiting",
+        onPick: () => void nextRow("waiting"),
+      },
+    ],
+  });
+  /** A step's menu (PD10): Show state, Copy state, Retry from here. */
+  const stepMenu = (n: number) => {
+    const st = x.steps.find((t) => t.step === n);
+    return {
+      title: `Step ${n}`,
+      items: menuGroups({
+        open: [
+          {
+            id: "step.show_state",
+            label: "Show state",
+            icon: Eye,
+            off: st?.has_state ? undefined : "No state",
+            onPick: () => setStep(n),
+          },
+        ],
+        run: [
+          {
+            id: "step.retry_from",
+            label: "Retry from here",
+            icon: RotateCcw,
+            off: canRetryFrom(x, n, batch) ? (busy ? "Working" : undefined) : "Can't retry here",
+            onPick: () => void retryFrom(n),
+          },
+        ],
+        organise: [
+          {
+            id: "step.copy_state",
+            label: "Copy state",
+            icon: ClipboardCopy,
+            off: st?.has_state ? undefined : "No state",
+            onPick: () =>
+              void readState(n)
+                .then((t) => navigator.clipboard?.writeText(t))
+                .catch((e) => setError(message(e))),
+          },
+        ],
+      }),
+    };
+  };
+  // J / K: the next and previous row (not in a field or a dialog)
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    keys.current = (e) => {
+      const t = e.target as HTMLElement;
+      if (e.metaKey || e.ctrlKey || e.altKey || t.closest("input, textarea, select, [role=menu]"))
+        return;
+      if (document.querySelector("dialog[open]")) return;
+      const k = e.key.toLowerCase();
+      if (k === "j") goRow(x.row + 1);
+      else if (k === "k") goRow(x.row - 1);
+    };
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  // plan 62 P8: a step's menu is pressed by the Assistant (on: the step's number)
+  useScreenTools({
+    screen: "batches",
+    sees: [`Row ${x.row} · ${batch.title}`, `attempt ${x.attempt}`],
+    ids: { batch_id: x.batch_id },
+    summary: () => ({
+      row: x.row,
+      attempt: x.attempt,
+      attempts: x.attempts,
+      status: x.status,
+      steps: x.steps
+        .slice(0, 40)
+        .map((t) => ({ step: t.step, node: t.node, what: t.what, has_state: t.has_state })),
+    }),
+    menu: (on) => (x.steps.some((t) => String(t.step) === on) ? stepMenu(Number(on)) : null),
+    selected: () => String(step),
+    actions: {},
+  });
 
   return (
     <>
       <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-5 pt-4 pb-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <TitleMenu
-            title={title ?? doc.title}
-            onRename={
-              batch.pipeline_id
-                ? async (t) => {
-                    const p = await ok(
-                      api.PATCH("/v1/studio/pipelines/{pipeline_id}", {
-                        params: { path: { pipeline_id: batch.pipeline_id! } },
-                        body: { title: t },
-                      }),
-                    );
-                    setTitle(p.title);
-                  }
-                : undefined
+        <header className="flex h-header shrink-0 items-center gap-2.5">
+          <Crumbs
+            trail={[
+              ["Pipelines", "/pipelines?tab=batches"],
+              ...(batch.pipeline_id
+                ? [
+                    [
+                      `${doc.title} v${batch.pipeline_version}`,
+                      `/pipelines/${batch.pipeline_id}`,
+                    ] as [string, string],
+                  ]
+                : []),
+              [batch.title, `/pipelines/batches/${x.batch_id}`],
+            ]}
+            title={`Row ${x.row}`}
+            after={
+              <span className="flex items-center gap-1">
+                <span className="mono text-micro text-t2">of {rowsTotal}</span>
+                <button
+                  type="button"
+                  aria-label="Previous row"
+                  title="K"
+                  className="grid size-7 place-items-center rounded-full hover:bg-s3"
+                  disabled={x.row <= 1}
+                  onClick={() => goRow(x.row - 1)}
+                >
+                  <ChevronLeft size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next row"
+                  title="J"
+                  className="grid size-7 place-items-center rounded-full hover:bg-s3"
+                  disabled={x.row >= rowsTotal}
+                  onClick={() => goRow(x.row + 1)}
+                >
+                  <ChevronRight size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Go to row"
+                  className="grid size-7 place-items-center rounded-full hover:bg-s3"
+                  onClick={(e) => openMenu(e, rowsMenu())}
+                >
+                  <ListFilter size={14} aria-hidden />
+                </button>
+              </span>
             }
           />
-          {/* the menu is Rename and All pipelines (Q4): the batch's link sits in the row's line */}
-          <span className="rounded-full bg-s2 px-2.5 py-1 text-[12px] font-medium text-t2">
-            Row {x.row} of {rowsTotal} · {where} ·{" "}
-            <Link href={`/pipelines/batches/${x.batch_id}`} className="text-t1 underline">
-              {batch.title}
-            </Link>
-          </span>
-          <label className="sr-only" htmlFor="ex-row">
-            Row
-          </label>
-          <select
-            id="ex-row"
-            className="chip bevel appearance-none bg-s4"
-            value={x.row}
-            onChange={(e) => router.push(`/pipelines/batches/${x.batch_id}/rows/${e.target.value}`)}
-          >
-            {Array.from({ length: rowsTotal }, (_, i) => i + 1).map((r) => (
-              <option key={r} value={r}>
-                Row {r}
-              </option>
-            ))}
-          </select>
+          <span className="mono text-micro whitespace-nowrap text-t2">{where}</span>
           {x.attempts > 1 && (
-            <select
-              aria-label="Attempt"
-              className="chip bevel bg-s4"
-              value={x.attempt}
-              onChange={(e) =>
-                router.push(
-                  `/pipelines/batches/${x.batch_id}/rows/${x.row}?attempt=${e.target.value}`,
-                )
-              }
-            >
+            <div role="tablist" aria-label="Attempts" className="seg">
               {Array.from({ length: x.attempts }, (_, i) => i + 1).map((a) => (
-                <option key={a} value={a}>
-                  Attempt {a}
-                </option>
+                <button
+                  key={a}
+                  type="button"
+                  role="tab"
+                  aria-selected={a === x.attempt}
+                  aria-label={`Attempt ${a}`}
+                  onClick={() =>
+                    router.push(`/pipelines/batches/${x.batch_id}/rows/${x.row}?attempt=${a}`)
+                  }
+                >
+                  {a}
+                </button>
               ))}
-            </select>
-          )}
-          {batch.pipeline_id && (
-            <Link
-              href={`/pipelines/${batch.pipeline_id}`}
-              aria-label="Back to the pipeline graph"
-              title="Back to the pipeline graph"
-              className="grid h-9 w-10 place-items-center rounded-field bg-s4 text-t1 outline-2 outline-a2"
-            >
-              <Activity size={18} aria-hidden />
-            </Link>
+            </div>
           )}
           <div className="grow" />
           <ViewSwitch
@@ -296,7 +423,7 @@ export function Execution({
             }
           />
           {host && <Memory memory={host} />}
-        </div>
+        </header>
         {x.retried_from && (
           <p className="m-0 text-[12px] text-t2">
             This attempt re-ran attempt {x.retried_from.attempt} from step {x.retried_from.step};
@@ -339,6 +466,7 @@ export function Execution({
                 const head = (
                   <StepRow
                     key={line.step}
+                    onMenu={(e) => openMenu(e, stepMenu(line.step))}
                     l={line}
                     on={line.step === step && !open}
                     range={inner.length > 1 ? [inner[0].step, inner.at(-1)!.step] : undefined}
@@ -361,6 +489,7 @@ export function Execution({
                       ...inner.map((l) => (
                         <StepRow
                           key={`${line.step}:${l.step}`}
+                          onMenu={(e) => openMenu(e, stepMenu(l.step))}
                           l={l}
                           on={l.step === step}
                           inner
@@ -561,7 +690,9 @@ function StepRow({
   range,
   inner,
   onPick,
+  onMenu,
 }: {
+  onMenu?: (e: React.MouseEvent) => void;
   l: StepLine;
   on: boolean;
   open?: boolean;
@@ -574,6 +705,7 @@ function StepRow({
       className="cursor-pointer"
       style={on ? { background: "var(--s3)" } : undefined}
       onClick={onPick}
+      onContextMenu={onMenu}
     >
       <td className="m">
         <button

@@ -50,11 +50,8 @@ describe("Execution", () => {
   it("draws the board's header, step lines and judge details", () => {
     answer("GET", { "/v1/studio/hosts": () => ({ data: { hosts: [] } }) });
     const { container } = render(<Execution batch={batch} initial={exec} />);
-    // the title is a menu button; no back chevron
+    // plan 62 P5: no back chevron; the breadcrumb leads to the batch
     expect(screen.queryByLabelText("Back to the batch")).toBeNull();
-    expect(screen.getByRole("button", { name: exec.pipeline.title }).tagName).toBe("BUTTON");
-    // the menu is Rename and All pipelines (Q4); the batch is a link in the row's line
-    expect(screen.queryByRole("menuitem", { name: /batch/i, hidden: true })).toBeNull();
     expect(screen.getByRole("link", { name: batch.title }).getAttribute("href")).toBe(
       `/pipelines/batches/${exec.batch_id}`,
     );
