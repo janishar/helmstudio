@@ -747,7 +747,7 @@ test("J10 the provider refuses or is down: the error is in plain words and I can
   );
   await say("do the thing");
   // the plain line; the checker's words only behind Details (board frame 7)
-  await expect(notes.last()).toContainText("The model gave a broken answer twice.", {
+  await expect(notes.last()).toContainText("Broken answer", {
     timeout: 30_000,
   });
   await expect(notes.last().getByRole("button", { name: "Retry" })).toBeVisible();
@@ -787,12 +787,10 @@ test("J11 a long request stops at the per-message cap, and a daily cap locks the
   });
   try {
     await say("one more");
-    const bar = drawer().getByRole("alert").filter({ hasText: "Daily limit reached" });
+    // G6: one line, "Daily limit · back at midnight"
+    const bar = drawer().getByRole("alert").filter({ hasText: "Daily limit" });
     await expect(bar).toBeVisible({ timeout: 30_000 });
-    await expect(bar).toContainText("You used today's 1 model call."); // singular (owner, 2026-11-25)
-    await expect(
-      drawer().getByText("Your message is kept. The screen still works as usual."),
-    ).toBeVisible();
+    await expect(bar).toContainText(/Daily limit · back /);
     await expect(box()).toBeDisabled();
     await expect(box()).toHaveAttribute("placeholder", /^Back /);
     await expect(drawer().getByRole("button", { name: "Send" })).toBeDisabled();

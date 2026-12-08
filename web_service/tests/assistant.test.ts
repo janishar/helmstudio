@@ -213,7 +213,7 @@ describe("the chat's events", () => {
         resets_at: "2999-01-01T00:00:00Z",
       },
     });
-    expect(limitOf([cap])?.title).toBe("Daily limit reached");
+    expect(limitOf([cap])?.title).toBe("Daily limit");
     expect(limitOf([cap], undefined, Date.parse("3000-01-01T00:00:00Z"))).toBeNull();
     expect(limitOf([cap, entry("u", { kind: "user", text: "hi", at })])).toBeNull();
     const other = entry("n2", {
@@ -237,9 +237,9 @@ describe("the chat's events", () => {
       messages_per_minute: 6,
     };
     expect(limitOf([hit("cap_day", 1)], limits)).toBeNull();
-    expect(limitOf([hit("cap_day", 2000)], limits)?.title).toBe("Daily limit reached");
+    expect(limitOf([hit("cap_day", 2000)], limits)?.title).toBe("Daily limit");
     expect(limitOf([hit("cap_tokens", 1000)], limits)).toBeNull();
-    expect(limitOf([hit("cap_tokens", 1000000)], limits)?.title).toBe("Daily limit reached");
+    expect(limitOf([hit("cap_tokens", 1000000)], limits)?.title).toBe("Daily limit");
   });
 });
 

@@ -412,26 +412,43 @@ export const capNoticeId = (entries: Entry[] | undefined) =>
     (e) => e.kind === "notice" && ["cap_day", "cap_tokens"].includes(e.error?.code ?? ""),
   )?.id;
 
-/** A cap notice (a daily limit reached): its title and when it lifts, else null. It lifts at once when the cap now
- * (`limits`, the status) is above the one it hit: the admin raised it. */
+const LOCKS = ["cap_day", "cap_tokens", "provider_limit"];
+
+/** A limit that turns the composer off (G6): a daily cap, or the provider's own usage limit with its reset time.
+ * Its bar's title and sub ("Claude limit reached", "resets 4:30"), the box's placeholder, the notice's id; else
+ * null. A cap lifts at once when the cap now (`limits`, the status) is above the one it hit: the admin raised it. */
 export function limitOf(
   entries: Entry[],
   limits?: S<"AssistantLimits">,
   now = Date.now(),
-): { title: string; text: string; until: string } | null {
+): { id: string; title: string; sub: string; until: string } | null {
   const last = [...entries].reverse().find((e) => e.kind === "notice" || e.kind === "user");
   const err = last?.kind === "notice" ? last.error : undefined;
-  if (!err || !["cap_day", "cap_tokens"].includes(err.code)) return null;
+  if (!last || !err || !LOCKS.includes(err.code)) return null;
+  if (err.code === "provider_limit" && !err.resets_at) return null; // no time: a notice, the box stays on
   if (err.resets_at && Date.parse(err.resets_at) <= now) return null;
   const cap = err.code === "cap_day" ? limits?.model_calls_per_day : limits?.tokens_per_day;
   if (err.limit !== undefined && cap !== undefined && cap > err.limit) return null;
   const at = err.resets_at ? new Date(err.resets_at) : null;
-  const until = at
-    ? at.getHours() === 0 && at.getMinutes() === 0
-      ? "Back at midnight"
-      : `Back at ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "Back later";
-  return { title: "Daily limit reached", text: err.text, until };
+  const time =
+    at &&
+    (at.getHours() === 0 && at.getMinutes() === 0
+      ? "midnight"
+      : at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
+  if (err.code === "provider_limit")
+    return { id: last.id, title: err.text, sub: `resets ${time}`, until: `Back at ${time}` };
+  return {
+    id: last.id,
+    title: "Daily limit",
+    sub: time ? `back at ${time}` : "back later",
+    until: time ? `Back at ${time}` : "Back later",
+  };
+}
+
+/** A provider's error as its notice says it (G6): "deepseek busy", else the plain words; the raw text for Details. */
+export function noticeText(text: string): { plain: string; raw?: string } {
+  const busy = /^(?:(.+?): )?the provider is busy or down \(HTTP \d+\)$/.exec(text);
+  return busy ? { plain: `${busy[1] ?? "The provider"} busy`, raw: text } : plainError(text);
 }
 
 /** The text with each @handle marked (rendered as text: the parts, never HTML). */

@@ -724,13 +724,39 @@ describe("other tabs, server cards, limits, memory", () => {
       ],
     });
     await openDrawer();
-    expect((await screen.findByRole("alert")).textContent).toContain("Daily limit reached");
+    expect((await screen.findByRole("alert")).textContent).toBe("Daily limit · back at midnight");
     const box = screen.getByRole("textbox", {
       name: "Message the assistant",
     }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(true);
     expect(box.placeholder).toBe("Back at midnight");
     expect(screen.getByText("Now make it snow instead")).toBeTruthy();
+  });
+
+  it("the provider's usage limit: one bar with its reset time, the composer off until then (G6, row 10)", async () => {
+    const at = new Date(2999, 0, 1, 4, 30).toISOString();
+    serve({
+      existing: thread(),
+      entries: [
+        entry(1, { kind: "user", text: "Make the bus shot 5 s" }),
+        entry(2, {
+          kind: "notice",
+          text: "Claude limit reached",
+          error: { code: "provider_limit", text: "Claude limit reached", resets_at: at },
+        }),
+      ],
+    });
+    await openDrawer();
+    const time = new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `Claude limit reached · resets ${time}`,
+    );
+    const box = screen.getByRole("textbox", {
+      name: "Message the assistant",
+    }) as HTMLTextAreaElement;
+    expect(box.disabled).toBe(true);
+    expect(box.placeholder).toBe(`Back at ${time}`);
+    expect(screen.queryByRole("note")).toBeNull(); // the bar, not a notice too
   });
 
   it("a cap hit is checked against the caps read after it: lowered stays shut, raised opens", async () => {
@@ -799,7 +825,9 @@ describe("other tabs, server cards, limits, memory", () => {
     expect(
       await screen.findByText("Lost the connection to the studio for a moment; try again"),
     ).toBeTruthy();
-    expect(screen.getByText("deepseek is busy. Try again in a minute.")).toBeTruthy();
+    expect(screen.getByText("deepseek busy")).toBeTruthy();
+    // G6: Retry and Details apart on their own row (alpha.12 row 10: no "minute.Details")
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(screen.queryByText(/switchTo|HTTP 429/)).toBeNull();
     const [line, note] = screen.getAllByRole("button", { name: "Details" });
     fireEvent.click(line);
@@ -1178,7 +1206,7 @@ describe("older chats and a broken answer (board frame 7)", () => {
     });
     await openDrawer();
     const note = await screen.findByRole("note");
-    expect(within(note).getByText("The model gave a broken answer twice.")).toBeTruthy();
+    expect(within(note).getByText("Broken answer")).toBeTruthy();
     // Retry on the last broken answer sends your last message again (alpha.2 item 24)
     const retry = within(note).getByRole("button", { name: "Retry" });
     fireEvent.click(retry);

@@ -82,6 +82,7 @@ import {
   limitOf,
   mentionParts,
   plainAnswer,
+  noticeText,
   plainError,
   stepSummary,
   tabClientId,
@@ -1419,6 +1420,18 @@ function RawDetails({ raw }: { raw: string }) {
   );
 }
 
+/** Retry: your last message again (item 24, G6), once: a second click would send it twice. */
+function RetryButton({ retry }: { retry: () => void }) {
+  const [done, setDone] = useState(false);
+  if (done) return null;
+  return (
+    <button type="button" className="un det" onClick={() => (setDone(true), retry())}>
+      <RotateCcw size={12} aria-hidden />
+      Retry
+    </button>
+  );
+}
+
 /** The model answered wrongly twice (board frame 7): the plain line, and the checker's own words behind Details,
  * closed by default and after a reload. */
 function Broken({ raw, retry }: { raw: string; retry?: () => void }) {
@@ -1449,15 +1462,10 @@ function Broken({ raw, retry }: { raw: string; retry?: () => void }) {
         !getSelection()?.toString().trim() && openMenu(e, { title: "Assistant's answer", items })
       }
     >
-      <p>The model gave a broken answer twice.</p>
+      <p>Broken answer</p>
       <div className="ma">
         {/* Retry (item 24, board frame 10d): your last message again; nothing ran the first time */}
-        {retry && !retried && (
-          <button type="button" className="un det" onClick={again}>
-            <RotateCcw size={12} aria-hidden />
-            Retry
-          </button>
-        )}
+        {retry && !retried && <RetryButton retry={again} />}
         <button
           type="button"
           className="un det"
@@ -1586,6 +1594,7 @@ function ChatsList({
 
 /** The chat as the board lays it out: your messages, its words with their lines under them, cards, notices. */
 function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
+  const limit = limitOf(entries, a.capLimits); // the limit the bar shows is not a notice too
   const known = new Set(entries.map((e) => e.id));
   const out: React.ReactNode[] = [];
   let words: Entry[] = [];
@@ -1807,13 +1816,35 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             retry={e.id === lastEntry && !a.readOnly && !a.steering ? a.retry : undefined}
           />,
         );
-      else if (e.kind === "notice" && !["cap_day", "cap_tokens"].includes(e.error?.code ?? "")) {
-        // a provider's error in plain words, its raw text under Details (item 23, board frame 6)
-        const { plain, raw } = plainError(e.text ?? "");
+      else if (
+        e.kind === "notice" &&
+        !["cap_day", "cap_tokens"].includes(e.error?.code ?? "") &&
+        e.id !== limit?.id
+      ) {
+        // a provider's error in one line (G6: "deepseek busy", "Claude limit reached · resets 4:30"), Retry on the
+        // last one, its raw text under Details
+        const { plain, raw } = noticeText(e.text ?? "");
+        const at = e.error?.code === "provider_limit" && e.error.resets_at;
         out.push(
           <div key={e.id} role="note" className="msg note">
-            <Text text={plain} />
-            {raw && <RawDetails raw={raw} />}
+            <p>
+              <Text text={plain} />
+              {at && (
+                <span className="text-t2">
+                  {" · resets "}
+                  {new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                </span>
+              )}
+            </p>
+            {(raw || (e.id === lastEntry && e.error?.code === "provider")) && (
+              <div className="ma">
+                {e.id === lastEntry &&
+                  e.error?.code === "provider" &&
+                  !a.readOnly &&
+                  !a.steering && <RetryButton retry={a.retry} />}
+                {raw && <RawDetails raw={raw} />}
+              </div>
+            )}
           </div>,
         );
       }
@@ -3090,16 +3121,14 @@ function Drawer({ a }: { a: AssistantApi }) {
               </>
             )}
             {limit && (
-              <>
-                <div role="alert" className="bar2 limit">
-                  <CircleAlert size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
-                  <span className="cap">
-                    <b>{limit.title}</b>
-                    <span>{limit.text}</span>
-                  </span>
-                </div>
-                <p className="fine">Your message is kept. The screen still works as usual.</p>
-              </>
+              // the notice bar (G6): one line, the composer off until it lifts
+              <div role="alert" className="bar2 limit">
+                <CircleAlert size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  <b>{limit.title}</b>
+                  <span className="text-t2"> · {limit.sub}</span>
+                </span>
+              </div>
             )}
             {a.error && (
               <p role="alert" className="fine text-bad">
