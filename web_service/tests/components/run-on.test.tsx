@@ -223,7 +223,7 @@ describe("Create: Run on", () => {
     expect([chip.textContent, chip.title]).toEqual(["Auto", "Run on: Auto picks a free machine"]);
     await waitFor(() => expect(rows()).toHaveLength(3));
     expect(rows()).toEqual([
-      { text: "Autopicks a free machine", checked: true, disabled: false },
+      { text: "Auto✓", checked: true, disabled: false },
       { text: "Macmac · Apple M5 Pro", checked: false, disabled: false },
       { text: "NVIDIAgcp · RTX PRO 6000offline", checked: false, disabled: true },
     ]);
