@@ -160,6 +160,51 @@ export const DEFAULTS = {
   delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
   limiter: { on: true, ceiling_db: -1, release_ms: 50 },
 } satisfies Record<Effect, object>;
+
+// ------------------------------------------------------------------ the EQ curve's dots (MX4)
+
+export type EqBand = "low" | "mid" | "high";
+/** Each band's frequency range (contracts MixEQ). */
+export const EQ_HZ: Record<EqBand, [number, number]> = {
+  low: [20, 500],
+  mid: [200, 8000],
+  high: [2000, 20000],
+};
+/** The curve's axes in its 300 × 110 viewBox: x log 20 Hz–20 kHz, y ±18 dB around 55. */
+export const eqX = (hz: number) => (Math.log10(hz / 20) / 3) * 300;
+export const eqY = (db: number) => 55 - (db / 18) * 45;
+/** "120 Hz", "1.2 kHz". */
+export const hzText = (v: number) =>
+  v >= 1000 ? `${+(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`;
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** A band's gain and frequency as the knob would hold them: 0.5 dB steps, 2 significant figures of Hz, in range. */
+export function eqSnap(b: EqBand, db: number, hz: number): { db: number; hz: number } {
+  const [lo, hi] = EQ_HZ[b];
+  return {
+    db: clamp(Math.round(db * 2) / 2, -18, 18),
+    hz: clamp(Number(hz.toPrecision(2)), lo, hi),
+  };
+}
+/** A dot dragged by (dx, dy) viewBox units from where it started. */
+export function eqDrag(b: EqBand, db: number, hz: number, dx: number, dy: number) {
+  const x = eqX(hz) + dx;
+  return eqSnap(b, db - (dy / 45) * 18, 20 * 10 ** ((x / 300) * 3));
+}
+/** A focused dot's arrow key: up/down 0.5 dB (shift 5), left/right a sixth of an octave (shift an octave). */
+export function eqKey(b: EqBand, db: number, hz: number, key: string, shift: boolean) {
+  const n = shift ? 10 : 1;
+  if (key === "ArrowUp" || key === "ArrowDown")
+    return eqSnap(b, db + (key === "ArrowUp" ? 0.5 : -0.5) * n, hz);
+  if (key === "ArrowLeft" || key === "ArrowRight") {
+    const to = hz * 2 ** ((key === "ArrowRight" ? 1 : -1) * (shift ? 1 : 1 / 6));
+    return eqSnap(b, db, to);
+  }
+  return null;
+}
+/** "Mid +2.0 dB at 1.2 kHz". */
+export const eqDotText = (b: EqBand, db: number, hz: number) =>
+  `${b[0].toUpperCase()}${b.slice(1)} ${dbText(db, true)} dB at ${hzText(hz)}`;
+
 /** The compressor's presets (MX4 Gentle, Vocal, Punch): values, not a mode. */
 export const COMP_PRESETS = {
   Gentle: { threshold_db: -18, ratio: 2, makeup_db: 2 },

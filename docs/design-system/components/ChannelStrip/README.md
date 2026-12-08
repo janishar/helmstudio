@@ -20,7 +20,7 @@ One stem's strip in the console (`mx-st` in the `mx-con` well; board docs/mock/M
 
 `mx-pop`: 300px, `s2`, 20/20/20/8 corners; header name, track (`zdim`), on/off `mx-tgl`; knobs `mx-kc` (RotaryKnob 44px); fits one popup.
 
-- **EQ**: curve, Low, Mid, High (dB) and their Hz.
+- **EQ**: curve, Low, Mid, High (dB) and their Hz. Each dot is a slider: drag ↕ dB (0.5 steps, ±18), ↔ Hz (log; Low 20–500, Mid 200–8k, High 2k–20k), live, one edit on release; arrows ↑ ↓ 0.5 dB, ← → ⅙ octave (Shift 5 dB, 1 octave); double-click resets to 0 dB at 120 Hz, 1.2 kHz, 8 kHz; focus ring `a1`; "Mid +2.0 dB at 1.2 kHz" to screen readers.
 - **Comp**: Thresh, Ratio, Makeup; GR meter `mx-gr`; Gentle, Vocal, Punch.
 - **Reverb**: Send; Room | Hall | Plate; bus.
 - **Delay**: ms | Sync (seg); Time ("1/8" synced to the BPM, or ms), Feedback, Mix; note chips 1/4, 1/8, 1/8., 1/16; Ping-pong switch; Tempo (BPM).
