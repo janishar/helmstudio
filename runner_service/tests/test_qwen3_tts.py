@@ -153,11 +153,36 @@ def test_speak_fails_when_no_speech_comes_out(monkeypatch):
     import numpy as np
 
     monkeypatch.setattr(tts, "synthesizer", lambda *a: types.SimpleNamespace(_speaker_ids={"ryan": 1}))
-    monkeypatch.setattr(tts, "say", lambda *a: (np.zeros(0, dtype=np.float32), None))
+    monkeypatch.setattr(tts, "say", lambda *a: (np.zeros(0, dtype=np.float32), np.zeros((0, 16))))
+    monkeypatch.setattr(tts, "frame_cap", lambda *a: 10)
     ctx = types.SimpleNamespace(node="speak", component=lambda *a: None, check=lambda: None, progress=lambda *a: None)
     params = {"voice": PRESET, "temperature": 0.3, "language": "auto", "style": ""}
     with pytest.raises(RunError, match=r"^speak: no speech came out$"):
         tts.speak(ctx, params, {"model": model("custom_voice"), "text": "Hi.", "seed": 1})
+
+
+def test_a_piece_that_hits_its_frame_cap_is_said_again_then_fails(monkeypatch):
+    """Owner, 2026-12-08 "audio distorted": a take that never wrote end-of-speech ran on as hum to its cap. A capped
+    piece is said once more at seed + 1; capped again, the run fails instead of keeping it."""
+    import numpy as np
+
+    seeds, frames = [], iter([10, 4])  # capped, then ended
+    monkeypatch.setattr(tts, "frame_cap", lambda *a: 10)
+
+    def say(tts_, text, speaker, language, instruct, seed, on_frame):
+        seeds.append(seed)
+        return np.ones(5, dtype=np.float32) * len(seeds), np.zeros((next(frames), 16))
+
+    monkeypatch.setattr(tts, "say", say)
+    ctx = types.SimpleNamespace(node="speak", check=lambda: None)
+    out = tts.utter(ctx, None, "Hi.", "", "auto", "", 7, None)
+    assert seeds == [7, 8] and out.tolist() == [2.0] * 5
+
+    seeds.clear()
+    frames = iter([10, 10])
+    with pytest.raises(RunError, match=r"^speak: the speech did not end; try another seed or more Variation$"):
+        tts.utter(ctx, None, "Hi.", "", "auto", "", 7, None)
+    assert seeds == [7, 8]
 
 
 def test_both_variants_publish_on_cuda(monkeypatch):
