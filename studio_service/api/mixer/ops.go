@@ -162,6 +162,7 @@ func Apply(doc Doc, op Op) Applied {
 		return refused("%s", why)
 	}
 	tidy(&d)
+	dropCrossfades(&d)
 	if why := Check(d); why != "" {
 		return refused("%s", why)
 	}
@@ -514,7 +515,16 @@ func opClip(d *Doc, f fields) string {
 		return goneClip
 	}
 	return applySet(f.Set, map[string]setter{"gain_db": opt(&c.GainDB, true), "fade_in": opt(&c.FadeIn, true),
-		"fade_out": opt(&c.FadeOut, true)})
+		"fade_out": opt(&c.FadeOut, true), "crossfade": opt(&c.Crossfade, true), // API 1.153: crossfade, take_id
+		"take_id": func(v json.RawMessage, null bool) error { // a version of its take: studio checks (Mix.versions)
+			if err := val(&c.TakeID)(v, null); err != nil {
+				return err
+			}
+			if !uuidPattern.MatchString(c.TakeID) {
+				return fmt.Errorf("a take's UUID")
+			}
+			return nil
+		}})
 }
 
 func opClipSplit(d *Doc, f fields) string {
@@ -532,7 +542,7 @@ func opClipSplit(d *Doc, f fields) string {
 	}
 	second := clone(c)
 	second.ID, second.At, second.In, second.FadeIn = id, at, c.In+at-c.At, nil
-	c.Out, c.FadeOut = second.In, nil
+	c.Out, c.FadeOut, c.Crossfade = second.In, nil, nil // its crossfade (API 1.153) stays on the second
 	t.Clips = append(t.Clips, second)
 	if ptr(c.FadeIn) > c.Out-c.In {
 		c.FadeIn = nil

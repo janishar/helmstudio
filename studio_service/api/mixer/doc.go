@@ -84,10 +84,46 @@ type Clip struct {
 	GainDB  *float64 `json:"gain_db,omitempty"`
 	FadeIn  *float64 `json:"fade_in,omitempty"`
 	FadeOut *float64 `json:"fade_out,omitempty"`
+	// API 1.153: an equal-power crossfade of this many seconds into the clip starting at its end, centred on the cut
+	Crossfade *float64 `json:"crossfade,omitempty"`
 }
 
 // End is the clip's end on the mix.
 func (c *Clip) End() float64 { return c.At + c.Out - c.In }
+
+// MaxCrossfade is a clip's longest crossfade, seconds.
+const MaxCrossfade = 1.0
+
+// touches is whether clip b starts where a ends (within 1 ms).
+func touches(a, b *Clip) bool { return math.Abs(b.At-a.End()) < 0.0005 }
+
+// Xfades are the crossfades at clip k's edges on t (API 1.153): into it (the clip before's, when that one ends where
+// k starts) and out of it (its own, when the next starts at its end); 0 none. Each plays half of it past the cut.
+func Xfades(t *Track, k int) (in, out float64) {
+	c := t.Clips[k]
+	if k > 0 && t.Clips[k-1].Crossfade != nil && touches(t.Clips[k-1], c) {
+		in = *t.Clips[k-1].Crossfade
+	}
+	if k+1 < len(t.Clips) && c.Crossfade != nil && touches(c, t.Clips[k+1]) {
+		out = *c.Crossfade
+	}
+	return in, out
+}
+
+// dropCrossfades takes off every crossfade that no longer plays: no clip starts at its clip's end, or the next clip
+// has less than half of it before its in (API 1.153; never a refusal, as the Timeline's).
+func dropCrossfades(d *Doc) {
+	for _, t := range d.Tracks {
+		for k, c := range t.Clips {
+			if c.Crossfade == nil {
+				continue
+			}
+			if k+1 >= len(t.Clips) || !touches(c, t.Clips[k+1]) || t.Clips[k+1].In < *c.Crossfade/2-1e-9 {
+				c.Crossfade = nil
+			}
+		}
+	}
+}
 
 // EQ is a 3-band EQ (low shelf, peak, high shelf).
 type EQ struct {
@@ -258,6 +294,9 @@ func (d *Doc) track(id string) *Track {
 	}
 	return nil
 }
+
+// Clip is clip id and its track (nil, nil: none).
+func (d *Doc) Clip(id string) (*Clip, *Track) { return d.clip(id) }
 
 // clip is clip id and its track.
 func (d *Doc) clip(id string) (*Clip, *Track) {
@@ -431,6 +470,10 @@ func Check(d Doc) string {
 				return cw + ": fades are 0 to 10 s"
 			case ptr(c.FadeIn)+ptr(c.FadeOut) > c.Out-c.In+1e-9:
 				return cw + ": its fades are longer than it"
+			case c.Crossfade != nil && (*c.Crossfade <= 0 || *c.Crossfade > MaxCrossfade):
+				return cw + ": crossfade is more than 0 and at most 1 s"
+			case c.Crossfade != nil && *c.Crossfade > c.Out-c.In+1e-9:
+				return cw + ": its crossfade is longer than it"
 			}
 		}
 	}

@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -18,7 +16,6 @@ import (
 	"github.com/helmstudio/studio_service/api/mixer"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/message"
-	"github.com/helmstudio/studio_service/api/studio/model"
 	"github.com/helmstudio/studio_service/common"
 	"github.com/helmstudio/studio_service/registry"
 )
@@ -38,41 +35,11 @@ var splitModels = map[string]struct {
 
 const splitMaxS = 600.0
 
-const noSplitter = "Can't split: no runner that can split is on; start the Mac's runner and ask again."
-
 // splitPick is the first published split workflow of model that can run now (and its split node), else why in words.
 // As Upscale, the first one published is the splitter: never a fall-through to the fake for a real take.
 func (s *Service) splitPick(name string) (registry.Workflow, string, string) {
 	m := splitModels[name]
-	templates, now := s.registry.Workflows(), time.Now()
-	for _, id := range m.workflows {
-		i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == id })
-		if i < 0 {
-			continue
-		}
-		w := templates[i]
-		node := revoiceNode(w, []string{"/split"})
-		if node == "" {
-			continue
-		}
-		graph := map[string]registry.Node{}
-		for nid, n := range w.Nodes {
-			n.Params = merged(w.NodeSchemas[n.Kind], n.Params)
-			graph[nid] = n
-		}
-		nodes, _ := json.Marshal(graph)
-		_, _, reason := eligible(s.registry, s.registry.Hosts(), model.Run{WorkflowID: w.ID, Env: w.Env, Nodes: nodes}, now)
-		switch {
-		case reason == "":
-			return w, node, ""
-		case strings.HasPrefix(reason, "no live host for env") && !strings.Contains(reason, " has "):
-			return registry.Workflow{}, "", noSplitter
-		case strings.Contains(reason, " has model "):
-			return registry.Workflow{}, "", "Can't split: " + m.title + " is not on this Mac; download it in Models and ask again."
-		}
-		return registry.Workflow{}, "", "Can't split now: " + reason + "."
-	}
-	return registry.Workflow{}, "", noSplitter
+	return s.pickRun(m.workflows, []string{"/split"}, "", "split", m.title)
 }
 
 // SplitStems is POST /takes/{id}/stems: one run of the model's split workflow on the take, in its session.

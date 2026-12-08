@@ -237,18 +237,26 @@ func (g *graph) track(d Doc, i, total int) (string, string) {
 	p := "t" + strconv.Itoa(i)
 	var clips []string
 	for k, c := range t.Clips {
-		steps := []string{fmt.Sprintf("[%s]atrim=start=%s:end=%s", g.input(c.TakeID), num(c.In), num(c.Out)), "asetpts=PTS-STARTPTS",
+		// API 1.153: a crossfade widens the clip by half of it at that edge, equal power (qsin) over all of it; while
+		// it plays the clip's own fade there does not
+		xin, xout := Xfades(t, k)
+		from, to := c.In-xin/2, c.Out+xout/2
+		steps := []string{fmt.Sprintf("[%s]atrim=start=%s:end=%s", g.input(c.TakeID), num(from), num(to)), "asetpts=PTS-STARTPTS",
 			"aresample=" + strconv.Itoa(SampleRate), "aformat=sample_fmts=fltp:channel_layouts=stereo"}
 		if c.GainDB != nil && *c.GainDB != 0 {
 			steps = append(steps, "volume="+db(*c.GainDB))
 		}
-		if f := ptr(c.FadeIn); f > 0 {
+		if xin > 0 {
+			steps = append(steps, "afade=t=in:st=0:d="+num(xin)+":curve=qsin")
+		} else if f := ptr(c.FadeIn); f > 0 {
 			steps = append(steps, "afade=t=in:st=0:d="+num(f)+":curve=tri")
 		}
-		if f := ptr(c.FadeOut); f > 0 {
+		if xout > 0 {
+			steps = append(steps, fmt.Sprintf("afade=t=out:st=%s:d=%s:curve=qsin", num(to-from-xout), num(xout)))
+		} else if f := ptr(c.FadeOut); f > 0 {
 			steps = append(steps, fmt.Sprintf("afade=t=out:st=%s:d=%s:curve=tri", num(c.Out-c.In-f), num(f)))
 		}
-		if at := int(math.Round(c.At * SampleRate)); at > 0 {
+		if at := int(math.Round((c.At - xin/2) * SampleRate)); at > 0 {
 			steps = append(steps, fmt.Sprintf("adelay=delays=%dS:all=1", at))
 		}
 		label := fmt.Sprintf("%sc%d", p, k)

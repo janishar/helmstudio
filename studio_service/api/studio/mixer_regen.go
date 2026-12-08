@@ -1,0 +1,652 @@
+package studio
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"math"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/helmstudio/helmgo/network"
+	"github.com/helmstudio/helmgo/utility"
+
+	"github.com/helmstudio/studio_service/api/mixer"
+	"github.com/helmstudio/studio_service/api/studio/dto"
+	"github.com/helmstudio/studio_service/api/studio/model"
+	"github.com/helmstudio/studio_service/common"
+	"github.com/helmstudio/studio_service/registry"
+)
+
+// Regenerate part (API 1.153, contracts/README.md "Mixer: regenerate"; plan 66 phases 2-4): a range or a whole clip
+// of a mix made again by ACE-Step. A stem goes Via song (its song repainted or covered, split again, the stem's part
+// kept), else the clip's own take. The runs chain on their success (chainRegen, from the projector's Chain); the
+// result is filed as a version of the clip's take and placed as its own clip with 30 ms crossfades, one revision.
+
+const (
+	regenWindow    = 30.0 // plan 66: seconds of context each side of a repaint's range (owner: "30 s each side")
+	regenCrossfade = 0.03 // seconds, equal power, centred on each cut
+	regenEdge      = 0.05 // a range edge this close to the clip's own is not split
+	regenGone      = "Clip changed · in Gallery"
+)
+
+// regenModels: the workflows a mode runs, in order of preference (the pack's, then the fake: a cover's fake is a
+// repaint of the whole take).
+var regenModels = map[string][]string{"repaint": {"ace-step-repaint", "echo-repaint"},
+	"cover": {"ace-step-cover", "echo-repaint"}, "new_take": {"ace-step-cover", "echo-repaint"}}
+
+var variantTitles = map[string]string{"turbo-2b": "ACE-Step 2B turbo", "xl-turbo": "ACE-Step XL turbo", "xl-sft": "ACE-Step XL sft"}
+
+// regenPlan is a regenerate as asked and resolved (mix_regens.plan).
+type regenPlan struct {
+	Mode     string      `json:"mode"`
+	Via      string      `json:"via"` // song | stem (stem also for a take that is not a stem)
+	Clips    []regenClip `json:"clips"`
+	From     *float64    `json:"from"` // mix seconds; nil: the whole clip
+	To       *float64    `json:"to"`
+	Song     string      `json:"song"`  // the take repainted or covered
+	Split    string      `json:"split"` // Via song: the split model
+	Session  string      `json:"session"`
+	Estimate float64     `json:"estimate_s"`
+	Paths    []regenPath `json:"paths"` // one per song run
+	Placed   bool        `json:"placed"`
+}
+
+// regenClip is a clip as it was asked on: its take (the old one) and that take's stem part.
+type regenClip struct {
+	ID     string  `json:"id"`
+	TakeID string  `json:"take_id"`
+	Stem   *string `json:"stem,omitempty"`
+}
+
+// regenPath is one song run, its split run (Via song) and the takes filed per clip once done.
+type regenPath struct {
+	Song  string            `json:"song"`
+	Split string            `json:"split,omitempty"`
+	Filed map[string]string `json:"filed,omitempty"`
+}
+
+// regenEstimate is the warm GPU seconds of one run of plan (plan 66's measured rates on the M5 Pro: a 30 s window
+// repaint of 92 s 12.7 s on XL turbo, 116 s on XL sft; a whole-song XL turbo pass 32 s for 210 s; htdemucs 7.8 s and
+// BS-Roformer-SW 97 s for 210 s). ponytail: linear in the seconds heard, the 2B turbo guessed at 0.7x XL turbo.
+func regenEstimate(mode, variant, split string, songS, rangeS float64) float64 {
+	perS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0}[variant]
+	if mode == "repaint" {
+		perS = map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26}[variant]
+		songS = min(songS, rangeS+2*regenWindow)
+	}
+	s := perS * songS
+	switch split {
+	case "htdemucs":
+		s += 0.037 * songS
+	case "bs-roformer-sw":
+		s += 0.46 * songS
+	}
+	return math.Round(s)
+}
+
+// pickRun is the first published workflow of ids with a node whose kind ends with one of suffixes that can run now (its
+// <family>/model node set to variant when given) and that node, else why in words: what is the verb ("split",
+// "regenerate"), title the model's name.
+func (s *Service) pickRun(ids, suffixes []string, variant, what, title string) (registry.Workflow, string, string) {
+	templates, now := s.registry.Workflows(), time.Now()
+	none := "Can't " + what + ": no runner that can " + what + " is on; start the Mac's runner and ask again."
+	for _, id := range ids {
+		i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == id })
+		if i < 0 {
+			continue
+		}
+		w := templates[i]
+		node := revoiceNode(w, suffixes)
+		if node == "" {
+			continue
+		}
+		graph := map[string]registry.Node{}
+		for nid, n := range w.Nodes {
+			n.Params = merged(w.NodeSchemas[n.Kind], n.Params)
+			if variant != "" && strings.HasSuffix(n.Kind, "/model") {
+				n.Params["variant"] = variant
+			}
+			graph[nid] = n
+		}
+		nodes, _ := json.Marshal(graph)
+		_, _, reason := eligible(s.registry, s.registry.Hosts(), model.Run{WorkflowID: w.ID, Env: w.Env, Nodes: nodes}, now)
+		switch {
+		case reason == "":
+			return w, node, ""
+		case strings.HasPrefix(reason, "no live host for env") && !strings.Contains(reason, " has "):
+			return registry.Workflow{}, "", none
+		case strings.Contains(reason, " has model "):
+			return registry.Workflow{}, "", "Can't " + what + ": " + title + " is not on this Mac; download it in Models and ask again."
+		}
+		return registry.Workflow{}, "", "Can't " + what + " now: " + reason + "."
+	}
+	return registry.Workflow{}, "", none
+}
+
+// RegenerateMix is POST /mixer/mixes/{id}/regenerate: its runs queued, the regenerate answered running.
+func (s *Service) RegenerateMix(ctx context.Context, caller common.Caller, id string, body *dto.MixRegenerate) (dto.MixRegen, error) {
+	return s.regenerate(ctx, caller, id, body, false)
+}
+
+// regenerate checks body against the mix and, unless dry (the Assistant's card: the estimate, nothing made), queues
+// its runs and stores it.
+func (s *Service) regenerate(ctx context.Context, caller common.Caller, id string, body *dto.MixRegenerate, dry bool) (dto.MixRegen, error) {
+	var out dto.MixRegen
+	if !s.registry.Ready() {
+		return out, network.NewServiceUnavailableError("studio is starting; try again", nil)
+	}
+	var runs []dto.Run
+	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+		row, err := readMix(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if body.BaseRevision != row.Revision {
+			return staleMix(row)
+		}
+		plan, inputs, w, err := s.regenPlanOf(ctx, tx, row, body)
+		if err != nil {
+			return err
+		}
+		out = dto.MixRegen{State: "running", Step: "repaint", Mode: plan.Mode, Via: plan.Via, From: plan.From, To: plan.To,
+			RunIDs: []string{}, EstimateS: plan.Estimate * float64(cmp.Or(deref(body.Takes), 1)), CreatedAt: time.Now()}
+		for _, c := range plan.Clips {
+			out.Clips = append(out.Clips, c.ID)
+		}
+		if dry {
+			return nil
+		}
+		for range cmp.Or(deref(body.Takes), 1) {
+			run, err := s.createRun(ctx, tx, caller, plan.Session, &dto.RunRequest{WorkflowID: w.ID, Inputs: jsonInputs(inputs)})
+			if err != nil {
+				return err
+			}
+			runs = append(runs, run)
+			plan.Paths = append(plan.Paths, regenPath{Song: run.ID})
+			out.RunIDs = append(out.RunIDs, run.ID)
+		}
+		out.ID = utility.NewID()
+		raw, _ := json.Marshal(plan)
+		return tx.QueryRow(ctx, `INSERT INTO mix_regens (id, owner_id, mix_id, plan, run_ids)
+			VALUES ($1, $2, $3, $4, $5::text[]::uuid[]) RETURNING created_at`, out.ID, caller.ID, row.ID, raw, out.RunIDs).Scan(&out.CreatedAt)
+	})
+	if err != nil {
+		return out, err
+	}
+	for i := range runs {
+		if err := s.placeQueued(ctx, &runs[i]); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// regenPlanOf resolves body on the mix: the clips and their takes, the route, the song, the range in take seconds,
+// the workflow and its inputs; else the refusal.
+func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *dto.MixRegenerate) (regenPlan, map[string]any, registry.Workflow, error) {
+	var w registry.Workflow
+	refuse := func(why string) (regenPlan, map[string]any, registry.Workflow, error) {
+		return regenPlan{}, nil, w, network.NewUnprocessableError(why, nil)
+	}
+	doc := row.doc()
+	plan := regenPlan{Mode: body.Mode, From: body.From, To: body.To, Via: "stem"}
+	var clips []*mixer.Clip
+	var ids []string
+	for _, cid := range body.Clips {
+		c, _ := doc.Clip(cid)
+		if c == nil {
+			return refuse("That clip is gone.")
+		}
+		clips, ids = append(clips, c), append(ids, c.TakeID)
+	}
+	takes, _, err := s.mixTakes(ctx, tx, row.OwnerID, ids)
+	if err != nil {
+		return plan, nil, w, err
+	}
+	for _, c := range clips {
+		t, ok := takes[c.TakeID]
+		switch {
+		case !ok:
+			return refuse("That clip is gone.")
+		case t.Sound == nil || *t.Sound != "music":
+			return refuse("Music only")
+		}
+		plan.Clips = append(plan.Clips, regenClip{ID: c.ID, TakeID: c.TakeID, Stem: t.Stem})
+	}
+	first := takes[clips[0].TakeID]
+	if first.Stem != nil {
+		plan.Via = cmp.Or(deref(body.Via), "song")
+	}
+	// a range: 3-90 s inside every clip, at one take time on all (stems of one song line up)
+	var span [2]float64
+	if body.From != nil {
+		a, b := *body.From, *body.To
+		if b-a < 3-1e-9 || b-a > 90+1e-9 {
+			return refuse("Range 3-90 s")
+		}
+		for i, c := range clips {
+			if a < c.At-0.0005 || b > c.End()+0.0005 {
+				return refuse("Outside the clip")
+			}
+			at := [2]float64{c.In + a - c.At, c.In + b - c.At}
+			if i > 0 && math.Abs(at[0]-span[0]) > 0.001 {
+				return refuse("Clips out of line")
+			}
+			span = at
+		}
+	} else if body.Mode == "repaint" {
+		return refuse("Range 3-90 s")
+	}
+	if len(clips) > 1 {
+		for _, c := range plan.Clips[1:] {
+			t := takes[c.TakeID]
+			if plan.Via != "song" || t.StemOf == nil || first.StemOf == nil || *t.StemOf != *first.StemOf {
+				return refuse("Clips of different songs")
+			}
+		}
+	}
+	plan.Song = clips[0].TakeID
+	if plan.Via == "song" {
+		if first.StemOf == nil {
+			return refuse("Source deleted")
+		}
+		plan.Song = *first.StemOf
+		var workflow string
+		if err := tx.QueryRow(ctx, `SELECT coalesce(r.workflow_id, '') FROM takes t LEFT JOIN runs r ON r.id = t.run_id
+			WHERE t.id = $1`, clips[0].TakeID).Scan(&workflow); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return plan, nil, w, err
+		}
+		plan.Split = "htdemucs"
+		if strings.HasSuffix(workflow, "split-6") {
+			plan.Split = "bs-roformer-sw"
+		}
+	}
+	var made json.RawMessage
+	var session *string
+	var songS float64
+	var title string
+	err = tx.QueryRow(ctx, `SELECT made_with, session_id::text, coalesce((audio->>'duration_s')::float8, 0), title
+		FROM takes WHERE id = $1 AND deleted_at IS NULL AND ready AND kind = 'audio'`, plan.Song).Scan(&made, &session, &songS, &title)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return refuse("Source deleted")
+	} else if err != nil {
+		return plan, nil, w, err
+	}
+	variant := cmp.Or(deref(body.Variant), "xl-turbo")
+	w, node, why := s.pickRun(regenModels[body.Mode], []string{"/repaint", "/cover"}, variant, "regenerate", variantTitles[variant])
+	if why == "" && plan.Split != "" {
+		_, _, why = s.splitPick(plan.Split)
+	}
+	if why != "" {
+		return plan, nil, w, network.NewConflictError(why, nil)
+	}
+	if plan.Session, err = splitSession(ctx, tx, row.OwnerID, session); err != nil {
+		return plan, nil, w, err
+	}
+
+	inputs := regenInputs(w, node, plan, body, made, doc.BPM, title, span, songS)
+	plan.Estimate = regenEstimate(body.Mode, variant, plan.Split, songS, span[1]-span[0])
+	return plan, inputs, w, nil
+}
+
+// regenInputs are the run's inputs: the source take and span (repaint, with its window; a cover: Keep, its fake a
+// repaint of the whole take), the style (the text, else the source's own caption, else its title), the source's
+// song settings when ACE-Step made it (BPM else the mix's), the model.
+func regenInputs(w registry.Workflow, node string, plan regenPlan, body *dto.MixRegenerate, made json.RawMessage,
+	bpm *float64, title string, span [2]float64, songS float64) map[string]any {
+	var mw struct {
+		Prompt *string        `json:"prompt"`
+		Inputs map[string]any `json:"inputs"`
+	}
+	_ = json.Unmarshal(made, &mw)
+	set := func(key string, v any) map[string]any { return map[string]any{key: v} }
+	in := set(node+".source", map[string]any{"take_id": plan.Song})
+	cover := strings.HasSuffix(w.Nodes[node].Kind, "/cover")
+	switch {
+	case cover && body.Mode == "cover":
+		in[node+".strength"] = cmp.Or(deref(body.Keep), 0.6)
+	case cover:
+		in[node+".strength"] = 0.9 // a new take: the same song, another seed
+	case body.Mode == "repaint":
+		in[node+".span"] = map[string]any{"start": span[0], "end": span[1]}
+	default: // the fake's cover: the whole take repainted
+		in[node+".span"] = map[string]any{"start": 0, "end": songS}
+	}
+	if body.Mode == "repaint" && hasParam(w, node, "context_s") {
+		in[node+".context_s"] = regenWindow
+	}
+	text := title
+	if mw.Prompt != nil && strings.TrimSpace(*mw.Prompt) != "" {
+		text = *mw.Prompt
+	}
+	if body.Text != nil && strings.TrimSpace(*body.Text) != "" && body.Mode != "new_take" {
+		text = *body.Text
+	}
+	if _, ok := w.Nodes["prompt"]; ok {
+		in["prompt.text"] = text
+	}
+	if _, ok := w.Nodes["song"]; ok {
+		for _, k := range []string{"lyrics", "instrumental", "bpm", "key", "time", "language"} {
+			if v, ok := mw.Inputs["song."+k]; ok && hasParam(w, "song", k) {
+				in["song."+k] = v
+			}
+		}
+		if v, ok := in["song.bpm"].(float64); (!ok || v == 0) && bpm != nil && hasParam(w, "song", "bpm") {
+			in["song.bpm"] = math.Round(*bpm)
+		}
+	}
+	if m, ok := w.Nodes["model"]; ok && strings.HasSuffix(m.Kind, "/model") {
+		in["model.variant"] = cmp.Or(deref(body.Variant), "xl-turbo")
+	}
+	return in
+}
+
+// regenRow is a mix_regens row.
+type regenRow struct {
+	ID, OwnerID, MixID, State string
+	Error                     *string
+	Plan                      json.RawMessage
+	RunIDs                    []string
+	CreatedAt                 time.Time
+}
+
+const regenCols = `id::text, owner_id::text, mix_id::text, state, error, plan, run_ids::text[], created_at`
+
+// mixRegens are the mix's regenerates as they go, oldest first: a running one whose run failed or was cancelled shows
+// failed with the run's error; step and progress from its newest run.
+func mixRegens(ctx context.Context, tx pgx.Tx, mixID string) ([]dto.MixRegen, error) {
+	rows, err := collect[regenRow](ctx, tx, `SELECT `+regenCols+` FROM mix_regens WHERE mix_id = $1 ORDER BY created_at, id`, mixID)
+	out := []dto.MixRegen{}
+	for _, r := range rows {
+		var p regenPlan
+		_ = json.Unmarshal(r.Plan, &p)
+		g := dto.MixRegen{ID: r.ID, State: r.State, Step: "repaint", Mode: p.Mode, Via: p.Via, From: p.From, To: p.To,
+			RunIDs: r.RunIDs, EstimateS: p.Estimate * float64(len(p.Paths)), Error: r.Error, CreatedAt: r.CreatedAt}
+		for _, c := range p.Clips {
+			g.Clips = append(g.Clips, c.ID)
+		}
+		type runRow struct {
+			ID, Status string
+			Error      *string
+			Step, Of   *float64
+		}
+		runs, err := collect[runRow](ctx, tx, `SELECT id::text, status, error, (progress->>'step')::float8,
+			(progress->>'of')::float8 FROM runs WHERE id = ANY($1::uuid[])`, r.RunIDs)
+		if err != nil {
+			return out, err
+		}
+		done := 0
+		for _, id := range r.RunIDs {
+			i := slices.IndexFunc(runs, func(x runRow) bool { return x.ID == id })
+			if i < 0 {
+				continue
+			}
+			x := runs[i]
+			switch x.Status {
+			case "failed", "cancelled":
+				if g.State == "running" {
+					g.State, g.Error = "failed", cmp.Or(x.Error, ptrTo("The run was stopped."))
+				}
+			case "succeeded":
+				done++
+			}
+			if slices.ContainsFunc(p.Paths, func(q regenPath) bool { return q.Split == id }) {
+				g.Step = "split"
+			}
+			if x.Step != nil && x.Of != nil && *x.Of > 0 {
+				g.Progress = min(1, *x.Step / *x.Of)
+			}
+		}
+		if done == len(r.RunIDs) && g.State == "running" {
+			g.Step, g.Progress = "place", 1
+		}
+		out = append(out, g)
+	}
+	return out, err
+}
+
+func ptrTo[T any](v T) *T { return &v }
+
+// StopRegenerate is DELETE …/regenerate/{regen_id}: its open runs cancelled, the row gone; takes made stay.
+func (s *Service) StopRegenerate(ctx context.Context, caller common.Caller, mixID, regenID string) error {
+	if !utility.IsUUID(regenID) {
+		return errNotFound
+	}
+	return s.tx(ctx, caller, func(tx pgx.Tx) error {
+		if _, err := readMix(ctx, tx, mixID, false); err != nil { // no lock: the chain locks the row, then the mix
+			return err
+		}
+		r, err := one[regenRow](ctx, tx, `SELECT `+regenCols+` FROM mix_regens WHERE id = $1 AND mix_id = $2 FOR UPDATE`,
+			regenID, mixID)
+		if err != nil {
+			return err
+		}
+		for _, id := range r.RunIDs {
+			run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND status IN ('queued', 'running')
+				FOR UPDATE`, id)
+			if errors.Is(err, errNotFound) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if _, err := s.cancelRun(ctx, tx, run); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM mix_regens WHERE id = $1`, r.ID)
+		return err
+	})
+}
+
+// chainRegen moves a regenerate on when one of its runs succeeded (the projector's transaction, as System): a song
+// run Via song queues its split; a run whose result is the clip's new take files it and places it. A refusal fails
+// the regenerate with its reason, never the projector.
+func (s *Service) chainRegen(ctx context.Context, tx pgx.Tx, run model.Run) error {
+	r, err := one[regenRow](ctx, tx, `SELECT `+regenCols+` FROM mix_regens WHERE run_ids @> ARRAY[$1]::uuid[]
+		AND owner_id = $2 AND state = 'running' FOR UPDATE`, run.ID, run.OwnerID)
+	if errors.Is(err, errNotFound) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	sp, err := tx.Begin(ctx) // as the owner, in a savepoint (as a draft's upscale)
+	if err != nil {
+		return err
+	}
+	if _, err := sp.Exec(ctx, `SELECT set_config('app.user_id', $1, true), set_config('app.role', 'user', true)`, run.OwnerID); err != nil {
+		return err
+	}
+	why, err := s.regenNext(ctx, sp, common.Caller{ID: run.OwnerID}, &r, run.ID)
+	var refused *network.APIError
+	if errors.As(err, &refused) && refused.Code < 500 {
+		why, err = refused.Message, nil
+	}
+	if err != nil {
+		return err
+	}
+	if why != "" {
+		if err := sp.Rollback(ctx); err != nil {
+			return err
+		}
+		log.Printf("mixer: regenerate %s failed: %s", r.ID, why)
+		_, err = tx.Exec(ctx, `UPDATE mix_regens SET state = 'failed', error = $2 WHERE id = $1`, r.ID, why)
+	} else if err = sp.Commit(ctx); err == nil {
+		_, err = tx.Exec(ctx, `SELECT set_config('app.user_id', '', true), set_config('app.role', 'system', true)`)
+	}
+	return err
+}
+
+// regenNext is chainRegen's step as the owner: "" or why it stops.
+func (s *Service) regenNext(ctx context.Context, tx pgx.Tx, caller common.Caller, r *regenRow, runID string) (string, error) {
+	var p regenPlan
+	if err := json.Unmarshal(r.Plan, &p); err != nil {
+		return "", err
+	}
+	k := slices.IndexFunc(p.Paths, func(q regenPath) bool { return q.Song == runID || q.Split == runID })
+	if k < 0 {
+		return "", nil
+	}
+	path := &p.Paths[k]
+	type output struct {
+		TakeID string
+		Stem   *string
+	}
+	outs, err := collect[output](ctx, tx, `SELECT o.take_id::text, t.audio->>'stem' FROM run_outputs o JOIN takes t ON t.id = o.take_id
+		WHERE o.run_id = $1 ORDER BY o.idx`, runID)
+	if err != nil {
+		return "", err
+	}
+	if len(outs) == 0 {
+		return "The run made no take.", nil
+	}
+	path.Filed = map[string]string{}
+	switch {
+	case path.Song == runID && p.Via == "song": // the new song: split it again
+		w, node, why := s.splitPick(p.Split)
+		if why != "" {
+			return why, nil
+		}
+		split, err := s.createRun(ctx, tx, caller, p.Session, &dto.RunRequest{WorkflowID: w.ID,
+			Inputs: jsonInputs(map[string]any{node + ".source": map[string]any{"take_id": outs[0].TakeID}})})
+		if err != nil {
+			return "", err
+		}
+		path.Split = split.ID
+		r.RunIDs = append(r.RunIDs, split.ID)
+		return "", s.saveRegen(ctx, tx, r, p)
+	case path.Song == runID: // the clip's own take made again
+		for _, c := range p.Clips {
+			path.Filed[c.ID] = outs[0].TakeID
+		}
+	default: // the split: each clip's part, the other stems deleted
+		var keep []string
+		for _, c := range p.Clips {
+			i := slices.IndexFunc(outs, func(o output) bool { return c.Stem != nil && o.Stem != nil && *o.Stem == *c.Stem })
+			if i < 0 {
+				return fmt.Sprintf("No %s in the split.", deref(c.Stem)), nil
+			}
+			path.Filed[c.ID] = outs[i].TakeID
+			keep = append(keep, outs[i].TakeID)
+		}
+		if _, err := tx.Exec(ctx, `UPDATE takes SET deleted_at = clock_timestamp() WHERE run_id = $1 AND deleted_at IS NULL
+			AND NOT id = ANY($2::uuid[])`, runID, keep); err != nil {
+			return "", err
+		}
+	}
+	for _, c := range p.Clips { // a version of the clip's take: its stack, part, song and title; the old take a parent
+		if err := fileVersion(ctx, tx, r.OwnerID, path.Filed[c.ID], c.TakeID); err != nil {
+			return "", err
+		}
+	}
+	if !p.Placed {
+		if why, err := s.placeRegen(ctx, tx, r.MixID, p, path.Filed); err != nil || why != "" {
+			return why, err
+		}
+		p.Placed = true
+	}
+	if slices.ContainsFunc(p.Paths, func(q regenPath) bool { return len(q.Filed) == 0 }) {
+		return "", s.saveRegen(ctx, tx, r, p) // a second take still runs
+	}
+	_, err = tx.Exec(ctx, `DELETE FROM mix_regens WHERE id = $1`, r.ID)
+	return "", err
+}
+
+func (s *Service) saveRegen(ctx context.Context, tx pgx.Tx, r *regenRow, p regenPlan) error {
+	raw, _ := json.Marshal(p)
+	_, err := tx.Exec(ctx, `UPDATE mix_regens SET plan = $2, run_ids = $3::text[]::uuid[] WHERE id = $1`, r.ID, raw, r.RunIDs)
+	return err
+}
+
+// fileVersion makes take a version of old: old's stack, stem part, song and title, old added to its parents.
+func fileVersion(ctx context.Context, tx pgx.Tx, ownerID, take, old string) error {
+	if take == old {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `UPDATE takes n SET stack_id = o.stack_id, title = o.title,
+		audio = coalesce(n.audio, '{}'::jsonb) - 'stem' - 'stem_of'
+			|| jsonb_strip_nulls(jsonb_build_object('stem', o.audio->'stem', 'stem_of', o.audio->'stem_of'))
+		FROM takes o WHERE n.id = $1 AND o.id = $2`, take, old); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
+		SELECT $1, $2, $3, coalesce(max(idx) + 1, 0) FROM take_parents WHERE take_id = $1 ON CONFLICT DO NOTHING`, take, old, ownerID)
+	return err
+}
+
+// placeRegen puts filed (clip → its new take) on the mix at its latest revision as one revision by studio: a range
+// split out of each clip at from and to with 30 ms crossfades on the cuts, else the clip's take swapped; "" or why
+// not (a clip gone, its take changed, the range no longer inside it).
+func (s *Service) placeRegen(ctx context.Context, tx pgx.Tx, mixID string, p regenPlan, filed map[string]string) (string, error) {
+	row, err := readMix(ctx, tx, mixID, true)
+	if errors.Is(err, errNotFound) {
+		return regenGone, nil
+	} else if err != nil {
+		return "", err
+	}
+	before := row.doc()
+	ops, ok := regenOps(before, p, filed)
+	if !ok {
+		return regenGone, nil
+	}
+	doc, err := s.applyMix(ctx, tx, row, before, ops)
+	var refused *MagicEditError
+	if errors.As(err, &refused) {
+		return regenGone, nil
+	} else if err != nil {
+		return "", err
+	}
+	undo := row.Revision
+	return "", storeMix(ctx, tx, &row, doc, write{by: "studio", ops: "regenerate"}, &undo, nil)
+}
+
+// regenOps are the place's ops on d, false when a clip changed since it was asked.
+func regenOps(d mixer.Doc, p regenPlan, filed map[string]string) ([]mixer.Op, bool) {
+	var ops []mixer.Op
+	add := func(v map[string]any) {
+		raw, _ := json.Marshal(v)
+		ops = append(ops, mixer.Op{Name: v["op"].(string), Raw: raw})
+	}
+	var taken []string
+	for _, rc := range p.Clips {
+		c, _ := d.Clip(rc.ID)
+		if c == nil || c.TakeID != rc.TakeID {
+			return nil, false
+		}
+		take := filed[rc.ID]
+		if p.From == nil {
+			add(map[string]any{"op": "clip", "id": c.ID, "set": map[string]any{"take_id": take}})
+			continue
+		}
+		a, b := *p.From, *p.To
+		if a < c.At-0.0005 || b > c.End()+0.0005 {
+			return nil, false
+		}
+		mid, left, right := c.ID, "", ""
+		if a > c.At+regenEdge {
+			left, mid = c.ID, d.FreshID("c", taken...)
+			taken = append(taken, mid)
+			add(map[string]any{"op": "clip_split", "id": c.ID, "at": a, "new_id": mid})
+		}
+		if b < c.End()-regenEdge {
+			right = d.FreshID("c", taken...)
+			taken = append(taken, right)
+			add(map[string]any{"op": "clip_split", "id": mid, "at": b, "new_id": right})
+		}
+		set := map[string]any{"take_id": take}
+		if right != "" {
+			set["crossfade"] = regenCrossfade
+		}
+		add(map[string]any{"op": "clip", "id": mid, "set": set})
+		if left != "" {
+			add(map[string]any{"op": "clip", "id": left, "set": map[string]any{"crossfade": regenCrossfade}})
+		}
+	}
+	return ops, true
+}

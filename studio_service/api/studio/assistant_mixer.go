@@ -1,9 +1,11 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
@@ -31,7 +33,7 @@ type mixArgs struct {
 	MixID        string          `json:"mix_id"`
 	BaseRevision int             `json:"base_revision"`
 	Revision     int             `json:"revision"`
-	To           int             `json:"to"`
+	To           float64         `json:"to"` // restore_mix: a revision; regenerate_part: mix seconds
 	Ops          json.RawMessage `json:"ops"`
 	Name         *string         `json:"name"`
 	Takes        []string        `json:"takes"`
@@ -42,6 +44,15 @@ type mixArgs struct {
 	LUFS         *float64        `json:"lufs"`
 	Out          *string         `json:"out"` // helm mcp's own (a path there): ignored here
 	At           float64         `json:"at"`  // mix_frame
+	// API 1.153: regenerate_part (wait is helm mcp's own: ignored here)
+	Clips   []string `json:"clips"`
+	From    *float64 `json:"from"`
+	Text    *string  `json:"text"`
+	Keep    *float64 `json:"keep"`
+	Via     *string  `json:"via"`
+	Variant *string  `json:"variant"`
+	Count   *int     `json:"count"` // its takes (create_mix has a takes of its own)
+	Wait    *bool    `json:"wait"`
 }
 
 // mixTool answers one Mixer tool call.
@@ -112,16 +123,16 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 	case "restore_mix":
 		if !req.Confirmed {
 			var revs dto.MixRevisionList
-			if refused := call(http.MethodGet, fmt.Sprintf("%s/revisions?before=%d&limit=1", base, a.To+1), nil, &revs); refused != nil {
+			if refused := call(http.MethodGet, fmt.Sprintf("%s/revisions?before=%d&limit=1", base, int(a.To)+1), nil, &revs); refused != nil {
 				return *refused
 			}
-			if len(revs.Revisions) == 0 || revs.Revisions[0].Revision != a.To {
-				return toolErr("invalid", "revision %d is not kept", a.To)
+			if len(revs.Revisions) == 0 || revs.Revisions[0].Revision != int(a.To) {
+				return toolErr("invalid", "revision %d is not kept", int(a.To))
 			}
 			return message.ToolsReply{Preview: map[string]any{"revision": a.Revision, "to": revs.Revisions[0]}}
 		}
 		var mix dto.Mix
-		return orRefused(call(http.MethodPost, base+"/restore", map[string]any{"revision": a.Revision, "to": a.To}, &mix),
+		return orRefused(call(http.MethodPost, base+"/restore", map[string]any{"revision": a.Revision, "to": int(a.To)}, &mix),
 			map[string]any{"revision": mix.Revision})
 	case "render_mix", "send_mix_to_timeline": // API 1.149: no card (ffmpeg only, nothing lost); absent revision: the current
 		body := map[string]any{"revision": a.Revision, "mode": a.Mode}
@@ -142,6 +153,8 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 		}
 		var job json.RawMessage
 		return orRefused(call(http.MethodPost, base+"/render", body, &job), map[string]any{"job": job})
+	case "regenerate_part": // API 1.153: the generate card (what, how, the estimate) first; the Yes queues it
+		return s.regeneratePartTool(ctx, caller, req, call, a, top)
 	case "mix_frame":
 		var out json.RawMessage
 		return orRefused(call(http.MethodGet, fmt.Sprintf("%s/frame?at=%g", base, a.At), nil, &out), out)
@@ -164,4 +177,75 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 		return message.ToolsReply{Result: map[string]any{"deleted": a.MixID}}
 	}
 	return toolErr("invalid", "studio does not serve %s", req.Tool)
+}
+
+// regeneratePartTool is regenerate_part: at the given revision or the current one; without the Yes its generate
+// card's preview (the part, the mode, the route, the model, the time), with it the regenerate (POST …/regenerate).
+func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest, call magicCall,
+	a mixArgs, top map[string]json.RawMessage) message.ToolsReply {
+	base := "/v1/studio/mixer/mixes/" + a.MixID
+	var mix dto.Mix
+	if refused := call(http.MethodGet, base, nil, &mix); refused != nil {
+		return *refused
+	}
+	body := &dto.MixRegenerate{BaseRevision: cmp.Or(a.Revision, mix.Revision), Clips: a.Clips, Mode: a.Mode, From: a.From,
+		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count}
+	if _, ok := top["to"]; ok {
+		body.To = &a.To
+	}
+	if why := body.Validate(); why != "" {
+		return toolErr("invalid", "args: %s", why)
+	}
+	if req.Confirmed {
+		var g json.RawMessage
+		return orRefused(call(http.MethodPost, base+"/regenerate", body, &g), map[string]any{"regen": g})
+	}
+	g, err := s.regenerate(ctx, caller, a.MixID, body, true)
+	if err != nil {
+		return apiRefused(err, "regenerate_part")
+	}
+	var parts []string
+	for _, id := range g.Clips {
+		if _, t := mix.Doc.Clip(id); t != nil && !slices.Contains(parts, t.Name) {
+			parts = append(parts, t.Name)
+		}
+	}
+	part := strings.Join(parts, ", ") + " · whole clip"
+	if g.From != nil {
+		part = fmt.Sprintf("%s · %s–%s", strings.Join(parts, ", "), clock(*g.From), clock(*g.To))
+	}
+	route, note := "", ""
+	if g.Via == "song" {
+		route = "Via song"
+	} else if stemClip(mix, g.Clips[0]) {
+		route, note = "Stem only", "Stem only may add other instruments."
+	}
+	takes := ""
+	if a.Count != nil && *a.Count == 2 {
+		takes = "2"
+	}
+	return cardPreview("Regenerate?", [][2]string{{"Part", part},
+		{"Mode", map[string]string{"repaint": "Repaint", "cover": "Cover", "new_take": "New take"}[g.Mode]},
+		{"Route", route}, {"Model", strings.TrimPrefix(variantTitles[cmp.Or(deref(a.Variant), "xl-turbo")], "ACE-Step ")},
+		{"Takes", takes}, {"Time", secsText(g.EstimateS)}}, note)
+}
+
+// stemClip is whether clip id plays a stem.
+func stemClip(mix dto.Mix, id string) bool {
+	c, _ := mix.Doc.Clip(id)
+	return c != nil && mix.Takes[c.TakeID].Stem != nil
+}
+
+// clock is mix seconds as m:ss.
+func clock(t float64) string {
+	n := int(math.Round(t))
+	return fmt.Sprintf("%d:%02d", n/60, n%60)
+}
+
+// secsText is GPU time in the cards' words: about 18 s, about 2 min.
+func secsText(s float64) string {
+	if s < 60 {
+		return fmt.Sprintf("about %d s", int(math.Ceil(s)))
+	}
+	return fmt.Sprintf("about %d min", int(math.Round(s/60)))
 }

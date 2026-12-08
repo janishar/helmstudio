@@ -60,7 +60,11 @@ func (c *controller) mountMixer(group *gin.RouterGroup) {
 	group.POST("/mixer/mixes/:id/restore", idBody(c.service.RestoreMix, http.StatusOK))
 	group.POST("/mixer/mixes/:id/undo", idBody(c.service.UndoMix, http.StatusOK))
 	group.POST("/mixer/mixes/:id/redo", idBody(c.service.RedoMix, http.StatusOK))
-	group.POST("/mixer/mixes/:id/render", idBody(c.service.RenderMix, http.StatusAccepted)) // API 1.149
+	group.POST("/mixer/mixes/:id/render", idBody(c.service.RenderMix, http.StatusAccepted))         // API 1.149
+	group.POST("/mixer/mixes/:id/regenerate", idBody(c.service.RegenerateMix, http.StatusAccepted)) // API 1.153
+	group.DELETE("/mixer/mixes/:id/regenerate/:regen", func(ctx *gin.Context) {
+		noContent(ctx, c.service.StopRegenerate(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Param("regen")))
+	})
 	group.GET("/mixer/mixes/:id/frame", func(ctx *gin.Context) {
 		at, err := strconv.ParseFloat(ctx.Query("at"), 64)
 		if err != nil || at < 0 || at > mixer.MaxSeconds {
