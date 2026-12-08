@@ -1,6 +1,7 @@
 "use client";
 // The Run on chip (docs/mock/RunOn.dc.html): right after the model chip on every Create composer. Auto is today's
-// placement; a host row is greyed with why it cannot take the run; a chosen host that went offline warns.
+// placement; a host row is greyed with why it cannot take the run; a chosen host that went offline warns. Plan 62 M15:
+// no heading, ✓ on the row set, Auto's line only while the machines that can take it are busy ("fake busy").
 import { Monitor, TriangleAlert } from "lucide-react";
 import { machineReason, type AddonNeed, type Machine, type VariantPick } from "@/lib/run-on";
 
@@ -35,7 +36,6 @@ export function RunOnChip({
   const able = list.filter((x) => !reasons.get(x.host));
   // board e: "Mac · busy"; under Auto only when every machine that can take it is busy
   const busy = chosen ? !!chosen.busy && chosen.live : able.length > 0 && able.every((x) => x.busy);
-  const anyBusy = able.some((x) => x.busy);
   const label = `${chosen?.label ?? "Auto"}${busy && !warn ? " · busy" : ""}`;
   const pick = (host: string) => {
     onPick(host);
@@ -91,14 +91,19 @@ export function RunOnChip({
             onClick={() => pick("")}
           >
             <span className="grow !flex-row items-baseline gap-6">
-              Auto<small className="ml-auto font-sans text-[12px]">picks a free machine</small>
+              Auto
+              {/* the busy machines Auto would wait for */}
+              {busy && !chosen && (
+                <small className="ml-auto font-sans text-[12px]">
+                  {able.map((x) => x.host).join(", ")} busy
+                </small>
+              )}
             </span>
-            {/* board b1: "no runner for mlx"; e: the busy machine Auto would wait for */}
-            {env && list.length > 0 && !list.some((x) => x.envs.includes(env)) ? (
+            {/* board b1: "no runner for mlx" */}
+            {env && list.length > 0 && !list.some((x) => x.envs.includes(env)) && (
               <em>no runner for {env}</em>
-            ) : (
-              busy && <em>{able.map((x) => x.host).join(", ")} busy</em>
             )}
+            {!chosen && <Tick />}
           </button>
           {list.map((x) => {
             const why = reasons.get(x.host);
@@ -116,7 +121,8 @@ export function RunOnChip({
                   {x.label}
                   <small className="ml-auto text-[12px]">{x.sub}</small>
                 </span>
-                {why ? <em>{why}</em> : anyBusy && <em>{x.busy ? "busy" : "free"}</em>}
+                {why && <em>{why}</em>}
+                {x.host === chosen?.host && <Tick />}
               </button>
             );
           })}
@@ -125,3 +131,9 @@ export function RunOnChip({
     </>
   );
 }
+
+const Tick = () => (
+  <span aria-hidden className="font-bold text-a1">
+    ✓
+  </span>
+);

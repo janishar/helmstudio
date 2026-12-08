@@ -27,7 +27,8 @@ describe("Plugins: Media tools", () => {
     const aside = within(screen.getByRole("complementary", { name: "Plugin: Media tools" }));
     const row = (k: string) =>
       aside.getByText(k, { selector: "span.text-t2" }).nextSibling?.textContent;
-    expect(row("Status")).toBe("Running · media-tools:8422"); // the stack's container (owner, 2026-11-25)
+    // H11: the state is a tag, its host the stack's container (owner, 2026-11-25) on hover
+    expect(aside.getByText("Running").getAttribute("title")).toBe("media-tools:8422");
     expect(row("Takes")).toBe("Reads yours, saves new ones");
     expect(row("Asks first")).toBe("Never (stays on this Mac)");
     // nothing to install and no runner: no Starts, Needs or Log rows

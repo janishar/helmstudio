@@ -124,7 +124,7 @@ export function estimateText(took: string | null, gb: number | null, upTo = fals
 
 /** The memory button: used / budget of the host that runs the workflow, across its envs; its popover lists what
  * each env holds. */
-export function Memory({ memory }: { memory: HostMemory }) {
+export function Memory({ memory, children }: { memory: HostMemory; children?: React.ReactNode }) {
   const resident = memory.envs.flatMap((e) => e.resident ?? []);
   const gb = (n: number) => +n.toFixed(1);
   const total = `${gb(memory.used_gb)} / ${gb(memory.budget_gb)} GB`;
@@ -196,6 +196,7 @@ export function Memory({ memory }: { memory: HostMemory }) {
           })}
           {!resident.length && <span className="text-t2">Nothing loaded</span>}
         </div>
+        {children}
       </div>
     </>
   );

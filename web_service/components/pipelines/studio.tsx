@@ -1,17 +1,17 @@
 "use client";
 // A pipeline's Studio view (docs/mock/Pipeline.dc.html; owner's Q2, Q3): its steps as cards, each run as ordinary
 // runs in a session of the pipeline's own; the take picked from a step's results goes into the next step's input
-// (lib/pipeline-studio). The composer and the step's settings are Create's form parts; the aside's Memory card shows
-// the step's host with what Admin › Hosts has (pin, unload, after the queue, unload all), for admins only: others
-// see it read-only. Plan 62 PD5: the steps as chips, each with its right-click menu (Rename, Run, Open in graph,
-// Remove ⌫), "+ Step", "No takes" for an empty grid.
+// (lib/pipeline-studio). The composer and the step's settings are Create's form parts. Plan 62 PD5: the steps as
+// chips, each with its right-click menu (Rename, Run, Open in graph, Remove ⌫), "+ Step", "No takes" for an empty
+// grid; the composer's workflow and seeds chips; the aside as Create's (References, Quality, Options); the memory
+// chip's popover is Create's with, for an admin, what stays after the queue (✓) and Unload all (HostControls).
 import { plural } from "@/lib/format";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { key, menuGroups, openMenu } from "@/components/context-menu";
 import { askName } from "@/components/name-dialog";
-import { ErrorNote, Info } from "@/components/kit";
+import { EmptyState, ErrorNote } from "@/components/kit";
 import { FullScreen, Thumb } from "@/components/media";
 import { Chips, Inspector, TextFields, idOf } from "@/components/create/form";
 import { useRefUploads } from "@/components/create/refs";
@@ -28,11 +28,8 @@ import {
   hostCards,
   hostMemory,
   isPinned,
-  pinRef,
   settingsOf,
-  togglePin,
   type HostCard,
-  type HostEntry,
 } from "@/lib/hosts";
 import { nodeLabel, stepNumbers, type PDoc } from "@/lib/pipeline";
 import { useScreenTools } from "@/components/assistant/tools";
@@ -386,7 +383,7 @@ export function PipelineStudio({
   const groups = layout?.groups
     .map((g) => ({
       ...g,
-      title: `Step ${n} · ${g.title}`,
+      title: g.title,
       fields: g.fields.filter((f) => fields.includes(f)),
     }))
     .filter((g) => g.fields.length || g.choices?.length);
@@ -461,6 +458,16 @@ export function PipelineStudio({
                   onPick={(t) => pick(step!, t.id)}
                   onOpen={(i) => setFull({ list: own, i })}
                   empty="No takes"
+                  action={
+                    <button
+                      type="button"
+                      className="chip h-chip-sm"
+                      disabled={busy || missing.length > 0}
+                      onClick={() => void run()}
+                    >
+                      Run step {n}
+                    </button>
+                  }
                 />
               )}
               {from && own.length > 0 && (
@@ -512,6 +519,19 @@ export function PipelineStudio({
                 <ErrorNote>Some settings are not valid: see the step&apos;s settings.</ErrorNote>
               )}
               <div className="flex flex-wrap items-center gap-2">
+                {/* PD5: the step's workflow and seeds, set in the graph */}
+                {[w.title, plural(seeds, "seed")].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className="chip h-chip-sm"
+                    title="Set in the graph"
+                    disabled={!onOpenGraph}
+                    onClick={() => step && onOpenGraph?.(step)}
+                  >
+                    {t}
+                  </button>
+                ))}
                 <Chips
                   fields={fields}
                   raws={raws}
@@ -547,7 +567,6 @@ export function PipelineStudio({
         aria-label="Memory and step settings"
         className="aside beside-drawer m-3.5 flex flex-[1_1_320px] flex-col gap-[22px] px-[18px] pt-4 pb-6 md:ml-0"
       >
-        {w && <MemoryCard hosts={hosts} env={w.env} />}
         {w && (
           <Inspector
             groups={groups}
@@ -602,6 +621,7 @@ function TakeGrid({
   onPick,
   onOpen,
   empty,
+  action,
   small,
 }: {
   id: string;
@@ -612,6 +632,8 @@ function TakeGrid({
   onPick: (t: Take) => void;
   onOpen?: (i: number) => void;
   empty?: string;
+  /** the empty state's one action (PD5: Run step N) */
+  action?: React.ReactNode;
   small?: boolean;
 }) {
   return (
@@ -657,7 +679,11 @@ function TakeGrid({
           })}
         </div>
       ) : (
-        empty && <p className="m-0 grow text-[13px] text-t2">{empty}</p>
+        empty && (
+          <div className="grid grow place-items-center">
+            <EmptyState action={action}>{empty}</EmptyState>
+          </div>
+        )
       )}
     </>
   );
@@ -723,19 +749,18 @@ function PinLine({
   );
 }
 
-/** The aside's Memory card: the step's host, its components, what stays after the queue, Unload all now. Admins
- * change them (Admin › Hosts' calls); others see them read-only. */
-export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: string }) {
+/** PD5: the memory chip's popover rows for an admin (Create's popover above them): what stays when the queue
+ * finishes, ✓ on the one set, and Unload all. Others get Create's popover alone. */
+export function HostControls({ hosts, env }: { hosts: S<"Host">[] | null; env: string }) {
   const admin = !!useUser()?.roles.includes("admin");
-  const { mem, card } = hostCard(hosts, env);
+  const { card } = hostCard(hosts, env);
   // what a PUT answered, until the next poll shows it
   const [settings, setSettings] = useState<S<"HostSettings"> | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  if (!mem || !card) return null;
+  if (!admin || !card) return null;
   const c: HostCard = settings && settings.host === card.host ? { ...card, settings } : card;
-  const after = admin ? settingsOf(c) : null;
-  const gb = (x: number) => +x.toFixed(1);
+  const after = settingsOf(c);
   const act = async (f: () => Promise<unknown>, done = "") => {
     try {
       await f();
@@ -746,22 +771,6 @@ export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: str
     }
   };
   const host = { params: { path: { host: c.host } } };
-  const pin = (e: HostEntry) =>
-    act(async () =>
-      setSettings(
-        await ok(
-          api.PUT("/v1/studio/admin/hosts/{host}/pins", {
-            ...host,
-            body: { pins: togglePin(c, e) },
-          }),
-        ),
-      ),
-    );
-  const unload = (body: S<"HostUnload">) =>
-    act(
-      () => ok(api.POST("/v1/studio/admin/hosts/{host}/unload", { ...host, body })),
-      "Asked: a running run finishes first.",
-    );
   const afterRun = (a: S<"AfterRun">) =>
     act(async () =>
       setSettings(
@@ -773,106 +782,42 @@ export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: str
         ),
       ),
     );
-  const label = (k: S<"AfterRun">, t: string) =>
-    k === "keep_warm" && after ? `Keep warm for ${after.idle_unload_min} minutes` : t;
-
   return (
-    <section
-      aria-labelledby="mem-h"
-      className="flex flex-col gap-3 rounded-[18px_18px_18px_8px] bg-s2 p-3.5 [box-shadow:0_12px_32px_color-mix(in_srgb,var(--shd)_40%,transparent)]"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="mem-h" className="m-0 flex items-center text-[15px] font-semibold">
-          Memory
-          <Info>
-            {c.host}: what its envs hold together.{" "}
-            {admin
-              ? "The same controls as System › Hosts."
-              : "Only admins can pin, unload or change what stays after the queue."}
-          </Info>
-        </h2>
-        <span className="mono text-[12px] text-t2">
-          {gb(mem.used_gb)} of {gb(mem.budget_gb)} GB
-        </span>
-      </div>
-      <span className="block h-1.5 rounded-[3px] bg-s5">
-        <span
-          className="block h-1.5 rounded-[3px] bg-a2"
-          style={{ width: `${Math.min(100, (mem.used_gb / (mem.budget_gb || 1)) * 100)}%` }}
-        />
-      </span>
-      {c.entries.map((e, i) => {
-        const on = isPinned(c, e);
-        const name = `${e.r.model} ${componentText(e.r.component)}`;
-        const ref = pinRef(e);
-        return (
-          <div key={i} className="flex flex-col gap-1.5 rounded-field bg-s1 px-3 py-2.5">
-            <div className="flex justify-between gap-2">
-              <span className="min-w-0 truncate">{name}</span>
-              <span className="mono text-[12px] text-t2">{gb(e.r.gb)} GB</span>
-            </div>
-            <span className="text-[12px] text-t2">
-              {e.r.precision} · {e.env}
-              {e.r.pinned_why === "in_use" ? " · in use" : ""}
-              {!admin && on ? " · pinned" : ""}
-            </span>
-            {admin && (
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={`${on ? "Unpin" : "Pin"} ${name}`}
-                  disabled={!ref}
-                  onClick={() => void pin(e)}
-                  className={`h-9 flex-1 rounded-lg text-[13px] ${on ? "border border-a2 bg-transparent" : "bevel border-0 bg-s4 font-medium"}`}
-                >
-                  {on ? "Pinned" : "Pin"}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Unload ${name}`}
-                  disabled={!ref}
-                  onClick={() => ref && void unload({ entries: [ref] })}
-                  className="bevel h-9 flex-1 rounded-field border-0 bg-s4 text-[13px] font-medium"
-                >
-                  Unload
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
-      {!c.entries.length && <p className="m-0 text-[13px] text-t2">Nothing loaded.</p>}
-      {/* the host's settings are admin-only (Host.admin), so others get a line, not an empty choice */}
-      {after ? (
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="pb-2 text-[12px] font-semibold tracking-[0.04em] text-t2">
-            When the queue finishes
-          </legend>
-          {AFTER_RUN.map(([k, t]) => (
-            <label key={k} className="flex min-h-8 items-center gap-2.5">
-              <input
-                type="radio"
-                name="after-run"
-                className="accent-a2"
-                checked={after.after_run === k}
-                onChange={() => void afterRun(k)}
-              />
-              {label(k, t)}
-            </label>
-          ))}
-        </fieldset>
-      ) : (
-        <p className="m-0 text-[12px] text-t2">What stays after the queue is set by an admin.</p>
-      )}
+    <div className="mt-2 flex flex-col gap-0.5 border-t border-line pt-2">
+      {AFTER_RUN.map(([k, t]) => (
+        <label
+          key={k}
+          className="flex min-h-[30px] items-center gap-2 rounded-[9px] px-2 text-left text-[13px] hover:bg-s4 cursor-pointer has-[:focus-visible]:bg-s4"
+        >
+          <input
+            type="radio"
+            name="after-run"
+            className="sr-only"
+            checked={after.after_run === k}
+            onChange={() => void afterRun(k)}
+          />
+          <span className="flex-auto">
+            {k === "keep_warm" ? `${t} ${after.idle_unload_min} min` : t}
+          </span>
+          <span className="w-4 text-center font-bold text-a1">
+            {after.after_run === k ? "✓" : ""}
+          </span>
+        </label>
+      ))}
       <button
         type="button"
-        disabled={!admin}
-        title={admin ? undefined : "Only admins can unload"}
-        onClick={() => void unload({ all: true })}
-        className="h-10 rounded-field border border-line bg-transparent text-[13px] disabled:opacity-60"
+        className="flex min-h-[30px] items-center gap-2 rounded-[9px] px-2 text-left text-[13px] hover:bg-s4 mt-1"
+        onClick={() =>
+          void act(
+            () =>
+              ok(
+                api.POST("/v1/studio/admin/hosts/{host}/unload", { ...host, body: { all: true } }),
+              ),
+            "Asked · a running run finishes first",
+          )
+        }
       >
-        Unload all now
+        Unload all
       </button>
       {note && (
         <p role="status" className="m-0 text-[12px] text-t2">
@@ -880,7 +825,7 @@ export function MemoryCard({ hosts, env }: { hosts: S<"Host">[] | null; env: str
         </p>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
-    </section>
+    </div>
   );
 }
 

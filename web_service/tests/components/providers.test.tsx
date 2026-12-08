@@ -22,6 +22,17 @@ vi.mock("@/components/shell", () => ({
   useAssistantApi: () => null,
 }));
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  // as a browser's: the close event follows (Modal's Cancel closes through it)
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.open = false;
+    this.dispatchEvent(new Event("close"));
+  };
+});
+
 afterEach(() => {
   act(closeMenu);
   cleanup();
@@ -83,9 +94,6 @@ describe("ProvidersAdmin", () => {
     render(<ProvidersAdmin />);
     // plan 62 P5 (H9): an "off" tag on the row, its reason in the i
     expect(await screen.findByText("off")).toBeTruthy();
-    expect(
-      screen.getByText(/^Remote: the key's secret file name \(in deploy\/secrets\)/),
-    ).toBeTruthy();
   });
 
   it("no note while they are on", async () => {
@@ -98,9 +106,7 @@ describe("ProvidersAdmin", () => {
   it("the picker: Local and Remote groups; remote presets greyed while remote is off", async () => {
     serve(false);
     render(<ProvidersAdmin />);
-    expect(
-      await screen.findByRole("group", { name: "Remote · remote models are off" }),
-    ).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Remote · off" })).toBeTruthy();
     expect((screen.getByRole("option", { name: "DeepSeek" }) as HTMLOptionElement).disabled).toBe(
       true,
     );
@@ -117,7 +123,6 @@ describe("ProvidersAdmin", () => {
     expect(value("Base URL")).toBe("https://api.deepseek.com");
     expect(value("Key file")).toBe("deepseek");
     expect(ticked()).toEqual(["deepseek-flash", "deepseek-v4-pro"]);
-    expect(screen.getByText(/Refuses json_schema/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Docs" }).getAttribute("href")).toBe(
       "https://api-docs.deepseek.com/",
     );
@@ -141,8 +146,8 @@ describe("ProvidersAdmin", () => {
     ).toBe(false);
     expect(value("Name")).toBe("openai-compatible");
     expect(value("Base URL")).toBe("http://host.docker.internal:8000/v1");
-    expect(value("Key file (optional)")).toBe("");
-    fireEvent.change(screen.getByLabelText("Key file (optional)"), { target: { value: "splash" } });
+    expect(value("Key file")).toBe("");
+    fireEvent.change(screen.getByLabelText("Key file"), { target: { value: "splash" } });
     expect(await screen.findByText("Found", {}, { timeout: 2000 })).toBeTruthy();
     await waitFor(() =>
       expect(
@@ -153,14 +158,12 @@ describe("ProvidersAdmin", () => {
     );
   });
 
-  it("a missing key file says where to put it", async () => {
+  it("a missing key file it can't write says where to put it", async () => {
     serve(true, false);
     render(<ProvidersAdmin />);
     await pick("OpenAI");
-    expect(await screen.findByText("Missing", {}, { timeout: 2000 })).toBeTruthy();
-    expect(
-      screen.getByText("Put the key in this file, then Recheck. The key is never shown here."),
-    ).toBeTruthy();
+    expect(await screen.findByText("Not writable", {}, { timeout: 2000 })).toBeTruthy();
+    expect(screen.getByText(/^Put the key in/)).toBeTruthy();
   });
 
   // ---- plan 28: the Models area, layout A · Rows (docs/mock/ProvidersModels.dc.html)
@@ -191,22 +194,20 @@ describe("ProvidersAdmin", () => {
     expect(within(flash).getByRole("radio", { name: "High" }).getAttribute("aria-checked")).toBe(
       "true",
     );
-    expect(within(models()).getAllByText("provider default")).toHaveLength(2);
+    expect(within(models()).getAllByTitle("Provider default")).toHaveLength(2);
     fireEvent.click(within(flash).getByRole("radio", { name: "Off" }));
     expect(within(flash).getByRole("radio", { name: "Off" }).getAttribute("aria-checked")).toBe(
       "true",
     );
-    const defaults = within(models()).getAllByRole("radio", {
-      name: /^Default for /,
-    }) as HTMLInputElement[];
-    expect(defaults.map((d) => d.checked)).toEqual([true, false]);
+    const defaults = within(models()).getAllByRole("radio", { name: /^Default for / });
+    expect(defaults.map((d) => d.getAttribute("aria-checked"))).toEqual(["true", "false"]);
 
     // a custom name: tagged, ×, no thinking setting; Default moves to it, then back when it is removed
     fireEvent.change(screen.getByLabelText("Model id"), { target: { value: "deepseek-chat" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(ticked()).toEqual(["deepseek-flash", "deepseek-v4-pro", "deepseek-chat"]);
     expect(within(models()).getByText("custom")).toBeTruthy();
-    expect(within(models()).getByText("No thinking setting")).toBeTruthy();
+    expect(within(models()).getByTitle("No thinking setting")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Model id"), { target: { value: "bad name" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     expect(screen.getByText('"bad name" is not a model name.')).toBeTruthy();
@@ -217,7 +218,7 @@ describe("ProvidersAdmin", () => {
       }),
     });
     fireEvent.click(within(models()).getByRole("radio", { name: "Default for deepseek-chat" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save provider" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     expect(put.mock.calls[0][1]).toMatchObject({
       body: {
@@ -239,11 +240,9 @@ describe("ProvidersAdmin", () => {
     await pick("DeepSeek");
     await screen.findByText("17 found", {}, { timeout: 2000 });
     fireEvent.click(within(models()).getByRole("checkbox", { name: "Use deepseek-flash" }));
-    const defaults = within(models()).getAllByRole("radio", {
-      name: /^Default for /,
-    }) as HTMLInputElement[];
+    const defaults = within(models()).getAllByRole("radio", { name: /^Default for / });
     expect(defaults).toHaveLength(1);
-    expect(defaults[0].checked).toBe(true); // deepseek-v4-pro
+    expect(defaults[0].getAttribute("aria-checked")).toBe("true"); // deepseek-v4-pro
     for (const m of many)
       fireEvent.click(within(models()).getByRole("checkbox", { name: `Use ${m}` }));
     fireEvent.click(within(models()).getByRole("checkbox", { name: "Use deepseek-flash" }));
@@ -313,8 +312,9 @@ describe("ProvidersAdmin", () => {
     });
     render(<ProvidersAdmin />);
     await pick("OpenAI");
-    expect(await screen.findByText("openai: timed out", {}, { timeout: 2000 })).toBeTruthy();
-    expect(screen.getByText("The list keeps what it had.")).toBeTruthy();
+    expect((await screen.findByText("Couldn't load models", {}, { timeout: 2000 })).title).toBe(
+      "openai: timed out",
+    );
     expect(ticked()).toEqual(["gpt-6.2-sol", "gpt-6-luna", "gpt-6.2-astra"]);
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
@@ -324,9 +324,7 @@ describe("ProvidersAdmin", () => {
     expect((screen.getByRole("button", { name: "Refresh" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(
-      screen.getByText("Refresh asks only the preset's or the saved URL. Save first."),
-    ).toBeTruthy();
+    expect(screen.getByText("Save first to refresh")).toBeTruthy();
   });
 
   it("No key yet: the preset's models, ticked, and no fetch; OpenAI shows Low / Medium / High, no Off", async () => {
@@ -335,9 +333,7 @@ describe("ProvidersAdmin", () => {
     vi.spyOn(api, "POST").mockImplementation(post as never);
     render(<ProvidersAdmin />);
     await pick("OpenAI");
-    expect(
-      await screen.findByText("Add the key to load the full list.", {}, { timeout: 2000 }),
-    ).toBeTruthy();
+    expect(await screen.findByText("Add the key to load all", {}, { timeout: 2000 })).toBeTruthy();
     expect(ticked()).toEqual(["gpt-6.2-sol", "gpt-6-luna", "gpt-6.2-astra"]);
     expect(post).not.toHaveBeenCalled();
     const sol = screen.getByRole("radiogroup", { name: "Thinking for gpt-6.2-sol" });
@@ -367,7 +363,7 @@ describe("ProvidersAdmin", () => {
       "true",
     );
     await pick("Anthropic");
-    await waitFor(() => expect(within(models()).getAllByText("Always thinks")).toHaveLength(3));
+    await waitFor(() => expect(within(models()).getAllByText("Always")).toHaveLength(3));
   });
 
   it("opening a saved provider fetches through its Test; its levels and custom names read back", async () => {
@@ -400,10 +396,8 @@ describe("ProvidersAdmin", () => {
     expect(within(models()).getByText("custom")).toBeTruthy();
     fireEvent.click(within(models()).getByRole("button", { name: "Remove deepseek-chat" }));
     expect(ticked()).toEqual(["deepseek-flash"]);
-    const def = within(models()).getAllByRole("radio", {
-      name: /^Default for /,
-    }) as HTMLInputElement[];
-    expect(def.map((d) => d.checked)).toEqual([true]);
+    const def = within(models()).getAllByRole("radio", { name: /^Default for / });
+    expect(def.map((d) => d.getAttribute("aria-checked"))).toEqual(["true"]);
   });
 
   it("review: Preset None drops the preset's thinking, so Save is not refused for it", async () => {
@@ -412,13 +406,13 @@ describe("ProvidersAdmin", () => {
     await pick("DeepSeek");
     await screen.findByRole("radiogroup", { name: "Thinking for deepseek-flash" });
     fireEvent.change(screen.getByLabelText("Preset"), { target: { value: "" } });
-    expect(within(models()).getAllByText("No thinking setting")).toHaveLength(2);
+    expect(within(models()).getAllByTitle("No thinking setting")).toHaveLength(2);
     const put = answer("PUT", {
       "/v1/studio/admin/providers/{name}": (init) => ({
         data: { ...remote, ...(init.body as object) },
       }),
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save provider" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(put).toHaveBeenCalledTimes(1));
     const body = (put.mock.calls[0][1] as { body: object }).body;
     expect("thinking" in body || "preset" in body).toBe(false);
@@ -477,10 +471,7 @@ describe("ProvidersAdmin", () => {
     expect(field.type).toBe("password");
     expect(field.getAttribute("autocomplete")).toBe("new-password");
     expect(field.getAttribute("placeholder")).toBe("Paste the key");
-    expect(
-      screen.getByText("Checked with the provider, then saved to this file. Never shown again."),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Put the key in this file/)).toBeNull();
+    expect(screen.queryByText(/Put the key in/)).toBeNull();
     expect(button("Save key").disabled).toBe(true);
     fireEvent.change(field, { target: { value: KEY } });
     fireEvent.click(button("Save key"));
@@ -556,7 +547,7 @@ describe("ProvidersAdmin", () => {
     fireEvent.click(button("Save key"));
     expect(await screen.findByText("the provider refused this key; not saved")).toBeTruthy();
     expect(keyField().value).toBe("");
-    expect(screen.getByText("Missing")).toBeTruthy();
+    expect(screen.getByText("Refused")).toBeTruthy();
   });
 
   it("Could not check: an amber note with Save anyway (force); the key is kept until then", async () => {
@@ -572,10 +563,11 @@ describe("ProvidersAdmin", () => {
     await screen.findByText("Missing", {}, { timeout: 2000 });
     fireEvent.change(keyField(), { target: { value: KEY } });
     fireEvent.click(button("Save key"));
-    expect(await screen.findByText("could not check: timeout")).toBeTruthy();
+    expect(await screen.findByText("timeout")).toBeTruthy();
+    expect(screen.getByText("Couldn't check")).toBeTruthy();
     expect(keyField().value).toBe(KEY);
     fireEvent.click(button("Save anyway"));
-    expect(await screen.findByText("Saved without a check; tried on first use.")).toBeTruthy();
+    expect(await screen.findByText("Saved · not checked")).toBeTruthy();
     expect(put.mock.calls[1][1]).toEqual({
       params: { path: { key_secret: "openai" } },
       body: { key: KEY, preset: "openai", force: true },
@@ -592,7 +584,6 @@ describe("ProvidersAdmin", () => {
     fireEvent.click(button("Replace key"));
     expect(screen.getByText("New API key")).toBeTruthy();
     expect(keyField().value).toBe("");
-    expect(screen.getByText("The old key stays until the new one is saved.")).toBeTruthy();
     fireEvent.change(keyField(), { target: { value: KEY } });
     fireEvent.click(button("Cancel"));
     expect(screen.queryByLabelText(/API key$/)).toBeNull();
@@ -616,16 +607,16 @@ describe("ProvidersAdmin", () => {
     await pick("DeepSeek");
     await screen.findByText("Found", {}, { timeout: 2000 });
     fireEvent.click(button("Remove key"));
-    const dialog = screen.getByRole("alertdialog", { name: "Remove key" });
-    expect(dialog.textContent).toBe(
-      "Remove deploy/secrets/providers/deepseek? Calls to DeepSeek fail until a key is saved.CancelRemove",
-    );
+    const dialog = screen.getByRole("dialog", { name: "Remove DeepSeek key?" });
+    expect(dialog.textContent).toContain("DeepSeek stops working.");
     expect(del).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "Remove DeepSeek key?" })).toBeNull();
     fireEvent.click(button("Remove key"));
     fireEvent.click(
-      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }),
+      within(screen.getByRole("dialog", { name: "Remove DeepSeek key?" })).getByRole("button", {
+        name: "Remove",
+      }),
     );
     expect(await screen.findByText("Missing")).toBeTruthy();
     expect(del.mock.calls[0][1]).toEqual({ params: { path: { key_secret: "deepseek" } } });
@@ -636,7 +627,7 @@ describe("ProvidersAdmin", () => {
     serve(true, false, false);
     render(<ProvidersAdmin />);
     await pick("OpenAI");
-    await screen.findByText("Missing", {}, { timeout: 2000 });
+    await screen.findByText("Not writable", {}, { timeout: 2000 });
     expect(screen.queryByLabelText(/API key$/)).toBeNull();
     cleanup();
     serve(true, true, false);
@@ -659,15 +650,6 @@ describe("ProvidersAdmin", () => {
     });
     expect(button("Save key").disabled).toBe(true);
   });
-});
-
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
-    this.open = false;
-  };
 });
 
 // docs/mock/Providers.dc.html frame "Row menu · 1280 px" (QA Q13): Test, Edit, Disable and Delete… in ⋯ at the row end

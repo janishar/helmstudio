@@ -9,7 +9,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
-import { Bot, MoreHorizontal, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
+import { Bot, Copy, MoreHorizontal, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { settingsHref } from "@/components/hub";
@@ -19,7 +19,6 @@ import {
   KIND,
   failedAlert,
   folderOf,
-  hostOf,
   onHost,
   newSkill,
   problemAlert,
@@ -435,16 +434,6 @@ function PluginPanel({
           ["Version", p.version],
           ["Source", sourceOf(p)],
           ["Author", p.author],
-          [
-            "Status",
-            <span key="s" className={toneText(st)}>
-              {st.ok
-                ? `Running · ${hostOf(p.url ?? "")}`
-                : p.starts && st.sub
-                  ? `${st.text} · ${st.sub}`
-                  : st.text}
-            </span>,
-          ],
         ];
   if (p.starts) rows.push(["Starts", `On its own, ${onHost(p.starts.host)}`]);
   // API 1.70 (board MEDIA TOOLS): takes, never asks first, what it needs on its host
@@ -481,9 +470,18 @@ function PluginPanel({
           </button>
         )}
       </div>
-      <span className="text-[13px] text-t1b">
-        {skill && p.when ? whenLine(p.when) : p.description}
-      </span>
+      {/* HubFull H11: its kind, Personal, its state and the description behind an i */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className={KIND_TAG}>{pack(p) ? "Pack" : KIND[p.kind]}</span>
+        {p.personal && <span className={ME_TAG}>Personal</span>}
+        {pack(p) && p.styles && <span className="tag mono">{p.styles.length} styles</span>}
+        {!pack(p) && !skill && (
+          <span className={`tag ${toneText(st)}`} title={st.sub}>
+            {st.text}
+          </span>
+        )}
+        <Info>{skill && p.when ? whenLine(p.when) : p.description}</Info>
+      </div>
       {turnedOnElsewhere(p) && !unusable(p) && <TurnedOnIn />}
       {alert && (
         <div
@@ -497,13 +495,15 @@ function PluginPanel({
         <>
           <div
             role="alert"
-            className="rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-2.5 py-2 text-[12px] text-bad"
+            className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] py-1.5 pr-1.5 pl-2.5 text-[12px] text-bad"
           >
-            {failed.lead}
-            {failed.why && <span className="mono">{failed.why}</span>}.
-            {failed.retries && " Trying again in 1 min."}
+            <span className="grow">
+              {failed.lead}
+              {failed.why && <span className="mono">{failed.why}</span>}
+              {failed.retries && " · again in 1 min"}
+            </span>
+            {p.starts?.log && <CopyIcon text={p.starts.log} label="Copy the log's path" />}
           </div>
-          {p.starts?.log && <CopyCode text={p.starts.log} />}
           <div className="flex gap-1.5">
             <button
               type="button"
@@ -544,33 +544,25 @@ function PluginPanel({
       {pack(p) && p.styles && <PackStyles styles={p.styles} />}
       {p.may_do.length > 0 && !pack(p) && (
         <div className="flex flex-col gap-1">
-          <span className="heading">MAY DO</span>
-          <ul className="m-0 list-disc pl-4 text-[12px] leading-[18px] text-t1b">
-            {p.may_do.map((m) => (
-              <li key={m}>{m}</li>
-            ))}
-          </ul>
+          <span className="heading">May do</span>
+          <p className="m-0 text-[12px] leading-[18px] text-t1b">{p.may_do.join(" · ")}</p>
         </div>
       )}
       {p.disclaimer && (
-        <div className="rounded-field px-2.5 py-2 text-[12px] leading-[17px] text-warn shadow-[inset_0_0_0_1px_var(--warn)]">
-          {cut > 0 ? (
-            <>
-              <b>{rest.slice(0, cut + 1)}</b>
-              {rest.slice(cut + 1)}
-            </>
-          ) : (
-            rest
-          )}
-          {link && (
-            <>
-              {" "}
-              <a href={link} target="_blank" rel="noreferrer" className="underline">
-                Anthropic&apos;s terms
-              </a>
-            </>
-          )}
-        </div>
+        <span className="inline-flex items-center gap-1 self-start rounded-full bg-[color-mix(in_srgb,var(--warn)_18%,transparent)] px-2.5 py-1 text-[12px] font-semibold text-warn">
+          {cut > 0 ? rest.slice(0, cut) : "Personal use only"}
+          <Info>
+            {cut > 0 ? rest.slice(cut + 2) : rest}
+            {link && (
+              <>
+                {" "}
+                <a href={link} target="_blank" rel="noreferrer" className="underline">
+                  Terms
+                </a>
+              </>
+            )}
+          </Info>
+        </span>
       )}
       {p.kind === "model-provider" && p.enabled && (
         <>
@@ -594,13 +586,25 @@ function PluginPanel({
 function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
   return (
     <div className="flex flex-col gap-2" aria-label="Styles">
-      <h3 className="heading flex items-center">
-        Styles
-        <span className="grow" />
-        <span className="mono font-normal">{styles.length}</span>
-      </h3>
+      <h3 className="heading">Styles</h3>
       {styles.map((st) => (
-        <div key={st.name} className="flex items-center gap-2.5">
+        <div
+          key={st.name}
+          className="flex items-center gap-2.5 rounded-field pr-2 hover:bg-s3"
+          onContextMenu={(e) =>
+            openMenu(e, {
+              title: st.title,
+              items: [
+                {
+                  id: "code_style.copy_name",
+                  label: "Copy name",
+                  icon: Copy,
+                  onPick: () => void navigator.clipboard?.writeText(st.name),
+                },
+              ],
+            })
+          }
+        >
           {st.thumb_url ? (
             <img
               src={st.thumb_url}
@@ -620,39 +624,42 @@ function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
   );
 }
 
-/** A command or path in a code box with Copy. */
-function CopyCode({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+/** A small copy icon (the failed line's log path). */
+function CopyIcon({ text, label }: { text: string; label: string }) {
   return (
-    <div className="mono flex items-center gap-2 rounded-field bg-[var(--in)] py-1.5 pr-1.5 pl-2.5 text-[12px]">
-      <span className="grow break-all">{text}</span>
-      <button
-        type="button"
-        className={`${CHIP} h-[26px]`}
-        onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true))}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
-    </div>
+    <button
+      type="button"
+      aria-label={label}
+      title={text}
+      className="mo size-6 text-inherit"
+      onClick={() => void navigator.clipboard?.writeText(text)}
+    >
+      <Copy size={13} aria-hidden />
+    </button>
   );
 }
 
 function NotRunning({ p, onRetry }: { p: Plugin; onRetry: () => void }) {
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-2 text-[13px]">
-        <Dot ok={false} />
-        <span className="font-semibold text-t2">Not running</span>
-        <span className="text-[12px] text-t2">start it in a terminal</span>
+      <div className="flex items-center gap-2 rounded-field bg-s2 px-2.5 py-2 text-[13px]">
+        <Dot ok={false} tone="red" />
+        <span className="font-semibold">Not running</span>
       </div>
-      {p.start && <CopyCode text={p.start} />}
       <div className="flex gap-1.5">
         <button type="button" className={CHIP} onClick={onRetry}>
           Try again
         </button>
-        <button type="button" className={CHIP} disabled>
-          Add as provider
-        </button>
+        {p.start && (
+          <button
+            type="button"
+            className={CHIP}
+            title={p.start}
+            onClick={() => void navigator.clipboard?.writeText(p.start!)}
+          >
+            <Copy size={13} aria-hidden /> Copy start command
+          </button>
+        )}
       </div>
     </div>
   );
@@ -661,13 +668,15 @@ function NotRunning({ p, onRetry }: { p: Plugin; onRetry: () => void }) {
 function Added({ title, onDone }: { title: string; onDone: () => void }) {
   return (
     <div role="status" className="flex flex-col gap-2 text-[13px]">
-      <div className="flex items-center gap-2 font-semibold">
-        <span className="text-[#7fd88f]">✓</span>
-        {title} added
+      <div className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--ok)_16%,transparent)] px-2.5 py-1.5 font-semibold">
+        <span className="text-[var(--ok)]">✓</span>
+        Added<span className="sr-only"> {title}</span>
       </div>
-      <span className="text-[12px] text-t2">Next: use it for the Assistant.</span>
       <div className="flex gap-1.5">
-        <Link href={settingsHref("assistant")} className={`${CHIP} bg-a1 font-semibold text-on1`}>
+        <Link href={settingsHref("providers")} className={CHIP}>
+          Open in Providers
+        </Link>
+        <Link href={settingsHref("assistant")} className={CHIP}>
           Open Assistant
         </Link>
         <button type="button" className={CHIP} onClick={onDone}>
@@ -683,9 +692,9 @@ function Added({ title, onDone }: { title: string; onDone: () => void }) {
 function AlreadyAdded({ title }: { title: string }) {
   return (
     <div role="status" className="flex flex-col gap-2 text-[13px]">
-      <div className="flex items-center gap-2 font-semibold">
-        <span className="text-[#7fd88f]">✓</span>
-        {title} added
+      <div className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--ok)_16%,transparent)] px-2.5 py-1.5 font-semibold">
+        <span className="text-[var(--ok)]">✓</span>
+        Added<span className="sr-only"> {title}</span>
       </div>
       <div className="flex flex-wrap gap-1.5">
         <Link href={settingsHref("providers")} className={CHIP}>
@@ -785,7 +794,7 @@ function AddProvider({ p, onAdded }: { p: Plugin; onAdded: (title: string) => vo
       {!!p.models?.length && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="pl-model" className="label">
-            Default model
+            Model
           </label>
           <select
             id="pl-model"
@@ -812,19 +821,16 @@ function AddProvider({ p, onAdded }: { p: Plugin; onAdded: (title: string) => vo
           )}
         </div>
       )}
-      {busy && (
-        <div className="flex items-center gap-2 text-[13px] text-t2">
-          <Dot ok={false} />
-          Checking the key with {p.title}…
-        </div>
-      )}
-      <button
-        type="submit"
-        className="key h-12 rounded-[14px] text-sm"
-        disabled={busy || (!fromHost && !key)}
-      >
-        {busy ? "Adding…" : "Add"}
-      </button>
+      <div className="flex items-center justify-end gap-2">
+        {busy && <span className="flex-auto text-[12px] text-t2">Checking…</span>}
+        <button
+          type="submit"
+          className="key h-key px-[18px]"
+          disabled={busy || (!fromHost && !key)}
+        >
+          Add
+        </button>
+      </div>
     </form>
   );
 }

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import echoFixture from "../../../contracts/fixtures/http/Workflow.valid.1.json";
 import hostsFixture from "../../../contracts/fixtures/http/HostList.valid.2.json";
-import { MemoryCard, PipelineStudio, ViewSwitch } from "@/components/pipelines/studio";
+import { HostControls, PipelineStudio, ViewSwitch } from "@/components/pipelines/studio";
 import { api, type S } from "@/lib/api";
 import type { PDoc } from "@/lib/pipeline";
 import { currentStep, saveStudio, sourceStep, stepRaws, takeBinds } from "@/lib/pipeline-studio";
@@ -126,7 +126,11 @@ describe("PipelineStudio", () => {
         .map((m) => m.querySelector(".lb")!.textContent),
     ).toEqual(["Run"]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Run step 1" }));
+    fireEvent.click(
+      within(screen.getByRole("form", { name: "Composer" })).getByRole("button", {
+        name: "Run step 1",
+      }),
+    );
     await waitFor(() => expect(runs).toHaveLength(2));
     expect(runs[0]).toMatchObject({ workflow_id: "echo" });
     expect(JSON.parse(localStorage.getItem("pipeline-studio:p1")!)).toMatchObject({
@@ -163,8 +167,8 @@ describe("PipelineStudio", () => {
   });
 });
 
-describe("the Memory card", () => {
-  it("gives admins Pin, Unload, the after-queue choice and Unload all now", async () => {
+describe("the memory chip's host controls (PD5)", () => {
+  it("gives admins what stays after the queue, ticked, and Unload all", async () => {
     roles = ["admin"];
     const put = vi.spyOn(api, "PUT").mockResolvedValue({
       data: { ...hosts[0].admin!.settings!, after_run: "unload" },
@@ -176,10 +180,7 @@ describe("the Memory card", () => {
         data: { host: "mac", requests: [] },
       }),
     });
-    render(<MemoryCard hosts={hosts} env="mlx" />);
-    expect(screen.getAllByRole("button", { name: /^Unload ltx-2.5/ }).length).toBeGreaterThan(0);
-    const pinned = screen.getByRole("button", { name: "Unpin ltx-2.5 transformer" });
-    expect(pinned.getAttribute("aria-pressed")).toBe("true");
+    render(<HostControls hosts={hosts} env="mlx" />);
     fireEvent.click(screen.getByLabelText("Unload everything"));
     await waitFor(() =>
       expect(put).toHaveBeenCalledWith(
@@ -187,7 +188,7 @@ describe("the Memory card", () => {
         expect.objectContaining({ body: expect.objectContaining({ after_run: "unload" }) }),
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Unload all now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Unload all" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(
         "/v1/studio/admin/hosts/{host}/unload",
@@ -196,15 +197,9 @@ describe("the Memory card", () => {
     );
   });
 
-  it("is read-only for others", () => {
-    render(<MemoryCard hosts={hosts} env="mlx" />);
-    expect(screen.queryByRole("button", { name: /^(Pin|Unpin|Unload) ltx/ })).toBeNull();
-    expect(
-      (screen.getByRole("button", { name: "Unload all now" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    // the host's settings are admin-only: a line, not radios with none checked
-    expect(screen.queryByRole("radio")).toBeNull();
-    expect(screen.getByText("What stays after the queue is set by an admin.")).toBeTruthy();
+  it("is nothing for others (Create's popover alone)", () => {
+    const { container } = render(<HostControls hosts={hosts} env="mlx" />);
+    expect(container.textContent).toBe("");
   });
 });
 

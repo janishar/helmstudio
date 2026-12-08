@@ -4822,6 +4822,64 @@ li:is(:hover, :focus-within) > .tmore,
   font: 600 11px/14px var(--font-mono);
   white-space: nowrap;
 }
+/* plan 62 PD3: an inspector setting as one row, its name at the left, its value (mono) and › at the right */
+.irow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius-field);
+  background: var(--s2);
+  font-size: 13px;
+  color: var(--t1);
+}
+.irow > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+}
+.irow > :is(select, input, .v) {
+  max-width: 62%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--t1);
+  text-align: right;
+  text-align-last: right;
+}
+.irow > input:focus {
+  outline: none;
+}
+/* a name typed at the left (a column's name, the collection) */
+.irow > input.nm {
+  max-width: none;
+  text-align: left;
+  text-align-last: left;
+}
+.irow > input[type="checkbox"] {
+  flex: none;
+}
+.irow > input.nm.plain {
+  font-family: inherit;
+  font-size: 13px;
+}
+.irow:focus-within {
+  box-shadow: inset 0 0 0 1.5px var(--a1);
+}
+.irow > .bad,
+.irow > select.bad {
+  color: var(--bad);
+}
+.irow > svg {
+  flex: none;
+  color: var(--t2);
+}
 .srow {
   display: flex;
   align-items: center;
@@ -6307,6 +6365,10 @@ li:is(:hover, :focus-within) > .tmore,
   select::picker-icon {
     color: var(--t2);
   }
+  /* plan 62 PD3: an inspector row's value ends in › */
+  .irow > select::picker-icon {
+    content: "›";
+  }
 }
 
 /* One Settings (plan 62 P5, RedesignHubSystem S1): the section nav, 232 px; a scrolling row on a phone */
@@ -6396,11 +6458,35 @@ li:is(:hover, :focus-within) > .tmore,
   font-size: 13px;
 }
 .aside.apage .pks {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* HubFull H1–H3: the side panel's Who picks in two columns, one line each (the letter tile, the name, its kind) */
 .aside.apage .pk {
-  min-height: 52px;
-  padding: 8px 10px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+.aside.apage .pk .lg {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px 7px 7px 3px;
+  font-size: 12px;
+}
+.apage .pk .tg {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--s5);
+  font-size: 11px;
+  color: var(--t2);
+}
+/* a section's name in an editor (Who, Key, Model) */
+.apage .sl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
 }
 .aside.apage .sec.panel {
   background: none;

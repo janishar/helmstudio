@@ -78,7 +78,7 @@ const shot = (p: Page, name: string) =>
   p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 
 // ---- what the admin sees
-const panel = () => admin.getByRole("complementary", { name: "Add a model provider" });
+const panel = () => admin.getByRole("complementary", { name: "Provider" });
 const field = (label: string | RegExp) => panel().getByLabel(label, { exact: true });
 const row = (name: string) => admin.getByRole("row").filter({ hasText: name });
 /** A provider's row (plan 62 P5 S4: a list, not a table). */
@@ -95,31 +95,32 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
     "aria-current",
     "page",
   );
-  await expect(panel().getByRole("heading", { name: /Add a model provider/ })).toBeVisible();
+  await expect(panel().getByRole("heading", { name: "Add provider" })).toBeVisible();
   await field("Preset").selectOption({ label: "DeepSeek" });
   // the preset fills the form
   await expect(panel().getByRole("group", { name: "Kind" }).getByRole("button", { name: "Remote" }))
     .toHaveAttribute("aria-pressed", "true"); // prettier-ignore
   await expect(field("Name")).toHaveValue("deepseek");
-  await expect(field("Title users see")).toHaveValue("DeepSeek");
+  await expect(field("Title")).toHaveValue("DeepSeek");
   await expect(field("Base URL")).toHaveValue("https://api.deepseek.com");
   await expect(field("Key file")).toHaveValue("deepseek");
   await expect(panel().getByRole("checkbox", { name: "Use deepseek-flash" })).toBeChecked();
   await expect(panel().getByRole("checkbox", { name: "Use deepseek-v4-pro" })).toBeChecked();
-  await expect(panel().getByRole("radio", { name: "Default for deepseek-flash" })).toBeChecked();
+  await expect(panel().getByRole("radio", { name: "Default for deepseek-flash" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
-  await expect(panel().getByText("Add the key to load the full list.")).toBeVisible();
+  await expect(panel().getByText("Add the key to load all")).toBeVisible();
   await expect(panel().getByLabel("API key")).toBeVisible();
   await shot(admin, "a01-preset-filled");
 
   // test stack: never the real DeepSeek (see the file's head)
   await field("Name").fill(PROV);
-  await field("Title users see").fill(TITLE);
+  await field("Title").fill(TITLE);
   await field("Base URL").fill(FAKE_REMOTE);
   await field("Key file").fill(KEYFILE);
-  await expect(
-    panel().getByText("Refresh asks only the preset's or the saved URL. Save first."),
-  ).toBeVisible();
+  await expect(panel().getByText("Save first to refresh")).toBeVisible();
   // my own model, by name
   await panel().getByLabel("Model id").fill(CUSTOM);
   await panel().getByLabel("Model id").press("Enter");
@@ -137,7 +138,7 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
   await think.getByRole("radio", { name: "Low" }).click();
   await expect(think.getByRole("radio", { name: "Low" })).toHaveAttribute("aria-checked", "true");
   await shot(admin, "a01-before-save");
-  await panel().getByRole("button", { name: "Save provider" }).click();
+  await panel().getByRole("button", { name: "Save", exact: true }).click();
 
   const r = prow(PROV);
   await expect(r).toHaveCount(1);
@@ -155,7 +156,7 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
 test("a02 a wrong key gets a plain error, then the right key is saved and the models load", async () => {
   await prow(PROV).getByRole("button", { name: "Actions for this provider" }).click();
   await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit…" }).click();
-  await expect(panel().getByRole("heading", { name: `Edit ${PROV}` })).toBeVisible();
+  await expect(panel().getByRole("heading", { name: TITLE })).toBeVisible();
   await expect(field("Name")).toHaveAttribute("readonly", "");
   await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
   const key = panel().getByLabel("API key", { exact: true });
@@ -165,14 +166,14 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
   await key.fill(`refused-${t}`);
   await saveKey.click();
   await expect(panel().getByRole("alert")).toHaveText("the provider refused this key; not saved");
-  await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
+  await expect(panel().getByText("Refused", { exact: true })).toBeVisible();
   await expect(key).toHaveValue("");
   await shot(admin, "a02-refused");
 
   await key.fill(`down-${t}`);
   await saveKey.click();
-  const amber = panel().getByRole("alert").filter({ hasText: "could not check" });
-  await expect(amber).toContainText("could not check: HTTP 503");
+  await expect(panel().getByText("Couldn't check", { exact: true })).toBeVisible();
+  const amber = panel().getByRole("alert").filter({ hasText: "HTTP 503" });
   await expect(amber.getByRole("button", { name: "Save anyway" })).toBeEnabled();
   await shot(admin, "a02-unreachable");
 
@@ -188,7 +189,7 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
   await expect(panel().getByRole("checkbox", { name: "Use fake-large" })).toBeVisible();
   await shot(admin, "a02-key-found");
   await panel().getByRole("button", { name: "Cancel" }).click();
-  await expect(panel().getByRole("heading", { name: "Add a model provider" })).toBeVisible();
+  await expect(panel().getByRole("heading", { name: "Add provider" })).toBeVisible();
 });
 
 test("a03 test the provider from the list, switch it off and on", async () => {
@@ -472,7 +473,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   const side = admin.getByRole("complementary", { name: "Selected model" });
   await expect(side.getByRole("heading", { name: "Echo (fake) · Plus" })).toBeVisible();
   const before = await side.textContent();
-  expect(before, "Plus starts missing on the fake host").toMatch(/fake\s*missing/);
+  expect(before, "Plus starts missing on the fake host").toMatch(/fake · missing/);
   await side.getByRole("button", { name: "Download", exact: true }).click();
   const dlg = admin.getByRole("dialog", { name: "Download Echo (fake) · Plus" });
   await expect(dlg).toBeVisible();
@@ -480,22 +481,24 @@ test("a10 download a model to a host, then delete it again", async () => {
   for (const box of await dlg.getByRole("checkbox").all()) await box.check(); // a licence to accept, if any
   await dlg.getByRole("button", { name: /^Download/ }).click();
   await expect(side.getByRole("status")).toContainText("Download queued on fake.");
-  await expect(side).toContainText(/fake\s*present/, { timeout: 180_000 });
+  await expect(side).toContainText(/fake · present/, { timeout: 180_000 });
   await shot(admin, "a10-downloaded");
   await side.getByRole("button", { name: "Delete…" }).click();
   const del = admin.getByRole("dialog", { name: "Delete Echo (fake) · Plus from fake?" });
   await del.getByRole("button", { name: /^Delete/ }).click();
-  await expect(side).toContainText(/fake\s*missing/, { timeout: 120_000 });
+  await expect(side).toContainText(/fake · missing/, { timeout: 120_000 });
 });
 
-test("a10b model folders: add the fake host's second folder, see it on the strip, remove it again", async () => {
+test("a10b model folders: add the fake host's second folder, see it in the Folders menu, remove it again", async () => {
   test.setTimeout(120_000);
   await admin.goto("/models");
   await admin.getByLabel("Host", { exact: true }).selectOption("fake");
-  const strip = admin.getByRole("group", { name: "Folders on fake" });
-  await expect(strip).toContainText("/models");
-  await strip.getByRole("button", { name: "Edit…" }).click();
-  const dlg = admin.getByRole("dialog", { name: "Folders · fake" });
+  // plan 62 M8: the header's Folders chip; its menu lists the folders and Edit…
+  const chip = admin.getByRole("button", { name: "Folders on fake" });
+  await expect(chip).toContainText("Folders 1");
+  await chip.click();
+  await admin.getByRole("menuitem", { name: "Edit…" }).click();
+  const dlg = admin.getByRole("dialog", { name: "Edit folders · fake" });
   await dlg.getByRole("textbox", { name: "Folder path" }).fill("/models2");
   await dlg.getByRole("button", { name: "Add" }).click();
   await expect(dlg.getByRole("listitem")).toHaveCount(2);
@@ -503,15 +506,16 @@ test("a10b model folders: add the fake host's second folder, see it on the strip
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toBeHidden();
   // the runner applies the list and reports both (the 15 s poll)
-  // by the chip's title: the strip's text runs "fake/models" into its free space ("27 GB"), so a text match on
-  // "/models2" also finds "/models27"
-  const second = strip.getByTitle("/models2", { exact: true });
-  await expect(second).toBeVisible({ timeout: 60_000 });
+  await expect(chip).toContainText("Folders 2", { timeout: 60_000 });
+  await chip.click();
   await shot(admin, "a10b-two-folders");
-  await second.click({ button: "right" });
+  await admin.getByRole("menuitem", { name: /^2 · / }).click();
   await admin.getByRole("menuitem", { name: "Remove…" }).click();
-  await admin.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await expect(second).toHaveCount(0, { timeout: 60_000 });
+  await admin
+    .getByRole("dialog", { name: /^Remove .* from the list\?$/ })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(chip).toContainText("Folders 1", { timeout: 60_000 });
 });
 
 test("a11 a user changes their password, signs out and back in", async () => {

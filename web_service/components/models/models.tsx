@@ -23,7 +23,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { DownloadsTag, FolderStrip, reveal, revealOff } from "@/components/models/folders";
+import { FoldersChip, reveal, revealOff } from "@/components/models/folders";
 import { LorasTab } from "@/components/models/loras";
 import { useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
@@ -317,6 +317,19 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
           Downloads {running.length}
         </button>
       )}
+      {/* M8: the host's folders (on All hosts, each host with more than one) */}
+      {list &&
+        tab === "models" &&
+        strips.map((h) => (
+          <FoldersChip
+            key={h}
+            list={list}
+            host={h}
+            admin={admin}
+            onChanged={reload}
+            named={!host}
+          />
+        ))}
       <label className="chip h-chip-sm gap-1 pr-1">
         <span className="text-t2">Host ·</span>
         <select
@@ -345,11 +358,6 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
     <>
       <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
         {header}
-        {/* ModelFolders frame 1: the strip above the legend */}
-        {list &&
-          strips.map((h) => (
-            <FolderStrip key={h} list={list} host={h} admin={admin} onChanged={reload} />
-          ))}
         {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
         {menuError && <ErrorNote>{menuError}</ErrorNote>}
         {list && !all.length && (
@@ -397,6 +405,14 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
           jobs={jobs}
           onChanged={reload}
           ask={ask?.m === model.id && ask.v === variant.id ? ask : null}
+          onMenu={(e) => {
+            const mm = list.models.find((x) => x.id === model.id)!;
+            cardMenu(
+              e,
+              mm,
+              mm.variants.find((x) => x.id === variant.id)!,
+            );
+          }}
         />
       )}
     </>
@@ -628,26 +644,19 @@ function AddonCard({
           {notice}
         </p>
       )}
-      {down && (
-        <Modal
-          open={dialog === "download"}
+      {down && dialog === "download" && (
+        <DownloadDialog
+          list={list}
+          m={m}
+          v={a}
+          host={down}
           onClose={() => setDialog(null)}
-          title={`Download ${m.title} · ${a.title}`}
-          width="w-[min(94vw,560px)]"
-        >
-          <DownloadDialog
-            list={list}
-            m={m}
-            v={a}
-            host={down}
-            onClose={() => setDialog(null)}
-            onDone={(j) => {
-              setDialog(null);
-              setNotice(`Download queued on ${j.host}.`);
-              onChanged();
-            }}
-          />
-        </Modal>
+          onDone={(j) => {
+            setDialog(null);
+            setNotice(`Download queued on ${j.host}.`);
+            onChanged();
+          }}
+        />
       )}
       {del && (
         <Modal
@@ -880,6 +889,7 @@ function VariantPanel({
   aim,
   bind,
   ask,
+  onMenu,
 }: {
   list: List;
   m: Model;
@@ -888,6 +898,8 @@ function VariantPanel({
   host: string;
   jobs: S<"ModelJob">[];
   onChanged: () => void;
+  /** the panel's ⋯: the variant's menu (the row's) */
+  onMenu?: (e: React.MouseEvent) => void;
   /** a right-click item's dialog to open (the card's menu): each new one opens once */
   ask?: Ask | null;
   /** the target host the assistant opened the row on */
@@ -944,138 +956,145 @@ function VariantPanel({
       setError(message(e));
     }
   }
+  // M1: the panel's foot by the state on the target host (downloading, failed, present, missing)
+  const job = onTarget?.state === "downloading" ? onTarget.job : null;
+  const pct = percent(job ?? null);
+  const failed = last?.state === "failed" && last.failure ? last : null;
+  const copies = on && (on.copies?.length ?? 0) > 1 ? on.copies! : [];
   return (
     <aside
       aria-label="Selected model"
       className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-[18px] px-[18px] pt-4 pb-6 md:ml-0"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="font-display text-base leading-5 font-bold">
-          {m.title} · {v.title}
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-auto truncate font-display text-base leading-5 font-bold">
+            {m.title} · {v.title}
+          </h2>
+          {onMenu && (
+            <button
+              type="button"
+              aria-label={`More for ${m.title} · ${v.title}`}
+              className="grid size-7 shrink-0 place-items-center rounded-full text-t2 hover:bg-s3"
+              onClick={onMenu}
+            >
+              <MoreHorizontal size={16} aria-hidden />
+            </button>
+          )}
+        </div>
         <span className="mono text-[12px] break-all text-t2">{folderOf(list, v, shown)}</span>
       </div>
+      {on && (
+        <span className="flex items-center gap-2 text-[13px]" title={on.mismatch?.join(", ")}>
+          <Dot state={on.state} />
+          {[shown, hostText(list, on), on.state === "present" && bytesText(on.bytes)]
+            .filter(Boolean)
+            .join(" · ")}
+        </span>
+      )}
+      {!v.hosts.length && <p className="m-0 text-[13px] text-t2">No host has an env for it.</p>}
 
       <div className="flex flex-col gap-2">
-        <h3 className="heading flex items-center">
-          Components
-          <Info>
-            A component marked shared is one set of files on disk and one copy in memory for every
-            model that uses it.
-          </Info>
-        </h3>
+        <h3 className="heading">Components</h3>
         {v.components.map((c) => {
           const separate = on?.separate?.includes(c.component);
+          const tags = precisionTags(c.precisions, c.stored)
+            .filter((t) => !t.dim)
+            .map((t) => t.text);
           return (
-            <div
-              key={c.component}
-              className="flex flex-col gap-2 rounded-[18px_18px_18px_8px] bg-s2 px-3 py-2.5"
-            >
-              <div className="flex justify-between gap-2.5 text-[13px]">
-                <span className="font-semibold">{c.component}</span>
-                <span className="mono text-[12px] text-t2">{bytesText(c.bytes) || "–"}</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {precisionTags(c.precisions, c.stored).map((t) =>
-                  t.dim ? null : (
-                    <span key={t.text} className={t.q ? TAG_Q : "tag"}>
-                      {t.text}
-                    </span>
-                  ),
-                )}
-                {c.from_variant !== v.id && !separate && (
-                  <span className={TAG_SH}>shared with {titleOf(m, c.from_variant)}</span>
-                )}
-                {separate && <span className="tag">own copy on {shown}: hashes differ</span>}
-              </div>
+            <div key={c.component} className="flex justify-between gap-2.5 text-[13px]">
+              <span className="font-semibold">{c.component}</span>
+              <span className="mono min-w-0 text-right text-[12px] text-t2">
+                {[
+                  ...tags,
+                  bytesText(c.bytes) || "–",
+                  c.from_variant !== v.id &&
+                    !separate &&
+                    `shared with ${titleOf(m, c.from_variant)}`,
+                  separate && "own copy",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
             </div>
           );
         })}
-        <div className="flex justify-between gap-2.5 text-[13px]">
-          <span>On disk for this variant</span>
+        <div className="mt-2 flex justify-between gap-2.5 text-[13px]">
+          <span>On disk</span>
           <span className="mono text-[12px] text-t2">{bytesText(on?.bytes) || "–"}</span>
         </div>
+        {plan.licence && (
+          <div className="flex justify-between gap-2.5 text-[13px]">
+            <span>Licence</span>
+            <button type="button" className="lk" onClick={() => setDialog("licence")}>
+              {plan.licence.title} ›
+            </button>
+          </div>
+        )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <h3 className="heading">Hosts</h3>
-        {v.hosts.map((h) => (
-          <div key={h.host} className="flex justify-between gap-2.5 text-[13px]">
-            <span>{h.host}</span>
-            <span
-              className={`mono text-right text-[12px] ${h.state === "downloading" ? "text-a2" : h.state === "mismatch" ? "text-bad" : "text-t2"}`}
-              title={h.mismatch?.join(", ")}
-            >
-              {hostText(list, h)}
-            </span>
-          </div>
-        ))}
-        {!v.hosts.length && <p className="m-0 text-[13px] text-t2">No host has an env for it.</p>}
-      </div>
-
-      {v.hosts
-        .filter((h) => (h.copies?.length ?? 0) > 1)
-        .map((h) => (
-          <div key={h.host} className="flex flex-col gap-2">
-            <h3 className="heading flex items-center">
-              Copies on {h.host}
-              <Info>
-                The runner loads the copy in the first folder of the list. The other is used when
-                that folder is unplugged.
-              </Info>
-            </h3>
-            {h.copies!.map((c) => {
-              const f = folderById(list, h.host, c.folder);
-              const n = foldersOf(list, h.host).findIndex((x) => x.id === c.folder) + 1;
-              return (
-                <div
-                  key={c.folder}
-                  className="flex flex-col gap-1 rounded-[18px_18px_18px_8px] bg-s2 px-3 py-2.5"
-                >
-                  <div className="flex justify-between gap-2.5 text-[13px]">
-                    <span className="font-semibold">
-                      {n} · {f?.name ?? c.folder}
-                    </span>
-                    <span className="mono text-[12px] text-t2">{copyWord(c, h.folder)}</span>
-                  </div>
-                  {f && v.dir && (
-                    <span className="mono text-[12px] break-all text-t2">
-                      {f.root.replace(/\/$/, "")}/{v.dir}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
+      {copies.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <h3 className="heading">Copies on {shown}</h3>
+          {copies.map((c) => {
+            const f = folderById(list, shown, c.folder);
+            const n = foldersOf(list, shown).findIndex((x) => x.id === c.folder) + 1;
+            const word = copyWord(c, on?.folder);
+            return (
+              <div
+                key={c.folder}
+                className="flex items-center gap-2 text-[13px]"
+                title={f && v.dir ? `${f.root.replace(/\/$/, "")}/${v.dir}` : undefined}
+              >
+                <span className="inline-grid size-5 place-items-center rounded-full bg-s4 text-[11px] font-semibold">
+                  {n}
+                </span>
+                <span className="flex-auto">{f?.name ?? c.folder}</span>
+                {word === "used" ? (
+                  <span className="tag">used</span>
+                ) : (
+                  <span className="mono text-[12px] text-t2">{word}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {admin && (
-        <div className="mt-auto flex flex-col gap-2">
-          <h3 className="heading flex items-center">
-            Admin
-            <Info>
-              Weights are files on each host&apos;s own disk. A download is a queued job; shared
-              components already on the host are skipped.
-            </Info>
-          </h3>
-          <label htmlFor="m-target" className="label">
-            Target host
-          </label>
-          <select
-            id="m-target"
-            className="in"
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          >
-            {targets.map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </select>
-          {last?.state === "failed" && last.failure && (
+        <div className="mt-auto flex flex-col gap-2.5">
+          {!host && targets.length > 1 && (
+            <label className="flex items-center justify-between gap-2 text-[13px]">
+              Target host
+              <select
+                id="m-target"
+                className="in h-9 w-auto"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+              >
+                {targets.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {job && (
+            <div className="flex flex-col gap-1">
+              <span className="block h-1.5 overflow-hidden rounded-[3px] bg-s5">
+                <span className="block h-full bg-a2" style={{ width: `${pct ?? 0}%` }} />
+              </span>
+              <span className="mono flex justify-between text-[12px] text-t2">
+                <span>{pct == null ? "queued" : `${pct}%`}</span>
+                <span>{bytesText(job.total_bytes)}</span>
+              </span>
+            </div>
+          )}
+          {failed && (
             <p role="status" className="m-0 text-[12px] text-bad">
-              Last {last.kind === "download" ? "download" : "delete"} failed: {last.failure.detail}
+              Last {failed.kind === "download" ? "download" : "delete"} failed:{" "}
+              {failed.failure!.detail}
             </p>
           )}
           {notice && jobOpen(jobs, notice.job) && (
@@ -1084,53 +1103,53 @@ function VariantPanel({
             </p>
           )}
           {error && <ErrorNote>{error}</ErrorNote>}
-          {onTarget?.state === "downloading" && onTarget.job ? (
-            <button
-              type="button"
-              className="key h-12 text-sm"
-              onClick={() => void cancel(onTarget.job!.id)}
-            >
-              Cancel download
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="key h-12 text-sm"
-              disabled={!!plan.blocked}
-              title={plan.blocked ?? undefined}
-              onClick={() => setDialog("download")}
-            >
-              Download
-            </button>
-          )}
-          <button
-            type="button"
-            className="act justify-center disabled:opacity-50 text-a2"
-            disabled={!canDelete(v, target)}
-            onClick={() => setDialog("delete")}
-          >
-            Delete…
-          </button>
+          <div className="flex items-center gap-3">
+            {job ? (
+              <button
+                type="button"
+                className="chip h-key flex-auto justify-center"
+                onClick={() => void cancel(job.id)}
+              >
+                Cancel download
+              </button>
+            ) : onTarget?.state === "present" ? (
+              <button
+                type="button"
+                className="chip h-key flex-auto justify-center"
+                disabled={!!revealOff(target)}
+                title={revealOff(target) ?? undefined}
+                onClick={() => reveal(folderOf(list, v, target))}
+              >
+                Show in Finder
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="key h-key flex-auto text-sm"
+                disabled={!!plan.blocked}
+                title={plan.blocked ?? undefined}
+                onClick={() => setDialog("download")}
+              >
+                Download
+              </button>
+            )}
+            {!job && (
+              <button
+                type="button"
+                className="lk text-[13px] text-bad disabled:opacity-50"
+                disabled={!canDelete(v, target)}
+                onClick={() => setDialog("delete")}
+              >
+                Delete…
+              </button>
+            )}
+          </div>
         </div>
       )}
-      {plan.licence && (
-        <Modal
-          open={dialog === "licence"}
-          onClose={() => setDialog(null)}
-          title={`Licence · ${plan.licence.title}`}
-          width="w-[min(94vw,560px)]"
-        >
-          <pre className="mono m-0 max-h-[50vh] overflow-auto rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap">
-            {plan.licence.text}
-          </pre>
-        </Modal>
+      {plan.licence && dialog === "licence" && (
+        <LicenceDialog licence={plan.licence} onClose={() => setDialog(null)} />
       )}
-      <Modal
-        open={dialog === "download"}
-        onClose={closeDownload}
-        title={`Download ${m.title} · ${v.title}`}
-        width="w-[min(94vw,560px)]"
-      >
+      {dialog === "download" && (
         <DownloadDialog
           list={list}
           m={m}
@@ -1144,7 +1163,7 @@ function VariantPanel({
             onChanged();
           }}
         />
-      </Modal>
+      )}
       <Modal
         open={dialog === "delete"}
         onClose={() => setDialog(null)}
@@ -1228,117 +1247,196 @@ function DownloadDialog({
       setBusy(false);
     }
   }
-  const url = safeUrl(plan.licence?.url);
+  const [reading, setReading] = useState(false);
+  const title = `Download ${m.title} · ${"component" in v ? (v as Addon).title : (v as Variant).title}`;
   return (
-    <div className="flex flex-col gap-3.5">
-      <div className={ROW}>
-        <span>To host</span>
-        <span className={VAL}>{host}</span>
-      </div>
-      <div className={ROW}>
-        <span>Size</span>
-        <span className={VAL}>
-          {[bytesText(v.download_bytes) || "unknown", free != null && `${bytesText(free)} free`]
+    <Modal
+      open
+      onClose={onClose}
+      title={title}
+      width="w-[min(94vw,560px)]"
+      foot={{
+        status: plan.mustAccept && (
+          <label className="flex items-center gap-2 font-sans text-[13px] text-t1">
+            <input
+              type="checkbox"
+              className="accent-[var(--a1)]"
+              checked={accepted}
+              onChange={(e) => setAccepted(e.target.checked)}
+            />
+            Accept licence
+            {plan.gatedNote && <span className="tag">Gated</span>}
+          </label>
+        ),
+        actions: (
+          <button
+            type="button"
+            className="key h-key px-5"
+            disabled={busy || (plan.mustAccept && !accepted)}
+            onClick={() => void start()}
+          >
+            Download
+          </button>
+        ),
+      }}
+    >
+      <div className="flex flex-col gap-3.5">
+        <span className="mono text-[12px]">
+          {[
+            host,
+            bytesText(v.download_bytes) || "size unknown",
+            free != null && `${bytesText(free)} free`,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </span>
-      </div>
-      {many && (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="heading">Folder</h3>
-          <div role="radiogroup" aria-label="Folder" className="flex flex-col gap-1.5">
-            {pickable.folders.map((f) => {
-              const can = f.connected && f.writable;
-              return (
-                <Pick
+        {many && (
+          <div className="flex flex-col gap-1.5">
+            <h3 className="heading">Folder</h3>
+            <div role="radiogroup" aria-label="Folder" className="flex flex-wrap gap-1.5">
+              {pickable.folders.map((f) => (
+                <FolderChip
                   key={f.id}
                   name="download-folder"
                   label={f.name}
-                  path={f.root}
                   checked={folder === f.id}
-                  off={!can}
+                  off={!(f.connected && f.writable)}
                   onPick={() => setFolder(f.id)}
-                  tag={f.downloads && <DownloadsTag />}
-                  end={
-                    !f.connected
-                      ? "Not connected"
-                      : !f.writable
-                        ? "Read-only"
-                        : `${diskText(f.free_bytes)} free`
-                  }
+                  tag={f.downloads ? "Downloads" : undefined}
+                  end={!f.connected ? "Not connected" : !f.writable ? "Read-only" : ""}
                 />
-              );
-            })}
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-      <div className={ROW}>
-        <span>Into</span>
-        <span className={VAL}>
+        )}
+        <span className="mono text-[12px] break-all text-t2">
           {many && into && v.dir
             ? `${into.root.replace(/\/$/, "")}/${v.dir}`
             : folderOf(list, v, host)}
         </span>
+        {plan.licence && (
+          <div className="flex items-center justify-between gap-2.5 rounded-field bg-s2 px-3 py-2.5 text-[13px]">
+            <span>Licence</span>
+            <button type="button" className="lk" onClick={() => setReading(true)}>
+              {plan.licence.title} ›
+            </button>
+          </div>
+        )}
+        {plan.gatedNote && (
+          <span className="flex items-center gap-2 text-[13px]">
+            <span className="tag shrink-0">Gated</span>
+            {plan.gatedNote}
+          </span>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
       </div>
-      {plan.licence && (
-        <div className="flex flex-col gap-1.5">
-          <h3 className="heading flex items-center">
-            Licence · {plan.licence.title}
-            <Info>
-              The variant&apos;s licence text, as the host&apos;s pack ships it. The job records
-              which text you accepted.
-            </Info>
-          </h3>
-          <pre
-            aria-label="Licence text"
-            className="mono m-0 max-h-[220px] overflow-auto rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap"
-          >
-            {plan.licence.text}
-          </pre>
-          {url && (
-            <a
-              href={url}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[12px] text-t2 hover:text-t1"
+      {plan.licence && reading && (
+        <LicenceDialog
+          licence={plan.licence}
+          onClose={() => setReading(false)}
+          onAccept={
+            plan.mustAccept
+              ? () => {
+                  setAccepted(true);
+                  setReading(false);
+                }
+              : undefined
+          }
+        />
+      )}
+    </Modal>
+  );
+}
+
+/** M6: a licence's text, its source with Copy; from Download, Accept ticks its box. */
+function LicenceDialog({
+  licence,
+  onClose,
+  onAccept,
+}: {
+  licence: { title: string; text: string; url?: string | null };
+  onClose: () => void;
+  onAccept?: () => void;
+}) {
+  const url = safeUrl(licence.url);
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Licence · ${licence.title}`}
+      width="w-[min(94vw,560px)]"
+      foot={{
+        status: licence.url && (
+          <span className="flex min-w-0 items-center gap-2">
+            {url ? (
+              <a href={url} target="_blank" rel="noreferrer" className="truncate hover:text-t1">
+                {licence.url}
+              </a>
+            ) : (
+              <span className="truncate">{licence.url}</span>
+            )}
+            <button
+              type="button"
+              className="chip h-chip-sm font-sans"
+              onClick={() => void navigator.clipboard?.writeText(licence.url!)}
             >
-              {plan.licence.url}
-            </a>
-          )}
-        </div>
-      )}
-      {plan.mustAccept && (
-        <label className="flex items-center gap-2.5 text-[13px]">
-          <input
-            type="checkbox"
-            className="accent-[var(--a1)]"
-            checked={accepted}
-            onChange={(e) => setAccepted(e.target.checked)}
-          />
-          I accept this licence
-        </label>
-      )}
-      {plan.gatedNote && (
-        <div className="flex items-center gap-2 rounded-xl bg-s3 px-3 py-2.5 text-[13px]">
-          <span className="tag tag-accent shrink-0">Gated</span>
-          <span>{plan.gatedNote}</span>
-        </div>
-      )}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          disabled={busy || (plan.mustAccept && !accepted)}
-          onClick={() => void start()}
-        >
-          Download
-        </button>
-      </div>
-    </div>
+              Copy
+            </button>
+          </span>
+        ),
+        cancel: onAccept ? "Cancel" : "Close",
+        actions: onAccept && (
+          <button type="button" className="key h-key px-5" onClick={onAccept}>
+            Accept
+          </button>
+        ),
+      }}
+    >
+      <pre
+        aria-label="Licence text"
+        className="mono m-0 max-h-[50vh] overflow-auto rounded-field bg-inset px-3 py-2.5 text-[12px] leading-[18px] whitespace-pre-wrap"
+      >
+        {licence.text}
+      </pre>
+    </Modal>
+  );
+}
+
+/** M5: Download's folder as a chip (✓ on the picked one). */
+function FolderChip({
+  name,
+  label,
+  checked,
+  off,
+  onPick,
+  tag,
+  end,
+}: {
+  name: string;
+  label: string;
+  checked: boolean;
+  off?: boolean;
+  onPick: () => void;
+  tag?: string;
+  end?: string;
+}) {
+  return (
+    <label
+      className={`flex min-h-chip-sm cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] ${off ? "cursor-default text-t2 shadow-[inset_0_0_0_1px_var(--ln)]" : checked ? "bg-s4 font-semibold shadow-[inset_0_0_0_1.5px_var(--a1)]" : "bg-s3"}`}
+    >
+      <input
+        type="radio"
+        name={name}
+        className="sr-only"
+        checked={checked}
+        disabled={off}
+        onChange={onPick}
+      />
+      {label}
+      {tag && <span>· {tag}</span>}
+      {end && <span>· {end}</span>}
+      {checked && <span aria-hidden>✓</span>}
+    </label>
   );
 }
 
