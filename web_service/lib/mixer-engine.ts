@@ -50,6 +50,23 @@ export function eqBands(e: EQ, rate = 48000): Band[] {
       return { type, hz: b.hz, db: b.db, q: cut ? 20 * Math.log10(b.q) : b.q };
     });
 }
+/** A Tone Param as `rampSafe` needs it. */
+export type Rampable = {
+  minValue: number;
+  maxValue: number;
+  linearRampTo: (v: number, t: number) => unknown;
+  exponentialRampTo: (v: number, t: number) => unknown;
+};
+/** Ramps a param to `v` over 20 ms: never to a non-finite value (skipped), clamped to the param's range; exponential
+ * (`exp`, for frequencies) only to a value above 0, else linear. Tone's own `rampTo` ramps a dB param (a biquad's
+ * gain) exponentially, which turns NaN once the gain crosses 0 dB (a bell dragged from -3 to +3 dB: "Value must be
+ * within [-Infinity, 1541.27], got: NaN"). */
+export function rampSafe(p: Rampable, v: number, exp = false) {
+  if (!Number.isFinite(v)) return;
+  const x = Math.min(p.maxValue, Math.max(p.minValue, v));
+  if (exp && x > 0) p.exponentialRampTo(x, 0.02);
+  else p.linearRampTo(x, 0.02);
+}
 /** The render's EQ (render.go eqSteps): one biquad per band that is on, a 0 dB bell or shelf none. */
 export function eqFilter(e: EQ): string {
   const steps = e.bands.flatMap((b: EQBand) => {
@@ -843,9 +860,9 @@ export class MixEngine {
           cur.chain(bq, next);
           sets.push((b) => {
             if (b.type === "iir") return;
-            bq.frequency.rampTo(b.hz, 0.02);
-            bq.gain.rampTo(b.db, 0.02);
-            bq.Q.rampTo(b.q, 0.02);
+            rampSafe(bq.frequency, b.hz, true);
+            rampSafe(bq.gain, b.db);
+            rampSafe(bq.Q, b.q);
           });
         }
         cur = next;

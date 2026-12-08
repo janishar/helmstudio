@@ -348,6 +348,9 @@ export const bandSnap = (b: EQBand): EQBand => ({
 });
 /** A dot dragged by (dx, dy) curve units from where it started: ↔ Hz, ↕ dB (a band with gain). */
 export function bandDrag(b: EQBand, dx: number, dy: number): EQBand {
+  // a box not laid out yet (width 0) gives NaN or an infinity: no move
+  if (!Number.isFinite(dx)) dx = 0;
+  if (!Number.isFinite(dy)) dy = 0;
   const hz = 20 * 10 ** (((eqX(b.hz) + dx) / EQ_W) * 3);
   return bandSnap({ ...b, hz, db: hasGain(b.type) ? b.db - (dy * 12) / 40 : b.db });
 }
