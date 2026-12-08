@@ -56,7 +56,9 @@ function render({ vm, limits }: VmState) {
     i.addEventListener('input', sync);
     sync();
     const stp = el('span', 'stp');
-    stp.append(minus, i, plus);
+    stp.append(minus, i);
+    if (unit) stp.append(el('span', 'mono xs mut', unit.trim()));
+    stp.append(plus);
     row.append(l, stp, el('span', 'mono xs mut rg', hi == null ? `${lo}+` : `${lo}–${hi}`));
     rows.append(row);
   }

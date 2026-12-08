@@ -106,7 +106,7 @@ function accountPane(ask: Ask) {
   }
   const go = el('button', 'pri', 'Continue');
   go.type = 'submit';
-  pane.append(el('h2', 'd', 'Your account'), field('d-email', 'Email', email), field('d-pass', 'Password', pass), why, el('p', 'mono xs mut', '12+ characters'), actions(go));
+  pane.append(el('h2', 'd', 'Your account'), field('d-email', 'Email', email), field('d-pass', 'Password', pass), error ? why : el('p', 'mono xs mut', '12+ characters'), actions(go));
   pane.addEventListener('submit', (e) => {
     e.preventDefault();
     typedEmail = email.value.trim();
@@ -141,7 +141,7 @@ function failPane(snap: Snap) {
   const box = el('div', 'one');
   box.append(
     brand(snap.mode === 'first' ? 'Setting up' : snap.mode === 'update' ? 'Updating' : 'Starting'),
-    steps(snap, snap.mode === 'first' ? '' : 'mini'),
+    steps(snap),
     el('h3', 'd err', `Step ${i + 1} failed`),
     lastLines(snap.tail.slice(-4)),
     actions(button('ghost', 'Show log', () => window.helm.showLog()), button('pri', 'Try again', () => window.helm.retry())),

@@ -85,7 +85,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stp button{width:28px;height:28px;border-radius:8px;border:0;background:transparent}
 .stp button:hover:not(:disabled){background:var(--s4)}
 .stp button:disabled{opacity:.4;cursor:default}
-.stp input{width:64px;height:28px;border:0;background:transparent;color:var(--t1);text-align:center;font:500 13px 'JetBrains Mono',monospace;padding:0}
+.stp .xs{margin:0 4px 0 -6px}
+.stp input{width:48px;height:28px;border:0;background:transparent;color:var(--t1);text-align:center;font:500 13px 'JetBrains Mono',monospace;padding:0}
 .stp input::-webkit-inner-spin-button{-webkit-appearance:none}
 .vr .rg{width:60px;text-align:right;white-space:nowrap}
 .set p:empty{display:none}
