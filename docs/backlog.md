@@ -89,6 +89,10 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Mixer, beyond plans 64-68** (owner, 2026-12-09: "add to backlog"): record from a mic (a take from the browser's
+  input), MIDI and virtual instruments, time-stretch and pitch-shift a clip on its own, sidechain (the kick ducks the
+  bass), third-party effect plugins.
+
 - **Flat option for every theme** (owner, 2026-12-08: "can we do this way have a flat option that modifies all existing
   ones?", then "add in backlog"): Settings › Appearance gets Flat | Depth; Flat turns off gradients, shine, glows and
   shadows on any of the 7 themes (surfaces and 1 px lines only), no new themes. Board: docs/mock/ThemeOptions.dc.html
