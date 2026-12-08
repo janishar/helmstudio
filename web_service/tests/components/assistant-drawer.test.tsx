@@ -9,7 +9,7 @@ import { why } from "./why";
 import { useEffect, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { api, type S } from "@/lib/api";
-import { askAssistant, done, type Handler } from "@/lib/assistant";
+import { askAssistant, done, modelName, type Handler } from "@/lib/assistant";
 import { closeMenu } from "@/components/context-menu";
 import { answer, take } from "./helpers";
 import { remember } from "@/lib/take-cache";
@@ -198,6 +198,19 @@ function park(list: { id: string; name: string; args: Record<string, unknown> }[
   );
 }
 
+/** the header's ⋯ (G1): opens it and picks the item */
+function headPick(name: string | RegExp, role: "menuitem" | "menuitemcheckbox" = "menuitem") {
+  fireEvent.click(screen.getByRole("button", { name: "Assistant menu" }));
+  fireEvent.click(screen.getByRole(role, { name }));
+}
+/** the header's ⋯ (G1): its item, or null (the menu closed again) */
+function headItem(name: string | RegExp, role: "menuitem" | "menuitemcheckbox" = "menuitem") {
+  fireEvent.click(screen.getByRole("button", { name: "Assistant menu" }));
+  const it = screen.queryByRole(role, { name });
+  fireEvent.keyDown(screen.getByRole("menu", { name: "Assistant menu" }), { key: "Escape" });
+  return it;
+}
+
 describe("the drawer", () => {
   it("a screen's ask (Magic's Break down) opens the drawer and sends it as the user's message", async () => {
     const posts = serve({ remote: true });
@@ -213,8 +226,8 @@ describe("the drawer", () => {
     const posts = serve({ remote: true });
     await openDrawer(<Screen actions={{ change: () => done("x") }} />);
     expect(screen.getByText("Hi. What should we make?")).toBeTruthy();
-    expect(screen.getByText("Sees")).toBeTruthy();
-    expect(screen.getByText("Qwen Image · Turbo")).toBeTruthy();
+    // G1: one line, the screen; all it sees in its name
+    expect(screen.getByLabelText(/^Sees: .*Qwen Image · Turbo/)).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Message the assistant" });
     fireEvent.change(box, { target: { value: "Make a rainy London still" } });
     fireEvent.keyDown(box, { key: "Enter" });
@@ -247,7 +260,7 @@ describe("the drawer", () => {
     serve({ remote });
     await openDrawer();
     expect(screen.queryByText(/leave this machine|Remote provider/)).toBeNull();
-    expect(!!screen.queryByText("Runs on this machine")).toBe(!remote);
+    expect(!!screen.queryByText(/this machine$/)).toBe(!remote);
   });
 
   it("Expand opens the message in a dialog titled Message", async () => {
@@ -276,8 +289,9 @@ describe("the drawer", () => {
     render(<AppShell user={user}>x</AppShell>);
     await screen.findByRole("button", { name: "Assistant" });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(within(drawer()).getByText("The Assistant is off")).toBeTruthy();
-    expect(within(drawer()).getByText("Your admin turned it off.")).toBeTruthy();
+    // G2: one word, who can
+    expect(within(drawer()).getByText("Off")).toBeTruthy();
+    expect(within(drawer()).getByText("Ask your admin")).toBeTruthy();
     expect(within(drawer()).queryByRole("button", { name: "Turn on" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
     expect(within(drawer()).queryByRole("button", { name: "Settings" })).toBeNull();
@@ -287,18 +301,17 @@ describe("the drawer", () => {
     off({ set_up: false });
     const r = render(<AppShell user={user}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("The Assistant isn't set up yet")).toBeTruthy();
-    expect(within(drawer()).getByText("Ask your admin to set it up.")).toBeTruthy();
-    expect(within(drawer()).getByText("Plan shots and a shot list")).toBeTruthy();
+    expect(within(drawer()).getByText("Not set up")).toBeTruthy();
+    expect(within(drawer()).getByText("Ask your admin")).toBeTruthy();
     expect(within(drawer()).queryByRole("button", { name: "Set up" })).toBeNull();
     r.unmount();
     sessionStorage.clear();
     off({ set_up: false, can_set_up: true });
     render(<AppShell user={admin}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("Set up the Assistant")).toBeTruthy();
-    expect(within(drawer()).getByText("Opens Settings.")).toBeTruthy();
-    expect(within(drawer()).getByText("Your Claude subscription")).toBeTruthy();
+    expect(within(drawer()).getByText("Make a portrait at golden hour")).toBeTruthy();
+    expect(within(drawer()).getByText("Claude")).toBeTruthy();
+    expect(within(drawer()).getByText(/^Later:/)).toBeTruthy();
     fireEvent.click(within(drawer()).getByRole("button", { name: "Set up" }));
     expect(push).toHaveBeenCalledWith("/settings?tab=assistant&setup=1");
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
@@ -335,7 +348,7 @@ describe("the drawer", () => {
     });
     render(<AppShell user={admin}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("Turn it on for everyone in Settings.")).toBeTruthy();
+    expect(within(drawer()).getByText("Off")).toBeTruthy();
     fireEvent.click(within(drawer()).getByRole("button", { name: "Turn on" }));
     await waitFor(() => expect(put).toHaveBeenCalled());
     expect(put.mock.calls[0][1]).toEqual({
@@ -354,8 +367,8 @@ describe("the drawer", () => {
     off({ set_up: false, can_set_up: true, first_launch: true });
     const mark = answer("POST", { "/v1/studio/assistant/first-launch": () => ({ status: 204 }) });
     render(<AppShell user={admin}>x</AppShell>);
-    expect(await screen.findByText("Set up the Assistant")).toBeTruthy();
-    expect(screen.getByText(/^Close it now and set up the Assistant later/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
+    expect(screen.getByText(/^Later:/)).toBeTruthy();
     expect(mark).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Assistant" }).getAttribute("aria-expanded")).toBe(
       "true",
@@ -363,9 +376,8 @@ describe("the drawer", () => {
     fireEvent.click(within(drawer()).getByRole("button", { name: /^Close/ }));
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(within(drawer()).getByText("Opens Settings.")).toBeTruthy(); // reopened by you
-    fireEvent.click(within(drawer()).getByRole("button", { name: "Settings" }));
-    expect(push).toHaveBeenCalledWith("/settings?tab=assistant");
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Set up" })); // reopened by you
+    expect(push).toHaveBeenCalledWith("/settings?tab=assistant&setup=1");
   });
 
   it("the rail: anyone has the Assistant with ⌘J; Hub and System live in Settings (plan 62 P5)", async () => {
@@ -446,7 +458,7 @@ describe("a turn's actions in this tab", () => {
     await waitFor(() => expect(undo).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole("button", { name: "Redo: Set Lighting: Blue hour" }));
     await waitFor(() => expect(redo).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "GENERATE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(yes).toHaveBeenCalledTimes(1);
     expect({ ...posts[0], screen: undefined }).toEqual({
@@ -701,13 +713,22 @@ describe("other tabs, server cards, limits, memory", () => {
     const c = await screen.findByRole("region", { name: "Confirm: Search the web?" });
     expect(c.textContent).toContain("ltx 2.3 prompt tips");
     expect(c.textContent).toContain("sends to Brave");
-    fireEvent.click(screen.getByRole("button", { name: "SEARCH" }));
+    expect(c.className).toContain("pin"); // G4: the waiting card pins above the box
+    // G4: its right-click, Yes ↵, Not now esc, Copy
+    fireEvent.contextMenu(c);
+    expect(
+      [...document.querySelectorAll('[role="menu"] [role^="menuitem"] .lb')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Yes", "Not now", "Copy"]);
+    closeMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() =>
       expect(posts).toEqual([{ kind: "answer", client_id: ME, card_id: id(0), answer: "yes" }]),
     );
     act(() => onEvent!({ seq: 20, type: "entry", entry: card("yes") }));
-    expect(screen.queryByRole("button", { name: "SEARCH" })).toBeNull();
-    expect(screen.getByText("You said yes.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+    expect(screen.getByText("✓ Yes · Search the web")).toBeTruthy();
   });
 
   it("the daily limit keeps the message and shuts the composer until it lifts", async () => {
@@ -728,13 +749,39 @@ describe("other tabs, server cards, limits, memory", () => {
       ],
     });
     await openDrawer();
-    expect((await screen.findByRole("alert")).textContent).toContain("Daily limit reached");
+    expect((await screen.findByRole("alert")).textContent).toBe("Daily limit · back at midnight");
     const box = screen.getByRole("textbox", {
       name: "Message the assistant",
     }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(true);
     expect(box.placeholder).toBe("Back at midnight");
     expect(screen.getByText("Now make it snow instead")).toBeTruthy();
+  });
+
+  it("the provider's usage limit: one bar with its reset time, the composer off until then (G6, row 10)", async () => {
+    const at = new Date(2999, 0, 1, 4, 30).toISOString();
+    serve({
+      existing: thread(),
+      entries: [
+        entry(1, { kind: "user", text: "Make the bus shot 5 s" }),
+        entry(2, {
+          kind: "notice",
+          text: "Claude limit reached",
+          error: { code: "provider_limit", text: "Claude limit reached", resets_at: at },
+        }),
+      ],
+    });
+    await openDrawer();
+    const time = new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      `Claude limit reached · resets ${time}`,
+    );
+    const box = screen.getByRole("textbox", {
+      name: "Message the assistant",
+    }) as HTMLTextAreaElement;
+    expect(box.disabled).toBe(true);
+    expect(box.placeholder).toBe(`Back at ${time}`);
+    expect(screen.queryByRole("note")).toBeNull(); // the bar, not a notice too
   });
 
   it("a cap hit is checked against the caps read after it: lowered stays shut, raised opens", async () => {
@@ -803,7 +850,9 @@ describe("other tabs, server cards, limits, memory", () => {
     expect(
       await screen.findByText("Lost the connection to the studio for a moment; try again"),
     ).toBeTruthy();
-    expect(screen.getByText("deepseek is busy. Try again in a minute.")).toBeTruthy();
+    expect(screen.getByText("deepseek busy")).toBeTruthy();
+    // G6: Retry and Details apart on their own row (alpha.12 row 10: no "minute.Details")
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(screen.queryByText(/switchTo|HTTP 429/)).toBeNull();
     const [line, note] = screen.getAllByRole("button", { name: "Details" });
     fireEvent.click(line);
@@ -833,7 +882,7 @@ describe("other tabs, server cards, limits, memory", () => {
         line(
           3,
           { state: "not_checked", text: "no vision model on your machines" },
-          "Not checked by eye · …",
+          "Not checked · …",
         ),
       ],
     });
@@ -844,7 +893,7 @@ describe("other tabs, server cards, limits, memory", () => {
     const dif = screen.getByText("Doesn't match").closest("li")!;
     expect(dif.className).toBe("chk dif");
     expect(within(dif).getByRole("button", { name: "Open Frame 3" })).toBeTruthy();
-    const nc = screen.getByText(/^Not checked by eye · no vision model/).closest("li")!;
+    const nc = screen.getByText(/^Not checked · no vision model/).closest("li")!;
     expect(nc.className).toBe("chk nc");
     expect(within(ok).queryByRole("button")).toBeNull(); // no frame on Checked (owner, 2026-11-29)
   });
@@ -1008,7 +1057,7 @@ describe("other tabs, server cards, limits, memory", () => {
         <Graph />
       </>,
     );
-    expect(screen.getByText("Rain still · v4")).toBeTruthy();
+    expect(screen.getByLabelText(/Rain still · v4/)).toBeTruthy();
     const s = reg!.summary();
     expect(s.fields).toMatchObject({ screen: "graph", node_count: 5, prompt: "a rainy street" });
     expect(s.ids).toEqual({ session_id: "s1", node: "lora" });
@@ -1078,20 +1127,19 @@ describe("older chats and a broken answer (board frame 7)", () => {
     return posts;
   }
 
-  it("Chats replaces New chat: newest first, this one Open, a waiting one Waiting, Show older after 5", async () => {
+  it("Chats (G7): New chat on its head, newest first, this one ticked, a waiting one Waiting, Older after 5", async () => {
     serveChats();
     await openDrawer();
     expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     const menu = await screen.findByRole("menu", { name: "Chats" });
-    expect(within(menu).getByText("newest first")).toBeTruthy();
     expect(within(menu).getAllByRole("menuitem")[0].textContent).toBe("New chat");
     const rows = () => within(menu).getAllByRole("menuitemradio");
     await waitFor(() => expect(rows()).toHaveLength(5));
-    expect(rows()[0].textContent).toBe("Rain still: blue hourtoday · 14:02Open");
+    expect(rows()[0].textContent).toBe("Rain still: blue hour14:02");
     expect(rows()[0].getAttribute("aria-checked")).toBe("true");
     expect(rows()[1].textContent).toContain("Waiting");
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Show older" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Older ›" }));
     expect(rows()).toHaveLength(7);
     // Escape closes the list, not the drawer
     fireEvent.keyDown(menu, { key: "Escape" });
@@ -1116,11 +1164,11 @@ describe("older chats and a broken answer (board frame 7)", () => {
     expect(document.activeElement).toBe(items()[1]);
     fireEvent.keyDown(menu, { key: "ArrowUp" });
     fireEvent.keyDown(menu, { key: "ArrowUp" });
-    expect(document.activeElement).toBe(items().at(-1)); // Show older
+    expect(document.activeElement).toBe(items().at(-1)); // Older
     fireEvent.keyDown(menu, { key: "Home" });
     expect(document.activeElement).toBe(items()[0]);
     fireEvent.keyDown(menu, { key: "End" });
-    expect(document.activeElement?.textContent).toBe("Show older");
+    expect(document.activeElement?.textContent).toBe("Older ›");
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chats" }));
   });
@@ -1145,6 +1193,52 @@ describe("older chats and a broken answer (board frame 7)", () => {
     expect((posts[0].body as { screen: S<"AssistantScreen"> }).screen.fields).toMatchObject({
       screen: "create",
     });
+  });
+
+  it("a chat's right-click: Open, Rename (saved as its title), Delete chat… with its confirm (G7)", async () => {
+    serveChats();
+    const patched: unknown[] = [];
+    const deleted: string[] = [];
+    answer("PATCH", {
+      "/v1/studio/assistant/threads/{thread_id}": ({ body }) => {
+        patched.push(body);
+        return { data: thread({ id: tid(3), title: "Bus stop" }) };
+      },
+    });
+    answer("DELETE", {
+      "/v1/studio/assistant/threads/{thread_id}": ({ params }) => {
+        deleted.push((params as { path: { thread_id: string } }).path.thread_id);
+        return { status: 204 };
+      },
+    });
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    await openDrawer();
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    const menu = await screen.findByRole("menu", { name: "Chats" });
+    const row = await within(menu).findByRole("menuitemradio", { name: /^Bus stop scene/ });
+    fireEvent.contextMenu(row);
+    expect(
+      [...document.querySelectorAll('[role="menu"][aria-label="Chat"] [role^="menuitem"] .lb')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Open", "Rename", "Delete chat…"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = await screen.findByRole("textbox", { name: "Rename chat" });
+    fireEvent.change(field, { target: { value: "Bus stop" } });
+    fireEvent.submit(field.closest("form")!);
+    await waitFor(() => expect(patched).toEqual([{ title: "Bus stop" }]));
+    fireEvent.contextMenu(row);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete chat…" }));
+    const dlg = await screen.findByRole("dialog", { name: "Delete chat?" });
+    expect(dlg.textContent).toContain("Can't be undone");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleted).toEqual([tid(3)]));
   });
 
   it("New chat is the list's first row", async () => {
@@ -1182,7 +1276,7 @@ describe("older chats and a broken answer (board frame 7)", () => {
     });
     await openDrawer();
     const note = await screen.findByRole("note");
-    expect(within(note).getByText("The model gave a broken answer twice.")).toBeTruthy();
+    expect(within(note).getByText("Broken answer")).toBeTruthy();
     // Retry on the last broken answer sends your last message again (alpha.2 item 24)
     const retry = within(note).getByRole("button", { name: "Retry" });
     fireEvent.click(retry);
@@ -1390,16 +1484,20 @@ describe("steer while it answers (board frame 8)", () => {
     const name = "Qwen3-Coder-30B-A3B-Instruct-MLX-4bit";
     serve({ model: name, thinks: true, thinking: "high" });
     await openDrawer();
-    const label = await screen.findByText(name);
-    expect(label.className).toContain("truncate");
-    const chip = label.closest("button")!;
+    // G10: the model's name and ▾ ("Qwen3 Coder 30B A3B Instruct MLX 4bit"), the id in its accessible name
+    const chip = await screen.findByRole("button", { name: `Model: ${name}` });
+    expect(chip.querySelector(".truncate")!.textContent).toBe(
+      "Qwen3 Coder 30B A3B Instruct MLX 4bit",
+    );
     expect(chip.className).toContain("mdl");
     expect(chip.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByText("high")).toBeNull();
     fireEvent.click(chip);
     const card = screen.getByRole("dialog", { name: "Model" });
     expect(chip.getAttribute("aria-expanded")).toBe("true");
-    expect(card.textContent).toBe(`Model${name}ThinkinghighContext–Cache–`);
+    expect(card.textContent).toBe(
+      `Qwen3 Coder 30B A3B Instruct MLX 4bit${name}ThinkinghighContext–Cache–`,
+    );
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Model" })).toBeNull();
     expect(chip.isConnected).toBe(true); // the drawer stays open
@@ -1408,9 +1506,9 @@ describe("steer while it answers (board frame 8)", () => {
   it("the model chip's card says Thinking off when the model does not think", async () => {
     serve({ model: "deepseek-chat" });
     await openDrawer();
-    fireEvent.click((await screen.findByText("deepseek-chat")).closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Model: deepseek-chat" }));
     expect(screen.getByRole("dialog", { name: "Model" }).textContent).toBe(
-      "Modeldeepseek-chatThinkingoffContext–Cache–",
+      "Deepseek Chatdeepseek-chatThinkingoffContext–Cache–",
     );
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("dialog", { name: "Model" })).toBeNull();
@@ -1422,7 +1520,7 @@ describe("steer while it answers (board frame 8)", () => {
       existing: thread({ usage: { prompt_tokens: 157000, hit_tokens: 141300 } }),
     });
     await openDrawer();
-    fireEvent.click((await screen.findByText("claude-sonnet")).closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Model: claude-sonnet" }));
     const card = await screen.findByRole("dialog", { name: "Model" });
     await waitFor(() => expect(within(card).getByText("157k / 200k")).toBeTruthy());
     expect(within(card).getByText("90%")).toBeTruthy();
@@ -1461,10 +1559,38 @@ describe("steer while it answers (board frame 8)", () => {
       },
     });
     await openDrawer();
-    fireEvent.click((await screen.findByText("deepseek-chat")).closest("button")!);
+    fireEvent.click(await screen.findByRole("button", { name: "Model: deepseek-chat" }));
     const card = await screen.findByRole("dialog", { name: "Model" });
     await waitFor(() => expect(within(card).getByText("91%")).toBeTruthy()); // the 30-day rate, not the turn's 100%
     expect(within(card).getByText("Cache 30d")).toBeTruthy(); // labelled apart from the turn's rate (review of row 6)
+  });
+
+  it("the header's ⋯, the model chip's and Auto's right-click menus (G1, G10)", async () => {
+    serve({ model: "claude-sonnet-4-6", admin: true });
+    await openDrawer();
+    const labels = () =>
+      [...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].map(
+        (b) => b.querySelector(".lb")?.textContent,
+      );
+    fireEvent.click(screen.getByRole("button", { name: "Assistant menu" }));
+    expect(labels()).toEqual(["Settings", "Full screen", "Float", "Minimize"]);
+    closeMenu();
+    const chip = await screen.findByRole("button", { name: "Model: claude-sonnet-4-6" });
+    expect(chip.textContent).toBe("Claude Sonnet 4.6");
+    fireEvent.contextMenu(chip);
+    expect(labels()).toEqual(["Change in Settings", "Copy model id"]);
+    closeMenu();
+    fireEvent.contextMenu(screen.getByRole("switch", { name: "Auto" }));
+    expect(labels()).toEqual(["On", "Off", "Settings › Auto mode"]);
+    closeMenu();
+  });
+
+  it("the chip names the model (G10, S6)", () => {
+    expect(
+      ["claude-sonnet-4-6", "qwen4-35b-a3b", "claude-opus-4-1-20250805", "deepseek-chat"].map(
+        modelName,
+      ),
+    ).toEqual(["Claude Sonnet 4.6", "Qwen4 35B A3B", "Claude Opus 4.1", "Deepseek Chat"]);
   });
 
   it("the chip's window reads 1M (API 1.127: Claude's real window)", () => {
@@ -1475,7 +1601,7 @@ describe("steer while it answers (board frame 8)", () => {
   it("a · while it works the box stays open: Steer the answer…, and Stop", async () => {
     serveSteer([entry(1, { kind: "user", text: "Make a rainy London still" })]);
     await openDrawer();
-    await waitFor(() => expect(box().getAttribute("placeholder")).toBe("Steer the answer…"));
+    await waitFor(() => expect(box().getAttribute("placeholder")).toBe("Steer…"));
     expect((box() as HTMLTextAreaElement).disabled).toBe(false);
     expect(screen.queryByText("steers")).toBeNull();
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();
@@ -1487,7 +1613,7 @@ describe("steer while it answers (board frame 8)", () => {
         thread: thread({ client_id: ME, updated_at: "2026-11-22T00:01:00Z" }),
       }),
     );
-    expect(box().getAttribute("placeholder")).toBe("Ask, or say what to do");
+    expect(box().getAttribute("placeholder")).toBe("Ask · @ for takes");
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
     expect(screen.queryByText(/^steers$/)).toBeNull();
   });
@@ -1511,7 +1637,7 @@ describe("steer while it answers (board frame 8)", () => {
       "And make it 16:9",
     ]);
     expect(waiting[0].className).toContain("steer");
-    expect(waiting[0].textContent).toContain("at the next step");
+    expect(waiting[0].textContent).toContain("Next step");
     // under the running line
     const running = screen.getByText("Change…");
     expect(
@@ -1549,7 +1675,7 @@ describe("steer while it answers (board frame 8)", () => {
       }),
     );
     expect(screen.queryByLabelText("Waiting for the next step")).toBeNull();
-    expect(screen.queryByText("at the next step")).toBeNull();
+    expect(screen.queryByText("Next step")).toBeNull();
     const line = screen.getByText("Set model: Qwen Image");
     const read = screen.getByText("Use Turbo instead");
     expect(line.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1593,7 +1719,7 @@ describe("steer while it answers (board frame 8)", () => {
     expect(document.activeElement).toBe(box());
     await waitFor(() => expect(posts).toEqual([{ kind: "stop", client_id: ME }]));
     // minimized, the bar says it too
-    fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
+    headPick("Minimize");
     expect(
       screen.getByRole("button", { name: "Open the Assistant · Stopping" }).textContent,
     ).toContain("Stopping…");
@@ -1609,7 +1735,7 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(screen.queryByText("Stopping…")).toBeNull());
     expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull();
     expect(screen.queryByText(/Stopped/)).toBeNull();
-    expect(box().getAttribute("placeholder")).toBe("Ask, or say what to do");
+    expect(box().getAttribute("placeholder")).toBe("Ask · @ for takes");
   });
 
   it("Stop's reply never takes back a newer state (the turn ended first)", async () => {
@@ -1630,7 +1756,7 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Stop" })).toBeNull());
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
-    expect(box().getAttribute("placeholder")).toBe("Ask, or say what to do");
+    expect(box().getAttribute("placeholder")).toBe("Ask · @ for takes");
   });
 
   it("Stop just before a park: that batch does not run", async () => {
@@ -1657,44 +1783,39 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     localStorage.removeItem("helm.assistant.relaxed");
     serve();
     await openDrawer();
-    expect(screen.queryByRole("button", { name: "Compact" })).toBeNull();
+    expect(headItem("Relaxed", "menuitemcheckbox")).toBeNull();
     expect(drawer()!.className).not.toContain("relaxed");
-    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
+    headPick(/^Full screen/);
     expect(drawer()!.className).toContain("relaxed"); // the default in full screen
-    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
+    headPick("Relaxed", "menuitemcheckbox");
     expect(drawer()!.className).not.toContain("relaxed");
-    expect(screen.getByRole("button", { name: "Relaxed" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
-    expect(screen.queryByRole("button", { name: "Relaxed" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
+    expect(headItem("Relaxed", "menuitemcheckbox")?.getAttribute("aria-checked")).toBe("false");
+    headPick(/^Back to the drawer/);
+    expect(headItem("Relaxed", "menuitemcheckbox")).toBeNull();
+    headPick(/^Full screen/);
     expect(drawer()!.className).not.toContain("relaxed"); // Compact remembered
-    fireEvent.click(screen.getByRole("button", { name: "Relaxed" }));
+    headPick("Relaxed", "menuitemcheckbox");
     expect(drawer()!.className).toContain("relaxed");
-    fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
+    headPick(/^Back to the drawer/);
     expect(drawer()!.className).not.toContain("relaxed"); // the drawer: Compact
   });
 
   it("full screen, back with Esc or ⇧⌘J; Minimize to the bar, which opens it as left; Close ends both", async () => {
     serve();
     await openDrawer();
-    fireEvent.click(screen.getByRole("button", { name: "Full screen (Ctrl Shift J)" }));
+    headPick(/^Full screen/);
     expect(drawer()!.className).toContain("full");
-    expect(screen.getByRole("button", { name: "Back to the drawer (Ctrl Shift J)" })).toBeTruthy();
+    expect(headItem(/^Back to the drawer/)).toBeTruthy();
     fireEvent.keyDown(drawer()!, { key: "Escape" });
     expect(drawer()!.className).not.toContain("full");
     fireEvent.keyDown(window, { key: "J", ctrlKey: true, shiftKey: true });
     expect(drawer()!.className).toContain("full");
     fireEvent.keyDown(window, { key: "J", ctrlKey: true, shiftKey: true });
     expect(drawer()!.className).not.toContain("full");
-    fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
+    headPick("Minimize");
     expect(drawer()).toBeNull();
-    // the focus moves to the bar, not lost on the page
-    expect(document.activeElement).toBe(bar("Open the Assistant"));
-    fireEvent.click(bar("Open the Assistant"));
-    expect(drawer()).toBeTruthy();
-    // opened from the bar, Esc and ⌘J go back to it
-    fireEvent.keyDown(drawer()!, { key: "Escape" });
-    expect(bar("Open the Assistant")).toBeTruthy();
+    // G9: idle, no pill; ⌘J opens it as left
+    expect(screen.queryByRole("button", { name: /^Open the Assistant/ })).toBeNull();
     fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     expect(drawer()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Close \(/ }));
@@ -1714,7 +1835,6 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     side.className = "aside";
     document.body.append(side);
     await waitFor(() => expect(drawer()).toBeNull());
-    expect(bar("Open the Assistant")).toBeTruthy();
     beside.remove();
     side.remove();
   });
@@ -1751,8 +1871,8 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     await openDrawer();
     // while it works, the chip takes the title's place
     expect(screen.getByText("Working")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
-    expect(bar("Open the Assistant · Working").textContent).toContain("Working…");
+    headPick("Minimize");
+    expect(bar("Open the Assistant · Working").textContent).toBe("Working"); // G9
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(posts).toContainEqual(expect.objectContaining({ kind: "stop" })));
     const card = (state: S<"AssistantCard">["state"]): S<"AssistantCard"> => ({
@@ -1777,7 +1897,8 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
         thread: thread({ state: "waiting", client_id: ME, updated_at: "2026-11-22T00:01:00Z" }),
       }),
     );
-    expect(bar("Open the Assistant · Waiting for you").textContent).toContain("Delete the take?");
+    expect(bar("Open the Assistant · Waiting for you").textContent).toBe("WaitingDelete the take?");
+    expect(screen.getByRole("button", { name: "Review" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Assistant.*1 card waits for you/ })).toBeTruthy();
     act(() =>
       onEvent!({
@@ -1800,10 +1921,12 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     expect(bar("Open the Assistant · new answer").textContent).toContain("Done: 4 takes.");
     // the rail's Assistant item carries it too: an accent dot for an answer not read yet
     expect(screen.getByRole("button", { name: /^Assistant.*A new answer/ })).toBeTruthy();
+    expect(bar("Open the Assistant · new answer").textContent).toContain("New answer");
     fireEvent.click(bar("Open the Assistant · new answer"));
     expect(screen.queryByRole("button", { name: /A new answer/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
-    expect(bar("Open the Assistant").textContent).toBe("Assistant");
+    headPick("Minimize");
+    // G9: idle, no pill
+    expect(screen.queryByRole("button", { name: /^Open the Assistant/ })).toBeNull();
   });
 
   it("formats answers as plain elements: bold, italic, lists, code with Copy; links and headings as text", async () => {
@@ -2053,7 +2176,9 @@ describe("Auto mode (API 1.68, board frame 13)", () => {
     const sw = await screen.findByRole("switch", { name: "Auto" });
     expect(sw.getAttribute("aria-checked")).toBe("false");
     fireEvent.mouseEnter(sw);
-    expect(screen.getByRole("tooltip").textContent).toContain("Deletes, anything off the machine");
+    expect(screen.getByRole("tooltip").textContent).toContain(
+      "Deletes, off-machine and big runs still ask",
+    );
     fireEvent.click(sw);
     await waitFor(() => expect(sw.getAttribute("aria-checked")).toBe("true"));
     expect(patched).toEqual([{ auto: true }]);
@@ -2204,10 +2329,10 @@ describe("alpha.5: move the drawer (plan 36 §40, board frames 29 and 30)", () =
     await openDrawer();
     expect(at()).toEqual(["230px", "194px"]);
     // Full screen and back keep the place
-    fireEvent.click(screen.getByRole("button", { name: /^Full screen/ }));
+    headPick(/^Full screen/);
     expect(drawer().className).toContain("full");
     expect(drawer().className).not.toContain("float");
-    fireEvent.click(screen.getByRole("button", { name: /^Back to the drawer/ }));
+    headPick(/^Back to the drawer/);
     expect(at()).toEqual(["230px", "194px"]);
   });
 

@@ -1918,7 +1918,7 @@
     align-items: center;
     gap: 8px;
     font-family: var(--font-display);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
   }
   .ast .dh > *,
@@ -1990,19 +1990,15 @@
     background: transparent;
     color: var(--t1);
   }
+  /* G1: one quiet line under the header, "Gallery · this machine" */
   .ast .where {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
+    margin: -4px 0 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
     color: var(--t2);
-  }
-  .ast .where span {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--s3);
-    color: var(--t1b);
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .ast .rem {
     display: flex;
@@ -2359,6 +2355,41 @@
   .ast .cf.danger {
     box-shadow: inset 0 0 0 1px var(--bad);
   }
+  /* G4: the waiting card pins above the box while the thread scrolls; answered, one quiet line */
+  .ast .thr > .cf.pin {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+  .ast .cf.done {
+    margin: 0;
+    padding: 6px 12px;
+    gap: 0;
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--ln);
+    font-size: 12px;
+    color: var(--t2);
+  }
+  .ast .cf .cmeta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--t2);
+  }
+  .ast .cf .fine.web,
+  .ast .gpu.web {
+    color: var(--warn);
+    box-shadow: inset 0 0 0 1px var(--warn);
+  }
+  .ast .cf .fine.web {
+    box-shadow: none;
+  }
+  .ast .gpu.bad {
+    color: var(--bad);
+    box-shadow: inset 0 0 0 1px var(--bad);
+  }
+  .ast .cfb .ghost {
+    height: 40px;
+  }
   .ast .cf h3 {
     margin: 0;
     display: flex;
@@ -2454,7 +2485,6 @@
     font-family: var(--font-display);
     font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.04em;
   }
   .ast .go:disabled {
     opacity: 0.45;
@@ -2697,59 +2727,54 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.08),
       0 18px 34px -10px color-mix(in srgb, var(--shd) 90%, transparent);
   }
+  /* G9: a pill, the state's dot, its word, what, and its one action */
+  .ast-min {
+    border-radius: 22px;
+    max-width: min(420px, calc(100vw - 28px));
+  }
   .ast-min > button:first-child {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
+    min-width: 0;
     height: 100%;
-    padding: 0 6px 0 8px;
+    padding: 0 6px 0 16px;
     border: 0;
     border-radius: inherit;
     background: transparent;
     color: inherit;
     font-size: 13px;
-    font-weight: 500;
     text-align: left;
   }
-  .ast-min .lg {
-    position: relative;
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    color: #fff;
-    background: linear-gradient(155deg, #d8f58c, #3c9a2e);
+  .ast-min > button:first-child b {
+    flex: none;
+    font-weight: 600;
   }
   .ast-min .dot {
-    position: absolute;
-    right: -3px;
-    top: -3px;
-    width: 10px;
-    height: 10px;
+    flex: none;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--s2);
+    background: var(--a1);
+  }
+  .ast-min .dot.go {
+    animation: ast-pulse 1.2s ease-in-out infinite;
   }
   .ast-min .dot.ask {
     background: var(--warn);
   }
-  .ast-min .dot.new {
-    background: var(--a1);
+  @keyframes ast-pulse {
+    50% {
+      opacity: 0.35;
+    }
   }
-  .ast-min .tx {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    max-width: 170px;
-    line-height: 16px;
+  @media (prefers-reduced-motion: reduce) {
+    .ast-min .dot.go {
+      animation: none;
+    }
   }
-  .ast-min .tx small {
-    font-size: 11px;
-    color: var(--t2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .ast-min .chip {
+    height: 32px;
   }
   .ast-min .no {
     height: 32px;
@@ -2849,6 +2874,15 @@
     display: flex;
     gap: 2px;
     margin: 4px 0 -2px -8px;
+  }
+  /* G3: an answer's Copy shows on hover or focus */
+  .ast .msg > .ma.hv {
+    opacity: 0;
+    transition: opacity 120ms;
+  }
+  .ast .msg:hover > .ma.hv,
+  .ast .msg:focus-within > .ma.hv {
+    opacity: 1;
   }
   .ast .tc {
     height: 20px;
@@ -3577,7 +3611,8 @@
 .ast .aut.mdl {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 14ch;
+  max-width: 20ch;
+  gap: 3px;
   padding: 0 9px;
   font-weight: 500;
 }
@@ -4171,10 +4206,10 @@
 }
 .ast .sk {
   align-self: center;
-  width: 76px;
-  height: 76px;
-  margin: 0 0 8px;
-  border-radius: 26px 26px 26px 10px;
+  width: 56px;
+  height: 56px;
+  margin: 0 0 6px;
+  border-radius: 18px;
   display: grid;
   place-items: center;
   color: #fff;
@@ -4224,8 +4259,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 38px;
-  padding: 0 8px 0 4px;
+  min-height: 36px;
+  padding: 0 10px;
   font-size: 13px;
   line-height: 17px;
   color: var(--t1b);
@@ -4261,25 +4296,12 @@
   font-size: 11px;
   line-height: 16px;
 }
-.ast .sb {
-  height: 46px;
-  width: 100%;
-  margin-top: 4px;
-  border: 0;
-  border-radius: 16px 16px 16px 6px;
-  background: var(--a1);
-  color: var(--on1);
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%);
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
+.ast .su .key {
+  align-self: center;
+  padding: 0 22px;
 }
-.ast .sb:disabled {
-  opacity: 0.6;
+.ast .su .err {
+  justify-content: center;
 }
 
 /* Create's kind tabs (RedesignCreate S1): a .seg on the header line, each tab with its kind's 10 px dot */

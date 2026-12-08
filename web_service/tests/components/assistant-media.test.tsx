@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Media in the drawer (docs/mock/Assistant.dc.html frame 12; alpha.2 items 7, 8, 10): a take alone on an answer's
-// line shows as itself with Open and Use in…; your message shows its attachments and @-picked takes as chips; @ opens
+// line shows as itself with Open and Use in ›; your message shows its attachments and @-picked takes as chips; @ opens
 // the picker (skills, elements, then takes and uploads) and a pick is sent as a ref, never shown as an id; a pasted image
 // uploads, shows in the box, says once that a text-only model uses Look at, and is sent as the message's takes.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -159,17 +159,19 @@ async function openDrawer() {
 }
 
 describe("media in answers (frame 12a)", () => {
-  it("a take alone on its line shows as itself with Open and Use in…; in a sentence it stays a chip", async () => {
+  it("a take alone on its line shows as itself with Open and Use in ›; in a sentence it stays a chip", async () => {
     serve([
       said(2, "assistant", `Take 2, the sharpest:\n[[take:${TAKE}]]\nOr use [[take:${TAKE}]].`),
     ]);
     const d = await openDrawer();
     expect(await within(d).findByRole("img", { name: "Fox at dusk · take 2" })).toBeTruthy();
     expect(within(d).getByRole("button", { name: "take: Fox at dusk · take 2" })).toBeTruthy();
-    fireEvent.click(within(d).getByRole("button", { name: "Use in…" }));
-    expect(await within(d).findByRole("menuitem", { name: "Video · First frame" })).toBeTruthy();
-    expect(within(d).getByRole("menuitem", { name: "Timeline · at the playhead" })).toBeTruthy();
-    expect(within(d).getByRole("menuitem", { name: "Save as element" })).toBeTruthy();
+    // G3: Use in › opens the shared menu
+    fireEvent.click(within(d).getByRole("button", { name: "Use in ›" }));
+    expect(await screen.findByRole("menuitem", { name: "Video · First frame" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Timeline · at the playhead" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: "Save as element" })).toBeTruthy();
+    act(closeMenu);
     fireEvent.click(within(d).getByRole("button", { name: "Open" }));
     expect(await screen.findByRole("dialog", { name: "Fox at dusk · take 2" })).toBeTruthy();
     expect(d.textContent).not.toMatch(/9a1b|\[\[/);

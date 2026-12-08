@@ -978,8 +978,12 @@ func TestAssistantAuto(t *testing.T) {
 	}
 	e.call(userB, "PATCH", threads+"/"+id, map[string]any{"auto": true}, 404)
 	e.call(userA, "PATCH", threads+"/not-a-uuid", map[string]any{"auto": true}, 404)
-	for _, bad := range []map[string]any{{}, {"auto": "yes"}, {"auto": true, "title": "x"}} {
+	for _, bad := range []map[string]any{{}, {"auto": "yes"}, {"title": "  "}, {"auto": true, "name": "x"}} {
 		e.call(userA, "PATCH", threads+"/"+id, bad, 422)
+	}
+	// plan 62 P9: Rename, trimmed, and kept past the first message
+	if got := e.call(userA, "PATCH", threads+"/"+id, map[string]any{"title": " Night shots "}, 200); got["title"] != "Night shots" || got["auto"] != false {
+		t.Fatal("renamed, Auto as it was", got)
 	}
 	if got := e.call(userA, "PATCH", threads+"/"+id, map[string]any{"auto": true}, 200); got["auto"] != true {
 		t.Fatal(got)
@@ -990,6 +994,9 @@ func TestAssistantAuto(t *testing.T) {
 	sent := e.turns()
 	if len(sent) != 1 || !sent[0].Data.Settings.Auto {
 		t.Fatal("the switch travels with the turn", sent)
+	}
+	if got := e.call(userA, "GET", threads+"/"+id, nil, 200); got["title"] != "Night shots" {
+		t.Fatal("a renamed chat keeps its title past its first message", got)
 	}
 	var lim map[string]any
 	_ = json.Unmarshal(sent[0].Data.Settings.Limits, &lim)

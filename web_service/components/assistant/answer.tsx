@@ -54,7 +54,7 @@ export function Options({
               {/* the tag sits beside the title, so the line below keeps the card's full width */}
               <span className="flex items-start gap-2">
                 <b className="min-w-0 flex-1">{o.title}</b>
-                {o.best && !off && <span className="tag">Best next</span>}
+                {o.best && !off && <span className="tag">Best</span>}
               </span>
               {o.line && <small>{o.line}</small>}
             </span>

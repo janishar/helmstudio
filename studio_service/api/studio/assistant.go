@@ -768,20 +768,29 @@ func (s *Service) GetAssistantThread(ctx context.Context, caller common.Caller, 
 	return out, err
 }
 
-// AssistantThreadPatch is PATCH /assistant/threads/{id}'s body (API 1.68).
+// AssistantThreadPatch is PATCH /assistant/threads/{id}'s body (API 1.68; plan 62 P9: title, the Chats list's Rename).
 type AssistantThreadPatch struct {
-	Auto *bool `json:"auto"`
+	Auto  *bool   `json:"auto"`
+	Title *string `json:"title"`
 }
 
 // Validate checks the shape.
 func (b *AssistantThreadPatch) Validate() string {
-	if b.Auto == nil {
-		return "auto is required"
+	if b.Title != nil {
+		t := strings.TrimSpace(*b.Title)
+		b.Title = &t
+		if t == "" || utf8.RuneCountInString(t) > 120 {
+			return "title: 1-120 characters"
+		}
+	}
+	if b.Auto == nil && b.Title == nil {
+		return "auto or title is required"
 	}
 	return ""
 }
 
-// PatchAssistantThread is PATCH /assistant/threads/{id} (API 1.68): the chat's Auto switch, from its next input.
+// PatchAssistantThread is PATCH /assistant/threads/{id} (API 1.68): the chat's Auto switch, from its next input; its
+// title (plan 62 P9), kept from now on (a first message names only a chat still called New chat).
 func (s *Service) PatchAssistantThread(ctx context.Context, caller common.Caller, id string, body *AssistantThreadPatch) (AssistantThread, error) {
 	var out AssistantThread
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
@@ -789,7 +798,8 @@ func (s *Service) PatchAssistantThread(ctx context.Context, caller common.Caller
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE assistant_threads SET auto = $2 WHERE id = $1`, t.ID, *body.Auto); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE assistant_threads SET auto = COALESCE($2, auto), title = COALESCE($3, title)
+			WHERE id = $1`, t.ID, body.Auto, body.Title); err != nil {
 			return err
 		}
 		t, err = threadEvent(ctx, tx, t.ID)
@@ -1208,7 +1218,7 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 			}
 			out.Entry = &entry
 			set += `, caps = '{"model_calls": 0, "tool_calls": 0, "memory_writes": 0}', last_message_at = clock_timestamp(),
-				summarized_at = NULL, title = CASE WHEN turn = 0 OR title = 'New chat' THEN $6 ELSE title END`
+				summarized_at = NULL, title = CASE WHEN title = 'New chat' THEN $6 ELSE title END`
 		case "results", "answer":
 			if deref(t.ClientID) != body.ClientID {
 				return network.NewConflictError("this chat is working in another tab", nil)

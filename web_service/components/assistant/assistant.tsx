@@ -12,16 +12,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ModelsLink } from "@/components/kit";
+import { EmptyState, ErrorNote, Modal, ModelsLink, Skeleton } from "@/components/kit";
+import { askName } from "@/components/name-dialog";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUp,
-  Blocks,
-  Bot,
-  Clapperboard,
   Power,
-  SlidersHorizontal,
   Brain,
   Check,
   ChevronDown,
@@ -31,13 +28,11 @@ import {
   CircleMinus,
   Clock3,
   Copy,
-  Cpu,
   Ellipsis,
   Eye,
   EyeOff,
   BookText,
   TriangleAlert,
-  Globe,
   ImagePlus,
   LoaderCircle,
   Maximize2,
@@ -49,6 +44,8 @@ import {
   Monitor,
   PanelRight,
   Paperclip,
+  PictureInPicture2,
+  Settings,
   Pencil,
   Plus,
   Redo2,
@@ -76,12 +73,13 @@ import {
   autoText,
   elsewhere,
   capNoticeId,
-  chatTime,
   ASSISTANT_ASK,
   inlineParts,
   limitOf,
   mentionParts,
   plainAnswer,
+  modelName,
+  noticeText,
   plainError,
   stepSummary,
   tabClientId,
@@ -591,6 +589,44 @@ export function useAssistant(me: S<"User"> | null) {
       .then((l) => setChats(l.threads))
       .catch((e) => setError(message(e)));
   }, []);
+  /** Rename a chat (G7): its title from now on; the list reads again. */
+  const renameChat = useCallback(
+    async (id: string, title: string) => {
+      try {
+        await ok(
+          api.PATCH("/v1/studio/assistant/threads/{thread_id}", {
+            params: { path: { thread_id: id } },
+            body: { title },
+          }),
+        );
+        setView((v) => (v?.thread.id === id ? { ...v, thread: { ...v.thread, title } } : v));
+        loadChats();
+      } catch (e) {
+        setError(message(e));
+      }
+    },
+    [loadChats],
+  );
+  /** Delete a chat (G7, after its confirm): the open one leaves the drawer empty. */
+  const deleteChat = useCallback(
+    async (id: string) => {
+      try {
+        await ok(
+          api.DELETE("/v1/studio/assistant/threads/{thread_id}", {
+            params: { path: { thread_id: id } },
+          }),
+        );
+        if (view?.thread.id === id) {
+          leave();
+          setView(null);
+        }
+        loadChats();
+      } catch (e) {
+        setError(message(e));
+      }
+    },
+    [loadChats, leave, view],
+  );
   /** An older chat picked: its whole thread comes back; writing in it works as in the newest one. */
   const openChat = useCallback(
     async (id: string) => {
@@ -794,6 +830,8 @@ export function useAssistant(me: S<"User"> | null) {
     chats,
     loadChats,
     openChat,
+    renameChat,
+    deleteChat,
     answerCard,
     continueHere,
     stopAll,
@@ -1086,7 +1124,7 @@ function Answer({ text, seek, refs }: { text: string; seek?: Seek; refs?: RefsHo
   );
 }
 
-const CHECKED = { matched: "Checked", differs: "Doesn't match", not_checked: "Not checked by eye" };
+const CHECKED = { matched: "Checked", differs: "Doesn't match", not_checked: "Not checked" };
 
 /** The frame a check looked at, 56 × 32; a tap opens it full screen. */
 function CheckFrame({ id }: { id: string }) {
@@ -1144,8 +1182,27 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
   // one line with "…", tap opens it in full, hover shows it (item 21, board frame 10c); a memory line wraps in full
   const long = plain.length > 36 && !/^Remembered\b/.test(plain) && !raw;
   const verb = off ? "Redo" : "Undo";
+  const canToggle =
+    l.undo && (l.status === "done" || off) && a.canUndo(l) && !(off && (l.memory_id || l.take_ids));
   return (
-    <li>
+    <li
+      onContextMenu={(e) => {
+        if (getSelection()?.toString().trim()) return;
+        e.stopPropagation(); // the step's own menu, not the answer's
+        openMenu(e, {
+          title: "Step",
+          items: [
+            {
+              label: verb,
+              icon: off ? Redo2 : Undo2,
+              off: canToggle ? undefined : "Nothing to undo",
+              onPick: () => void a.toggleUndo(l),
+            },
+            { label: "Copy as text", icon: Copy, onPick: () => copyText(plain) },
+          ],
+        });
+      }}
+    >
       <LineIcon status={status} text={l.text} />
       <span
         className={
@@ -1183,21 +1240,18 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
           Undone
         </span>
       )}
-      {l.undo &&
-        (l.status === "done" || off) &&
-        a.canUndo(l) &&
-        !(off && (l.memory_id || l.take_ids)) && (
-          <button
-            type="button"
-            className="un"
-            aria-label={`${verb}: ${undoName(l.text)}`}
-            title={`${verb}: ${undoName(l.text)}`}
-            onClick={() => void a.toggleUndo(l)}
-          >
-            {off ? <Redo2 size={12} aria-hidden /> : <Undo2 size={12} aria-hidden />}
-            {verb}
-          </button>
-        )}
+      {canToggle && (
+        <button
+          type="button"
+          className="un"
+          aria-label={`${verb}: ${undoName(l.text)}`}
+          title={`${verb}: ${undoName(l.text)}`}
+          onClick={() => void a.toggleUndo(l)}
+        >
+          {off ? <Redo2 size={12} aria-hidden /> : <Undo2 size={12} aria-hidden />}
+          {verb}
+        </button>
+      )}
     </li>
   );
 }
@@ -1287,14 +1341,28 @@ const GO: Record<S<"AssistantCard">["kind"], string> = {
   magic_run: "Yes, run",
   send: "Send",
 };
+/** A card once answered (G4): one quiet line, "✓ Yes · Generate Mara on the bus". */
 const CARD_STATE: Record<S<"AssistantCard">["state"], string> = {
   waiting: "",
-  yes: "You said yes.",
-  not_now: "Not now.",
-  cancelled: "Cancelled.",
+  yes: "✓ Yes",
+  not_now: "Not now",
+  cancelled: "Cancelled",
 };
+/** Each card's one tag when it brings none (G4) */
+const KIND_TAG: Record<string, string> = {
+  delete: "Delete",
+  web_search: "Web",
+  plugin: "Plugin",
+  board_edit: "Board",
+  generate: "GPU",
+  magic_run: "GPU",
+};
+/** "GENERATE" → "Generate": a card's Yes in sentence case (G4) */
+const goWord = (go: string) => go[0] + go.slice(1).toLowerCase();
 
-/** One card: the screen's (Yes runs its own button) or the server's (Yes is an answer). */
+/** One card (G4): the question and one tag, its rows, the takes, the estimate, then Yes · Not now · Always allow; a
+ * delete says it can't be undone, a web search that it leaves this machine. The screen's (Yes runs its own button)
+ * or the server's (Yes is an answer). The waiting one pins above the box; answered, it is one line. */
 function Card({
   card,
   waiting,
@@ -1315,13 +1383,61 @@ function Card({
   after?: string;
   takeIds?: string[];
 }) {
+  const what = card.title.replace(/\?$/, "");
+  if (!waiting && after)
+    return (
+      <p className="cf done" aria-label={`Answered: ${card.title}`}>
+        {after} · {what}
+      </p>
+    );
+  const always = card.always && !card.danger && onAlways;
+  const tags = card.tags.length ? card.tags : KIND_TAG[card.kind] ? [KIND_TAG[card.kind]] : [];
+  const fine =
+    card.danger || card.kind === "delete"
+      ? card.fine
+      : card.kind === "web_search"
+        ? (card.note ?? "Leaves this machine")
+        : "";
+  const menu = (e: React.MouseEvent) =>
+    !getSelection()?.toString().trim() &&
+    openMenu(e, {
+      title: "Card",
+      items: [
+        waiting && {
+          label: "Yes",
+          keys: "↵",
+          off: busy || card.off ? (card.off ?? "Working") : undefined,
+          onPick: onYes,
+        },
+        waiting && {
+          label: "Not now",
+          keys: "esc",
+          off: busy ? "Working" : undefined,
+          onPick: onNo,
+        },
+        waiting && always && { label: "Always allow", onPick: onAlways },
+        waiting && "-",
+        {
+          label: "Copy",
+          icon: Copy,
+          onPick: () =>
+            copyText([card.title, ...card.rows.map(([k, v]) => `${k}: ${v}`)].join("\n")),
+        },
+      ],
+    });
   return (
-    <section className={`cf ${card.danger ? "danger" : ""}`} aria-label={`Confirm: ${card.title}`}>
+    <section
+      className={`cf ${card.danger ? "danger" : ""} ${waiting ? "pin" : ""}`}
+      aria-label={`Confirm: ${card.title}`}
+      onContextMenu={menu}
+    >
       <h3>
-        {card.kind === "generate" && <Cpu size={16} aria-hidden />}
         <b>{card.title}</b>
-        {card.tags.map((t) => (
-          <span key={t} className="gpu">
+        {tags.map((t) => (
+          <span
+            key={t}
+            className={`gpu ${card.danger ? "bad" : card.kind === "web_search" ? "web" : ""}`}
+          >
             {t}
           </span>
         ))}
@@ -1344,41 +1460,36 @@ function Card({
         </div>
       )}
       {!!takeIds?.length && <TakeThumbs ids={takeIds} />}
-      {card.est && (
-        <div className="est">
-          <Clock3 size={13} strokeWidth={1.75} aria-hidden />
-          {card.est}
-        </div>
-      )}
       {card.quote && (
         <p className="qt">
           <Text text={card.quote} />
         </p>
       )}
-      {(card.note || card.off) && (
-        <div className="rem items-start">
-          <Globe size={13} strokeWidth={1.75} aria-hidden className="mt-px shrink-0" />
-          <span>{card.off ?? card.note}</span>
-        </div>
+      {card.est && <span className="cmeta">{card.est}</span>}
+      {(card.off ?? (card.kind === "web_search" ? null : card.note)) && (
+        <p className="fine">{card.off ?? card.note}</p>
       )}
-      {waiting ? (
+      {fine && <p className={`fine ${card.kind === "web_search" ? "web" : ""}`}>{fine}</p>}
+      {waiting && (
         <div className="cfb">
           <button type="button" className="go" disabled={busy || !!card.off} onClick={onYes}>
-            {card.go}
+            {goWord(card.go)}
           </button>
           <button type="button" className="no" disabled={busy} onClick={onNo}>
             Not now
           </button>
-          {card.always && !card.danger && onAlways && (
-            <button type="button" className="no" disabled={busy || !!card.off} onClick={onAlways}>
+          {always && (
+            <button
+              type="button"
+              className="ghost"
+              disabled={busy || !!card.off}
+              onClick={onAlways}
+            >
               Always allow
             </button>
           )}
         </div>
-      ) : (
-        after && <p className="fine">{after}</p>
       )}
-      <p className="fine">{card.fine}</p>
     </section>
   );
 }
@@ -1390,18 +1501,7 @@ const serverCard = (c: S<"AssistantCard">): ScreenCard => ({
   tags: c.tags,
   note: c.note,
   go: GO[c.kind],
-  fine:
-    c.kind === "web_search"
-      ? "Off unless your admin turns it on."
-      : c.kind === "delete"
-        ? "This can't be undone."
-        : c.kind === "plugin"
-          ? "Runs a plugin's tool."
-          : c.kind === "board_edit"
-            ? "It's drawn on the board; Undo there takes it back."
-            : c.kind === "send"
-              ? "A new sequence; the board stays as it is."
-              : "Runs on your machines.",
+  fine: c.kind === "delete" ? "Can't be undone" : "",
   danger: c.kind === "delete",
 });
 
@@ -1416,6 +1516,18 @@ function RawDetails({ raw }: { raw: string }) {
       </button>
       {open && <span className="raw mono block">{raw}</span>}
     </>
+  );
+}
+
+/** Retry: your last message again (item 24, G6), once: a second click would send it twice. */
+function RetryButton({ retry }: { retry: () => void }) {
+  const [done, setDone] = useState(false);
+  if (done) return null;
+  return (
+    <button type="button" className="un det" onClick={() => (setDone(true), retry())}>
+      <RotateCcw size={12} aria-hidden />
+      Retry
+    </button>
   );
 }
 
@@ -1449,15 +1561,10 @@ function Broken({ raw, retry }: { raw: string; retry?: () => void }) {
         !getSelection()?.toString().trim() && openMenu(e, { title: "Assistant's answer", items })
       }
     >
-      <p>The model gave a broken answer twice.</p>
+      <p>Broken answer</p>
       <div className="ma">
         {/* Retry (item 24, board frame 10d): your last message again; nothing ran the first time */}
-        {retry && !retried && (
-          <button type="button" className="un det" onClick={again}>
-            <RotateCcw size={12} aria-hidden />
-            Retry
-          </button>
-        )}
+        {retry && !retried && <RetryButton retry={again} />}
         <button
           type="button"
           className="un det"
@@ -1477,20 +1584,34 @@ function Broken({ raw, retry }: { raw: string; retry?: () => void }) {
   );
 }
 
-const SHOWN = 5; // chats before Show older
+const SHOWN = 5; // chats before Older
 
-/** The Chats list (board frame 7): New chat first, then the chats newest first (title from the first message, time
- * of the last), this one Open, one waiting on you Waiting. Esc or a click outside closes it; Delete stays in Memory. */
+/** A chat's time in the list (G7): "14:02" today, the weekday this week, else "21 Nov". */
+function chatWhen(iso: string, now = Date.now()) {
+  const d = new Date(iso);
+  const days = (now - d.getTime()) / 86_400_000;
+  const today = new Date(now).toDateString() === d.toDateString();
+  return today
+    ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+    : days < 6
+      ? d.toLocaleString("en-GB", { weekday: "short" })
+      : `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
+}
+
+/** The Chats list (G7): Chats and New chat, Search, the chats newest first (title, when), the open one ticked, one
+ * waiting on you Waiting, Older ›. A row's right-click: Open, Rename, Delete chat…. Esc or a click outside closes it. */
 function ChatsList({
   a,
   btn,
   close,
   pick,
+  remove,
 }: {
   a: AssistantApi;
   btn: React.RefObject<HTMLButtonElement | null>;
   close: () => void;
   pick: (id: string | null) => void;
+  remove: (t: S<"AssistantThread">) => void;
 }) {
   const [older, setOlder] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1505,6 +1626,8 @@ function ChatsList({
     ref.current?.querySelector<HTMLElement>("input[type=search], button")?.focus();
     const out = (e: PointerEvent) => {
       const t = e.target as Node;
+      // the row's own menu and the dialogs it opens are not outside
+      if ((t as Element).closest?.(".cm, .cm-in, dialog")) return;
       if (!ref.current?.contains(t) && !btn.current?.contains(t)) close();
     };
     document.addEventListener("pointerdown", out);
@@ -1512,6 +1635,30 @@ function ChatsList({
   }, [btn, close]);
   const list = search.shown;
   const cur = a.view?.thread.id;
+  const rowMenu = (e: React.MouseEvent, t: S<"AssistantThread">) =>
+    openMenu(e, {
+      title: "Chat",
+      items: [
+        { id: "chat.open", label: "Open", keys: "↵", onPick: () => pick(t.id) },
+        {
+          id: "chat.rename",
+          label: "Rename",
+          icon: Pencil,
+          onPick: () =>
+            void askName("Rename chat", t.title, { max: 120 }).then(
+              (n) => n && void a.renameChat(t.id, n),
+            ),
+        },
+        "-",
+        {
+          id: "chat.delete",
+          label: "Delete chat…",
+          icon: Trash2,
+          danger: true,
+          onPick: () => remove(t),
+        },
+      ],
+    });
   return (
     <div
       ref={ref}
@@ -1535,7 +1682,10 @@ function ChatsList({
     >
       <div className="chh">
         <span>Chats</span>
-        <span className="mono">newest first</span>
+        <button type="button" role="menuitem" className="new" onClick={() => pick(null)}>
+          <Plus size={14} strokeWidth={2} aria-hidden />
+          New chat
+        </button>
       </div>
       {search.show && (
         <SearchField
@@ -1544,10 +1694,7 @@ function ChatsList({
           onClose={() => (close(), btn.current?.focus())}
         />
       )}
-      <button type="button" role="menuitem" className="new" onClick={() => pick(null)}>
-        <Plus size={14} strokeWidth={2} aria-hidden />
-        New chat
-      </button>
+      {a.chats?.length === 0 && <p className="fine py-2">No chats</p>}
       {search.q && !list.length && <NoMatch what="chats" onClear={() => search.setQ("")} />}
       {(older || search.q ? list : list.slice(0, SHOWN)).map((t) => (
         <button
@@ -1558,26 +1705,19 @@ function ChatsList({
           aria-checked={t.id === cur}
           className={search.rows[search.active] === t ? "sf-on" : undefined}
           onClick={() => pick(t.id)}
+          onContextMenu={(e) => rowMenu(e, t)}
         >
+          {t.id === cur && <Check size={14} strokeWidth={2.5} aria-hidden className="cho" />}
           <span className="cht">
-            <span>
-              <Marked text={t.title} q={search.q} />
-            </span>
-            <small>{chatTime(t.updated_at)}</small>
+            <Marked text={t.title} q={search.q} />
           </span>
-          {t.id === cur ? (
-            <span className="cho">
-              <Check size={14} strokeWidth={2.5} aria-hidden />
-              Open
-            </span>
-          ) : (
-            t.state === "waiting" && <span className="chw">Waiting</span>
-          )}
+          {t.id !== cur && t.state === "waiting" && <span className="chw">Waiting</span>}
+          <small className="mono">{chatWhen(t.updated_at)}</small>
         </button>
       ))}
       {!older && !search.q && list.length > SHOWN && (
         <button type="button" role="menuitem" className="un" onClick={() => setOlder(true)}>
-          Show older
+          Older ›
         </button>
       )}
     </div>
@@ -1586,6 +1726,7 @@ function ChatsList({
 
 /** The chat as the board lays it out: your messages, its words with their lines under them, cards, notices. */
 function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
+  const limit = limitOf(entries, a.capLimits); // the limit the bar shows is not a notice too
   const known = new Set(entries.map((e) => e.id));
   const out: React.ReactNode[] = [];
   let words: Entry[] = [];
@@ -1660,6 +1801,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
           undoable.length > 0 && {
             label: "Undo what it did",
             icon: Undo2,
+            danger: true,
             onPick: async () => {
               for (const l of undoable.toReversed()) await a.toggleUndo(l);
             },
@@ -1723,7 +1865,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             </ol>
           ))}
         {copy && (
-          <div className="ma">
+          <div className="ma hv">
             <CopyButton text={copy} label="Copy the answer">
               Copy
             </CopyButton>
@@ -1753,7 +1895,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             <Said e={e} />
             <small>
               <Clock3 size={11} strokeWidth={2} aria-hidden />
-              at the next step
+              Next step
             </small>
           </div>,
         );
@@ -1807,13 +1949,35 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             retry={e.id === lastEntry && !a.readOnly && !a.steering ? a.retry : undefined}
           />,
         );
-      else if (e.kind === "notice" && !["cap_day", "cap_tokens"].includes(e.error?.code ?? "")) {
-        // a provider's error in plain words, its raw text under Details (item 23, board frame 6)
-        const { plain, raw } = plainError(e.text ?? "");
+      else if (
+        e.kind === "notice" &&
+        !["cap_day", "cap_tokens"].includes(e.error?.code ?? "") &&
+        e.id !== limit?.id
+      ) {
+        // a provider's error in one line (G6: "deepseek busy", "Claude limit reached · resets 4:30"), Retry on the
+        // last one, its raw text under Details
+        const { plain, raw } = noticeText(e.text ?? "");
+        const at = e.error?.code === "provider_limit" && e.error.resets_at;
         out.push(
           <div key={e.id} role="note" className="msg note">
-            <Text text={plain} />
-            {raw && <RawDetails raw={raw} />}
+            <p>
+              <Text text={plain} />
+              {at && (
+                <span className="text-t2">
+                  {" · resets "}
+                  {new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}
+                </span>
+              )}
+            </p>
+            {(raw || (e.id === lastEntry && e.error?.code === "provider")) && (
+              <div className="ma">
+                {e.id === lastEntry &&
+                  e.error?.code === "provider" &&
+                  !a.readOnly &&
+                  !a.steering && <RetryButton retry={a.retry} />}
+                {raw && <RawDetails raw={raw} />}
+              </div>
+            )}
           </div>,
         );
       }
@@ -1857,7 +2021,19 @@ function Said({ e }: { e: Entry }) {
   );
 }
 
-/** A memory item's ⋯: Edit and Delete in the shared menu (Menus 1.11; Delete is two taps: ⋯, then Delete). */
+/** A memory item's menu (G8 Row menu): Edit and Delete, on its ⋯ and its right-click (Delete is two taps). */
+const rowItems = (busy: boolean, edit: () => void, remove: () => void): Item[] => [
+  { id: "memory.edit", label: "Edit", icon: Pencil, onPick: edit },
+  "-",
+  {
+    id: "memory.delete",
+    label: "Delete",
+    icon: Trash2,
+    danger: true,
+    off: busy ? "Working" : undefined,
+    onPick: remove,
+  },
+];
 function RowMenu({ busy, edit, remove }: { busy: boolean; edit: () => void; remove: () => void }) {
   return (
     <button
@@ -1868,20 +2044,7 @@ function RowMenu({ busy, edit, remove }: { busy: boolean; edit: () => void; remo
       aria-haspopup="menu"
       aria-expanded={false}
       onClick={(e) =>
-        openMenu(e, {
-          title: "More for this item",
-          items: [
-            { label: "Edit", icon: Pencil, onPick: edit },
-            "-",
-            {
-              label: "Delete",
-              icon: Trash2,
-              danger: true,
-              off: busy ? "Working" : undefined,
-              onPick: remove,
-            },
-          ],
-        })
+        openMenu(e, { title: "More for this item", items: rowItems(busy, edit, remove) })
       }
     >
       <Ellipsis size={15} strokeWidth={2} aria-hidden />
@@ -2065,9 +2228,22 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
     id: (x) => x.id,
   });
   const shown = search.shown;
+  const rowMenu = (x: MemoryItem) => (e: React.MouseEvent) => {
+    if (getSelection()?.toString().trim() || (e.target as Element).closest("input, textarea"))
+      return;
+    openMenu(e, {
+      title: "More for this item",
+      items: rowItems(
+        busy,
+        () => setEditing({ id: x.id, text: x.text }),
+        () => void remove(x.id),
+      ),
+    });
+  };
   return (
     <div className="thr justify-start! overflow-y-auto [mask-image:none]!">
-      <div role="tablist" aria-label="Memory" className="flex gap-1 rounded-xl bg-s3 p-[3px]">
+      {/* G8: the kinds as tabs with their counts */}
+      <div role="tablist" aria-label="Memory" className="seg w-full">
         {MEMORY_TABS.map(([k, label]) => (
           <button
             key={k}
@@ -2075,50 +2251,67 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
             role="tab"
             aria-selected={kind === k}
             onClick={() => setKind(k)}
-            className={`h-[30px] flex-1 rounded-[9px] border-0 text-[11px] font-semibold shadow-none! ${kind === k ? "bg-s5" : "bg-transparent text-t2"}`}
+            className="flex-1 gap-1"
           >
             {label}
+            {items && (
+              <span className="mono text-t2" aria-hidden>
+                {items.filter((x) => x.kind === k).length}
+              </span>
+            )}
           </button>
         ))}
       </div>
       {search.show && <SearchField {...search.field} label="Search memory" />}
       {items === null && !error ? (
-        <p className="note">Reading what it remembers…</p>
+        <Skeleton rows={4} label="Reading memory" />
+      ) : items === null ? (
+        <ErrorNote onRetry={() => void load()}>Memory didn&apos;t load</ErrorNote>
       ) : search.q && !shown.length ? (
         <NoMatch what="items" onClear={() => search.setQ("")} />
       ) : shown.length === 0 ? (
-        <p className="note">Nothing here yet.</p>
+        <EmptyState>Nothing yet</EmptyState>
       ) : (
         <ul className="mem" aria-label={MEMORY_TABS.find(([k]) => k === kind)![1]}>
           {shown.map((x) =>
             editing?.id === x.id ? (
-              <li key={x.id} className="mrow items-center">
+              // G8: edited in place, Cancel and Save under it
+              <li key={x.id} className="mrow flex-col items-stretch! gap-1.5">
                 <label htmlFor={`mem-${x.id}`} className="sr-only">
                   Edit
                 </label>
-                <input
+                <textarea
                   id={`mem-${x.id}`}
-                  className="in h-8 min-w-0 flex-1 text-[13px]"
+                  className="in min-h-14 w-full resize-y text-[13px]"
                   maxLength={500}
+                  rows={2}
                   value={editing.text}
                   autoFocus
                   onChange={(e) => setEditing({ id: x.id, text: e.target.value })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") void save(x.id, editing.text);
-                    if (e.key === "Escape") setEditing(null);
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void save(x.id, editing.text);
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setEditing(null);
+                    }
                   }}
                 />
-                <button
-                  type="button"
-                  className="un"
-                  disabled={busy || !editing.text.trim()}
-                  onClick={() => void save(x.id, editing.text)}
-                >
-                  Save
-                </button>
-                <button type="button" className="un" onClick={() => setEditing(null)}>
-                  Cancel
-                </button>
+                <span className="flex justify-end gap-1.5">
+                  <button type="button" className="ghost h-chip" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="key h-chip"
+                    disabled={busy || !editing.text.trim()}
+                    onClick={() => void save(x.id, editing.text)}
+                  >
+                    Save
+                  </button>
+                </span>
               </li>
             ) : x.shots ? (
               <ShotListRow
@@ -2135,7 +2328,7 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
               />
             ) : (
               // the text takes the full width, 3 lines then More; Edit and Delete in ⋯ (item 5, board frame 14a)
-              <li key={x.id} className="mrow">
+              <li key={x.id} className="mrow" onContextMenu={rowMenu(x)}>
                 <div>
                   <Clamp k={x.text}>
                     <Marked text={x.text} q={search.q} />
@@ -2154,27 +2347,24 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
           )}
         </ul>
       )}
-      {error && (
+      {error && items !== null && (
         <p role="alert" className="fine text-bad">
           {error}
         </p>
       )}
-      <p className="fine">
-        Yours only; never sent as orders. Deleting a chat deletes its summary in Chats.
-      </p>
       {clearing ? (
         <Card
           card={{
             kind: "delete",
             title: "Clear all memory?",
             rows: [
-              ["Goes", "every item in Likes, Projects, Worked and Chats"],
-              ["Stays", "your chats"],
+              ["Goes", "Likes, projects, summaries"],
+              ["Stays", "Chats"],
             ],
             tags: [],
             go: "CLEAR ALL",
             danger: true,
-            fine: "This can't be undone.",
+            fine: "Can't be undone",
           }}
           waiting
           busy={busy}
@@ -2188,10 +2378,11 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
           onNo={() => setClearing(false)}
         />
       ) : (
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between">
+          <span className="fine">Only you</span>
           <button
             type="button"
-            className="no h-8 text-xs text-bad"
+            className="danger h-chip"
             disabled={!items?.length}
             onClick={() => setClearing(true)}
           >
@@ -2219,9 +2410,9 @@ const overlayOpen = () =>
     }
   });
 
-/** The minimized bar (item 4, board frame 9): bottom right, 44 px; Working with Stop, Waiting for you and what, a
- * new answer, else idle. A click opens the drawer as it was left. It moves up rather than cover a Generate button
- * (the screens' primary `.key` buttons). */
+/** The minimized pill (G9): bottom right, 44 px; Working · 2 of 5 · Stop, Waiting · what · Review, New answer ·
+ * its first line; idle, none. A click opens the drawer as it was left; its right-click Open, Stop, Close. It moves up
+ * rather than cover a Generate button (the screens' primary `.key` buttons). */
 function MinBar({ a }: { a: AssistantApi }) {
   const ref = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState(0);
@@ -2262,37 +2453,55 @@ function MinBar({ a }: { a: AssistantApi }) {
     a.asking?.card.title ??
     a.view?.entries.findLast((e) => e.kind === "card" && e.card?.state === "waiting")?.card?.title;
   const working = !a.readOnly && (!!a.running || t?.state === "working" || t?.state === "waiting");
-  const [state, text, sub, dot] = a.cardWaits
-    ? ["Waiting for you", "Waiting for you", card && `${card.replace(/\?$/, "")}?`, "ask"]
+  // G9: the pill says the state in a word, what in a few, and its one action; idle, no pill
+  const [state, word, sub, dot] = a.cardWaits
+    ? ["Waiting for you", "Waiting", card ? `${card.replace(/\?$/, "")}?` : "", "ask"]
     : working && a.stopping
       ? ["Stopping", "Stopping…", "", ""]
       : working
         ? [
             "Working",
-            a.running?.text ?? (a.status?.thinks ? "Thinking…" : "Working…"),
-            a.running ? `Working · ${a.running.n} of ${a.running.of}` : "Working",
-            "",
+            "Working",
+            a.running ? `${a.running.n} of ${a.running.of}` : a.status?.thinks ? "Thinking…" : "",
+            "go",
           ]
         : a.newAnswer !== null
           ? ["new answer", "New answer", plainAnswer(a.newAnswer).split("\n")[0], "new"]
-          : ["", "Assistant", "", ""];
+          : ["", "", "", ""];
+  const stop = working && a.steering && !a.cardWaits;
+  if (!state) return null;
   return (
-    <div ref={ref} className="ast-min" style={lift ? { marginBottom: lift } : undefined}>
+    <div
+      ref={ref}
+      className="ast-min"
+      style={lift ? { marginBottom: lift } : undefined}
+      onContextMenu={(e) =>
+        openMenu(e, {
+          title: "Assistant",
+          items: [
+            { label: "Open", keys: shortcut(), onPick: () => a.setOpen(true) },
+            stop && { label: "Stop", off: a.stopping ? "Stopping" : undefined, onPick: a.stopAll },
+            "-",
+            { label: "Close", icon: X, onPick: a.close },
+          ],
+        })
+      }
+    >
       <button
         type="button"
-        aria-label={`Open the Assistant${state ? ` · ${state}` : ""}`}
+        aria-label={`Open the Assistant · ${state}`}
         onClick={() => a.setOpen(true)}
       >
-        <span className="lg">
-          <Bot size={18} strokeWidth={2} aria-hidden />
-          {dot && <span className={`dot ${dot}`} />}
-        </span>
-        <span className="tx">
-          <span className="truncate">{text}</span>
-          {sub && <small>{sub}</small>}
-        </span>
+        <span className={`dot ${dot}`} aria-hidden />
+        <b>{word}</b>
+        {sub && <span className="truncate text-t2">{sub}</span>}
       </button>
-      {working && a.steering && (
+      {a.cardWaits && (
+        <button type="button" className="chip" onClick={() => a.setOpen(true)}>
+          Review
+        </button>
+      )}
+      {stop && (
         <button type="button" className="no" disabled={a.stopping} onClick={a.stopAll}>
           {a.stopping ? "Stopping…" : "Stop"}
         </button>
@@ -2329,44 +2538,12 @@ export function AssistantDrawer({ a }: { a: AssistantApi }) {
   );
 }
 
-/** The header's Settings button (plan 33 37.9: the Blocks icon), admins only: opens Settings › Assistant (plan 62 P5). */
-function HubButton({ a }: { a: AssistantApi }) {
-  const router = useRouter();
-  if (!a.status?.can_set_up) return null;
-  return (
-    <button
-      type="button"
-      className="ib"
-      aria-label="Settings"
-      title="Settings"
-      onClick={() => {
-        a.close();
-        router.push("/settings?tab=assistant");
-      }}
-    >
-      <Blocks size={15} strokeWidth={1.75} aria-hidden />
-    </button>
-  );
-}
-
-/** What the Assistant helps with (frame 21's rows). */
-const HELPS: [typeof Bot, string][] = [
-  [Clapperboard, "Plan shots and a shot list"],
-  [SlidersHorizontal, "Pick workflows and settings"],
-  [Eye, "Run, look at and fix takes"],
+/** What an admin sees it can do before setting it up (G2). */
+const SETUP_EXAMPLES = [
+  "Make a portrait at golden hour",
+  "Turn my last take into a clip",
+  "Why did my last run fail?",
 ];
-const Helps = () => (
-  <ul className="sl">
-    {HELPS.map(([Icon, text]) => (
-      <li key={text}>
-        <i>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />
-        </i>
-        {text}
-      </li>
-    ))}
-  </ul>
-);
 
 /** The drawer while the Assistant is not set up or off (board frame 21, redesigned; plan 33 37.9): a message, not a
  * chat. An admin gets Set up (Hub's setup form) or Turn on (for everyone, the saved settings as they are); anyone else
@@ -2400,10 +2577,9 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
     >
       <div className="dh">
         <h2>
-          <Bot aria-hidden strokeWidth={2} />
           <span className="truncate">Assistant</span>
         </h2>
-        <HubButton a={a} />
+        <span className="flex-1" />
         <button
           type="button"
           className="x"
@@ -2414,60 +2590,63 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
           <X size={16} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
+      {/* G2: the mark, one word, one action; an admin's first sight shows what it does and where it runs */}
       <div className="su">
         <span className={`sk ${off ? "off" : ""}`} aria-hidden>
-          <Sparkles size={34} strokeWidth={1.75} />
+          <Sparkles size={30} strokeWidth={1.75} />
         </span>
         {off ? (
           <>
-            <p className="sut">The Assistant is off</p>
-            <p className="sd">
-              {admin ? "Turn it on for everyone in Settings." : "Your admin turned it off."}
-            </p>
-            {admin && (
-              <button type="button" className="sb" disabled={busy} onClick={() => void turnOn()}>
+            <p className="sut">Off</p>
+            {admin ? (
+              <button type="button" className="key" disabled={busy} onClick={() => void turnOn()}>
+                <Power size={15} strokeWidth={2.25} aria-hidden />
                 Turn on
-                <Power size={16} strokeWidth={2.25} aria-hidden />
               </button>
+            ) : (
+              <p className="sd">Ask your admin</p>
             )}
           </>
         ) : admin ? (
           <>
-            <p className="sut">Set up the Assistant</p>
-            <p className="sd">Ask in plain words. It does the steps in the app for you.</p>
-            <Helps />
-            <div className="sc">
-              <small>Runs on</small>
-              <span>Your Claude subscription</span>
+            <p className="sut">Assistant</p>
+            <ul className="sl">
+              {SETUP_EXAMPLES.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+            <div className="sc" aria-label="Runs on">
+              <span>Claude</span>
               <span>DeepSeek</span>
-              <span>A local server</span>
+              <span>Local</span>
             </div>
+            {error && (
+              <p role="alert" className="err">
+                {error}
+              </p>
+            )}
             <button
               type="button"
-              className="sb"
+              className="key"
               onClick={() => {
                 a.close();
                 router.push("/settings?tab=assistant&setup=1");
               }}
             >
               Set up
-              <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
             </button>
             <p className="fine">
-              {a.first
-                ? `Close it now and set up the Assistant later from Assistant or ${shortcut()}.`
-                : "Opens Settings."}
+              Later: <span className="kbd">{shortcut()}</span>
             </p>
           </>
         ) : (
           <>
-            <p className="sut">The Assistant isn&apos;t set up yet</p>
-            <p className="sd">Ask your admin to set it up.</p>
-            <Helps />
+            <p className="sut">Not set up</p>
+            <p className="sd">Ask your admin</p>
           </>
         )}
-        {error && (
-          <p role="alert" className="fine text-bad">
+        {error && off && (
+          <p role="alert" className="err">
             {error}
           </p>
         )}
@@ -2479,7 +2658,25 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
 /** An image attached in the box: uploading until it has its take's id. */
 type Att = { key: string; name: string; url: string; id?: string };
 
+/** A ⋯ that owns its shared menu (Menus 1.9): aria-expanded while open, a second press closes it. */
+function MoreButton({ label, items }: { label: string; items: () => Item[] }) {
+  return (
+    <button
+      type="button"
+      className="ib"
+      aria-label={label}
+      title={label}
+      aria-haspopup="menu"
+      aria-expanded={false}
+      onClick={(e) => openMenu(e, { title: label, items: items() })}
+    >
+      <Ellipsis size={15} strokeWidth={2} aria-hidden />
+    </button>
+  );
+}
+
 function Drawer({ a }: { a: AssistantApi }) {
+  const router = useRouter();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   // media in the box (board frame 12): images attached (uploaded at once, sent as takes) and takes picked with @ (the
@@ -2559,6 +2756,8 @@ function Drawer({ a }: { a: AssistantApi }) {
     };
   }, [minimize, pathname, floating]);
   const closeChats = useCallback(() => setChats(false), []);
+  // the chat a Delete chat… asks about (G7, the modal foot of RD 4.1)
+  const [dropChat, setDropping2] = useState<S<"AssistantThread"> | null>(null);
   const openChats = () => {
     a.loadChats();
     setChats(true);
@@ -2622,6 +2821,30 @@ function Drawer({ a }: { a: AssistantApi }) {
   useEffect(() => {
     if (a.stopping) input.current?.focus();
   }, [a.stopping]);
+  const dropDialog = (
+    <Modal
+      open={!!dropChat}
+      onClose={() => setDropping2(null)}
+      title="Delete chat?"
+      foot={{
+        status: "Can't be undone",
+        actions: (
+          <button
+            type="button"
+            className="key danger"
+            onClick={() => {
+              if (dropChat) void a.deleteChat(dropChat.id);
+              setDropping2(null);
+            }}
+          >
+            Delete
+          </button>
+        ),
+      }}
+    >
+      <p className="m-0 truncate text-sm">{dropChat?.title}</p>
+    </Modal>
+  );
   if (!a.open) {
     if (chats) setChats(false); // the list never comes back open with the drawer
     return a.min ? <MinBar a={a} /> : null;
@@ -2821,6 +3044,40 @@ function Drawer({ a }: { a: AssistantApi }) {
     floatAt(s.left + d[0], s.top + d[1]);
   };
   const box = moving ?? a.pos;
+  /** the header's ⋯ and its right-click (G1, S5): Settings, Full screen, Float or Dock, Minimize */
+  const headItems = (): Item[] => [
+    a.status?.can_set_up && {
+      id: "assistant.settings",
+      label: "Settings",
+      icon: Settings,
+      onPick: () => (a.close(), router.push("/settings?tab=assistant")),
+    },
+    "-",
+    !phone && {
+      id: "assistant.full",
+      label: full ? "Back to the drawer" : "Full screen",
+      icon: full ? Minimize2 : Maximize2,
+      keys: fullKey(),
+      onPick: () => a.setFull(!full),
+    },
+    full && {
+      id: "assistant.relaxed",
+      label: "Relaxed",
+      icon: relaxed ? AArrowDown : AArrowUp,
+      checked: relaxed,
+      onPick: () => setRelaxed(!relaxed),
+    },
+    movable &&
+      (a.floating
+        ? { id: "assistant.dock", label: "Dock", icon: PanelRight, onPick: dock }
+        : {
+            id: "assistant.float",
+            label: "Float",
+            icon: PictureInPicture2,
+            onPick: () => floatAt(a.win.w - FW - EDGE - 48, EDGE + 48),
+          }),
+    { id: "assistant.minimize", label: "Minimize", icon: Minus, onPick: a.minimize },
+  ];
 
   return (
     <>
@@ -2829,6 +3086,7 @@ function Drawer({ a }: { a: AssistantApi }) {
           Dock
         </span>
       )}
+      {dropDialog}
       <div
         className={`ast ${phone ? "sheet" : "drw"} ${full ? "full" : ""} ${relaxed ? "relaxed" : ""} ${box ? "float" : ""} ${movable ? "mv" : ""}`}
         role="complementary"
@@ -2894,28 +3152,20 @@ function Drawer({ a }: { a: AssistantApi }) {
           </>
         ) : (
           <>
-            <div className="dh" {...handle}>
-              {/* while a chip shows (Working, Waiting) it takes the title's place, so every button fits; in the 340 px
-                drawer the Settings gear (plan 32) leaves room for the mark only, the word shows full screen and on a
-                phone */}
-              <h2
-                aria-label="Assistant"
-                className={chip ? (full || phone ? "shrink-0 grow-0" : "sr-only") : ""}
-              >
-                <Bot aria-hidden strokeWidth={2} />
-                {!chip && (full || phone) && <span className="truncate">Assistant</span>}
+            <div
+              className="dh"
+              {...handle}
+              onContextMenu={(e) => {
+                if ((e.target as Element).closest("button")) return;
+                openMenu(e, { title: "Assistant menu", items: headItems() });
+              }}
+            >
+              {/* G1, S5: the word, the state chip, Chats, Memory, ⋯ (Settings, Full screen, Float, Minimize), Close */}
+              <h2 aria-label="Assistant" className={chip && !full && !phone ? "sr-only" : ""}>
+                {!(chip && !full && !phone) && <span className="truncate">Assistant</span>}
               </h2>
               {chip}
-              {chip && <span className="flex-1" />}
-              <button
-                type="button"
-                className="ib"
-                aria-label="Memory"
-                title="Memory"
-                onClick={() => setMemory(true)}
-              >
-                <Brain size={15} strokeWidth={1.75} aria-hidden />
-              </button>
+              <span className="flex-1" />
               <button
                 ref={chatsBtn}
                 type="button"
@@ -2928,58 +3178,32 @@ function Drawer({ a }: { a: AssistantApi }) {
               >
                 <MessagesSquare size={15} strokeWidth={1.75} aria-hidden />
               </button>
-              <HubButton a={a} />
-              {phone ? (
-                <button
-                  type="button"
-                  className="ib"
-                  aria-label="Shrink"
-                  onClick={() => a.setShrunk(true)}
-                >
-                  <ChevronDown size={15} strokeWidth={2} aria-hidden />
-                </button>
-              ) : (
-                <>
-                  {full && (
-                    // the icon and words say what a click does: A↓ Compact while Relaxed, A↑ Relaxed while Compact
-                    <button
-                      type="button"
-                      className="ib"
-                      aria-label={relaxed ? "Compact" : "Relaxed"}
-                      title={relaxed ? "Compact" : "Relaxed"}
-                      onClick={() => setRelaxed(!relaxed)}
-                    >
-                      {relaxed ? (
-                        <AArrowDown size={15} strokeWidth={1.75} aria-hidden />
-                      ) : (
-                        <AArrowUp size={15} strokeWidth={1.75} aria-hidden />
-                      )}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="ib"
-                    aria-label={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
-                    title={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
-                    onClick={() => a.setFull(!full)}
-                  >
-                    {full ? (
-                      <Minimize2 size={15} strokeWidth={1.75} aria-hidden />
-                    ) : (
-                      <Maximize2 size={15} strokeWidth={1.75} aria-hidden />
-                    )}
-                  </button>
-                </>
-              )}
               <button
                 type="button"
                 className="ib"
-                aria-label="Minimize"
-                title="Minimize"
-                onClick={a.minimize}
+                aria-label="Memory"
+                title="Memory"
+                onClick={() => setMemory(true)}
               >
-                <Minus size={15} strokeWidth={2} aria-hidden />
+                <Brain size={15} strokeWidth={1.75} aria-hidden />
               </button>
+              <MoreButton label="Assistant menu" items={headItems} />
+              {phone && (
+                // a phone keeps Shrink and Minimize at hand (44 px targets)
+                <>
+                  <button
+                    type="button"
+                    className="ib"
+                    aria-label="Shrink"
+                    onClick={() => a.setShrunk(true)}
+                  >
+                    <ChevronDown size={15} strokeWidth={2} aria-hidden />
+                  </button>
+                  <button type="button" className="ib" aria-label="Minimize" onClick={a.minimize}>
+                    <Minus size={15} strokeWidth={2} aria-hidden />
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="x"
@@ -2995,6 +3219,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                 a={a}
                 btn={chatsBtn}
                 close={closeChats}
+                remove={setDropping2}
                 pick={(id) => {
                   setChats(false);
                   if (id === null) void a.newChat();
@@ -3002,19 +3227,14 @@ function Drawer({ a }: { a: AssistantApi }) {
                 }}
               />
             )}
-            {!phone && sees.length > 0 && (
-              <div className="where">
-                Sees
-                {sees.map((s) => (
-                  <span key={s}>{s}</span>
-                ))}
-              </div>
-            )}
-            {onMachine && (
-              <div className="rem local">
-                <Globe size={13} strokeWidth={1.75} aria-hidden />
-                Runs on this machine
-              </div>
+            {/* G1: one quiet line, the screen it sees and where it runs ("Gallery · this machine") */}
+            {((!phone && sees.length > 0) || onMachine) && (
+              <p
+                className="where"
+                aria-label={!phone && sees.length ? `Sees: ${sees.join(", ")}` : undefined}
+              >
+                {[!phone && sees[0], onMachine && "this machine"].filter(Boolean).join(" · ")}
+              </p>
             )}
 
             <div
@@ -3057,12 +3277,12 @@ function Drawer({ a }: { a: AssistantApi }) {
               )}
               {a.runsLeft && (
                 <div className="msg think flex-wrap" role="status">
-                  Its {a.runsLeft.going} run{a.runsLeft.going > 1 ? "s are" : " is"} still going.
+                  {a.runsLeft.going} run{a.runsLeft.going > 1 ? "s" : ""} going
                   <button type="button" className="chip" onClick={() => a.stopRuns(true)}>
-                    Stop its runs too
+                    Stop runs
                   </button>
                   <button type="button" className="chip" onClick={() => a.stopRuns(false)}>
-                    Leave them
+                    Leave
                   </button>
                 </div>
               )}
@@ -3090,16 +3310,14 @@ function Drawer({ a }: { a: AssistantApi }) {
               </>
             )}
             {limit && (
-              <>
-                <div role="alert" className="bar2 limit">
-                  <CircleAlert size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
-                  <span className="cap">
-                    <b>{limit.title}</b>
-                    <span>{limit.text}</span>
-                  </span>
-                </div>
-                <p className="fine">Your message is kept. The screen still works as usual.</p>
-              </>
+              // the notice bar (G6): one line, the composer off until it lifts
+              <div role="alert" className="bar2 limit">
+                <CircleAlert size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
+                <span className="min-w-0 flex-1 truncate">
+                  <b>{limit.title}</b>
+                  <span className="text-t2"> · {limit.sub}</span>
+                </span>
+              </div>
             )}
             {a.error && (
               <p role="alert" className="fine text-bad">
@@ -3125,8 +3343,7 @@ function Drawer({ a }: { a: AssistantApi }) {
             {!a.readOnly && autoTip && (
               <div className="tip" role="tooltip" id="auto-tip">
                 <b>Auto</b>
-                Runs safe steps without asking: generations on your machines, Hear it, saves you can
-                undo. Up to the cap. Deletes, anything off the machine and big runs still ask.
+                Safe steps run without asking. Deletes, off-machine and big runs still ask.
               </div>
             )}
             {!a.readOnly && modelTip && a.status?.provider?.model && (
@@ -3137,8 +3354,10 @@ function Drawer({ a }: { a: AssistantApi }) {
                 id="model-tip"
                 ref={modelCard}
               >
-                <span>Model</span>
-                <code>{a.status.provider.model}</code>
+                <b className="col-span-2">{modelName(a.status.provider.model)}</b>
+                <code className="col-span-2 -mt-1.5 truncate text-t2">
+                  {a.status.provider.model}
+                </code>
                 <span>Thinking</span>
                 <code>{a.status.provider.thinking ?? "off"}</code>
                 <span>Context</span>
@@ -3219,13 +3438,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                   rows={phone ? 1 : 2}
                   maxLength={4000}
                   disabled={!!limit}
-                  placeholder={
-                    limit
-                      ? limit.until
-                      : a.steering
-                        ? "Steer the answer…"
-                        : "Ask, or say what to do"
-                  }
+                  placeholder={limit ? limit.until : a.steering ? "Steer…" : "Ask · @ for takes"}
                   value={text}
                   aria-autocomplete="list"
                   aria-expanded={atOpen}
@@ -3311,6 +3524,32 @@ function Drawer({ a }: { a: AssistantApi }) {
                     aria-describedby={autoTip ? "auto-tip" : undefined}
                     title="Auto: safe steps run without asking"
                     onClick={() => void a.setAuto(!t?.auto)}
+                    onContextMenu={(e) =>
+                      openMenu(e, {
+                        title: "Auto",
+                        items: [
+                          {
+                            id: "auto.on",
+                            label: "On",
+                            checked: !!t?.auto,
+                            onPick: () => void a.setAuto(true),
+                          },
+                          {
+                            id: "auto.off",
+                            label: "Off",
+                            checked: !t?.auto,
+                            onPick: () => void a.setAuto(false),
+                          },
+                          a.status?.can_set_up && "-",
+                          a.status?.can_set_up && {
+                            id: "auto.settings",
+                            label: "Settings › Auto mode",
+                            icon: Settings,
+                            onPick: () => (a.close(), router.push("/settings?tab=assistant")),
+                          },
+                        ],
+                      })
+                    }
                     onMouseEnter={() => setAutoTip(true)}
                     onMouseLeave={() => setAutoTip(false)}
                     onFocus={() => setAutoTip(true)}
@@ -3333,15 +3572,38 @@ function Drawer({ a }: { a: AssistantApi }) {
                       className="aut mdl"
                       aria-expanded={modelTip}
                       aria-controls="model-tip"
+                      aria-label={`Model: ${a.status.provider.model}`}
                       onClick={() => setModelTip((v) => !v)}
+                      onContextMenu={(e) => {
+                        const id = a.status?.provider?.model ?? "";
+                        openMenu(e, {
+                          title: "Model",
+                          items: [
+                            {
+                              id: "model.change",
+                              label: "Change in Settings",
+                              icon: Settings,
+                              off: a.status?.can_set_up ? undefined : "Your admin picks it",
+                              onPick: () => (a.close(), router.push("/settings?tab=assistant")),
+                            },
+                            {
+                              id: "model.copy_id",
+                              label: "Copy model id",
+                              icon: Copy,
+                              onPick: () => copyText(id),
+                            },
+                          ],
+                        });
+                      }}
                     >
-                      <span className="min-w-0 truncate">{a.status.provider.model}</span>
+                      <span className="min-w-0 truncate">{modelName(a.status.provider.model)}</span>
+                      <ChevronDown size={12} strokeWidth={2} aria-hidden className="shrink-0" />
                     </button>
                   )}
                   <small>
                     {a.stopping ? null : atOpen ? (
                       <>
-                        <span className="kbd">↑↓</span> pick
+                        <span className="kbd">↑↓</span> <span className="kbd">↵</span>
                       </>
                     ) : a.steering ? null : picks ? (
                       !phone && (
@@ -3350,20 +3612,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                           picks
                         </>
                       )
-                    ) : (
-                      !phone && (
-                        <>
-                          {atts.length > 0 ? (
-                            "or paste, or drop"
-                          ) : (
-                            <>
-                              <span className="kbd">{shortcut()}</span> open or close ·{" "}
-                              <span className="kbd">@</span> takes
-                            </>
-                          )}
-                        </>
-                      )
-                    )}
+                    ) : null}
                   </small>
                   {a.steering && (
                     <button

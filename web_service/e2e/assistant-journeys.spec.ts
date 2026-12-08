@@ -224,7 +224,7 @@ test("J1 I open the assistant, ask what is on this screen, read the answer and c
   await expect(drawer()).toBeVisible();
   await expect(box()).toBeFocused();
   await expect(drawer().getByText("Hi. What should we make?")).toBeVisible();
-  await expect(drawer().getByText("Runs on this machine")).toBeVisible();
+  await expect(drawer().getByText(/this machine$/)).toBeVisible(); // G1: "Create · this machine"
   await expect(drawer().getByRole("button", { name: "Send" })).toBeDisabled();
   // Shift+Enter is a new line, not a send
   await box().fill("a");
@@ -378,7 +378,7 @@ test("J3 use this image and create video through ltx 10 sec", async () => {
   await expect(line("duration.frames: no such setting")).toHaveCount(0); // asked after useIn switched
   await expect(card).toHaveAccessibleName(/^Confirm: Generate a 5 s clip\?/); // the form says 5.0 s
 
-  await card.getByRole("button", { name: "GENERATE" }).click();
+  await card.getByRole("button", { name: "Generate" }).click();
   await expect(line(/^You clicked GENERATE · 1 /)).toBeVisible();
   await replied("Your clip is on its way.");
   await expect(
@@ -497,7 +497,6 @@ test("J6 I come back later in a new window, find my chat, and start a new one", 
     const list = drawer(p).getByRole("menu", { name: "Chats" });
     const rows = list.getByRole("menuitemradio");
     await expect(rows.first()).toHaveAttribute("aria-checked", "true");
-    await expect(rows.first()).toContainText("Open");
     await shot("j06-chats-list", p);
     await rows.nth(1).click();
     await expect(list).toBeHidden();
@@ -512,9 +511,9 @@ test("J6 I come back later in a new window, find my chat, and start a new one", 
     await rows.first().click();
     await expect(drawer(p).getByText("Hi. What should we make?")).toBeVisible();
     await drawer(p).getByRole("button", { name: "Memory" }).click();
-    await drawer(p).getByRole("tab", { name: "Chats" }).click();
+    await drawer(p).getByRole("tab", { name: "Summaries" }).click(); // G8
     await expect(
-      drawer(p).getByRole("list", { name: "Chats" }).getByRole("listitem").first(),
+      drawer(p).getByRole("list", { name: "Summaries" }).getByRole("listitem").first(),
     ).toContainText("chat · ");
     await shot("j06-memory-chats", p);
   } finally {
@@ -567,8 +566,8 @@ test("J7 I tell it a preference and a new chat remembers it", async () => {
     .filter({ hasText: "Likes warm, golden-hour light" })
     .getByRole("button", { name: "More for this item" })
     .click();
-  await drawer().getByRole("menuitem", { name: "Delete" }).click();
-  await expect(drawer().getByText("Nothing here yet.")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Delete" }).click(); // the shared menu, on the page
+  await expect(drawer().getByText("Nothing yet")).toBeVisible();
   await drawer().getByRole("button", { name: "Clear all" }).click();
   const clear = drawer().getByRole("region", { name: "Confirm: Clear all memory?" });
   await expect(clear).toBeVisible();
@@ -690,7 +689,7 @@ test("J9 I say Not now to a card, leave while one waits, and say yes to a delete
   const del = drawer().getByRole("region", { name: "Confirm: Delete shot three gulls?" });
   await expect(del).toBeVisible({ timeout: 30_000 });
   await shot("j09-delete-card");
-  await del.getByRole("button", { name: "DELETE" }).click();
+  await del.getByRole("button", { name: "Delete" }).click();
   await replied("Deleted.");
   await expect(line("Deleted shot three gulls")).toBeVisible();
   const r = await page.request.get(`/api/v1/studio/takes/${gull}`);
@@ -747,7 +746,7 @@ test("J10 the provider refuses or is down: the error is in plain words and I can
   );
   await say("do the thing");
   // the plain line; the checker's words only behind Details (board frame 7)
-  await expect(notes.last()).toContainText("The model gave a broken answer twice.", {
+  await expect(notes.last()).toContainText("Broken answer", {
     timeout: 30_000,
   });
   await expect(notes.last().getByRole("button", { name: "Retry" })).toBeVisible();
@@ -787,12 +786,10 @@ test("J11 a long request stops at the per-message cap, and a daily cap locks the
   });
   try {
     await say("one more");
-    const bar = drawer().getByRole("alert").filter({ hasText: "Daily limit reached" });
+    // G6: one line, "Daily limit · back at midnight"
+    const bar = drawer().getByRole("alert").filter({ hasText: "Daily limit" });
     await expect(bar).toBeVisible({ timeout: 30_000 });
-    await expect(bar).toContainText("You used today's 1 model call."); // singular (owner, 2026-11-25)
-    await expect(
-      drawer().getByText("Your message is kept. The screen still works as usual."),
-    ).toBeVisible();
+    await expect(bar).toContainText(/Daily limit · back /);
     await expect(box()).toBeDisabled();
     await expect(box()).toHaveAttribute("placeholder", /^Back /);
     await expect(drawer().getByRole("button", { name: "Send" })).toBeDisabled();
@@ -827,8 +824,8 @@ test("J12 the admin turns the assistant off and on in Settings: the drawer follo
     // plan 32: the Assistant stays in the dock; the drawer says the admin turned it off
     await page.reload();
     await open();
-    await expect(drawer()).toContainText("The Assistant is off");
-    await expect(drawer()).toContainText("Your admin turned it off.");
+    await expect(drawer().getByText("Off", { exact: true })).toBeVisible(); // G2
+    await expect(drawer()).toContainText("Ask your admin");
     await expect(box()).toBeHidden();
     await shot("j12-user-off");
 
@@ -896,7 +893,7 @@ test("J15 on a phone: a bottom sheet that shrinks to one line while it acts", as
     await p.goto("/");
     await open(p);
     await expect(drawer(p).getByRole("button", { name: "Shrink" })).toBeVisible();
-    await expect(drawer(p).getByText("Sees", { exact: true })).toBeHidden();
+    await expect(drawer(p).getByLabel(/^Sees:/)).toHaveCount(0);
     await shot("j15-phone-sheet", p);
     script(
       MODEL,
@@ -950,7 +947,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   );
   await say("make a rainy London still");
   // a · the box stays open while it works
-  await expect(box()).toHaveAttribute("placeholder", "Steer the answer…");
+  await expect(box()).toHaveAttribute("placeholder", "Steer…");
   await expect(drawer().getByRole("button", { name: "Stop" })).toBeVisible();
   await shot("j16-steer-working");
   // b · sent: at the bottom, dimmed, at the next step (the first model call runs by now)
@@ -961,7 +958,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   await expect(waiting).toContainText("at the next step");
   await shot("j16-steer-waiting");
   await replied("Done: a red bus behind her.");
-  await expect(drawer().getByText("at the next step")).toHaveCount(0);
+  await expect(drawer().getByText("Next step")).toHaveCount(0);
   // read after the first step's line, before the answer that follows it
   const read = drawer().locator(".msg.me").filter({ hasText: "add a red bus behind her" });
   const after = await read.evaluate((el) => {
@@ -974,7 +971,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   await shot("j16-steer-read");
   await expect(prompt()).toHaveValue("a rainy London street, a red bus behind her");
   expect(told(n)[1]).toContain("User: add a red bus behind her");
-  await expect(box()).toHaveAttribute("placeholder", "Ask, or say what to do");
+  await expect(box()).toHaveAttribute("placeholder", "Ask · @ for takes");
   await expect(drawer().getByRole("button", { name: "Stop" })).toHaveCount(0);
 
   // d · it finished first: my message starts the next answer
@@ -1067,9 +1064,8 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   await shot("d1-folded-open");
 
   // c · full screen and back (frame 9)
-  await drawer()
-    .getByRole("button", { name: /^Full screen/ })
-    .click();
+  await drawer().getByRole("button", { name: "Assistant menu" }).click(); // G1: the header's ⋯
+  await page.getByRole("menuitem", { name: /^Full screen/ }).click();
   await expect(drawer()).toHaveClass(/full/);
   await shot("d1-full-screen");
   await box().focus();
@@ -1080,7 +1076,8 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   // d · minimized while it works, then a new answer; it never covers Generate
   script(MODEL, { delay_s: 4, content: "Done: the window shot is set." });
   await say("set up the window shot");
-  await drawer().getByRole("button", { name: "Minimize" }).click();
+  await drawer().getByRole("button", { name: "Assistant menu" }).click();
+  await page.getByRole("menuitem", { name: "Minimize" }).click();
   await expect(drawer()).toBeHidden();
   await expect(page.getByRole("button", { name: "Open the Assistant · Working" })).toBeVisible();
   await shot("d1-minimized-working");
@@ -1176,7 +1173,7 @@ test("J18 Auto mode: the switch and a generation that runs by itself with Undo (
   await expect(
     drawer().getByText("Auto stops here: no time estimate for this run yet"),
   ).toBeVisible();
-  await card.getByRole("button", { name: "GENERATE" }).click();
+  await card.getByRole("button", { name: "Generate" }).click();
   await replied("Made the first.");
   await expect(
     page.getByRole("group", { name: "Run progress" }).getByRole("img", { name: "done" }).last(),
@@ -1302,10 +1299,10 @@ test("J20 Magic: I stop the Assistant while its runs go, and it offers to stop t
     await drawer().getByRole("button", { name: "Stop" }).click();
     const offer = drawer()
       .getByRole("status")
-      .filter({ hasText: /Its \d+ runs? (are|is) still going/ });
+      .filter({ hasText: /\d+ runs? going/ });
     await expect(offer).toBeVisible();
     await shot("j20-stop-its-runs");
-    await offer.getByRole("button", { name: "Stop its runs too" }).click();
+    await offer.getByRole("button", { name: "Stop runs" }).click();
     await expect(offer).toBeHidden();
     await expect(page.getByRole("button", { name: /^Stop runs \(\d+\)$/ })).toBeHidden({
       timeout: 60_000,

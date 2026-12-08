@@ -541,6 +541,12 @@ def _end(code: str, text: str, resets_at: str | None = None, limit: int | None =
     return up | {"error": err, "to": "reply"}
 
 
+def _failed(why: providers.CallError, **up) -> dict:
+    """A provider's failure as the turn's end: off, its usage limit (plan 62 P9, when it lifts) or provider."""
+    code = {"off": "off", "limit": "provider_limit"}.get(why.kind, "provider")
+    return _end(code, str(why), getattr(why, "resets_at", None), **up)
+
+
 def _sees(up: dict, s: dict, got: dict) -> None:
     """A plugin call's pictures (API 1.70) join this message's seen, as look_at's takes do."""
     if got.get("seen"):
@@ -828,7 +834,7 @@ class Assistant:
             return why | {"caps": caps}
         caps["model_calls"] += 1  # counted once its spend is
         if isinstance(why, providers.CallError):
-            return _end("off" if why.kind == "off" else "provider", str(why), caps=caps)
+            return _failed(why, caps=caps)
         if why:
             return {"caps": caps, "to": "steer"}  # steer sees the Stop and ends the turn
         # API 1.127: this call's prompt and cache hits go on every step from now (the Assistant chip)
@@ -1019,7 +1025,7 @@ class Assistant:
         if isinstance(why, dict):
             return why
         if isinstance(why, providers.CallError):
-            return _end("off" if why.kind == "off" else "provider", str(why))
+            return _failed(why)
         if why:  # a Stop: no summary
             return {"to": "reply"}
         sid = mem.summary_id(s["thread_id"])
