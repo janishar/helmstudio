@@ -291,6 +291,29 @@ export function addTakesOps(
   });
 }
 
+/** Loop: how many times a clip fits back to back, itself included, before the next clip on its track or `end`. */
+export function loopRoom(d: MixDoc, id: string, end = 3600): number {
+  const { track: t, clip: c } = find(d, id);
+  if (!t || !c) return 0;
+  const e = clipEnd(c);
+  const stop = Math.min(end, 3600, ...t.clips.filter((x) => x.at >= e - 1e-9).map((x) => x.at));
+  return 1 + Math.max(0, Math.floor((stop - e + 1e-9) / (c.out - c.in)));
+}
+
+/** Loop: the clip `times` in all, each copy right after the last (chained clip_duplicate with new_id). */
+export function loopOps(d: MixDoc, id: string, times: number): Op[] {
+  const ids: string[] = [];
+  let from = id;
+  const ops: Op[] = [];
+  for (let i = 1; i < times; i++) {
+    const n = freshId(d, "c", ids);
+    ids.push(n);
+    ops.push({ op: "clip_duplicate", id: from, new_id: n });
+    from = n;
+  }
+  return ops;
+}
+
 /** The track and clip under an id. */
 export function find(d: MixDoc, id: string): { track?: Track; clip?: Clip } {
   for (const t of d.tracks) {

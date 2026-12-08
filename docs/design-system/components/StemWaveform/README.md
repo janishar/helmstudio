@@ -22,6 +22,10 @@ Lane 46px, pill 38px, bar pitch 3.5px. Any width: bars only.
 ## States
 
 - Rest; **selected** `sel`: `0 0 0 2px t1` ring plus a 6px black 24% grip at each end (trim handles).
+- **Loop handle** `mx-lp` (selected only; MX3): a 14px black 30% circle with a white 10px ↻ (lucide Repeat), top 3px,
+  right 10px (left of the trim grip), opacity .75, 1 on hover. Drag right: whole repeats back to back, up to the next
+  clip; **ghosts** `mx-gh` (the pill's size, 1.5px dashed `t2`, 10px corners) show them while dragging. Same as the
+  clip menu's Loop › (×2, ×4, ×8, To end).
 - **Muted or not soloed**: the lane gets `mx-dim`, pills at opacity .3.
 - **Splitting** `mx-skl`: a `t1` 6% pill pulsing (1.6 s) with grey bars, until the stems land (MX2).
 

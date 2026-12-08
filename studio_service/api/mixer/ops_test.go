@@ -128,6 +128,11 @@ func TestClips(t *testing.T) {
 	if d.Duration() != 13 {
 		t.Fatal(d.Duration())
 	}
+	// Loop: chained duplicates, each from the last copy, back to back
+	l := run(t, d, `{"op":"clip_duplicate","id":"c3","new_id":"x1"}`, `{"op":"clip_duplicate","id":"x1","new_id":"x2"}`)
+	if x := l.Tracks[1].Clips; len(x) != 4 || x[2].At != 13 || x[3].ID != "x2" || x[3].At != 18 || x[3].In != 5 {
+		t.Fatalf("loop: %+v", x)
+	}
 	refusedWith(t, d, "Split inside", `{"op":"clip_split","id":"c2","at":20}`)
 	refusedWith(t, d, "can't start before", `{"op":"clip_trim","id":"c2","in":1}`)
 	refusedWith(t, d, "out is after its in", `{"op":"clip_trim","id":"c2","out":5}`)

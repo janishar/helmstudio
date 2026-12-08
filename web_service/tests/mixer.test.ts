@@ -15,6 +15,8 @@ import {
   faderTop,
   freshId,
   lengthOf,
+  loopOps,
+  loopRoom,
   mixZoom,
   rulerLabel,
   rulerStep,
@@ -148,6 +150,26 @@ describe("doc model", () => {
     expect(addTakesOps(d, [{ id: T, title: "Rain", seconds: 12.34567 }])).toEqual([
       { op: "track_add", track: { id: "t2", name: "Rain" } },
       { op: "clip_add", track: "t2", clip: { id: "c2", take_id: T, at: 0, out: 12.346 } },
+    ]);
+  });
+
+  it("loops a clip back to back up to the next clip or the mix's end", () => {
+    // c1 plays 2-12 (10 s); the next clip on its track at 42; another track ends at 35
+    const d = doc([
+      track({
+        clips: [
+          { id: "c1", take_id: T, at: 2, in: 1, out: 11 },
+          { id: "c9", take_id: T, at: 42, in: 0, out: 1 },
+        ],
+      }),
+      track({ id: "t2", clips: [{ id: "c3", take_id: T, at: 0, in: 0, out: 35 }] }),
+    ]);
+    expect(loopRoom(d, "c1")).toBe(4); // 2-12 and three more to 42
+    expect(loopRoom(d, "c1", 35)).toBe(3); // To end: whole repeats only
+    expect(loopRoom(d, "c9", lengthOf(d))).toBe(1); // ends the mix: no room
+    expect(loopOps(d, "c1", 3)).toEqual([
+      { op: "clip_duplicate", id: "c1", new_id: "c2" },
+      { op: "clip_duplicate", id: "c2", new_id: "c4" },
     ]);
   });
 

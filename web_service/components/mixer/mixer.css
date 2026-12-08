@@ -1153,6 +1153,33 @@
 .mx .mx-hd.r {
   right: 0;
 }
+/* the loop handle: a small ↻ grip at the top right, left of the trim grip; drag right repeats the clip */
+.mx .mx-lp {
+  position: absolute;
+  top: 3px;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  opacity: 0.75;
+  z-index: 3;
+  cursor: ew-resize;
+}
+.mx .mx-lp:hover {
+  opacity: 1;
+}
+.mx .mx-gh {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--t2);
+  pointer-events: none;
+}
 .mx .mx-q,
 .mx .mx-bt > button,
 .mx .mx-ab > button,

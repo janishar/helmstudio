@@ -5621,6 +5621,31 @@
       "clip"
      ]
     },
+    "clip.loop": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.loop.2": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.loop.4": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.loop.8": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.loop.end": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.regenerate": {
      "on": [
       "clip"
