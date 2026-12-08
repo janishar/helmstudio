@@ -9,9 +9,13 @@ cd "$(dirname "$self")/../runner_service" || exit 1
 if [ "$1" = --supervise ]; then
   shift 2
   echo $$ > ".run/$1.pid"; shift
-  trap 'kill $c; wait $c; exit 143' TERM INT
+  # each run in its own process group, killed whole when it ends: a SIGKILL of uvx alone left uv's python running
+  # on the old code, holding the health port, so the restart failed to bind and the supervisor stopped
+  set -m
+  trap 'kill -- -$c; wait $c; exit 143' TERM INT
   while :; do
-    "$@" & c=$!; wait $c; s=$?
+    "$@" </dev/null & c=$!; wait $c; s=$?
+    kill -KILL -- -$c 2>/dev/null
     [ $s -eq 70 ] || [ $s -eq 137 ] || exit $s
     echo "runner exited $s: restarting"; sleep 2
   done
