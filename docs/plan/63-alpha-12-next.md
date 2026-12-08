@@ -140,3 +140,10 @@ Open points (recommended first):
 2. A foreign `helmstudio` server: ask Replace / Cancel · add ours as `helmstudio-app` beside it.
 3. helm's URL: https 8320 with `ca_file` (one origin with the signed links) · http 8310 plus `ca_file` for links only.
 4. Session length: the usual refresh family (30 days, renewed by use) · a longer-lived token for helm.
+
+## Decided by the owner (2026-12-08): phase H
+
+"Approve, defaults" for the Connect Claude Code board (RedesignPipelinesEntry P13) and its open points: Settings only;
+a foreign `helmstudio` server asks Replace / Cancel (the app's own entry, even from a moved app, is replaced
+silently); helm uses the app's https URL with `ca_file`; the usual 30-day refresh renewed by use. The check's five
+fixes go in with the build.
