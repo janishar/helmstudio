@@ -5361,6 +5361,11 @@
      "on": [
       "selection"
      ]
+    },
+    "empty.add": {
+     "on": [
+      "empty"
+     ]
     }
    }
   }

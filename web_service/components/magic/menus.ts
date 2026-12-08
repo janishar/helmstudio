@@ -1277,15 +1277,18 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
         },
       ],
     };
+  // plan 62 MD19: Add (the dialog, every kind) and the lane's own kind; the others are in the dialog
+  const own = defaultKind(lane);
   return {
     title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
     items: [
-      ...KINDS.map((k) => ({
-        id: `empty.add.${k}`,
-        label: `Add ${KIND_LABEL[k]}`,
-        icon: kindIcon(k),
-        onPick: () => a.add(lane.id, at, k),
-      })),
+      { id: "empty.add", label: "Add", icon: Plus, onPick: () => a.add(lane.id, at) },
+      {
+        id: `empty.add.${own}`,
+        label: own === "frame" ? "Frame" : KIND_LABEL[own],
+        icon: kindIcon(own),
+        onPick: () => a.add(lane.id, at, own),
+      },
       "-",
       {
         id: "empty.paste",

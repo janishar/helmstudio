@@ -402,27 +402,24 @@ describe("the other things on the board", () => {
     expect(item(laneMenu(a, a.doc.lanes[0]).items, "Move up").off).toBe("It's the first lane");
   });
 
-  it("the empty lane at a time: Add each kind (Music and Sound greyed), Paste, Playhead here", () => {
+  it("the empty lane at a time: Add, its own kind, Paste, From Gallery, Playhead here (MD19)", () => {
     const a = actOn();
     const l7 = a.doc.lanes.find((l) => l.id === "l7")!;
     const m = emptyMenu(a, l7, 18 * 24);
     expect(m.title).toBe("Lane 7 · at 0:18");
     expect(labels(m.items)).toEqual([
-      "Add Video",
-      "Add Image",
-      "Add Voice",
-      "Add Music",
-      "Add Sound",
-      "Add Board frame",
+      "Add",
+      "Video",
       "-",
       "Paste",
       "From Gallery",
       "Playhead here",
     ]);
-    expect(item(m.items, "Add Music").off).toBeUndefined();
     expect(item(m.items, "Paste").off).toBe("Copy a block first");
-    item(m.items, "Add Video").onPick!();
+    item(m.items, "Video").onPick!();
     expect(a.add).toHaveBeenCalledWith("l7", 432, "video");
+    item(m.items, "Add").onPick!();
+    expect(a.add).toHaveBeenCalledWith("l7", 432);
   });
 
   it("an asset, a join, a tie mark and an effect badge", () => {

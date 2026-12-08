@@ -152,6 +152,8 @@ function magicMenus(): Item[][] {
     blockMenu(scripted, scene),
     laneMenu(scripted, scriptLane),
     emptyMenu(scripted, scriptLane, 0),
+    // plan 62 MD19: an empty lane offers its own kind (a free lane of stills)
+    emptyMenu(a, { id: "stills", name: "Stills", role: "free", kind: "image" }, 0),
     ...d.lanes.flatMap((l) => [laneMenu(a, l), emptyMenu(a, l, 0)]),
     ...d.lanes.map((l) =>
       laneMenu(
