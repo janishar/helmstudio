@@ -174,3 +174,4 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 
 1. Buses: **4 FX + 4 groups** (owner, 2026-12-09: "Yes, 4 + 4").
 2. FX effects: **Reverb (Room, Hall, Plate), Delay and Chorus** (+10 h) (owner, 2026-12-09: "Add Chorus").
+3. Send tap: **a pre/post switch per send**, post by default (+4 h) (owner, 2026-12-09: "Pre/post switch").
