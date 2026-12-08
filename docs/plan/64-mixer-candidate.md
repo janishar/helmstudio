@@ -1,6 +1,6 @@
 # Plan 64 · Mixer (candidate)
 
-**Scheduled for alpha.13 row 7** (owner, 2026-12-08: "plan our mixer for the next alpha"). Board first, then the open points one at a time.
+**Scheduled for alpha.13 row 7** (owner, 2026-12-08: "plan our mixer for the next alpha"). Board approved (owner, 2026-12-08: "approve the mixer board"): docs/mock/MixerBoard.dc.html, the milimomusic-style look (stem-coloured clips with mirrored white waveforms, card strips, knob arcs, segmented meters, master with spectrum), dark and Parchment. Open points next, one at a time, when alpha.13 starts.
 
 Candidate, not scheduled. Owner, 2026-12-08: "i want to add mixer new feature like magic - from
 https://github.com/mainza-ai/milimomusic help me know the feasiblity we will port the ui as it it with our light theme
