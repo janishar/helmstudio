@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The Mixer over helm mcp (API 1.148, plan 64 phase 2): each tool's calls, the ops inlined in both edit tools, a
@@ -81,5 +84,54 @@ func TestMCPMixer(t *testing.T) {
 	}
 	if o := outs["delete_mix"]; o["deleted"] != id {
 		t.Errorf("delete: %v", o)
+	}
+}
+
+// API 1.149: render_mix at the current revision, waiting for the job and saving the stems' ZIP to out;
+// send_mix_to_timeline at a given revision; mix_frame's read.
+func TestMCPMixRender(t *testing.T) {
+	defer func(p time.Duration) { pollEvery = p }(pollEvery)
+	pollEvery = time.Millisecond
+	f, cs, _ := mcpSession(t, "")
+	const id = "cccccccc-0000-4000-8000-000000000002"
+	base := "/v1/studio/mixer/mixes/" + id
+	var bodies []string
+	polls := 0
+	f.extra["GET "+base] = func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, `{"id":"`+id+`","revision":7}`) }
+	f.extra["POST "+base+"/render"] = func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, fmt.Sprint(b))
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"j1","kind":"mix","status":"queued"}`)
+	}
+	f.extra["GET /v1/studio/media-jobs/j1"] = func(w http.ResponseWriter, _ *http.Request) {
+		if polls++; polls < 2 {
+			fmt.Fprint(w, `{"id":"j1","status":"running"}`)
+			return
+		}
+		fmt.Fprint(w, `{"id":"j1","status":"succeeded","take_id":null,"url":"/files/u/o1/media/j1/export.mov"}`)
+	}
+	f.extra["GET "+base+"/frame"] = func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"at_s":%s,"section":"Verse","tracks":[],"master":{"gain_db":0,"lufs":null,"target":-14}}`, r.URL.Query().Get("at"))
+	}
+	out := filepath.Join(t.TempDir(), "stems.zip")
+	res, got := call(t, cs, "render_mix", map[string]any{"mix_id": id, "mode": "stems", "out": out})
+	if res.IsError || got["saved"] != out {
+		t.Fatalf("%s %v", text(res), got)
+	}
+	if b, _ := os.ReadFile(out); string(b) != "mov" {
+		t.Fatalf("saved %q", b)
+	}
+	if res, got = call(t, cs, "send_mix_to_timeline", map[string]any{"mix_id": id, "revision": 6, "name": "Cut"}); res.IsError ||
+		got["job"].(map[string]any)["id"] != "j1" {
+		t.Fatalf("%s %v", text(res), got)
+	}
+	if res, got = call(t, cs, "mix_frame", map[string]any{"mix_id": id, "at": 12.5}); res.IsError || got["at_s"] != 12.5 {
+		t.Fatalf("%s %v", text(res), got)
+	}
+	want := "map[mode:stems revision:7]\nmap[mode:send name:Cut revision:6]"
+	if strings.Join(bodies, "\n") != want {
+		t.Fatalf("bodies:\n%s", strings.Join(bodies, "\n"))
 	}
 }

@@ -4,8 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
+	"strconv"
+	"time"
 )
 
 // helm mcp's Mixer tools (API 1.148, plan 64 phase 2; contracts/README.md, Mixer): the mix routes as the signed-in
@@ -73,11 +76,89 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 			}
 			return map[string]any{"revision": m.Revision}, nil
 		}),
+		// API 1.149: renders are media jobs; absent revision is the current one; render_mix's out waits and saves
+		"render_mix": plain(func(ctx context.Context, in args) (any, error) {
+			out, err := in.localPath("out")
+			if err != nil {
+				return nil, err
+			}
+			raw, err := s.renderMix(ctx, in, in.pick("mode", "lufs"))
+			if err != nil || out == "" {
+				return map[string]any{"job": raw}, err
+			}
+			return s.waitMix(ctx, raw, out)
+		}),
+		"send_mix_to_timeline": plain(func(ctx context.Context, in args) (any, error) {
+			body := in.pick("name")
+			body["mode"] = "send"
+			raw, err := s.renderMix(ctx, in, body)
+			return map[string]any{"job": raw}, err
+		}),
+		"mix_frame": plain(func(ctx context.Context, in args) (any, error) {
+			at, _ := in["at"].(float64)
+			return s.get(ctx, mix(in)+"/frame?at="+strconv.FormatFloat(at, 'f', -1, 64))
+		}),
 		"delete_mix": plain(func(ctx context.Context, in args) (any, error) {
 			if err := s.c.callCtx(ctx, http.MethodDelete, "/v1/studio"+mix(in), nil, http.StatusNoContent, nil); err != nil {
 				return nil, err
 			}
 			return map[string]string{"deleted": in.str("mix_id")}, nil
 		}),
+	}
+}
+
+// renderMix posts a render of the mix (body's mode), at the given revision or the current one; the job.
+func (s *mcpServer) renderMix(ctx context.Context, in args, body map[string]any) (json.RawMessage, error) {
+	path := "/mixer/mixes/" + in.esc("mix_id")
+	if rev, ok := in["revision"]; ok {
+		body["revision"] = rev
+	} else {
+		var m struct {
+			Revision int `json:"revision"`
+		}
+		if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio"+path, nil, http.StatusOK, &m); err != nil {
+			return nil, err
+		}
+		body["revision"] = m.Revision
+	}
+	return s.send(ctx, http.MethodPost, path+"/render", body, http.StatusAccepted)
+}
+
+// waitMix polls a render until it ends (at most waitMax) and saves its file to out: a mix or master's take, the
+// stems' ZIP. Still running: the job as it is.
+func (s *mcpServer) waitMix(ctx context.Context, raw json.RawMessage, out string) (any, error) {
+	tool := ctx
+	ctx, cancel := context.WithTimeout(ctx, waitMax)
+	defer cancel()
+	for {
+		var j struct {
+			mediaJob
+			URL *string `json:"url"`
+		}
+		if err := json.Unmarshal(raw, &j); err != nil {
+			return nil, err
+		}
+		switch {
+		case j.Status == "succeeded" && j.URL != nil:
+			link, err := s.c.fileLink(*j.URL)
+			if err == nil {
+				err = fetch(tool, s.c.hc(), link, out)
+			}
+			return map[string]any{"job": raw, "saved": out}, err
+		case j.Status == "succeeded" && j.TakeID != nil:
+			saved, err := s.c.saveExport(tool, *j.TakeID, out, io.Discard)
+			return map[string]any{"job": raw, "saved": saved}, err
+		case j.Status == "succeeded", j.Status == "failed", j.Status == "cancelled":
+			return map[string]any{"job": raw}, nil
+		}
+		select {
+		case <-ctx.Done():
+			return map[string]any{"job": raw}, nil
+		case <-time.After(pollEvery):
+		}
+		var err error
+		if raw, err = s.get(tool, "/media-jobs/"+url.PathEscape(j.ID)); err != nil {
+			return nil, err
+		}
 	}
 }
