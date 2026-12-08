@@ -3126,7 +3126,7 @@
     font-size: 11px;
     color: var(--t2);
   }
-  .ast .skl {
+  .ast .sku {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -3140,18 +3140,18 @@
     font-size: 12px;
     text-align: left;
   }
-  .ast .skl span {
+  .ast .sku span {
     flex: 1 1 auto;
   }
-  .ast .skl small {
+  .ast .sku small {
     font-size: 11px;
     color: var(--t2);
   }
-  .ast .skl svg {
+  .ast .sku svg {
     flex: 0 0 auto;
     color: var(--a2);
   }
-  .ast .skl + * {
+  .ast .sku + * {
     margin-top: 6px;
   }
   .ast .skb {
@@ -3176,7 +3176,7 @@
     color: var(--t2);
   }
   /* the phone sheet: every tap is 44 px (item 23) */
-  .ast.sheet :is(.ib, .x, .un, .snd, .no, .sum, .pr, .mmore, .skl) {
+  .ast.sheet :is(.ib, .x, .un, .snd, .no, .sum, .pr, .mmore, .sku) {
     min-width: 44px;
     min-height: 44px;
   }

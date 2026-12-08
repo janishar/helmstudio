@@ -1474,7 +1474,7 @@ function Editor({ board }: { board: Board }) {
             </>
           )}
         </div>
-        <p role="status" className="m-0 -mt-2 min-h-4 px-1 text-[12px] text-t2">
+        <p role="status" className="sr-only">
           {said}
         </p>
         <FrameDialog
