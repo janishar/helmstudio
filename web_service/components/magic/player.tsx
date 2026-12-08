@@ -6,7 +6,7 @@
 // the stage has the canvas's shape and each take fills it by the board's fit; a video plays by its seconds, so a take
 // at another fps is retimed.
 import { useEffect, useRef, useState } from "react";
-import { Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { PanelRight, Pause, PictureInPicture2, Play, SkipBack, SkipForward } from "lucide-react";
 import { clock, duration, objectFit, shown, type Doc, type Takes } from "@/lib/magic";
 import { pictures, playable } from "@/lib/magic-play";
 import { Preview } from "@/lib/timeline-preview";
@@ -44,6 +44,7 @@ export function Player({
   onPlaying,
   apiRef,
   docked = false,
+  onPlace,
 }: {
   doc: Doc;
   takes: Takes;
@@ -53,6 +54,8 @@ export function Player({
   apiRef: React.RefObject<PlayerApi | null>;
   /** at the side panel's top (S5), not floating */
   docked?: boolean;
+  /** while the side panel is open: docked, Float (PictureInPicture2) floats it; floating, Dock puts it back */
+  onPlace?: () => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -250,6 +253,17 @@ export function Player({
             {clock(frame, fps, true)}
             <span className="text-t2"> / {clock(total, fps, true)}</span>
           </span>
+          {onPlace && (
+            <button
+              type="button"
+              className="skp"
+              aria-label="Float"
+              title="Float"
+              onClick={onPlace}
+            >
+              <PictureInPicture2 size={13} aria-hidden />
+            </button>
+          )}
           <span className="skp">{fullBtn}</span>
         </div>
       </div>
@@ -282,6 +296,11 @@ export function Player({
         >
           ▢
         </button>
+        {onPlace && (
+          <button type="button" aria-label="Dock" title="Dock" onClick={onPlace}>
+            <PanelRight size={12} aria-hidden />
+          </button>
+        )}
         {fullBtn}
       </div>
       {vid}

@@ -271,6 +271,9 @@ function Editor({ board }: { board: Board }) {
   );
   // the side panel: open by default, a closed one remembered in this browser ("0"), as on Create and the Timeline
   const [panel, setPanel] = useStoredFlag(PANEL);
+  // the player docked at the panel's top (S5), or floating while the panel stays open (owner, 2026-12-08: "give
+  // floating screen option even the menu is not closed"); remembered in this browser
+  const [dockPlayer, setDockPlayer] = useStoredFlag("magic-player-docked");
   // plan 62 MD1: a stage's page in the side panel (a selection shows its block instead)
   const [stagePage, setStagePage] = useState<Stage["id"] | null>(null);
   // a block picked on the board leaves the stage's page
@@ -1415,8 +1418,9 @@ function Editor({ board }: { board: Board }) {
                 onKeep={(id) => setKept((k) => [...k, `dip:${id}`])}
               />
               {/* S5 (open point 2): the player docks at the side panel's top while it is open, else it floats */}
-              {(!panel || phone) && (
+              {(!panel || phone || !dockPlayer) && (
                 <Player
+                  onPlace={panel && !phone ? () => setDockPlayer(true) : undefined}
                   doc={doc}
                   takes={takes}
                   frame={frame}
@@ -1699,9 +1703,10 @@ function Editor({ board }: { board: Board }) {
               onClose={() => setAnimatic(null)}
             />
           )}
-          {!phone && animatic === null && (
+          {!phone && animatic === null && dockPlayer && (
             <Player
               docked
+              onPlace={() => setDockPlayer(false)}
               doc={doc}
               takes={takes}
               frame={frame}
