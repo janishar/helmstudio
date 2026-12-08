@@ -1082,14 +1082,24 @@ function BlockView({
           >
             {sectionsOf(b, take, b.length / fps)
               .filter((c) => c.start_s * fps < b.length)
-              .map((c, i) => {
+              .map((c, i, all) => {
                 const at = b.at + Math.round(c.start_s * fps);
+                // the label fits the gap to the next marker; under 36 px only the tick stays (owner, 2026-12-09:
+                // "when size goes below a certain level remove the marker names"); the name is its tooltip
+                const next = all[i + 1] ? all[i + 1].start_s : b.length / fps;
+                const gap = (next - c.start_s) * fps * pf - 4;
+                const named = gap >= 36;
                 return (
                   <button
                     key={i}
                     type="button"
                     className="pointer-events-auto absolute top-0 h-3.5 max-w-[80px] truncate border-l-2 pl-1 text-left text-[11px] leading-[14px] text-t1"
-                    style={{ left: c.start_s * fps * pf, borderLeftColor: sectionColor(c.label) }}
+                    style={{
+                      left: c.start_s * fps * pf,
+                      borderLeftColor: sectionColor(c.label),
+                      width: named ? undefined : 8,
+                      maxWidth: named ? Math.min(80, gap) : undefined,
+                    }}
                     title={c.guess ? `${c.label} · about here (from the lyrics)` : c.label}
                     aria-label={`${c.label} at ${clock(at, fps)}`}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1102,7 +1112,7 @@ function BlockView({
                       openMenu(e, sectionMenu(act, b, c.label, at));
                     }}
                   >
-                    {c.label}
+                    {named ? c.label : null}
                   </button>
                 );
               })}
