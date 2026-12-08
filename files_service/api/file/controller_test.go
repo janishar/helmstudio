@@ -46,6 +46,16 @@ func TestServe(t *testing.T) {
 	if w := serve(http.MethodHead, link(key)); w.Code != 200 {
 		t.Fatalf("HEAD: %d", w.Code)
 	}
+	// API 1.151: an SVG take's drawing loads nothing from outside even when opened on its own
+	svg := "u/a/run/0.svg"
+	if err := store.Put(context.Background(), svg, strings.NewReader("<svg/>"), 6, svgType); err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(http.MethodGet, link(svg)); w.Code != 200 || w.Header().Get("Content-Type") != "image/svg+xml" ||
+		w.Header().Get("Content-Security-Policy") != "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox" ||
+		w.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("SVG: %d %v", w.Code, w.Header())
+	}
 	if w := serve(http.MethodGet, strings.Replace(link(key), "front", "back", 1)); w.Code != 403 || w.Header().Get("Cache-Control") != "" {
 		t.Fatalf("tampered: %d %v", w.Code, w.Header()) // a refusal is never cached
 	}

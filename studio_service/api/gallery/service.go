@@ -105,6 +105,7 @@ func take(ctx context.Context, tx pgx.Tx, query string, args ...any) (model.Take
 type Filter struct {
 	Kind, Source, SessionID, BatchID string
 	Starred                          *bool
+	Format                           string   // API 1.151: svg = only SVG takes, png = image takes that are not; "" all
 	Words                            []string // q split on whitespace
 	Order                            string   // API 1.44: newest (default), oldest, starred, name
 	Stack                            bool     // API 1.126: one item per stack, its cover
@@ -214,6 +215,9 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 		}
 		starred := text == "true"
 		filter.Starred = &starred
+	}
+	if filter.Format = query.Get("format"); filter.Format != "" && filter.Format != "png" && filter.Format != "svg" {
+		return filter, "format must be png or svg" // API 1.151
 	}
 	if sessionParam && query.Has("session_id") {
 		if filter.SessionID = query.Get("session_id"); !utility.IsUUID(filter.SessionID) {
@@ -327,6 +331,12 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	}
 	if filter.Starred != nil {
 		where(`t.starred = $?`, *filter.Starred)
+	}
+	switch filter.Format { // API 1.151 (contracts/README.md, Image to SVG)
+	case "svg":
+		where(`t.svg IS NOT NULL`)
+	case "png":
+		where(`t.kind = 'image' AND t.svg IS NULL`)
 	}
 	if filter.SessionID != "" {
 		where(`t.session_id = $?`, filter.SessionID)
@@ -1066,6 +1076,10 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	_ = json.Unmarshal(row.SourceMap, &out.SourceMap)
 	_ = json.Unmarshal(row.Place, &out.Place) // API 1.126: null leaves it nil
 	_ = json.Unmarshal(row.Code, &out.Code)   // API 1.137: null leaves it nil
+	var svg dto.SvgFile                       // API 1.151: an SVG take (contracts/README.md, Image to SVG)
+	if json.Unmarshal(row.Svg, &svg) == nil && svg.Key != "" {
+		out.Format, out.Svg = "svg", &dto.TakeSvg{URL: signer.Sign(svg.Key), Bytes: svg.Bytes}
+	}
 	if out.Parents == nil {
 		out.Parents = []string{}
 	}
