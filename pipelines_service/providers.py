@@ -36,7 +36,9 @@ import re
 import socket
 import tempfile
 import time
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpcore2  # the SDK's own HTTP stack (openai depends on httpx2)
 import httpx2
@@ -72,9 +74,49 @@ ALLOWED = [ipaddress.ip_network(n) for n in
 
 
 class CallError(Exception):
-    def __init__(self, kind: str, message: str, retry_after: float | None = None) -> None:
+    def __init__(self, kind: str, message: str, retry_after: float | None = None, resets_at: str | None = None) -> None:
         super().__init__(message)
-        self.kind, self.retry_after = kind, retry_after  # network | answer | refused | off
+        self.kind, self.retry_after = kind, retry_after  # network | answer | refused | off | limit
+        self.resets_at = resets_at  # limit: when the provider's usage limit lifts (ISO, UTC), if its text says
+
+
+# the provider's own usage limit in its error text (plan 62 P9, alpha.12 row 10): Claude Code's "Claude AI usage limit
+# reached|<epoch>", "5-hour limit reached ∙ resets 4:30am", "You've hit your limit · resets 4am (Asia/Calcutta)"
+LIMIT = re.compile(r"usage limit|limit reached|hit your limit", re.IGNORECASE)
+RESET_EPOCH = re.compile(r"\|(\d{9,11})\b")
+RESET_AT = re.compile(r"resets?(?: at)? (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?:\s*\(([\w+/-]+)\))?", re.IGNORECASE)
+
+
+def resets_of(text: str, now: float | None = None) -> str | None:
+    """When a usage limit lifts (ISO, UTC) from its text: an epoch, or a clock time with its zone; else None (a time
+    without a zone could be any zone)."""
+    if m := RESET_EPOCH.search(text):
+        return datetime.fromtimestamp(int(m[1]), UTC).isoformat().replace("+00:00", "Z")
+    m = RESET_AT.search(text)
+    if not m or not m[4]:
+        return None
+    try:
+        zone = ZoneInfo(m[4])
+    except ZoneInfoNotFoundError, ValueError:
+        return None
+    h, mi, ap = int(m[1]), int(m[2] or 0), (m[3] or "").lower()
+    if h > 23 or mi > 59 or (ap and not 1 <= h <= 12):
+        return None
+    h = h % 12 + (12 if ap == "pm" else 0) if ap else h
+    at = datetime.fromtimestamp(time.time() if now is None else now, zone)
+    t = at.replace(hour=h, minute=mi, second=0, microsecond=0)
+    if t <= at:
+        t += timedelta(days=1)
+    return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def limit_error(name: str, raw: str) -> CallError | None:
+    """A provider's usage-limit refusal as a `limit` CallError ("Claude limit reached"), never retried; else None."""
+    if not LIMIT.search(raw):
+        return None
+    log.info("%s: usage limit: %s", name, raw[:300])
+    who = "Claude" if "claude" in name.lower() or "anthropic" in name.lower() else name
+    return CallError("limit", f"{who} limit reached", resets_at=resets_of(raw))
 
 
 # tool calls an answer may carry (API 1.100: 12, from 4; a Magic board starts views for each of its assets at once)
@@ -241,6 +283,9 @@ def _classify(name: str, e: Exception) -> CallError:
         return CallError("network", f"{name}: could not connect")
     if isinstance(e, openai.APIStatusError):
         code = e.status_code
+        body = e.body.get("message") if isinstance(e.body, dict) else None
+        if (code == 429 or code >= 500) and (hit := limit_error(name, str(body or e.message))):
+            return hit
         if code == 429 or code >= 500:
             after = None
             try:

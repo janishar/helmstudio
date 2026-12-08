@@ -192,3 +192,30 @@ def test_a_local_encoding_error_is_never_could_not_connect():
     except UnicodeEncodeError as e:
         got = str(providers._classify("anthropic", e))
     assert got == f"anthropic: {providers.KEY_CHARS_TEXT}"
+
+
+def test_a_usage_limit_is_named_with_its_reset_and_never_retried():
+    # plan 62 P9 (alpha.12 row 10): the Claude Code bridge's 503 with the CLI's limit text
+    import httpx2
+    import openai
+
+    import assistant
+
+    def refused(text, code=503):
+        r = httpx2.Response(code, request=httpx2.Request("POST", "http://bridge/v1/chat/completions"))
+        return openai.APIStatusError("bridge", response=r, body={"message": text, "type": "bridge"})
+
+    now = 1765170000  # 2025-12-08 05:00 UTC, 10:30 in Asia/Calcutta
+    assert providers.resets_of("You've hit your limit · resets 4:30pm (Asia/Calcutta)", now) == "2025-12-08T11:00:00Z"
+    assert providers.resets_of("resets 4am (Asia/Calcutta)", now) == "2025-12-08T22:30:00Z"  # tomorrow
+    assert providers.resets_of("Claude AI usage limit reached|1765180800") == "2025-12-08T08:00:00Z"
+    assert providers.resets_of("5-hour limit reached ∙ resets 4:30am") is None  # no zone: no time
+    e = providers._classify("claude-code-bridge", refused("Claude AI usage limit reached|1765180800"))
+    assert (e.kind, str(e), e.resets_at) == ("limit", "Claude limit reached", "2025-12-08T08:00:00Z")
+    assert providers._classify("deepseek", refused("server overloaded")).kind == "network"
+    assert assistant._failed(e)["error"] == {
+        "code": "provider_limit",
+        "text": "Claude limit reached",
+        "resets_at": "2025-12-08T08:00:00Z",
+    }
+    assert assistant._failed(providers.CallError("network", "x: timed out"))["error"]["code"] == "provider"

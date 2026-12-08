@@ -8513,9 +8513,9 @@ components:
       additionalProperties: false
       description: 'twin of assistant.schema.json error: why a turn ended early'
       properties:
-        code: {type: string, enum: [cap_message, cap_day, cap_tokens, cap_look_at, answer, provider, 'off', internal]}
+        code: {type: string, enum: [cap_message, cap_day, cap_tokens, cap_look_at, answer, provider, provider_limit, 'off', internal], description: 'plan 62 P9: provider_limit, the model provider''s own usage limit (a subscription''s 5-hour limit, the bridge''s 503 text); `resets_at` when its text names a time'}
         text: {type: string, minLength: 1, maxLength: 500}
-        resets_at: {type: string, format: date-time}
+        resets_at: {type: string, format: date-time, description: 'when a per-user cap or a provider_limit lifts'}
         limit: {type: integer, minimum: 0, description: 'API 1.57: a per-user cap: the cap it hit (calls or tokens a day, looks an hour); the drawer unlocks once the current cap is above it'}
     AssistantLimits:
       type: object

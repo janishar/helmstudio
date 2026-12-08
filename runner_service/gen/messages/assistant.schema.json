@@ -643,10 +643,11 @@
             "cap_look_at",
             "answer",
             "provider",
+            "provider_limit",
             "off",
             "internal"
           ],
-          "description": "cap_message: a per-message cap ended the turn; cap_day, cap_tokens, cap_look_at: a per-user cap (the message is kept); answer: the model's answer failed its schema twice; provider: the model provider failed; off: the assistant or its provider is off"
+          "description": "cap_message: a per-message cap ended the turn; cap_day, cap_tokens, cap_look_at: a per-user cap (the message is kept); answer: the model's answer failed its schema twice; provider: the model provider failed; provider_limit (plan 62 P9): the provider's own usage limit (a subscription's 5-hour limit), resets_at when its text names a time; off: the assistant or its provider is off"
         },
         "text": {
           "type": "string",

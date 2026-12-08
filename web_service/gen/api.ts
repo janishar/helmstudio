@@ -8774,10 +8774,16 @@ export interface components {
         };
         /** @description twin of assistant.schema.json error: why a turn ended early */
         AssistantError: {
-            /** @enum {string} */
-            code: "cap_message" | "cap_day" | "cap_tokens" | "cap_look_at" | "answer" | "provider" | "off" | "internal";
+            /**
+             * @description plan 62 P9: provider_limit, the model provider's own usage limit (a subscription's 5-hour limit, the bridge's 503 text); `resets_at` when its text names a time
+             * @enum {string}
+             */
+            code: "cap_message" | "cap_day" | "cap_tokens" | "cap_look_at" | "answer" | "provider" | "provider_limit" | "off" | "internal";
             text: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description when a per-user cap or a provider_limit lifts
+             */
             resets_at?: string;
             /** @description API 1.57: a per-user cap: the cap it hit (calls or tokens a day, looks an hour); the drawer unlocks once the current cap is above it */
             limit?: number;
