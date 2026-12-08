@@ -420,9 +420,15 @@ async function restartRunner() {
   runners.restartOne(i.env);
 }
 
+// the Dock icon only while a window is shown: macOS 27.2 draws no menu-bar menu of an app with a Dock icon (a
+// "regular" app) over another app's full-screen Space (github.com/openai/codex/issues/59930), so the last window
+// closed (Ready's setup window, Settings, an update or runner window) hides it again, as hideAll does
+const shown = new Set<BrowserWindow>();
+
 // HELMSTUDIO_HIDE=1 (test runs): windows are never shown, so a driven run stays off the screen
 function reveal(w: BrowserWindow) {
   if (process.env.HELMSTUDIO_HIDE === '1' || w.isDestroyed()) return;
+  shown.add(w);
   app.dock?.show();
   w.show();
   w.focus();
@@ -430,6 +436,7 @@ function reveal(w: BrowserWindow) {
 
 function hideAll() {
   for (const w of BrowserWindow.getAllWindows()) w.hide();
+  shown.clear();
   app.dock?.hide();
 }
 
@@ -881,6 +888,7 @@ ipcMain.handle('studio-reveal', (e, p: unknown) => {
 
 app.on('second-instance', showApp);
 app.on('activate', showApp);
+app.on('browser-window-created', (_, w) => w.once('closed', () => shown.delete(w) && !shown.size && app.dock?.hide()));
 app.on('window-all-closed', () => {}); // the menu-bar item stays
 app.on('before-quit', (e) => {
   if (quitting) return;
