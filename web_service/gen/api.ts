@@ -4226,7 +4226,8 @@ export interface paths {
         /**
          * From 1.148: a new mix (revision 1): empty, from takes, or from a document
          * @description contracts/README.md, Mixer. An empty body is "Untitled mix" with no tracks, the master at −14 LUFS with its
-         *     limiter on. `takes` (your ready audio takes, at most 16) makes one track per take, named by its title, its
+         *     limiter on. With no `name`, a mix with a take is named from its first take (a stem's: "<song> · mix"); an
+         *     "Untitled mix" names itself so on its first edit that leaves it a take. `takes` (your ready audio takes, at most 16) makes one track per take, named by its title, its
          *     clip the whole take at 0:00. `doc` starts it from a whole document (the mix rules must hold; every take it names
          *     must be your audio take). 409 at 100 mixes (`You have 100 mixes; delete some first.`). 422 `name must be 1-80
          *     characters`, `doc and takes are not allowed together`, a mix rule (`tracks[2].clips[1]: it overlaps the clip
@@ -12053,7 +12054,7 @@ export interface components {
             next_cursor: string | null;
         };
         MixCreate: {
-            /** @description absent: Untitled mix */
+            /** @description absent: named from its first take (a stem's: "<song> · mix"), else Untitled mix */
             name?: string;
             /** @description a track per take, its clip the whole take at 0:00 */
             takes?: string[];
