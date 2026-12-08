@@ -24,6 +24,7 @@ import {
   applyNodeChanges,
   useConnection,
   useReactFlow,
+  useViewport,
   type Connection,
   type Edge,
   type FinalConnectionState,
@@ -35,7 +36,7 @@ import {
   Check,
   CircleSlash,
   Copy,
-  Eye,
+  Maximize,
   GitCommitHorizontal,
   LayoutGrid,
   Plus,
@@ -47,6 +48,7 @@ import {
 } from "lucide-react";
 import { key as keyOf, mod, openMenu } from "@/components/context-menu";
 import { Thumb } from "@/components/media";
+import { EmptyState, Info } from "@/components/kit";
 import { Head, Panel, Problems, envText, nodeName, valueText } from "@/components/graph/panel";
 import { api, ApiError, errorText, message, ok, type S } from "@/lib/api";
 import {
@@ -148,8 +150,9 @@ export type GraphProps = {
   /** the live palette (GET /v1/studio/nodes) and its groups; null when it can't be read (the workflow's own kinds
    * stand in, so the graph can still be seen) */
   palette: { map: Palette; groups: S<"NodePalette">["groups"] } | null;
-  /** the top bar; `extra` goes on its right (the assistant's Undo) */
-  topBar: (badge: string, extra?: React.ReactNode) => React.ReactNode;
+  /** the top bar: the workflow ▾'s label; `extra` on its right (the assistant's Undo); `meta` after the workflow ▾
+   * (CD16: node count, problems, saved) */
+  topBar: (label: string, extra?: React.ReactNode, meta?: React.ReactNode) => React.ReactNode;
   overrides: Record<string, ParamValue>;
   onParamSet: (key: string) => void;
   /** a workflow saved, copied or reloaded here; `open`: it is the one this view holds (open it) */
@@ -582,6 +585,7 @@ function Graph({
       items: [
         { label: "Add node…", icon: Plus, keys: "A", onPick: () => openSearch(undefined, at) },
         { label: "Tidy layout", icon: LayoutGrid, onPick: () => void tidy() },
+        { label: "Fit", icon: Maximize, onPick: () => void rf.fitView({ ...FIT, duration: 200 }) },
         "-",
         {
           label: "Undo",
@@ -735,14 +739,34 @@ function Graph({
   );
 
   const count = Object.keys(doc.nodes).length;
-  const badge = [
-    cur.title,
-    `${count} node${count === 1 ? "" : "s"}`,
-    problems.length ? `${problems.length} problem${problems.length === 1 ? "" : "s"}` : "valid",
-    saving === "saving" ? "saving…" : saving === "failed" ? "not saved" : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const nProblems = `${problems.length} problem${problems.length === 1 ? "" : "s"}`;
+  // the problems list is the inspector's when nothing is selected
+  const showProblems = () => selectOnly(null, null);
+  const savedText =
+    saving === "saving"
+      ? "Saving…"
+      : saving === "failed"
+        ? "Not saved"
+        : cur.source === "mine" && doc === savedDoc
+          ? "Saved"
+          : "";
+  const meta = (
+    <>
+      <span className="tag">
+        {count} node{count === 1 ? "" : "s"}
+      </span>
+      {problems.length > 0 && (
+        <button type="button" className="tag text-bad" onClick={showProblems}>
+          {nProblems}
+        </button>
+      )}
+      {savedText && (
+        <span role="status" className="text-meta text-t2">
+          {savedText}
+        </span>
+      )}
+    </>
+  );
   const p = shown?.progress;
   const out = take ?? shown?.outputs[0];
   const groupTitle = (kind: string) =>
@@ -753,12 +777,13 @@ function Graph({
     <GraphCtx value={ctx}>
       <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-5 pt-4 pb-5">
         {topBar(
-          badge,
+          cur.title,
           ai.changed && (
             <button type="button" className="chip bevel" onClick={ai.undo}>
               Undo assistant changes
             </button>
           ),
+          meta,
         )}
         {notice && (
           <p role="status" className="rounded-xl bg-s2 px-3 py-2 text-[13px]">
@@ -882,54 +907,21 @@ function Graph({
             />
           )}
           <div className="pointer-events-none absolute inset-x-4 bottom-4 flex flex-wrap items-end justify-between gap-3">
-            <div className="pointer-events-auto flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="bevel flex h-10 items-center gap-1.5 rounded-field border border-line bg-s2 px-3.5 text-[13px]"
-                title="Add node (A, or double-click the canvas)"
-                onClick={() => openSearch()}
-              >
-                <Plus size={16} strokeWidth={2} aria-hidden />
-                Add node
-              </button>
-              <button
-                type="button"
-                className="bevel h-10 rounded-field border border-line bg-s2 px-3.5 text-[13px]"
-                onClick={() => void tidy()}
-              >
-                Tidy layout
-              </button>
-              <button
-                type="button"
-                className="key h-10 px-4 text-[13px]"
-                title="Generate (⌘ or Ctrl + Enter)"
-                disabled={busy || blocked}
-                aria-describedby={blocked ? "graph-problems" : undefined}
-                onClick={() => void generateNow()}
-              >
-                {busy
-                  ? "Sending…"
-                  : blocked
-                    ? `${problems.length} problem${problems.length === 1 ? "" : "s"}`
-                    : anyActive
-                      ? "Add to queue"
-                      : "Generate"}
-              </button>
-              <span className="flex flex-wrap items-center gap-2.5 px-1.5 text-[12px] text-t2">
-                {LEGEND.map(([l, c]) => (
-                  <span key={l} className="flex items-center gap-[5px]">
-                    <i className="block size-2 rounded-full" style={{ background: c }} />
-                    {l}
-                  </span>
-                ))}
-                {ai.added.length > 0 && (
-                  <span className="mono">ringed = added by the assistant</span>
-                )}
-              </span>
-            </div>
+            <Toolbar
+              onAdd={() => openSearch()}
+              onTidy={() => void tidy()}
+              canUndo={h.past.length > 0}
+              canRedo={h.future.length > 0}
+              onUndo={() => dispatch({ type: "undo" })}
+              onRedo={() => dispatch({ type: "redo" })}
+              ringed={ai.added.length > 0}
+            />
             <div
-              className="pointer-events-auto box-border w-[280px] shrink-0 rounded-xl border border-line bg-s2 p-2"
-              style={{ boxShadow: "0 12px 32px color-mix(in srgb, var(--shd) 50%, transparent)" }}
+              className="pointer-events-auto box-border flex w-[240px] shrink-0 flex-col gap-2 border border-s5 bg-s2 p-2"
+              style={{
+                borderRadius: "18px 18px 18px 7px",
+                boxShadow: "0 12px 32px color-mix(in srgb, var(--shd) 50%, transparent)",
+              }}
             >
               {out?.kind === "image" || out?.kind === "video" ? (
                 <Thumb
@@ -938,36 +930,48 @@ function Graph({
                   className="rounded-lg bg-inset"
                 />
               ) : (
-                <div className="flex aspect-video flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-dash text-[12px] text-t2">
-                  {shown?.status === "failed" ? (
-                    <>
-                      <TriangleAlert size={16} aria-hidden />
-                      Failed
-                    </>
-                  ) : (
-                    <>
-                      <Eye size={16} aria-hidden />
-                      Live preview
-                    </>
-                  )}
+                <div className="flex aspect-video flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-dash text-meta text-t2">
+                  {shown?.status === "failed" && <TriangleAlert size={16} aria-hidden />}
+                  {shown?.status === "failed" ? "Failed" : "Preview"}
                 </div>
               )}
-              <div className="mono flex justify-between px-1 pt-2 pb-0.5 text-[11px] text-t2">
-                <span>
-                  {p && shown?.status === "running"
-                    ? `${nodeName(doc, schemas, p.node)} ${p.step} / ${p.of}`
-                    : shown
-                      ? {
+              {shown && (
+                <div className="mono flex justify-between px-1 text-micro text-t2">
+                  <span>
+                    {p && shown.status === "running"
+                      ? `${nodeName(doc, schemas, p.node)} ${p.step} / ${p.of}`
+                      : {
                           queued: "Queued",
                           running: "Starting",
                           succeeded: "Done",
                           failed: "Failed",
                           cancelled: "Stopped",
-                        }[shown.status]
-                      : ""}
-                </span>
-                <span>{shown && etaText(shown)}</span>
-              </div>
+                        }[shown.status]}
+                  </span>
+                  <span>{etaText(shown)}</span>
+                </div>
+              )}
+              {/* CD16: the key, or the problems that block it (they open in the inspector) */}
+              {blocked ? (
+                <button
+                  type="button"
+                  className="key h-9 text-ui"
+                  aria-describedby="graph-problems"
+                  onClick={showProblems}
+                >
+                  {nProblems} ›
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="key h-9 text-ui"
+                  title="Generate (⌘ or Ctrl + Enter)"
+                  disabled={busy}
+                  onClick={() => void generateNow()}
+                >
+                  {busy ? "Sending…" : anyActive ? "Add to queue" : "Generate"}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -995,24 +999,111 @@ function Graph({
           <>
             <Head
               title={cur.title}
-              sub={
+              sub={`${cur.source === "mine" ? "Yours" : "Template"} · ${envText(doc.env, hosts)}`}
+              info={
                 cur.source === "mine"
-                  ? `Yours · runs on ${envText(doc.env, hosts)}`
-                  : `A template · runs on ${envText(doc.env, hosts)}. Your first edit saves your own copy, “${cur.title} (mine)”.`
+                  ? undefined
+                  : `Your first edit saves your own copy, “${cur.title} (mine)”.`
               }
             />
             <div id="graph-problems">
-              <Problems list={problems} />
+              <Problems list={problems} heading />
             </div>
-            <p className="m-0 text-[13px] text-t2">
-              Select a node to edit it. Add one with Add node, A, a double-click on the canvas or
-              its right-click menu; drag from a port to connect, or drop a wire on the canvas to
-              pick a node for it. ⌘Z undoes.
-            </p>
+            <EmptyState>Select a node</EmptyState>
           </>
         )}
       </aside>
     </GraphCtx>
+  );
+}
+
+/** The canvas's toolbar pill (CD16): + Node, Tidy, Undo, Redo, the zoom (a click: 100 %), Fit, and the wire colours
+ * in its (i). */
+function Toolbar({
+  onAdd,
+  onTidy,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  ringed,
+}: {
+  onAdd: () => void;
+  onTidy: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  /** the assistant added nodes: the legend says what the ring means */
+  ringed: boolean;
+}) {
+  const rf = useReactFlow();
+  const { zoom } = useViewport();
+  const btn = "ghost h-8 px-2.5 text-ui";
+  return (
+    <div
+      role="toolbar"
+      aria-label="Graph"
+      className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-s5 bg-s2 p-1"
+      style={{ boxShadow: "0 12px 32px color-mix(in srgb, var(--shd) 50%, transparent)" }}
+    >
+      <button type="button" className={btn} title="Add node (A)" onClick={onAdd}>
+        <Plus size={14} aria-hidden />
+        Node
+      </button>
+      <button type="button" className={btn} onClick={onTidy}>
+        Tidy
+      </button>
+      <button
+        type="button"
+        className={btn}
+        aria-label="Undo"
+        title={`Undo (${mod("Z")})`}
+        disabled={!canUndo}
+        onClick={onUndo}
+      >
+        <Undo2 size={14} aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={btn}
+        aria-label="Redo"
+        title={`Redo (⇧${mod("Z")})`}
+        disabled={!canRedo}
+        onClick={onRedo}
+      >
+        <Redo2 size={14} aria-hidden />
+      </button>
+      <button
+        type="button"
+        className={`${btn} mono`}
+        aria-label={`Zoom ${Math.round(zoom * 100)}%, set 100%`}
+        onClick={() => void rf.zoomTo(1, { duration: 200 })}
+      >
+        {Math.round(zoom * 100)}%
+      </button>
+      <button
+        type="button"
+        className={btn}
+        onClick={() => void rf.fitView({ ...FIT, duration: 200 })}
+      >
+        Fit
+      </button>
+      <Info label="Wire colours">
+        <span className="flex flex-col gap-1.5">
+          {LEGEND.map(([l, c]) => (
+            <span key={l} className="flex items-center gap-2">
+              <i className="block size-2 rounded-full" style={{ background: c }} />
+              {l}
+            </span>
+          ))}
+          {ringed && <span className="text-t2">Ringed: added by the Assistant</span>}
+          <span className="text-t2">
+            A or a double-click adds a node; drag from a port to wire it.
+          </span>
+        </span>
+      </Info>
+    </div>
   );
 }
 

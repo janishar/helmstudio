@@ -136,16 +136,42 @@ export function Panel({
     <>
       <Head
         title={s.title}
-        sub={[
-          groupTitle,
+        tag={groupTitle}
+        info={[
           live?.envs.length
-            ? `runs on ${live.envs.map((e) => envText(e, hosts)).join(", ")}`
-            : "no runner offers it now",
+            ? `Runs on ${live.envs.map((e) => envText(e, hosts)).join(", ")}`
+            : "No runner offers it now",
           s.component && `uses the ${s.component}`,
         ]
           .filter(Boolean)
           .join(" · ")}
-      />
+      >
+        {bypassable && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!!n.bypass}
+            title={`Bypassed, ${s.title} passes ${passthrough(s)!.join(", ")} straight through`}
+            onClick={() => edit((d) => setBypass(d, id, !n.bypass))}
+            className="flex shrink-0 items-center gap-2 border-0 bg-transparent p-0 text-ui text-t2"
+          >
+            Bypass
+            <span
+              aria-hidden
+              className="flex h-5 w-[34px] rounded-full border border-line p-0.5"
+              style={{ background: n.bypass ? "var(--a1)" : "var(--s1)" }}
+            >
+              <span
+                className="block size-3.5 rounded-full transition-transform"
+                style={{
+                  background: n.bypass ? "var(--on1)" : "var(--t2)",
+                  transform: n.bypass ? "translateX(14px)" : undefined,
+                }}
+              />
+            </span>
+          </button>
+        )}
+      </Head>
       <Problems
         list={mine}
         fix={(p) => {
@@ -161,7 +187,7 @@ export function Panel({
       {s.params.length > 0 && (
         <section aria-labelledby="gp-params" className="flex flex-col gap-3">
           <h3 id="gp-params" className="heading flex items-center">
-            Parameters
+            Params
             <Info>A wired value is read-only here. Unplug the wire to edit it on this node.</Info>
           </h3>
           {s.params.map((p) => {
@@ -346,34 +372,34 @@ export function Panel({
           )}
         </section>
       )}
-      {bypassable && (
-        <section aria-labelledby="gp-run" className="flex flex-col gap-2.5">
-          <h3 id="gp-run" className="heading">
-            This run
-          </h3>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              aria-pressed={!!n.bypass}
-              title={`Bypassed, ${s.title} passes ${passthrough(s)!.join(", ")} straight through`}
-              onClick={() => edit((d) => setBypass(d, id, !n.bypass))}
-              className="bevel h-10 flex-1 rounded-field border border-line bg-transparent text-[13px] aria-pressed:border-a1 aria-pressed:bg-s1"
-            >
-              {n.bypass ? "Bypassed" : "Bypass"}
-            </button>
-          </div>
-        </section>
-      )}
     </>
   );
 }
 
-/** The panel's title and the line under it. */
-export function Head({ title, sub }: { title: string; sub?: string }) {
+/** The panel's title (its tag, its (i), `children` at the right) and the line under it (CD16). */
+export function Head({
+  title,
+  sub,
+  tag,
+  info,
+  children,
+}: {
+  title: string;
+  sub?: string;
+  tag?: string;
+  info?: string;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="flex flex-col gap-1">
-      <h2 className="m-0 text-base font-semibold">{title}</h2>
-      {sub && <span className="text-[12px] text-t2">{sub}</span>}
+      <div className="flex items-center gap-2">
+        <h2 className="m-0 min-w-0 truncate text-title">{title}</h2>
+        {tag && <span className="tag shrink-0">{tag}</span>}
+        {info && <Info>{info}</Info>}
+        <span className="grow" />
+        {children}
+      </div>
+      {sub && <span className="text-meta text-t2">{sub}</span>}
     </div>
   );
 }
@@ -384,21 +410,30 @@ export function Head({ title, sub }: { title: string; sub?: string }) {
 export function Problems({
   list,
   fix,
+  heading,
 }: {
   list: Problem[];
   fix?: (p: Problem) => (() => void) | null;
+  /** "Problems N" over the list (the workflow's, CD16) */
+  heading?: boolean;
 }) {
   if (!list.length) return null;
-  return (
+  const ul = (
     <ul role="list" aria-label="Problems" className="m-0 flex list-none flex-col gap-1 p-0">
       {list.map((p) => {
         const remove = fix?.(p);
         return (
           <li
             key={[p.code, p.node, p.port, p.param].join(".")}
-            className="flex items-center justify-between gap-2 rounded-xl bg-s2 px-3 py-2 text-[12px] text-bad"
+            className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2 text-meta"
           >
-            {p.message}
+            <span
+              aria-hidden
+              className="grid size-[18px] shrink-0 place-items-center rounded-full bg-bad text-micro font-bold text-s1"
+            >
+              !
+            </span>
+            <span className="grow text-bad">{p.message}</span>
             {remove && (
               <button
                 type="button"
@@ -413,6 +448,16 @@ export function Problems({
         );
       })}
     </ul>
+  );
+  return heading ? (
+    <section className="flex flex-col gap-2">
+      <h3 className="heading flex items-center gap-1.5">
+        Problems <span className="tag">{list.length}</span>
+      </h3>
+      {ul}
+    </section>
+  ) : (
+    ul
   );
 }
 

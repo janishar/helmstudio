@@ -156,7 +156,7 @@ describe("Graph's actions", () => {
 
     await waitFor(() => expect(card("seed_2")?.dataset.ai).toBe("true"));
     expect(card("sample")?.dataset.ai).toBeUndefined();
-    expect(screen.getByText("ringed = added by the assistant")).toBeTruthy();
+    expect(screen.getByText("Ringed: added by the Assistant")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo assistant changes" }));
     await waitFor(() => expect(card("seed_2")).toBeNull());
     expect(screen.queryByRole("button", { name: "Undo assistant changes" })).toBeNull();

@@ -2,8 +2,10 @@
 // The stage's Compare (an A/B wipe of two takes, a seed grid) and the Explain run drawer (plan 05-ui.md 8.2; the
 // owner's Q23; the buttons are docs/mock/Main.dc.html's and TextToVideo.dc.html's).
 import { useEffect, useRef, useState } from "react";
-import { FileText, Pause, Play, X } from "lucide-react";
+import { Check, Copy, FileText, Pause, Play, X } from "lucide-react";
 import { openTakeDialog } from "@/components/take/dialogs";
+import { openMenu } from "@/components/context-menu";
+import { EmptyState } from "@/components/kit";
 import { Thumb } from "@/components/media";
 import { usePlannedPeak } from "@/components/create/memory-chip";
 import { useLibrary, useLooks } from "@/lib/library";
@@ -262,10 +264,11 @@ export function Wipe({
   );
 }
 
-/** Compare on the stage: A (the shown take) against B with a wipe, or the seed grid of A's prompt; a grid pick
- * becomes the shown take. `takes`: the session's image and video takes, newest first. */
+/** Compare on the stage (RedesignCreateDeep CD16): Wipe (A and B, each picked from a chip's menu; A starts as the
+ * shown take) or Grid (the seeds of A's prompt; a pick becomes the shown take). `takes`: the session's image and
+ * video takes, newest first. */
 export function Compare({
-  a,
+  a: shownA,
   takes,
   onPick,
 }: {
@@ -273,63 +276,75 @@ export function Compare({
   takes: Take[];
   onPick: (id: string) => void;
 }) {
+  const [mode, setMode] = useState<"ab" | "grid">("ab");
+  const [aId, setA] = useState("");
+  const [bId, setB] = useState("");
+  const a = takes.find((t) => t.id === aId) ?? shownA;
   const others = takes.filter((t) => t.id !== a.id && t.kind === a.kind);
   const group = seedGroup(takes, a);
-  const [mode, setMode] = useState<"ab" | "grid">("ab");
-  const [bId, setB] = useState<string>("");
   // B: the one chosen, else the take made before A, else the newest other
   const b =
     others.find((t) => t.id === bId) ??
     others.find((t) => t.created_at <= a.created_at) ??
     others[0];
+  const num = (t: Take) => takes.length - takes.indexOf(t);
+  const label = (t: Take) => `take ${num(t)}`;
+  const pick = (side: "A" | "B", now: Take, set: (id: string) => void) => (e: React.MouseEvent) =>
+    openMenu(e, {
+      title: side,
+      items: takes
+        .filter((t) => t.kind === now.kind && (side === "A" || t.id !== a.id))
+        .map((t) => ({
+          label: label(t),
+          meta: nameOf(t, true),
+          checked: t.id === now.id,
+          onPick: () => set(t.id),
+        })),
+    });
   return (
     <div className="flex size-full flex-col items-center gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[13px]">
-        <div
-          role="group"
-          aria-label="Compare"
-          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
-        >
+      <div className="flex flex-wrap items-center gap-2 self-start">
+        <div role="group" aria-label="Compare" className="seg">
           {(
             [
-              ["ab", "A/B wipe"],
-              ["grid", "Seed grid"],
+              ["ab", "Wipe"],
+              ["grid", "Grid"],
             ] as const
-          ).map(([m, label]) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={() => setMode(m)}
-              className="h-8 rounded-lg px-3 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
-            >
-              {label}
+          ).map(([m, text]) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {text}
             </button>
           ))}
         </div>
         {mode === "ab" && b && (
-          <label className="flex items-center gap-2 text-t2">
-            B
-            <select
-              className="h-9 rounded-lg border border-s5 bg-s2 px-2 text-t1"
-              value={b.id}
-              onChange={(e) => setB(e.target.value)}
+          <>
+            <button
+              type="button"
+              className="chip"
+              aria-haspopup="menu"
+              onClick={pick("A", a, setA)}
             >
-              {others.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {nameOf(t)}
-                </option>
-              ))}
-            </select>
-          </label>
+              A · {label(a)} ▾
+            </button>
+            <button
+              type="button"
+              className="chip"
+              aria-haspopup="menu"
+              onClick={pick("B", b, setB)}
+            >
+              B · {label(b)} ▾
+            </button>
+          </>
         )}
       </div>
       {mode === "ab" ? (
         b ? (
           <Wipe a={a} b={b} aLabel={`A · ${nameOf(a, true)}`} bLabel={`B · ${nameOf(b, true)}`} />
         ) : (
-          <p className="m-auto text-t2">Make another take to compare with this one.</p>
+          <EmptyState>One take only</EmptyState>
         )
+      ) : group.length < 2 ? (
+        <EmptyState>One take only</EmptyState>
       ) : (
         <div
           role="group"
@@ -337,11 +352,6 @@ export function Compare({
           className="grid w-full grow auto-rows-min gap-2.5 overflow-y-auto"
           style={{ gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))" }}
         >
-          {group.length < 2 && (
-            <p className="col-span-full m-0 text-[13px] text-t2">
-              Only one take of this prompt yet: raise the seed count to make a grid.
-            </p>
-          )}
           {group.map((t) => (
             <button
               key={t.id}
@@ -356,7 +366,7 @@ export function Compare({
                 className="block w-full overflow-hidden rounded-lg"
                 imgClassName="aspect-square w-full object-cover"
               />
-              <span className="mono px-1 text-[12px] text-t2">{nameOf(t)}</span>
+              <span className="mono px-1 text-meta text-t2">{nameOf(t)}</span>
             </button>
           ))}
         </div>
@@ -405,12 +415,12 @@ export function ExplainDrawer({
     const d = ref.current;
     if (d && !d.open) d.showModal();
   }, []);
+  // a code shot is made by POST …/code/shots, not helm run (its line would not make it again)
+  const code = !!(take?.code ?? run?.code);
   const facts: [string, string][] = [
-    ["Workflow", take?.made_with?.workflow_title ?? workflow.title],
     ["Model", x.model],
     ["Seed", x.seed == null ? "" : String(x.seed)],
     ["Preset", x.preset],
-    ["Host", x.host],
     ["Planned peak", peak != null ? `≈ ${Math.round(peak * 10) / 10} GB` : ""],
   ];
   return (
@@ -420,13 +430,14 @@ export function ExplainDrawer({
       aria-label="Explain run"
       className="pop fixed inset-y-0 right-0 left-auto m-0 h-full max-h-none w-[min(92vw,440px)] overflow-y-auto rounded-none rounded-l-2xl p-5 text-[13px] text-t1 backdrop:bg-black/40"
     >
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="m-0 grow font-display text-base font-bold">Explain run</h2>
+      {/* CD16: the title, What went in and × on one line; then Workflow, Prompt, the params, helm run */}
+      <div className="flex items-center gap-2">
+        <h2 className="m-0 grow text-title">Explain run</h2>
         {take?.made_with && (
           // plan 56: the shared What went in dialog
           <button
             type="button"
-            className="chip h-8"
+            className="ghost h-8"
             onClick={() => openTakeDialog({ went: take.id, title: take.title })}
           >
             <FileText size={14} aria-hidden />
@@ -437,21 +448,28 @@ export function ExplainDrawer({
           type="button"
           aria-label="Close"
           onClick={() => ref.current?.close()}
-          className="grid size-8 place-items-center rounded-lg hover:bg-s3"
+          className="ghost size-8 p-0"
         >
           <X size={16} aria-hidden />
         </button>
       </div>
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+      <Section title="Workflow">
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-0 grow truncate">
+            {take?.made_with?.workflow_title ?? workflow.title}
+          </span>
+          {x.host && <span className="mono text-meta text-t2">{x.host}</span>}
+        </div>
         {facts
           .filter(([, v]) => v)
           .map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-t2">{k}</dt>
-              <dd className="mono m-0 break-words">{v}</dd>
+            <div key={k} className="flex items-baseline gap-2">
+              <span className="text-t2">{k}</span>
+              <span className="grow" />
+              <span className="mono break-words">{v}</span>
             </div>
           ))}
-      </dl>
+      </Section>
 
       {x.prompt && (
         <Section title="Prompt">
@@ -522,31 +540,51 @@ export function ExplainDrawer({
         </Section>
       ))}
 
-      <Section title="Copy as helm run">
-        <pre className="mono m-0 rounded-lg bg-s1 p-2.5 text-[12px] break-all whitespace-pre-wrap">
-          {x.command}
-        </pre>
-        <button
-          type="button"
-          className="chip bevel mt-2 h-8"
-          onClick={() =>
-            void navigator.clipboard?.writeText(x.command).then(
-              () => setCopied(true),
-              () => undefined,
-            )
+      {!code && (
+        <Section
+          title="helm run"
+          action={
+            <button
+              type="button"
+              className="ghost size-7 p-0"
+              aria-label={copied ? "Copied" : "Copy helm run"}
+              title={copied ? "Copied" : "Copy"}
+              onClick={() =>
+                void navigator.clipboard?.writeText(x.command).then(
+                  () => setCopied(true),
+                  () => undefined,
+                )
+              }
+            >
+              {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+            </button>
           }
         >
-          {copied ? "Copied" : "Copy"}
-        </button>
-      </Section>
+          <pre className="mono m-0 rounded-lg bg-s1 p-2.5 text-meta break-all whitespace-pre-wrap">
+            {x.command}
+          </pre>
+        </Section>
+      )}
     </dialog>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  action,
+  children,
+}: {
+  title: string;
+  /** at the heading's right (helm run's copy) */
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <section aria-label={title} className="mt-5">
-      <h3 className="heading m-0 mb-2">{title}</h3>
+      <h3 className="heading m-0 mb-2 flex items-center justify-between">
+        {title}
+        {action}
+      </h3>
       <div className="flex flex-col gap-2">{children}</div>
     </section>
   );
@@ -565,13 +603,13 @@ function Line({
 }) {
   return (
     <div>
-      <div className="flex items-baseline gap-2">
+      <div className="flex items-center gap-2">
         <span className="min-w-0 truncate">{name}</span>
         {value != null && <span className="mono">{value}</span>}
         <span className="grow" />
-        <span className="mono shrink-0 text-[12px] text-t2">{tag}</span>
+        <span className="mono shrink-0 text-micro text-t2">{tag}</span>
       </div>
-      {note && <p className="m-0 text-[12px] text-t2">{note}</p>}
+      {note && <p className="m-0 text-meta text-t2">{note}</p>}
     </div>
   );
 }
