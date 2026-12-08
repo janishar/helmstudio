@@ -533,14 +533,14 @@ function Addons({
   return (
     <div className="flex flex-col gap-2">
       <h3 className="heading flex items-center">
-        Optional add-ons
+        Add-ons
         <Info>
           Parts a few controls need, downloaded and deleted on their own. Every variant works
           without them; the controls that need one are greyed with &quot;… not downloaded&quot;
           until it is on the host.
         </Info>
       </h3>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="flex flex-col gap-1">
         {(m.addons ?? []).map((a) => (
           <AddonCard
             key={a.component}
@@ -573,68 +573,55 @@ function AddonCard({
   const [notice, setNotice] = useState("");
   const down = a.hosts.find((h) => !downloadPlan(list, a, h.host).blocked)?.host;
   const del = a.hosts.find((h) => canDelete(a, h.host))?.host;
-  const btn = "h-7 rounded-lg bg-s4 px-2.5 text-[12px] font-medium disabled:opacity-50";
+  // an add-on's menu (M3): Download… (to the first host it can go to), Delete… (from the first that has it)
+  const menu = (e: React.MouseEvent) =>
+    admin &&
+    openMenu(e, {
+      title: `${m.title} · ${a.title}`,
+      items: [
+        {
+          id: "addon.download",
+          label: "Download…",
+          icon: Download,
+          meta: down,
+          off: down ? undefined : "Nothing to download",
+          onPick: () => setDialog("download"),
+        },
+        "-",
+        {
+          id: "addon.delete",
+          label: "Delete…",
+          icon: Trash2,
+          danger: true,
+          meta: del,
+          off: del ? undefined : "On no host",
+          onPick: () => setDialog("delete"),
+        },
+      ],
+    });
   return (
     <div
-      onContextMenu={(e) =>
-        admin &&
-        openMenu(e, {
-          title: `${m.title} · ${a.title}`,
-          items: [
-            {
-              label: "Download…",
-              icon: Download,
-              off: down ? undefined : "Nothing to download",
-              onPick: () => setDialog("download"),
-            },
-            "-",
-            {
-              label: "Delete…",
-              icon: Trash2,
-              danger: true,
-              off: del ? undefined : "On no host",
-              onPick: () => setDialog("delete"),
-            },
-          ],
-        })
-      }
-      className="flex min-w-0 flex-col gap-2 rounded-xl border border-dashed border-line bg-s2 px-3 py-2.5"
+      onContextMenu={menu}
+      // an add-on's row (M3, Cards 2.10's empty look): dashed until a host has it
+      className="addon flex min-w-0 flex-col gap-1.5 rounded-[14px_14px_14px_6px] border border-dashed border-line px-3 py-2"
     >
       <div className="flex items-center gap-2">
+        <b className="text-ui">{a.title}</b>
         <span className="tag">add-on</span>
-        <b className="text-[13px]">{a.title}</b>
-        <span className="mono truncate text-[12px] text-t2">{a.tag ?? a.component}</span>
+        <span className="mono truncate text-meta text-t2">{a.tag ?? a.component}</span>
         <div className="grow" />
-        <span className="mono text-[12px]">{bytesText(a.download_bytes)}</span>
+        <span className="mono text-meta">{bytesText(a.download_bytes)}</span>
+        {admin && (
+          <button type="button" className="mo" aria-label={`More for ${a.title}`} onClick={menu}>
+            <MoreHorizontal size={16} aria-hidden />
+          </button>
+        )}
       </div>
       {a.help && <span className="text-[12px] text-t2">{a.help}</span>}
       <div className="flex flex-wrap items-center gap-1.5">
         {a.hosts.map((h) => (
           <HostChip key={h.host} list={list} h={h} label={`${a.title} on ${h.host}`} />
         ))}
-        <div className="grow" />
-        {admin && (
-          <>
-            <button
-              type="button"
-              className={btn}
-              disabled={!down}
-              title={down ? `Download to ${down}` : undefined}
-              onClick={() => setDialog("download")}
-            >
-              Download…
-            </button>
-            <button
-              type="button"
-              className={`${btn} text-a2`}
-              disabled={!del}
-              title={del ? `Delete from ${del}` : undefined}
-              onClick={() => setDialog("delete")}
-            >
-              Delete
-            </button>
-          </>
-        )}
       </div>
       {notice && (
         <p role="status" className="m-0 text-[12px] text-t2">
