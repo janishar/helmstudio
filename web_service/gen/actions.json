@@ -3338,6 +3338,26 @@
      "on": [
       "sequence"
      ]
+    },
+    "tool.split": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.add": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.add.shot": {
+     "on": [
+      "toolbar"
+     ]
+    },
+    "tool.add.line": {
+     "on": [
+      "toolbar"
+     ]
     }
    }
   },

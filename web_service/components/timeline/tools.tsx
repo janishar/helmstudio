@@ -4,9 +4,9 @@
 // zoom field with −, + and Fit on the right, and the ? button; the shortcut sheet (the board's dialog); Slip's source
 // window (the shared state "Slip with the source window").
 import { useEffect, useRef } from "react";
-import { SlidersHorizontal } from "lucide-react";
+import { ChevronDown, Clapperboard, Mic, Plus, Scissors, SlidersHorizontal } from "lucide-react";
 import { Modal } from "@/components/kit";
-import { mod, type Item, type MenuItem } from "@/components/context-menu";
+import { mod, openMenu, type Item, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
 import { TOOLS, type Tool } from "@/lib/timeline-tools";
 import { timecode } from "@/lib/timeline";
@@ -78,13 +78,19 @@ type RowProps = {
   /** the side panel on the right (alpha.5 item 11, docs/mock/Timeline.dc.html "Side panel toggle frames") */
   panel?: boolean;
   onPanel?: () => void;
+  /** plan 62 S7: Split at playhead (S) moves into the row; why it is greyed */
+  onSplit?: () => void;
+  splitOff?: string;
+  /** plan 62 S6: Add ›: a new shot or a new line at the playhead */
+  onShot?: () => void;
+  onLine?: () => void;
 };
 
 /** The tool row as items (plan 46 phase 4): one builder for its buttons and the Assistant's `toolbar`, so a button,
  * its key and the Assistant's press are one item: the tools, Snapping, Hover scrub, the side panel, zoom and the
  * shortcut sheet. */
 export function toolItems(p: RowProps): MenuItem[] {
-  return [
+  const items: Item[] = [
     ...TOOLS.map((x) => ({
       id: `tool.${x.id}`,
       label: x.name,
@@ -92,6 +98,22 @@ export function toolItems(p: RowProps): MenuItem[] {
       checked: p.tool === x.id,
       onPick: () => p.onTool(x.id),
     })),
+    p.onSplit && {
+      id: "tool.split",
+      label: "Split at playhead",
+      keys: "S",
+      off: p.splitOff,
+      onPick: p.onSplit,
+    },
+    p.onShot &&
+      p.onLine && {
+        id: "tool.add",
+        label: "Add",
+        items: [
+          { id: "tool.add.shot", label: "Shot", icon: Clapperboard, onPick: p.onShot },
+          { id: "tool.add.line", label: "Line", icon: Mic, onPick: p.onLine },
+        ],
+      },
     { id: "tool.snapping", label: "Snapping", keys: "N", checked: p.snap, onPick: p.onSnap },
     {
       id: "tool.hover_scrub",
@@ -108,6 +130,7 @@ export function toolItems(p: RowProps): MenuItem[] {
     { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: p.fitted, onPick: p.onFit },
     { id: "tool.shortcuts", label: "Shortcuts", keys: "?", onPick: p.onSheet },
   ];
+  return items.filter((x): x is MenuItem => !!x && x !== "-");
 }
 
 export function ToolRow(p: RowProps) {
@@ -147,6 +170,15 @@ export function ToolRow(p: RowProps) {
           />
         ))}
       </div>
+      {p.onSplit && (
+        <ItemButton
+          item={it("tool.split")}
+          iconOnly
+          toggle="none"
+          className="tl-tg"
+          glyph={<Scissors size={16} strokeWidth={1.75} aria-hidden />}
+        />
+      )}
       <span className="tl-sep" />
       <ItemButton item={it("tool.snapping")} iconOnly className="tl-tg" glyph={<MagnetIcon />} />
       <ItemButton
@@ -172,6 +204,19 @@ export function ToolRow(p: RowProps) {
         />
       )}
       <span className="grow" />
+      {p.onShot && p.onLine && (
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          data-item="tool.add"
+          aria-haspopup="menu"
+          onClick={(e) => openMenu(e, { title: "Add", items: it("tool.add").items! })}
+        >
+          <Plus size={14} aria-hidden />
+          Add
+          <ChevronDown size={14} aria-hidden />
+        </button>
+      )}
       <div role="group" aria-label="Zoom" className="tl-zf">
         <ItemButton
           item={it("zoom.out")}

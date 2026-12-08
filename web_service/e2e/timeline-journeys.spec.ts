@@ -80,7 +80,7 @@ const v1 = () => page.getByRole("group", { name: "V1: the picture" }).getByRole(
 const clip = (i: number) => v1().nth(i);
 const inspector = () => page.getByRole("complementary", { name: "Clip inspector" });
 // the size · fps · time pill is the Sequence settings button (row 12)
-const header = () => page.getByRole("main").getByRole("button", { name: / fps · / });
+const header = () => page.getByRole("main").getByRole("button", { name: /^\d+×\d+ · / });
 const exportKey = () => page.getByRole("button", { name: /^Export/ });
 const grid = () => page.getByRole("list", { name: "Takes" });
 const card = (title: string) =>
@@ -113,9 +113,9 @@ test("j01 put my three takes on a timeline from the Gallery, in the order I pick
   await expect(v1()).toHaveCount(3);
   for (const [i, t] of CLIPS.entries())
     await expect(clip(i)).toHaveAccessibleName(named(t, "Echo · 2.0 s"));
-  await expect(header()).toHaveText(/^256 × 128 · 24 fps · /);
+  await expect(header()).toHaveText(/^256×128 · 24 · /);
   // the sequence's render time, its shots' in all (API 1.60; docs/mock/Timeline.dc.html)
-  await expect(header()).toHaveText(/ · ⏱ \d+:\d\d$/);
+  await expect(page.getByRole("complementary").getByText(/^⏱ \d+:\d\d$/)).toBeVisible(); // plan 62 4.6: in the side panel
   await expect(exportKey()).toHaveAccessibleName(/^Export stream copy$/);
   await shot("j01-three-takes");
 });
@@ -268,7 +268,8 @@ test("j09 add a voice line on a new audio track", async () => {
   await page.getByRole("button", { name: "+ Audio track" }).click();
   const a2 = page.getByRole("group", { name: "A2: sound" });
   await expect(a2).toBeAttached();
-  await page.getByRole("button", { name: "New line" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click(); // plan 62 S6
+  await page.getByRole("menuitem", { name: "Line" }).click();
   const composer = page.getByRole("region", { name: "New line" });
   await expect(composer).toBeVisible();
   await composer.getByLabel("Text to speak").fill("The harbour wakes before the town.");

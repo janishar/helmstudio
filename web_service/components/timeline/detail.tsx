@@ -25,7 +25,17 @@ function paint(c: HTMLCanvasElement, w: number, h: number) {
 const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
 
 /** The ruler (the board's 22 px `.ru`): a tick per step with its label, 4 minors between seconds' steps. */
-export function RulerCanvas({ pps, fps, win, width }: { pps: number; fps: number; win: Win; width: number }) {
+export function RulerCanvas({
+  pps,
+  fps,
+  win,
+  width,
+}: {
+  pps: number;
+  fps: number;
+  win: Win;
+  width: number;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const a = Math.max(0, win[0]);
   const b = Math.min(width, win[1]);
@@ -57,7 +67,12 @@ export function RulerCanvas({ pps, fps, win, width }: { pps: number; fps: number
   }, [a, b, pps, fps, win]);
   if (!laidOut(win) || b <= a) return null;
   return (
-    <canvas ref={ref} aria-hidden className="pointer-events-none absolute top-0" style={{ left: a }} />
+    <canvas
+      ref={ref}
+      aria-hidden
+      className="pointer-events-none absolute top-0"
+      style={{ left: a }}
+    />
   );
 }
 
@@ -138,7 +153,14 @@ export function Filmstrip(p: {
   );
 }
 
-function cover(x: CanvasRenderingContext2D, im: CanvasImageSource, dx: number, dy: number, dw: number, dh: number) {
+function cover(
+  x: CanvasRenderingContext2D,
+  im: CanvasImageSource,
+  dx: number,
+  dy: number,
+  dw: number,
+  dh: number,
+) {
   const iw = (im as HTMLImageElement).naturalWidth || (im as HTMLCanvasElement).width;
   const ih = (im as HTMLImageElement).naturalHeight || (im as HTMLCanvasElement).height;
   if (!iw || !ih) return;

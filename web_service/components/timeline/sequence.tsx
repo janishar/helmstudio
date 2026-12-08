@@ -88,7 +88,8 @@ export function SequenceSettings({
         const vids = made.filter((c) => takes[c.take_id!].kind === "video").length;
         const n = (k: number) => `${k} clip${k > 1 ? "s" : ""}`;
         if (made.length && resized) return `${n(made.length)} fitted · 0 re-rendered`;
-        if (F !== t.fps) return vids ? `${n(vids)} retimed · 0 re-rendered` : `Times move to ${F} fps`;
+        if (F !== t.fps)
+          return vids ? `${n(vids)} retimed · 0 re-rendered` : `Times move to ${F} fps`;
         return "";
       }}
       rerender={

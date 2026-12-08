@@ -301,7 +301,7 @@ describe("the Timeline's actions", () => {
     expect(out(await call("setRange", { in_s: 1, out_s: 2 }))).toMatchObject({
       text: "Range 0:01.00 – 0:02.00",
     });
-    expect(screen.getByText(/^Range 0:01\.00 – 0:02\.00/)).toBeTruthy();
+    expect(screen.getByText("0:01.00–0:02.00 · 1.0 s")).toBeTruthy(); // plan 62 S7: the range chip
     expect(reg.current()?.spec.sees).toContain("Range 0:01 – 0:02");
     expect(out(await call("setRange", { in_s: 2, out_s: 1 }))).toMatchObject({ status: "failed" });
   });

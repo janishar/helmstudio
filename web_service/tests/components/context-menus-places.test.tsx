@@ -452,6 +452,7 @@ describe("Timeline", () => {
         );
       return dialog;
     };
+    fireEvent.click(screen.getByRole("tab", { name: "Add" })); // plan 62 S9
     fireEvent.click(screen.getByRole("button", { name: "Browse gallery" }));
     fireEvent.click(
       within(await pick("Lighthouse", "Small waves")).getByRole("button", { name: "Add 2" }),
