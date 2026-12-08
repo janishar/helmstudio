@@ -6587,18 +6587,18 @@ li:is(:hover, :focus-within) > .tmore,
 .apage .sr > .line {
   text-align: right;
 }
-.aside.apage .pks {
+.ed.apage .pks {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-/* HubFull H1–H3: the side panel's Who picks in two columns, one line each (the letter tile, the name, its kind) */
-.aside.apage .pk {
+/* HubFull H1–H3: the editor dialog's Who picks in two columns, one line each (the letter tile, the name, its kind) */
+.ed.apage .pk {
   align-items: center;
   gap: 8px;
   min-height: 40px;
   padding: 6px 8px;
   border-radius: 12px;
 }
-.aside.apage .pk .lg {
+.ed.apage .pk .lg {
   width: 24px;
   height: 24px;
   border-radius: 7px 7px 7px 3px;
@@ -6617,11 +6617,6 @@ li:is(:hover, :focus-within) > .tmore,
   font-size: 12px;
   font-weight: 600;
   color: var(--t2);
-}
-.aside.apage .sec.panel {
-  background: none;
-  box-shadow: none;
-  padding: 0;
 }
 /* a row's or card's ⋯ (RedesignHubSystem): 28 px round, t2; s4 on hover and while its menu is open */
 .mo {

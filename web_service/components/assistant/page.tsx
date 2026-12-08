@@ -475,8 +475,13 @@ function AdminPage({ setup }: { setup: boolean }) {
         width="w-[min(94vw,560px)]"
       >
         <div
-          className="apage flex flex-col gap-3.5"
-          onKeyDown={(e) => e.key === "Escape" && close()}
+          className="ed apage flex flex-col gap-3.5"
+          onKeyDown={(e) =>
+            // not an Escape from a dialog inside this one (KeyArea's "Remove … key?")
+            e.key === "Escape" &&
+            (e.target as Element).closest("dialog") === e.currentTarget.closest("dialog") &&
+            close()
+          }
         >
           {panel === "model" ? (
             setupForm
@@ -880,6 +885,10 @@ function SetupForm({
     cards.find((c) => c.kind === "preset" && usable(c)) ??
     cards.find((c) => c.kind === "local")!;
   const radios = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // the checked Who pick takes focus after the dialog's showModal (as EditorForm's first field)
+    queueMicrotask(() => radios.current?.querySelector<HTMLElement>('[role=radio][tabindex="0"]')?.focus());
+  }, []);
 
   /** Save's last step: the Assistant on with this provider and model (web search kept while the switch is on). */
   async function saveWith(provider: string, model: string) {

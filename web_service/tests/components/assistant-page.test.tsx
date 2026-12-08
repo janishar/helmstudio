@@ -470,6 +470,10 @@ describe("the admin's page", () => {
     expect(screen.queryByRole("form", { name: "Context" })).toBeNull();
     const form = screen.getByRole("region", { name: "Set up the Model" });
     expect(screen.getByRole("region", { name: "Tools" })).toBeTruthy();
+    // focus lands on the checked Who pick
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(form).getByRole("radio", { name: /DeepSeek/ })),
+    );
     fireEvent.keyDown(within(form).getByRole("radio", { name: /DeepSeek/ }), { key: "Escape" });
     expect(screen.queryByRole("region", { name: "Set up the Model" })).toBeNull();
     expect(screen.getByRole("region", { name: "Model" })).toBeTruthy();

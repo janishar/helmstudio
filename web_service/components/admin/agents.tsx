@@ -294,7 +294,7 @@ export function InPipelines() {
         }
         width="w-[min(94vw,560px)]"
       >
-        <div className="apage flex flex-col gap-3.5">
+        <div className="ed apage flex flex-col gap-3.5">
           {pick && editing === "steps" && (
             <DefaultPanel
               ref={stepsPanel}
