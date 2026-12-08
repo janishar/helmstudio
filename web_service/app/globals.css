@@ -6249,3 +6249,28 @@
   background: var(--s4);
   color: var(--t1);
 }
+/* Settings' row lists (RedesignHubSystem S4, ModelsSystem): one panel, a row per item (name, tags, a mono line), its
+   ⋯ at the end; a row lifts to s3 on hover, its ⋯ shows */
+.rows {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 24px 24px 24px 10px;
+  background: var(--s1);
+}
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 14px 14px 14px 6px;
+  font-size: 13px;
+}
+.rows > li:hover,
+.rows > li[aria-current="true"] {
+  background: var(--s3);
+}

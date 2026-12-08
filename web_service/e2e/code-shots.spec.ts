@@ -248,8 +248,11 @@ test("Style packs: the Plugins rows, menu and aside; five styles in Create", asy
   await admin.setViewportSize({ width: 1440, height: 900 });
   await admin.goto("/settings?tab=plugins");
   const row = (title: string) =>
-    admin.getByRole("row").filter({ has: admin.getByRole("button", { name: title, exact: true }) });
-  await expect(row("Code styles")).toContainText("16 styles");
+    admin
+      .getByRole("list", { name: "Plugins" })
+      .getByRole("listitem")
+      .filter({ has: admin.getByRole("button", { name: title, exact: true }) });
+  await expect(row("Code styles")).toContainText("· 16 styles");
   await expect(row("Code styles")).toContainText("1.1.0 · helmstudio · Apache-2.0 · built in");
   await expect(row("Fake styles")).toContainText("Off");
   await expect(row("bad-styles")).toContainText("Can't be read");

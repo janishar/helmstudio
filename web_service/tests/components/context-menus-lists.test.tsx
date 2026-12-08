@@ -245,7 +245,7 @@ describe("Libraries", () => {
 });
 
 describe("Hub and System", () => {
-  it("a provider: Test, Edit, Disable, Delete… (its card)", async () => {
+  it("a provider: Test, Edit…, Disable, Copy URL, Delete… (its card)", async () => {
     const tests: unknown[] = [];
     answer("GET", {
       "/v1/studio/admin/providers": () => ({ data: providers }),
@@ -261,21 +261,23 @@ describe("Hub and System", () => {
       },
     });
     render(<ProvidersAdmin />);
-    const row = (await screen.findByText(providers.providers[0].title!)).closest("tr")!;
+    const row = (await screen.findByText(providers.providers[0].title!)).closest("li")!;
     rightClick(row);
-    expect(labels()).toEqual(["Test", "Edit", "Disable", "Delete…"]);
-    expect(item("Disable").className).toContain("danger");
+    expect(labels()).toEqual(["Test", "Edit…", "Disable", "Copy URL", "Delete…"]);
+    expect(item("Delete…").className).toContain("danger");
     pick("Test");
     await waitFor(() => expect(tests).toHaveLength(1));
     rightClick(row);
     pick("Delete…");
-    expect(await screen.findByRole("dialog", { name: "Delete this provider?" })).toBeTruthy();
+    expect(
+      await screen.findByRole("dialog", { name: `Delete ${providers.providers[0].title}?` }),
+    ).toBeTruthy();
   });
 
   it("a plugin: Open in Providers or Add as provider, Open Assistant, Remove…; a faded row Remove only", async () => {
     answer("GET", { "/v1/studio/admin/plugins": () => ({ data: plugins }) });
     render(<PluginsScreen />);
-    const row = (name: string) => screen.getAllByText(name)[0].closest("tr")!;
+    const row = (name: string) => screen.getAllByText(name)[0].closest("li")!;
     await screen.findAllByText("Your Claude subscription");
     rightClick(row("Your Claude subscription"));
     expect(labels()).toEqual(["Open in Providers", "Open Assistant", "Remove…"]);
@@ -299,13 +301,14 @@ describe("Hub and System", () => {
       },
     });
     render(<PluginsScreen />);
-    const row = (await screen.findByText("Code styles", { selector: "button" })).closest("tr")!;
+    const row = (await screen.findByText("Code styles", { selector: "button" })).closest("li")!;
     rightClick(row);
     expect(labels()).toEqual(["Disable"]); // built in: no Remove
     pick("Disable");
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(within(row).queryByRole("button", { name: "Remove" })).toBeNull();
-    expect(await within(row).findByRole("button", { name: "Enable" })).toBeTruthy();
+    // plan 62 P5 (S4): no buttons in the row, its ⋯ holds them
+    fireEvent.click(within(row).getByRole("button", { name: "More for Code styles" }));
+    expect(labels()).toEqual(["Enable"]);
   });
 
   it("a user: Copy email, Roles…, Reset password…, Disable… (a dialog); the root admin's greyed", async () => {

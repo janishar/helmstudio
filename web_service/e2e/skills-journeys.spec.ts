@@ -97,7 +97,9 @@ test.afterEach(async ({}, info) => {
         .catch(() => undefined);
 });
 
-const row = (p: Page, text: string | RegExp) => p.getByRole("row").filter({ hasText: text });
+/** A plugin's row (plan 62 P5 S4: a list, not a table). */
+const row = (p: Page, text: string | RegExp) =>
+  p.getByRole("list", { name: "Plugins" }).getByRole("listitem").filter({ hasText: text });
 const dock = (p = page) =>
   p.getByRole("navigation", { name: "Sections" }).getByRole("button", { name: /^Assistant/ });
 const drawer = (p = page) => p.getByRole("complementary", { name: "Assistant" });
@@ -117,9 +119,13 @@ test("S1 the admin finds skills, built in and in ~/.helm/plugins, and turns Anim
   const anim = row(admin, /^Animator/);
   await expect(anim).toContainText("0.2.0 · built in · plugins/animator");
   await expect(anim).toContainText("Skill");
-  // plan 33: no on/off on the rows; a skill is turned on in Settings › Assistant, its only home
+  // plan 33: no on/off on the rows; a skill is turned on in Settings › Assistant, its only home (its aside's link)
   await expect(anim.getByRole("button", { name: /^(Enable|Disable)$/ })).toHaveCount(0);
-  await anim.getByRole("link", { name: "Turned on in Settings › Assistant" }).click();
+  await anim.getByRole("button", { name: "Animator" }).click();
+  await admin
+    .getByRole("complementary", { name: "Plugin: Animator" })
+    .getByRole("link", { name: "Turned on in Settings › Assistant" })
+    .click();
   await expect(admin).toHaveURL(/\/settings\?tab=assistant$/);
   const skills = admin.getByRole("region", { name: "Skills" });
   const sw = skills.getByRole("switch", { name: "Animator on" });

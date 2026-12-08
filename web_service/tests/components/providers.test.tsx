@@ -81,7 +81,8 @@ describe("ProvidersAdmin", () => {
   it("notes a remote provider is off while remote models are off", async () => {
     serve(false);
     render(<ProvidersAdmin />);
-    expect(await screen.findByText("off · remote models are off")).toBeTruthy();
+    // plan 62 P5 (H9): an "off" tag on the row, its reason in the i
+    expect(await screen.findByText("off")).toBeTruthy();
     expect(
       screen.getByText(/^Remote: the key's secret file name \(in deploy\/secrets\)/),
     ).toBeTruthy();
@@ -90,8 +91,8 @@ describe("ProvidersAdmin", () => {
   it("no note while they are on", async () => {
     serve(true);
     render(<ProvidersAdmin />);
-    expect(await screen.findByText("Enabled")).toBeTruthy();
-    expect(screen.queryByText("off · remote models are off")).toBeNull();
+    expect(await screen.findByText("remote")).toBeTruthy();
+    expect(screen.queryByText("off")).toBeNull();
   });
 
   it("the picker: Local and Remote groups; remote presets greyed while remote is off", async () => {
@@ -388,7 +389,7 @@ describe("ProvidersAdmin", () => {
     });
     render(<ProvidersAdmin />);
     fireEvent.click(await screen.findByRole("button", { name: "Actions for this provider" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit…" }));
     expect(await screen.findByText("2 found", {}, { timeout: 2000 })).toBeTruthy();
     expect(post.mock.calls[0][0]).toBe("/v1/studio/admin/providers/{name}/test");
     expect(ticked()).toEqual(["deepseek-flash", "deepseek-chat"]);
@@ -437,7 +438,7 @@ describe("ProvidersAdmin", () => {
     serve(true, false, false, [saved]);
     render(<ProvidersAdmin />);
     fireEvent.click(await screen.findByRole("button", { name: "Actions for this provider" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Edit…" }));
     fireEvent.click(await screen.findByRole("checkbox", { name: "Use deepseek-v4-pro" }));
     const pro = screen.getByRole("radiogroup", { name: "Thinking for deepseek-v4-pro" });
     expect(within(pro).getByRole("radio", { name: "High" }).getAttribute("aria-checked")).toBe(
@@ -683,14 +684,20 @@ describe("the row menu", () => {
     return { more, menu };
   };
 
-  it("⋯ holds Test, Edit, Disable and a red Delete… after a divider; no buttons left in the row", async () => {
+  it("⋯ holds Test, Edit…, Disable, Copy URL and a red Delete… after a divider; no buttons left in the row", async () => {
     const { more, menu } = await open();
     expect(more.getAttribute("aria-haspopup")).toBe("menu");
     expect(more.getAttribute("aria-expanded")).toBe("true");
     const items = within(menu).getAllByRole("menuitem");
-    expect(items.map((i) => i.textContent)).toEqual(["Test", "Edit", "Disable", "Delete…"]);
-    expect(items[3].className).toContain("danger");
-    expect(within(menu).getByRole("separator")).toBeTruthy();
+    expect(items.map((i) => i.textContent)).toEqual([
+      "Test",
+      "Edit…",
+      "Disable",
+      "Copy URL",
+      "Delete…",
+    ]);
+    expect(items[4].className).toContain("danger");
+    expect(within(menu).getAllByRole("separator")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Test", hidden: true })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit", hidden: true })).toBeNull();
   });
@@ -698,7 +705,8 @@ describe("the row menu", () => {
   it("Delete… opens the same confirm; a disabled row reads Enable", async () => {
     const { menu } = await open();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Delete…" }));
-    expect(await screen.findByText(/is deleted; pipelines that name it/)).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Delete fakeai?" })).toBeTruthy();
+    expect(screen.getByText("Pipelines that use it stop.")).toBeTruthy();
     cleanup();
     serve(true, true, false, [{ ...remote, enabled: false }]);
     render(<ProvidersAdmin />);
@@ -720,7 +728,7 @@ describe("the row menu", () => {
 
   it("the address cuts with … and shows in full on hover", async () => {
     await open();
-    const cell = screen.getByText(remote.base_url);
+    const cell = screen.getByText(new RegExp(`^${remote.base_url.replace(/[.]/g, "\\.")} ·`));
     expect(cell.getAttribute("title")).toBe(remote.base_url);
     expect(cell.className).toContain("truncate");
   });

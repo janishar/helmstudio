@@ -52,9 +52,9 @@ describe("Plugins: a style pack (plan 59 phase 5, CodeShots board frame 6)", () 
     answer("GET", { "/v1/studio/admin/plugins": () => ({ data: list }) });
     render(<PluginsScreen />);
     const title = await screen.findByRole("button", { name: "Code styles" });
-    const row = within(title.closest("tr")!);
-    expect(row.getByText("1.0.0 · helmstudio · Apache-2.0 · built in")).toBeTruthy();
-    expect(row.getByText("2 styles")).toBeTruthy();
+    const row = within(title.closest("li")!);
+    // plan 62 P5 (S4): one line, its styles counted on it
+    expect(row.getByText("1.0.0 · helmstudio · Apache-2.0 · built in · 2 styles")).toBeTruthy();
     fireEvent.click(title);
     const aside = within(screen.getByRole("complementary", { name: "Plugin: Code styles" }));
     const rowOf = (k: string) =>

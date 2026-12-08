@@ -81,6 +81,9 @@ const shot = (p: Page, name: string) =>
 const panel = () => admin.getByRole("complementary", { name: "Add a model provider" });
 const field = (label: string | RegExp) => panel().getByLabel(label, { exact: true });
 const row = (name: string) => admin.getByRole("row").filter({ hasText: name });
+/** A provider's row (plan 62 P5 S4: a list, not a table). */
+const prow = (name: string) =>
+  admin.getByRole("list", { name: "Providers" }).getByRole("listitem").filter({ hasText: name });
 const dock = (p: Page) => p.getByRole("navigation", { name: "Sections" });
 const snav = (p: Page = admin) => p.getByRole("navigation", { name: "Settings" });
 
@@ -136,24 +139,22 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
   await shot(admin, "a01-before-save");
   await panel().getByRole("button", { name: "Save provider" }).click();
 
-  const r = row(PROV);
+  const r = prow(PROV);
   await expect(r).toHaveCount(1);
   await expect(r).toContainText(TITLE);
   await expect(r).toContainText("remote");
   await expect(r).toContainText(FAKE_REMOTE);
-  await expect(r).toContainText("deepseek-flash (default)");
-  await expect(r).toContainText("deepseek-v4-pro");
-  await expect(r).toContainText(CUSTOM);
+  await expect(r).toContainText(/\d+ models/);
   await expect(r).toContainText(`key file ${KEYFILE}`);
-  await expect(r).toContainText("Enabled");
+  await expect(r).not.toContainText("disabled");
   // the form is clear for the next one
   await expect(field("Name")).toHaveValue("");
   await shot(admin, "a01-saved");
 });
 
 test("a02 a wrong key gets a plain error, then the right key is saved and the models load", async () => {
-  await row(PROV).getByRole("button", { name: "Actions for this provider" }).click();
-  await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit" }).click();
+  await prow(PROV).getByRole("button", { name: "Actions for this provider" }).click();
+  await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit…" }).click();
   await expect(panel().getByRole("heading", { name: `Edit ${PROV}` })).toBeVisible();
   await expect(field("Name")).toHaveAttribute("readonly", "");
   await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
@@ -191,14 +192,14 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
 });
 
 test("a03 test the provider from the list, switch it off and on", async () => {
-  const r = row(PROV);
+  const r = prow(PROV);
   // the row's ⋯ menu (docs/mock/Providers.dc.html "Row menu · 1280 px"): a real menu, keys and all
   const more = r.getByRole("button", { name: "Actions for this provider" });
   await more.click();
   const menu = admin.getByRole("menu", { name: TITLE });
   await expect(menu.getByRole("menuitem", { name: "Test" })).toBeFocused();
   await admin.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Edit…" })).toBeFocused();
   await admin.keyboard.press("End");
   await expect(menu.getByRole("menuitem", { name: "Delete…" })).toBeFocused();
   await shot(admin, "a03-row-menu");
@@ -213,7 +214,7 @@ test("a03 test the provider from the list, switch it off and on", async () => {
   await shot(admin, "a03-tested");
   await more.click();
   await menu.getByRole("menuitem", { name: "Disable" }).click();
-  await expect(r).toContainText("Disabled");
+  await expect(r).toContainText("disabled");
   await more.click();
   await menu.getByRole("menuitem", { name: "Enable" }).click();
   await more.click();
@@ -279,7 +280,7 @@ test("a05 delete a provider, after changing my mind once", async () => {
   await snav()
     .getByRole("link", { name: /^Providers/ })
     .click();
-  const r = row(PROV);
+  const r = prow(PROV);
   const del = async () => {
     await r.getByRole("button", { name: "Actions for this provider" }).click();
     await admin
@@ -288,10 +289,10 @@ test("a05 delete a provider, after changing my mind once", async () => {
       .click();
   };
   await del();
-  const dlg = admin.getByRole("dialog", { name: "Delete this provider?" });
-  await expect(dlg).toContainText(`“${TITLE}” is deleted`);
+  const dlg = admin.getByRole("dialog", { name: `Delete ${TITLE}?` });
+  await expect(dlg).toContainText("Pipelines that use it stop.");
   await shot(admin, "a05-delete-asked");
-  await dlg.getByRole("button", { name: "Keep it" }).click();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
   await expect(r).toHaveCount(1);
   await del();
   await dlg.getByRole("button", { name: "Delete" }).click();
