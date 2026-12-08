@@ -137,3 +137,27 @@ MIDI in this plan).
 8. **Output.** **One mixed take** · stems on Timeline tracks · both. Default mixed take, stems as a second action.
 9. **How much to copy.** Decided (owner, 2026-12-08): design only, our own code, no credit needed.
 10. **Release.** alpha.13 rows · later. Default: a release row only once the owner says build.
+
+## Alternatives (2026-12-08)
+
+Owner: "any other laternaitive to this repo any where similar features". Research only. Copy = can code go into our
+Apache-2.0 repo.
+
+| Name | What | Licence (copy?) | Stack | Stars · last commit | Mixer features | Mixdown | Fit |
+|---|---|---|---|---|---|---|---|
+| [milimomusic](https://github.com/mainza-ai/milimomusic) (reference) | AI music + 6-mode web DAW | Apache-2.0 badge, no LICENSE file; Matchering GPL inside (no) | React 19, Vite, Tailwind, Python | 26 · 2026-12-01 | Gain, pan, mute/solo, peak meters, reference master | Stems; mix unclear | Baseline, thin mixer |
+| [waveform-playlist](https://github.com/naomiaro/waveform-playlist) | Multitrack web editor, React components | MIT (with credit) | TS, React 19, Tone.js | 1702 · 2026-12-08 | Volume, pan, mute/solo, 20+ effects per track and master, VU, spectrum | Yes: offline WAV, mix or per track | Best base; add EQ/comp UI, send bus, LUFS, vol/pan lanes; load client-only in Next |
+| [Tone.js](https://github.com/Tonejs/Tone.js) | Web Audio engine | MIT (with credit) | TS, Web Audio | 15030 · 2026-12-05 | Channel, solo, EQ3, compressor, reverb, sends, meter, automation | Yes: Tone.Offline | Engine for our own strips |
+| [openDAW](https://github.com/andremichelle/openDAW) | Full browser DAW + SDK | AGPL-3.0, commercial on request (no) | TS, own UI, AudioWorklet | 2531 · 2026-12-08 | Most complete: strips, aux sends, EQ, comp, reverb, limiter, automation | Yes: mix and stems | UX checklist only |
+| [ai-daw](https://github.com/heshengtao/ai-daw) | AI-native desktop DAW with MCP | Apache-2.0 (with credit) | Rust desktop | 11 · 2026-12-06 | Strips, sends, buses, inserts, automation, master chain (loudness, true-peak, width) | WAV, MP3, MIDI | Reference for master chain order and MCP tools; not web |
+| [audio/ui](https://github.com/ouestlabs/audio-ui) | Knob, fader, meter, waveform components | MIT (with credit) | React, shadcn install | 227 · 2026-12-07 | UI only | No | Strip controls in our Tailwind; young, check a11y |
+| [wavesurfer.js](https://github.com/katspaugh/wavesurfer.js) | Waveform + plugins | BSD-3 (with credit) | TS, React wrapper | 10493 · 2026-12-07 | Envelope (volume curve), regions; multitrack volume only | No | Waveform and automation lane only |
+| ffmpeg loudnorm + [libebur128](https://github.com/jiixyj/libebur128) / [pyloudnorm](https://github.com/csteinmetz1/pyloudnorm) | Loudness measure and normalise | MIT libs (with credit); ffmpeg LGPL (call binary, no copy) | C, Python, ffmpeg CLI | 504 / 798 · 2026-11-20 / 2026-01-04 | LUFS, true peak, loudness range | Yes: ffmpeg graph renders mix, stems, master | Server mastering, Go-friendly |
+
+Take: engine pattern (channels, sends, offline bounce) from Tone.js; timeline, clip view and offline WAV export from
+waveform-playlist; strip controls from audio/ui (or our own); console look and feature list from openDAW; master chain
+order from ai-daw; mastering from ffmpeg loudnorm + alimiter, LUFS meter from libebur128 math. Skip Matchering and
+Pedalboard (GPL).
+
+Default: our own strips on Tone.js, borrowing waveform-playlist patterns, Go + ffmpeg for the render. Fits the plan's
+"own code" decision; MIT/BSD parts can be copied with credit if the owner wants.
