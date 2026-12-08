@@ -611,6 +611,12 @@
   color: var(--c1, var(--t1b));
   font-variant-numeric: tabular-nums;
 }
+/* Parchment: track colour pulled toward text for 4.5:1 on --in */
+[data-theme="parchment"] .mx .mx-st:not(.mute) .nm,
+[data-theme="parchment"] .mx .mx-st:not(.mute) .mx-db:not(.u):not(.bad) {
+  color: color-mix(in srgb, var(--c1, var(--t1b)) 55%, var(--t1));
+  text-shadow: none;
+}
 .mx .mx-db.u {
   color: var(--a1);
 }

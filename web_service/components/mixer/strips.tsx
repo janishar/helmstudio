@@ -420,14 +420,14 @@ const FX_COLOUR: Record<Effect, string> = {
   limiter: "var(--fx-lim)",
 };
 
-const reducedMotion = () =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+const rm = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
 /** The strip screen's mini spectrum (ChannelStrip, look C): 14 bars from the track's own small FFT, drawn on the
  * page's frame loop while playing; a flat dashed line when stopped, silent, muted or off, or with reduced motion. */
 function Spectrum({ id, colour }: { id: string; colour: Colour }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const flat = useRef(false);
+  const grad = useRef<CanvasGradient | null>(null);
   const [c1, c2] = COLOURS[colour];
   const draw = (v: number[] | undefined) => {
     const cv = ref.current;
@@ -437,19 +437,22 @@ function Spectrum({ id, colour }: { id: string; colour: Colour }) {
     if (still && flat.current) return;
     flat.current = still;
     const dpr = window.devicePixelRatio || 1;
-    if (cv.width !== 84 * dpr) {
-      cv.width = 84 * dpr;
-      cv.height = 20 * dpr;
+    const w = Math.round(84 * dpr);
+    if (cv.width !== w) {
+      cv.width = w;
+      cv.height = Math.round(20 * dpr);
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, 84, 20);
     if (still) g.fillStyle = c1;
     else {
-      const grad = g.createLinearGradient(0, 20, 0, 0);
-      grad.addColorStop(0, c1);
-      grad.addColorStop(0.7, c2);
-      grad.addColorStop(1, "#f43f5e");
-      g.fillStyle = grad;
+      if (!grad.current) {
+        grad.current = g.createLinearGradient(0, 20, 0, 0);
+        grad.current.addColorStop(0, c1);
+        grad.current.addColorStop(0.7, c2);
+        grad.current.addColorStop(1, "#f43f5e");
+      }
+      g.fillStyle = grad.current;
     }
     for (let i = 0; i < 14; i++) {
       const h = still ? 1.5 : Math.max(1.5, (v![i] ?? 0) * 20);
@@ -461,10 +464,11 @@ function Spectrum({ id, colour }: { id: string; colour: Colour }) {
   // a colour change redraws the line
   useLayoutEffect(() => {
     flat.current = false;
+    grad.current = null;
     draw(undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [c1, c2]);
-  useLevels((l) => draw(reducedMotion() ? undefined : l.spectra[id]));
+  useLevels((l) => draw(rm?.matches ? undefined : l.spectra[id]));
   return <canvas ref={ref} className="sp" width={84} height={20} aria-hidden />;
 }
 
@@ -489,7 +493,7 @@ export function Strip({
       className={`mx-st${a.sel.includes(t.id) ? " sel" : ""}${dim ? " dimd" : ""}${t.mute ? " mute" : ""}${t.off ? " is-off" : ""}`}
       style={stemVars(colour)}
       role="group"
-      aria-label={t.name}
+      aria-label={`${t.name}, ${source}`}
       onPointerDown={() => a.select(t.id)}
       onContextMenu={(e) => openMenu(e, { title: t.name, items: a.menu(t.id) })}
     >

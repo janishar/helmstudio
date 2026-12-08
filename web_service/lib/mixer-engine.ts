@@ -381,10 +381,13 @@ const laneParams = (n: Built["tracks"] extends Map<string, infer V> ? V : never)
 ];
 
 /** FFT bins (dB) in `n` log-spaced bars, 0..1 (-90 dB to 0). */
-function bands(bins: Float32Array, n: number): number[] {
+export function bands(bins: Float32Array, n: number): number[] {
+  // bin 0 is DC; each bar takes new bins, so low bars don't repeat one bin
+  let prev = 1;
   return Array.from({ length: n }, (_, i) => {
-    const lo = Math.floor(2 ** ((i / n) * Math.log2(bins.length)));
-    const hi = Math.max(lo + 1, Math.floor(2 ** (((i + 1) / n) * Math.log2(bins.length))));
+    const lo = Math.max(prev, Math.floor(2 ** ((i / n) * Math.log2(bins.length))));
+    const hi = Math.min(bins.length, Math.max(lo + 1, Math.floor(2 ** (((i + 1) / n) * Math.log2(bins.length)))));
+    prev = hi;
     let m = -Infinity;
     for (let j = lo; j < hi; j++) m = Math.max(m, bins[j]);
     return Math.max(0, Math.min(1, (m + 90) / 90));
@@ -679,7 +682,7 @@ export class MixEngine {
       // 1024 samples (~21 ms at 48 kHz) covers a frame's worth between reads, so peaks are not missed
       const tm = keep(new T.Analyser({ type: "waveform", size: 1024, channels: 2 }));
       // the strip's mini spectrum: a small FFT (64 bins) is plenty for 14 bars
-      const tf = keep(new T.Analyser({ type: "fft", size: 64 }));
+      const tf = keep(new T.Analyser({ type: "fft", size: 256 }));
       at.chain(fader, mute, panner, sum);
       panner.connect(tm);
       panner.connect(tf);
