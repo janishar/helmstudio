@@ -198,15 +198,15 @@ describe("Create on an audio workflow", () => {
       "voice Ryan is for qwen3-tts",
     );
     fireEvent.click(r);
-    expect(within(dialog).getByText("Nothing picked")).toBeTruthy();
+    expect(within(dialog).getByText("0 / 1")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Play the preview of Ryan" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Play the preview of Ada" })).toBeNull();
     // no design template among these workflows that takes only designed voices, but echo's takes them
     expect(within(dialog).getByRole("button", { name: "Design a voice" })).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole("button", { name: /^Ada/ }));
-    expect(within(dialog).getByText("Ada picked")).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Use Ada" }));
+    expect(within(dialog).getByText("1 / 1")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Use" }));
     await waitFor(() =>
       expect(within(composer).getByRole("button", { name: "Voice: Ada · preset" })).toBeTruthy(),
     );
@@ -544,7 +544,7 @@ describe("Design a voice: closing and tries", () => {
     vi.useRealTimers();
   });
 
-  it("the ⋮ menu of a voice closes on Escape, focus back on its button", async () => {
+  it("the ⋯ of a voice opens the shared menu; Escape closes it, focus back on the ⋯", async () => {
     serve([ada, ryan, { ...mine, fits: true, reason: null }]);
     start();
     fireEvent.click(
@@ -555,11 +555,13 @@ describe("Design a voice: closing and tries", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
     fireEvent.click(await within(dialog).findByRole("tab", { name: "Mine · 1 fit" }));
+    // the ⋯ opens the shared menu (RedesignCards 2.4), inside the dialog
     const more = within(dialog).getByRole("button", { name: "More for Old captain" });
+    more.focus();
     fireEvent.click(more);
-    const menu = within(dialog).getByRole("menu", { name: "Old captain" });
-    fireEvent.keyDown(within(menu).getByRole("menuitem", { name: "Rename" }), { key: "Escape" });
-    expect(within(dialog).queryByRole("menu")).toBeNull();
+    const rename = within(dialog).getByRole("menuitem", { name: /Rename/ });
+    fireEvent.keyDown(rename, { key: "Escape" });
+    expect(within(dialog).queryByRole("menuitem")).toBeNull();
     expect(document.activeElement).toBe(more);
     expect(screen.getByRole("dialog", { name: "Voice" })).toBeTruthy();
   });

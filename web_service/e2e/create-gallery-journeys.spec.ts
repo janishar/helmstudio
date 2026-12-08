@@ -90,7 +90,7 @@ test("j02 a second try in the same session: both takes stay, I can go back to th
 });
 
 test("j03 turn my picture into a clip: Use in… Echo image to video, Generate, a video take", async () => {
-  await takes().getByRole("button", { name: "Use in…" }).click();
+  await takes().getByRole("button", { name: "Use in ›" }).click();
   await page
     .getByRole("menu", { name: "Use in" })
     .getByRole("menuitem", { name: "Echo image to video" })

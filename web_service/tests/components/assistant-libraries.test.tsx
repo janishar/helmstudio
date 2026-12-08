@@ -127,9 +127,13 @@ describe("Create's libraries as actions", () => {
       "Create · Add LoRA",
     );
 
-    out(await act(() => r.press(MINE, "lora.delete")));
-    expect(await screen.findByText(/^Delete .+\? Takes made with it keep it\.$/)).toBeTruthy();
+    // Delete with Undo: hidden at once, nothing deleted until the toast ends; the line's Undo brings it back
+    const gone = out(await act(() => r.press(MINE, "lora.delete")));
+    expect(gone.text).toMatch(/^Deleted · .+ › Delete$/);
+    expect(screen.getByText(/^Deleted /)).toBeTruthy();
     expect(deletes).toEqual([]);
+    act(() => void gone.undo?.undo());
+    expect(screen.queryByText(/^Deleted /)).toBeNull();
   });
 
   it("an element: its menu by id; Delete hides it at once, the line's Undo brings it back", async () => {

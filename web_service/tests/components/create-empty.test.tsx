@@ -125,14 +125,14 @@ describe("Create: the empty screen", () => {
     );
     expect(within(grid).getByRole("button", { name: /New look/ })).toBeTruthy();
     // a look applies at once: the tile says so
-    fireEvent.click(within(grid).getByRole("button", { name: /Window/ }));
+    fireEvent.click(within(grid).getAllByRole("button", { name: /Window/ })[0]); // the tile, then its ⋯
     expect(screen.getByRole("button", { name: "Lighting: Window" })).toBeTruthy();
     fireEvent.click(within(looks).getByRole("button", { name: "Reset" }));
     expect(screen.getByRole("button", { name: "Lighting: Auto" })).toBeTruthy();
     // the Elements tile opens the Elements dialog, as after a run; a card puts its @handle in the prompt
     fireEvent.click(screen.getByRole("button", { name: /Elements/ }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(await within(dialog).findByTitle("Put @fox in the prompt"));
+    fireEvent.click(await within(dialog).findByTitle("@fox"));
     const prompt = screen.getByLabelText("Prompt") as HTMLTextAreaElement;
     await waitFor(() => expect(prompt.value).toContain("@fox"));
     expect(screen.queryByRole("complementary")).toBeNull();
@@ -204,12 +204,12 @@ describe("Create: the empty screen", () => {
     expect(screen.getByRole("complementary", { name: "Inspector" })).toBeTruthy();
   });
 
-  it("the Elements dialog in the Stage layout keeps its (i) and New element", async () => {
+  it("the Elements dialog in the Stage layout keeps its (i) and + New", async () => {
     serve([run]);
     start([run]);
     fireEvent.click(screen.getByRole("button", { name: /Elements/ }));
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: "New element" })).toBeTruthy();
+    expect(within(dialog).getByRole("button", { name: "New" })).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "More information" })).toBeTruthy();
   });
 });

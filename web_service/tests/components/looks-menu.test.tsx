@@ -85,14 +85,14 @@ it("the ⋯ opens the tile's menu; Delete hides it at once with Undo, the DELETE
       reason={() => null}
     />,
   );
-  fireEvent.click(await screen.findByRole("button", { name: `${mine.name}: more` }));
+  fireEvent.click(await screen.findByRole("button", { name: `More for ${mine.name}` }));
   fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
   expect(screen.queryByText(mine.name)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Undo" }));
   expect(await screen.findByText(mine.name)).toBeTruthy();
   expect(del).not.toHaveBeenCalled();
   vi.useFakeTimers();
-  fireEvent.click(screen.getByRole("button", { name: `${mine.name}: more` }));
+  fireEvent.click(screen.getByRole("button", { name: `More for ${mine.name}` }));
   fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
   await act(() => vi.advanceTimersByTimeAsync(10_500));
   vi.useRealTimers();

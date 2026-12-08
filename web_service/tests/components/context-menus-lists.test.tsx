@@ -187,7 +187,7 @@ describe("Libraries", () => {
       ...over,
     }) as S<"LibraryItem">;
 
-  it("a voice: Play, Use; yours also Rename and Delete (its inline confirm)", async () => {
+  it("a voice: Play, Use; yours also Rename and Delete (with Undo)", async () => {
     const narrator = lib({
       id: "v1",
       kind: "voice",
@@ -216,8 +216,9 @@ describe("Libraries", () => {
     expect(header()).toBe("Narrator");
     expect(labels()).toEqual(["Play", "Use", "Rename", "Delete"]);
     pick("Delete");
-    expect(within(dialog).getByText("Delete Narrator? Takes made with it keep it.")).toBeTruthy();
-    rightClick(card);
+    expect(within(dialog).queryByText("Narrator")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Undo" }));
+    rightClick((await within(dialog).findByText("Narrator")).closest("li")!);
     pick("Use");
     expect(onPick).toHaveBeenCalledWith("v1");
   });

@@ -274,7 +274,7 @@ export function TileMore({ name, onMenu }: { name: string; onMenu: (e: MouseEven
   return (
     <button
       type="button"
-      aria-label={`${name}: more`}
+      aria-label={`More for ${name}`}
       aria-haspopup="menu"
       onClick={onMenu}
       className="tmore absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-lg bg-s2/90 text-t1"
