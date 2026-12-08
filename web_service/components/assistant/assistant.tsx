@@ -156,13 +156,17 @@ const useWin = () =>
     () => `${innerWidth} ${innerHeight}`,
     () => "0 0",
   );
-/** The floating drawer (plan 36 §40): 340 × 500 capped to the window, 14 px from its edges; under 1024 px it docks. */
+/** The floating drawer (plan 36 §40): 340 wide, its height dragged at the bottom edge (320 up, 500 at first, kept in
+ * this browser), capped to the window, 14 px from its edges; under 1024 px it docks. */
 const FW = 340;
 const EDGE = 14;
 const WIDE = 1024;
+const MIN_H = 320;
+const H_KEY = "helm.assistant.height";
+let FH = 500; // ponytail: one floating height per page, read by clampTo; the component re-renders on change
 const clampTo = (w: number, h: number, left: number, top: number) => ({
   left: Math.round(Math.min(Math.max(left, EDGE), w - FW - EDGE)),
-  top: Math.round(Math.min(Math.max(top, EDGE), h - Math.min(500, h - 2 * EDGE) - EDGE)),
+  top: Math.round(Math.min(Math.max(top, EDGE), h - Math.min(FH, h - 2 * EDGE) - EDGE)),
 });
 
 const words = (name: string) =>
@@ -1800,7 +1804,9 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
           {
             label: "Retry",
             icon: RotateCcw,
-            off: rest.some((l) => l.status === "running") ? "Runs going" : "Only after a broken answer",
+            off: rest.some((l) => l.status === "running")
+              ? "Runs going"
+              : "Only after a broken answer",
           },
           undoable.length > 0 && "-",
           undoable.length > 0 && {
@@ -2723,6 +2729,12 @@ function Drawer({ a }: { a: AssistantApi }) {
   const file = useRef<HTMLInputElement>(null);
   const [top, setTop] = useState<number | null>(null);
   const [moving, setMoving] = useState<{ left: number; top: number; near: boolean } | null>(null);
+  // read on the client only: the floating drawer never renders on the server (its window size is 0 there)
+  const [fh, setFhState] = useState(() => {
+    const h = typeof window === "undefined" ? 0 : Number(localStorage.getItem(H_KEY));
+    return (FH = h >= MIN_H ? h : FH);
+  });
+  const setFh = (h: number) => setFhState((FH = h));
   const [memory, setMemory] = useState(false);
   // full screen's size (owner, 2026-11-30): Relaxed (bigger text and controls), the default, or Compact, remembered in
   // this browser; only full screen shows it, the drawer is always Compact
@@ -3049,6 +3061,30 @@ function Drawer({ a }: { a: AssistantApi }) {
     floatAt(s.left + d[0], s.top + d[1]);
   };
   const box = moving ?? a.pos;
+  // the floating drawer's height: its bottom edge drags it (MIN_H to the window's bottom), kept in this browser
+  const resize = (e: React.PointerEvent) => {
+    if (!box || e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const y0 = e.clientY;
+    const h0 = Math.min(fh, innerHeight - 2 * EDGE);
+    const move = (m: PointerEvent) =>
+      setFh(
+        Math.round(Math.max(MIN_H, Math.min(innerHeight - box.top - EDGE, h0 + m.clientY - y0))),
+      );
+    const up = () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      try {
+        localStorage.setItem(H_KEY, String(FH));
+      } catch {}
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  };
   /** the header's ⋯ and its right-click (G1, S5): Settings, Full screen, Float or Dock, Minimize */
   const headItems = (): Item[] => [
     a.status?.can_set_up && {
@@ -3096,7 +3132,13 @@ function Drawer({ a }: { a: AssistantApi }) {
         className={`ast ${phone ? "sheet" : "drw"} ${full ? "full" : ""} ${relaxed ? "relaxed" : ""} ${box ? "float" : ""} ${movable ? "mv" : ""}`}
         role="complementary"
         aria-label="Assistant"
-        style={phone && top !== null ? { top } : box ? { left: box.left, top: box.top } : undefined}
+        style={
+          phone && top !== null
+            ? { top }
+            : box
+              ? { left: box.left, top: box.top, height: `min(${fh}px, calc(100dvh - 28px))` }
+              : undefined
+        }
         // Escape closes it (owner, 2026-11-25) unless a dialog, menu or card is open; the work keeps going. Full screen
         // goes back to the drawer; opened from the minimized bar, it goes back to the bar
         onKeyDown={(e) => {
@@ -3641,6 +3683,16 @@ function Drawer({ a }: { a: AssistantApi }) {
               </form>
             )}
           </>
+        )}
+        {box && !moving && (
+          <span
+            className="ast-rz"
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Height"
+            title="Drag to resize"
+            onPointerDown={resize}
+          />
         )}
       </div>
     </>
