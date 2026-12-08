@@ -1,0 +1,85 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// The Mixer over helm mcp (API 1.148, plan 64 phase 2): each tool's calls, the ops inlined in both edit tools, a
+// write applied at once (no card) and its summary answered.
+func TestMCPMixer(t *testing.T) {
+	cat := mcpCatalog()
+	try, edit := string(cat["try_mix_edit"].Input), string(cat["edit_mix"].Input)
+	if strings.Contains(try, "$ref") || !strings.Contains(try, `"clip_split"`) || try != edit {
+		t.Fatalf("mix ops not inlined the same in both tools:\n%.300s\n%.300s", try, edit)
+	}
+	f, cs, _ := mcpSession(t, "")
+	const id = "cccccccc-0000-4000-8000-000000000001"
+	base := "/v1/studio/mixer/mixes/" + id
+	var got []string
+	record := func(status int, answer string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var b map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&b)
+			got = append(got, fmt.Sprintf("%s %s?%s %v", r.Method, r.URL.Path, r.URL.RawQuery, b))
+			w.WriteHeader(status)
+			fmt.Fprint(w, answer)
+		}
+	}
+	f.extra["GET /v1/studio/mixer/mixes"] = record(200, `{"mixes":[],"next_cursor":null}`)
+	f.extra["POST /v1/studio/mixer/mixes"] = record(201, `{"id":"`+id+`","name":"Hill","revision":1}`)
+	f.extra["GET "+base] = record(200, `{"id":"`+id+`","revision":3,"doc":{"tracks":[]}}`)
+	f.extra["POST "+base+"/edits"] = record(200, `{"revision":4,"dry_run":false,"mix":{},"diff":{"tracks":{"changed":["t1"]}},"summary":"Drums volume","warnings":[]}`)
+	f.extra["GET "+base+"/revisions"] = record(200, `{"revisions":[]}`)
+	f.extra["POST "+base+"/restore"] = record(200, `{"revision":5}`)
+	f.extra["DELETE "+base] = record(204, ``)
+	ops := []any{map[string]any{"op": "track", "id": "t1", "set": map[string]any{"gain_db": -4.5}}}
+	outs := map[string]map[string]any{}
+	for _, c := range []struct {
+		tool string
+		in   map[string]any
+	}{
+		{"list_mixes", map[string]any{"q": "hill"}},
+		{"create_mix", map[string]any{"name": "Hill", "takes": []any{"dddddddd-0000-4000-8000-000000000001"}}},
+		{"show_mix", map[string]any{"mix_id": id}},
+		{"try_mix_edit", map[string]any{"mix_id": id, "base_revision": 3, "ops": ops}},
+		{"edit_mix", map[string]any{"mix_id": id, "base_revision": 3, "ops": ops}},
+		{"mix_revisions", map[string]any{"mix_id": id, "before": 4}},
+		{"restore_mix", map[string]any{"mix_id": id, "revision": 4, "to": 2}},
+		{"delete_mix", map[string]any{"mix_id": id}},
+	} {
+		res, out := call(t, cs, c.tool, c.in)
+		if res.IsError {
+			t.Fatalf("%s: %s", c.tool, text(res))
+		}
+		outs[c.tool] = out
+	}
+	want := []string{
+		"GET /v1/studio/mixer/mixes?q=hill map[]",
+		"POST /v1/studio/mixer/mixes? map[name:Hill takes:[dddddddd-0000-4000-8000-000000000001]]",
+		"GET " + base + "? map[]",
+		"POST " + base + "/edits? map[base_revision:3 dry_run:true ops:[map[id:t1 op:track set:map[gain_db:-4.5]]]]",
+		"POST " + base + "/edits? map[base_revision:3 dry_run:false ops:[map[id:t1 op:track set:map[gain_db:-4.5]]]]",
+		"GET " + base + "/revisions?before=4&limit=10 map[]",
+		"POST " + base + "/restore? map[revision:4 to:2]",
+		"DELETE " + base + "? map[]",
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if o := outs["create_mix"]; o["mix_id"] != id || o["revision"] != float64(1) {
+		t.Errorf("create: %v", o)
+	}
+	if o := outs["edit_mix"]; o["revision"] != float64(4) || o["summary"] != "Drums volume" {
+		t.Errorf("edit: %v", o)
+	}
+	if o := outs["show_mix"]; o["mix"].(map[string]any)["revision"] != float64(3) {
+		t.Errorf("show: %v", o)
+	}
+	if o := outs["delete_mix"]; o["deleted"] != id {
+		t.Errorf("delete: %v", o)
+	}
+}
