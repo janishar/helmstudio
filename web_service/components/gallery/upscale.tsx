@@ -7,22 +7,16 @@
 // four crops, the size line; Again, Show, Keep.
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Square } from "lucide-react";
-import { ErrorNote, Modal } from "@/components/kit";
+import { Square } from "lucide-react";
+import { ErrorNote, Modal, ModelsLink } from "@/components/kit";
+import { openMenu } from "@/components/context-menu";
+import { CompareView } from "@/components/create/compare";
 import { useUser } from "@/components/shell";
-import { Controls, Seg, Step, useLinked } from "@/components/gallery/revoice";
+import { Step } from "@/components/gallery/revoice";
 import { api, message, ok, type S } from "@/lib/api";
-import { safeUrl, sleep } from "@/lib/format";
+import { sleep } from "@/lib/format";
 import { fraction, isActive } from "@/lib/runs";
-import {
-  STEPS,
-  UPSCALE_WORKFLOWS,
-  about,
-  estimateText,
-  memoryLine,
-  resultLine,
-  stepStates,
-} from "@/lib/upscale";
+import { STEPS, UPSCALE_WORKFLOWS, about, memoryLine, resultLine, stepStates } from "@/lib/upscale";
 
 type Take = S<"Take">;
 type Run = S<"Run">;
@@ -71,7 +65,6 @@ export function useUpscaleFlows(): string[] | null {
 
 type Stage =
   | { at: "pick" }
-  | { at: "asking" }
   | { at: "running"; run: Run; error?: string }
   | { at: "result"; run: Run; made: Take };
 
@@ -118,7 +111,7 @@ export function UpscaleDialog({
   const [size, setSize] = useState<Size>(at ? "canvas" : "1080p");
   const [model, setModel] = useState<Model>("3b");
   const [tiles, setTiles] = useState<Tiles>("auto");
-  const [more, setMore] = useState(false);
+  const admin = !!useUser()?.roles.includes("admin"); // System is admins' (the Memory budget link)
   const [plan, setPlan] = useState<Plan | null>(null);
   const [error, setError] = useState("");
   const [stage, setStage] = useState<Stage>({ at: "pick" });
@@ -212,88 +205,153 @@ export function UpscaleDialog({
       .POST("/v1/studio/runs/{run_id}/cancel", { params: { path: { run_id: run.id } } })
       .catch(() => undefined);
 
+  // TakeDialogs G17 (open point 12 a): no confirm; the key says the time, each model Fits or Too big
   const result = stage.at === "result";
   const failed = stage.at === "running" && !!stage.error;
-  const title = result
-    ? "Upscaled"
-    : failed
-      ? "Stopped"
-      : stage.at === "running"
-        ? "Upscaling"
-        : "Upscale";
-  const to = plan ? `${plan.width}×${plan.height}` : "";
+  const name = at?.place ?? t.title;
   const heading = (
-    <span className="flex min-w-0 items-center gap-2.5">
-      {result ? (
-        <span className="rvok big">
-          <Check size={16} strokeWidth={3} aria-hidden />
-        </span>
-      ) : (
-        !failed && (
-          <span className="upi">
-            <UpscaleIcon size={16} />
-          </span>
-        )
-      )}
-      <h2 className="heading m-0">{title}</h2>
-      <span className="mono truncate text-[11px] text-t2">
-        {stage.at === "running" && !failed
-          ? `${at?.place ?? t.title} · → ${to}`
-          : at
-            ? `${at.place} · ${t.width}×${t.height} → ${to}`
-            : `${t.title} · ${t.width}×${t.height}`}
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span>Upscale</span>
+      <span className="mono truncate text-meta font-normal text-t2">
+        {result ? name : `${name} · ${t.width}×${t.height}`}
       </span>
     </span>
   );
+  const mem = plan ? memoryLine(plan) : null;
+  const why = plan?.reason ?? "";
+  const tilesMenu = (e: React.MouseEvent) =>
+    openMenu(e, {
+      title: "Tiles",
+      items: (
+        [
+          ["auto", "Auto"],
+          ["on", "On"],
+          ["off", "Off"],
+        ] as const
+      ).map(([v, label]) => ({ label, checked: tiles === v, onPick: () => setTiles(v) })),
+    });
+  const foot =
+    stage.at === "result"
+      ? {
+          cancel: false as const,
+          actions: (
+            <>
+              <button
+                type="button"
+                className="ghost h-key"
+                onClick={() => setStage({ at: "pick" })}
+              >
+                Again
+              </button>
+              {onShow && (
+                <button type="button" className="ghost h-key" onClick={() => onShow(stage.made)}>
+                  Show
+                </button>
+              )}
+              <button type="button" className="key" onClick={onClose}>
+                Done
+              </button>
+            </>
+          ),
+        }
+      : stage.at === "running"
+        ? {
+            status: stage.error ? "" : (stage.run.host ?? ""),
+            cancel: "Close",
+            actions: stage.error ? (
+              plan?.tiles === "off" && (
+                <button
+                  type="button"
+                  className="key"
+                  onClick={() => (setTiles("on"), void go({ tiles: "on" }))}
+                >
+                  Run tiled
+                </button>
+              )
+            ) : (
+              <button type="button" className="chip" onClick={() => stop(stage.run)}>
+                <Square size={12} aria-hidden /> {stage.run.status === "queued" ? "Cancel" : "Stop"}
+              </button>
+            ),
+          }
+        : {
+            status: (
+              <span className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="chip h-chip-sm"
+                  aria-haspopup="menu"
+                  onClick={tilesMenu}
+                >
+                  <span className="text-t2">Tiles</span>
+                  {tiles === "auto" ? "Auto" : tiles === "on" ? "On" : "Off"} ▾
+                </button>
+                {why && (
+                  <span className="why">
+                    {mem?.look === "bad" ? mem.text : why}
+                    {mem?.look === "bad" && admin && plan?.host && (
+                      <>
+                        {" · "}
+                        <Link
+                          href={`/system?tab=hosts&host=${encodeURIComponent(plan.host)}`}
+                          className="lk"
+                        >
+                          Memory budget
+                        </Link>
+                      </>
+                    )}
+                  </span>
+                )}
+                {plan?.after && !why && <span>after {plan.after.title}</span>}
+              </span>
+            ),
+            actions: (
+              <button
+                type="button"
+                className="key"
+                disabled={!plan || !!why}
+                onClick={() => void go()}
+              >
+                Upscale{plan && !why ? ` · ${about(plan.seconds)}` : ""}
+              </button>
+            ),
+          };
 
   return (
     <Modal
       open
       onClose={onClose}
-      title={title}
+      title={
+        result ? "Upscaled" : failed ? "Stopped" : stage.at === "running" ? "Upscaling" : "Upscale"
+      }
       heading={heading}
-      width={result ? "w-[min(94vw,660px)]" : "w-[min(94vw,560px)]"}
+      width={result ? "w-[min(94vw,760px)]" : "w-[min(94vw,600px)]"}
+      foot={foot}
     >
       <div className="upd flex flex-col gap-3">
         {stage.at === "result" ? (
-          <Result
-            take={t}
-            made={stage.made}
-            onAgain={() => setStage({ at: "pick" })}
-            onShow={onShow && (() => onShow(stage.made))}
-            onClose={onClose}
-          />
+          <div className="flex h-[min(56vh,460px)] flex-col">
+            <CompareView
+              a={t}
+              b={stage.made}
+              aLabel={`Original ${t.width}×${t.height}`}
+              bLabel={`Upscaled ${stage.made.width}×${stage.made.height}`}
+            />
+            <span className="mono pt-2 text-meta text-t2">
+              {resultLine(t, stage.made, stage.made.made_with?.render_s ?? undefined)}
+            </span>
+          </div>
         ) : stage.at === "running" ? (
-          <Running
-            run={stage.run}
-            plan={plan}
-            error={stage.error}
-            onStop={() => stop(stage.run)}
-            onTiled={
-              plan?.tiles === "off" ? () => (setTiles("on"), void go({ tiles: "on" })) : undefined
-            }
-            onClose={onClose}
-          />
+          <Running run={stage.run} plan={plan} error={stage.error} />
         ) : (
           <Pick
-            take={t}
             sizes={at ? BOARD_SIZES : SIZES}
             plan={plan}
             size={size}
             model={model}
-            tiles={tiles}
-            more={more}
-            asking={stage.at === "asking"}
             error={error}
             onSize={setSize}
             onModel={setModel}
-            onTiles={setTiles}
-            onMore={() => setMore((m) => !m)}
-            onGo={() =>
-              plan?.ask && stage.at !== "asking" ? setStage({ at: "asking" }) : void go()
-            }
-            onNotNow={() => setStage({ at: "pick" })}
-            onClose={onClose}
           />
         )}
       </div>
@@ -301,49 +359,27 @@ export function UpscaleDialog({
   );
 }
 
-/** Frame 1: Size, Model, Memory, More (Tiles), the estimate; frame 1C the ask; frame 6A when it does not fit. */
+/** G17 Pick: Size with the size it makes; each model's time and peak with Fits or Too big (not downloaded: Models). */
 function Pick({
-  take: t,
   sizes,
   plan,
   size,
   model,
-  tiles,
-  more,
-  asking,
   error,
   onSize,
   onModel,
-  onTiles,
-  onMore,
-  onGo,
-  onNotNow,
-  onClose,
 }: {
-  take: Take;
   sizes: [Size, string][];
   plan: Plan | null;
   size: Size;
   model: Model;
-  tiles: Tiles;
-  more: boolean;
-  asking: boolean;
   error: string;
   onSize: (s: Size) => void;
   onModel: (m: Model) => void;
-  onTiles: (t: Tiles) => void;
-  onMore: () => void;
-  onGo: () => void;
-  onNotNow: () => void;
-  onClose: () => void;
 }) {
-  const mem = plan ? memoryLine(plan) : null;
-  const admin = !!useUser()?.roles.includes("admin"); // System is admins' (the Memory budget link)
-  const why = plan?.reason ?? "";
   return (
     <>
       <div className="uprow">
-        <span className="lbx">Size</span>
         <div className="seg" role="group" aria-label="Size">
           {sizes.map(([v, label]) => {
             const off = plan?.sizes.find((s) => s.size === v)?.reason ?? undefined;
@@ -361,158 +397,58 @@ function Pick({
             );
           })}
         </div>
-        <span className="mono text-[11px] text-t2">
-          {plan ? `${plan.width}×${plan.height}` : ""}
+        <span className="mono text-meta text-t2">
+          {plan ? `${plan.width} × ${plan.height}` : ""}
         </span>
       </div>
-      <div className="uprow items-start">
-        <span className="lbx pt-2.5">Model</span>
-        <div className="upms flex-1" role="radiogroup" aria-label="Model">
-          {MODELS.map(([v, label]) => {
-            const cost = plan?.models.find((m) => m.model === v);
-            return (
-              <button
-                key={v}
-                type="button"
-                className="upm"
-                role="radio"
-                aria-checked={v === model}
-                aria-disabled={cost && !cost.present ? true : undefined}
-                onClick={() => onModel(v)}
-              >
-                <b>
-                  {label}
-                  {v === "3b" && <span className="df">DEFAULT</span>}
-                </b>
-                <span className="mono text-[11px] text-t2">
-                  {!cost
-                    ? " "
-                    : cost.present
-                      ? `${about(cost.seconds)} · ${Math.round(cost.peak_gb)} GB`
-                      : "Not downloaded: Models"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-      {mem && plan && (
-        <div className={`upmem ${mem.look}`}>
-          <div className="top2">
-            <b>Memory</b>
-            <span>{mem.text}</span>
-            {plan.tiles === "on" && <span className="mono">tiles</span>}
-          </div>
-          <div className={`upbar ${mem.look === "bad" ? "over" : ""}`} aria-hidden>
-            <i style={{ width: `${mem.width}%` }} />
-          </div>
-          {mem.look === "bad" && (
-            <span className="text-[11px] text-t1b">
-              Try a smaller size
-              {admin && plan.host && (
-                <>
-                  {" · "}
-                  <Link
-                    href={`/system?tab=hosts&host=${encodeURIComponent(plan.host)}`}
-                    className="underline"
-                  >
-                    Memory budget
-                  </Link>
-                </>
-              )}
-            </span>
-          )}
-        </div>
-      )}
-      {more && (
-        <div className="uprow">
-          <span className="lbx">Tiles</span>
-          <Seg
-            label="Tiles"
-            value={tiles}
-            onChange={onTiles}
-            options={[
-              ["auto", "Auto"],
-              ["on", "On"],
-              ["off", "Off"],
-            ]}
-          />
-        </div>
-      )}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {asking && plan ? (
-        <div className="ask" role="alertdialog" aria-label="Ask">
-          <b>
-            Upscale “{t.title}” to {plan.width}×{plan.height}?
-          </b>
-          <span className="mono text-[11px] text-t2">
-            {model.toUpperCase()} · {about(plan.seconds)}
-          </span>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="Model">
+        {MODELS.map(([v, label]) => {
+          const cost = plan?.models.find((m) => m.model === v);
+          const budget = plan?.budget_gb ?? null;
+          const fit = !cost?.present || budget === null ? null : cost.peak_gb <= budget;
+          return (
             <button
+              key={v}
               type="button"
-              className="key h-8 rounded-xl px-4 text-[13px] font-semibold"
-              onClick={onGo}
+              className="upm flex-row items-center"
+              role="radio"
+              aria-checked={v === model}
+              aria-disabled={cost && !cost.present ? true : undefined}
+              onClick={() => onModel(v)}
             >
-              Upscale
+              <b>{label}</b>
+              <span className="mono text-meta text-t2">
+                {cost?.present ? `${about(cost.seconds)} · ${Math.round(cost.peak_gb)} GB` : ""}
+              </span>
+              <span className="grow" />
+              {cost && !cost.present ? (
+                <ModelsLink model="seedvr2" />
+              ) : (
+                fit !== null && (
+                  <span className={`tag ${fit ? "" : "text-bad"}`}>{fit ? "Fits" : "Too big"}</span>
+                )
+              )}
             </button>
-            <button type="button" className="chip bevel" onClick={onNotNow}>
-              Not now
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
-          <button type="button" className="chip mr-auto" aria-expanded={more} onClick={onMore}>
-            More
-          </button>
-          {why && <span className="why">{mem?.look === "bad" ? "Doesn't fit" : why}</span>}
-          {plan && !why && (
-            <span className="mono text-[11px] text-t2">
-              <b className="text-t1">{about(plan.seconds)}</b>
-              {estimateText(plan).slice(about(plan.seconds).length)}
-            </span>
-          )}
-          <button type="button" className="chip bevel" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="key h-9 rounded-xl px-[18px] text-[13px] font-semibold"
-            disabled={!plan || !!why}
-            onClick={onGo}
-          >
-            Upscale
-          </button>
-        </div>
-      )}
+          );
+        })}
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
     </>
   );
 }
 
-/** Frame 2: the steps from the run's phases, the bar, the time left, Stop and Close (it keeps running); queued,
- * what it waits for; frame 6B: stopped, why, Run tiled. */
-function Running({
-  run,
-  plan,
-  error,
-  onStop,
-  onTiled,
-  onClose,
-}: {
-  run: Run;
-  plan: Plan | null;
-  error?: string;
-  onStop: () => void;
-  onTiled?: () => void;
-  onClose: () => void;
-}) {
+/** G17 Running: the steps from the run's phases, the bar, "40% · 1:50 left"; queued, what it waits for; stopped, why. */
+function Running({ run, plan, error }: { run: Run; plan: Plan | null; error?: string }) {
   const st = stepStates(run);
   const left = run.progress?.eta_s;
   const queued = run.status === "queued" && !error;
-  const failedAt = error
-    ? Math.max(0, st.indexOf("run") >= 0 ? st.indexOf("run") : st.lastIndexOf("done") + 1)
-    : -1;
+  const pct = Math.round(fraction(run) * 100);
+  if (error)
+    return (
+      <p role="alert" className="m-0 text-ui">
+        Stopped · {error}
+      </p>
+    );
   return (
     <>
       {queued ? (
@@ -522,162 +458,21 @@ function Running({
         </div>
       ) : (
         <div className="rvsteps">
-          {STEPS.map(([id, label], i) =>
-            i === failedAt ? (
-              <div key={id} className="rvstep fail" aria-label={`${label} · failed`}>
-                <span className="font-bold text-bad" aria-hidden>
-                  !
-                </span>
-                <span>
-                  {label}: {error}
-                </span>
-                <span className="mono" />
-              </div>
-            ) : (
-              <Step key={id} state={error && i > failedAt ? "wait" : st[i]} label={label} />
-            ),
-          )}
+          {STEPS.map(([id, label], i) => (
+            <Step key={id} state={st[i]} label={label} />
+          ))}
         </div>
       )}
-      {!error && !queued && (
+      {!queued && (
         <div className="flex items-center gap-2.5">
           <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-s4" aria-hidden>
-            <span
-              className="block h-1.5 rounded-full bg-a1"
-              style={{ width: `${Math.round(fraction(run) * 100)}%` }}
-            />
+            <span className="block h-1.5 rounded-full bg-a1" style={{ width: `${pct}%` }} />
           </div>
-          {left ? <span className="mono text-[11px] text-t2">{about(left)} left</span> : null}
+          <span className="mono text-meta text-t2">
+            {pct}%{left ? ` · ${about(left)} left` : ""}
+          </span>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <span className="mono mr-auto text-[11px] text-t2">{run.host ?? ""}</span>
-        {!error && (
-          <button type="button" className="chip bevel" onClick={onStop}>
-            <Square size={12} aria-hidden /> {queued ? "Cancel" : "Stop"}
-          </button>
-        )}
-        <button type="button" className="chip bevel" onClick={onClose}>
-          Close
-        </button>
-        {error && onTiled && (
-          <button
-            type="button"
-            className="key h-9 rounded-xl px-[18px] text-[13px] font-semibold"
-            onClick={onTiled}
-          >
-            Run tiled
-          </button>
-        )}
-      </div>
-    </>
-  );
-}
-
-/** Frame 3A: a wipe to drag (the take left, the new one right), the player, four crops, the size line; Again, Show,
- * Keep (the take is already saved). */
-function Result({
-  take: t,
-  made,
-  onAgain,
-  onShow,
-  onClose,
-}: {
-  take: Take;
-  made: Take;
-  onAgain: () => void;
-  onShow?: () => void;
-  onClose: () => void;
-}) {
-  const p = useLinked(2);
-  const [x, setX] = useState(50);
-  const box = useRef<HTMLDivElement>(null);
-  const drag = (e: React.PointerEvent) => {
-    const r = box.current?.getBoundingClientRect();
-    if (!r || (e.type === "pointermove" && !e.buttons)) return;
-    setX(Math.max(0, Math.min(100, (100 * (e.clientX - r.left)) / (r.width || 1))));
-  };
-  const d = t.video?.duration_s ?? 0;
-  const poster = (k: Take) => safeUrl(k.video?.poster_url);
-  const spots = ["38% 42%", "62% 55%", "20% 85%", "80% 10%"];
-  return (
-    <>
-      <div
-        ref={box}
-        className="upcmp"
-        role="slider"
-        aria-label="Wipe"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(x)}
-        tabIndex={0}
-        onPointerDown={drag}
-        onPointerMove={drag}
-        onKeyDown={(e) =>
-          (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
-          setX((v) => Math.max(0, Math.min(100, v + (e.key === "ArrowLeft" ? -5 : 5))))
-        }
-      >
-        {[t, made].map((k, i) => (
-          <video
-            key={k.id}
-            ref={p.ref(i)}
-            src={safeUrl(k.url)}
-            poster={poster(k)}
-            muted={i === 0}
-            playsInline
-            preload="auto"
-            onTimeUpdate={i === 0 ? p.onTime : undefined}
-            onEnded={i === 0 ? p.stop : undefined}
-            style={{ clipPath: i === 0 ? `inset(0 ${100 - x}% 0 0)` : `inset(0 0 0 ${x}%)` }}
-          />
-        ))}
-        <span className="wl" style={{ left: `${x}%` }} />
-        <span className="la" style={{ left: 10 }}>
-          draft
-        </span>
-        <span className="la" style={{ right: 10 }}>
-          upscaled
-        </span>
-      </div>
-      <Controls p={p} d={d} />
-      <div className="upcrops" aria-hidden>
-        {[t, made].flatMap((k, i) =>
-          spots.map((at) => (
-            <span
-              key={`${i}${at}`}
-              className="upcrop"
-              style={{ backgroundImage: `url(${poster(k)})`, backgroundPosition: at }}
-            >
-              <span>{i ? "upscaled" : "draft"}</span>
-            </span>
-          )),
-        )}
-      </div>
-      <div className="rvsum">
-        <span className="rvok">
-          <Check size={11} strokeWidth={3} aria-hidden />
-        </span>
-        <span>{resultLine(t, made, made.made_with?.render_s ?? undefined)}</span>
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <button type="button" className="chip bevel" onClick={onAgain}>
-          Again
-        </button>
-        {onShow && (
-          <button type="button" className="chip bevel" onClick={onShow}>
-            Show
-          </button>
-        )}
-        <span className="flex-1" />
-        <button
-          type="button"
-          className="key h-9 rounded-xl px-[18px] text-[13px] font-semibold"
-          onClick={onClose}
-        >
-          Keep
-        </button>
-      </div>
     </>
   );
 }

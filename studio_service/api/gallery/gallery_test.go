@@ -513,6 +513,26 @@ func TestListFiltersAndPages(t *testing.T) {
 	if strings.Join(paged, ",") != strings.Join(ids(all), ",") || len(paged) != 3 {
 		t.Fatalf("pages %v, list %v", paged, ids(all))
 	}
+	// API 1.144 order longest: a video's or audio's duration_s, longest first, an image last; pages without gaps
+	whale := ids(all)[1]
+	f.system(`UPDATE takes SET kind = 'video', video = '{"duration_s": 4.04}' WHERE id = $1`, fox)
+	f.system(`UPDATE takes SET kind = 'audio', audio = '{"duration_s": 9.5}' WHERE id = $1`, whale)
+	var long []string
+	filter = Filter{Limit: 1, Order: "longest"}
+	for {
+		page, err := f.service.List(ctx, callerA, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		long = append(long, ids(page)...)
+		if page.NextCursor == nil {
+			break
+		}
+		filter.After, _ = decodeCursor(*page.NextCursor)
+	}
+	if len(long) != 3 || long[0] != whale || long[1] != fox {
+		t.Fatalf("longest %v", long)
+	}
 	if _, err := f.service.SessionTakes(ctx, callerA, utility.NewID(), Filter{Limit: 2}); status(err) != 404 {
 		t.Fatal("unknown session", err)
 	}

@@ -10,7 +10,7 @@ import { isUpscaled, UPSCALE_WORKFLOWS } from "@/lib/upscale";
 import { isRevoiced, REVOICE_WORKFLOWS } from "@/lib/revoice";
 import { Modal } from "@/components/kit";
 import type { MenuItem } from "@/components/context-menu";
-import { Wipe } from "@/components/create/compare";
+import { CompareView } from "@/components/create/compare";
 import { WhatWentIn } from "@/components/take/what-went-in";
 import { CodeEdit } from "@/components/take/code-edit";
 import { isCodeTake } from "@/lib/code";
@@ -197,7 +197,7 @@ export function TakeButtons({ items }: { items: MenuItem[] }) {
 const markOf = (t: Take) =>
   isUpscaled(t) ? "Upscaled" : isRevoiced(t) ? "Revoiced" : t.source === "tool" ? "Edited" : "Take";
 const sized = (name: string, t: Take) =>
-  t.width && t.height ? `${name} · ${t.width} × ${t.height}` : name;
+  t.width && t.height ? `${name} ${t.width}×${t.height}` : name;
 
 /** Compare with original: the A/B wipe, the original left, both in step with one play/pause. */
 function CompareOriginal({
@@ -212,10 +212,23 @@ function CompareOriginal({
   const get = useTakes([take, original]);
   const [t, o] = [get(take), get(original)];
   return (
-    <Modal open onClose={onClose} title="Compare with original" width="w-[min(94vw,960px)]">
+    <Modal
+      open
+      onClose={onClose}
+      title="Compare with original"
+      heading={t?.title ?? "Compare with original"}
+      width="w-[min(94vw,960px)]"
+    >
       {t && o ? (
+        // TakeDialogs G13: one compare for all (Wipe, Side by side), as Upscale's and Revoice's results
         <div className="flex h-[min(70vh,640px)] flex-col">
-          <Wipe a={o} b={t} aLabel={sized("Original", o)} bLabel={sized(markOf(t), t)} synced />
+          <CompareView
+            a={o}
+            b={t}
+            aLabel={sized("Original", o)}
+            bLabel={sized(markOf(t), t)}
+            hear={isRevoiced(t)}
+          />
         </div>
       ) : (
         <span className="text-[12px] text-t2">

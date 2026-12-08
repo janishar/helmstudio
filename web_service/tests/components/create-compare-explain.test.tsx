@@ -210,7 +210,7 @@ describe("Create: Compare and Explain run (Q23)", () => {
     // plan 56: Explain run links to the shared What went in
     render(<TakeDialogs />);
     fireEvent.click(within(d).getByRole("button", { name: "What went in" }));
-    expect(await screen.findByText("Made with")).toBeTruthy();
+    await waitFor(() => expect(screen.getAllByRole("dialog").length).toBeGreaterThan(1));
     act(() => openTakeDialog(null));
     fireEvent.click(within(d).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("dialog", { name: "Explain run" })).toBeNull();

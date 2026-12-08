@@ -122,28 +122,30 @@ describe("UpscaleDialog", () => {
     const posts = serve(plan());
     const onMade = vi.fn();
     render(<UpscaleDialog take={src} onClose={() => {}} onMade={onMade} />);
-    await screen.findByText("33 of 60 GB");
+    // TakeDialogs G17: each model's time and peak with Fits or Too big; not downloaded: Models
+    await screen.findByText("~12 min · 33 GB");
     expect(screen.getByRole("button", { name: "720p" }).getAttribute("title")).toBe(
       "Already 1280×720 or bigger",
     );
     expect(screen.getByRole("button", { name: "1080p" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("~12 min · 33 GB")).toBeTruthy();
-    expect(screen.getByText("Not downloaded: Models")).toBeTruthy();
-    expect(screen.getByText("tiles")).toBeTruthy();
+    expect(screen.getByText("Fits")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Models/ })).toBeTruthy();
     expect(screen.getByText(/after Shot 2/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Upscale" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Tiles/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /On/, hidden: true }));
+    fireEvent.click(await screen.findByRole("button", { name: "Upscale · ~12 min" }));
     await waitFor(() => expect(onMade).toHaveBeenCalledWith(made), { timeout: 3000 });
-    expect(posts).toEqual([{ size: "1080p", model: "3b", tiles: "auto" }]);
+    expect(posts).toEqual([{ size: "1080p", model: "3b", tiles: "on" }]);
     expect(await screen.findByText("1280×720 → 1920×1080 · 4.7 min")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Keep" })).toBeTruthy();
+    // the result per G13, then Done
+    expect(screen.getByRole("button", { name: "Side by side" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Done" })).toBeTruthy();
   });
-  it("asks above the limit, and greys a plan that does not fit", async () => {
-    serve(plan({ ask: true }));
+  it("never asks (open point 12 a), and greys a plan that does not fit", async () => {
+    const posts = serve(plan({ ask: true }));
     render(<UpscaleDialog take={src} onClose={() => {}} onMade={() => {}} />);
-    await screen.findByText("33 of 60 GB");
-    fireEvent.click(screen.getByRole("button", { name: "Upscale" }));
-    expect(screen.getByText("Upscale “Fox at dusk” to 1920×1080?")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Not now" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Upscale · ~12 min" }));
+    await waitFor(() => expect(posts).toHaveLength(1));
     cleanup();
     vi.restoreAllMocks();
     serve(
@@ -156,7 +158,7 @@ describe("UpscaleDialog", () => {
     );
     render(<UpscaleDialog take={src} onClose={() => {}} onMade={() => {}} />);
     await screen.findByText("Needs 42 GB · has 24");
-    expect(screen.getByText("Doesn't fit")).toBeTruthy();
+    expect(screen.getAllByText("Too big")).toHaveLength(1);
     expect((screen.getByRole("button", { name: "Upscale" }) as HTMLButtonElement).disabled).toBe(
       true,
     );

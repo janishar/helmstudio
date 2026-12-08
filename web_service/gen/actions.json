@@ -3431,9 +3431,10 @@
          "newest",
          "oldest",
          "starred",
-         "name"
+         "name",
+         "longest"
         ],
-        "description": "newest (default), oldest, starred first, name"
+        "description": "newest (default), oldest, starred first, name, longest first"
        }
       },
       "required": [

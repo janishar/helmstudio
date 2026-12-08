@@ -106,8 +106,8 @@ describe("the dialog host", () => {
     render(<TakeDialogs />);
     act(() => takeActions(t)[1].onPick!());
     const d = screen.getByRole("dialog", { name: "Compare with original" });
-    expect(await within(d).findByText("Original · 864 × 480")).toBeTruthy();
-    expect(within(d).getByText("Upscaled · 1296 × 720")).toBeTruthy();
+    expect(await within(d).findByText("Original 864×480")).toBeTruthy();
+    expect(within(d).getByText("Upscaled 1296×720")).toBeTruthy();
     expect(d.querySelectorAll("video[autoplay]").length).toBe(0);
     fireEvent.click(within(d).getByRole("button", { name: "Play" }));
     expect(play).toHaveBeenCalledTimes(2);
@@ -115,6 +115,11 @@ describe("the dialog host", () => {
     expect(pause).toHaveBeenCalledTimes(2);
     fireEvent.change(within(d).getByRole("slider", { name: "Wipe" }), { target: { value: 30 } });
     expect(d.querySelectorAll("video")[1].getAttribute("style")).toContain("inset(0 0 0 30%)");
+    // TakeDialogs G13: Side by side drops the wipe; the time shows
+    expect(within(d).getByLabelText("Time").textContent).toBe("0:00.00 / 0:04.00");
+    fireEvent.click(within(d).getByRole("button", { name: "Side by side" }));
+    expect(within(d).queryByRole("slider", { name: "Wipe" })).toBeNull();
+    expect(d.querySelectorAll("video")[1].getAttribute("style")).toBeNull();
   });
 });
 

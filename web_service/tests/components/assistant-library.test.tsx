@@ -118,13 +118,13 @@ function gallery(takes: S<"Take">[]) {
 }
 
 describe("library dialogs from the Gallery", () => {
-  it("Save as element opens New element with the handle; Save resolves with the id and @handle", async () => {
+  it("Save as element opens it with the handle; Save resolves with the id and @handle", async () => {
     const { made } = serve();
     const t = take({ title: "Mara, front" });
     const { run, lines } = gallery([t]);
     const o = run("saveAsElement", { take_id: t.id, handle: "@mara" });
-    const dialog = await screen.findByRole("dialog", { name: "New element" });
-    expect(lines).toEqual(["Waiting for you · Save in New element"]);
+    const dialog = await screen.findByRole("dialog", { name: "Save as element" });
+    expect(lines).toEqual(["Waiting for you · Save in Save as element"]);
     expect(within(dialog).getAllByDisplayValue("mara")).toHaveLength(2); // the name and the handle
     expect(made).toEqual([]); // Save is the user's click
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));

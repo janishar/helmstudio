@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { key, openMenu, type Item as MenuEntry } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
-import { Skeleton, EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
+import { Skeleton, EmptyState, ErrorNote, Info, Modal, Toast } from "@/components/kit";
+import Link from "next/link";
 import {
   ElementsButton,
   TileWords,
@@ -902,19 +903,39 @@ export function SaveAsLook({
   onSaved?: (x: Item) => void;
   onClose: () => void;
 }) {
+  // TakeDialogs G14: saved, it closes and a toast names the group, with Open (Create, where Looks are picked)
+  const [saved, setSaved] = useState<string | null>(null);
   return (
-    <Modal open={!!take} onClose={onClose} title="Save as look" width="w-[min(94vw,560px)]">
-      {take && (
-        <SaveForm
-          key={take.id}
-          take={take}
-          name={name}
-          auto={auto}
-          onSaved={onSaved}
-          onClose={onClose}
-        />
+    <>
+      <Modal open={!!take} onClose={onClose} title="Save as look" width="w-[min(94vw,520px)]">
+        {take && (
+          <SaveForm
+            key={take.id}
+            take={take}
+            name={name}
+            auto={auto}
+            onSaved={(x, group) => {
+              onSaved?.(x);
+              if (!auto) setSaved(group);
+            }}
+            onClose={onClose}
+          />
+        )}
+      </Modal>
+      {saved && (
+        <Toast
+          tone="ok"
+          onClose={() => setSaved(null)}
+          actions={
+            <Link href="/" className="chip h-chip-sm" onClick={() => setSaved(null)}>
+              Open
+            </Link>
+          }
+        >
+          Saved · {saved}
+        </Toast>
       )}
-    </Modal>
+    </>
   );
 }
 
@@ -928,7 +949,8 @@ function SaveForm({
   take: S<"Take">;
   name?: string;
   auto?: boolean;
-  onSaved?: (x: Item) => void;
+  /** saved: the look and its group's name */
+  onSaved?: (x: Item, group: string) => void;
   onClose: () => void;
 }) {
   const m = t.made_with;
@@ -939,15 +961,14 @@ function SaveForm({
   const [image, setImage] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState(false);
   // what studio copies: the first per id, at most 4 (one the caller cannot use now is left out there), strength in 0..2
   const loras = (m?.loras ?? [])
     .filter((l, i, all) => all.findIndex((x) => x.id === l.id) === i)
     .slice(0, MAX_LORAS);
   const problem = !name.trim()
-    ? "Give it a name."
+    ? "Give it a name"
     : !prompt && !(withLoras && loras.length) && !image
-      ? "Copy the prompt, the LoRAs or the take: a look needs one of them."
+      ? "Copy one of them"
       : "";
   async function save(e?: React.FormEvent) {
     e?.preventDefault();
@@ -967,9 +988,8 @@ function SaveForm({
         }),
       );
       await reloadLibrary();
-      onSaved?.(x);
-      if (auto) onClose();
-      else setDone(true);
+      onSaved?.(x, LOOK_GROUPS.find(([g]) => g === group)?.[1] ?? group);
+      onClose();
     } catch (err) {
       setError(message(err));
     } finally {
@@ -984,96 +1004,63 @@ function SaveForm({
     void save();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auto]);
-  const ck = "flex items-start gap-2.5 text-[13px] text-t1";
-  const sub = "mono block text-[11px] break-words text-t2";
-  if (done)
-    return (
-      <div className="flex flex-col gap-3.5">
-        <p role="status" className="m-0">
-          Saved {name.trim()} in {LOOK_GROUPS.find(([g]) => g === group)?.[1]}. Choose it from the
-          composer&apos;s {LOOK_GROUPS.find(([g]) => g === group)?.[1]} tile.
-        </p>
-        <div className="flex justify-end">
-          <button type="button" className="chip bevel" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    );
+  /** a Copy row (G14): its name, what it holds, a switch */
+  const row = (
+    label: string,
+    on: boolean,
+    set: (v: boolean) => void,
+    sub?: React.ReactNode,
+    off?: boolean,
+  ) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={off}
+      onClick={() => set(!on)}
+      className="flex min-h-10 items-center gap-3 rounded-field bg-transparent px-1 text-left text-ui disabled:opacity-50"
+    >
+      <span className="w-16 shrink-0">{label}</span>
+      <span className="mono line-clamp-2 min-w-0 flex-1 text-meta break-words text-t2">{sub}</span>
+      <span aria-hidden className="dk-tog" data-on={on} />
+    </button>
+  );
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-3.5">
-      <label className="label flex flex-col gap-1.5">
-        Name
-        <input
-          className={box}
-          value={name}
-          maxLength={80}
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
+      <input
+        className={box}
+        aria-label="Name"
+        value={name}
+        maxLength={80}
+        autoFocus
+        onChange={(e) => setName(e.target.value)}
+      />
       <GroupButtons value={group} onChange={setGroup} />
-      <div className="label flex flex-col gap-2">
-        From this take
-        <label className={ck}>
-          <input
-            type="checkbox"
-            className="mt-[3px] accent-a1"
-            checked={prompt}
-            disabled={!m?.prompt}
-            onChange={(e) => setPrompt(e.target.checked)}
-          />
-          <span>
-            Its prompt, as typed
-            <small className={`${sub} line-clamp-2`}>{m?.prompt || "it has no prompt"}</small>
-          </span>
-        </label>
-        <label className={ck}>
-          <input
-            type="checkbox"
-            className="mt-[3px] accent-a1"
-            checked={withLoras}
-            disabled={!loras.length}
-            onChange={(e) => setWithLoras(e.target.checked)}
-          />
-          <span>
-            Its LoRAs, at their strengths
-            <small className={sub}>
-              {loras.length
-                ? loras
-                    .map((l) => `${l.name} ${Math.min(2, Math.max(0, l.strength)).toFixed(2)}`)
-                    .join(" · ")
-                : "it was made without LoRAs"}
-            </small>
-          </span>
-        </label>
-        {t.kind === "image" && (
-          <label className={ck}>
-            <input
-              type="checkbox"
-              className="mt-[3px] accent-a1"
-              checked={image}
-              onChange={(e) => setImage(e.target.checked)}
-            />
-            <span>The take itself as a reference image</span>
-          </label>
-        )}
+      <div className="flex flex-col">
+        <span className="heading">Copy</span>
+        {row("Prompt", prompt, setPrompt, m?.prompt, !m?.prompt)}
+        {/* LoRAs only when the take used them (G14) */}
+        {loras.length > 0 &&
+          row(
+            "LoRAs",
+            withLoras,
+            setWithLoras,
+            loras
+              .map((l) => `${l.name} ${Math.min(2, Math.max(0, l.strength)).toFixed(2)}`)
+              .join(" · "),
+          )}
+        {t.kind === "image" && row("Picture", image, setImage)}
       </div>
-      <p className="m-0 text-[12px] text-t2">
-        A look is chosen from the composer&apos;s tiles: its text goes after the prompt, its LoRAs
-        join the LoRA stack. The take is its picture.
-      </p>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {!error && problem && <p className="m-0 text-[12px] text-t2">{problem}</p>}
-      <div className="flex items-center justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onClose}>
+      <div className="mfoot">
+        {(error || problem) && (
+          <span className={`mfoot-st truncate ${error ? "text-bad" : ""}`}>{error || problem}</span>
+        )}
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          disabled={!!problem || busy}
-        >
+        <button type="submit" className="key" disabled={!!problem || busy}>
           {busy ? "Saving…" : "Save"}
         </button>
       </div>

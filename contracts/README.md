@@ -993,7 +993,7 @@ A take's versions and seeds show as one Gallery item (owner: "versions and seeds
   matches is one item, its **cover** with `stack: {count}` (the matching members). The cover is the matching member
   made cover last (`PATCH …/takes/{take_id}` `{cover: true}`), else the newest starred one, else the newest. Stacks are
   ordered by their newest matching member (`oldest`: their oldest; `starred`: a stack with a starred member first;
-  `name`: the cover's title), then by `stack_id`. A cursor belongs to its order and its `stack`.
+  `name`: the cover's title; from 1.144 `longest`: the cover's length), then by `stack_id`. A cursor belongs to its order and its `stack`.
 - **`stack_id=<id>`** lists that stack's members (with `stack=true`: its cover alone, `count` its matching members).
 - **The Gallery**: Stack (on by default, remembered per viewer) sends `stack=true`. A stack's tile shows `×N`
   (`count` > 1) and two offset edges; double-click, Enter or `×N` opens it (`stack_id`) with a "Stack · <name>" chip;
@@ -1024,7 +1024,8 @@ A second, separate grouping: takes whose **names** are nearly the same show as o
 - **`group=name`**: the filters (and `q`) apply to members first; each group with a member that matches is one item,
   its **cover** (the newest starred one, else the newest) with `stack: {count, name}` — `name` the shared name, the
   group's title with its marker removed. Groups are ordered by their newest matching member (`oldest`: their oldest;
-  `starred`: one with a starred member first; `name`: the shared name), then by the shared name. A cursor belongs to
+  `starred`: one with a starred member first; `name`: the shared name; from 1.144 `longest`: the cover's length), then
+  by the shared name. A cursor belongs to
   its order and its `group`.
 - **`group` is sent instead of `stack`**, never with it: the two groupings are separate switches in the Gallery.
 - **Members**: a name stack's members are listed exactly by `GET /v1/studio/takes?name_key=<name>` — the takes whose

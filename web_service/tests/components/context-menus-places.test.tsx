@@ -210,7 +210,7 @@ describe("Timeline", () => {
     await waitFor(() => expect(labels()).toContain("What went in"));
     expect(labels()).toContain("Compare with original");
     fireEvent.click(item("What went in"));
-    expect(await screen.findByRole("heading", { name: "Made with" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Copy all" })).toBeTruthy();
     act(() => openTakeDialog(null));
     fireEvent.click(await screen.findByRole("button", { name: "Compare with original" }));
     expect(await screen.findByRole("dialog", { name: "Compare with original" })).toBeTruthy();
@@ -267,7 +267,7 @@ describe("Timeline", () => {
     await screen.findByLabelText("Speaker 1");
     fireEvent.change(screen.getByLabelText("Background level"), { target: { value: "-6" } });
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Keep" }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }, { timeout: 3000 }));
     // never a silent replace: the toast asks
     expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
     expect(await screen.findByText(/Revoiced · /)).toBeTruthy();
@@ -354,8 +354,8 @@ describe("Timeline", () => {
       plan: true,
       timeline: { timeline_id: TL.id },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Upscale" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Keep" }, { timeout: 3000 }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Upscale · / }));
+    fireEvent.click(await screen.findByRole("button", { name: "Done" }, { timeout: 3000 }));
     expect(edits.flat().some((o) => o.op === "replace")).toBe(false);
     expect(await screen.findByText(/Upscaled · /)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Use on clip" }));
@@ -528,7 +528,10 @@ describe("Gallery", () => {
     await waitFor(() => expect(patches).toEqual([{ starred: true }]));
     rightClick(card("Fox at dusk"));
     fireEvent.click(item("Delete"));
-    expect(await screen.findByRole("dialog", { name: "Delete this take?" })).toBeTruthy();
+    // Delete with Undo (plan 62 P3): no confirm; it hides, the toast holds Undo
+    expect((await screen.findByRole("status", { name: "" })).textContent).toContain("Deleted");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(card("Fox at dusk")).toBeTruthy();
   });
 
   it("Select several: a card outside the picked ones is picked alone; the selection bar's actions", async () => {
@@ -545,7 +548,8 @@ describe("Gallery", () => {
     ]);
     await waitFor(() => expect(screen.getByText("1 selected")).toBeTruthy());
     fireEvent.click(item("Delete 1 take"));
-    expect(await screen.findByRole("dialog", { name: "Delete 1 takes?" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Snow owl", { selector: "b" })).toBeNull());
+    expect(screen.getByText("Deleted")).toBeTruthy();
   });
 });
 

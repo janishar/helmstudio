@@ -100,7 +100,7 @@ const out = (o: Outcome | Asked) => {
 };
 
 describe("the Gallery's actions", () => {
-  it("search, filter and sort send the list's query; sort shows a chip; Undo puts them back", async () => {
+  it("search, filter and sort send the list's query; Sort ▾ names it; Undo puts them back", async () => {
     const { call, queries, reg } = start();
     expect(reg.current()?.spec.sees).toEqual(["Gallery", "2 shown"]);
     const s = await call("search", { q: "rain" });
@@ -115,7 +115,8 @@ describe("the Gallery's actions", () => {
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "video", starred: true }));
     expect(out(await call("filter", { kind: "music" }))).toMatchObject({ text: "Filtered: Music" });
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "music" }));
-    expect(screen.getByRole("button", { name: "Music" }).getAttribute("aria-pressed")).toBe("true");
+    // Audio ▾ holds the classes (TakeDialogs G3): it stays lit
+    expect(screen.getByRole("button", { name: "Audio" }).getAttribute("aria-pressed")).toBe("true");
     expect(out(await call("filter", { kind: "video", starred: true }))).toMatchObject({
       text: "Filtered: Video · Starred",
     });
@@ -132,11 +133,12 @@ describe("the Gallery's actions", () => {
     const o = await call("sort", { order: "oldest" });
     expect(out(o)).toMatchObject({ text: "Sorted: Oldest" });
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ order: "oldest", kind: "video" }));
-    expect(screen.getByRole("button", { name: "Clear sort Oldest" })).toBeTruthy();
+    // Sort ▾ names the order (RedesignCreate S7)
+    expect(screen.getByRole("button", { name: /^Sort/ }).textContent).toBe("SortOldest");
     expect(reg.current()?.spec.sees).toContain("Sort: Oldest");
     expect((reg.summary().fields as unknown as { sort: string }).sort).toBe("oldest");
     await act(async () => void (await out(o).undo!.undo()));
-    expect(screen.queryByRole("button", { name: "Clear sort Oldest" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Sort/ }).textContent).toBe("SortNewest");
   });
 
   it("select, star and rename with Undo, Save as pipeline opens it", async () => {

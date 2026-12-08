@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-// The Gallery's Edit (components/gallery/edit.tsx; docs/mock/TakeActions.dc.html Edit an image take, Edit a video
-// take, Edit an audio take, Saved as new; alpha.2 item 11): shown only while Media tools runs; each kind's panel
-// builds its tool's input; Save as new runs it (POST /v1/studio/plugins/media-tools/tools/{tool}), selects the new
-// take next to the original with the toast, whose Undo deletes it; a failure says Couldn't save in plain words.
+// The Gallery's Edit (components/gallery/edit.tsx; docs/mock/TakeActions.dc.html; alpha.2 item 11; plan 62 P3,
+// RedesignTakeDialogs G8–G10: Edit takes the main column, its tools and changes at the side): shown only while Media
+// tools runs; each kind's tools build its tool's input; Save as new runs it (POST /v1/studio/plugins/media-tools/tools/
+// {tool}), selects the new take next to the original with the toast, whose Undo deletes it; a failure says Couldn't
+// save in the footer.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import { dragBox, fitBox } from "@/components/gallery/edit";
 import { answer, audio, take, video } from "./helpers";
@@ -25,6 +27,7 @@ vi.mock("next/link", () => ({
 const { Gallery } = await import("@/components/gallery/gallery");
 
 afterEach(() => {
+  act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -63,23 +66,28 @@ function tools(reply: { status?: number; data?: unknown; error?: unknown } = {})
 }
 
 const aside = () => within(screen.getByRole("complementary", { name: "Selected take" }));
-const edit = async () => fireEvent.click(await aside().findByRole("button", { name: "Edit" }));
-const press = (name: string) => fireEvent.click(aside().getByRole("button", { name }));
+/** The panel's ⋯ once Media tools answered: Edit is there, or not. */
+const more = async () => {
+  await new Promise((r) => setTimeout(r, 0));
+  fireEvent.click(aside().getByRole("button", { name: "More" }));
+  await act(async () => undefined);
+  return screen.queryByRole("menuitem", { name: /^Edit$/, hidden: true });
+};
+const edit = async () => fireEvent.click((await more())!);
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const value = (name: string) => screen.getByLabelText(`${name} value`).textContent;
 const save = () => aside().getByRole("button", { name: "Save as new" });
 
 describe("Gallery: Edit", () => {
   it("is hidden while Media tools is off or not running", async () => {
     serve(null);
     render(<Gallery initial={page(take())} />);
-    await aside().findByRole("button", { name: "Rename" });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(aside().queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(await more()).toBeNull();
+    act(closeMenu);
     cleanup();
     serve(false);
     render(<Gallery initial={page(take())} />);
-    await aside().findByRole("button", { name: "Rename" });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(aside().queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(await more()).toBeNull();
   });
 
   it("an image: crop by ratio, rotate, convert; Save as new selects the new take with the toast, Undo deletes it", async () => {
@@ -89,20 +97,30 @@ describe("Gallery: Edit", () => {
     render(<Gallery initial={page(t, take())} />);
     await edit();
     expect(aside().getByRole("heading", { name: "Edit" })).toBeTruthy();
+    // the main column: back, the take's name and the crop's ratios
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Fox at the window");
     for (const name of ["Crop", "Resize", "Rotate", "Flip", "Extend", "Convert"])
       expect(aside().getByRole("button", { name })).toBeTruthy();
-    expect(aside().getByLabelText("Crop").textContent).toContain("The whole picture");
+    expect(value("Crop")).toBe("Off");
     expect((save() as HTMLButtonElement).disabled).toBe(true); // nothing to do yet
     press("16:9");
-    expect(aside().getByLabelText("Crop").textContent).toContain("16:9 · 512 × 288 at 0, 112");
-    expect(aside().getByLabelText("Crop box")).toBeTruthy();
+    expect(value("Crop")).toBe("16:9 · 512 × 288");
+    expect(screen.getByLabelText("Crop box")).toBeTruthy();
     press("Rotate");
     press("90°");
-    expect(aside().getByLabelText("Rotate").textContent).toContain("90° clockwise");
+    expect(value("Rotate")).toBe("90°");
     press("Convert");
     press("WebP");
+    // the changes, each with ×
+    expect(
+      within(aside().getByRole("list", { name: "Changes" }))
+        .getAllByRole("listitem")
+        .map((x) => x.textContent),
+    ).toEqual(["Crop 16:9 · 512×288", "Rotate 90°", "Convert WebP"]);
+    press("Undo Convert WebP");
+    press("WebP");
     fireEvent.click(save());
-    await screen.findByText(`Saved as a new take · ${made.title}`);
+    await screen.findByText(/^Saved ·/);
     expect(got).toEqual([
       {
         tool: "edit_image",
@@ -123,7 +141,7 @@ describe("Gallery: Edit", () => {
         params: { path: { take_id: made.id } },
       }),
     );
-    await waitFor(() => expect(screen.queryByText(/Saved as a new take/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/^Saved ·/)).toBeNull());
   });
 
   it("says Saving… while it works, then Couldn't save in plain words", async () => {
@@ -144,45 +162,45 @@ describe("Gallery: Edit", () => {
       error: { detail: "it took too long; try a shorter part" },
       response: new Response(null, { status: 502 }),
     });
+    // TakeDialogs G10: in the footer
     expect((await aside().findByRole("alert")).textContent).toBe(
       "Couldn't save · it took too long; try a shorter part",
     );
     expect(screen.queryByText("Saving…")).toBeNull();
     fireEvent.click(aside().getByRole("button", { name: "Cancel" }));
     expect(aside().queryByRole("button", { name: "Save as new" })).toBeNull();
+    expect(screen.getByRole("list", { name: "Takes" })).toBeTruthy();
   });
 
-  it("a video (a Timeline export too): trim bar, speed, frame as image", async () => {
+  it("a video (a Timeline export too): trim bar, speed, sound off", async () => {
     serve();
     const got = tools();
     const v = video(4, 24, { source: "export", title: "Shot 3" });
     render(<Gallery initial={page(v)} />);
     await edit();
-    expect(aside().getAllByLabelText("Trim")).toHaveLength(2); // the bar and its row
-    for (const name of ["Speed", "Mute", "New sound", "Frame as image"])
+    expect(screen.getByLabelText("Trim", { selector: "div" })).toBeTruthy(); // the bar
+    for (const name of ["Trim", "Speed", "Sound"])
       expect(aside().getByRole("button", { name })).toBeTruthy();
-    expect(aside().getAllByLabelText("Trim")[1].textContent).toContain(
-      "0:00.00 – 0:04.00 · 4.00 s",
-    );
+    expect(aside().getByText("0:00.00 – 0:04.00 · 4.00 s")).toBeTruthy();
     press("Speed");
     press("2×");
-    expect(aside().getByLabelText("Speed").textContent).toContain("2× · 2.00 s");
-    press("Mute");
-    press("Sound off");
+    expect(value("Speed")).toBe("2×");
+    press("Sound");
+    press("Off");
+    expect(value("Sound")).toBe("Off");
     fireEvent.click(save());
     await waitFor(() => expect(got).toHaveLength(1));
     expect(got[0]).toEqual({ tool: "edit_video", input: { take_id: v.id, speed: 2, mute: true } });
   });
 
-  it("a video's Frame as image saves the frame under the playhead", async () => {
+  it("a video's Save frame saves the frame under the playhead (G9)", async () => {
     serve();
     const got = tools();
     const v = video(4);
     render(<Gallery initial={page(v)} />);
     await edit();
-    press("Frame as image");
-    expect(aside().getByLabelText("Frame").textContent).toContain("at 0:00.00");
-    fireEvent.click(save());
+    expect(screen.getByLabelText("Playhead").textContent).toBe("0:00.00 / 0:04.00");
+    press("Save frame");
     await waitFor(() =>
       expect(got).toEqual([{ tool: "frame_image", input: { take_id: v.id, at: 0 } }]),
     );
@@ -194,16 +212,14 @@ describe("Gallery: Edit", () => {
     const a = audio(16, { title: "Rain" });
     render(<Gallery initial={page(a)} />);
     await edit();
-    expect(aside().getByLabelText("Trim · volume").textContent).toContain("0:00.0 – 0:16.0 · 0 dB");
+    expect([value("Trim"), value("Volume"), value("Join")]).toEqual(["Off", "0 dB", "Off"]);
     press("Volume");
     fireEvent.change(aside().getByRole("slider"), { target: { value: "-6" } });
-    expect(aside().getByLabelText("Trim · volume").textContent).toContain("−6 dB");
+    expect(value("Volume")).toBe("−6 dB");
     press("Join");
     expect(aside().getByRole("list", { name: "Join in order" }).textContent).toContain("Rain");
-    expect((save() as HTMLButtonElement).disabled).toBe(true); // one take is no join
-    expect(aside().getByRole("button", { name: "Add audio takes…" })).toBeTruthy();
-    press("Volume");
-    fireEvent.click(save());
+    expect(aside().getByRole("button", { name: "Add…" })).toBeTruthy();
+    fireEvent.click(save()); // one take is no join: the volume saves
     await waitFor(() =>
       expect(got).toEqual([{ tool: "edit_audio", input: { take_id: a.id, volume_db: -6 } }]),
     );

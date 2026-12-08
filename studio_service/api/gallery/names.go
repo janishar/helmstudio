@@ -72,6 +72,9 @@ func (s *Service) names(ctx context.Context, caller common.Caller, filter Filter
 				after.CreatedAt, after.Name, after.Kind)
 		case "name":
 			add(`(g.key, g.kind) > ($?, $?)`, after.Name, after.Kind)
+		case "longest":
+			add(`(`+lengthSQL+`, g.newest, g.key, g.kind) < ($?::float8, $?, $?, $?)`, after.Length, after.CreatedAt, after.Name,
+				after.Kind)
 		default:
 			add(`(g.newest, g.key, g.kind) < ($?, $?, $?)`, after.CreatedAt, after.Name, after.Kind)
 		}
@@ -83,6 +86,8 @@ func (s *Service) names(ctx context.Context, caller common.Caller, filter Filter
 		order = `g.starred DESC, ` + order
 	case "name":
 		order = `g.key, g.kind`
+	case "longest":
+		order = lengthSQL + ` DESC, ` + order
 	}
 	paged := ""
 	if len(page) > 0 {
@@ -113,7 +118,7 @@ func (s *Service) names(ctx context.Context, caller common.Caller, filter Filter
 			list = list[:filter.Limit]
 			last := list[len(list)-1]
 			next := cursor{CreatedAt: last.At, Order: cmp.Or(filter.Order, "newest"), Starred: last.Starred, Name: last.GroupKey,
-				Kind: last.GroupKind, Group: "name"}.encode()
+				Kind: last.GroupKind, Group: "name", Length: lengthOf(last.Take)}.encode()
 			out.NextCursor = &next
 		}
 		for _, row := range list {

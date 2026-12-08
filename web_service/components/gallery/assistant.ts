@@ -19,6 +19,7 @@ export const ORDERS: Record<Order, string> = {
   oldest: "Oldest",
   starred: "Starred first",
   name: "Name",
+  longest: "Longest",
 };
 /** The filter's kind in the chips' words (API 1.79: the sound classes; `audio` is every class). */
 const KIND: Record<string, string> = {
@@ -83,6 +84,8 @@ export type GalleryCtx = {
     then?: () => void;
     load?: () => Promise<Item[]>;
   };
+  /** Delete with Undo (plan 62 P3): brings back the takes a Delete hid, before its toast sends it */
+  undoDelete?: () => void;
 };
 
 const patch = (id: string, body: S<"TakePatch">) =>
@@ -135,6 +138,9 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
       }
       m.then?.();
       pick(f!.item, value);
+      // a Delete hides the takes and sends it when its toast ends: Undo brings them back meanwhile
+      if ((id === "take.delete" || id === "takes.delete") && c.undoDelete)
+        return done(line, { undo: { undo: c.undoDelete } });
       return done(line);
     },
     summary: () => ({

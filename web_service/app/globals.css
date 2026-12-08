@@ -4676,10 +4676,12 @@
   border-radius: 50%;
   background: var(--t2);
 }
-.dk-tog[aria-checked="true"] {
+.dk-tog[aria-checked="true"],
+.dk-tog[data-on="true"] {
   background: var(--a1);
 }
-.dk-tog[aria-checked="true"]::after {
+.dk-tog[aria-checked="true"]::after,
+.dk-tog[data-on="true"]::after {
   left: 17px;
   background: var(--on1);
 }

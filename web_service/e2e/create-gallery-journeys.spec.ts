@@ -104,7 +104,7 @@ test("j03 turn my picture into a clip: Use in… Echo image to video, Generate, 
 
 test("j04 find yesterday's picture in the Gallery and see how it was made", async () => {
   await openGallery();
-  await page.getByRole("searchbox", { name: "Search prompts" }).fill("red fox");
+  await page.getByRole("searchbox", { name: "Search" }).fill("red fox");
   await expect(card("a red fox in snow")).toBeVisible();
   await expect(card("a fox at dusk")).toHaveCount(0);
   await card("a red fox in snow").click();
@@ -178,7 +178,7 @@ test("j07 keep the good one: star it, the Starred filter shows it, rename it", a
   await filters.getByRole("button", { name: "Starred" }).click();
   await expect(grid().getByRole("button")).toHaveCount(1);
   await panel().getByRole("button", { name: "Rename" }).click();
-  const dlg = page.getByRole("dialog", { name: "Rename take" });
+  const dlg = page.getByRole("dialog", { name: "Rename" });
   await dlg.getByLabel("Title").fill("Fox, the keeper");
   await dlg.getByRole("button", { name: "Save" }).click();
   await expect(dlg).toBeHidden();
@@ -256,10 +256,11 @@ test("j09 tidy my sessions: rename, start a new one, go back, delete one", async
 
 test("j10 throw away a bad take: Delete in the Gallery, it is gone there and in Create", async () => {
   await card("a fox at dusk").click();
-  await panel().getByRole("button", { name: "Delete" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete this take?" });
-  await confirm.getByRole("button", { name: "Delete" }).click();
+  // Delete with Undo (plan 62 P3): from ⋯, no confirm; the toast's × sends it
+  await panel().getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Delete/ }).click();
   await expect(card("a fox at dusk")).toHaveCount(0);
+  await page.locator(".toast").getByRole("button", { name: "Close" }).click();
   await shot("j10-take-deleted");
   await nav("Create").click();
   await expect(sessionButton()).toHaveAccessibleName("Session: Fox shoot. Change session");
@@ -269,7 +270,7 @@ test("j10 throw away a bad take: Delete in the Gallery, it is gone there and in 
 
 test("j11 clean up several at once: select two, star them, delete them", async () => {
   await openGallery();
-  await page.getByRole("button", { name: "Select several" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   await card("a lone pine").click();
   await card(/(^|\s)my-photo/).click();
   const sel = page.getByRole("group", { name: "Selection" });
@@ -278,18 +279,19 @@ test("j11 clean up several at once: select two, star them, delete them", async (
   await expect(card("a lone pine").getByRole("img", { name: "starred" })).toBeVisible();
   await expect(card(/(^|\s)my-photo/).getByRole("img", { name: "starred" })).toBeVisible();
   await sel.getByRole("button", { name: "Delete" }).click();
-  const confirm = page.getByRole("dialog", { name: "Delete 2 takes?" });
-  await shot("j11-delete-two-card");
-  await confirm.getByRole("button", { name: "Delete" }).click();
   await expect(card("a lone pine")).toHaveCount(0);
   await expect(card(/(^|\s)my-photo/)).toHaveCount(0);
-  await page.getByRole("button", { name: "Done" }).click();
+  await shot("j11-deleted-undo");
+  await page.locator(".toast").getByRole("button", { name: "Close" }).click();
+  await sel.getByRole("button", { name: "Done" }).click();
   await shot("j11-cleaned");
 });
 
 test("j12 save a look from a take and pick it in Create", async () => {
   await card("Fox, the keeper").click();
-  await panel().getByRole("button", { name: "Save as look" }).click();
+  await panel().getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name: /^Save as…/ }).click();
+  await page.getByRole("menuitem", { name: "Look" }).click();
   const dlg = page.getByRole("dialog", { name: "Save as look" });
   await dlg.getByLabel("Name").fill("Golden fox");
   await dlg.getByRole("group", { name: "Group" }).getByRole("button", { name: "Lighting" }).click();

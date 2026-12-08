@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Mic, Pause, Play, Square } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
+import { CompareView } from "@/components/create/compare";
 import { ErrorNote, Modal } from "@/components/kit";
 import { Range } from "@/components/range";
 import { GalleryPicker } from "@/components/gallery/picker";
@@ -292,7 +293,6 @@ export function RevoiceDialog({
   // API 1.123: spans drawn or moved by hand, per speaker; the Speakers hint (0: Auto); More open
   const [spans, setSpans] = useState<Record<string, Span[]>>({});
   const [hint, setHint] = useState(0);
-  const [more, setMore] = useState(false);
   const voices = useVoices();
   const alive = useRef(true);
   useEffect(() => {
@@ -407,16 +407,12 @@ export function RevoiceDialog({
       .catch(() => undefined);
 
   const result = stage.at === "result";
+  // TakeDialogs G16: Revoice and the take's name, one 1040 × 760 dialog for every stage
   const heading = (
-    <span className="flex min-w-0 items-center gap-2.5">
-      <span className="rvi">
-        <RevoiceIcon size={16} />
-      </span>
-      <h2 className="heading m-0">{result ? "Revoiced" : "Revoice"}</h2>
-      <span className="mono truncate text-[11px] text-t2">
-        {result
-          ? `${at?.place ?? t.title} · revoiced`
-          : `${at?.place ?? `Gallery · ${t.title}`} · ${secs(d)}`}
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span>Revoice</span>
+      <span className="mono truncate text-meta font-normal text-t2">
+        {at?.place ?? t.title} · {secs(d)}
       </span>
     </span>
   );
@@ -427,9 +423,9 @@ export function RevoiceDialog({
       onClose={onClose}
       title={result ? "Revoiced" : "Revoice"}
       heading={heading}
-      width={result ? "w-[min(94vw,980px)]" : "w-[min(94vw,640px)]"}
+      width="w-[min(94vw,1040px)]"
     >
-      <div className="flex flex-col gap-3">
+      <div className="flex max-h-[min(80vh,640px)] flex-col gap-3 overflow-y-auto">
         {stage.at === "result" ? (
           <Result
             take={t}
@@ -526,59 +522,51 @@ export function RevoiceDialog({
                 <span className="mono min-w-12 text-right text-[12px]">{dbText(bg)}</span>
               </div>
             )}
-            {needsConsent(picks) && (
-              <label className="rvcon">
-                <input
-                  type="checkbox"
-                  checked={consent}
-                  onChange={(e) => setConsent(e.target.checked)}
-                  className="mt-0.5 size-4 accent-a1"
-                />
-                <span>
-                  I have the right to use this voice
-                  <small>
-                    The take is cloned for the speaker. Library voices already have this.
-                  </small>
-                </span>
-              </label>
-            )}
-            {more && (
-              <div className="rvmore">
-                <span className="text-[13px] font-semibold">Speakers</span>
-                <Seg
-                  label="Speakers"
-                  value={String(hint)}
-                  onChange={(v) => again(Number(v))}
-                  options={[
-                    ["0", "Auto"],
-                    ...Array.from(
-                      { length: 8 },
-                      (_, i) => [String(i + 1), String(i + 1)] as [string, string],
-                    ),
-                  ]}
-                />
-                <small>wrong count? find them again</small>
-              </div>
-            )}
             {error && <ErrorNote>{error}</ErrorNote>}
             {(!scan || ready) && (
-              <div className="flex flex-wrap items-center justify-end gap-2.5">
+              // G16's footer: Speakers · Auto ▾ (a new scan with that count), the consent (open point 11 a: one plain
+              // sentence that says what it consents to), the estimate, Cancel, Run
+              <div className="mfoot flex-wrap">
                 <button
                   type="button"
-                  className="chip mr-auto"
-                  aria-expanded={more}
-                  onClick={() => setMore((m) => !m)}
+                  className="chip h-chip-sm"
+                  aria-haspopup="menu"
+                  onClick={(e) =>
+                    openMenu(e, {
+                      title: "Speakers",
+                      items: ["Auto", ...Array.from({ length: 8 }, (_, i) => String(i + 1))].map(
+                        (label, n) => ({
+                          label,
+                          checked: hint === n,
+                          onPick: () => again(n),
+                        }),
+                      ),
+                    })
+                  }
                 >
-                  More
+                  <span className="text-t2">Speakers</span>
+                  {hint ? hint : "Auto"} ▾
                 </button>
-                {why && <span className="text-[11px] whitespace-nowrap text-warn">{why}</span>}
-                {ready && <span className="mono text-[11px] text-t2">{estimate(d)}</span>}
-                <button type="button" className="chip bevel" onClick={onClose}>
+                {needsConsent(picks) && (
+                  <label className="flex items-center gap-2 text-ui">
+                    <input
+                      type="checkbox"
+                      checked={consent}
+                      onChange={(e) => setConsent(e.target.checked)}
+                      className="size-4 accent-a1"
+                    />
+                    I have the right to clone this voice
+                  </label>
+                )}
+                <span className="grow" />
+                {why && <span className="mfoot-st text-warn">{why}</span>}
+                {ready && <span className="mfoot-st">{estimate(d)}</span>}
+                <button type="button" className="ghost h-key" onClick={onClose}>
                   Cancel
                 </button>
                 <button
                   type="button"
-                  className="key h-9 rounded-xl px-[18px] text-[13px] font-semibold"
+                  className="key"
                   disabled={!!why}
                   title={why || undefined}
                   onClick={() => void go()}
@@ -1152,21 +1140,30 @@ function Result({
   const rep = reportOf(run);
   return (
     <>
-      <div className={t.kind === "video" ? "grid grid-cols-2 gap-3" : "flex flex-col gap-2"}>
-        <TakeMedia take={t} p={p} i={0} muted={hear !== "a"} mark="A" name="Original" />
-        <TakeMedia take={made} p={p} i={1} muted={hear !== "b"} mark="B" name="Revoiced" />
-      </div>
-      <Controls p={p} d={lengthOf(t)}>
-        <Seg
-          label="Hear"
-          value={hear}
-          onChange={setHear}
-          options={[
-            ["a", "Hear A"],
-            ["b", "Hear B"],
-          ]}
-        />
-      </Controls>
+      {t.kind === "video" ? (
+        // G16's result per G13: Wipe or Side by side, Hear A / Hear B
+        <div className="flex h-[min(52vh,440px)] flex-col">
+          <CompareView a={t} b={made} aLabel="Original" bLabel="Revoiced" hear />
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
+            <TakeMedia take={t} p={p} i={0} muted={hear !== "a"} mark="A" name="Original" />
+            <TakeMedia take={made} p={p} i={1} muted={hear !== "b"} mark="B" name="Revoiced" />
+          </div>
+          <Controls p={p} d={lengthOf(t)}>
+            <Seg
+              label="Hear"
+              value={hear}
+              onChange={setHear}
+              options={[
+                ["a", "Hear A"],
+                ["b", "Hear B"],
+              ]}
+            />
+          </Controls>
+        </>
+      )}
       <div className="rvsum">
         <span className="rvok big">
           <Check size={16} strokeWidth={3} aria-hidden />
@@ -1212,12 +1209,8 @@ function Result({
             Show in Gallery
           </button>
         )}
-        <button
-          type="button"
-          className="key h-9 rounded-xl px-[18px] text-[13px] font-semibold"
-          onClick={onClose}
-        >
-          Keep
+        <button type="button" className="key h-9 rounded-xl px-[18px]" onClick={onClose}>
+          Done
         </button>
       </div>
     </>

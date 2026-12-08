@@ -61,12 +61,38 @@ afterEach(() => {
 });
 
 describe("Gallery filters", () => {
-  it("searches prompts, elements and models", () => {
-    serve();
-    render(<Gallery initial={page(take())} />);
-    expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe(
-      "Search prompts, elements, models",
-    );
+  it("a short search; the header's count; View ▾ and Sort ▾ (RedesignCreate S7, plan 62 P3)", async () => {
+    const queries = serve();
+    render(<Gallery initial={page(take(), take())} />);
+    expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe("Search");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Gallery");
+    expect(screen.getByTitle("Shown").textContent).toBe("2");
+    // View: None · Similar · Name, Name on by default
+    fireEvent.click(screen.getByRole("button", { name: /^View/ }));
+    const ticked = () =>
+      screen
+        .getAllByRole("menuitemcheckbox", { hidden: true })
+        .filter((m) => m.getAttribute("aria-checked") === "true")
+        .map((m) => m.textContent!.replace("✓", ""));
+    expect(
+      screen
+        .getAllByRole("menuitemcheckbox", { hidden: true })
+        .map((m) => m.textContent!.replace("✓", "")),
+    ).toEqual(["None", "Similar", "Name"]);
+    expect(ticked()).toEqual(["Name"]);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "None", hidden: true }));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("group"));
+    expect(screen.getByRole("button", { name: /^View/ }).textContent).toBe("ViewNone");
+    // Sort: Newest · Oldest · Longest (API 1.144) · Starred · Name
+    fireEvent.click(screen.getByRole("button", { name: /^Sort/ }));
+    expect(
+      screen
+        .getAllByRole("menuitemcheckbox", { hidden: true })
+        .map((m) => m.textContent!.replace("✓", "")),
+    ).toEqual(["Newest", "Oldest", "Longest", "Starred", "Name"]);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Longest", hidden: true }));
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ order: "longest" }));
+    expect(screen.getByRole("button", { name: /^Sort/ }).textContent).toBe("SortLongest");
   });
 
   it("Place lists where takes were made; a pick sends place and shows its chip (API 1.126)", async () => {
@@ -98,10 +124,9 @@ describe("Gallery filters", () => {
     fireEvent.click(inFilter("Starred"));
     fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
     fireEvent.contextMenu(await waitFor(() => inFilter(/Toy shop board/)));
-    expect(screen.getAllByRole("menuitem", { hidden: true }).map((m) => m.textContent)).toEqual([
-      "Only this",
-      "Open board",
-    ]);
+    expect(
+      screen.getAllByRole("menuitem", { hidden: true }).map((m) => m.textContent!.replace("✓", "")),
+    ).toEqual(["Only this", "Open board"]);
     fireEvent.click(screen.getByRole("menuitem", { name: /Only this/, hidden: true }));
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ place: BOARD.id }));
     expect(queries.at(-1)).not.toHaveProperty("starred");
@@ -163,12 +188,21 @@ describe("Gallery filters", () => {
     expect(screen.queryByRole("group", { name: "Audio" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Audio" }));
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "audio" }));
-    const audio = screen.getByRole("group", { name: "Audio" });
-    fireEvent.click(within(audio).getByRole("button", { name: "Music" }));
+    // TakeDialogs G3: once on, Audio ▾ lists its classes as a menu
+    const pickClass = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name: "Audio" }));
+      expect(
+        screen
+          .getAllByRole("menuitemcheckbox", { hidden: true })
+          .map((m) => m.textContent!.replace("✓", "")),
+      ).toEqual(["All audio", "Voice", "Music", "Sound"]);
+      fireEvent.click(screen.getByRole("menuitemcheckbox", { name, hidden: true }));
+    };
+    pickClass("Music");
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "music" }));
     // Audio stays lit while one of its classes is picked
     expect(screen.getByRole("button", { name: "Audio" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(within(audio).getByRole("button", { name: "All audio" }));
+    pickClass("All audio");
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ kind: "audio" }));
   });
 });

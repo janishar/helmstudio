@@ -952,7 +952,8 @@ export interface paths {
          *     `workflow_id`) or the model id (`made_with.model.id`, which names its family). A `session_id` or (from 1.27)
          *     `batch_id` that is unknown or another user's just matches nothing. A malformed filter value or cursor is 422.
          *     From 1.44 `order`: `newest` (the default), `oldest` (`created_at`, then `id`, ascending), `starred` (starred
-         *     first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
+         *     first, each part newest first), `name` (the title, case-insensitively, then newest first); from 1.144 `longest`
+         *     (a video's or audio's `duration_s`, longest first, an image as 0, then newest first). A cursor belongs to
          *     its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
          *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
          *     `source=magic` (contracts/README.md, Places). From 1.139 `group=name` lists one item per name group — takes
@@ -13890,8 +13891,8 @@ export interface operations {
                 batch_id?: string;
                 /** @description text search over title, prompt and (from 1.27) element handles, workflow and model; blank = no filter */
                 q?: string;
-                /** @description from 1.44: the Gallery's sort */
-                order?: "newest" | "oldest" | "starred" | "name";
+                /** @description from 1.44: the Gallery's sort; longest from 1.144 */
+                order?: "newest" | "oldest" | "starred" | "name" | "longest";
                 /** @description from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks) */
                 stack?: boolean;
                 /** @description from 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks) */

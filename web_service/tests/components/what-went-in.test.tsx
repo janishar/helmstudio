@@ -141,7 +141,14 @@ describe("What went in on a board", () => {
       <WhatWentIn board="b1" block="s1" title="Shot 1 · waits" take={shot.id} onClose={() => {}} />,
     );
     expect(await screen.findByText("[Shot 1] Wide. <Picture 1> waits.")).toBeTruthy();
-    expect(screen.getByText("Made with")).toBeTruthy();
+    // G12: the name and line, Prompt, the inputs, LoRAs — when none; Copy all and Reuse settings at the foot
+    expect(screen.getByText("Prompt")).toBeTruthy();
+    expect(screen.getByText("Image · 1280 × 720")).toBeTruthy();
+    expect(screen.getByText("—")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy all" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Reuse settings" }).getAttribute("href")).toBe(
+      `/?reuse=${shot.id}`,
+    );
     expect(screen.getByRole("listitem", { name: "<Picture 1>" })).toBeTruthy();
     expect(screen.getByText("1280 × 720 · 42")).toBeTruthy();
   });

@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
-// The Gallery's side panel "Use in…" (components/gallery/gallery.tsx TakePanel; docs/mock/Gallery.dc.html): the
-// offers of GET …/takes/{id}/uses as links that open Create with the take in that workflow.
+// The Gallery's side panel (components/gallery/gallery.tsx TakePanel; TakeDialogs G1, G3, G5, G6, RedesignCreate S9):
+// the title and its line, Use in › (the offers of GET …/takes/{id}/uses as a menu that opens Create with the take in
+// that workflow), Reuse settings, Add to timeline, Star · Rename · Download · ⋯ (the rest of the take's menu) and the
+// folds.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import { answer, take, video } from "./helpers";
 
+const push = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/gallery",
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -20,9 +24,12 @@ vi.mock("next/link", () => ({
 }));
 
 const { Gallery } = await import("@/components/gallery/gallery");
+const { metaLine } = await import("@/lib/takes");
 
 afterEach(() => {
+  act(closeMenu);
   cleanup();
+  push.mockReset();
   vi.restoreAllMocks();
 });
 
@@ -46,10 +53,20 @@ function serve(uses: Record<string, S<"TakeOffer">[]>) {
 }
 
 const page = (...takes: S<"Take">[]): S<"TakePage"> => ({ takes, next_cursor: null });
-const useIn = () => screen.findByRole("heading", { name: /Use in…/ });
+const panel = () => screen.getByRole("complementary", { name: "Selected take" });
+/** The rows a panel button's menu shows once its offers are read. */
+async function rows(name: string) {
+  fireEvent.click(within(panel()).getByRole("button", { name }));
+  await waitFor(() =>
+    expect(document.querySelector('.cm [aria-label="Loading"], .cm .sk')).toBeNull(),
+  );
+  return screen
+    .getAllByRole("menuitem", { hidden: true })
+    .map((m) => m.textContent!.replace(/[⌫S]$|Del$/, ""));
+}
 
-describe("Gallery: Use in…", () => {
-  it("lists an image take's offers as links to Create, the first one lit", async () => {
+describe("Gallery: the take panel", () => {
+  it("Use in › lists an image take's offers; a row opens Create with it", async () => {
     const t = take({ session_id: "11111111-2222-4333-8444-555555555555" });
     serve({
       [t.id]: [
@@ -62,41 +79,65 @@ describe("Gallery: Use in…", () => {
       ],
     });
     render(<Gallery initial={page(t)} />);
-    const section = (await useIn()).parentElement!;
-    const links = within(section).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual([
-      "Animate · Image to video",
-      "References to video",
-    ]);
-    expect(links[0].getAttribute("href")).toBe(`/?s=${t.session_id}&use=${t.id}&w=minimax-h3-i2v`);
-    expect(links[1].getAttribute("href")).toBe(`/?s=${t.session_id}&use=${t.id}&w=minimax-h3-refs`);
-    expect(links[0].className).toContain("bg-a1");
-    expect(links[1].className).not.toContain("bg-a1");
+    expect(await rows("Use in ›")).toEqual(["Animate · Image to video", "References to video"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "References to video", hidden: true }));
+    expect(push).toHaveBeenCalledWith(`/?s=${t.session_id}&use=${t.id}&w=minimax-h3-refs`);
   });
 
-  it("an upload has no session in the link; a video's first offer is not lit", async () => {
-    const v = video(3, 24, { source: "upload" });
+  it("an upload: no session in the link, its file and length shown as they are, no Reuse settings", async () => {
+    const v = video(3, 24, { source: "upload", title: "beach.mp4" });
     serve({
       [v.id]: [offer({ workflow_id: "ltx-retake", action: "Retake a section", title: "LTX" })],
     });
     render(<Gallery initial={page(v)} />);
-    const link = within((await useIn()).parentElement!).getByRole("link");
-    expect(link.getAttribute("href")).toBe(`/?use=${v.id}&w=ltx-retake`);
-    expect(link.className).not.toContain("bg-a1");
+    expect(within(panel()).getByText("Video · 3 s · Uploaded")).toBeTruthy();
+    expect(within(panel()).getByText(/^video\/mp4 · /)).toBeTruthy();
+    expect(within(panel()).getByText("3.0 s · 24 fps")).toBeTruthy();
+    expect(within(panel()).queryByRole("link", { name: "Reuse settings" })).toBeNull();
+    // an upload's ⋯: Last / First frame in… come out of Use in
+    expect(await rows("More")).toEqual(
+      expect.arrayContaining(["Last frame in…", "First frame in…"]),
+    );
+    act(closeMenu);
+    await rows("Use in ›");
+    fireEvent.click(screen.getByRole("menuitem", { name: /Retake a section/, hidden: true }));
+    expect(push).toHaveBeenCalledWith(`/?use=${v.id}&w=ltx-retake`);
   });
 
-  it("shows no Use in… when nothing fits, and the new take's offers after a switch", async () => {
+  it("Use in ›: Nothing fits when no workflow takes it; another take's offers after a switch", async () => {
     const [a, b] = [take(), take()];
     serve({ [b.id]: [offer({ workflow_id: "qwen-edit", title: "Qwen Image Edit" })] });
     render(<Gallery initial={page(a, b)} />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Uploaded" })).toBeTruthy());
-    expect(screen.queryByRole("heading", { name: /Use in…/ })).toBeNull();
+    expect(await rows("Use in ›")).toEqual(["Nothing fits"]);
+    act(closeMenu);
     fireEvent.click(screen.getByText(b.title, { selector: "b" }).closest("button")!);
-    const link = within((await useIn()).parentElement!).getByRole("link");
-    expect(link.getAttribute("href")).toBe(`/?use=${b.id}&w=qwen-edit`);
+    expect(await rows("Use in ›")).toEqual(["Qwen Image Edit"]);
   });
 
-  it("a music take: its cover, the Song row, Lyrics, and Repaint · Cover · Extend apart from Use in…", async () => {
+  it("the panel's own: Star, Rename, Download and ⋯ with the rest; the menu's star and rename are not in ⋯", async () => {
+    const t = take({
+      title: "Fox at dusk",
+      made_with: {
+        workflow_id: "qwen-image",
+        workflow_title: "Qwen Image",
+        prompt: "a fox",
+        seed: 1,
+        model: null,
+        inputs: {},
+      },
+    });
+    serve({});
+    render(<Gallery initial={page(t)} />);
+    expect(within(panel()).getByText("Image · 512 × 512 · Qwen Image")).toBeTruthy();
+    for (const name of ["Star", "Rename", "Download", "More"])
+      expect(within(panel()).getAllByRole(name === "Download" ? "link" : "button", { name }));
+    expect(within(panel()).getByRole("link", { name: "Reuse settings" })).toBeTruthy();
+    const more = await rows("More");
+    expect(more).toEqual(["Save as…›", "Delete"]);
+    expect(more).not.toContain("Rename");
+  });
+
+  it("a music take: its cover, the Song row, Lyrics fold with Copy; the edits in ⋯, the rest in Use in ›", async () => {
     const t = take({
       title: "Rain on the window",
       kind: "audio",
@@ -123,16 +164,22 @@ describe("Gallery: Use in…", () => {
       ],
     });
     render(<Gallery initial={page(t)} />);
-    const panel = screen.getByRole("complementary", { name: "Selected take" });
-    expect(panel.querySelector('[data-sound="music"]')).toBeTruthy();
-    expect(within(panel).getByText("2:10 · 90 BPM · A minor")).toBeTruthy();
-    expect(within(panel).getByText("Lyrics")).toBeTruthy();
-    const links = within((await useIn()).parentElement!).getAllByRole("link");
-    expect(links.map((l) => l.textContent)).toEqual(["Audio to video · LTX"]);
-    const edits = ["Repaint", "Cover", "Extend"].map((n) =>
-      within(panel).getByRole("link", { name: n }),
-    );
-    expect(edits[1].getAttribute("href")).toBe(`/?use=${t.id}&w=ace-cover`);
-    expect(within(panel).queryByRole("button", { name: "Save as look" })).toBeNull();
+    expect(panel().querySelector('[data-sound="music"]')).toBeTruthy();
+    expect(within(panel()).getByText("Music · 2:10 · ACE-Step 1.5")).toBeTruthy();
+    expect(within(panel()).getByText("2:10 · 90 BPM · A minor")).toBeTruthy();
+    expect(within(panel()).getByText("Lyrics")).toBeTruthy();
+    expect(within(panel()).getByRole("button", { name: "Copy lyrics" })).toBeTruthy();
+    expect(await rows("Use in ›")).toEqual(["Audio to video · LTX"]);
+    act(closeMenu);
+    const more = await rows("More");
+    expect(more).toEqual(expect.arrayContaining(["Repaint…", "Cover…", "Extend…"]));
+    expect(more.join()).not.toContain("Look");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cover…", hidden: true }));
+    expect(push).toHaveBeenCalledWith(`/?use=${t.id}&w=ace-cover`);
+  });
+
+  it("metaLine: kind · length · model, or Uploaded and Edited", () => {
+    expect(metaLine(video(5, 24, { source: "upload" }))).toBe("Video · 5 s · Uploaded");
+    expect(metaLine(take({ source: "tool" }))).toBe("Image · 512 × 512 · Edited");
   });
 });
