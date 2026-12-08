@@ -310,8 +310,8 @@ def test_helm_mcp_makes_waits_at_the_stills_and_renders(mcp, writer):  # noqa: F
     assert {"code_styles", "code_style_guide", "make_code_shot", "code_shot_go"} <= tools
     styles = structured(mcp.tool("code_styles", {}))["styles"]
     assert (
-        [s["name"] for s in styles][::15] == ["cutline", "free"]
-        and len(styles) == 16
+        [s["name"] for s in styles][::16] == ["cutline", "free"]
+        and len(styles) == 17
         and styles[0]["thumb_url"]
     )
     assert httpx.get(styles[0]["thumb_url"], timeout=10).status_code == 200
@@ -504,6 +504,7 @@ def test_a_style_pack_of_yours_is_listed_turned_on_and_written_from(admin, api, 
         "routeworn",
         "chalkline",
         "wordbeat",
+        "vector",
         "free",
     ]
     assert {s["dim"] for s in built["styles"]} == {"2d", "3d"} and all(

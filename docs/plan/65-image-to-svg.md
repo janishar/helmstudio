@@ -161,7 +161,34 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 | 4 | Web: Create tile and form, result view (preview, Code tab, Copy), "To SVG…" in menus, SVG badge | 12 | |
 | 5 | Code shots: SVG inputs copied as `.svg`, `helm.json` format, style GUIDE paragraph | 6 | |
 | 6 | Assistant + helm mcp end to end, contract test, release row, design system parts, full `make test` | 8 | |
-| | **Total** | **~56** | |
+| 7 | SVG style: the built-in code style **Vector** (alpha.13 row 31; see "SVG style" below) | 6 | Built ahead of 0-6 |
+| | **Total** | **~62** | |
+
+## SVG style (phase 7, built)
+
+A code style that animates an SVG, efficiently (owner, 2026-12-08, asked "will i be able to animate svg?", then "make
+on style in code video svg anime that does this efficiently"). Built: `plugins/code-styles/styles/vector/` (GUIDE.md,
+vector.js, index.html, Inter, thumb and loop rendered from an original test mark, `runner_service/tests/code/mark.svg`),
+listed in plugin.json before Free; `code_styles` and `make_code_shot` (Assistant and helm mcp) list it from the
+registry with no code change.
+
+- Input `mark` (accepts image): the first `.svg` input; a PNG, JPEG or WebP is one part shown as itself; none, the
+  title as vector type (a part a letter, a group a word). Until phase 5 copies an SVG take as `.svg`, only a bundle
+  that already holds an `.svg` (the writer's own, or a test) gives it vectors.
+- Options: Motion (Draw, Assemble, Morph, Pop), Colour (Keep, Mono, Palette), Palette (Paper, Night, Blueprint),
+  Tempo, Size. Cues `hit`, `pop`, `land`.
+- Efficient by design: `setup()` parses once (DOMParser, sanitised: no scripts, `on*`, SMIL, `foreignObject`, links
+  out), lays it out hidden once to bake each leaf's computed styles and whole transform into one flat clone, samples
+  each outline once into a `Float32Array` (24-96 points), caps animated parts at 240 (the smallest past that move as
+  one); `render(t)` only writes attributes on cached nodes, and only the ones that changed.
+- Measured (Mac, one worker, 5 s at 1080p24 through `packs.code.code.render`): Vector 44.8 ms a frame (the 6-part
+  mark), 45.0 (a 1,500-path SVG, Draw), 37.2 (the same, Morph); Cutline 46.1, Wordbeat 36.7. Script a frame under
+  0.3 ms at the cap: the frame's cost is the browser's paint and the screenshot.
+- Found: an SVG page on the Mac's GPU raster can keep an earlier frame's edges (partial raster; up to 13/255 on 500
+  px, same DOM). The render and the check now launch with `--disable-partial-raster` (every style); all four
+  motions repeat exactly on Metal.
+- Left open: a clip, mask or filter on a `<g>` above a part is dropped (on the part itself it is kept); Morph between
+  subpaths draws bridges until the hand-over; the pack's version stays 1.1.0.
 
 ## Open points
 
@@ -203,3 +230,5 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 10. Length cap: **30000 tokens**, Stop button, "Incomplete SVG" error; phase 0 may lower it (owner, 2026-12-08:
     "30000 tokens").
 11. Release: **alpha.13 row 2** (owner, 2026-12-08: "alpha.13").
+12. An SVG style for code shots: **Vector**, built now (owner, 2026-12-08, after "will i be able to animate svg?": "make
+    on style in code video svg anime that does this efficiently"); alpha.13 row 31.

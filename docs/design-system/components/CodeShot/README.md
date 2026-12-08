@@ -30,7 +30,7 @@ As built in phase 5 (style packs, board frame 6):
 - **Pack row** (Hub › Plugins table): the title, under it "1.1.0 · helmstudio · Apache-2.0 · built in" (mono 12px `t2`; "yours" for one in `~/.helm/plugins`), the kind tag "Code styles", "16 styles" in the third cell, Status On / Off (or the scan's problem, faded, Remove only, when it can't be read), and the row's chips: **Enable** / **Disable**, then **Remove** for yours only (a built-in pack comes back on at the next scan).
 - **Pack menu** (ContextMenu on the row): **Enable** or **Disable**, then **Remove…** for yours.
 - **Pack aside**: the title and the on/off switch, the description, rows Version, Author, Licence, Folder, then **Styles** with the count at the right and one line per style: its thumb (72 × 40, 6px corners), the title (13px/600), the "2D" / "3D" tag (3D on `a2` / `on2`).
-- **The 16 styles' thumbs** are stills of their own starter pages (480 × 270 WebP): Cutline, Brushtale, Hand Crank, Foldstage, Tabletop, Lampshade, Leadlight, Gougework, Blackout, Facetland, Deepfield, Eightfold, Routeworn, Chalkline, Wordbeat, Free.
+- **The 17 styles' thumbs** are stills of their own starter pages (480 × 270 WebP): Cutline, Brushtale, Hand Crank, Foldstage, Tabletop, Lampshade, Leadlight, Gougework, Blackout, Facetland, Deepfield, Eightfold, Routeworn, Chalkline, Wordbeat, Vector, Free.
 
 As built in phase 6 (sound from our models):
 

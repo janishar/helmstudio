@@ -56,6 +56,8 @@ FLAGS = ["--proxy-server=127.0.0.1:9", "--proxy-bypass-list=<-loopback>", "--hos
          # other way round from Chrome for Testing in phase 0), so both
          "--webrtc-ip-handling-policy=disable_non_proxied_udp", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
          "--ignore-gpu-blocklist",
+         # a GPU's partial raster could keep an earlier frame's edges (the same t, other pixels: plan 65 phase 7)
+         "--disable-partial-raster",
          "--js-flags=--max-old-space-size=4096", "--disable-background-networking", "--no-pings"]  # fmt: skip
 NO_RTC = "delete window.RTCPeerConnection; delete window.webkitRTCPeerConnection; delete window.RTCDataChannel;"
 

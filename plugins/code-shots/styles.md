@@ -21,4 +21,5 @@ built-in pack, in the picker's order. Each style keeps its look and builds whate
 | Routeworn | 2D | Travel, history, chase on a hand-drawn map | Title, Stops | Photo | Invented land by default; say "on a real map of …" for true shapes. Names in the prompt are labelled. |
 | Chalkline | 2D | Explainer, lesson on a chalk, glass or white board | Title, Steps | — | Steps are written in order; diagrams draw as you go. |
 | Wordbeat | 2D | Lyrics, quotes, speech as moving text | Lines, By | Music | Every word on its beat; put the words in Lines. |
+| Vector | 2D | Logos, icons, title type: your SVG drawn, assembled, morphed or popped | Title | SVG, Music | Give an SVG take (Image → SVG); it is animated as it is, never redrawn. No SVG: the title as type. |
 | Free | 2D | Fillers, overlays, anything no style fits | Title, Lines | Under, Image 1–3 | The writer designs the look from the prompt; Under = a clip to draw on. |

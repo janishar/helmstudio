@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- an original test mark (helmstudio tests, Apache-2.0): a cube in a hexagon with an orbit; groups, a gradient,
+       a CSS class, nested transforms and a stroke-only part, as a traced logo has them -->
+  <style>.warm { fill: #F2B134; }</style>
+  <defs>
+    <linearGradient id="side" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2E86AB"/>
+      <stop offset="1" stop-color="#1B4F72"/>
+    </linearGradient>
+  </defs>
+  <g id="frame">
+    <path d="M200 30 L347 115 L347 285 L200 370 L53 285 L53 115 Z" fill="none" stroke="#16161A" stroke-width="10"
+          stroke-linejoin="round"/>
+  </g>
+  <g id="cube" transform="translate(200 205) scale(0.9)">
+    <path d="M0 -120 L104 -60 L0 0 L-104 -60 Z" class="warm"/>
+    <path d="M-104 -60 L0 0 L0 120 L-104 60 Z" fill="#E4572E"/>
+    <path d="M104 -60 L0 0 L0 120 L104 60 Z" fill="url(#side)"/>
+  </g>
+  <g id="orbit" transform="rotate(-24 200 205)">
+    <ellipse cx="200" cy="205" rx="178" ry="52" fill="none" stroke="#3B8B5A" stroke-width="7"/>
+    <circle cx="378" cy="205" r="16" fill="#16161A"/>
+  </g>
+</svg>

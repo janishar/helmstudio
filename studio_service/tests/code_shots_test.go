@@ -408,7 +408,7 @@ func TestCodeShotTools(t *testing.T) {
 		return out
 	}
 	styles := asMap(ask("code_styles", false, map[string]any{}).Result)["styles"].([]any)
-	if st := styles[0].(map[string]any); len(styles) != 16 || st["name"] != "cutline" || styles[15].(map[string]any)["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
+	if st := styles[0].(map[string]any); len(styles) != 17 || st["name"] != "cutline" || styles[16].(map[string]any)["name"] != "free" || !strings.Contains(st["thumb_url"].(string), "/files/plugins/code-styles/code-styles/cutline-") {
 		t.Fatal(styles)
 	}
 	// code_style_guide (alpha.11 row 18): the style's GUIDE.md; an unknown style is not_found
