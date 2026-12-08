@@ -1,6 +1,9 @@
 package magic
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+)
 
 // TestDescribe: an edit in the board's words (API 1.87, the Assistant's summary).
 func TestDescribe(t *testing.T) {
@@ -35,6 +38,17 @@ func TestDescribe(t *testing.T) {
 		t.Fatal(got)
 	}
 	if got := Describe(a, a); got != "No change" {
+		t.Fatal(got)
+	}
+	// alpha.12 row 18: more than three transitions are counted, never "No change"
+	e := a.Clone()
+	for i := range 4 {
+		e.Transitions = append(e.Transitions, &Transition{ID: fmt.Sprintf("t%d", i), Kind: "dissolve", Length: 24})
+	}
+	if got := Describe(a, e); got != "Added 4 transitions" {
+		t.Fatal(got)
+	}
+	if got := Describe(e, a); got != "Removed 4 transitions" {
 		t.Fatal(got)
 	}
 }

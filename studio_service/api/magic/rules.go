@@ -871,8 +871,8 @@ func Describe(a, b Doc) string {
 		}
 		return "a transition"
 	}
-	say("added", names(b, diff.Transitions.Added, transition))
-	say("removed", names(a, diff.Transitions.Removed, transition))
+	say("added", cmp.Or(names(b, diff.Transitions.Added, transition), count(len(diff.Transitions.Added), "a transition", "transitions")))
+	say("removed", cmp.Or(names(a, diff.Transitions.Removed, transition), count(len(diff.Transitions.Removed), "a transition", "transitions")))
 	say("changed", count(len(diff.Transitions.Changed), "a transition", "transitions"))
 	say("tied", count(len(diff.Links.Added)+len(diff.Links.Changed), "a block", "blocks"))
 	say("untied", count(len(diff.Links.Removed), "a block", "blocks"))

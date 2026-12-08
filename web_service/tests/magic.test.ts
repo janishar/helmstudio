@@ -309,13 +309,18 @@ describe("status and undo", () => {
 
   it("the board as a sequence plays in the Timeline's player: shots on V1, gaps as slots, lines on audio", () => {
     const { doc, takes } = sampleBoard();
-    // the fake takes have no handles for the dissolve, so the player gets it as a cut
+    // alpha.12 row 18: the takes have no media past the cut, yet the dissolve plays (their ends held), never a cut
     const p = playable(doc, takes)!;
     expect(p.doc.tracks[0].clips.map((c) => c.id)).toEqual(["s1", "s2", "s3"]);
     expect(p.doc.tracks.length).toBe(4);
-    expect(toSequence(doc, takes).doc.tracks[0].clips[1]).toMatchObject({
+    expect(p.doc.tracks[0].clips[1]).toMatchObject({
       transition_in: { type: "dissolve", frames: 12 },
     });
+    // a fade or a wipe plays as a dissolve too
+    for (const kind of ["fade", "wipe"] as const) {
+      const d = { ...doc, transitions: doc.transitions.map((t) => ({ ...t, kind })) };
+      expect(playable(d, takes)!.doc.tracks[0].clips[1].transition_in?.frames).toBe(12);
+    }
   });
 
   it("with no shots yet, the Storyboard frames play as the rough cut", () => {

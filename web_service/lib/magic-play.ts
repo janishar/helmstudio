@@ -151,6 +151,9 @@ export function pictures(d: Doc): Block[] {
   return [...shots, ...frames].sort((a, b) => a.at - b.at);
 }
 
+/** The picture joins Play shows, each as a dissolve. */
+const CROSS = ["dissolve", "fade", "wipe"];
+
 /** The board as a sequence for the Timeline's player (lib/timeline-preview.ts): the Shots lane on V1 (gaps as empty
  * slots, dissolves as they are), voice, music and sound lanes on audio tracks. Phase G's Send builds on it. */
 export function toSequence(d: Doc, takes: Takes, dissolves = true) {
@@ -161,9 +164,23 @@ export function toSequence(d: Doc, takes: Takes, dissolves = true) {
   for (const b of pictures(d)) {
     if (b.at > t) v1.push({ id: `gap${t}`, take_id: null, hold: s(b.at - t) });
     const take = shown(b, takes);
-    const tr =
-      dissolves && d.transitions.find((x) => x.between?.[1] === b.id && x.kind === "dissolve");
-    const fill = take && b.kind === "video" && b.speed === "fill" ? fillSpan(b, take, fps) : null;
+    // alpha.12 row 18: a dissolve, fade or wipe plays as a dissolve centred on the cut (Send bakes its own look)
+    const join = (k: 0 | 1) =>
+      dissolves
+        ? d.transitions.find((x) => x.between?.[k] === b.id && CROSS.includes(x.kind))
+        : undefined;
+    const tr = join(1);
+    const next = join(0);
+    let fill = take && b.kind === "video" && b.speed === "fill" ? fillSpan(b, take, fps) : null;
+    // a video without the media a dissolve reads past its cut (always before its start; after its end when its take
+    // is no longer) holds its first or last frame there, as Send's bake does: a fill at 1×
+    if (
+      !fill &&
+      take &&
+      b.kind === "video" &&
+      (tr || (next && (take.duration ?? 0) * fps < b.length + next.length / 2))
+    )
+      fill = { out: s(b.length), hold: s(b.length) };
     v1.push({
       id: b.id,
       take_id: take?.id ?? null,
