@@ -584,6 +584,9 @@ export function Rerender({
 }
 
 const ended = (j: Job) => j.status !== "queued" && j.status !== "running";
+/** plan 62 TD1: the Export dialog's one height, in every state */
+const BOX = "flex min-h-[440px] flex-col gap-3.5";
+type ExportReq = S<"TimelineExportCreate">;
 
 const PRESET_ICON: Record<Preset, typeof Scan> = {
   match: Scan,
@@ -723,6 +726,9 @@ function ExportBody({
   const [error, setError] = useState("");
   // API 1.124 (Upscale frame 5E): Upscale them first, on by default when shots are below the canvas
   const [upFirst, setUpFirst] = useState(true);
+  // TD1: Replan asks for a new plan; Retry sends the last export again
+  const [nonce, setNonce] = useState(0);
+  const [sent, setSent] = useState<ExportReq | null>(null);
   const id = tl.id;
 
   // an export already going (opened again while it runs)
@@ -740,7 +746,7 @@ function ExportBody({
   }, [id]);
 
   // every change re-plans; a refusal (Reel on 16:9, a host without the codec) keeps the last plan
-  const want = JSON.stringify([req, host]);
+  const want = JSON.stringify([req, host, nonce]);
   useEffect(() => {
     const [settings, h] = JSON.parse(want) as [Settings, string | null];
     ok(
@@ -777,10 +783,34 @@ function ExportBody({
       .catch((e) => setError(message(e)));
   }, [takeId]);
 
+  // plan 62 TD1: one height in every state; the foot holds the status and the actions
+  const foot = (status: React.ReactNode, actions: React.ReactNode) => (
+    <div className="mfoot mt-auto">
+      {status != null && <span className="mfoot-st">{status}</span>}
+      <span className="grow" />
+      {actions}
+    </div>
+  );
+  const send = (body: ExportReq) => {
+    setError("");
+    setSent(body);
+    return ok(
+      api.POST("/v1/studio/timelines/{timeline_id}/export", {
+        params: { path: { timeline_id: id } },
+        body,
+      }),
+    )
+      .then((j) => {
+        const p = body.settings?.preset ?? req.preset;
+        if (p) savePreset(p);
+        setJob(j);
+      })
+      .catch((e) => setError(message(e)));
+  };
   if (job) {
     const pr = job.progress;
     return (
-      <div className="flex flex-col gap-3" aria-live="polite">
+      <div className={BOX} aria-live="polite">
         {!done && (
           <>
             <span className="flex items-center gap-2">
@@ -790,76 +820,93 @@ function ExportBody({
                   style={{ width: `${pr ? (100 * pr.frames) / Math.max(1, pr.total) : 0}%` }}
                 />
               </span>
-              <small className="mono text-[12px] text-t2">
-                {job.upscale?.waiting
-                  ? `upscaling ${job.upscale.runs.length} first`
-                  : pr
-                    ? `frame ${pr.frames} / ${pr.total}`
-                    : job.status}
-              </small>
             </span>
-            <p className="m-0 text-[12px] text-t2">
-              You can leave this screen; the export keeps going and lands in the gallery.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="chip bevel rounded-field"
-                onClick={() =>
-                  ok(
-                    api.POST("/v1/studio/media-jobs/{job_id}/cancel", {
-                      params: { path: { job_id: job.id } },
-                    }),
-                  )
-                    .then(setJob)
-                    .catch((e) => setError(message(e)))
-                }
-              >
-                Cancel export
-              </button>
-              <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-                Close
-              </button>
-            </div>
+            <span className="mono text-[13px]">
+              {pr ? `Frame ${pr.frames} / ${pr.total}` : job.status}
+              {job.upscale?.waiting && (
+                <span className="text-t2"> · Upscaling {job.upscale.runs.length} first</span>
+              )}
+            </span>
+            {foot(
+              null,
+              <>
+                <button
+                  type="button"
+                  className="ghost h-key"
+                  onClick={() =>
+                    ok(
+                      api.POST("/v1/studio/media-jobs/{job_id}/cancel", {
+                        params: { path: { job_id: job.id } },
+                      }),
+                    )
+                      .then(setJob)
+                      .catch((e) => setError(message(e)))
+                  }
+                >
+                  Stop
+                </button>
+                <button type="button" className="chip" onClick={onClose}>
+                  Close
+                </button>
+              </>,
+            )}
           </>
         )}
         {job.status === "succeeded" && (
           <>
-            <p className="m-0 text-[13px]">
-              Exported · {job.mode === "copy" ? "stream copy" : "re-encode"}
-              {take ? ` · ${bytes(take.bytes)}` : ""}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={!take}
-                onClick={() => setFull(true)}
-                className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
-              >
-                Open the take
-              </button>
-            </div>
+            <p className="m-0 font-display text-lg font-bold">Exported</p>
+            <span className="mono text-[13px] text-t2">
+              {[take && bytes(take.bytes), job.mode === "copy" ? "stream copy" : "re-encode"]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {foot(
+              null,
+              <>
+                <Link href="/gallery" className="chip" onClick={onClose}>
+                  Show in Gallery
+                </Link>
+                <button
+                  type="button"
+                  disabled={!take}
+                  onClick={() => setFull(true)}
+                  className="key h-key px-[18px] text-[13px]"
+                >
+                  Open
+                </button>
+              </>,
+            )}
           </>
         )}
         {(job.status === "failed" || job.status === "cancelled") && (
           <>
-            <p className="m-0 text-[13px] text-bad">
-              {job.status === "cancelled"
-                ? "Export cancelled."
-                : `Export failed: ${job.failure?.detail ?? "the runner gave no reason"}`}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="chip bevel rounded-field"
-                onClick={() => setJob(null)}
-              >
-                Back to the plan
-              </button>
-            </div>
+            {job.status === "cancelled" ? (
+              <p className="m-0 text-[13px]">Export stopped</p>
+            ) : (
+              <ErrorNote>
+                Export failed
+                <span className="mono block text-[12px] text-t2">
+                  {job.failure?.detail ?? "the runner gave no reason"}
+                </span>
+              </ErrorNote>
+            )}
+            {foot(
+              null,
+              <>
+                <button type="button" className="ghost h-key" onClick={() => setJob(null)}>
+                  Back
+                </button>
+                {sent && (
+                  <button
+                    type="button"
+                    className="key h-key px-[18px] text-[13px]"
+                    onClick={() => void send(sent)}
+                  >
+                    Retry
+                  </button>
+                )}
+              </>,
+            )}
           </>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -869,7 +916,22 @@ function ExportBody({
   }
 
   if (!plan)
-    return error ? <ErrorNote>{error}</ErrorNote> : <p className="m-0 text-t2">Planning…</p>;
+    return (
+      <div className={BOX}>
+        {error ? <ErrorNote>{error}</ErrorNote> : <Skeleton rows={6} />}
+        {foot(
+          null,
+          <>
+            <button type="button" className="ghost h-key" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="key h-key px-[18px] text-[13px]" disabled>
+              Export
+            </button>
+          </>,
+        )}
+      </div>
+    );
   const s: Resolved = plan.settings ?? {
     preset: "match",
     video: "h264",
@@ -918,8 +980,10 @@ function ExportBody({
     },
   );
   const blocked = plan.blocked[0]?.message;
+  // an edit landed since the plan (TD1 Blocked): Replan asks again
+  const stale = plan.revision !== tl.revision;
   return (
-    <div className="xset flex flex-col gap-3.5">
+    <div className={`xset ${BOX}`}>
       <div className="prs" role="radiogroup" aria-label="Presets">
         {PRESETS.map(([p, label]) => {
           const Icon = PRESET_ICON[p];
@@ -1129,40 +1193,41 @@ function ExportBody({
         )}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex items-center justify-end gap-2">
-        {upscale && <b className="mono mr-auto text-[12px] font-medium">{about(below.seconds)}</b>}
-        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!!blocked || plan.revision !== tl.revision}
-          title={blocked}
-          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-55"
-          onClick={() => {
-            setError("");
-            const nm = name.trim();
-            ok(
-              api.POST("/v1/studio/timelines/{timeline_id}/export", {
-                params: { path: { timeline_id: id } },
-                body: {
-                  revision: plan.revision,
-                  settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
-                  ...(host ? { host } : {}),
-                  ...(upscale ? { upscale: { model: "3b" } } : {}),
-                },
-              }),
-            )
-              .then((j) => {
-                savePreset(s.preset);
-                setJob(j);
-              })
-              .catch((e) => setError(message(e)));
-          }}
-        >
-          Export
-        </button>
-      </div>
+      {foot(
+        <>
+          {upscale && about(below.seconds)}
+          {stale && (
+            <>
+              {upscale && " · "}Plan changed ·{" "}
+              <button type="button" className="lk" onClick={() => setNonce((n) => n + 1)}>
+                Replan
+              </button>
+            </>
+          )}
+        </>,
+        <>
+          <button type="button" className="ghost h-key" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!!blocked || stale}
+            title={blocked}
+            className="key h-key px-[18px] text-[13px]"
+            onClick={() => {
+              const nm = name.trim();
+              void send({
+                revision: plan.revision,
+                settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
+                ...(host ? { host } : {}),
+                ...(upscale ? { upscale: { model: "3b" } } : {}),
+              });
+            }}
+          >
+            Export
+          </button>
+        </>,
+      )}
     </div>
   );
 }

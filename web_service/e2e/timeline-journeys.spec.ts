@@ -329,14 +329,14 @@ test("j10 export the sequence", async () => {
   await dlg.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dlg).toContainText(/Exported|Export failed/, { timeout: 60_000 });
   await shot("j10-exported");
-  const line = dlg.getByText(/^Exported · /);
-  await expect(line).toContainText(/ MB$/);
+  const line = dlg.getByText(/ · (re-encode|stream copy)$/); // plan 62 TD1: "14 MB · re-encode"
+  await expect(line).toContainText(/ MB · /);
   exported = (await line.textContent())!;
   await dlg.getByRole("button", { name: "Close" }).first().click();
 });
 
 test("j10b the export says how big the file is", async () => {
-  expect(exported).not.toMatch(/ · 0\.0 MB$/);
+  expect(exported).not.toMatch(/^0\.0 MB · /);
 });
 
 test("j11 come back later in a new browser and find the sequence as I left it", async ({

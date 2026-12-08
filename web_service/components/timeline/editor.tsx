@@ -2073,9 +2073,7 @@ export function TimelineEditor({ id }: { id?: string }) {
             <MarkerPanel
               marker={doc.markers.find((m) => m.id === marker)!}
               onCommit={commit}
-              onGo={() =>
-                pv.current?.seek(g.f(doc.markers!.find((m) => m.id === marker)?.at ?? 0))
-              }
+              onGo={() => pv.current?.seek(g.f(doc.markers!.find((m) => m.id === marker)?.at ?? 0))}
               onMenu={(e) => laneMenu(e, { kind: "marker", id: marker })}
             />
           ) : track ? (
