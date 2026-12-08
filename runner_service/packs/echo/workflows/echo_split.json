@@ -12,25 +12,25 @@
         "delay_ms": 300
       }
     },
-    "vocals": {
+    "o1": {
       "kind": "output",
       "in": {
         "media": "split.vocals"
       }
     },
-    "drums": {
+    "o2": {
       "kind": "output",
       "in": {
         "media": "split.drums"
       }
     },
-    "bass": {
+    "o3": {
       "kind": "output",
       "in": {
         "media": "split.bass"
       }
     },
-    "other": {
+    "o4": {
       "kind": "output",
       "in": {
         "media": "split.other"

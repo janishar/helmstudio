@@ -151,7 +151,7 @@ def test_the_take_rules_on_create(mixer, anon):
 
 
 def test_a_hundred_mixes(new_user):
-    with make_client(headers(new_user("Mixer cap")["access_token"])) as c:
+    with make_client(headers(new_user("mixer-cap")["access_token"])) as c:
         for _ in range(100):
             ok(c.post(MIXES), 201)
         r = c.post(MIXES)

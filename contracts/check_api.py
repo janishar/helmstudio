@@ -237,6 +237,10 @@ def check_tools(schemas: dict[str, dict], registry: Registry) -> None:
     # inputs share the catalog's $defs (the board ops): checked as a model gets them, inlined
     catalog = {**catalog, "tools": {n: {**t, "input": inline(t["input"], catalog.get("$defs", {}))}
                                     for n, t in catalog["tools"].items()}}
+    # every tool a turn can offer fits cmd.assistant.turn's tools (1.150: the Mixer's tools passed the old 64)
+    cap = schemas["cmd.assistant.turn"]["properties"]["data"]["properties"]["tools"]["maxItems"]
+    if (n := len(offered_tools(catalog, ["user", "admin"], True, True, True, True))) > cap:
+        fail(f"tools: a turn may offer {n} tools; cmd.assistant.turn allows {cap}")
     spec = yaml.safe_load((HERE / "openapi.yaml").read_text())
     ops = {f"{m.upper()} {path}" for path, item in spec["paths"].items() for m in item if m in METHODS}
     cards, tags = actions["cards"], actions["tags"]

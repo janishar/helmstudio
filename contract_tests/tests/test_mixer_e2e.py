@@ -78,5 +78,7 @@ def test_a_full_mix_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
         return next((t for t in tls if t["name"] == "E2E cut"), None)
 
     tl = wait_for(sequence, timeout=120, interval=1, what="the sent sequence")
-    seq = structured(mcp.tool("show_timeline", {"timeline_id": tl["id"]}))
-    assert sum(t["kind"] == "audio" for t in seq["tracks"]) == 4, seq
+    view = structured(mcp.tool("show_timeline", {"timeline_id": tl["id"]}))["timeline"]
+    assert len({c["track"] for c in view["clips"] if c["kind"] == "audio"}) == 4, (
+        view
+    )  # a track per stem

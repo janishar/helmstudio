@@ -17,7 +17,7 @@
         "turn": {"type": "integer", "minimum": 1, "maximum": 999999, "description": "the thread's input counter, from 1"},
         "client_id": {"$ref": "assistant.schema.json#/$defs/clientId", "description": "the tab whose actions this turn runs"},
         "roles": {"type": "array", "maxItems": 8, "uniqueItems": true, "items": {"type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$"}},
-        "tools": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "assistant.schema.json#/$defs/toolName"}, "description": "the tools of tools/catalog.json offered: surface assistant, the owner's roles; web_search only when it is on; look_at only when an ask workflow can run now"},
+        "tools": {"type": "array", "maxItems": 128, "uniqueItems": true, "items": {"$ref": "assistant.schema.json#/$defs/toolName"}, "description": "(128 from API 1.150: the Mixer's tools passed 64) the tools of tools/catalog.json offered: surface assistant, the owner's roles; web_search only when it is on; look_at only when an ask workflow can run now"},
         "skills": {
           "type": "array",
           "maxItems": 32,

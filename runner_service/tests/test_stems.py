@@ -39,13 +39,12 @@ def test_nodes_workflows_and_models_match_the_fixtures():
     vk = ("id", "title", "dir", "precisions")
     assert [{k: v[k] for k in vk} for v in got["variants"]] == [{k: v[k] for k in vk} for v in want["variants"]]
     assert got["variants"][1]["source"] == want["variants"][1]["source"]  # the download waits for the owner's OK
-    # each workflow's outputs are its variant's stems, in the order native.MODELS gives them
+    # each workflow's outputs are its variant's stems, in the order native.MODELS gives them; the output nodes are
+    # o1..oN so the order holds in studio's jsonb (it sorts keys by length, then bytes)
     for w in got_wf:
         variant = w["nodes"]["model"]["params"]["variant"]
-        outs = [n for n, x in w["nodes"].items() if x["kind"] == "output"]
-        assert outs == list(native.MODELS[variant][1]) and all(
-            w["nodes"][s]["in"]["media"] == f"split.{s}" for s in outs
-        )
+        outs = [(n, x["in"]["media"]) for n, x in w["nodes"].items() if x["kind"] == "output"]
+        assert outs == [(f"o{i}", f"split.{s}") for i, s in enumerate(native.MODELS[variant][1], 1)]
 
 
 FAKE_CHILD = textwrap.dedent(

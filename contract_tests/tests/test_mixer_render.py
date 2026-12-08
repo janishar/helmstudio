@@ -19,7 +19,7 @@ MIXES = f"{STUDIO}/mixer/mixes"
 
 @pytest.fixture(scope="module")
 def mixer(new_user):
-    with make_client(headers(new_user("Mix render")["access_token"])) as c:
+    with make_client(headers(new_user("mix-render")["access_token"])) as c:
         yield c
 
 
