@@ -5440,7 +5440,7 @@ components:
       type: object
       required: [provider, host, memory_gb]
       additionalProperties: false
-      description: 'from 1.15: a local server the pipeline uses, and the memory the host reserves for it (always, while the provider is enabled)'
+      description: 'from 1.15: a local server the pipeline uses, and the memory the host reserves for it (while the provider is enabled and its port answers studio''s 5 s probe)'
       properties:
         provider: {type: string}
         host: {type: string}
@@ -7888,7 +7888,7 @@ components:
         enabled: {type: boolean}
         timeout_s: {type: integer, minimum: 5, maximum: 600}
         host: {type: string, description: 'server: the GPU host whose memory it shares'}
-        memory_gb: {type: number, minimum: 0.5, maximum: 1024, description: 'server: declared; the host reserves it while enabled'}
+        memory_gb: {type: number, minimum: 0.5, maximum: 1024, description: 'server: declared; the host reserves it while enabled and its port answers studio''s 5 s probe'}
         key_secret: {type: string, description: 'remote: the secret file''s name; from 1.51 a server may have one too'}
         max_in_flight: {type: integer, minimum: 1, maximum: 8, description: 'remote: calls in flight at once (default 2)'}
         compat: {$ref: '#/components/schemas/ProviderCompat'}

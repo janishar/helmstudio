@@ -622,17 +622,21 @@ func (s *Service) CustomNodes() (dto.CustomNodeList, error) {
 }
 
 // reservedOn is the memory (hundredths of a GB) the enabled local servers reserve per host: the dispatcher subtracts it
-// from that host's budget in every admission.
-func reservedOn(ctx context.Context, tx pgx.Tx) (map[string]int, error) {
+// from that host's budget in every admission. A server in down (its port did not answer the last probe) reserves
+// nothing (plan 63 row 3).
+func reservedOn(ctx context.Context, tx pgx.Tx, down map[string]bool) (map[string]int, error) {
 	type found struct {
+		Name     string
 		Host     string
 		MemoryGB float64
 	}
-	rows, err := collect[found](ctx, tx, `SELECT host, memory_gb FROM providers WHERE kind = 'server' AND enabled
+	rows, err := collect[found](ctx, tx, `SELECT name, host, memory_gb FROM providers WHERE kind = 'server' AND enabled
 		AND host IS NOT NULL AND memory_gb IS NOT NULL`)
 	out := map[string]int{}
 	for _, r := range rows {
-		out[r.Host] += hundredths(r.MemoryGB)
+		if !down[r.Name] {
+			out[r.Host] += hundredths(r.MemoryGB)
+		}
 	}
 	return out, err
 }

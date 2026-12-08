@@ -73,6 +73,7 @@ type Dispatcher struct {
 	skips  map[string]skip      // queued run id → how often resident-first order passed it over
 	asking sync.WaitGroup       // the asks in flight (tests wait for them)
 	admin  []*adminAsk          // the admin's unloads not answered yet (API 1.16, dispatcher_admin.go)
+	down   map[string]bool      // guarded by mu: enabled local servers whose port did not answer (server_probe.go)
 }
 
 // ask is the state of the unload requests to one env: whether one is in flight, when the last went, and gen, bumped by
@@ -98,6 +99,7 @@ func (d *Dispatcher) Settle() { d.asking.Wait() }
 
 // Run passes every Tick until ctx ends.
 func (d *Dispatcher) Run(ctx context.Context) {
+	go d.probeServers(ctx)
 	tick := time.NewTicker(Tick)
 	defer tick.Stop()
 	for {
@@ -129,7 +131,7 @@ func (d *Dispatcher) Pass(ctx context.Context, now time.Time) error {
 			return err
 		}
 		var err error
-		if snap, err = look(ctx, tx, d.registry, now); err != nil {
+		if snap, err = look(ctx, tx, d.registry, now, d.downServers()); err != nil {
 			return err
 		}
 		busy := map[string]bool{} // by lane slot (slotOf): the model lane is the host's name
@@ -943,11 +945,12 @@ type snapshot struct {
 	idle     map[string]time.Time
 	last     map[string]time.Time
 	held     map[string]bool // waiting runs of a paused batch: no position, skip counts kept
-	reserved map[string]int  // host → hundredths of a GB its enabled local servers reserve (API 1.15)
+	reserved map[string]int  // host → hundredths of a GB its enabled local servers reserve while up (API 1.15, plan 63)
 }
 
-// look reads the open runs and the history the order needs, in tx (as System: it sees every user's queue).
-func look(ctx context.Context, tx pgx.Tx, reg *registry.Registry, now time.Time) (snapshot, error) {
+// look reads the open runs and the history the order needs, in tx (as System: it sees every user's queue). down: the
+// local servers whose port did not answer, which reserve nothing.
+func look(ctx context.Context, tx pgx.Tx, reg *registry.Registry, now time.Time, down map[string]bool) (snapshot, error) {
 	snap := snapshot{values: reg.Hosts(), last: map[string]time.Time{}}
 	open, err := collect[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE status IN ('queued', 'running')
 		ORDER BY created_at, id`)
@@ -975,7 +978,7 @@ func look(ctx context.Context, tx pgx.Tx, reg *registry.Registry, now time.Time)
 		held[id] = true
 	}
 	snap.held = held
-	if snap.reserved, err = reservedOn(ctx, tx); err != nil {
+	if snap.reserved, err = reservedOn(ctx, tx, down); err != nil {
 		return snap, err
 	}
 	deleted, err := deletedLoras(ctx, tx, open)
@@ -1498,7 +1501,7 @@ func (s *Service) lineupNow(ctx context.Context) (map[string]placed, map[string]
 	at, busy := map[string]placed{}, map[string]bool{}
 	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
 		now := time.Now()
-		snap, err := look(ctx, tx, s.registry, now)
+		snap, err := look(ctx, tx, s.registry, now, s.dispatcher.downServers())
 		if err != nil {
 			return err
 		}

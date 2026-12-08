@@ -3376,9 +3376,12 @@ a local model (`model_media`): server and remote calls carry **text only** in 1.
   path, found, saved, check, detail?}`, never the key. **Remove**: `DELETE` on the same path deletes the first folder's
   file (5 s) and answers `ProviderKey`. Studio logs `provider key <name> saved|refused|removed … by <admin id>`, pipelines
   `key file <name> written|removed`, never the key.
-- **A local server** declares `host` (a GPU host) and `memory_gb`. While it is enabled, the dispatcher subtracts its
-  `memory_gb` from that host's shared budget B in every admission (its memory is outside the app's control, so it is
-  always reserved); Submit lists it (`reserved`). Its calls are **batch-lane queue items**: `studio.runs.create` with
+- **A local server** declares `host` (a GPU host) and `memory_gb`. While it is enabled and its port answers, the
+  dispatcher subtracts its `memory_gb` from that host's shared budget B in every admission (its memory is outside the
+  app's control). From plan 63 (alpha.12, no API change) studio probes each enabled server every 5 s, outside the
+  dispatcher's transaction: a TCP connect to its `base_url` host:port (80 or 443 by scheme when it names none) with a
+  300 ms timeout; a server that refused or timed out at the last probe reserves nothing, and one never probed yet (studio
+  just started, the server just added) counts as up. Submit lists it (`reserved`) either way. Its calls are **batch-lane queue items**: `studio.runs.create` with
   `workflow_id: server-ask` (a built-in text workflow, `fixtures/registry/server.*`: kind `server/ask`, params
   `provider`, `model`, `system`, `prompt`, `schema`, `tools`, `max_tokens`; inputs `ask.*`), eligible only on the
   provider's host, released by the dispatcher in the host's order (one run at a time per host, batch lane after
