@@ -1642,7 +1642,7 @@ async def cache_stats(pool, body: bytes) -> dict:
                 "SELECT provider, model, count(*) AS calls, sum(prompt_tokens) AS prompt_tokens, "
                 "sum(hit_tokens) AS hit_tokens FROM assistant_spend WHERE kind = 'model' AND hit_tokens IS NOT NULL "
                 "AND provider IS NOT NULL AND model IS NOT NULL AND at > now() - make_interval(days => %s) "
-                "GROUP BY provider, model ORDER BY calls DESC, provider, model LIMIT 100",
+                "GROUP BY provider, model ORDER BY calls DESC, max(at) DESC, provider, model LIMIT 100",
                 (req["days"],),
             )
             rows = await cur.fetchall()

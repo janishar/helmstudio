@@ -1754,6 +1754,17 @@ async def test_cache_hits_are_stored_with_the_spend_rows_and_summed_per_model(po
     assert got == {"models": [{"provider": "local", "model": "fake-large", "calls": 2, "prompt_tokens": 150,
                                "hit_tokens": 90}]}  # fmt: skip
     assert (await assistant.cache_stats(pool, b'{"days": 0}'))["code"] == "invalid"
+    # ties on calls: the latest used first (a model used today is never cut by 100 stale ones)
+    async with pool.connection() as conn:
+        for key, model, ago in (("k-old", "a-old", 2), ("k-new", "z-new", 1)):
+            await conn.execute(
+                "INSERT INTO assistant_spend (key, owner_id, kind, provider, model, prompt_tokens, hit_tokens, at) "
+                "SELECT %s, owner_id, 'model', 'local', %s, 10, 5, now() - make_interval(hours => %s) "
+                "FROM assistant_spend LIMIT 1",
+                (key, model, ago),
+            )
+    got = await assistant.cache_stats(pool, b'{"days": 30}')
+    assert [m["model"] for m in got["models"]] == ["fake-large", "z-new", "a-old"]
 
 
 async def test_every_step_carries_the_last_calls_usage(pool, fake):
