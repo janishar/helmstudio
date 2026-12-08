@@ -205,11 +205,12 @@
           "enum": [
             "turbo-2b",
             "xl-turbo",
-            "xl-sft"
+            "xl-sft",
+            "base-2b"
           ],
           "default": "turbo-2b",
           "label": "Model",
-          "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. About 24 GB for 30 s (26 GB for 2 min)."
+          "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied. About 24 GB for 30 s (26 GB for 2 min)."
         },
         {
           "name": "precision",
@@ -219,7 +220,7 @@
           ],
           "default": "bf16",
           "label": "Precision",
-          "help": "Fixed: the 2B's DiT runs in float32, XL's in bf16; the planner and text encoder in float32, the VAE in float16."
+          "help": "Fixed: the 2B DiTs run in float32, XL's in bf16; the planner and text encoder in float32, the VAE in float16."
         }
       ],
       "inputs": [],
@@ -305,7 +306,7 @@
           "min": 1,
           "max": 100,
           "step": 1,
-          "help": "Auto: 8 turbo, 50 XL sft.",
+          "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
           "auto": true
         },
         {
@@ -316,7 +317,7 @@
           "min": 1,
           "max": 15,
           "step": 0.5,
-          "when": "model.variant == 'xl-sft'",
+          "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
           "help": "Higher follows the style more closely."
         }
       ],
@@ -345,7 +346,7 @@
         }
       ],
       "component": "transformer",
-      "help": "Makes the song with the DiT (8 steps turbo, 50 XL sft) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s)."
+      "help": "Makes the song with the DiT (8 steps turbo, 50 XL sft and 2B base) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s)."
     },
     {
       "kind": "ace-step/repaint",
@@ -378,7 +379,7 @@
           "min": 1,
           "max": 100,
           "step": 1,
-          "help": "Auto: 8 turbo, 50 XL sft.",
+          "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
           "auto": true
         },
         {
@@ -389,7 +390,7 @@
           "min": 1,
           "max": 15,
           "step": 0.5,
-          "when": "model.variant == 'xl-sft'",
+          "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
           "help": "Higher follows the style more closely."
         }
       ],
@@ -454,7 +455,7 @@
           "min": 1,
           "max": 100,
           "step": 1,
-          "help": "Auto: 8 turbo, 50 XL sft.",
+          "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
           "auto": true
         },
         {
@@ -465,7 +466,7 @@
           "min": 1,
           "max": 15,
           "step": 0.5,
-          "when": "model.variant == 'xl-sft'",
+          "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
           "help": "Higher follows the style more closely."
         }
       ],
@@ -540,7 +541,7 @@
           "min": 1,
           "max": 100,
           "step": 1,
-          "help": "Auto: 8 turbo, 50 XL sft.",
+          "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
           "auto": true
         },
         {
@@ -551,7 +552,7 @@
           "min": 1,
           "max": 15,
           "step": 0.5,
-          "when": "model.variant == 'xl-sft'",
+          "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
           "help": "Higher follows the style more closely."
         }
       ],

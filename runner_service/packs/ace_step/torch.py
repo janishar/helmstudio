@@ -11,7 +11,7 @@ plan: the 5 Hz LM's two phases as generate_with_stop_condition runs them. Phase 
   "NO USER INPUT" prompt over the code tokens only. Temperature 0.85, top-p 0.9 (the library defaults); every token
   is drawn on the CPU from a generator seeded with the run's seed, so a seed repeats (the repo's did not).
 compose / repaint / cover / extend: the pipeline's __call__ with output_type latent (shift 3; turbo: 8 steps, no CFG;
-  XL sft: 50 steps, the pipeline's APG at the Guidance scale, as the authors' sampler runs SFT),
+  XL sft and 2B base: 50 steps, the pipeline's APG at the Guidance scale, as the authors' sampler runs SFT),
   a cancel point and a progress step per step. Text to music with the plan's codes is the repo's cover task (the
   pipeline switches itself, as the repo's handler does). Extend is a repaint of silence past the song's edge.
 decode: the VAE (float16, tiled past 512 latent frames), the pipeline's two-stage levelling (peak > 1 divided out,
@@ -35,10 +35,15 @@ from core.graph import RunError
 
 SAMPLE_RATE = 48000
 LATENT_HZ = 25  # 48000 / 1920
-DIT = {"turbo-2b": "transformer", "xl-turbo": "transformer_xl", "xl-sft": "transformer_xl"}
-AUTO_STEPS = {"xl-sft": 50}  # Auto steps; else 8 (turbo)
+DIT = {
+    "turbo-2b": "transformer",
+    "xl-turbo": "transformer_xl",
+    "xl-sft": "transformer_xl",
+    "base-2b": "transformer_base",
+}
+AUTO_STEPS = {"xl-sft": 50, "base-2b": 50}  # Auto steps; else 8 (turbo)
 # the folder of each DiT's config.json and silence_latent.pt, in its variant's folder
-DIT_DIR = {"transformer": "acestep-v15-turbo", "transformer_xl": ""}
+DIT_DIR = {"transformer": "acestep-v15-turbo", "transformer_base": "acestep-v15-base", "transformer_xl": ""}
 UNPLANNED_S = 30.0  # Auto length without the plan (the pipeline's metadata default)
 SHIFT = 3.0
 # the planner (llm_inference.py, constants.py)

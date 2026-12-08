@@ -202,6 +202,10 @@ class ModelRef:
         return sum(u.bytes for u in uses) / 2 * dtype_bytes / 2**30
 
     def files(self, component: str) -> list[Path]:
+        """None for a component its `variants` leaves this variant out of, even when its files share the folder
+        (ACE-Step's 2B base beside the 2B turbo): never loaded, so 0 GB in the memory plan."""
+        if self.variant not in self.pack.component(component).get("variants", [self.variant]):
+            return []
         return component_files(self.pack, self.owner(component), component)
 
     def folder(self, component: str | None = None) -> Path:
