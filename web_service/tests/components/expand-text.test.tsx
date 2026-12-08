@@ -7,7 +7,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { useState } from "react";
 import template from "../../../runner_service/packs/qwen_image/workflows/qwen-image.json";
 import paletteFixture from "../../../contracts/fixtures/graphs/palette.json";
-import { SavedTextArea, TextArea } from "@/components/expand-text";
+import { MoreText, SavedTextArea, TextArea } from "@/components/expand-text";
 import { ScriptEditor } from "@/components/create/dialogue";
 import { MemoryPanel } from "@/components/pipelines/memory";
 import { Panel } from "@/components/graph/panel";
@@ -217,5 +217,31 @@ describe("Expand on its hosts", () => {
     expect(screen.getByText(/@ adds an element/)).toBeTruthy();
     fireEvent.change(big, { target: { value: "a heron", selectionStart: 7 } });
     expect(box.value).toBe("a heron");
+  });
+});
+
+describe("MoreText: 4 lines then More (owner, 2026-12-08)", () => {
+  it("has no button while the text fits", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(72);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(72);
+    render(<MoreText text="short" />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("clamps long text to 4 lines; More and Less toggle it, with aria-expanded", () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(72);
+    render(<MoreText text={"a long prompt ".repeat(80)} />);
+    const p = screen.getByText(/a long prompt/);
+    expect(p.style.webkitLineClamp).toBe("4");
+    const more = screen.getByRole("button", { name: "More" });
+    expect(more.getAttribute("aria-expanded")).toBe("false");
+    expect(more.getAttribute("aria-controls")).toBe(p.id);
+    fireEvent.click(more);
+    expect(p.style.webkitLineClamp).toBe("");
+    const less = screen.getByRole("button", { name: "Less" });
+    expect(less.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(less);
+    expect(p.style.webkitLineClamp).toBe("4");
   });
 });

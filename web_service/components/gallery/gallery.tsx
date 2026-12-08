@@ -40,6 +40,7 @@ import { renderTime } from "@/lib/runs";
 import { EmptyState, ErrorNote, Modal, PageHeader, Toast, UploadStatus } from "@/components/kit";
 import { RefThumbs } from "@/components/create/refs";
 import { Inputs } from "@/components/gallery/inputs";
+import { MoreText } from "@/components/expand-text";
 import { CopyKey } from "@/components/take/what-went-in";
 import { saveAsItem, takeActions, takeGroups, TakeButtons } from "@/components/take/dialogs";
 import { ElementEditor } from "@/components/create/elements";
@@ -2288,7 +2289,6 @@ export function TakePanel({
   const song = sound === "music" ? songLine(t) : "";
   const lyrics = sound === "music" ? lyricsOf(t) : "";
   const media = useRef<HTMLMediaElement>(null);
-  const [long, setLong] = useState<string | null>(null);
   // Play from the menu, and Space while the grid (or nothing) has the focus: plays or pauses the take shown
   useEffect(() => {
     if (!play) return;
@@ -2445,13 +2445,8 @@ export function TakePanel({
             <CodeMark />
           )}
           {m?.prompt && (
-            // plan 49: three lines; a click shows it whole
-            <p
-              className={`m-0 cursor-pointer text-ui break-words ${long === t.id ? "" : "line-clamp-3"}`}
-              onClick={() => setLong((x) => (x === t.id ? null : t.id))}
-            >
-              {m.prompt}
-            </p>
+            // plan 49: three lines, then More
+            <MoreText key={t.id} text={m.prompt} lines={3} className="text-ui" />
           )}
           <Inputs sent={m?.sent} />
           {t.place && (
