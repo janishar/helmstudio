@@ -189,7 +189,7 @@ describe("Create: MiniMax H3's rules and help", () => {
     ).toBeTruthy();
     const generate = screen.getByRole("button", { name: /Generate/ }) as HTMLButtonElement;
     expect(generate.disabled).toBe(true);
-    expect(generate.textContent).toContain("fix 2 problems");
+    expect(document.getElementById("gen-why")?.textContent).toContain("Fix 2 problems");
     // the Preset heading's (i): the Mac's text on Base
     const preset = within(inspector()).getByRole("heading", { name: /Preset/ });
     expect(preset.textContent).toContain("Preset");

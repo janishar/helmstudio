@@ -1898,6 +1898,93 @@ export function Chips({
           {modelText}
         </span>
       )}
+      {c && (
+        <ChipPop
+          id="canvas-pop"
+          label="Canvas"
+          text={sizeLabel}
+          open={pop === "canvas-pop"}
+          setOpen={setPop}
+          all={() => show("canvas")}
+        >
+          <CanvasPicker
+            c={c}
+            errors={{}}
+            onChange={onChange}
+            compact={compact}
+            stage1={stage1}
+            popup
+          />
+        </ChipPop>
+      )}
+      {frames.map((f) => {
+        const fps = fpsOf(f, fields, raws);
+        const text = [
+          rawOf(f, raws) === "auto" ? "Auto" : secondsText(seconds(Number(rawOf(f, raws)), fps)),
+          fps && `${fps} fps`,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        const title = f.param.label ?? f.param.name;
+        // Frame rate only when the workflow has an fps setting; else the chip just reads it
+        const rate = fields.find((x) => x.key === fpsKey(f));
+        const rates = rate && (allowedInts(rate, raws)?.map(String) ?? rate.param.enum);
+        const id = `len-pop-${idOf(f.key)}`;
+        return (
+          <ChipPop
+            key={f.key}
+            id={id}
+            label="Duration"
+            text={text}
+            title={title}
+            open={pop === id}
+            setOpen={setPop}
+            all={() => show(f.key)}
+          >
+            <Duration
+              id={`${id}-in`}
+              f={f}
+              raw={rawOf(f, raws)}
+              fps={fps}
+              onChange={onChange}
+              plain
+            />
+            {rate &&
+              (rates?.length ? (
+                <div
+                  role="group"
+                  aria-label={rate.param.label ?? rate.param.name}
+                  className="flex flex-col gap-1.5"
+                >
+                  <span className="text-[12px] text-t2">{rate.param.label ?? rate.param.name}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {rates.map((o) => (
+                      <button
+                        key={o}
+                        type="button"
+                        className="opt bevel min-w-16 px-3 text-[13px]"
+                        aria-pressed={String(rawOf(rate, raws)) === o}
+                        onClick={() => onChange(rate.key, o)}
+                      >
+                        {rate.param.type === "enum"
+                          ? optionText(rate.param, o, rate.kind)
+                          : `${o} fps`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <Editor
+                  f={rate}
+                  raw={rawOf(rate, raws)}
+                  onChange={onChange}
+                  close={() => setPop(null)}
+                  focus={false}
+                />
+              ))}
+          </ChipPop>
+        );
+      })}
       {runOn}
       {values.map((f) => {
         const id = `val-pop-${idOf(f.key)}`;
@@ -1999,93 +2086,6 @@ export function Chips({
           {g.label}
         </span>
       ))}
-      {c && (
-        <ChipPop
-          id="canvas-pop"
-          label="Canvas"
-          text={sizeLabel}
-          open={pop === "canvas-pop"}
-          setOpen={setPop}
-          all={() => show("canvas")}
-        >
-          <CanvasPicker
-            c={c}
-            errors={{}}
-            onChange={onChange}
-            compact={compact}
-            stage1={stage1}
-            popup
-          />
-        </ChipPop>
-      )}
-      {frames.map((f) => {
-        const fps = fpsOf(f, fields, raws);
-        const text = [
-          rawOf(f, raws) === "auto" ? "Auto" : secondsText(seconds(Number(rawOf(f, raws)), fps)),
-          fps && `${fps} fps`,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        const title = f.param.label ?? f.param.name;
-        // Frame rate only when the workflow has an fps setting; else the chip just reads it
-        const rate = fields.find((x) => x.key === fpsKey(f));
-        const rates = rate && (allowedInts(rate, raws)?.map(String) ?? rate.param.enum);
-        const id = `len-pop-${idOf(f.key)}`;
-        return (
-          <ChipPop
-            key={f.key}
-            id={id}
-            label="Duration"
-            text={text}
-            title={title}
-            open={pop === id}
-            setOpen={setPop}
-            all={() => show(f.key)}
-          >
-            <Duration
-              id={`${id}-in`}
-              f={f}
-              raw={rawOf(f, raws)}
-              fps={fps}
-              onChange={onChange}
-              plain
-            />
-            {rate &&
-              (rates?.length ? (
-                <div
-                  role="group"
-                  aria-label={rate.param.label ?? rate.param.name}
-                  className="flex flex-col gap-1.5"
-                >
-                  <span className="text-[12px] text-t2">{rate.param.label ?? rate.param.name}</span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {rates.map((o) => (
-                      <button
-                        key={o}
-                        type="button"
-                        className="opt bevel min-w-16 px-3 text-[13px]"
-                        aria-pressed={String(rawOf(rate, raws)) === o}
-                        onClick={() => onChange(rate.key, o)}
-                      >
-                        {rate.param.type === "enum"
-                          ? optionText(rate.param, o, rate.kind)
-                          : `${o} fps`}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <Editor
-                  f={rate}
-                  raw={rawOf(rate, raws)}
-                  onChange={onChange}
-                  close={() => setPop(null)}
-                  focus={false}
-                />
-              ))}
-          </ChipPop>
-        );
-      })}
       {toggles.map((f) => {
         const on = rawOf(f, raws) === true;
         const label = f.param.label ?? f.param.name;

@@ -136,7 +136,7 @@ describe("Create on a dialogue template", () => {
     expect(within(script).getByRole("button", { name: "Pick a voice" })).toBeTruthy();
     const go = composer.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(go.disabled).toBe(true);
-    expect(go.textContent).toContain("Fix line 2 first");
+    expect(document.getElementById("gen-why")?.textContent).toContain("Fix line 2 first");
     expect(within(composer).getByRole("button", { name: /^Lines/ }).textContent).toContain(
       "Mara, Kai · 1 to fix",
     );

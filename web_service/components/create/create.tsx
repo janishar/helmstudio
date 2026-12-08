@@ -13,7 +13,6 @@ import {
   Clock3,
   Download,
   Film,
-  Clapperboard,
   Columns2,
   Copy,
   Eye,
@@ -21,11 +20,9 @@ import {
   RefreshCw,
   TriangleAlert,
   WifiOff,
-  Image as ImageIcon,
   Info as InfoIcon,
   Maximize,
   MessageCircleQuestion,
-  Mic,
   Trash2,
   StepForward,
   Minus,
@@ -2252,8 +2249,33 @@ export function Create({
   );
   const session = sessions?.find((s) => s.id === sessionId);
 
+  // why Generate is greyed, in its slot (RedesignCreate S3; ErrorStates a1, b1, f): the first that holds
+  const why = notDownloaded
+    ? drive
+      ? `On ${drive} · not connected`
+      : "Not downloaded"
+    : blocked
+      ? `${blocked} problem${blocked === 1 ? "" : "s"}`
+      : noVoice
+        ? "Pick a voice"
+        : badLine > 0
+          ? `Fix line ${badLine} first`
+          : rules.length > 0
+            ? `Fix ${rules.length} problem${rules.length === 1 ? "" : "s"}`
+            : heldBlock && !runOnOffline
+              ? heldBlock
+              : down
+                ? "Studio isn’t answering"
+                : noRunner
+                  ? noRunner.key
+                  : runOnOffline
+                    ? `${runOn.label} is offline`
+                    : noPrompt
+                      ? "Write a prompt"
+                      : "";
+  // RedesignCreate S1 (Shell 3.5's header line): session ▾ | kinds ▸ workflow ▾ … Studio/Graph, memory
   const topBar = (badge?: string, extra?: React.ReactNode) => (
-    <div className="flex flex-wrap items-center gap-3">
+    <header className="flex min-h-header flex-wrap items-center gap-2.5">
       <SessionMenu
         sessions={sessions}
         next={sessionsNext}
@@ -2276,6 +2298,23 @@ export function Create({
         }}
         onError={setError}
       />
+      {/* RedesignCreate S1: the kind tabs and the workflow ▾ on the header line (not in the Graph view's) */}
+      {!badge && kinds.length > 1 && (
+        <>
+          <span className="h-5 w-px bg-s5" aria-hidden />
+          <MediaSwitch
+            kinds={kinds}
+            kind={kind}
+            onPick={(m) => {
+              const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
+              if (id) switchTo(id);
+            }}
+          />
+          <span className="text-[12px] text-t2" aria-hidden>
+            ▸
+          </span>
+        </>
+      )}
       {workflows && workflows.length > 0 && (
         <WorkflowPicker
           // the kind tabs are a filter on what the chip offers
@@ -2329,11 +2368,7 @@ export function Create({
       {extra}
       {/* a code shot has no graph to edit: studio fills its render node */}
       {workflow && !code && (
-        <div
-          role="group"
-          aria-label="View"
-          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
-        >
+        <div role="group" aria-label="View" className="seg">
           {(["studio", "graph"] as const).map((v) => (
             <button
               key={v}
@@ -2341,7 +2376,6 @@ export function Create({
               aria-pressed={view === v}
               title={`${v === "studio" ? "Studio" : "Graph"} (⌘ or Ctrl + \\)`}
               onClick={() => setView(v)}
-              className="h-[34px] rounded-lg px-4 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
             >
               {v === "studio" ? "Studio" : "Graph"}
             </button>
@@ -2349,7 +2383,7 @@ export function Create({
         </div>
       )}
       {host && <Memory memory={host} />}
-    </div>
+    </header>
   );
 
   // the assistant's Create actions (plan 18 §22.5): the screen's own entry points; a card's Yes reads the form as
@@ -2426,9 +2460,12 @@ export function Create({
     held,
     errors,
     rules,
-    formLines: [error, settingErrors && "Some settings are not valid: see the Inspector."].filter(
-      (x): x is string => !!x,
-    ),
+    // the Generate slot's graph problems (RedesignCreate S3) read as a line the model fixes first
+    formLines: [
+      error,
+      settingErrors && "Some settings are not valid: see the Inspector.",
+      blocked > 0 && `${blocked} problem${blocked === 1 ? "" : "s"} in the graph: open Graph`,
+    ].filter((x): x is string => !!x),
     take: rowTake,
     valueBlocks,
     change: (k, raw) => change(k, raw),
@@ -2698,12 +2735,9 @@ export function Create({
           )
         ) : empty ? (
           <div className="flex flex-col items-center gap-2 pt-7 pb-1 text-center">
-            <h1 className="m-0 font-display text-[40px] leading-[44px] font-bold tracking-[0.01em]">
+            <h1 className="m-0 font-display text-[40px] leading-[44px] font-bold">
               What will you <span className="text-a1">make?</span>
             </h1>
-            <p className="m-0 text-[15px] text-t2">
-              Describe an image or a clip. Pull in characters and places with @. Runs on this Mac.
-            </p>
           </div>
         ) : (
           <Stage
@@ -2817,102 +2851,207 @@ export function Create({
         )}
 
         {!!items.length && !(shownStills && items.length === 1) && (
-          <div
-            role="group"
-            aria-label="Takes"
-            className="flex shrink-0 items-center gap-2.5 overflow-x-auto p-0.5"
-          >
-            {items.map((it, i) => {
-              const id = (it.take ?? it.run).id;
-              const seed = it.take ? it.take.made_with?.seed : seedOf(it.run);
-              const name = seed != null ? `seed ${seed}` : `take ${items.length - i}`;
-              const menu = it.take || (it.run.status === "succeeded" && !it.run.batch_id); // a batch's run goes with its batch
-              // a failed run of Create's own (ErrorStates c2): Retry, Show details, Copy error, Delete
-              const failed = !it.take && it.run.status === "failed" && !it.run.batch_id;
-              return (
-                <div
-                  key={id}
-                  className="group relative shrink-0"
-                  onContextMenu={
-                    menu
-                      ? (e) =>
-                          takeMenu(
-                            e,
-                            it,
-                            `${it.take ? "Take" : "Answer"} ${seed != null ? name : items.length - i}`,
-                            true,
-                          )
-                      : failed
-                        ? (e) => failMenu(e, it.run, `Run · ${name}`)
-                        : undefined
-                  }
+          <div role="group" aria-label="Takes" className="flex shrink-0 flex-col gap-2">
+            {/* RedesignCreate S2: the shown take's actions first (Use in leads), the count at the right; then
+                the failed chip and the tiles */}
+            <div className="flex flex-wrap items-center gap-2">
+              {offers && (
+                <UseIn
+                  offers={offers}
+                  onUse={applyOffer}
+                  video={shownTake?.kind === "video" ? shownTake.id : undefined}
+                  seed={shownTake?.made_with?.seed}
+                  familyTitle={(f) => palette?.groups.find((g) => g.family === f)?.title ?? f}
+                />
+              )}
+              {extendOffer && (
+                <button
+                  type="button"
+                  className="chip shrink-0"
+                  title={offerLabel(extendOffer)}
+                  onClick={() => applyOffer(extendOffer)}
                 >
-                  {it.take ? (
-                    <TakeTile
-                      take={it.take}
-                      pair={it.take.kind === "video" && !!classOf(siblingOf(it.take))}
-                      current={it === picked}
-                      onPick={() => {
-                        setSelected(it.take.id);
-                        setSourceView(false);
-                      }}
-                    />
+                  Extend
+                </button>
+              )}
+              {/* a music or sound take's actions (docs/mock/CreateMusicSound.dc.html frames 1, 3, 4): Repaint picks
+                  its range on the stage, Cover, Vary and Extend open their popup; none offered: greyed with why */}
+              {shownTake &&
+                stripActions.map((a) => {
+                  const o = actOffers[a];
+                  const id = `offer-${a.toLowerCase()}`;
+                  const w = o && workflows?.find((x) => x.id === o.workflow_id);
+                  if (!o || !w)
+                    return (
+                      <button
+                        key={a}
+                        type="button"
+                        aria-disabled
+                        title={
+                          offers === null
+                            ? "Reading what it fits"
+                            : `Not on ${takeModel(shownTake)}`
+                        }
+                        className="chip shrink-0 cursor-not-allowed text-t2 opacity-45"
+                      >
+                        {a}
+                      </button>
+                    );
+                  return a === "Repaint" ? (
+                    <button
+                      key={a}
+                      type="button"
+                      className="chip shrink-0"
+                      title={offerLabel(o)}
+                      onClick={() => startRepaint(o)}
+                    >
+                      {a}
+                    </button>
                   ) : (
-                    <RunTile
-                      run={it.run}
-                      thumb={takes.find((t) => t.id === it.run.outputs[0]?.take_id)?.thumb_url}
-                      n={items.length - i}
-                      seedKey={seedKeyOf(workflows?.find((w) => w.id === it.run.workflow_id))}
-                      current={it === picked}
-                      onPick={() => {
-                        setSelected(it.run.id);
-                        setSourceView(false);
-                      }}
-                    />
-                  )}
-                  {(menu || failed) && (
-                    <TileMenu
-                      label={
-                        failed
-                          ? `Run · ${name}`
-                          : `${it.take ? "Take" : "Answer"} ${seed != null ? name : items.length - i}`
-                      }
-                      current={it === picked}
-                      onMenu={(e) =>
-                        failed
-                          ? failMenu(e, it.run, `Run · ${name}`)
-                          : takeMenu(
+                    <span key={`${a} ${shownTake.id}`} className="contents">
+                      <button
+                        type="button"
+                        popoverTarget={id}
+                        className="chip shrink-0"
+                        title={offerLabel(o)}
+                        style={{ anchorName: `--${id}` } as React.CSSProperties}
+                      >
+                        {a}
+                      </button>
+                      <OfferPop
+                        id={id}
+                        offer={o}
+                        workflow={w}
+                        take={shownTake}
+                        estimate={estimateFor(w.id)}
+                        onRun={queueRun}
+                      />
+                    </span>
+                  );
+                })}
+              {shownTake && (
+                <AddToTimeline
+                  key={`add-${shownTake.id}`}
+                  takeIds={[shownTake.id]}
+                  audio={shownTake.kind === "audio"}
+                  className="chip shrink-0"
+                />
+              )}
+              {/* Save as voice (API 1.31): a cloned voice where a workflow clones, or the designed voice the take was
+                  made with, kept with its clip */}
+              {shownTake?.kind === "audio" &&
+                soundOf(shownTake) === "voice" &&
+                voiceCtx &&
+                (voiceCtx.clone || designedOf(shownTake)) && (
+                  <SaveAsVoice
+                    key={`voice-${shownTake.id}`}
+                    take={shownTake}
+                    ctx={voiceCtx}
+                    onPick={
+                      voiceFields[0] && ((voice_id) => change(voiceFields[0].key, { voice_id }))
+                    }
+                  />
+                )}
+              <span className="grow" />
+              {picked && (
+                <span className="mono text-[12px] text-t2">
+                  {items.length - items.indexOf(picked)} / {items.length}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2.5 overflow-x-auto p-0.5">
+              {failed.count > 0 && (
+                <button
+                  type="button"
+                  className="chip danger h-chip-sm shrink-0"
+                  title={failed.title}
+                  onClick={() => void removeRuns((runs ?? []).filter(removable).map((r) => r.id))}
+                >
+                  {failed.count} failed · Clear
+                </button>
+              )}
+              {items.map((it, i) => {
+                const id = (it.take ?? it.run).id;
+                const seed = it.take ? it.take.made_with?.seed : seedOf(it.run);
+                const name = seed != null ? `seed ${seed}` : `take ${items.length - i}`;
+                const menu = it.take || (it.run.status === "succeeded" && !it.run.batch_id); // a batch's run goes with its batch
+                // a failed run of Create's own (ErrorStates c2): Retry, Show details, Copy error, Delete
+                const failed = !it.take && it.run.status === "failed" && !it.run.batch_id;
+                return (
+                  <div
+                    key={id}
+                    className="group relative shrink-0"
+                    onContextMenu={
+                      menu
+                        ? (e) =>
+                            takeMenu(
                               e,
                               it,
                               `${it.take ? "Take" : "Answer"} ${seed != null ? name : items.length - i}`,
                               true,
                             )
-                      }
-                    />
-                  )}
-                  {!it.take && removable(it.run) && (
-                    <button
-                      type="button"
-                      aria-label={`Remove ${it.run.status === "failed" ? "failed" : "stopped"} run, ${name}`}
-                      className="absolute top-[3px] right-[3px] grid size-[18px] place-items-center rounded-md bg-s3 p-0 text-[11px] text-t1"
-                      onClick={() => void removeRuns([it.run.id])}
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {failed.count > 0 && (
-              <button
-                type="button"
-                className="chip bevel h-11 shrink-0 rounded-field"
-                title={failed.title}
-                onClick={() => void removeRuns((runs ?? []).filter(removable).map((r) => r.id))}
-              >
-                <span className="text-bad">{failed.count} failed</span> · Clear
-              </button>
-            )}
+                        : failed
+                          ? (e) => failMenu(e, it.run, `Run · ${name}`)
+                          : undefined
+                    }
+                  >
+                    {it.take ? (
+                      <TakeTile
+                        take={it.take}
+                        pair={it.take.kind === "video" && !!classOf(siblingOf(it.take))}
+                        current={it === picked}
+                        onPick={() => {
+                          setSelected(it.take.id);
+                          setSourceView(false);
+                        }}
+                      />
+                    ) : (
+                      <RunTile
+                        run={it.run}
+                        thumb={takes.find((t) => t.id === it.run.outputs[0]?.take_id)?.thumb_url}
+                        n={items.length - i}
+                        seedKey={seedKeyOf(workflows?.find((w) => w.id === it.run.workflow_id))}
+                        current={it === picked}
+                        onPick={() => {
+                          setSelected(it.run.id);
+                          setSourceView(false);
+                        }}
+                      />
+                    )}
+                    {(menu || failed) && (
+                      <TileMenu
+                        label={
+                          failed
+                            ? `Run · ${name}`
+                            : `${it.take ? "Take" : "Answer"} ${seed != null ? name : items.length - i}`
+                        }
+                        current={it === picked}
+                        onMenu={(e) =>
+                          failed
+                            ? failMenu(e, it.run, `Run · ${name}`)
+                            : takeMenu(
+                                e,
+                                it,
+                                `${it.take ? "Take" : "Answer"} ${seed != null ? name : items.length - i}`,
+                                true,
+                              )
+                        }
+                      />
+                    )}
+                    {!it.take && removable(it.run) && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${it.run.status === "failed" ? "failed" : "stopped"} run, ${name}`}
+                        className="absolute top-[3px] right-[3px] grid size-[18px] place-items-center rounded-md bg-s3 p-0 text-[11px] text-t1"
+                        onClick={() => void removeRuns([it.run.id])}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
             <DeleteCard
               title={deleting && ("take" in deleting ? "Delete this take?" : "Delete this answer?")}
               text={
@@ -2927,101 +3066,6 @@ export function Create({
                 else if (deleting) void removeRuns([deleting.run.id]);
               }}
             />
-            {extendOffer && (
-              <button
-                type="button"
-                className="chip bevel h-11 shrink-0 rounded-field"
-                title={offerLabel(extendOffer)}
-                onClick={() => applyOffer(extendOffer)}
-              >
-                Extend
-              </button>
-            )}
-            {/* a music or sound take's actions (docs/mock/CreateMusicSound.dc.html frames 1, 3, 4): Repaint picks
-                its range on the stage, Cover, Vary and Extend open their popup; none offered: greyed with why */}
-            {shownTake &&
-              stripActions.map((a) => {
-                const o = actOffers[a];
-                const id = `offer-${a.toLowerCase()}`;
-                const w = o && workflows?.find((x) => x.id === o.workflow_id);
-                if (!o || !w)
-                  return (
-                    <button
-                      key={a}
-                      type="button"
-                      aria-disabled
-                      title={
-                        offers === null ? "Reading what it fits" : `Not on ${takeModel(shownTake)}`
-                      }
-                      className="chip bevel h-11 shrink-0 cursor-not-allowed rounded-field text-t2 opacity-45"
-                    >
-                      {a}
-                    </button>
-                  );
-                return a === "Repaint" ? (
-                  <button
-                    key={a}
-                    type="button"
-                    className="chip bevel h-11 shrink-0 rounded-field"
-                    title={offerLabel(o)}
-                    onClick={() => startRepaint(o)}
-                  >
-                    {a}
-                  </button>
-                ) : (
-                  <span key={`${a} ${shownTake.id}`} className="contents">
-                    <button
-                      type="button"
-                      popoverTarget={id}
-                      className="chip bevel h-11 shrink-0 rounded-field"
-                      title={offerLabel(o)}
-                      style={{ anchorName: `--${id}` } as React.CSSProperties}
-                    >
-                      {a}
-                    </button>
-                    <OfferPop
-                      id={id}
-                      offer={o}
-                      workflow={w}
-                      take={shownTake}
-                      estimate={estimateFor(w.id)}
-                      onRun={queueRun}
-                    />
-                  </span>
-                );
-              })}
-            {shownTake && (
-              <AddToTimeline
-                key={`add-${shownTake.id}`}
-                takeIds={[shownTake.id]}
-                audio={shownTake.kind === "audio"}
-                className="chip bevel h-11 shrink-0 rounded-field"
-              />
-            )}
-            {/* Save as voice (API 1.31): a cloned voice where a workflow clones, or the designed voice the take was
-                made with, kept with its clip */}
-            {shownTake?.kind === "audio" &&
-              soundOf(shownTake) === "voice" &&
-              voiceCtx &&
-              (voiceCtx.clone || designedOf(shownTake)) && (
-                <SaveAsVoice
-                  key={`voice-${shownTake.id}`}
-                  take={shownTake}
-                  ctx={voiceCtx}
-                  onPick={
-                    voiceFields[0] && ((voice_id) => change(voiceFields[0].key, { voice_id }))
-                  }
-                />
-              )}
-            {offers && (
-              <UseIn
-                offers={offers}
-                onUse={applyOffer}
-                video={shownTake?.kind === "video" ? shownTake.id : undefined}
-                seed={shownTake?.made_with?.seed}
-                familyTitle={(f) => palette?.groups.find((g) => g.family === f)?.title ?? f}
-              />
-            )}
           </div>
         )}
 
@@ -3047,16 +3091,6 @@ export function Create({
           />
         ) : code ? (
           <div className="flex shrink-0 flex-wrap items-stretch gap-2.5">
-            {kinds.length > 1 && (
-              <MediaSwitch
-                kinds={kinds}
-                kind={kind}
-                onPick={(m) => {
-                  const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
-                  if (id) switchTo(id);
-                }}
-              />
-            )}
             <CodeComposer
               style={codeStyle}
               form={codeForm}
@@ -3081,18 +3115,8 @@ export function Create({
           </div>
         ) : (
           <div
-            className={`flex shrink-0 flex-wrap items-stretch gap-2.5 ${empty ? "w-full max-w-[980px] self-center" : ""}`}
+            className={`flex shrink-0 flex-wrap items-stretch gap-2.5 ${empty ? "w-full max-w-[860px] self-center" : ""}`}
           >
-            {kinds.length > 1 && (
-              <MediaSwitch
-                kinds={kinds}
-                kind={kind}
-                onPick={(m) => {
-                  const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
-                  if (id) switchTo(id);
-                }}
-              />
-            )}
             <form
               onSubmit={generate}
               onPaste={(e) => {
@@ -3303,12 +3327,6 @@ export function Create({
                   {runNote}
                 </p>
               )}
-              {blocked > 0 && (
-                <p role="status" className="text-[12px] text-bad">
-                  This workflow has {blocked} problem{blocked === 1 ? "" : "s"}: open Graph to fix{" "}
-                  {blocked === 1 ? "it" : "them"}.
-                </p>
-              )}
               {fields.some((f) => f.param.type !== "text" && errors[f.key]) && (
                 <ErrorNote>Some settings are not valid: see the Inspector.</ErrorNote>
               )}
@@ -3439,13 +3457,25 @@ export function Create({
                   </div>
                 )}
                 {settingsButton}
-                {/* the Seeds stepper sits with the chips, Generate at the end, bottom right even when the row wraps
-                  (docs/mock/Direct.dc.html) */}
+                {/* RedesignCreate S3: why Generate is greyed sits in one slot before it ("2 problems · Graph ›");
+                    the key always reads Generate (Sending…, Add to queue while it sends or queues) */}
+                <span className="grow" />
+                {!busy && why && (
+                  <span id="gen-why" className="gen-why">
+                    {why}
+                    {blocked > 0 && (
+                      <button type="button" className="lk" onClick={() => setView("graph")}>
+                        Graph ›
+                      </button>
+                    )}
+                  </span>
+                )}
                 <button
                   type="submit"
                   title="Generate (⌘ or Ctrl + Enter)"
+                  aria-describedby={!busy && why ? "gen-why" : undefined}
                   // a video workflow's key is the second accent (docs/mock/TextToVideo.dc.html)
-                  className={`key ml-auto flex h-14 flex-col items-center justify-center gap-px px-6 ${video || audio ? "bg-a2 text-[var(--on2)]" : ""}`}
+                  className={`key flex h-14 flex-col items-center justify-center gap-px px-6 ${video || audio ? "bg-a2 text-[var(--on2)]" : ""}`}
                   disabled={
                     !workflow ||
                     busy ||
@@ -3463,49 +3493,16 @@ export function Create({
                   }
                 >
                   <span className="text-sm">
-                    {busy
-                      ? "Sending…"
-                      : notDownloaded
-                        ? drive
-                          ? "Generate"
-                          : "Not downloaded"
-                        : blocked
-                          ? `${blocked} problem${blocked === 1 ? "" : "s"}`
-                          : noVoice
-                            ? "Pick a voice"
-                            : badLine || down || noRunner
-                              ? "Generate"
-                              : noPrompt && rules.length === 0 && !runOnOffline && !heldBlock
-                                ? "Write a prompt"
-                                : anyActive
-                                  ? "Add to queue"
-                                  : "Generate"}
+                    {busy ? "Sending…" : anyActive && !why ? "Add to queue" : "Generate"}
                   </span>
-                  {badLine > 0 && !busy ? (
-                    <span className="mono text-[11px] font-medium">Fix line {badLine} first</span>
-                  ) : rules.length > 0 && !busy ? (
-                    <span className="mono text-[11px] font-medium">
-                      fix {rules.length} problem{rules.length === 1 ? "" : "s"}
-                    </span>
-                  ) : heldBlock && !busy && !runOnOffline ? (
-                    <span className="mono text-[11px] font-medium">{heldBlock}</span>
-                  ) : down && !busy ? (
-                    // ErrorStates a1, f, b1: why the key is greyed
-                    <span className="mono text-[11px] font-medium">Studio isn’t answering</span>
-                  ) : drive && !busy ? (
-                    <span className="mono text-[11px] font-medium">On {drive} · not connected</span>
-                  ) : noRunner && !busy && !notDownloaded ? (
-                    <span className="mono text-[11px] font-medium">{noRunner.key}</span>
-                  ) : runOnOffline && !busy ? (
-                    <span className="mono text-[11px] font-medium">{runOn.label} is offline</span>
-                  ) : pinned && !busy ? (
+                  {pinned && !busy && !why ? (
                     <span
                       className="mono text-[11px] font-medium"
                       title={`The queued run ${pinned}`}
                     >
                       {pinned}
                     </span>
-                  ) : wholeClip && !busy ? (
+                  ) : wholeClip && !busy && !why ? (
                     // a retake runs over the whole source clip, whatever the span (docs/mock/VideoSource.dc.html)
                     <span className="mono text-[11px] font-medium">{wholeClip}</span>
                   ) : (
@@ -4393,41 +4390,9 @@ function RunTile({
   );
 }
 
-/** A kind's glowing orb (docs/mock/Magic.dc.html Add dialog, CSS .ki in globals.css; KindTabs in the Design
- * System): Voice a mic, Music a small black record, Sound wave bars (docs/mock/CreateMusicSound.dc.html). */
-const KIND_ORB: Record<Kind, [string, typeof Mic | null]> = {
-  image: ["k-image", ImageIcon],
-  video: ["k-video", Clapperboard],
-  voice: ["k-voice", Mic],
-  music: ["", null],
-  sound: ["", AudioLines],
-};
-// the classes' orbs are not in globals.css (P0 put only their tokens in tokens.css): their colours inline
-const ORB_STYLE: Partial<Record<Kind, React.CSSProperties>> = {
-  music: {
-    background:
-      "radial-gradient(circle, #e9e2f0 0 3px, #0d0b10 3px 4px, transparent 4px), repeating-radial-gradient(circle, #141018 0 1.5px, #2a2236 1.5px 2.5px)",
-    boxShadow:
-      "0 0 0 3px color-mix(in srgb, var(--kind-music) 20%, transparent), 0 0 14px 2px color-mix(in srgb, var(--kind-music) 40%, transparent)",
-  },
-  sound: { ["--k" as string]: "var(--kind-sound)" },
-};
-
-export function KindOrb({ kind }: { kind: Kind }) {
-  const [cls, Icon] = KIND_ORB[kind];
-  return (
-    <i className={`ki ${cls}`} aria-hidden="true" style={ORB_STYLE[kind]}>
-      {Icon && <Icon size={14} stroke="#14201a" strokeWidth={2} />}
-    </i>
-  );
-}
-
-/** The kind tabs beside the composer (docs/mock/TextToVideo.dc.html "Output kind", CreateMusicSound.dc.html: Image,
- * Video, Voice, Music, Sound): which kind's workflows the model chip offers. At least the Image composer's height (the
- * owner, 2026-11-25), so switching kinds never resizes a short composer; a taller one (a script, many tiles) stretches
- * the tabs as the boards do, leaving no blank under them. The picked tab: a thin accent ring, its orb and label at full
- * strength, the others' orbs dimmed until hover or focus (owner, 2026-11-27: "make selected one more differentiated";
- * .ktab in globals.css). */
+/** The kind tabs (Image, Video, Voice, Music, Sound): which kind's workflows the workflow chip offers. A `.seg` on
+ * the header line, each with its kind's dot (RedesignCreate S1, KindTabs in the design system; `.ks` in
+ * globals.css). */
 function MediaSwitch({
   kinds,
   kind,
@@ -4438,11 +4403,7 @@ function MediaSwitch({
   onPick: (k: Kind) => void;
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label="Output kind"
-      className="panel flex shrink-0 flex-col gap-1.5 p-1.5"
-    >
+    <div role="tablist" aria-label="Output kind" className="seg ks shrink-0">
       {kinds.map((m) => (
         <button
           key={m}
@@ -4450,9 +4411,8 @@ function MediaSwitch({
           role="tab"
           aria-selected={m === kind}
           onClick={() => m !== kind && onPick(m)}
-          className="bevel ktab min-h-[63px] w-16 flex-1 rounded-xl text-[12px] font-semibold text-t2 aria-selected:bg-s5 aria-selected:font-bold aria-selected:text-t1"
         >
-          <KindOrb kind={m} />
+          <i className="kdot" aria-hidden="true" style={{ background: `var(--kind-${m})` }} />
           {KIND_LABEL[m]}
         </button>
       ))}
@@ -4483,11 +4443,11 @@ function UseIn({
       <button
         type="button"
         popoverTarget="use-in"
-        className="flex h-11 shrink-0 items-center gap-1.5 rounded-field border border-dashed border-dash bg-transparent px-3.5 text-[13px]"
+        // RedesignCreate S2: the take bar's lead action
+        className="chip shrink-0 bg-a1 font-semibold text-on1 hover:bg-a1!"
         style={{ anchorName: "--use-in" } as React.CSSProperties}
       >
-        <Plus size={16} aria-hidden />
-        Use in…
+        Use in ›
       </button>
       <div
         id="use-in"
@@ -4498,8 +4458,8 @@ function UseIn({
         style={
           {
             positionAnchor: "--use-in",
-            positionArea: "top span-left",
-            marginBottom: 6,
+            positionArea: "bottom span-right",
+            marginTop: 6,
           } as React.CSSProperties
         }
       >

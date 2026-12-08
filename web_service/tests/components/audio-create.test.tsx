@@ -150,17 +150,17 @@ describe("Create on an audio workflow", () => {
         .getAllByRole("tab")
         .map((t) => t.textContent),
     ).toEqual(["Image", "Voice"]);
-    // each tab shows its kind's orb above the label, hidden from screen readers (Audio: the voice orb)
+    // each tab shows its kind's dot before the label, hidden from screen readers (RedesignCreate S1)
     expect(
       within(tabs)
         .getAllByRole("tab")
         .map((t) => {
-          const orb = t.querySelector(".ki")!;
-          return [orb.className, orb.getAttribute("aria-hidden"), !!orb.querySelector("svg")];
+          const dot = t.querySelector<HTMLElement>(".kdot")!;
+          return [dot.style.background, dot.getAttribute("aria-hidden")];
         }),
     ).toEqual([
-      ["ki k-image", "true", true],
-      ["ki k-voice", "true", true],
+      ["var(--kind-image)", "true"],
+      ["var(--kind-voice)", "true"],
     ]);
     fireEvent.click(within(tabs).getByRole("tab", { name: "Voice" }));
     const composer = screen.getByRole("form", { name: "Composer" });
@@ -176,7 +176,7 @@ describe("Create on an audio workflow", () => {
     // no voice yet: Generate waits and says so
     const go = composer.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     expect(go.disabled).toBe(true);
-    expect(go.textContent).toContain("Pick a voice");
+    expect(document.getElementById("gen-why")?.textContent).toContain("Pick a voice");
 
     fireEvent.click(tile);
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
@@ -663,10 +663,11 @@ describe("Create's Music and Sound (frames 1-5)", () => {
         .getAllByRole("tab")
         .map((t) => t.textContent),
     ).toEqual(["Image", "Voice", "Music", "Sound"]);
-    // Music is a small black record (no glyph), Sound the sky orb with wave bars
-    const orb = (name: string) => within(tabs).getByRole("tab", { name }).querySelector(".ki")!;
-    expect(orb("Music").querySelector("svg")).toBeNull();
-    expect(orb("Sound").querySelector("svg")).toBeTruthy();
+    // each kind's dot in its colour
+    const dot = (name: string) =>
+      within(tabs).getByRole("tab", { name }).querySelector<HTMLElement>(".kdot")!;
+    expect(dot("Music").style.background).toBe("var(--kind-music)");
+    expect(dot("Sound").style.background).toBe("var(--kind-sound)");
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const composer = screen.getByRole("form", { name: "Composer" });
     const style = await within(composer).findByPlaceholderText(
@@ -726,8 +727,8 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     serveMusic();
     open([], [run({ status: "queued" })]);
     const tabs = screen.getByRole("tablist", { name: "Output kind" });
-    // the tabs fill the column beside the composer (63px the least each), so a taller composer leaves no blank
-    expect(tabs.className).not.toContain("self-start");
+    // the tabs sit on the header line, outside the composer (RedesignCreate S1)
+    expect(tabs.closest("form")).toBeNull();
     const composer = screen.getByRole("form", { name: "Composer" });
     const grows = (el: Element) =>
       el.classList.contains("grow") && el.classList.contains("shrink-0");
@@ -761,12 +762,9 @@ describe("Create's Music and Sound (frames 1-5)", () => {
       for (const c of composer.children)
         if (!c.childNodes.length && c.tagName === "DIV")
           expect(c.className, kind).toContain("empty:hidden");
-      // the picked tab: bold, the ring is CSS on aria-selected (globals.css .ktab); every tab at least 63px, growing
-      for (const t of within(tabs).getAllByRole("tab")) {
-        expect(t.className).toContain("min-h-[63px]");
-        expect(t.className).toContain("flex-1");
+      // the picked tab: the .seg look is CSS on aria-selected (RedesignCreate S1)
+      for (const t of within(tabs).getAllByRole("tab"))
         expect(t.getAttribute("aria-selected")).toBe(String(t.textContent === kind));
-      }
     }
     // Music: the style keeps its share (flex-1), the lyrics take twice it
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));

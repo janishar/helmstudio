@@ -155,7 +155,9 @@ const generate = () => document.querySelector<HTMLButtonElement>("button[type=su
 describe("b1 · Create · no runner for the model", () => {
   it("Generate greyed with the reason, the visible line, the Run on chip warns", async () => {
     create(null, { hosts: [host("mac", "offline")] });
-    await waitFor(() => expect(generate().textContent).toContain(`No runner for ${ENV}`));
+    await waitFor(() =>
+      expect(document.getElementById("gen-why")?.textContent).toContain(`No runner for ${ENV}`),
+    );
     expect((generate() as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(new RegExp(`^No runner for ${ENV} is on\\. `))).toBeTruthy();
     expect(screen.getByRole("button", { name: "Run on Auto" }).className).toContain("warn");
@@ -272,7 +274,9 @@ describe("f · model on an unplugged drive", () => {
       ],
     };
     create(null, { models });
-    await waitFor(() => expect(generate().textContent).toContain("On T9 · not connected"));
+    await waitFor(() =>
+      expect(document.getElementById("gen-why")?.textContent).toContain("On T9 · not connected"),
+    );
     expect((generate() as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByRole("link", { name: "Models" }).getAttribute("href")).toBe("/models");
   });

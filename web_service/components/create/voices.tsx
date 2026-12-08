@@ -385,7 +385,7 @@ export function SaveAsVoice({
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="chip bevel h-11 shrink-0 rounded-field"
+        className="chip shrink-0"
       >
         Save as voice
       </button>

@@ -342,7 +342,8 @@ export function SessionMenu({
           type="button"
           popoverTarget="sessions"
           aria-label={`Session: ${session?.title ?? "new"}. Change session`}
-          className="flex h-10 max-w-[40ch] min-w-0 items-center gap-2 rounded-field px-3 font-display text-lg font-bold"
+          // RedesignCreate S1: the session is the header's first chip
+          className="chip max-w-[32ch] min-w-0 font-semibold"
           style={{ anchorName: "--sessions" } as React.CSSProperties}
           onClick={() => void readBusy()}
         >
