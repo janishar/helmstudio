@@ -91,12 +91,36 @@ test('real exec: a failing command reports its last line', async () => {
 });
 
 test('admin account checks', () => {
-  const ok = { email: 'a@b.co', password: 'twelve chars', repeat: 'twelve chars' };
+  const ok = { email: 'a@b.co', password: 'twelve chars' };
   assert.equal(validateAdmin(ok), null);
   assert.match(validateAdmin({ ...ok, email: 'nope' })!, /email/);
-  assert.match(validateAdmin({ ...ok, password: 'short', repeat: 'short' })!, /12/);
-  assert.match(validateAdmin({ ...ok, repeat: 'other' })!, /differ/);
-  assert.match(validateAdmin({ ...ok, password: "it's twelve+", repeat: "it's twelve+" })!, /quote/);
+  assert.match(validateAdmin({ ...ok, password: 'short' })!, /12/);
+  assert.match(validateAdmin({ ...ok, password: "it's twelve+" })!, /quote/);
+});
+
+test('first open: the models folder, then the one account, both before the download; the account goes to the app once', async () => {
+  const dir = tmp();
+  const saved: Settings = { keepRunning: true, save() {} };
+  const accounts: unknown[] = [];
+  const steps = stackSteps({ p: layout(dir, dir), cfg, settings: saved, runners: {} as RunnersApi, onAccount: (a) => accounts.push(a) }).first.filter((s) => s.id === 'images');
+  const asked: string[] = [];
+  const fake: Exec = async (_cmd, args) => {
+    if (asked.length < 2) throw new Error('downloaded before the questions');
+    return args[0] === 'image' ? 'sha256:1 500000000\n' : '';
+  };
+  const runner = new StepRunner({ steps, logFile: path.join(dir, 'log'), exec: fake, pipe: async () => {} });
+  runner.on('update', (s: Snapshot) => {
+    if (!s.ask || asked.at(-1) === `${s.ask.kind} ${s.ask.data.error}`) return;
+    asked.push(`${s.ask.kind} ${s.ask.data.error}`);
+    if (s.ask.kind === 'models') runner.answer('models', path.join(dir, 'models'));
+    else runner.answer('admin', asked.length === 2 ? { email: 'a@b.co', password: 'short' } : { email: ' a@b.co ', password: 'twelve chars' });
+  });
+  assert.equal(await runner.run(), 'done');
+  assert.deepEqual(asked, ['models undefined', 'admin null', 'admin At least 12 characters']);
+  assert.equal(saved.modelsDir, path.join(dir, 'models'));
+  assert.equal(fs.readFileSync(path.join(dir, 'stack', 'auth_service', '.env'), 'utf8'), "ADMIN_EMAIL='a@b.co'\nADMIN_PASSWORD='twelve chars'\n");
+  assert.deepEqual(accounts, [{ email: 'a@b.co', password: 'twelve chars' }]);
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'log'), 'utf8'), /twelve chars/);
 });
 
 // the images step alone, on a StepRunner whose commands are faked: inVM(img) says whether the VM's Docker has it
@@ -105,7 +129,10 @@ function imagesRun({ inVM, onHost = (_img: string) => true, local = false, manif
   process.env.HELMSTUDIO_HOME = dir;
   if (local) process.env.HELMSTUDIO_LOCAL_IMAGES = '1';
   else delete process.env.HELMSTUDIO_LOCAL_IMAGES;
-  const steps = stackSteps({ p: layout(dir, dir), cfg, settings: {} as Settings, runners: {} as RunnersApi }).first.filter((s) => s.id === 'images');
+  // asked already: the models folder and the account
+  fs.mkdirSync(path.join(dir, 'stack', 'auth_service'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'stack', 'auth_service', '.env'), "ADMIN_EMAIL='a@b.co'\n");
+  const steps = stackSteps({ p: layout(dir, dir), cfg, settings: { modelsDir: dir } as Settings, runners: {} as RunnersApi }).first.filter((s) => s.id === 'images');
   delete process.env.HELMSTUDIO_LOCAL_IMAGES;
   const calls: { args: string[]; vm: boolean }[] = [];
   const fake: Exec = async (cmd, args, { env, onLine } = {}) => {

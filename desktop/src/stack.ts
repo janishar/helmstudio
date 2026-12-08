@@ -93,16 +93,14 @@ function imagesCfg(cfg: Cfg, local = process.env.HELMSTUDIO_LOCAL_IMAGES === '1'
 // first open, the first open of a new version (none recorded before 0.1.0-alpha.2), or a plain start
 const openMode = (settings: Pick<Settings, 'installed' | 'version'>, version: string) => (!settings.installed ? 'first' : settings.version !== version ? 'update' : 'start');
 
-interface Admin {
+export interface Admin {
   email?: string;
   password?: string;
-  repeat?: string;
 }
 function validateAdmin(a: Admin | null | undefined): string | null {
-  if (!/^[^\s@']+@[^\s@']+\.[^\s@']+$/.test(a?.email || '')) return 'Enter an email address.';
-  if ((a!.password || '').length < 12) return 'The password needs at least 12 characters.';
-  if (a!.password !== a!.repeat) return 'The passwords differ.';
-  if (/['\n\r]/.test(a!.password!)) return 'The password cannot contain a quote or a line break.';
+  if (!/^[^\s@']+@[^\s@']+\.[^\s@']+$/.test(a?.email || '')) return 'Enter an email';
+  if ((a!.password || '').length < 12) return 'At least 12 characters';
+  if (/['\n\r]/.test(a!.password!)) return 'No quotes or line breaks';
   return null;
 }
 
@@ -208,7 +206,8 @@ interface Host {
   freeGB?: number | null;
 }
 
-function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30 } }: { p: Paths; cfg: Cfg; settings: Settings; runners: RunnersApi; host?: Host }) {
+// onAccount: the first open's account (plan 62 Tokens 5.4): the app signs in with it once the stack runs, then forgets it
+function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpus().length, totalGB: os.totalmem() / 2 ** 30 }, onAccount = () => {} }: { p: Paths; cfg: Cfg; settings: Settings; runners: RunnersApi; host?: Host; onAccount?: (a: Required<Admin>) => void }) {
   const cfg = imagesCfg(shipped);
   // the VM's size: stack.json's (the defaults, the disk's floor), the user's settings.vm over it
   const baseVm = { ...shipped.vm };
@@ -390,13 +389,37 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   const imagesHint = cfg.local ? undefined : 'The images could not be downloaded. The internet is needed for this step.';
 
   // the runner code from Resources and one venv per env (uv sync); asks for the models folder the first time
-  const setupRunners = async (c: Ctx) => {
-    if (!settings.modelsDir) {
-      const dir = tilde(await c.ask<string>('models', { dir: cfg.defaultModelsDir }));
-      fs.mkdirSync(dir, { recursive: true });
-      settings.modelsDir = dir;
-      settings.save();
+  const askModels = async (c: Ctx) => {
+    if (settings.modelsDir) return;
+    const dir = tilde(await c.ask<string>('models', { dir: cfg.defaultModelsDir }));
+    fs.mkdirSync(dir, { recursive: true });
+    settings.modelsDir = dir;
+    settings.save();
+  };
+
+  // the one account (plan 62 Tokens 5.4: one sign-in): the admin in auth_service/.env (compose's env_file for auth),
+  // asked once, right after the models folder; the app then signs in with it for the user
+  const askAccount = async (c: Ctx) => {
+    const envFile = path.join(p.stack, 'auth_service', '.env');
+    if (fs.existsSync(envFile) && /^ADMIN_EMAIL=/m.test(fs.readFileSync(envFile, 'utf8'))) return;
+    let error: string | null = null;
+    for (;;) {
+      const asked = await c.ask<Admin>('admin', { error });
+      const a = { email: String(asked?.email ?? '').trim(), password: String(asked?.password ?? '') };
+      error = validateAdmin(a);
+      if (!error) {
+        const email = a.email;
+        fs.mkdirSync(path.dirname(envFile), { recursive: true });
+        fs.writeFileSync(envFile, `ADMIN_EMAIL='${email}'\nADMIN_PASSWORD='${a.password}'\n`, { mode: 0o600 });
+        c.log('admin account saved'); // never the values
+        onAccount({ email, password: a.password });
+        return;
+      }
     }
+  };
+
+  const setupRunners = async (c: Ctx) => {
+    await askModels(c);
     fs.rmSync(p.runner, { recursive: true, force: true });
     fs.cpSync(path.join(p.res, 'runner'), p.runner, { recursive: true });
     // --managed-python: uv's own Python in the app's folder, never a Homebrew one an upgrade would break
@@ -448,27 +471,13 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
       },
     },
     { id: 'vm', title: 'Start the VM', hint: 'The VM did not start.', run: vm },
-    { id: 'images', title: 'Download the images', hint: imagesHint, run: (c) => images(c, true) },
+    // the two questions first (plan 62 P10: models folder, then the account), so the rest runs while the user is away
+    { id: 'images', title: 'Download the images', hint: imagesHint, run: async (c) => (await askModels(c), await askAccount(c), await images(c, true)) },
     {
       id: 'secrets',
       title: 'Make the secrets',
       hint: 'The secrets could not be made. Show log says why.',
-      run: async (c) => {
-        await secrets(c);
-        const envFile = path.join(p.stack, 'auth_service', '.env'); // compose's env_file for auth (../auth_service/.env)
-        if (fs.existsSync(envFile) && /^ADMIN_EMAIL=/m.test(fs.readFileSync(envFile, 'utf8'))) return;
-        let error: string | null = null;
-        for (;;) {
-          const a = await c.ask<Admin>('admin', { error });
-          error = validateAdmin(a);
-          if (!error) {
-            fs.mkdirSync(path.dirname(envFile), { recursive: true });
-            fs.writeFileSync(envFile, `ADMIN_EMAIL='${a.email}'\nADMIN_PASSWORD='${a.password}'\n`, { mode: 0o600 });
-            c.log('admin account saved'); // never the values
-            return;
-          }
-        }
-      },
+      run: async (c) => (await secrets(c), await askAccount(c)), // askAccount: a first open begun before alpha.12
     },
     {
       id: 'runners',

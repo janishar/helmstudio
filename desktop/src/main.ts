@@ -6,7 +6,7 @@
 // the update check at a fake releases list; HELMSTUDIO_HIDE=1 (tests) never shows a window.
 import path from 'node:path';
 import fs from 'node:fs';
-import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, shell, dialog, ipcMain, powerMonitor, session } from 'electron';
+import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, nativeTheme, shell, dialog, ipcMain, powerMonitor, session } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { StepRunner, exec, pipe } from './steps';
 import { layout, loadSettings, stackSteps, Runners, openMode, tailOf, type RunnerState } from './stack';
@@ -61,7 +61,16 @@ const runners: Pick<Runners, 'start' | 'stop' | 'restart' | 'waitReady' | 'healt
       logOf: (env: string) => path.join(p.logs, `runner-${env}.log`),
     }
   : new Runners({ p, cfg, settings, onChange: () => (refresh(), runnerIssues()) });
-const stack = stackSteps({ p, cfg, settings, runners });
+// plan 62 Tokens 5.4 (one sign-in): the first open's account, in memory only until the app signed in with it
+let account: { email: string; password: string } | null = null;
+const stack = stackSteps({ p, cfg, settings, runners, onAccount: (a) => (account = a) });
+
+// plan 62 HubSystem S12: our windows follow the studio's theme (the studio page tells it over its bridge); before the
+// studio has said one (the first open), macOS's light or dark. [s1, the window's background] per theme
+const THEMES: Record<string, string> = { forest: '#16201b', ocean: '#131d2e', aubergine: '#1f1826', espresso: '#211914', oxblood: '#221517', indigo: '#161832', parchment: '#fbf7ef' };
+const windowBg = () => THEMES[settings.theme || ''] || (nativeTheme.shouldUseDarkColors ? THEMES.forest : THEMES.parchment);
+// a page of ours (ui/*.html) with the theme in its address (ui/theme.ts reads it)
+const loadPage = (w: BrowserWindow, file: string) => w.loadFile(path.join(__dirname, 'ui', file), settings.theme ? { query: { theme: settings.theme } } : undefined);
 
 let phase = 'starting'; // starting | failed | ready | restarting | stopping
 type Dot = 'ok' | 'wait' | 'bad';
@@ -218,7 +227,7 @@ async function check() {
         ],
       });
       if (o.notify && Notification.isSupported()) {
-        note = new Notification({ title: 'helmstudio', body: 'helmstudio stopped answering. Open it to see what is down.' });
+        note = new Notification({ title: 'helmstudio', body: 'Stopped answering' });
         note.on('click', showApp);
         note.show();
       }
@@ -245,14 +254,14 @@ function checkDisk() {
 
 function setupWindow() {
   if (setupWin && !setupWin.isDestroyed()) return setupWin;
-  const [width, height] = SIZES[mode!] || [672, 500];
+  const [width, height] = SIZES[mode!] || FIRST;
   setupWin = new BrowserWindow({
     width,
     height,
     resizable: false,
     fullscreenable: false,
     title: 'helmstudio',
-    backgroundColor: '#16201b',
+    backgroundColor: windowBg(),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -262,7 +271,7 @@ function setupWindow() {
     if (!quitting && phase !== 'ready') (e.preventDefault(), hideAll());
   });
   setupWin.once('ready-to-show', () => reveal(setupWin!));
-  setupWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
+  loadPage(setupWin, 'setup.html');
   return setupWin;
 }
 
@@ -326,7 +335,7 @@ function studioWindow() {
   });
   studioWin.once('ready-to-show', () => reveal(studioWin!));
   studioPage = !!studioIssue; // the stack went down before this window opened: 2a's page first
-  if (studioPage) studioWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
+  if (studioPage) loadPage(studioWin, 'setup.html');
   else studioWin.loadURL(cfg.studioUrl);
   return studioWin;
 }
@@ -340,7 +349,7 @@ function showPage(issue: Issue | null) {
   if (!studioWin || studioWin.isDestroyed()) return;
   if (!studioPage) {
     studioPage = true;
-    studioWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
+    loadPage(studioWin, 'setup.html');
   } else studioWin.webContents.send('update', pageSnap());
 }
 
@@ -376,7 +385,7 @@ function showRunnerIssue(issue: RunnerIssue) {
     fullscreenable: false,
     minimizable: false,
     title: 'helmstudio',
-    backgroundColor: '#16201b',
+    backgroundColor: windowBg(),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
@@ -384,7 +393,7 @@ function showRunnerIssue(issue: RunnerIssue) {
   issueWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   issueWin.once('ready-to-show', () => reveal(issueWin!));
   issueWin.on('closed', () => ((issueWin = null), (runnerIssue = null))); // closing leaves it stopped
-  issueWin.loadFile(path.join(__dirname, 'ui', 'setup.html'));
+  loadPage(issueWin, 'setup.html');
 }
 
 // 2b's Restart runner: the count reset and the runner started now; one that didn't start has its venv set up again
@@ -435,10 +444,11 @@ function send() {
 
 // the setup window's size for the start list, the first open, a failure, or a check that asks (2c, 2d, 2e)
 const SIZES: Record<string, [number, number]> = { start: [420, 340], restart: [420, 340], resize: [420, 340], update: [460, 420] };
+const FIRST: [number, number] = [600, 500]; // the first open, and a failed step
 const ASKS = new Set(['port', 'drive', 'disk']);
 function fit(snap: Snapshot) {
   if (!setupWin || setupWin.isDestroyed() || mode === 'first') return;
-  const [w, h] = snap.error ? [672, 500] : snap.ask && ASKS.has(snap.ask.kind) ? [460, 330] : SIZES[mode!];
+  const [w, h] = snap.error ? FIRST : snap.ask && ASKS.has(snap.ask.kind) ? [460, 300] : SIZES[mode!];
   const [cw, ch] = setupWin.getSize();
   if (cw !== w || ch !== h) setupWin.setSize(w, h);
 }
@@ -469,6 +479,7 @@ async function startUp(again?: 'restart' | 'resize') {
   if (!(studioPage && !studioIssue && studioWin?.isVisible())) setupWindow();
   const result = await runner!.run();
   if (result === 'done') {
+    await signIn();
     if (!settings.installed || settings.version !== version) Object.assign(settings, { installed: true, version }).save();
     phase = 'ready';
     stackUp = true;
@@ -486,6 +497,33 @@ async function startUp(again?: 'restart' | 'resize') {
   } else if (result === 'failed') {
     phase = 'failed';
     setStatus('bad', 'Something is down', runner!.error?.title);
+  }
+}
+
+// plan 62 Tokens 5.4: the first open's account signs in for the user (POST /auth/signin through Kong with the web's
+// key, as the sign-in page does), its session cookies set in the studio window's session before the studio loads; then
+// the account is forgotten. A failure leaves the sign-in page, as before
+async function signIn() {
+  const a = account;
+  account = null;
+  if (!a || fake) return;
+  try {
+    const key = fs.readFileSync(path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS, 'web_api_key'), 'utf8').trim();
+    const r = await fetch(`${cfg.studioUrl}/auth/signin`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key },
+      body: JSON.stringify(a),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (r.status !== 200) throw new Error(`answered ${r.status}`);
+    const s = (await r.json()) as { access_token?: unknown; refresh_token?: unknown };
+    const expirationDate = Math.floor(Date.now() / 1000) + 30 * 24 * 3600; // the web's cookies: 30 days
+    const jar = session.fromPartition('persist:studio').cookies;
+    for (const [name, value] of [['helm_at', s.access_token], ['helm_rt', s.refresh_token]])
+      if (typeof value === 'string') await jar.set({ url: cfg.studioUrl, name: name as string, value, path: '/', httpOnly: true, sameSite: 'lax', expirationDate });
+  } catch (e) {
+    fs.mkdirSync(p.logs, { recursive: true });
+    fs.appendFileSync(logFile, `${new Date().toISOString()} sign-in after the first open: ${(e as Error).message}\n`); // never the account
   }
 }
 
@@ -509,19 +547,19 @@ function showSettings() {
   if (setWin && !setWin.isDestroyed()) return reveal(setWin);
   setWin = new BrowserWindow({
     width: 420,
-    height: 560,
+    height: 380,
     resizable: false,
     fullscreenable: false,
     minimizable: false,
     title: 'Settings',
-    backgroundColor: '#16201b',
+    backgroundColor: windowBg(),
     show: false,
     webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   setWin.webContents.on('will-navigate', (e) => e.preventDefault());
   setWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   setWin.once('ready-to-show', () => reveal(setWin!));
-  setWin.loadFile(path.join(__dirname, 'ui', 'settings.html'));
+  loadPage(setWin, 'settings.html');
 }
 
 // Save: checked and kept; then asked (Restart now stops the stack and the VM and starts them with the new size; Later
@@ -580,7 +618,7 @@ async function askQuit(via: 'menu' | 'cmdq') {
     if (rules.quitAsks({ via, keepRunning: settings.keepRunning, runs })) {
       const { response } = await dialog.showMessageBox({
         message: `${runs} ${runs === 1 ? 'run is' : 'runs are'} going. Quit and stop them?`,
-        detail: 'They show as failed in Create; Retry starts them again.',
+        detail: 'Runs show as failed',
         buttons: ['Keep running', 'Quit'],
         defaultId: 0,
         cancelId: 0,
@@ -643,14 +681,14 @@ function showUpdate() {
       fullscreenable: false,
       minimizable: false,
       title: 'helmstudio',
-      backgroundColor: '#16201b',
+      backgroundColor: windowBg(),
       show: false,
       webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
     });
     updWin.webContents.on('will-navigate', (e) => e.preventDefault());
     updWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     updWin.once('ready-to-show', () => reveal(updWin!));
-    updWin.loadFile(path.join(__dirname, 'ui', 'update.html'));
+    loadPage(updWin, 'update.html');
   } else reveal(updWin);
 }
 
@@ -742,6 +780,15 @@ ipcMain.on('act', (e, name: string) => {
 });
 // the studio page's spelling items: only from the studio window, only a word
 const fromStudio = (e: IpcMainEvent, word: unknown): word is string => !!studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents && isWord(word);
+// the studio's theme (plan 62 S12), only from the studio window, only a known one: kept, and our open windows follow
+ipcMain.on('studio-theme', (e, theme: unknown) => {
+  if (!studioWin || studioWin.isDestroyed() || e.sender !== studioWin.webContents) return;
+  if (typeof theme !== 'string' || !(theme in THEMES) || settings.theme === theme) return;
+  settings.theme = theme;
+  settings.save();
+  for (const w of [setupWin, setWin, updWin, issueWin]) if (w && !w.isDestroyed()) (w.webContents.send('theme', theme), w.setBackgroundColor(windowBg()));
+  if (studioPage) studioWin.webContents.send('theme', theme);
+});
 ipcMain.on('replace-misspelling', (e, word: unknown) => fromStudio(e, word) && e.sender.replaceMisspelling(word));
 ipcMain.on('add-to-dictionary', (e, word: unknown) => fromStudio(e, word) && e.sender.session.addWordToSpellCheckerDictionary(word));
 ipcMain.on('answer', (e, kind: string, value: unknown) => e.senderFrame?.url.startsWith('file:') && runner?.answer(kind, value)); // our pages only
