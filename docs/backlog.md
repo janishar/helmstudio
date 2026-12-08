@@ -252,3 +252,6 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - **Faster test loop** (owner, 2026-12-01: "not now", after asking whether every feature will take this long to
   test): dev with live reload (web on `next dev`, studio restarting on save) instead of an image rebuild per fix, and
   the contract suite in parallel (pytest-xdist; ~20 min to ~5-7). Tooling only (compose files, Makefile), about 2 h.
+
+- **SVG uploads** (plan 65 point 9): the user's own .svg into Gallery, sanitised like generated SVGs (+4 h). Owner,
+  2026-12-08: "Backlog".

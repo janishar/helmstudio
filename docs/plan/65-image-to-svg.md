@@ -199,3 +199,4 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 6. Menu place: **top level "To SVG…" after Upscale…** (owner, 2026-12-08: "Top, after Upscale").
 7. Own tool: **none; `run_workflow` covers it** in the Assistant and helm mcp (owner, 2026-12-08: "Reuse run_workflow").
 8. Code view: **read-only code with Copy** (owner, 2026-12-08: "Read-only + Copy").
+9. SVG uploads: **backlog** (owner, 2026-12-08: "Backlog").
