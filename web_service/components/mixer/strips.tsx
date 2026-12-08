@@ -12,6 +12,7 @@ import {
   LUFS,
   NOTES,
   SCALE_MARKS,
+  COLOURS,
   chipValue,
   dbText,
   faderDb,
@@ -84,13 +85,14 @@ const arc = (a0: number, a1: number, r: number, c: number) =>
   `M${pt(a0, r, c)} A${r} ${r} 0 ${Math.abs(a1 - a0) > 180 ? 1 : 0} ${a1 > a0 ? 1 : 0} ${pt(a1, r, c)}`;
 
 /** RotaryKnob: a 270° arc; `bipolar` (pan) fills from the top toward the value, else from the start. Drag up or down
- * (Shift: fine), ↑ ↓ keys, double-click resets. */
+ * (Shift: fine), ↑ ↓ keys, double-click resets. `glass`: the strip's glass knob (look C), arc and pointer in `--kc`. */
 export function Knob({
   value,
   min,
   max,
   label,
   bipolar,
+  glass,
   size = 40,
   step = 1,
   reset,
@@ -102,6 +104,7 @@ export function Knob({
   max: number;
   label: string;
   bipolar?: boolean;
+  glass?: boolean;
   size?: number;
   step?: number;
   reset: number;
@@ -114,6 +117,7 @@ export function Knob({
   const a = bipolar ? 135 * (u * 2 - 1) : -135 + 270 * u;
   const c = size / 2;
   const r = size * 0.38;
+  const kc = glass ? "var(--kc)" : "var(--a1)";
   const clamp = (x: number) => Math.max(min, Math.min(max, Math.round(x / step) * step));
   const commit = (x: number) => {
     setLive(null);
@@ -169,35 +173,79 @@ export function Knob({
           className="va"
           d={arc(bipolar ? 0 : -135, a, r, c)}
           fill="none"
-          stroke="var(--a1)"
+          stroke={kc}
           strokeWidth={3.5}
           strokeLinecap="round"
         />
       )}
-      <circle cx={c} cy={c} r={size * 0.28} fill="var(--s3)" stroke="var(--ln)" strokeWidth={1} />
-      <circle cx={c} cy={c} r={size * 0.28} fill="url(#mxdome)" />
+      {glass ? (
+        <>
+          <circle cx={c} cy={c - r} r={1.2} fill="var(--t2)" />
+          <circle cx={c} cy={c} r={size * 0.285} fill="url(#gl-rim)" />
+          <circle
+            cx={c}
+            cy={c}
+            r={size * 0.25}
+            fill="url(#gl-body)"
+            stroke="color-mix(in srgb,var(--shd) 40%,transparent)"
+            strokeWidth={0.6}
+          />
+          <ellipse
+            cx={c - size * 0.065}
+            cy={c - size * 0.11}
+            rx={size * 0.14}
+            ry={size * 0.08}
+            fill="url(#gl-spec)"
+          />
+        </>
+      ) : (
+        <>
+          <circle
+            cx={c}
+            cy={c}
+            r={size * 0.28}
+            fill="var(--s3)"
+            stroke="var(--ln)"
+            strokeWidth={1}
+          />
+          <circle cx={c} cy={c} r={size * 0.28} fill="url(#mxdome)" />
+        </>
+      )}
       <line
         className="va"
         x1={c}
         y1={c}
         x2={pt(a, size * 0.205, c).split(" ")[0]}
         y2={pt(a, size * 0.205, c).split(" ")[1]}
-        stroke="var(--a1)"
+        stroke={kc}
         strokeWidth={2}
         strokeLinecap="round"
       />
-      <circle cx={c} cy={c} r={1.6} fill="var(--a1)" />
+      {!glass && <circle cx={c} cy={c} r={1.6} fill="var(--a1)" />}
     </svg>
   );
 }
 
-/** The dome's shine and the spectrum's gradient, once on the page. */
+/** The dome's shine, the glass knob's rim, body and shine, and the spectrum's gradient, once on the page. */
 export const MixerDefs = () => (
   <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
     <defs>
       <radialGradient id="mxdome" cx="40%" cy="35%" r="70%">
         <stop offset="0" stopColor="#fff" stopOpacity=".28" />
         <stop offset="1" stopColor="#000" stopOpacity=".32" />
+      </radialGradient>
+      <radialGradient id="gl-body" cx="45%" cy="38%" r="70%">
+        <stop offset="0" stopColor="#5b6470" />
+        <stop offset=".7" stopColor="#262b31" />
+        <stop offset="1" stopColor="#111418" />
+      </radialGradient>
+      <linearGradient id="gl-rim" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#cfd5dc" />
+        <stop offset="1" stopColor="#3a4048" />
+      </linearGradient>
+      <radialGradient id="gl-spec" cx="50%" cy="40%" r="60%">
+        <stop offset="0" stopColor="#fff" stopOpacity=".75" />
+        <stop offset="1" stopColor="#fff" stopOpacity="0" />
       </radialGradient>
       <linearGradient id="mxspg" x1="0" y1="1" x2="0" y2="0">
         <stop offset="0" stopColor="#0d9488" />
@@ -211,11 +259,10 @@ export const MixerDefs = () => (
 
 // ------------------------------------------------------------------ fader and meter
 
-/** The meter's zone colour at a height (LevelMeter): green, teal, amber from 78 %, rose from 94 %. */
-const zone = (h: number) =>
-  h >= 94 ? "#f43f5e" : h >= 78 ? "#f59e0b" : h >= 55 ? "#2dd4bf" : "#10b981";
+/** The meter's zone colour at a height (LevelMeter, LED segments): green, amber from 62 %, red from 86 %. */
+const zone = (h: number) => (h >= 86 ? "#f43f5e" : h >= 62 ? "#f59e0b" : "#22c55e");
 
-/** LevelMeter: stereo LEDs with a peak hold and a clip light, fed by the frame loop. */
+/** LevelMeter: stereo LED segments with a peak hold and a clip light, fed by the frame loop. */
 export function Meter({ id, wide }: { id: string; wide?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const hold = useRef([0, 0, 0, 0]); // held heights, and when held
@@ -364,7 +411,65 @@ export type StripAct = {
   menu: (on: string) => Item[];
 };
 
-/** ChannelStrip (MX1, MX3): colour bar, name, source, effect chips, pan, S M A, fader and meter, dB. */
+/** Each effect's fixed colour (its LED on the strip): the Inspector's effect colours, CSS vars in mixer.css. */
+const FX_COLOUR: Record<Effect, string> = {
+  eq: "var(--fx-eq)",
+  compressor: "var(--fx-comp)",
+  reverb: "var(--fx-rev)",
+  delay: "var(--fx-dly)",
+  limiter: "var(--fx-lim)",
+};
+
+const reducedMotion = () =>
+  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The strip screen's mini spectrum (ChannelStrip, look C): 14 bars from the track's own small FFT, drawn on the
+ * page's frame loop while playing; a flat dashed line when stopped, silent, muted or off, or with reduced motion. */
+function Spectrum({ id, colour }: { id: string; colour: Colour }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const flat = useRef(false);
+  const [c1, c2] = COLOURS[colour];
+  const draw = (v: number[] | undefined) => {
+    const cv = ref.current;
+    const g = cv?.getContext?.("2d");
+    if (!cv || !g) return;
+    const still = !v || v.every((x) => x < 0.02);
+    if (still && flat.current) return;
+    flat.current = still;
+    const dpr = window.devicePixelRatio || 1;
+    if (cv.width !== 84 * dpr) {
+      cv.width = 84 * dpr;
+      cv.height = 20 * dpr;
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, 84, 20);
+    if (still) g.fillStyle = c1;
+    else {
+      const grad = g.createLinearGradient(0, 20, 0, 0);
+      grad.addColorStop(0, c1);
+      grad.addColorStop(0.7, c2);
+      grad.addColorStop(1, "#f43f5e");
+      g.fillStyle = grad;
+    }
+    for (let i = 0; i < 14; i++) {
+      const h = still ? 1.5 : Math.max(1.5, (v![i] ?? 0) * 20);
+      g.beginPath();
+      g.roundRect(0.8 + i * 6, 20 - h, 4.4, h, 1);
+      g.fill();
+    }
+  };
+  // a colour change redraws the line
+  useLayoutEffect(() => {
+    flat.current = false;
+    draw(undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c1, c2]);
+  useLevels((l) => draw(reducedMotion() ? undefined : l.spectra[id]));
+  return <canvas ref={ref} className="sp" width={84} height={20} aria-hidden />;
+}
+
+/** ChannelStrip (MX1, MX3; look C · Studio): a screen with the name and a live spectrum, LED rows for the effects,
+ * glass pan knob, S M A keycaps, fader with a metal cap and an LED segment meter, dB. */
 export function Strip({
   t,
   colour,
@@ -381,18 +486,17 @@ export function Strip({
   const automated = !!t.automation && Object.keys(t.automation).length > 0;
   return (
     <div
-      className={`mx-st${a.sel.includes(t.id) ? " sel" : ""}${dim ? " dimd" : ""}${t.off ? " is-off" : ""}`}
+      className={`mx-st${a.sel.includes(t.id) ? " sel" : ""}${dim ? " dimd" : ""}${t.mute ? " mute" : ""}${t.off ? " is-off" : ""}`}
       style={stemVars(colour)}
       role="group"
       aria-label={t.name}
       onPointerDown={() => a.select(t.id)}
       onContextMenu={(e) => openMenu(e, { title: t.name, items: a.menu(t.id) })}
     >
-      <span className="mx-bar" />
-      <span className="nm" title={t.name}>
-        {t.name}
+      <span className="mx-scr" title={`${t.name} · ${source}`}>
+        <span className="nm">{t.name}</span>
+        <Spectrum id={t.id} colour={colour} />
       </span>
-      <span className="mx-src">{source}</span>
       <div className="mx-fx">
         {CHIPS.map(([fx, label]) => {
           const v = t[fx];
@@ -402,6 +506,7 @@ export function Strip({
               key={fx}
               type="button"
               className={`${v?.on ? "on" : ""}${open ? " hot" : ""}`}
+              style={{ "--fx": FX_COLOUR[fx] } as React.CSSProperties}
               aria-expanded={open}
               aria-label={`${label}${v ? (v.on ? "" : " bypassed") : " off"}`}
               onClick={(e) =>
@@ -415,6 +520,7 @@ export function Strip({
                 openMenu(e, { title: `${t.name} · ${label}`, items: a.menu(`chip:${t.id}:${fx}`) });
               }}
             >
+              <i />
               {label}
               <em>{chipValue(t, fx)}</em>
             </button>
@@ -426,6 +532,7 @@ export function Strip({
         min={-100}
         max={100}
         bipolar
+        glass
         reset={0}
         label={`${t.name} pan`}
         onDrag={(v) => a.onDrag([{ op: "track", id: t.id, set: { pan: v } }])}
@@ -530,8 +637,9 @@ export function MasterStrip({
       aria-label="Master"
       onContextMenu={(e) => openMenu(e, { title: "Master", items: a.menu("master") })}
     >
-      <span className="mx-bar" />
-      <span className="nm">Master</span>
+      <span className="mx-scr">
+        <span className="nm">Master</span>
+      </span>
       <div className="mx-mb">
         <Fader
           db={m.gain_db}
