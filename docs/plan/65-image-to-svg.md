@@ -252,6 +252,35 @@ Left for phase 4 onwards: the Create tile and form, the result view (preview, Co
 (now offered under Use in › as `To SVG · <title>`), the SVG badge and Download › SVG · PNG; code shots copying an SVG
 take as `.svg` (phase 5; `req.code.*` `format` not added yet); Assistant and helm mcp end to end, the design system.
 
+## Built: phases 4-6 (2026-12-08, branch feat/image-to-svg-web from feat/image-to-svg)
+
+Owner's go-ahead (2026-12-08): "Approve, build it". Calls made while building:
+
+- **Create**: the template is titled **Image → SVG** (the action stays To SVG). Its form is Create's derived one:
+  the Take in the composer, Detail and Length cap as tiles in Settings › Quality. The board's Exact / Loose chips in
+  the composer would need Create's quick-value chips (music and sound only today) opened to other workflows: left
+  open. "~1 min · 8 GB" is not shown (Create's own estimate line covers it when the plan answers).
+- **To SVG…** is the image take's To SVG offer lifted out of Use in (`splitOffers`, as audio's Repaint…), after
+  Upscale… in the Gallery and after What went in in Create; it opens Create's form with the take (no dialog of its
+  own: the form is the board's To SVG dialog, with Run). Never on an SVG take. Not greyed "Not downloaded" in the
+  menu (an offer carries no install state); Create's form shows Get / Not downloaded as for every template.
+- **The SVG view** is a take dialog (`openTakeDialog({svg})`), opened by Full screen (menu, panel button, F) on an
+  SVG take: Preview (the `.svg` through `<img>` on a checker), Code (read-only), Original; "Exact · 18 KB", Copy SVG,
+  Download ›. Tokens and time are not on its line (the report is the run's, not the take's). Use in › stays in the
+  take's menu and panel, not the view's footer.
+- **Copy SVG** and **Download › SVG · PNG** reach every menu that uses `takeActions` and a Download row (Gallery,
+  Create; Magic and the Timeline get Copy SVG where their takes carry `format`).
+- **Card states**: a drawing run's strip tile reads "1,290 tokens" (a share of the 30k cap said ~0%); one cut off
+  reads "Incomplete SVG", its tip "Incomplete SVG · try Loose or crop", Retry in its menu. Stop is the run's own.
+- **Code shots** (phase 5): studio copies an SVG take's `.svg` (`svg->>'key'`) as `in/<name>.svg`; code_service already
+  names the bundle file by the key's extension, so `inputs/<name>.svg` and helm.json's path say the format: no
+  `format` field in `req.code.*` or helm.json (the plan's field dropped as not needed). Cutline's and Free's GUIDE.md
+  gain the paragraph (inline, `stroke-dasharray`, `clipPath`, morph, `fill`).
+- **Assistant and helm mcp**: unchanged tools; `run_workflow` with `use` runs it (contract test), `get_take` shows
+  `format` and `svg`. A code shot with an SVG input: test_code_writer (serial).
+- **Design system**: TakeDialogs, ContextMenu, TakeCard, TakeTile pages and the README (repo and artifact); the
+  ContextMenus board gains frame 30.
+
 ## SVG style (phase 7, built)
 
 A code style that animates an SVG, efficiently (owner, 2026-12-08, asked "will i be able to animate svg?", then "make

@@ -359,6 +359,24 @@ def made(api: httpx.Client, writer: str) -> tuple[dict, dict, str]:
     return run, take_of_run(api, run["id"]), token
 
 
+def test_an_svg_take_is_a_code_shots_input_as_svg(api, anon, writer):
+    """Plan 65 phase 5: an SVG take (the fake To SVG) as Cutline's logo is copied as its .svg, not its poster."""
+    sid = new_session(api, "SVG input")["id"]
+    src = upload(api, anon, png_bytes(48, 48), "mark.png")
+    svg = start_run(
+        api, sid, {"to_svg.source": {"take_id": src["id"]}, "to_svg.delay_ms": 0}, "echo-to-svg"
+    )
+    assert wait_run(api, svg["id"])["status"] == "succeeded"
+    mark = take_of_run(api, svg["id"])
+    assert mark["format"] == "svg"
+    token = writer_of(writer, finish())
+    run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"The mark drawn on {token}", "stills_first": False,
+                                   "texts": {"title": "North"}, "inputs": {"logo": mark["id"]}} | SMALL), 202)  # fmt: skip
+    assert ended(api, run["id"])["status"] == "succeeded"
+    m = ok(api.get(f"{STUDIO}/takes/{take_of_run(api, run['id'])['id']}/code"))["manifest"]
+    assert [i["path"] for i in m["inputs"]] == ["inputs/logo.svg"], m["inputs"]
+
+
 def test_a_code_take_is_re_rendered_and_edited(api, api_b, anon, writer):
     run, take, token = made(api, writer)
     edit = f"{STUDIO}/takes/{take['id']}/code-edit"
