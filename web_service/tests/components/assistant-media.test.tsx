@@ -175,6 +175,10 @@ describe("media in answers (frame 12a)", () => {
     fireEvent.click(within(d).getByRole("button", { name: "Open" }));
     expect(await screen.findByRole("dialog", { name: "Fox at dusk · take 2" })).toBeTruthy();
     expect(d.textContent).not.toMatch(/9a1b|\[\[/);
+    // G3: Details › is the take's What went in
+    expect(within(d).getByRole("button", { name: "Details ›" }).getAttribute("aria-haspopup")).toBe(
+      "dialog",
+    );
   });
 });
 
@@ -200,7 +204,7 @@ describe("right-click menus (frame 9)", () => {
     const img = await within(d).findByRole("img", { name: "Fox at dusk · take 2" });
     rightClick(img);
     expect(document.querySelector(".cm .hd")?.textContent).toBe("Fox at dusk · take 2");
-    expect(level(0)).toEqual(["Open", "Use in"]);
+    expect(level(0)).toEqual(["Open", "Use in", "Show in Gallery"]);
     fireEvent.click(item("Use in"));
     await waitFor(() =>
       expect(level(1)).toEqual([

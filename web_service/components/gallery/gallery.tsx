@@ -616,9 +616,12 @@ function AudioRow({
 export function Gallery({
   initial,
   batch,
+  take: shown,
 }: {
   initial?: S<"TakePage">;
   batch?: { id: string; title: string };
+  /** plan 62 G3: `?take=<id>` (Show in Gallery): that take selected, its card scrolled to */
+  take?: string;
 }) {
   const [filter, setFilter] = useState<Filter>(batch ? { batch_id: batch.id } : {});
   // Place in Filter ▾ (API 1.126): read once Filter opens, again as its search changes; titles seen name the chip
@@ -719,7 +722,17 @@ export function Gallery({
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, [setFilter]);
-  const [currentId, setCurrentId] = useState<string | null>(null);
+  const [currentId, setCurrentId] = useState<string | null>(shown ?? null);
+  // a new ?take= while the Gallery is open selects it too
+  const [seenShown, setSeenShown] = useState(shown);
+  if (shown !== seenShown) {
+    setSeenShown(shown);
+    if (shown) setCurrentId(shown);
+  }
+  useEffect(() => {
+    if (shown)
+      document.querySelector(`[data-take="${CSS.escape(shown)}"]`)?.scrollIntoView?.({ block: "nearest" });
+  }, [shown]);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [uploads, setUploads] = useState<Upload[]>([]);

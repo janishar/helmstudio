@@ -1796,7 +1796,12 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
         title: "Assistant's answer",
         items: [
           copy && { label: "Copy", icon: Copy, keys: mod("C"), onPick: () => copyText(copy()) },
-          { label: "Retry", icon: RotateCcw, off: "Only after a broken answer" },
+          // G3: greyed with why; its runs still going say so first
+          {
+            label: "Retry",
+            icon: RotateCcw,
+            off: rest.some((l) => l.status === "running") ? "Runs going" : "Only after a broken answer",
+          },
           undoable.length > 0 && "-",
           undoable.length > 0 && {
             label: "Undo what it did",

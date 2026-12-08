@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Book,
+  Images,
   Play,
   Search,
   Square,
@@ -22,6 +23,7 @@ import { ElementEditor } from "@/components/create/elements";
 import { useTakePages } from "@/components/gallery/gallery";
 import { useGridWindow } from "@/components/gallery/window";
 import { FullScreen } from "@/components/media";
+import { WhatWentIn } from "@/components/take/what-went-in";
 import { addToTimeline } from "@/components/timeline/add";
 import { useSkills } from "@/components/assistant/skills";
 import { message } from "@/lib/api";
@@ -44,11 +46,13 @@ function only(el: HTMLMediaElement) {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-/** A take alone on its answer's line: the take itself, its title, Open and Use in › (G3). */
+/** A take alone on its answer's line: the take itself, its title, Open, Use in › and Details › (G3); its menu adds
+ * Show in Gallery (the Gallery with it selected). */
 export function TakeMedia({ id }: { id: string }) {
   const take = useTakes([id])(id);
   const [open, setOpen] = useState(false);
   const [making, setMaking] = useState(false);
+  const [details, setDetails] = useState(false);
   const [error, setError] = useState("");
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
@@ -90,7 +94,7 @@ export function TakeMedia({ id }: { id: string }) {
     { label: "Timeline · at the playhead", onPick: toTimeline },
     take.kind === "image" && { label: "Save as element", onPick: () => setMaking(true) },
   ];
-  // its right-click menu (G3 Take): Open, Play, Use in ›
+  // its right-click menu (G3 Take): Open, Play, Use in ›, Show in Gallery
   const menu = (offers: S<"TakeOffer">[] | null) => ({
     title: take.title,
     items: [
@@ -102,6 +106,12 @@ export function TakeMedia({ id }: { id: string }) {
         onPick: () => box.current?.querySelector<HTMLButtonElement>(".ply")?.click(),
       },
       { label: "Use in", icon: ArrowRight, items: uses(offers) },
+      // G3: the take in the Gallery, selected
+      {
+        label: "Show in Gallery",
+        icon: Images,
+        onPick: () => router.push(`/gallery?take=${encodeURIComponent(take.id)}`),
+      },
     ] as Item[],
   });
   /** a menu that fills in once the take's offers are read */
@@ -146,6 +156,10 @@ export function TakeMedia({ id }: { id: string }) {
         >
           Use in ›
         </button>
+        {/* G3: what went in, its own dialog */}
+        <button type="button" className="mb" aria-haspopup="dialog" onClick={() => setDetails(true)}>
+          Details ›
+        </button>
       </div>
       {error && (
         <span role="alert" className="text-[12px] text-bad">
@@ -153,6 +167,9 @@ export function TakeMedia({ id }: { id: string }) {
         </span>
       )}
       {open && <FullScreen take={take} onClose={() => setOpen(false)} />}
+      {details && (
+        <WhatWentIn take={take.id} title={take.title} onClose={() => setDetails(false)} />
+      )}
       <ElementEditor open={making} onClose={() => setMaking(false)} takes={[take]} />
     </div>
   );
