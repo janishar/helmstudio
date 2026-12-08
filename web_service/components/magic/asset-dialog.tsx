@@ -6,18 +6,17 @@
 // A freeform asset (plan 52; Preproduction frames 10-12): no sheet or voice; New asset takes a prompt and a size, and
 // Add picture a name, a prompt and a size; its pictures go in whole.
 import { SavedTextArea } from "@/components/expand-text";
-import { askName } from "@/components/name-dialog";
 import { stored } from "@/lib/hydrated";
 import { useRef, useState } from "react";
 import {
   ChevronDown,
-  ImagePlus,
   Images,
   Maximize2,
   Mic,
+  MoreHorizontal,
   Play,
+  Plus,
   RotateCcw,
-  SlidersHorizontal,
   Upload,
 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
@@ -25,7 +24,7 @@ import { ErrorNote, Modal } from "@/components/kit";
 import { FullScreen } from "@/components/media";
 import { KIND_NAME } from "@/components/magic/icons";
 import { assetMenu, viewMenu, type Act } from "@/components/magic/menus";
-import { VariantField, useModelList, useVariant } from "@/components/magic/request";
+import { ChipPop, VariantField, useModelList, useVariant } from "@/components/magic/request";
 import { SheetBoxes, useDraft } from "@/components/magic/sheet-spec";
 import { bare, kindSpec } from "@/lib/magic-sheet";
 import { message } from "@/lib/api";
@@ -33,7 +32,6 @@ import { useVoice, useVoices } from "@/lib/library";
 import {
   ASSET_KIND_CLS,
   ASSET_KIND_NAME,
-  SHEET_NAME,
   freeHandle,
   isSheet,
   sheetSize,
@@ -55,7 +53,6 @@ import { VARIANT, kindOf, packSeconds, type AssetRun, type Kinds } from "@/lib/m
 import { useTakes } from "@/lib/take-cache";
 import { UPLOAD_TYPES, uploadFile } from "@/lib/takes";
 import { voiceLine } from "@/lib/voices";
-import { plural } from "@/lib/format";
 
 // Make sheet's picks, remembered per board in this browser (API 1.98): a size per asset kind, the variant, the precision
 type ViewsPick = {
@@ -105,8 +102,41 @@ export function AssetDialog({
       open={!!id}
       onClose={close}
       title={asset ? `${ASSET_KIND_NAME[asset.kind]} · @${asset.handle}` : "New asset"}
-      aside={asset ? "this board's own" : undefined}
-      width={asset ? "w-[min(96vw,1040px)]" : "w-[min(94vw,460px)]"}
+      heading={
+        asset && (
+          <span className="flex min-w-0 items-center gap-2">
+            <span className={`kb ${ASSET_KIND_CLS[asset.kind]}`}>
+              {ASSET_KIND_NAME[asset.kind]}
+            </span>
+            <span className="truncate">
+              @{asset.handle} · {asset.name}
+            </span>
+          </span>
+        )
+      }
+      end={
+        asset && (
+          <>
+            <UsedIn
+              act={act}
+              x={asset}
+              onOpen={(b) => {
+                onOpen(b);
+                close();
+              }}
+            />
+            <button
+              type="button"
+              className="chip bevel h-8 w-8 justify-center rounded-field bg-s4 px-0"
+              aria-label="More"
+              onClick={(e) => openMenu(e, assetMenu(act, asset, true))}
+            >
+              <MoreHorizontal size={14} aria-hidden />
+            </button>
+          </>
+        )
+      }
+      width={asset ? "w-[min(96vw,1120px)]" : "w-[min(94vw,460px)]"}
     >
       {asset ? (
         <Body
@@ -117,10 +147,6 @@ export function AssetDialog({
           runs={runs.filter((r) => r.asset === asset.id)}
           gallery={gallery}
           onImport={onImport}
-          onOpen={(b) => {
-            onOpen(b);
-            close();
-          }}
         />
       ) : (
         id === "new" && <NewAsset act={act} kinds={kinds} onMade={setMade} onCancel={close} />
@@ -221,7 +247,6 @@ function NewAsset({
             <div className="flex">
               <SizeChip s={st} />
             </div>
-            <SetupPanel s={st} />
           </div>
         </>
       )}
@@ -249,6 +274,8 @@ function NewAsset({
   );
 }
 
+type Tab = "sheet" | "views" | "voice";
+
 function Body({
   act: a,
   x,
@@ -256,7 +283,6 @@ function Body({
   runs,
   gallery,
   onImport,
-  onOpen,
 }: {
   act: Act;
   x: Asset;
@@ -264,15 +290,14 @@ function Body({
   runs: AssetRun[];
   gallery: boolean;
   onImport: (asset?: string) => void;
-  onOpen: (block: string) => void;
 }) {
   const d = a.doc;
   const voices = useVoices();
   const voice = useVoice(x.voice_id);
-  const used = usedIn(d, x.id);
   const file = useRef<HTMLInputElement>(null);
   const [upload, setUpload] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<Tab>("sheet");
   const running = runs.filter(
     (r) => (r.status === "queued" || r.status === "running") && !r.takes.length,
   );
@@ -281,7 +306,7 @@ function Body({
   const st = useImageSetup(a, x.kind, kinds);
   const { images, image, w, h, runOff } = st;
   const free = x.kind === "freeform";
-  // API 1.125: No reference: the views from their prompts only, not the first sheet picture (the sheet stays)
+  // API 1.125: Reference off: the views from their prompts only, not the first sheet picture (the sheet stays)
   const [noRef, setNoRef] = useState(false);
   // a sheet view full screen (the media viewer: Esc closes, the arrows step through the sheet)
   const [full, setFull] = useState<number | null>(null);
@@ -316,24 +341,6 @@ function Body({
       ...(x.kind !== "character" && detail.trim() && { detail: detail.trim() }),
       ...(spec && { spec: bare(spec) }),
     });
-  const usedSection = (
-    <section className="flex min-w-0 flex-col gap-2.5" aria-label="Used in">
-      <h3 className="m-0 text-[13px]">
-        Used in · <span className="mono">{used.length}</span>
-      </h3>
-      <div className="flex flex-wrap gap-1.5">
-        {used.map((b) => (
-          <button key={b.id} type="button" className="rc big lk" onClick={() => onOpen(b.id)}>
-            {b.name.split(" · ")[0]}
-          </button>
-        ))}
-        {!used.length && (
-          <span className="text-[12px] text-t2">Not used yet: pick @{x.handle} in a prompt.</span>
-        )}
-      </div>
-      <MiniBoard act={a} lit={new Set(used.map((b) => b.id))} />
-    </section>
-  );
   const nameOff =
     !named.trim() || !!runOff || isSheet(named) || running.some((r) => r.view === named.trim());
   const addPicture = () => {
@@ -364,40 +371,179 @@ function Body({
       setUpload(null);
     }
   }
+  // MD3: the one key at the foot, Make sheet (Redraw once there is one) or a freeform asset's Add
+  const est =
+    st.est != null ? (
+      <small className="mono font-normal opacity-75">{estText(st.est)}</small>
+    ) : null;
+  const actions = free ? (
+    <button
+      type="button"
+      className="key flex h-key items-center gap-1.5 rounded-field px-4 text-ui"
+      disabled={nameOff || !prompt.trim()}
+      title={runOff}
+      onClick={addPicture}
+    >
+      Add {est}
+    </button>
+  ) : (
+    <button
+      type="button"
+      className="key flex h-key items-center gap-1.5 rounded-field px-4 text-ui"
+      disabled={!!runOff || making}
+      title={runOff ?? (making ? "Being made" : undefined)}
+      onClick={makeSheet}
+    >
+      {sheetTake(x) ? "Redraw sheet" : "Make sheet"} {est}
+    </button>
+  );
+  const status = failed ? (
+    <span className="text-bad">
+      {failed.view} failed: {failed.error ?? "failed"}
+    </span>
+  ) : undefined;
+
+  const thumbs = (
+    <div className="flex flex-wrap gap-1.5" role="list" aria-label={free ? "Pictures" : "Views"}>
+      {x.sheet.map((t, i) => (
+        <button
+          key={t}
+          type="button"
+          role="listitem"
+          aria-label={viewName(x, t)}
+          aria-current={t === big || undefined}
+          className={`relative aspect-[4/3] w-24 rounded-field bg-s3 bg-cover bg-center ${t === big ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+          style={{ backgroundImage: a.takes[t]?.art }}
+          title={i === 0 ? "First" : undefined}
+          onClick={() => setPicked(t)}
+          onDoubleClick={() => setFull(i)}
+          onContextMenu={(e) =>
+            openMenu(
+              e,
+              viewMenu(a, x, t, () => setFull(i)),
+            )
+          }
+        >
+          <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded bg-black/60 px-1 text-micro text-white">
+            {viewName(x, t)}
+          </span>
+        </button>
+      ))}
+      {running.map((r) => (
+        <div
+          key={r.run_id}
+          className="relative grid aspect-[4/3] w-24 place-items-center rounded-field bg-s3"
+          role="listitem"
+        >
+          <span className="mst run">{r.progress ?? 0}%</span>
+          <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate text-micro text-t2">
+            {r.view}
+          </span>
+        </div>
+      ))}
+      {upload && (
+        <div
+          className="grid aspect-[4/3] w-24 place-items-center rounded-field bg-s2 text-micro text-t2"
+          role="status"
+        >
+          {upload}
+        </div>
+      )}
+      <button
+        type="button"
+        aria-label={free ? "Add picture" : "Add a view"}
+        className="grid aspect-[4/3] w-24 place-items-center rounded-field text-t2 shadow-[inset_0_0_0_1.5px_var(--dash)]"
+        onClick={() => {
+          if (!free) setTab("views");
+          setTimeout(() => nameIn.current?.focus());
+        }}
+      >
+        <Plus size={16} aria-hidden />
+      </button>
+    </div>
+  );
+
+  const sizeRow = (
+    <div className="flex flex-wrap items-center gap-2">
+      {!free && (
+        <label
+          className="flex items-center gap-2 text-meta"
+          title={x.sheet.length ? undefined : "No views yet"}
+        >
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!(noRef && !!x.sheet.length)}
+            aria-label="Reference"
+            disabled={!x.sheet.length}
+            className="dk-tog"
+            onClick={() => setNoRef(!noRef)}
+          />
+          Reference
+        </label>
+      )}
+      <span className="grow" />
+      {images.length > 1 && (
+        <select
+          aria-label={free ? "Model" : "Sheet model"}
+          title={free ? undefined : "The model Make sheet runs"}
+          className="in h-8 px-2 text-[12px]"
+          value={image?.workflow_id}
+          onChange={(e) => st.setPick(e.target.value)}
+        >
+          {images.map((m) => (
+            <option key={m.workflow_id} value={m.workflow_id}>
+              {m.name}
+            </option>
+          ))}
+        </select>
+      )}
+      <SizeChip s={st} />
+    </div>
+  );
+
+  const fromGallery = (
+    <>
+      <button
+        type="button"
+        className="chip bevel self-start rounded-field bg-s4"
+        disabled={!gallery}
+        title={gallery ? "A take or an Element, as a copy" : "The Gallery is in studio"}
+        onClick={() => onImport(x.id)}
+      >
+        <Images size={13} aria-hidden />
+        From Gallery
+      </button>
+      <button
+        type="button"
+        className="chip bevel self-start rounded-field bg-s4"
+        disabled={!gallery || !!upload}
+        title={gallery ? "PNG, JPEG or WebP" : "Uploads are in studio"}
+        onClick={() => file.current?.click()}
+      >
+        <Upload size={13} aria-hidden />A file
+      </button>
+      <input
+        ref={file}
+        type="file"
+        hidden
+        accept={UPLOAD_TYPES.join(",")}
+        aria-label="Add a file to the sheet"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) void addFile(f);
+        }}
+      />
+    </>
+  );
+
   return (
-    <div className="mg-add flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-t2">
-        <span className={`kb ${ASSET_KIND_CLS[x.kind]}`}>{ASSET_KIND_NAME[x.kind]}</span>
-        <b className="text-t1">{x.name}</b>
-        <span>
-          · {plural(x.sheet.length, free ? "picture" : "view")}
-          {x.imported_from ? " · imported, a copy" : ""}
-        </span>
-        <span className="grow" />
-        <button
-          type="button"
-          className="chip bevel rounded-field bg-s4"
-          onClick={() => {
-            void askName("Asset name", x.name).then((name) => name && set({ name }));
-          }}
-        >
-          Rename
-        </button>
-        <button
-          type="button"
-          className="chip bevel rounded-field bg-s4"
-          aria-label="More"
-          onClick={(e) => openMenu(e, assetMenu(a, x))}
-        >
-          ⋯
-        </button>
-      </div>
+    <div className="mg-add flex min-h-0 flex-col gap-3">
       {error && <ErrorNote>{error}</ErrorNote>}
-      {/* two columns, so the dialog does not scroll at a laptop's height (owner, 2026-12-01): the sheet left, sized to
-          the window; every control and Used in right; one column on a narrow window */}
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-3" aria-label={free ? "Pictures" : "Sheet"}>
-          {!free && <h3 className="m-0 text-[13px]">Sheet</h3>}
+      {/* two columns, no scrolling at 1440 × 900 (MD3): the sheet and its thumbs left; Sheet · Views · Voice right */}
+      <div className="grid min-h-0 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section className="flex min-w-0 flex-col gap-2.5" aria-label={free ? "Pictures" : "Sheet"}>
           {fullTake && full != null && (
             <FullScreen
               take={fullTake}
@@ -410,9 +556,9 @@ function Body({
               <button
                 type="button"
                 aria-label={`${viewName(x, big)} full screen`}
-                className={`w-full rounded-xl bg-s3 bg-contain bg-center bg-no-repeat md:max-h-[calc(100dvh-22rem)] ${box}`}
+                className={`w-full rounded-xl bg-black bg-contain bg-center bg-no-repeat md:max-h-[calc(100dvh-22rem)] ${box}`}
                 style={{ ...shape, backgroundImage: a.takes[big]?.art }}
-                title="Open full screen (right-click for more)"
+                title={`${viewName(x, big)} · ${a.takes[big]?.width || w} × ${a.takes[big]?.height || h}`}
                 onClick={() => setFull(x.sheet.indexOf(big))}
                 onContextMenu={(e) =>
                   openMenu(
@@ -448,97 +594,17 @@ function Body({
             </div>
           ) : (
             <div
-              className={`grid w-full place-items-center rounded-xl bg-s3 text-[12px] text-t2 md:max-h-[calc(100dvh-22rem)] ${box}`}
+              className={`grid w-full place-items-center rounded-xl bg-s3 text-meta text-t2 md:max-h-[calc(100dvh-22rem)] ${box}`}
               style={shape}
             >
               {making || (free && running.length) ? "Making…" : free ? "No picture" : "No sheet"}
             </div>
           )}
-          <span className="mono text-[11px] text-t2">
-            {big ? viewName(x, big) : SHEET_NAME[x.kind]} ·{" "}
-            {/* the picture's own size; the setup's with none */}
-            {(big && a.takes[big]?.width) || w} × {(big && a.takes[big]?.height) || h}
-          </span>
-          <div
-            className="flex flex-wrap gap-1.5"
-            role="list"
-            aria-label={free ? "Pictures" : "Views"}
-          >
-            {x.sheet.map((t, i) => (
-              <button
-                key={t}
-                type="button"
-                role="listitem"
-                aria-label={viewName(x, t)}
-                aria-current={t === big || undefined}
-                className={`flex w-16 flex-col gap-0.5 rounded-lg p-1 text-left text-[11px] ${t === big ? "bg-s4 ring-1 ring-[var(--a1)]" : "bg-s2"}`}
-                title={i === 0 ? "First" : undefined}
-                onClick={() => setPicked(t)}
-                onDoubleClick={() => setFull(i)}
-                onContextMenu={(e) =>
-                  openMenu(
-                    e,
-                    viewMenu(a, x, t, () => setFull(i)),
-                  )
-                }
-              >
-                <span
-                  className="aspect-square w-full rounded-md bg-s3 bg-cover bg-center"
-                  style={{ backgroundImage: a.takes[t]?.art }}
-                />
-                <span className="truncate">{viewName(x, t)}</span>
-              </button>
-            ))}
-            {running.map((r) => (
-              <div
-                key={r.run_id}
-                className="flex w-16 flex-col gap-0.5 rounded-lg bg-s2 p-1 text-[11px]"
-                role="listitem"
-              >
-                <span className="grid aspect-square w-full place-items-center rounded-md bg-s3">
-                  <span className="mst run">{r.progress ?? 0}%</span>
-                </span>
-                <span className="truncate">{r.view}</span>
-              </div>
-            ))}
-            {upload && (
-              <div
-                className="grid aspect-square w-16 place-items-center rounded-lg bg-s2 text-[11px] text-t2"
-                role="status"
-              >
-                {upload}
-              </div>
-            )}
-            {free && (
-              <button
-                type="button"
-                aria-label="Add picture"
-                className="grid aspect-square w-16 place-items-center rounded-lg bg-s3 text-[18px] text-t2 shadow-[inset_0_0_0_1.5px_var(--dash)]"
-                onClick={() => nameIn.current?.focus()}
-              >
-                +
-              </button>
-            )}
-          </div>
-          {failed && (
-            <span className="text-[12px] text-bad">
-              {failed.view} failed: {failed.error ?? "failed"}
-            </span>
-          )}
+          {thumbs}
         </section>
         <div className="flex min-w-0 flex-col gap-3">
-          {spec && (
-            <SheetBoxes
-              act={a}
-              x={x}
-              spec={spec}
-              redraft={a.board ? fetchDraft : undefined}
-              side={usedSection}
-            />
-          )}
-          {free && (
+          {free ? (
             <>
-              <h3 className="m-0 text-[13px]">Add picture</h3>
               <label className="fld">
                 <span className="lb">Name</span>
                 <input
@@ -559,199 +625,193 @@ function Body({
                   onChange={(e) => setPrompt(e.target.value)}
                 />
               </label>
+              {sizeRow}
+              <div className="flex flex-wrap gap-2">{fromGallery}</div>
+            </>
+          ) : (
+            <>
+              <div className="seg self-start" role="tablist" aria-label="Asset">
+                {(
+                  [
+                    ["sheet", "Sheet"],
+                    ["views", "Views"],
+                    ...(x.kind === "character" ? [["voice", "Voice"]] : []),
+                  ] as [Tab, string][]
+                ).map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === k}
+                    onClick={() => setTab(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {tab === "sheet" && (
+                <>
+                  <SavedTextArea
+                    expand={`Note · @${x.handle}`}
+                    aria-label="Note"
+                    className="in min-h-[64px] px-2.5 py-2 text-[13px] leading-[19px]"
+                    saved={x.note ?? ""}
+                    placeholder="Note"
+                    onSave={(note) => set({ note })}
+                  />
+                  {x.kind !== "character" && (
+                    <input
+                      aria-label="Detail"
+                      className="in h-8 px-2 text-[12px]"
+                      maxLength={120}
+                      value={detail}
+                      placeholder={x.kind === "prop" ? "the brass clasp" : "the ticket window"}
+                      onChange={(e) => setDetail(e.target.value)}
+                    />
+                  )}
+                  {spec && (
+                    <SheetBoxes
+                      act={a}
+                      x={x}
+                      spec={spec}
+                      redraft={a.board ? fetchDraft : undefined}
+                      size={sizeRow}
+                    />
+                  )}
+                </>
+              )}
+              {tab === "views" && (
+                <div className="flex flex-col gap-2" role="tabpanel" aria-label="Views">
+                  <div className="flex items-center gap-2">
+                    <input
+                      ref={nameIn}
+                      aria-label="Add a view"
+                      placeholder="Add a view"
+                      maxLength={40}
+                      className="in h-8 min-w-0 grow px-2 text-[12px]"
+                      value={named}
+                      onChange={(e) => setNamed(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key !== "Enter") return;
+                        e.preventDefault();
+                        addView();
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="chip bevel rounded-field bg-s4"
+                      disabled={nameOff}
+                      title={runOff}
+                      onClick={addView}
+                    >
+                      Add
+                    </button>
+                  </div>
+                  {fromGallery}
+                </div>
+              )}
+              {tab === "voice" && (
+                <div className="flex flex-col gap-2" role="tabpanel" aria-label="Voice">
+                  <div className="flex min-w-0 items-center gap-2 rounded-xl bg-s3 px-2.5 py-1.5 text-[12px]">
+                    <span className="mo k8v" aria-hidden>
+                      <Mic size={12} />
+                    </span>
+                    <b className="min-w-0 truncate">
+                      {voice ? voice.name : x.voice_id ? x.voice_id : "No voice"}
+                    </b>
+                    {voice && <span className="mono min-w-0 truncate">{voiceLine(voice)}</span>}
+                    <span className="grow" />
+                    <button
+                      type="button"
+                      className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
+                      disabled={!voice?.thumb_url}
+                      title={voice?.thumb_url ? "Play its sample" : "No sample to play"}
+                      onClick={() => {
+                        if (!voice?.thumb_url) return;
+                        // its clip only, as the voice picker plays it
+                        const c = voice.voice?.clip;
+                        const url = c ? `${voice.thumb_url}#t=${c.in},${c.out}` : voice.thumb_url;
+                        void new Audio(url).play().catch(() => undefined);
+                      }}
+                    >
+                      <Play size={11} aria-hidden />
+                      Play
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    className="chip bevel self-start rounded-field bg-s4"
+                    aria-haspopup="menu"
+                    onClick={(e) =>
+                      openMenu(e, {
+                        title: "Voice",
+                        items: [
+                          {
+                            label: "No voice",
+                            checked: !x.voice_id,
+                            onPick: () => set({ voice_id: null }),
+                          },
+                          ...(voices ?? []).map((v) => ({
+                            label: v.name,
+                            checked: x.voice_id === v.id,
+                            onPick: () => set({ voice_id: v.id }),
+                          })),
+                        ],
+                      })
+                    }
+                  >
+                    Change voice
+                  </button>
+                </div>
+              )}
             </>
           )}
-          {x.kind !== "character" && !free && (
-            <label className="fld">
-              <span className="lb">Detail</span>
-              <input
-                className="in h-8 px-2 text-[12px]"
-                maxLength={120}
-                value={detail}
-                placeholder={x.kind === "prop" ? "the brass clasp" : "the ticket window"}
-                onChange={(e) => setDetail(e.target.value)}
-              />
-            </label>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <label
-              className="flex items-center gap-1.5 text-[12px] text-t2"
-              title={x.sheet.length ? undefined : "No views yet"}
-            >
-              <button
-                type="button"
-                role="switch"
-                aria-checked={noRef && !!x.sheet.length}
-                disabled={!x.sheet.length}
-                className="dk-tog"
-                onClick={() => setNoRef(!noRef)}
-              />
-              No reference
-            </label>
-            <span className="grow" />
-            <SizeChip s={st} />
-            {free ? (
-              <button
-                type="button"
-                className="key inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12px] whitespace-nowrap"
-                disabled={nameOff || !prompt.trim()}
-                title={runOff}
-                onClick={addPicture}
-              >
-                <ImagePlus size={13} aria-hidden />
-                Add
-                {st.est != null ? ` · ${estText(st.est)}` : ""}
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="key inline-flex h-8 items-center gap-1.5 rounded-xl px-3 text-[12px] whitespace-nowrap"
-                disabled={!!runOff || making}
-                title={runOff ?? (making ? "Being made" : undefined)}
-                onClick={makeSheet}
-              >
-                <Images size={13} aria-hidden />
-                Make sheet
-                {st.est != null ? ` · ${estText(st.est)}` : ""}
-              </button>
-            )}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!free && (
-              <div className="flex min-w-[220px] grow items-center gap-2">
-                <input
-                  aria-label="Add a view"
-                  placeholder="Add a view"
-                  maxLength={40}
-                  className="in h-8 min-w-0 grow px-2 text-[12px]"
-                  value={named}
-                  onChange={(e) => setNamed(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key !== "Enter") return;
-                    e.preventDefault();
-                    addView();
-                  }}
-                />
-                <button
-                  type="button"
-                  className="chip bevel rounded-field bg-s4"
-                  disabled={nameOff}
-                  title={runOff}
-                  onClick={addView}
-                >
-                  Add
-                </button>
-              </div>
-            )}
-            {images.length > 1 && (
-              <select
-                aria-label={free ? "Model" : "Sheet model"}
-                title={free ? undefined : "The model Make sheet runs"}
-                className="in h-8 px-2 text-[12px]"
-                value={image?.workflow_id}
-                onChange={(e) => st.setPick(e.target.value)}
-              >
-                {images.map((m) => (
-                  <option key={m.workflow_id} value={m.workflow_id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
-            )}
-            <button
-              type="button"
-              className="chip bevel rounded-field bg-s4"
-              disabled={!gallery}
-              title={gallery ? "A take or an Element, as a copy" : "The Gallery is in studio"}
-              onClick={() => onImport(x.id)}
-            >
-              {free ? "From Gallery" : "Import from Gallery"}
-            </button>
-            <button
-              type="button"
-              className="chip bevel rounded-field bg-s4"
-              disabled={!gallery || !!upload}
-              title={gallery ? "PNG, JPEG or WebP" : "Uploads are in studio"}
-              onClick={() => file.current?.click()}
-            >
-              <Upload size={13} aria-hidden />A file
-            </button>
-            <input
-              ref={file}
-              type="file"
-              hidden
-              accept={UPLOAD_TYPES.join(",")}
-              aria-label="Add a file to the sheet"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = "";
-                if (f) void addFile(f);
-              }}
-            />
-          </div>
-          <SetupPanel s={st} />
-          {x.kind === "character" && (
-            <div className="flex flex-col gap-1.5">
-              <h3 className="m-0 text-[13px]">Voice</h3>
-              <div className="flex min-w-0 items-center gap-2 rounded-xl bg-s3 px-2.5 py-1.5 text-[12px]">
-                <span className="mo k8v" aria-hidden>
-                  <Mic size={12} />
-                </span>
-                <b className="min-w-0 truncate">
-                  {voice ? voice.name : x.voice_id ? x.voice_id : "No voice"}
-                </b>
-                {voice && <span className="mono min-w-0 truncate">{voiceLine(voice)}</span>}
-                <span className="grow" />
-                <button
-                  type="button"
-                  className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
-                  disabled={!voice?.thumb_url}
-                  title={voice?.thumb_url ? "Play its sample" : "No sample to play"}
-                  onClick={() => {
-                    if (!voice?.thumb_url) return;
-                    // its clip only, as the voice picker plays it
-                    const c = voice.voice?.clip;
-                    const url = c ? `${voice.thumb_url}#t=${c.in},${c.out}` : voice.thumb_url;
-                    void new Audio(url).play().catch(() => undefined);
-                  }}
-                >
-                  <Play size={11} aria-hidden />
-                  Play
-                </button>
-                <select
-                  aria-label="Change voice"
-                  className="in h-7 max-w-40 px-1.5 text-[12px]"
-                  value={x.voice_id ?? ""}
-                  onChange={(e) => set({ voice_id: e.target.value || null })}
-                >
-                  <option value="">No voice</option>
-                  {x.voice_id && !voice && <option value={x.voice_id}>{x.voice_id}</option>}
-                  {(voices ?? []).map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          )}
-          {!free && (
-            <label className="flex flex-col gap-1.5">
-              <h3 className="m-0 text-[13px]">Note</h3>
-              <SavedTextArea
-                expand={`Note · @${x.handle}`}
-                aria-label="Note"
-                className="in min-h-[77px] px-2.5 py-2 text-[13px] leading-[19px]"
-                saved={x.note ?? ""}
-                placeholder="Who or what, and their look"
-                onSave={(note) => set({ note })}
-              />
-            </label>
-          )}
-          {!spec && usedSection}
         </div>
       </div>
+      {/* the dialog's foot (RedesignDialogs 4.1): a failed run's line, the one key */}
+      <div className="mfoot">
+        {status && <span className="mfoot-st">{status}</span>}
+        <span className="grow" />
+        {actions}
+      </div>
     </div>
+  );
+}
+
+/** "Used in 12 ▾" (MD5): where the asset is used, as chips (a pick selects it on the board) and the board small. */
+function UsedIn({ act: a, x, onOpen }: { act: Act; x: Asset; onOpen: (block: string) => void }) {
+  const used = usedIn(a.doc, x.id);
+  return (
+    <ChipPop
+      label="Used in"
+      value={used.length}
+      below
+      width={360}
+      chip={{
+        className: "chip bevel rounded-field bg-s4",
+        body: (
+          <>
+            Used in <span className="mono">{used.length}</span>
+            <ChevronDown size={13} aria-hidden />
+          </>
+        ),
+      }}
+    >
+      <section className="flex min-w-0 flex-col gap-2.5" aria-label="Used in">
+        <h3 className="m-0 text-[13px]">
+          Used in <span className="mono text-t2">{used.length}</span>
+        </h3>
+        <div className="flex flex-wrap gap-1.5">
+          {used.map((b) => (
+            <button key={b.id} type="button" className="rc big lk" onClick={() => onOpen(b.id)}>
+              {b.name.split(" · ")[0]}
+            </button>
+          ))}
+          {!used.length && <span className="text-meta text-t2">Not used yet</span>}
+        </div>
+        <MiniBoard act={a} lit={new Set(used.map((b) => b.id))} />
+      </section>
+    </ChipPop>
   );
 }
 
@@ -769,7 +829,6 @@ function useImageSetup(a: Act, kind: AssetKind, kinds: Kinds | null) {
     setVp(p);
     savePick(a.board, p);
   };
-  const [open, setOpen] = useState(false);
   const def = sheetSize(kind, d.target);
   const [w, h] = vp.size?.[kind] ?? [def.width, def.height];
   const vreq = {
@@ -816,8 +875,6 @@ function useImageSetup(a: Act, kind: AssetKind, kinds: Kinds | null) {
     setPick,
     vp,
     keep,
-    open,
-    setOpen,
     w,
     h,
     vreq,
@@ -831,51 +888,68 @@ function useImageSetup(a: Act, kind: AssetKind, kinds: Kinds | null) {
 }
 type ImageSetup = ReturnType<typeof useImageSetup>;
 
-/** The size chip ("2048 × 1152 · Turbo · bf16"): opens SetupPanel. */
+/** The size chip (MD4: "2048 × 2048 ▾"; its variant and precision after): its popup W × H, the quick sizes (the long
+ * side, the shape kept), the variant and the precision, remembered per board and kind. */
 function SizeChip({ s }: { s: ImageSetup }) {
-  return (
-    <button
-      type="button"
-      className="chip bevel rounded-field bg-s4 text-[12px]"
-      aria-expanded={s.open}
-      title="Size, variant and precision"
-      onClick={() => s.setOpen(!s.open)}
-    >
-      <SlidersHorizontal size={13} aria-hidden />
-      {s.w} × {s.h}
-      {s.variant.title ? ` · ${s.variant.title}` : ""}
-      {s.precision ? ` · ${s.precision}` : ""}
-      <ChevronDown size={13} aria-hidden className={s.open ? "rotate-180" : ""} />
-    </button>
-  );
-}
-
-/** Width, height, variant and precision, remembered per board and kind. */
-function SetupPanel({ s }: { s: ImageSetup }) {
   const { vp, keep, w, h, kind } = s;
-  if (!s.open) return null;
+  const put = (nw: number, nh: number) => keep({ ...vp, size: { ...vp.size, [kind]: [nw, nh] } });
   return (
-    <div
-      className="flex flex-wrap items-start gap-3 rounded-xl bg-s2 p-2"
-      role="group"
-      aria-label="Sheet setup"
+    <ChipPop
+      label="Size"
+      value={`${w} × ${h}`}
+      below
+      width={300}
+      chip={{
+        className: "chip bevel rounded-field bg-s4 text-[12px]",
+        body: (
+          <>
+            {w} × {h}
+            {s.variant.title ? ` · ${s.variant.title}` : ""}
+            {s.precision ? ` · ${s.precision}` : ""}
+            <ChevronDown size={13} aria-hidden />
+          </>
+        ),
+      }}
     >
-      {(["Width", "Height"] as const).map((n, i) => (
-        <label key={`${n}${w}x${h}`} className="fld">
-          <span className="lb">{n}</span>
-          <input
-            type="number"
-            min={16}
-            max={8192}
-            className="in h-8 w-20 px-2 text-[12px]"
-            defaultValue={i ? h : w}
-            onBlur={(e) => {
-              const v = side(e.target.value);
-              keep({ ...vp, size: { ...vp.size, [kind]: i ? [w, v] : [v, h] } });
-            }}
-          />
-        </label>
-      ))}
+      <span className="flex items-center gap-2" key={`${w}x${h}`}>
+        {(["Width", "Height"] as const).map((n, i) => (
+          <span key={n} className="contents">
+            {i > 0 && <span className="text-t2">×</span>}
+            <input
+              type="number"
+              aria-label={n}
+              min={16}
+              max={8192}
+              className="in mono h-8 w-24 px-2 text-[13px]"
+              defaultValue={i ? h : w}
+              onBlur={(e) => {
+                const v = side(e.target.value);
+                if (i) put(w, v);
+                else put(v, h);
+              }}
+            />
+          </span>
+        ))}
+      </span>
+      <span className="flex gap-1.5" role="group" aria-label="Sizes">
+        {[1024, 1536, 2048].map((n) => {
+          // the long side n, the shape kept (a multiple of 16)
+          const r = h / w;
+          const nw = r > 1 ? Math.round(n / r / 16) * 16 : n;
+          const nh = r > 1 ? n : Math.round((n * r) / 16) * 16;
+          return (
+            <button
+              key={n}
+              type="button"
+              className={`chip sm ${Math.max(w, h) === n ? "on" : ""}`}
+              aria-pressed={Math.max(w, h) === n}
+              onClick={() => put(nw, nh)}
+            >
+              {n}
+            </button>
+          );
+        })}
+      </span>
       <VariantField
         model={s.image}
         req={s.vreq}
@@ -898,7 +972,7 @@ function SetupPanel({ s }: { s: ImageSetup }) {
           </div>
         </div>
       )}
-    </div>
+    </ChipPop>
   );
 }
 

@@ -78,17 +78,17 @@ describe("assets", () => {
     );
     fireEvent.click(within(dlg).getByRole("button", { name: "Make asset" }));
     dlg = screen.getByRole("dialog", { name: /Character · @mara-2/ });
-    expect(within(dlg).getByText(/Not used yet/)).toBeTruthy();
+    expect(within(dlg).getByText("Not used yet")).toBeTruthy();
     // Make sheet (API 1.127): the sheet's 2K size, changed in the setup and kept for the board
     expect(within(dlg).getByText("No sheet")).toBeTruthy();
-    const line = within(dlg).getByRole("button", { name: /^2048 × 2048/ });
-    fireEvent.click(line);
-    const w = within(dlg).getByRole("spinbutton", { name: "Width" });
+    // MD4: the size chip's popup (a popover: hidden in jsdom)
+    within(dlg).getByRole("button", { name: /^2048 × 2048/ });
+    const w = within(dlg).getByRole("spinbutton", { name: "Width", hidden: true });
     fireEvent.change(w, { target: { value: "1536" } });
     fireEvent.blur(w);
     expect(within(dlg).getByRole("button", { name: /^1536 × 2048/ })).toBeTruthy();
-    // No reference (API 1.125): greyed while the sheet is empty; a character has no Detail
-    const noRef = within(dlg).getByRole("switch", { name: "No reference" }) as HTMLButtonElement;
+    // Reference (API 1.125; MD3 says it on): greyed while the sheet is empty; a character has no Detail
+    const noRef = within(dlg).getByRole("switch", { name: "Reference" }) as HTMLButtonElement;
     expect(noRef.disabled).toBe(true);
     expect(within(dlg).queryByRole("textbox", { name: "Detail" })).toBeNull();
     fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
@@ -98,7 +98,8 @@ describe("assets", () => {
       views: [],
       width: 1536,
     });
-    // Add a view: a named single view, at studio's size
+    // Add a view (the Views tab, MD3): a named single view, at studio's size
+    fireEvent.click(within(dlg).getByRole("tab", { name: "Views" }));
     const add = within(dlg).getByRole("textbox", { name: "Add a view" });
     fireEvent.change(add, { target: { value: "Front" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Add" }));
@@ -134,11 +135,14 @@ describe("assets", () => {
     expect(rows.some((t) => t?.startsWith("Make again"))).toBe(true);
     expect(rows.some((t) => /Rename|first frame/.test(t ?? ""))).toBe(false);
     act(closeMenu);
-    // with a sheet, No reference sends reference false (a fresh look; the sheet stays)
-    expect(noRef.disabled).toBe(false);
-    fireEvent.click(noRef);
-    expect(noRef.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
+    // with a sheet, Reference off sends reference false (a fresh look; the sheet stays); Make sheet reads Redraw
+    fireEvent.click(within(dlg).getByRole("tab", { name: "Sheet" }));
+    const ref = within(dlg).getByRole("switch", { name: "Reference" }) as HTMLButtonElement;
+    expect(ref.disabled).toBe(false);
+    expect(ref.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(ref);
+    expect(ref.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Redraw sheet/ }));
     await waitFor(() =>
       expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toMatchObject({
         views: [],
@@ -195,7 +199,7 @@ describe("assets", () => {
     const pics = within(dlg).getByRole("list", { name: "Pictures" });
     await waitFor(() => expect(within(pics).getByRole("listitem", { name: "Main" })).toBeTruthy());
     // Add picture: its name and its own prompt, at the size picked
-    const add = () => within(dlg).getByRole("button", { name: /^Add( ·|$)/ }) as HTMLButtonElement;
+    const add = () => within(dlg).getByRole("button", { name: /^Add( ≈|$)/ }) as HTMLButtonElement;
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Name" }), {
       target: { value: "Reverse" },
     });
@@ -244,10 +248,14 @@ describe("assets", () => {
     await board();
     fireEvent.doubleClick(screen.getByRole("button", { name: "Asset @mara, Character" }));
     const dlg = screen.getByRole("dialog", { name: /Character · @mara/ });
-    expect(within(dlg).getByRole("heading", { name: /Used in · 7/ })).toBeTruthy();
-    expect(within(dlg).getByRole("img", { name: "Where it is used, on the board" })).toBeTruthy();
+    // MD5: "Used in 7 ▾" in the title line; its popup the chips and the board small (hidden in jsdom)
+    expect(within(dlg).getByRole("button", { name: /^Used in 7/ })).toBeTruthy();
+    expect(within(dlg).getByRole("heading", { name: /Used in 7/, hidden: true })).toBeTruthy();
     // only the lanes it is used in; no chain line (owner, 2026-12-01)
-    const bars = within(dlg).getByRole("img", { name: "Where it is used, on the board" });
+    const bars = within(dlg).getByRole("img", {
+      name: "Where it is used, on the board",
+      hidden: true,
+    });
     for (const row of bars.children) expect(row.querySelector('[style*="var(--a1)"]')).toBeTruthy();
     expect(within(dlg).queryByText(/first frame chain/)).toBeNull();
   });

@@ -1400,13 +1400,13 @@
   color: var(--on1);
   white-space: nowrap;
 }
+/* plan 62 MD4: a box's popup floats over the sheet beside the right column (under it on a narrow window) */
 .ss-pop {
   position: absolute;
   z-index: 5;
   top: 0;
-  left: calc(var(--dgw) + 8px);
+  right: calc(100% + 16px);
   width: 330px;
-  max-width: calc(100% - var(--dgw) - 8px);
   box-sizing: border-box;
   padding: 12px;
   border-radius: 16px 16px 16px 6px;
@@ -1417,6 +1417,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+@media (max-width: 767px) {
+  .ss-pop {
+    position: static;
+    width: auto;
+  }
 }
 .ss-tg {
   height: 26px;

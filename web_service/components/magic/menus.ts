@@ -1319,13 +1319,18 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
 }
 
 /** An asset in the Assets row. */
-export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
+export function assetMenu(
+  a: Act,
+  x: Asset,
+  /** its dialog's ⋯ (MD5): no Open */
+  inDialog = false,
+): { title: string; items: Item[] } {
   const n = usedIn(a.doc, x.id).length;
   const free = x.kind === "freeform";
   return {
     title: `@${x.handle}`,
     items: [
-      {
+      !inDialog && {
         id: "asset.open",
         label: "Open",
         icon: Maximize2,
