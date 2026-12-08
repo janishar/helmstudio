@@ -5313,3 +5313,40 @@ select.in, .dd { border-radius: var(--radius-field); }
 .mx-kv2 b{font-weight:700;color:var(--t1b)}
 .mx-tgl{display:inline-block;width:34px;height:20px;border-radius:999px;background:var(--a1);position:relative;flex:0 0 auto}.mx-tgl::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--on1)}
 .mx-tgl.off{background:var(--s4)}.mx-tgl.off::after{right:auto;left:3px;background:var(--t2)}
+
+/* ---------- look C · Studio (owner 2026-12-08: "C"; MixerStripOptions.dc.html) ---------- */
+.mx-st{--kc:var(--c1);background:linear-gradient(180deg,var(--s3),var(--s2) 22%,var(--s2) 80%,color-mix(in srgb,var(--shd) 10%,var(--s2)));border:1px solid color-mix(in srgb,var(--t1) 10%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 color-mix(in srgb,var(--shd) 30%,transparent),0 6px 14px color-mix(in srgb,var(--shd) 35%,transparent)}
+.mx-st.sel{box-shadow:0 0 0 2px var(--c1),inset 0 1px 0 rgba(255,255,255,.12),0 6px 14px color-mix(in srgb,var(--shd) 35%,transparent)}
+.mx-scr{display:flex;flex-direction:column;align-items:center;gap:2px;width:90px;padding:5px 3px 4px;border-radius:12px 12px 12px 5px;background:var(--in);box-shadow:inset 0 2px 5px color-mix(in srgb,var(--shd) 55%,transparent),0 1px 0 rgba(255,255,255,.08);flex:0 0 auto}
+.mx-st .mx-scr .nm{font-size:11px;max-width:84px;color:var(--c1);margin:0;text-shadow:0 0 8px color-mix(in srgb,var(--c1) 50%,transparent)}
+.mx-scr .sp{display:block;opacity:.9}.mx-scr .sp rect{fill:var(--c1)}
+.mx-st.mute .mx-scr .nm{color:var(--t2);text-shadow:none}
+.mx-st.mute .sp,.mx-st.is-off .sp{filter:grayscale(1);opacity:.4}
+.mx-st .mx-fx{gap:1px;padding:4px;border-radius:10px 10px 10px 4px;background:color-mix(in srgb,var(--shd) 14%,var(--s2));box-shadow:inset 0 1px 3px color-mix(in srgb,var(--shd) 35%,transparent)}
+.mx-st .mx-fx span{justify-content:flex-start;gap:5px;background:none;height:14px;padding:0 4px}
+.mx-st .mx-fx span em{margin-left:auto}
+.mx-st .mx-fx span i{width:7px;height:7px;border-radius:50%;background:radial-gradient(circle at 35% 35%,color-mix(in srgb,var(--t1) 25%,transparent),color-mix(in srgb,var(--shd) 40%,var(--s3)));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--shd) 35%,transparent);flex:0 0 auto}
+.mx-st .mx-fx span.on{background:none;color:var(--t1)}
+.mx-st .mx-fx span.on i{background:radial-gradient(circle at 35% 35%,#fff,var(--fx) 55%);box-shadow:0 0 6px var(--fx),0 0 2px var(--fx)}
+.mx-bt span{border-radius:7px;background:linear-gradient(180deg,var(--s4),var(--s3));box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 2px 0 color-mix(in srgb,var(--shd) 40%,transparent),0 3px 5px color-mix(in srgb,var(--shd) 25%,transparent)}
+.mx-bt .m.on{background:linear-gradient(180deg,#fb7185,#e11d48);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 0 #9f1239,0 0 10px rgba(244,63,94,.5)}
+.mx-bt .s.on{background:linear-gradient(180deg,#fbbf24,#f59e0b);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 0 #b45309,0 0 10px rgba(245,158,11,.5)}
+.mx-bt .a.on{background:linear-gradient(180deg,color-mix(in srgb,#fff 18%,var(--a2)),var(--a2));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 0 color-mix(in srgb,var(--shd) 50%,var(--a2)),0 0 10px color-mix(in srgb,var(--a2) 45%,transparent)}
+.mx-ft{width:8px;border-radius:4px;background:var(--in);box-shadow:inset 0 1px 3px color-mix(in srgb,var(--shd) 70%,transparent)}
+.mx-ft .fl{background:color-mix(in srgb,var(--c1,var(--a1)) 35%,transparent);left:2px;right:2px;border-radius:2px}
+.mx-st.mute .mx-ft .fl{background:color-mix(in srgb,var(--t2) 35%,transparent)}
+.mx-th,.mx-th.au{width:26px;height:16px;margin:-8px 0 0 -13px;border-radius:4px;background:linear-gradient(180deg,#e8eaed,#9aa1a9 48%,#c9ced4 52%,#8a9099);box-shadow:0 0 0 1px rgba(0,0,0,.35),0 4px 8px color-mix(in srgb,var(--shd) 60%,transparent)}
+.mx-th::after{left:2px;right:2px;top:7px;height:2px;background:var(--c1,var(--a1));box-shadow:0 0 4px var(--c1,var(--a1))}
+.mx-th.au::after{background:var(--a2);box-shadow:0 0 4px var(--a2)}
+.mx-st.mute .mx-th::after{background:var(--t2);box-shadow:none}
+.mx-mt{width:18px;border-radius:5px;box-shadow:inset 0 1px 3px color-mix(in srgb,var(--shd) 60%,transparent)}
+.mx-mt i b{background-image:repeating-linear-gradient(to top,transparent 0 3px,var(--in) 3px 5px),linear-gradient(to top,#22c55e 0,#22c55e 62%,#f59e0b 62%,#f59e0b 86%,#f43f5e 86%)}
+.mx-db{padding:1px 7px;border-radius:6px;background:var(--in);color:var(--c1,var(--t1b));box-shadow:inset 0 1px 2px color-mix(in srgb,var(--shd) 50%,transparent)}
+.mx-st.mute .mx-db{color:var(--t2)}
+.mx-ms{background:linear-gradient(180deg,var(--s3),var(--s2) 14%,var(--s2) 86%,color-mix(in srgb,var(--shd) 10%,var(--s2)));box-shadow:inset 0 1px 0 rgba(255,255,255,.12),inset 0 -2px 0 color-mix(in srgb,var(--shd) 30%,transparent),0 12px 32px color-mix(in srgb,var(--shd) 30%,transparent),0 4px 12px color-mix(in srgb,var(--shd) 16%,transparent)}
+.mx-ms .mx-scr{width:100%}
+.mx-ms .mx-scr .nm{margin:0;text-shadow:0 0 8px color-mix(in srgb,var(--a1) 50%,transparent)}
+.mx-lufs{background:var(--in);box-shadow:inset 0 2px 5px color-mix(in srgb,var(--shd) 55%,transparent);text-shadow:0 0 8px color-mix(in srgb,var(--a1) 50%,transparent)}
+.mx-spc{box-shadow:inset 0 2px 5px color-mix(in srgb,var(--shd) 55%,transparent)}
+.mx-ab .a.on{background:linear-gradient(180deg,#fbbf24,#f59e0b);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 0 #b45309}
+.mx-ab .b.on{background:linear-gradient(180deg,color-mix(in srgb,#fff 18%,var(--a1)),var(--a1));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 1px 0 color-mix(in srgb,var(--shd) 50%,var(--a1))}
