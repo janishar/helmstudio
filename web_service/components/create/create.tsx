@@ -813,7 +813,7 @@ export function Create({
   const problems = lifted && lifted.id === workflow?.id ? lifted.problems : own;
   const blocked = workflow?.source === "mine" ? problems.length : 0;
   // no variant of its model on a live host: nothing can run it (the picker says "Not downloaded · Models")
-  const notDownloaded = !!workflow && !downloaded(modelList, workflow.family);
+  const notDownloaded = !!workflow && !downloaded(modelList, workflow.family, workflow.nodes);
   const onProblems = useCallback(
     (id: string, ps: Problem[]) => setLifted({ id, problems: ps }),
     [],
@@ -1327,7 +1327,7 @@ export function Create({
             const vf = variantOf(w);
             const vs = vf && m && m.variants.length > 1 ? (vf.param.enum ?? []) : [null];
             const held = vf && String((w.id === workflow.id && raws[vf.key]) || vf.initial);
-            const here = downloaded(modelList, w.family);
+            const here = downloaded(modelList, w.family, w.nodes);
             return vs.map((v) => ({
               key: `${w.id} ${v ?? ""}`,
               title: modelName(w, v),
@@ -2476,7 +2476,7 @@ export function Create({
             if (chosen === id) setChosen("");
           }}
           onError={setError}
-          available={(w) => downloaded(modelList, w.family)}
+          available={(w) => downloaded(modelList, w.family, w.nodes)}
           // a code shot renders only on a code runner (owner, point 15): none up, greyed with why
           why={(w) =>
             isCode(w) && hosts && !hosts.some((h) => h.env === w.env && h.state !== "offline")

@@ -259,11 +259,14 @@ export function precisionPins(
 }
 
 /** Whether some model of the family has a variant present on a live host (Create greys a workflow without one:
- * "Not downloaded"). True while the list is not known, for a core workflow, or a family the list does not hold. */
+ * "Not downloaded"). True while the list is not known, for a core workflow, or a family the list does not hold, and
+ * for a workflow (`nodes` given) with no <family>/model node: it loads no weights (echo's fakes). */
 export function downloaded(
   list: S<"ModelList"> | null,
   family: string | null | undefined,
+  nodes?: Record<string, { kind: string }> | null,
 ): boolean {
+  if (nodes && !Object.values(nodes).some((n) => n.kind === `${family}/model`)) return true;
   const ms = list?.models.filter((m) => m.family === family) ?? [];
   if (!ms.length) return true;
   const live = new Set(list!.hosts.filter((h) => h.live).map((h) => h.host));

@@ -242,6 +242,9 @@ describe("Create's model data", () => {
     expect(downloaded(dead, qwen.family)).toBe(false);
     expect(downloaded(null, qwen.family)).toBe(true);
     expect(downloaded(list, null)).toBe(true); // a core workflow
+    // a workflow with no <family>/model node loads no weights (echo-to-svg): never "Not downloaded"
+    expect(downloaded(dead, qwen.family, { a: { kind: `${qwen.family}/x` } })).toBe(true);
+    expect(downloaded(dead, qwen.family, { m: { kind: `${qwen.family}/model` } })).toBe(false);
     // no weights to download (code shots): never "Not downloaded", even with no live host
     const code = { ...list, models: [{ ...list.models[0], family: "code", variants: [] }] };
     expect(downloaded(code, "code")).toBe(true);

@@ -438,7 +438,7 @@ export function createTools(c: CreateCtx): ScreenSpec {
         title: x.title,
         media: x.media ?? "image",
         ...(x.sound && { sound: x.sound }), // API 1.79: music and sound prompts are not spoken (pipelines)
-        downloaded: downloaded(c.modelList, x.family),
+        downloaded: downloaded(c.modelList, x.family, x.nodes),
       })),
       fields: c.fields.map((f) => ({
         key: f.key,
@@ -520,7 +520,7 @@ export function createTools(c: CreateCtx): ScreenSpec {
         const v = String(workflow).toLowerCase();
         const to = c.workflows?.find((x) => x.id === workflow || x.title.toLowerCase() === v);
         if (!to) return failed(`${String(workflow)} is not installed. Get it in Models.`);
-        if (!downloaded(c.modelList, to.family))
+        if (!downloaded(c.modelList, to.family, to.nodes))
           return failed(`${to.title}: not downloaded · Models`);
         const from = w?.id;
         c.switchTo(to.id);

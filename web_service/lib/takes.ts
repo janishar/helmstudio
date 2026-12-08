@@ -317,7 +317,10 @@ export const TO_SVG = "To SVG";
  * rest, under Use in. Video: all under Use in. */
 export function splitOffers(t: Take, offers: S<"TakeOffer">[]) {
   if (t.kind === "image") {
-    const svg = offers.find((o) => o.action === TO_SVG);
+    // the real pack's before the echo fake (studio lists by id: echo-to-svg first), as Upscale picks
+    const svg =
+      offers.find((o) => o.action === TO_SVG && o.family !== "echo") ??
+      offers.find((o) => o.action === TO_SVG);
     return {
       edits: svg && !isSvg(t) ? [svg] : [],
       rest: offers.filter((o) => o.action !== TO_SVG),

@@ -548,6 +548,15 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
     const svg = splitOffers({ ...pic, format: "svg" }, offers);
     expect(svg.edits).toEqual([]);
     expect(svg.rest.map((x) => x.action)).toEqual(["Animate"]);
+    // studio lists by id (echo-to-svg first): the real pack's wins over the echo fake
+    const both = [
+      { ...o("To SVG"), workflow_id: "echo-to-svg", family: "echo" },
+      { ...o("To SVG"), workflow_id: "to-svg", family: "unlimited-svg" },
+    ];
+    expect(splitOffers(pic, both).edits.map((x) => x.workflow_id)).toEqual(["to-svg"]);
+    expect(splitOffers(pic, both.slice(0, 1)).edits.map((x) => x.workflow_id)).toEqual([
+      "echo-to-svg",
+    ]);
   });
 
   it("finds the sound a video was made with: its run's audio take, or its audio parent", () => {
