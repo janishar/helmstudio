@@ -1,5 +1,6 @@
 // The Mac app's error-state rules (docs/mock/Desktop.dc.html, "Error states", frames 2a–2h and "choices made"): pure,
 // so the tests pin them. The windows, the tray and the steps that use them are in main.js and stack.js.
+import { X509Certificate } from 'node:crypto';
 import type { Cfg, Vm, VmKey, VmLimits } from './types';
 
 const MIN = 60000;
@@ -69,7 +70,8 @@ export interface HostPort {
 }
 function hostPorts(cfg: Cfg): HostPort[] {
   const stack = [
-    ['KONG_HTTP_PORT', 'the studio'],
+    ['KONG_HTTPS_PORT', 'the studio'],
+    ['KONG_HTTP_PORT', 'the studio over http'],
     ['POSTGRES_HOST_PORT', 'Postgres'],
     ['NATS_HOST_PORT', 'NATS'],
     ['S3_HOST_PORT', 'storage'],
@@ -89,7 +91,7 @@ function applyPorts(cfg: Cfg, ports: Record<string, unknown> | undefined = {}) {
       continue;
     }
     cfg.composeEnv[key] = `${port}`;
-    if (key === 'KONG_HTTP_PORT') cfg.studioUrl = cfg.composeEnv.PUBLIC_BASE_URL = `http://127.0.0.1:${port}`;
+    if (key === 'KONG_HTTPS_PORT') cfg.studioUrl = cfg.composeEnv.PUBLIC_BASE_URL = `https://127.0.0.1:${port}`;
     if (key === 'NATS_HOST_PORT') cfg.natsPort = port;
     if (key === 'S3_HOST_PORT') cfg.s3Port = port;
   }
@@ -162,6 +164,23 @@ function checkVm(vm: Partial<Vm> | null | undefined, limits: VmLimits): string |
   return null;
 }
 
+// row 34: the studio over Kong's plain http port: the app's health checks and first sign-in (Node's fetch, which never
+// trusts the stack's own cert). The window and its session use studioUrl (https with HTTP/2: one connection, no
+// six-per-host wait)
+const httpUrl = (cfg: Cfg) => `http://127.0.0.1:${cfg.composeEnv.KONG_HTTP_PORT}`;
+
+// row 34: the studio session trusts exactly the stack's cert (deploy/secrets/stack_tls_cert, made by make-secrets in
+// the app's folder) and only on the studio's host; anything else keeps Chromium's verdict. Only Kong holds its key, so
+// the host's port adds nothing. ours: the cert file's PEM, null before it is made
+function trustsCert(host: string, presented: string, ours: string | null, studioUrl: string): boolean {
+  if (!ours || host !== new URL(studioUrl).hostname) return false;
+  try {
+    return new X509Certificate(presented).fingerprint256 === new X509Certificate(ours).fingerprint256;
+  } catch {
+    return false;
+  }
+}
+
 // colima start's arguments: vz, Docker, ports forwarded on 127.0.0.1 only (Lima's default; no --network-address). On
 // a stopped VM Colima 0.10 applies new --cpu and --memory, grows the disk to --disk and ignores a smaller one
 const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
@@ -169,4 +188,4 @@ const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
   '--cpu', `${cpus}`, '--memory', `${memoryGB}`, '--disk', `${diskGB}`, '--mount-type', 'virtiofs',
 ];
 
-export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume };
+export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume, httpUrl, trustsCert };

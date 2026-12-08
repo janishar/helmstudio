@@ -233,7 +233,7 @@ async function everyRun({ settings, runners = { start: async () => {}, waitReady
   process.env.HELM_HOME = path.join(dir, 'helm');
   const free = () => new Promise<number>((r) => { const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address() as net.AddressInfo; s.close(() => r(port)); }); });
   const c = structuredClone(cfg);
-  for (const k of ['KONG_HTTP_PORT', 'POSTGRES_HOST_PORT', 'NATS_HOST_PORT', 'S3_HOST_PORT', 'S3_TLS_HOST_PORT']) c.composeEnv[k] = `${await free()}`;
+  for (const k of ['KONG_HTTPS_PORT', 'KONG_HTTP_PORT', 'POSTGRES_HOST_PORT', 'NATS_HOST_PORT', 'S3_HOST_PORT', 'S3_TLS_HOST_PORT']) c.composeEnv[k] = `${await free()}`;
   for (const r of c.runners) r.healthPort = await free();
   fs.mkdirSync(path.join(dir, 'res', 'stack', '.tools'), { recursive: true });
   const calls: { cmd: string; args: string[]; env?: RunOpts['env'] }[] = [];
@@ -245,7 +245,7 @@ async function everyRun({ settings, runners = { start: async () => {}, waitReady
 
 test('2c: a port another app holds asks for another; the picked one is saved and reaches compose and the studio address', async () => {
   const { c, s, calls, steps, fake, dir } = await everyRun({ settings: {} });
-  const kong = Number(c.composeEnv.KONG_HTTP_PORT);
+  const kong = Number(c.composeEnv.KONG_HTTPS_PORT);
   const held = net.createServer().listen(kong, '127.0.0.1');
   await new Promise((r) => held.once('listening', r));
   const runner = new StepRunner({ steps: steps.every.filter((x) => x.id === 'services'), logFile: path.join(dir, 'log'), exec: fake });
@@ -265,12 +265,12 @@ test('2c: a port another app holds asks for another; the picked one is saved and
     held.close();
   }
   assert.equal(asks, 2, 'a port another of ours uses is asked again');
-  assert.deepEqual([asked.port, asked.holder, asked.label, asked.key], [kong, 'node', 'the studio', 'KONG_HTTP_PORT']);
+  assert.deepEqual([asked.port, asked.holder, asked.label, asked.key], [kong, 'node', 'the studio', 'KONG_HTTPS_PORT']);
   assert.ok(asked.suggest! > kong);
-  assert.deepEqual(s.ports, { KONG_HTTP_PORT: asked.suggest });
-  assert.equal(c.studioUrl, `http://127.0.0.1:${asked.suggest}`);
+  assert.deepEqual(s.ports, { KONG_HTTPS_PORT: asked.suggest });
+  assert.equal(c.studioUrl, `https://127.0.0.1:${asked.suggest}`);
   const up = calls.find((x) => x.args.includes('up'));
-  assert.equal(up!.env!.KONG_HTTP_PORT, `${asked.suggest}`);
+  assert.equal(up!.env!.KONG_HTTPS_PORT, `${asked.suggest}`);
 });
 
 test('2d: a models folder on an unplugged drive asks; Continue starts the runners with what is there', async () => {

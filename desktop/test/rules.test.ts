@@ -73,11 +73,11 @@ test('2f quit: asks only when the stack will stop and runs are going', () => {
 
 test('2c ports: every host port of stack.json, the first one another app holds, the next free one', async () => {
   const ports = r.hostPorts(cfg);
-  assert.deepEqual(ports.map((p) => p.port), [8310, 5466, 4325, 8436, 8446, 8191, 8192, 8193, 8194]);
+  assert.deepEqual(ports.map((p) => p.port), [8320, 8310, 5466, 4325, 8436, 8446, 8191, 8192, 8193, 8194]);
   assert.equal(ports[0].label, 'the studio');
-  const held: Record<number, r.Holder> = { 8310: { name: 'node', ours: false }, 8311: { name: 'x', ours: false }, 5466: { name: 'helmstudio-vm', ours: true } };
+  const held: Record<number, r.Holder> = { 8320: { name: 'node', ours: false }, 8321: { name: 'x', ours: false }, 5466: { name: 'helmstudio-vm', ours: true } };
   const clash = await r.portClash(ports, async (n) => held[n] || null);
-  assert.deepEqual(clash, { key: 'KONG_HTTP_PORT', label: 'the studio', port: 8310, holder: 'node', suggest: 8312 });
+  assert.deepEqual(clash, { key: 'KONG_HTTPS_PORT', label: 'the studio', port: 8320, holder: 'node', suggest: 8322 });
   assert.equal(await r.portClash(ports, async (n) => (n === 5466 ? held[n] : null)), null, 'our own VM holding it is fine');
   const other = await r.portClash(ports, async (n) => (n === 8191 ? { name: null, ours: false } : null));
   assert.equal(other!.holder, 'another app');
@@ -87,10 +87,14 @@ test('2c ports: every host port of stack.json, the first one another app holds, 
 });
 
 test('2c ports: a picked port reaches compose, the studio address, NATS, S3 and the runners', () => {
-  const c = r.applyPorts(structuredClone(cfg), { KONG_HTTP_PORT: 8311, NATS_HOST_PORT: 4326, S3_HOST_PORT: 8437, 'runner:mlx': 8199 });
+  const c = r.applyPorts(structuredClone(cfg), { KONG_HTTPS_PORT: 8321, KONG_HTTP_PORT: 8311, NATS_HOST_PORT: 4326, S3_HOST_PORT: 8437, 'runner:mlx': 8199 });
+  assert.equal(c.composeEnv.KONG_HTTPS_PORT, '8321');
+  assert.equal(c.studioUrl, 'https://127.0.0.1:8321');
+  assert.equal(c.composeEnv.PUBLIC_BASE_URL, 'https://127.0.0.1:8321');
   assert.equal(c.composeEnv.KONG_HTTP_PORT, '8311');
-  assert.equal(c.studioUrl, 'http://127.0.0.1:8311');
-  assert.equal(c.composeEnv.PUBLIC_BASE_URL, 'http://127.0.0.1:8311');
+  assert.equal(r.httpUrl(c), 'http://127.0.0.1:8311', 'the health checks and sign-in follow the http port');
+  const h = r.applyPorts(structuredClone(cfg), { KONG_HTTP_PORT: 8311 });
+  assert.equal(h.studioUrl, 'https://127.0.0.1:8320', 'an older install\'s picked http port leaves the window on https');
   assert.equal(c.natsPort, 4326);
   assert.equal(c.composeEnv.NATS_HOST_PORT, '4326');
   assert.equal(c.s3Port, 8437);
@@ -107,4 +111,41 @@ test('2d: a models folder on a volume that is not mounted', () => {
   assert.equal(r.missingVolume('/Volumes/T9/helmstudio-models', exists), null);
   assert.equal(r.missingVolume('/Users/me/helmstudio-models', exists), null);
   assert.equal(r.missingVolume(undefined, exists), null);
+});
+
+test('row 34: the studio is https with HTTP/2 on its own port; http stays for the checks', () => {
+  assert.equal(cfg.studioUrl, 'https://127.0.0.1:8320');
+  assert.equal(cfg.composeEnv.PUBLIC_BASE_URL, cfg.studioUrl, 'signed file links under the address the window uses');
+  assert.equal(cfg.composeEnv.WEB_COOKIE_SECURE, 'true');
+  assert.ok(cfg.composeFiles.includes('deploy/compose/app-https.yml'));
+  assert.equal(r.httpUrl(cfg), 'http://127.0.0.1:8310');
+});
+
+const A = `-----BEGIN CERTIFICATE-----
+MIIBCTCBsAIJAIcDyQpuONYXMAoGCCqGSM49BAMCMAwxCjAIBgNVBAMMAWEwIBcN
+MjYxMjA4MDgwMTI2WhgPMjEyNjExMTQwODAxMjZaMAwxCjAIBgNVBAMMAWEwWTAT
+BgcqhkjOPQIBBggqhkjOPQMBBwNCAASfZ/vuFhbrt3ARMzZj1ptCOxMwe0+o2yJf
+7vJY2pUNdCXAGLOlzRU+Ut3hv5BQfbfdg74kHxb2yEZXVTZqJobQMAoGCCqGSM49
+BAMCA0gAMEUCIHG7DeEkApVPYZ3bU8FBg3z6Pa0OQmJJ6GY11meHQWZdAiEAl8pM
+AGYPpeJSZ7DpG/Ul2KdSntIEwDwPFGjdcevg2g8=
+-----END CERTIFICATE-----`;
+const B = `-----BEGIN CERTIFICATE-----
+MIIBCjCBsAIJAJpCB2ssvPP6MAoGCCqGSM49BAMCMAwxCjAIBgNVBAMMAWIwIBcN
+MjYxMjA4MDgwMTI2WhgPMjEyNjExMTQwODAxMjZaMAwxCjAIBgNVBAMMAWIwWTAT
+BgcqhkjOPQIBBggqhkjOPQMBBwNCAARCIUk2QbUErS07z2T/Y9dfvrnqLupiB7x2
+7MJgeRmlAmo37kZwAf9RZk+mHFwc4SlJnUkQ3bDW6i5NMRPSUtdrMAoGCCqGSM49
+BAMCA0kAMEYCIQCtgRJYAB+MsKOvw2fXOa67h2KsHEgYbnuGSXQV0RrUSwIhAMUd
+uze4P16NBTHALRdoDWSjMWB5BE2P6f/20gCznTWZ
+-----END CERTIFICATE-----`;
+
+test('row 34: the studio session trusts exactly the stack\'s cert, on the studio\'s host only', () => {
+  const url = 'https://127.0.0.1:8320';
+  assert.equal(r.trustsCert('127.0.0.1', A, A, url), true);
+  assert.equal(r.trustsCert('127.0.0.1', A + '\n', A.replace(/\n/g, '\r\n'), url), true, 'line endings do not matter');
+  assert.equal(r.trustsCert('127.0.0.1', B, A, url), false, 'another cert: Chromium decides');
+  assert.equal(r.trustsCert('localhost', A, A, url), false, 'another host');
+  assert.equal(r.trustsCert('example.com', A, A, url), false);
+  assert.equal(r.trustsCert('127.0.0.1', A, null, url), false, 'not made yet');
+  assert.equal(r.trustsCert('127.0.0.1', 'junk', A, url), false);
+  assert.equal(r.trustsCert('127.0.0.1', A, 'junk', url), false);
 });
