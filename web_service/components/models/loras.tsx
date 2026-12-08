@@ -1,13 +1,13 @@
 "use client";
-// Models › LoRAs (docs/mock/ModelsLoras.dc.html): the library. Yours: upload (the picker's signed-PUT upload with
-// progress), the quota, rename and delete; shared: the files on the hosts' disks (the header's host filter), which an
-// admin deletes from one host at a time. Tiles are the visual picker's.
+// Models › LoRAs (docs/mock/ModelsLoras.dc.html; plan 62 P5 RedesignHubSystem S7, ModelsSystem M10): the library as
+// rows under Yours · Shared with their counts. Yours: upload (the picker's signed-PUT upload with progress), the quota,
+// rename and delete; shared: the files on the hosts' disks (the header's host filter), which an admin deletes from one
+// host at a time. Each row's ⋯ and right-click hold its menu.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Copy, Pencil, Trash2, X } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { Skeleton, ErrorNote, Info, Modal } from "@/components/kit";
+import { EmptyState, Skeleton, ErrorNote, Info, Modal } from "@/components/kit";
 import { UploadTile } from "@/components/create/loras";
-import { Pic, Tile } from "@/components/create/visual-picker";
 import { api, message, ok, type S } from "@/lib/api";
 import { when } from "@/lib/format";
 import { useHydrated } from "@/lib/hydrated";
@@ -40,6 +40,7 @@ export function LorasTab({
   const usage = lorasUsage();
   const [q, setQ] = useState("");
   const [picked, setPicked] = useState("");
+  const [view, setView] = useState<"mine" | "shared">("mine");
   const [uploads, setUploads] = useState<{ key: number; state: UploadState }[]>([]);
   const [deleting, setDeleting] = useState<Lora | null>(null);
   // a shared tile's Delete from host… (right-click): the panel's own confirm
@@ -54,7 +55,7 @@ export function LorasTab({
   const shared = (library ?? []).filter(
     (l) => l.source === "shared" && (!host || l.hosts.includes(host)) && match(l),
   );
-  const lora = library?.find((l) => l.id === picked) ?? mine[0] ?? shared[0];
+  const lora = library?.find((l) => l.id === picked) ?? (view === "mine" ? mine[0] : shared[0]);
 
   function upload(files: File[]) {
     for (const file of files) {
@@ -125,51 +126,98 @@ export function LorasTab({
               onPick: () => void navigator.clipboard?.writeText(l.name),
             },
           ];
-  const tile = (l: Lora) => (
-    <li
-      key={l.id}
-      onContextMenu={(e) => {
-        const items = menu(l);
-        if (items.length && openMenu(e, { title: l.name, items })) setPicked(l.id);
-      }}
-      className={`relative flex min-w-0 flex-col gap-1.5 ${l.state === "ready" ? "" : "opacity-50"} ${l.id === lora?.id ? "[&_i]:border-2 [&_i]:border-solid [&_i]:border-a1 [&_img]:outline-2 [&_img]:outline-offset-2 [&_img]:outline-a1" : ""}`}
-    >
-      <Tile
-        pic={<Pic thumb={l.thumb_url} empty="no take yet" n={-1} />}
-        name={l.name}
-        line={libraryLine(l)}
-        pressed={l.id === lora?.id}
-        onClick={() => setPicked(l.id)}
-      />
-      {l.source === "mine" && (
-        <span className="absolute top-1.5 right-1.5 flex gap-1">
-          <button
-            type="button"
-            aria-label={`Rename ${l.name}`}
-            className="grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
-            onClick={() => rename(l)}
-          >
-            <Pencil size={12} aria-hidden />
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${l.name}`}
-            className="grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
-            onClick={() => setDeleting(l)}
-          >
-            <X size={13} aria-hidden />
-          </button>
-        </span>
-      )}
-    </li>
-  );
-  const grid = "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0";
-  const section = "panel flex flex-col gap-3 p-4";
-  const h2 = "m-0 font-display text-lg font-bold";
+  // S7: a LoRA's row (name, its line, ⋯); the picked one on s3
+  const row = (l: Lora) => {
+    const open = (e: React.MouseEvent) => {
+      const items = menu(l);
+      if (items.length && openMenu(e, { title: l.name, items })) setPicked(l.id);
+    };
+    return (
+      <li
+        key={l.id}
+        aria-current={l.id === lora?.id || undefined}
+        onContextMenu={open}
+        className={l.state === "ready" ? "" : "opacity-50"}
+      >
+        <button
+          type="button"
+          aria-pressed={l.id === lora?.id}
+          className="flex min-w-0 flex-auto flex-col items-start gap-0.5 text-left"
+          onClick={() => setPicked(l.id)}
+        >
+          <b className="truncate font-semibold">{l.name}</b>
+          <span className="mono truncate text-meta text-t2">{libraryLine(l)}</span>
+        </button>
+        <button type="button" className="mo" aria-label={`More for ${l.name}`} onClick={open}>
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </li>
+    );
+  };
+  const shown = view === "mine" ? mine : shared;
   return (
     <>
       <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
         {header}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div role="tablist" aria-label="LoRAs" className="seg">
+            {(
+              [
+                ["mine", "Yours", mine.length],
+                ["shared", "Shared", shared.length],
+              ] as const
+            ).map(([id, label, n]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => setView(id)}
+              >
+                {label} {library ? n : "–"}
+              </button>
+            ))}
+          </div>
+          {view === "mine" && usage && (
+            <span className="mono text-meta text-t2">{quotaText(usage)}</span>
+          )}
+          <Info>
+            {view === "mine"
+              ? "Your uploads: only you can use them, and any host fetches one the first time it runs. At most 50 LoRAs and 20 GB per person, 2 GB each."
+              : "Files under each host's models root, in loras/ or a model's loras/ folder, usable by everyone. A file copied in by hand appears within a minute. Only admins delete them, one host at a time."}
+          </Info>
+          <div className="grow" />
+          <label htmlFor="l-q" className="sr-only">
+            Search names
+          </label>
+          <input
+            id="l-q"
+            type="search"
+            placeholder="Search names"
+            className="in h-chip-sm w-[200px]"
+            value={q}
+            maxLength={80}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <button
+            type="button"
+            className="key h-chip-sm px-4 text-ui"
+            onClick={() => fileInput.current?.click()}
+          >
+            Upload .safetensors
+          </button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".safetensors"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files) upload(Array.from(e.target.files));
+              e.target.value = "";
+            }}
+          />
+        </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         {library === null &&
           (lorasError() ? (
@@ -177,62 +225,11 @@ export function LorasTab({
           ) : (
             <Skeleton />
           ))}
-        <section aria-label="Yours" className={section}>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className={h2}>Yours</h2>
-            {usage && <span className="mono text-[12px] text-t2">{quotaText(usage)}</span>}
-            <Info>
-              Your uploads: only you can use them, and any host fetches one the first time it runs.
-              At most 50 LoRAs and 20 GB per person, 2 GB each.
-            </Info>
-            <div className="grow" />
-            <label htmlFor="l-q" className="sr-only">
-              Search names
-            </label>
-            <input
-              id="l-q"
-              type="search"
-              placeholder="Search names"
-              className="in h-[34px] w-[220px]"
-              value={q}
-              maxLength={80}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button
-              type="button"
-              className="chip bevel bg-a1 font-semibold text-on1"
-              onClick={() => fileInput.current?.click()}
-            >
-              Upload .safetensors
-            </button>
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".safetensors"
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) upload(Array.from(e.target.files));
-                e.target.value = "";
-              }}
-            />
-          </div>
-          {usage && (
-            <div
-              role="meter"
-              aria-label="Your LoRA storage"
-              aria-valuemin={0}
-              aria-valuemax={usage.max_bytes}
-              aria-valuenow={usage.bytes}
-              className="block h-1 overflow-hidden rounded-[2px] bg-inset"
-            >
-              <span
-                className="block h-full bg-a2"
-                style={{ width: `${Math.min(100, (usage.bytes / usage.max_bytes) * 100)}%` }}
-              />
-            </div>
-          )}
-          <ul aria-label="Your LoRAs" className={grid}>
+        {view === "mine" && uploads.length > 0 && (
+          <ul
+            aria-label="Uploads"
+            className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 p-0"
+          >
             {uploads.map(({ key, state }) => (
               <UploadTile
                 key={`u${key}`}
@@ -240,33 +237,21 @@ export function LorasTab({
                 onDismiss={() => setUploads((x) => x.filter((y) => y.key !== key))}
               />
             ))}
-            {mine.map(tile)}
           </ul>
-          {library && !mine.length && !uploads.length && (
-            <p className="m-0 text-[13px] text-t2">
-              {q ? "No LoRA of yours matches." : "None yet: upload a .safetensors file."}
-            </p>
-          )}
-        </section>
-        <section aria-label="Shared" className={section}>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className={h2}>Shared</h2>
-            <span className="mono text-[12px] text-t2">on the hosts&apos; disks</span>
-            <Info>
-              Files under each host&apos;s models root, in loras/ or a model&apos;s loras/ folder,
-              usable by everyone. A file copied in by hand appears within a minute. Only admins
-              delete them, one host at a time.
-            </Info>
-          </div>
-          <ul aria-label="Shared LoRAs" className={grid}>
-            {shared.map(tile)}
+        )}
+        {library && !shown.length ? (
+          <EmptyState>
+            {q || (view === "shared" && host)
+              ? "No match"
+              : view === "mine"
+                ? "No LoRAs yet"
+                : "No shared LoRAs"}
+          </EmptyState>
+        ) : (
+          <ul aria-label={view === "mine" ? "Your LoRAs" : "Shared LoRAs"} className="rows">
+            {shown.map(row)}
           </ul>
-          {library && !shared.length && (
-            <p className="m-0 text-[13px] text-t2">
-              {q || host ? "No shared LoRA matches." : "No host has shared LoRAs."}
-            </p>
-          )}
-        </section>
+        )}
       </main>
       {lora && (
         <LoraPanel
