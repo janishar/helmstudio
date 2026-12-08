@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.12: a redesigned studio</strong>, stars on any take, and files for the Assistant.
+  <strong>New in alpha.13: the Mixer</strong>, Image → SVG, and video and any PDF for the Assistant.
 </p>
 
 <p align="center">
@@ -41,12 +41,18 @@
   with lyrics and sections; Sound makes effects from words or for a video. Call characters and places by name
   with `@`, and set a look (film, camera, colour, lighting) once. Each setting chip under the prompt opens a small
   popup; one button opens them all.
-- **Make code shots.** Titles, credits, maps, explainers and charts as short films: pick one of 16 styles (ink wash,
+- **Make code shots.** Titles, credits, maps, explainers and charts as short films: pick one of 17 styles (ink wash, vector,
   silent film, stained glass, pixel art, 3D pop-up book, map journey…), write a prompt, and an AI writes the page as
   code. Check its stills, Fix with one line, then Render frame by frame, up to 4K, 60 fps and 20 minutes, with music
   and effects (a gull, waves) the writer cues, from our own models. Your photos and clips go in as inputs. Edit a take with one line, or re-render it
   from its own code at a new size or length for 0 tokens. Use a code shot on a Magic block too, and add your own
   style packs as plugins. Any writer: an API provider, a local server or your Claude subscription.
+- **Mix in the Mixer.** A multitrack mixer next to Magic: channel strips (fader, pan, mute, solo, meters, 8-band EQ,
+  compressor), groups and FX buses (reverb, delay, chorus) with sends, automation, and a master with loudness. Split a
+  song into stems, regenerate part of a stem or song (Repaint, Cover, New take) with versions to A/B, add a new part
+  that fits the song (Lego), loop a clip, then export the mixdown or send the mix or its stems to Magic.
+- **Turn an image into an SVG.** Image → SVG (Unlimited-SVG) makes logos and title art editable vectors; a code shot
+  in the Vector style draws, assembles, morphs or pops them on the beat.
 - **Direct a film in Magic.** A board run like a film: a script broken down into characters, props, places and
   freeform assets, each drawn as one sheet whose grid fits it (save your own as a layout); storyboard panels (Action,
   Line, Camera) that send the sheet view their words name; Play as an animatic, wipes and fades included; then the shots, and voice and music
@@ -65,7 +71,7 @@
 - **Work with the Assistant.** An in-app assistant drives every screen: it fills the form, wires the graph, places
   clips, builds Magic boards and asks before anything that costs GPU time. You see each step live as it works, and
   each has its own Undo. It reads the files you
-  attach (images, audio, text, PDF) or `@`-mention, shows takes right in its answers, keeps your film's shot list across chats, and reads each
+  attach (images, audio, video, text, any PDF) or `@`-mention, shows takes right in its answers, keeps your film's shot list across chats, and reads each
   model's guide (its good settings and pitfalls) before it uses it. It watches a video as a grid of frames with
   their times, reads exact facts (length, loudness, silence, cuts), and listens to a take with Qwen3-Omni to judge
   the sound. Open it from the Assistant drawer, dock it or
@@ -159,7 +165,8 @@ own licence.
 | [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang) |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |
 | [ZONOS3](https://helmstudio.in/models/zonos3/) | Voice-over, dialogue | Mini | Mini |
-| ACE-Step 1.5 | Songs with lyrics | 2B turbo, XL turbo, XL sft | 2B turbo, XL turbo, XL sft |
+| ACE-Step 1.5 | Songs with lyrics, Repaint, Cover, Lego | 2B turbo, 2B base, XL turbo, XL sft, XL base | 2B turbo, 2B base, XL turbo, XL sft, XL base |
+| Unlimited-SVG | Image → SVG | Base | Base (untested) |
 | MiniMax Music 3 | Songs with lyrics | Base | Base |
 | Stable Audio 3 | Sound effects | Small SFX | Small SFX |
 | MMAudio | Sound from text or a video | Large 44k v2 | Large 44k v2 |
