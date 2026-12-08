@@ -114,8 +114,14 @@ describe("Create: the empty screen", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("What will you make?");
     expect(screen.getByRole("form", { name: "Composer" })).toBeTruthy();
     expect(screen.queryByRole("complementary")).toBeNull();
+    // RedesignCreate S1: the Inspector's toggle on the header line, the look tile a compact chip
+    const toggle = within(document.querySelector("header")!).getByRole("button", {
+      name: "All settings",
+    });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     // the first look tile's group is open by default
     const looks = await screen.findByRole("region", { name: "Lighting looks" });
+    expect(screen.getByRole("button", { name: "Lighting: Auto" }).className).toContain("h-8");
     expect(
       screen.getByRole("button", { name: "Lighting: Auto" }).getAttribute("aria-expanded"),
     ).toBe("true");
@@ -138,9 +144,13 @@ describe("Create: the empty screen", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
-  it("the drawer left open shows the Inspector on the empty screen", async () => {
+  it("the drawer left open shows the Inspector on the empty screen; the header's toggle closes it", async () => {
     serve();
     start();
+    expect(screen.getByRole("complementary", { name: "Inspector" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "All settings" }));
+    expect(screen.queryByRole("complementary")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All settings" }));
     expect(screen.getByRole("complementary", { name: "Inspector" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1 })).toBeTruthy();
   });

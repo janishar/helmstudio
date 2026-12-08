@@ -79,11 +79,12 @@ function LookTile({
   const st = tileState(group, chosen, looks);
   const src = safeUrl(st.thumb);
   const label = LOOK_GROUPS.find(([g]) => g === group)?.[1] ?? group;
-  const big: TileSize = card ? "card" : open !== undefined;
+  // RedesignCreate S1: compact on the empty screen too, where it opens its group in the page
+  const big: TileSize = card ? "card" : false;
   return (
     <button
       type="button"
-      {...(big ? { "aria-expanded": open } : { "aria-haspopup": "dialog" as const })}
+      {...(open !== undefined ? { "aria-expanded": open } : { "aria-haspopup": "dialog" as const })}
       aria-label={`${label}: ${st.name}`}
       onClick={onClick}
       className={`${tileClass(big)} ${open ? "outline-2 outline-a1" : ""}`}
@@ -101,7 +102,7 @@ function LookTile({
           aria-hidden
           className={`${picClass(big)} grid place-items-center text-t2 ${st.count ? "bg-line" : "border border-dashed border-dash"}`}
         >
-          <GroupIcon group={group} big={big} />
+          <GroupIcon group={group} />
         </span>
       )}
       <TileWords big={big} label={label} value={st.name} />
@@ -117,9 +118,9 @@ const GROUP_ICONS: Record<string, LucideIcon> = {
 };
 
 /** The look group's icon inside a tile's picture slot while it has no picture. */
-function GroupIcon({ group, big }: { group: string; big: TileSize }) {
+function GroupIcon({ group }: { group: string }) {
   const Icon = GROUP_ICONS[group];
-  return Icon ? <Icon size={big ? 16 : 13} strokeWidth={1.75} /> : null;
+  return Icon ? <Icon size={13} strokeWidth={1.75} /> : null;
 }
 
 /** The composer's quick tiles in order: Elements (`elements`) and the look groups. */
@@ -144,7 +145,7 @@ export function QuickTiles({
   card?: boolean;
 }) {
   const looks = useLooks();
-  const big: TileSize = card ? "card" : open !== undefined;
+  const big: TileSize = card ? "card" : false;
   return tiles.map((t) => {
     const g = tileGroup(t);
     return g ? (
