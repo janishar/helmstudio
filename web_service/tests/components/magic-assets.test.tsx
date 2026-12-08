@@ -335,6 +335,10 @@ describe("the storyboard", () => {
     expect(screen.getByText(/^panel 1 · /)).toBeTruthy();
     fireEvent.keyDown(cut, { key: "ArrowRight" });
     expect(await screen.findByText(/^panel 2 · /)).toBeTruthy();
+    // Space on a button is the button's own (not prevented: the browser clicks it)
+    expect(
+      fireEvent.keyDown(within(cut).getByRole("button", { name: "Close" }), { key: " " }),
+    ).toBe(true);
     fireEvent.click(within(cut).getByRole("button", { name: "Close" }));
     expect(screen.queryByRole("group", { name: "Animatic" })).toBeNull();
   });

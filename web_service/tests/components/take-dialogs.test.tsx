@@ -148,4 +148,21 @@ describe("batch review", () => {
     fireEvent.click(row!);
     expect(await screen.findByText("a fox runs")).toBeTruthy();
   });
+
+  it("Enter on another button is that button's, never the page's Pick", () => {
+    const review = reviewFixture as unknown as S<"BatchReview">;
+    render(
+      <Review
+        id={review.batch_id}
+        initial={{ batch: batchFixture as unknown as S<"Batch">, review }}
+      />,
+    );
+    // not prevented: the browser clicks Reject itself
+    expect(
+      fireEvent.keyDown(screen.getByRole("button", { name: /^Reject/ }), { key: "Enter" }),
+    ).toBe(true);
+    expect(
+      fireEvent.keyDown(screen.getAllByRole("button", { name: /^Take 1/ })[0], { key: "Enter" }),
+    ).toBe(false);
+  });
 });

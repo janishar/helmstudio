@@ -376,6 +376,8 @@ function Cull({
         setFocus(to);
         refs.current[to]?.focus();
       } else if (k === "Enter") {
+        // another button or link keeps its own Enter (Reject, Agree, the nav): only a tile or the page sends the pick
+        if (t.closest("button, a") && !refs.current.includes(t as HTMLButtonElement)) return;
         e.preventDefault();
         pick();
       } else if (k === " " && t.tagName !== "BUTTON") {

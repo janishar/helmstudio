@@ -126,7 +126,8 @@ function Body({
     </div>
   );
   const keys = (e: React.KeyboardEvent) => {
-    if (e.key === " ") {
+    // Space on a button is that button's (Close, ⛶, a panel); elsewhere in the cut it plays or pauses
+    if (e.key === " " && !(e.target as HTMLElement).closest("button")) {
       e.preventDefault();
       if (playing) pv.current?.pause();
       else pv.current?.play();
