@@ -20,6 +20,12 @@ import { coverage } from "./coverage";
 /** listed timeline ids the fixture sequence has no state for (a marker, several clips selected, an offer, an audio
  * take, a detached or linked sound, another size) */
 const TIMELINE_NOT_IN_FIXTURE = [
+  // the Sequences list's rows (Menus 1.11): timeline-clone.test.tsx
+  "sequence.open",
+  "sequence.rename",
+  "sequence.duplicate",
+  "sequence.export",
+  "sequence.delete",
   "take.compare_original", // an upscaled or revoiced clip: take-dialogs.test.tsx
   "take.code_edit", // a code shot's clip (plan 59 phase 4): code-edit.test.tsx
   "take.code_rerender",

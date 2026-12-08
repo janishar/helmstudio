@@ -7,7 +7,15 @@
 // (submenus), Enter, Esc, a typed letter; focus goes back where it was.
 import { useLayoutEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { AtSign, BookPlus, ClipboardPaste, Copy, Scissors, TextSelect, Volume2 } from "lucide-react";
+import {
+  AtSign,
+  BookPlus,
+  ClipboardPaste,
+  Copy,
+  Scissors,
+  TextSelect,
+  Volume2,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { desktop } from "@/lib/desktop";
 import { matches, NoMatch, SearchField } from "@/components/search";
@@ -37,6 +45,8 @@ export type MenuItem = {
   bold?: boolean;
   /** a section's name inside the menu (ModelFolders 5c "Copies on mac"): not an item */
   heading?: boolean;
+  /** a skeleton row while a submenu's rows are read (Menus 1.3): not an item */
+  loading?: boolean;
   /** a length in seconds typed in a small popover beside the menu, with quick picks (AudioFades frame 4: Fade in…) */
   seconds?: Seconds;
 };
@@ -339,7 +349,7 @@ function List({
     if (r.bottom > innerHeight - 4) m.style.top = `${innerHeight - 4 - r.bottom}px`;
     if (focusFirst) m.querySelector<HTMLElement>(`[data-lv="${lv}"]`)?.focus();
   }, [lv, focusFirst]);
-  const acts = list.filter((x): x is MenuItem => x !== "-" && !x.heading);
+  const acts = list.filter((x): x is MenuItem => x !== "-" && !x.heading && !x.loading);
   const buttons = () => [
     ...(ref.current?.querySelectorAll<HTMLElement>(`[data-lv="${lv}"]`) ?? []),
   ];
@@ -410,6 +420,13 @@ function List({
         find,
         list.map((x, n) => {
           if (x === "-") return <span key={n} className="sep" role="separator" />;
+          if (x.loading)
+            return (
+              <span key={n} className="mi skl" aria-hidden>
+                <span className="ic" />
+                <span className="sk h-2.5 flex-1" />
+              </span>
+            );
           if (x.heading)
             return (
               <span key={n} className="hd pt-0.5">

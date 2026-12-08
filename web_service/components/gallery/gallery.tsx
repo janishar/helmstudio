@@ -31,16 +31,23 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { key, openMenu, type Item } from "@/components/context-menu";
+import { key, menuGroups, openMenu, type Item } from "@/components/context-menu";
 import { FullScreen, Media, SoundOrb, Thumb, useFullScreenKey } from "@/components/media";
 import { videoLine } from "@/lib/media";
 import { renderTime } from "@/lib/runs";
 import { EmptyState, ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
 import { RefThumbs } from "@/components/create/refs";
 import { Inputs } from "@/components/gallery/inputs";
-import { takeActions, TakeButtons } from "@/components/take/dialogs";
+import { saveAsItem, takeActions, takeGroups, TakeButtons } from "@/components/take/dialogs";
 import { ElementEditor } from "@/components/create/elements";
-import { AddToTimeline, AddedNote, addToTimeline } from "@/components/timeline/add";
+import {
+  AddToTimeline,
+  AddedNote,
+  addToTimeline,
+  addToTimelineItem,
+  sequencesForMenu,
+  type Seq,
+} from "@/components/timeline/add";
 import { SaveAsLook } from "@/components/create/looks";
 import { lookGroupLabel } from "@/lib/looks";
 import { useLooks } from "@/lib/library";
@@ -829,8 +836,8 @@ export function Gallery({
 
   // Add to timeline from a menu: its note under the selection bar
   const [added, setAdded] = useState<{ id: string; name: string; n: number } | null>(null);
-  const addTo = (ids: string[], audio = false) =>
-    void act(async () => setAdded({ ...(await addToTimeline(ids, audio)), n: ids.length }));
+  const addTo = (ids: string[], audio = false, to?: string) =>
+    void act(async () => setAdded({ ...(await addToTimeline(ids, audio, to)), n: ids.length }));
   const [frameAt, setFrameAt] = useState<{ id: string; at: "first" | "last" } | null>(null);
   // a menu's Play: the panel plays that take once it shows it
   const [play, setPlay] = useState<string | null>(null);
@@ -916,19 +923,20 @@ export function Gallery({
             `/?${session}use=${encodeURIComponent(t.id)}&w=${encodeURIComponent(o.workflow_id)}`,
           ),
       }));
-      if (!offers && !frames.length)
-        return {
-          id: "take.use_in",
-          label: "Use in",
-          icon: ArrowRight,
-          off: "Reading what it fits",
-        };
-      if (!list.length && !frames.length) return null;
+      // Menus 1.3: always a submenu, so nothing jumps: skeleton rows while read, greyed Nothing fits when none
+      const rows: Item[] = !offers
+        ? [
+            { label: "", loading: true },
+            { label: "", loading: true },
+          ]
+        : !list.length && !frames.length
+          ? [{ id: "take.use_in.none", label: "Nothing fits", off: "No workflow takes it" }]
+          : list;
       return {
         id: "take.use_in",
         label: "Use in",
         icon: ArrowRight,
-        items: [...list, ...(list.length && frames.length ? ["-" as const] : []), ...frames],
+        items: [...rows, ...(frames.length ? ["-" as const] : []), ...frames],
       };
     };
     const openOffer = (o: S<"TakeOffer">) =>
@@ -940,145 +948,148 @@ export function Gallery({
     // music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c): Play, the edits, Sound only; no looks or pipelines
     const sound = soundOf(t);
     const plain = sound === "music" || sound === "sound";
-    const menu = (offers: S<"TakeOffer">[] | null, alone?: Take) => ({
+    const download: Item =
+      !!url &&
+      (t.kind === "audio"
+        ? audioDownloadItem(
+            { id: "take.export_file", yours: true, label: "Download", icon: Download },
+            t.id,
+            setActionError,
+          )
+        : {
+            id: "take.export_file",
+            yours: true, // a file saved to your machine: yours (plan 18 decision 6)
+            label: "Download",
+            icon: Download,
+            onPick: () => {
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = t.title;
+              a.click();
+            },
+          });
+    // plan 54 (Gallery2 frame 8D): What went in is its panel at Made with; plan 56: Compare with original
+    const g = takeGroups(t, {
+      onError: setActionError,
+      went: () => {
+        setCurrentId(t.id);
+        setTimeout(() => document.getElementById("made-with")?.scrollIntoView({ block: "start" }));
+      },
+    });
+    // the shared group order (Menus 1.2, TakeDialogs G7)
+    const menu = (offers: S<"TakeOffer">[] | null, alone?: Take, seqs: Seq[] | null = null) => ({
       title: t.title,
-      items: [
-        // plan 54 (Gallery2 frame 8D): What went in is its panel at Made with; plan 56: Compare with original
-        ...takeActions(t, {
-          onError: setActionError,
-          went: () => {
-            setCurrentId(t.id);
-            setTimeout(() =>
-              document.getElementById("made-with")?.scrollIntoView({ block: "start" }),
-            );
+      items: menuGroups({
+        open: [
+          t.kind !== "image" && {
+            id: "take.play",
+            label: "Play",
+            icon: PlayIcon,
+            keys: "Space",
+            onPick: () => {
+              setCurrentId(t.id);
+              setPlay(t.id);
+            },
           },
-        }),
-        t.kind !== "image" && {
-          id: "take.play",
-          label: "Play",
-          icon: PlayIcon,
-          keys: "Space",
-          onPick: () => {
-            setCurrentId(t.id);
-            setPlay(t.id);
+          t.kind !== "audio" && {
+            id: "take.full_screen",
+            label: "Full screen",
+            icon: Maximize,
+            keys: "F",
+            onPick: () => setFull(true),
           },
-        },
-        t.kind === "video" && {
-          id: "take.full_screen",
-          label: "Full screen",
-          icon: Maximize,
-          keys: "F",
-          onPick: () => setFull(true),
-        },
-        inItem(offers),
-        canEdit(tools, t) && {
-          id: "take.edit",
-          label: "Edit",
-          icon: Pencil,
-          onPick: () => (setEditError(""), setEditing(t.id)),
-        },
-        rvOff !== null && {
-          id: "take.revoice",
-          label: "Revoice…",
-          icon: RevoiceIcon as unknown as LucideIcon,
-          off: rvOff || undefined,
-          onPick: () => setRevoicing(t),
-        },
-        upOff !== null && {
-          id: "take.upscale",
-          label: "Upscale…",
-          icon: UpscaleIcon as unknown as LucideIcon,
-          off: upOff || undefined,
-          onPick: () => setUpscaling(t),
-        },
-        {
-          id: "take.add_to_timeline",
-          label: "Add to timeline",
-          icon: Plus,
-          onPick: () => addTo([t.id], t.kind === "audio"),
-        },
-        m && {
-          id: "take.reuse_settings",
-          label: "Reuse settings",
-          icon: RotateCcw,
-          onPick: () => router.push(`/?${session}reuse=${encodeURIComponent(t.id)}`),
-        },
-        ...splitOffers(t, offers ?? []).edits.map((o) => ({
-          id: `take.offer.${o.workflow_id}.${o.param}`,
-          label: `${o.action}…`,
-          icon: Wand2,
-          onPick: () => openOffer(o),
-        })),
-        alone && {
-          id: "take.sound_only",
-          label: "Sound only",
-          icon: AudioLines,
-          onPick: () => setCurrentId(alone.id),
-        },
-        "-",
-        {
-          id: "take.star",
-          label: t.starred ? "Unstar" : "Star",
-          icon: Star,
-          onPick: () => void act(async () => replace(await patch(t.id, { starred: !t.starred }))),
-        },
-        { id: "take.rename", label: "Rename", icon: Pencil, onPick: () => setModal("rename") },
-        t.kind === "image" && {
-          id: "take.full_screen",
-          label: "Full screen",
-          icon: Maximize,
-          keys: "F",
-          onPick: () => setFull(true),
-        },
-        t.kind === "image" && {
-          id: "take.save_as_element",
-          label: "Save as element",
-          icon: UserRound,
-          onPick: () => setMaking([t]),
-        },
-        m &&
-          !plain && {
-            id: "take.save_as_look",
-            label: "Save as look",
-            icon: Palette,
-            onPick: () => setLookOf(t),
+        ],
+        run: [
+          ...g.run,
+          m && {
+            id: "take.reuse_settings",
+            label: "Reuse settings",
+            icon: RotateCcw,
+            onPick: () => router.push(`/?${session}reuse=${encodeURIComponent(t.id)}`),
           },
-        m &&
-          !plain && {
-            id: "take.save_as_pipeline",
-            label: "Save as pipeline",
-            icon: Workflow,
-            onPick: () =>
-              void act(async () => router.push(`/pipelines/${(await pipelineOf(t.id)).id}`)),
+        ],
+        take: [
+          ...g.take,
+          canEdit(tools, t) && {
+            id: "take.edit",
+            label: "Edit",
+            icon: Pencil,
+            onPick: () => (setEditError(""), setEditing(t.id)),
           },
-        url &&
-          (t.kind === "audio"
-            ? audioDownloadItem(
-                { id: "take.export_file", yours: true, label: "Export file", icon: Download },
-                t.id,
-                setActionError,
-              )
-            : {
-                id: "take.export_file",
-                yours: true, // a file saved to your machine: yours (plan 18 decision 6)
-                label: "Export file",
-                icon: Download,
-                onPick: () => {
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = t.title;
-                  a.click();
-                },
-              }),
-        "-",
-        {
-          id: "take.delete",
-          label: "Delete",
-          icon: Trash2,
-          danger: true,
-          onPick: () => setModal("delete"),
-        },
-      ] as Item[],
+          rvOff !== null && {
+            id: "take.revoice",
+            label: "Revoice…",
+            icon: RevoiceIcon as unknown as LucideIcon,
+            off: rvOff || undefined,
+            onPick: () => setRevoicing(t),
+          },
+          upOff !== null && {
+            id: "take.upscale",
+            label: "Upscale…",
+            icon: UpscaleIcon as unknown as LucideIcon,
+            off: upOff || undefined,
+            onPick: () => setUpscaling(t),
+          },
+          ...splitOffers(t, offers ?? []).edits.map((o) => ({
+            id: `take.offer.${o.workflow_id}.${o.param}`,
+            label: `${o.action}…`,
+            icon: Wand2,
+            onPick: () => openOffer(o),
+          })),
+          alone && {
+            id: "take.sound_only",
+            label: "Sound only",
+            icon: AudioLines,
+            onPick: () => setCurrentId(alone.id),
+          },
+        ],
+        links: [
+          inItem(offers),
+          addToTimelineItem(seqs, (to) => addTo([t.id], t.kind === "audio", to)),
+        ],
+        organise: [
+          {
+            id: "take.star",
+            label: t.starred ? "Unstar" : "Star",
+            icon: Star,
+            onPick: () => void act(async () => replace(await patch(t.id, { starred: !t.starred }))),
+          },
+          { id: "take.rename", label: "Rename", icon: Pencil, onPick: () => setModal("rename") },
+          saveAsItem([
+            t.kind === "image" && {
+              id: "take.save_as_element",
+              label: "Element",
+              icon: UserRound,
+              onPick: () => setMaking([t]),
+            },
+            m &&
+              !plain && {
+                id: "take.save_as_look",
+                label: "Look",
+                icon: Palette,
+                onPick: () => setLookOf(t),
+              },
+            m &&
+              !plain && {
+                id: "take.save_as_pipeline",
+                label: "Pipeline",
+                icon: Workflow,
+                onPick: () =>
+                  void act(async () => router.push(`/pipelines/${(await pipelineOf(t.id)).id}`)),
+              },
+          ]),
+          download,
+        ],
+        end: [
+          {
+            id: "take.delete",
+            label: "Delete",
+            icon: Trash2,
+            danger: true,
+            onPick: () => setModal("delete"),
+          },
+        ],
+      }),
     });
     const near = soundTakeOf(t, takes ?? []);
     const first = menu(null, near);
@@ -1099,9 +1110,11 @@ export function Gallery({
               )
                 .then((p) => soundTakeOf(t, p.takes))
                 .catch(() => undefined);
-        return Promise.all([usesOf(t.id).catch(() => []), alone]).then(([o, a]) =>
-          withStack(t, menu(o, a).items),
-        );
+        return Promise.all([
+          usesOf(t.id).catch(() => []),
+          alone,
+          sequencesForMenu().catch(() => []),
+        ]).then(([o, a, q]) => withStack(t, menu(o, a, q).items));
       },
     };
   }

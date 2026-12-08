@@ -2157,6 +2157,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           router.replace("/timeline");
           void open();
         }}
+        onExport={() => setDialog("export")}
       />
       <NewSequence
         open={dialog === "new"}

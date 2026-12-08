@@ -4,7 +4,21 @@
 // and the exported take in the media viewer).
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Film, MonitorPlay, Scan, Smartphone } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  Copy,
+  Film,
+  MonitorPlay,
+  Pencil,
+  Scan,
+  Smartphone,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { key, openMenu, type Item } from "@/components/context-menu";
+import { askName } from "@/components/name-dialog";
+import { useMenuTools } from "@/components/assistant/tools";
 import { Skeleton, ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
@@ -47,6 +61,7 @@ export function Sequences({
   onNew,
   onRenamed,
   onDeleted,
+  onExport,
 }: {
   open: boolean;
   onClose: () => void;
@@ -55,6 +70,8 @@ export function Sequences({
   onNew: () => void;
   onRenamed: (t: Timeline) => void;
   onDeleted: () => void;
+  /** Export… on the current sequence's row menu */
+  onExport?: () => void;
 }) {
   return (
     <Modal open={open} onClose={onClose} title="Sequences" width="w-[min(92vw,440px)]">
@@ -64,6 +81,7 @@ export function Sequences({
         onNew={onNew}
         onRenamed={onRenamed}
         onDeleted={onDeleted}
+        onExport={onExport}
         onClose={onClose}
       />
     </Modal>
@@ -76,6 +94,7 @@ function SequenceList({
   onNew,
   onRenamed,
   onDeleted,
+  onExport,
   onClose,
 }: {
   current: Timeline | null;
@@ -83,12 +102,16 @@ function SequenceList({
   onNew: () => void;
   onRenamed: (t: Timeline) => void;
   onDeleted: () => void;
+  onExport?: () => void;
   onClose: () => void;
 }) {
   const [list, setList] = useState<Summary[] | null>(null);
   const [error, setError] = useState("");
   const [name, setName] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState(false);
+  // the sequence whose Delete waits for its confirm (the current one, or a row's menu)
+  const [gone, setGone] = useState<Summary | Timeline | null>(null);
+  const confirm = !!gone;
+  const setConfirm = (on: boolean) => setGone(on ? current : null);
   const [cloning, setCloning] = useState(false);
   useEffect(() => {
     ok(api.GET("/v1/studio/timelines"))
@@ -102,6 +125,70 @@ function SequenceList({
   };
   // the whole list is loaded (at most 100 sequences a user): the browser searches it
   const search = useSearch({ items: list, text: (t) => [t.name], id: (t) => t.id, onPick: pick });
+  const duplicate = (t: Summary) =>
+    act(async () => {
+      const n = await ok(api.POST("/v1/studio/timelines", { body: { from_timeline_id: t.id } }));
+      onOpen(n.id);
+      onClose();
+    });
+  const renameRow = (t: Summary) =>
+    void askName("Rename sequence", t.name).then((v) => {
+      if (v)
+        void act(async () => {
+          const n = await ok(
+            api.PATCH("/v1/studio/timelines/{timeline_id}", {
+              params: { path: { timeline_id: t.id } },
+              body: { name: v },
+            }),
+          );
+          if (n.id === current?.id) onRenamed(n);
+          setList((l) => l && l.map((x) => (x.id === n.id ? { ...x, name: n.name } : x)));
+        });
+    });
+  /** A sequence row's menu (Menus 1.11): Open ↵, Rename, Duplicate, Export… (the open one), Delete ⌫. */
+  const rowMenu = (t: Summary): { title: string; items: Item[] } => ({
+    title: t.name,
+    items: [
+      {
+        id: "sequence.open",
+        label: "Open",
+        icon: ArrowRight,
+        keys: key("Enter"),
+        onPick: () => pick(t),
+      },
+      { id: "sequence.rename", label: "Rename", icon: Pencil, onPick: () => renameRow(t) },
+      { id: "sequence.duplicate", label: "Duplicate", icon: Copy, onPick: () => void duplicate(t) },
+      {
+        id: "sequence.export",
+        label: "Export…",
+        icon: Upload,
+        off: t.id !== current?.id ? "Open it first" : onExport ? undefined : "Opens in the editor",
+        onPick: () => (onClose(), onExport?.()),
+      },
+      "-",
+      {
+        id: "sequence.delete",
+        label: "Delete",
+        icon: Trash2,
+        keys: key("Delete"),
+        danger: true,
+        onPick: () => setGone(t),
+      },
+    ],
+  });
+  useMenuTools(
+    "Timeline · Sequences",
+    (on) => {
+      const t = list?.find((x) => x.id === on);
+      return t ? rowMenu(t) : null;
+    },
+    undefined,
+    {
+      screen: "timeline",
+      confirms: ["sequence.delete"],
+      shown: () => search.shown.map((x) => x.id),
+    },
+  );
   return (
     <div className="flex flex-col gap-3">
       {search.show && <SearchField {...search.field} label="Search sequences" autoFocus />}
@@ -120,6 +207,7 @@ function SequenceList({
               id={search.rowId(t)}
               aria-current={t.id === current?.id}
               onClick={() => pick(t)}
+              onContextMenu={(e) => openMenu(e, rowMenu(t))}
               className={`h-9 w-full rounded-field px-3 text-left text-[13px] aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
             >
               <Marked text={t.name} q={search.q} />{" "}
@@ -196,9 +284,9 @@ function SequenceList({
           </button>
         </div>
       )}
-      {current && confirm && (
+      {gone && (
         <div role="alert" className="flex flex-col gap-2 rounded-xl bg-s3 p-3 text-[13px]">
-          Delete {current.name}? Its clips stay in the gallery; an unfinished export is cancelled.
+          Delete {gone.name}? Its clips stay in the gallery; an unfinished export is cancelled.
           <div className="flex gap-2">
             <button
               type="button"
@@ -214,9 +302,14 @@ function SequenceList({
                 void act(async () => {
                   await ok(
                     api.DELETE("/v1/studio/timelines/{timeline_id}", {
-                      params: { path: { timeline_id: current.id } },
+                      params: { path: { timeline_id: gone.id } },
                     }),
                   );
+                  if (gone.id !== current?.id) {
+                    setList((l) => l && l.filter((x) => x.id !== gone.id));
+                    setGone(null);
+                    return;
+                  }
                   onDeleted();
                   onClose();
                 })

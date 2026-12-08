@@ -5,6 +5,8 @@
 import { stored } from "@/lib/hydrated";
 import Link from "next/link";
 import { useState } from "react";
+import { Plus } from "lucide-react";
+import type { MenuItem } from "@/components/context-menu";
 import { api, editTimeline, getTimeline, message, ok } from "@/lib/api";
 
 const LAST = "helm.timeline";
@@ -18,10 +20,16 @@ export const rememberTimeline = (id: string) => stored.set(LAST, id);
 export async function addToTimeline(
   takeIds: string[],
   audio = false,
+  /** a sequence's id, or "new" (Add to timeline ›, Menus 1.11); none: the last opened */
+  target?: string,
 ): Promise<{ id: string; name: string }> {
-  const { timelines } = await ok(api.GET("/v1/studio/timelines"));
-  const last = lastTimeline();
-  const to = timelines.find((t) => t.id === last) ?? timelines[0];
+  let to: { id: string } | undefined;
+  if (target && target !== "new") to = { id: target };
+  else if (!target) {
+    const { timelines } = await ok(api.GET("/v1/studio/timelines"));
+    const last = lastTimeline();
+    to = timelines.find((t) => t.id === last) ?? timelines[0];
+  }
   if (audio) {
     const path = (id: string) => ({ params: { path: { timeline_id: id } } });
     let tl = to
@@ -51,6 +59,43 @@ export async function addToTimeline(
     : await ok(api.POST("/v1/studio/timelines", { body: { take_ids: takeIds } }));
   rememberTimeline(tl.id);
   return { id: tl.id, name: tl.name };
+}
+
+export type Seq = { id: string; name: string };
+/** The sequences for Add to timeline › (the last opened first). */
+export const sequencesForMenu = (): Promise<Seq[]> =>
+  ok(api.GET("/v1/studio/timelines")).then((r) => {
+    const last = lastTimeline();
+    return r.timelines.toSorted((a, b) => +(b.id === last) - +(a.id === last));
+  });
+
+/** "Add to timeline ›" (Menus 1.11): each sequence (the last opened first), then New sequence; skeleton rows while
+ * the list is read (null). */
+export function addToTimelineItem(list: Seq[] | null, add: (target: string) => void): MenuItem {
+  return {
+    id: "take.add_to_timeline",
+    label: "Add to timeline",
+    icon: Plus,
+    items: list
+      ? [
+          ...list.slice(0, 12).map((s) => ({
+            id: `take.add_to_timeline.${s.id}`,
+            label: s.name,
+            onPick: () => add(s.id),
+          })),
+          "-",
+          {
+            id: "take.add_to_timeline.new",
+            label: "New sequence",
+            icon: Plus,
+            onPick: () => add("new"),
+          },
+        ]
+      : [
+          { label: "", loading: true },
+          { label: "", loading: true },
+        ],
+  };
 }
 
 /** The button and, once done, the note "Added N clips to <name> · Open". */

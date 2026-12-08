@@ -298,7 +298,7 @@ describe("menu and press in the Gallery", () => {
     expect(document.querySelector("dialog[open]")).toBeTruthy();
   });
 
-  it("press stars a take as its menu does; Export file is yours", async () => {
+  it("press stars a take as its menu does; Download is yours", async () => {
     const { a, reg, patches } = start();
     await screen.findAllByText("Rain street");
     reg.configure(["user"], {
@@ -310,7 +310,7 @@ describe("menu and press in the Gallery", () => {
     const mine = out(await act(() => reg.press(a.id, "take.export_file")));
     expect(mine).toMatchObject({
       status: "failed",
-      text: "Rain street › Export file · this one is yours: Export file",
+      text: "Rain street › Download · this one is yours: Download",
     });
   });
 });

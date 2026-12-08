@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 // alpha.5 items 12 and 14: the Sequences dialog's Clone (Rename · Clone · Delete) makes "<name> clone" and opens it;
 // a sequence's name follows its session's `session` events while nobody chose it (a typed name stays).
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { Sequences } from "@/components/timeline/dialogs";
+import { act } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
+import { giveName } from "@/components/name-dialog";
 import type { S } from "@/lib/api";
 import { retitled } from "@/lib/timeline";
 import { answer } from "./helpers";
@@ -17,6 +20,7 @@ beforeAll(() => {
   };
 });
 afterEach(() => {
+  act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
 });
@@ -91,4 +95,64 @@ it("retitled: prompt then model replace a default name; a typed or model name st
   expect(
     retitled(mine, { title: "Red fox", title_source: "model", named_by: "Fake" }),
   ).toBeUndefined();
+});
+
+it("a sequence row's menu (Menus 1.11): Open, Rename, Duplicate, Export… on the open one, Delete with its confirm", async () => {
+  const other = { id: "t2", name: "Fox teaser", clips: 2, duration_s: 9 };
+  answer("GET", {
+    "/v1/studio/timelines": () => ({
+      data: { timelines: [{ ...tl, clips: 3, duration_s: 12 }, other] },
+    }),
+  });
+  const patch = answer("PATCH", {
+    "/v1/studio/timelines/{timeline_id}": () => ({ data: { ...other, name: "Fox cut" } }),
+  });
+  const del = answer("DELETE", { "/v1/studio/timelines/{timeline_id}": () => ({ status: 204 }) });
+  const onExport = vi.fn();
+  const onDeleted = vi.fn();
+  render(
+    <Sequences
+      open
+      onClose={vi.fn()}
+      current={tl}
+      onOpen={vi.fn()}
+      onNew={vi.fn()}
+      onRenamed={vi.fn()}
+      onDeleted={onDeleted}
+      onExport={onExport}
+    />,
+  );
+  const row = await screen.findByRole("button", { name: /Fox teaser/ });
+  fireEvent.contextMenu(row, { button: 2, clientX: 10, clientY: 10 });
+  const items = () => screen.getAllByRole("menuitem");
+  expect(items().map((b) => b.querySelector(".lb")!.textContent)).toEqual([
+    "Open",
+    "Rename",
+    "Duplicate",
+    "Export…",
+    "Delete",
+  ]);
+  expect(screen.getByRole("menuitem", { name: /Export…/ }).getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  giveName("Fox cut");
+  fireEvent.click(screen.getByRole("menuitem", { name: /Rename/ }));
+  await waitFor(() => expect(patch.mock.calls[0][1]).toMatchObject({ body: { name: "Fox cut" } }));
+  fireEvent.contextMenu(await screen.findByRole("button", { name: /Fox cut/ }), {
+    button: 2,
+    clientX: 10,
+    clientY: 10,
+  });
+  fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
+  fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(del).toHaveBeenCalled());
+  expect(onDeleted).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Fox cut/ })).toBeNull());
+  fireEvent.contextMenu(screen.getByRole("button", { name: /The Last Tide/ }), {
+    button: 2,
+    clientX: 10,
+    clientY: 10,
+  });
+  fireEvent.click(screen.getByRole("menuitem", { name: /Export…/ }));
+  expect(onExport).toHaveBeenCalled();
 });

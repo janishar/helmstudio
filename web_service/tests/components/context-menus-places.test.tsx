@@ -504,22 +504,24 @@ describe("Gallery", () => {
     const { patches } = start();
     rightClick(card("Fox at dusk"));
     await waitFor(() => expect(item("Use in").getAttribute("aria-haspopup")).toBe("menu"));
+    // the shared group order (Menus 1.2): open, run, take, links, organise, delete
     expect(labels()).toEqual([
+      "Full screen",
+      "Reuse settings",
       "What went in", // plan 54
       "Use in",
       "Add to timeline",
-      "Reuse settings",
       "Star",
       "Rename",
-      "Full screen",
-      "Save as element",
-      "Save as look",
-      "Save as pipeline",
-      "Export file",
+      "Save as…",
+      "Download",
       "Delete",
     ]);
+    fireEvent.click(item("Save as…"));
+    expect(buttons(1).map((b) => b.textContent)).toEqual(["Element", "Look", "Pipeline"]);
+    rightClick(card("Fox at dusk"));
     fireEvent.click(item("Use in"));
-    fireEvent.click(item("LTX Image to video"));
+    fireEvent.click(await waitFor(() => item("LTX Image to video")));
     expect(push).toHaveBeenCalledWith(`/?use=${a.id}&w=ltx-i2v`);
     rightClick(card("Fox at dusk"));
     fireEvent.click(item("Star"));
@@ -619,17 +621,17 @@ describe("Gallery: music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c)", 
     rightClick(card("Rain on the window"));
     await waitFor(() => expect(labels()).toContain("Repaint…"));
     expect(labels()).toEqual([
-      "What went in", // plan 54
       "Play",
-      "Use in",
-      "Add to timeline",
       "Reuse settings",
+      "What went in", // plan 54
       "Repaint…",
       "Cover…",
       "Extend…",
+      "Use in",
+      "Add to timeline",
       "Star",
       "Rename",
-      "Export file",
+      "Download",
       "Delete",
     ]);
     fireEvent.click(item("Use in"));
@@ -643,13 +645,16 @@ describe("Gallery: music and sound (docs/mock/CreateMusicSound.dc.html 6a-6c)", 
     rightClick(card("Door creak"));
     await waitFor(() => expect(labels()).toContain("Vary…"));
     expect(labels().filter((l) => l!.endsWith("…"))).toEqual(["Repaint…", "Vary…", "Extend…"]);
-    expect(labels()).not.toContain("Use in");
+    // Menus 1.3: Use in › stays, greyed Nothing fits inside
+    fireEvent.click(item("Use in"));
+    expect(buttons(1).map((b) => b.textContent)).toEqual(["Nothing fits"]);
+    expect(buttons(1)[0].getAttribute("aria-disabled")).toBe("true");
   });
 
   it("a video with its sound: Play, Full screen, Sound only opens the sound take of its run", async () => {
     start();
     rightClick(card("Fox trots in"));
-    expect(labels().slice(0, 3)).toEqual(["What went in", "Play", "Full screen"]);
+    expect(labels().slice(0, 3)).toEqual(["Play", "Full screen", "Reuse settings"]);
     fireEvent.click(item("Sound only"));
     await waitFor(() =>
       expect(

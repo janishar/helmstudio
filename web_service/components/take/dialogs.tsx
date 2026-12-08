@@ -3,7 +3,7 @@
 // opened from any screen's take menu through takeActions (Gallery, Create, Magic, Timeline, batch review); plan 59
 // phase 4 adds a code take's Edit code shot…, Re-render… and Download code.
 import { useSyncExternalStore } from "react";
-import { Columns2, Download, FileText, Pencil, RefreshCw } from "lucide-react";
+import { Columns2, Download, FileText, Pencil, RefreshCw, Save } from "lucide-react";
 import type { S } from "@/lib/api";
 import { useTakes } from "@/lib/take-cache";
 import { isUpscaled, UPSCALE_WORKFLOWS } from "@/lib/upscale";
@@ -130,6 +130,23 @@ export function takeActions(
     ...rows.filter((x): x is MenuItem => !!x),
     ...(o.code === false ? [] : codeActions(t, o)),
   ];
+}
+
+/** The take rows in the shared group order (Menus 1.2): a code take's Re-render… under Run; What went in, Compare
+ * with original, Edit code shot… and Download code under Take. */
+export function takeGroups(
+  t: TakeRef,
+  o: { went?: () => void; onError?: (msg: string) => void } = {},
+): { run: MenuItem[]; take: MenuItem[] } {
+  const all = takeActions(t, o);
+  const run = all.filter((x) => x.id === "take.code_rerender");
+  return { run, take: all.filter((x) => !run.includes(x)) };
+}
+
+/** "Save as… ›" (Menus 1.2): element, look and pipeline in one submenu; none when it holds nothing. */
+export function saveAsItem(items: (MenuItem | false | null | undefined)[]): MenuItem | null {
+  const xs = items.filter((x): x is MenuItem => !!x);
+  return xs.length ? { id: "take.save_as", label: "Save as…", icon: Save, items: xs } : null;
 }
 
 /** A code take's rows (plan 59 phase 4): Edit code shot…, Re-render…, Download code; none for another take. */

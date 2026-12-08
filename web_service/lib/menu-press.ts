@@ -21,7 +21,7 @@ export type ItemView = {
   more?: number;
 };
 
-const real = (i: Item): i is MenuItem => !!i && i !== "-" && !i.heading;
+const real = (i: Item): i is MenuItem => !!i && i !== "-" && !i.heading && !i.loading;
 const keysOf = (i: MenuItem) =>
   [i.meta, i.keys].filter((x) => x && x !== i.off).join(" · ") || undefined;
 
