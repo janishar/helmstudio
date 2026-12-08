@@ -11,7 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Pencil, Play, Plus, Trash2 } from "lucide-react";
 import { key, menuGroups, openMenu } from "@/components/context-menu";
 import { askName } from "@/components/name-dialog";
-import { ErrorNote } from "@/components/kit";
+import { EmptyState, ErrorNote } from "@/components/kit";
 import { FullScreen, Thumb } from "@/components/media";
 import { Chips, Inspector, TextFields, idOf } from "@/components/create/form";
 import { useRefUploads } from "@/components/create/refs";
@@ -458,6 +458,16 @@ export function PipelineStudio({
                   onPick={(t) => pick(step!, t.id)}
                   onOpen={(i) => setFull({ list: own, i })}
                   empty="No takes"
+                  action={
+                    <button
+                      type="button"
+                      className="chip h-chip-sm"
+                      disabled={busy || missing.length > 0}
+                      onClick={() => void run()}
+                    >
+                      Run step {n}
+                    </button>
+                  }
                 />
               )}
               {from && own.length > 0 && (
@@ -611,6 +621,7 @@ function TakeGrid({
   onPick,
   onOpen,
   empty,
+  action,
   small,
 }: {
   id: string;
@@ -621,6 +632,8 @@ function TakeGrid({
   onPick: (t: Take) => void;
   onOpen?: (i: number) => void;
   empty?: string;
+  /** the empty state's one action (PD5: Run step N) */
+  action?: React.ReactNode;
   small?: boolean;
 }) {
   return (
@@ -666,7 +679,11 @@ function TakeGrid({
           })}
         </div>
       ) : (
-        empty && <p className="m-0 grow text-[13px] text-t2">{empty}</p>
+        empty && (
+          <div className="grid grow place-items-center">
+            <EmptyState action={action}>{empty}</EmptyState>
+          </div>
+        )
       )}
     </>
   );

@@ -4820,7 +4820,7 @@ li:is(:hover, :focus-within) > .tmore,
   white-space: nowrap;
 }
 /* plan 62 PD3: an inspector setting as one row, its name at the left, its value (mono) and › at the right */
-.prow {
+.irow {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -4831,7 +4831,7 @@ li:is(:hover, :focus-within) > .tmore,
   font-size: 13px;
   color: var(--t1);
 }
-.prow > :first-child {
+.irow > :first-child {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -4839,7 +4839,7 @@ li:is(:hover, :focus-within) > .tmore,
   white-space: nowrap;
   font-size: 13px;
 }
-.prow > :is(select, input, .v) {
+.irow > :is(select, input, .v) {
   max-width: 62%;
   min-width: 0;
   border: 0;
@@ -4850,17 +4850,30 @@ li:is(:hover, :focus-within) > .tmore,
   text-align: right;
   text-align-last: right;
 }
-.prow > input:focus {
+.irow > input:focus {
   outline: none;
 }
-.prow:focus-within {
+/* a name typed at the left (a column's name, the collection) */
+.irow > input.nm {
+  max-width: none;
+  text-align: left;
+  text-align-last: left;
+}
+.irow > input[type="checkbox"] {
+  flex: none;
+}
+.irow > input.nm.plain {
+  font-family: inherit;
+  font-size: 13px;
+}
+.irow:focus-within {
   box-shadow: inset 0 0 0 1.5px var(--a1);
 }
-.prow > .bad,
-.prow > select.bad {
+.irow > .bad,
+.irow > select.bad {
   color: var(--bad);
 }
-.prow > svg {
+.irow > svg {
   flex: none;
   color: var(--t2);
 }
@@ -6376,6 +6389,10 @@ li:is(:hover, :focus-within) > .tmore,
   }
   select::picker-icon {
     color: var(--t2);
+  }
+  /* plan 62 PD3: an inspector row's value ends in › */
+  .irow > select::picker-icon {
+    content: "›";
   }
 }
 

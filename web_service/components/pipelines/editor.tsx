@@ -83,6 +83,7 @@ import {
   type RuleEnv,
 } from "@/lib/pipeline";
 import { TextArea } from "@/components/expand-text";
+import { useHydrated } from "@/lib/hydrated";
 
 type Pipeline = S<"Pipeline">;
 type Workflow = S<"Workflow">;
@@ -153,6 +154,8 @@ export function PipelineEditor({
   view?: View;
 }) {
   const [view, setViewState] = useState<View>(initialView);
+  // the key's glyph is the browser's (⌘ on a Mac): drawn once hydrated, so the server render matches
+  const hydrated = useHydrated();
   const setView = useCallback((v: View) => {
     setViewState(v);
     // in the URL without a server round trip, so a reload stays in the view
@@ -582,7 +585,7 @@ export function PipelineEditor({
         title={blocked ? plural(problems.length, "problem") : undefined}
         onClick={runNow}
       >
-        Run <kbd className="ml-1.5 font-mono text-micro opacity-70">{mod("↵")}</kbd>
+        Run <kbd className="ml-1.5 font-mono text-micro opacity-70">{hydrated ? mod("↵") : ""}</kbd>
       </button>
     </header>
   );
@@ -825,7 +828,7 @@ function Choice({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <label className="prow">
+      <label className="irow">
         <span>{label}</span>
         <select
           id={id}
@@ -916,7 +919,7 @@ function NodePanel(props: PanelProps) {
         </>
       )}
       {n.kind === "output" && (
-        <div className="prow">
+        <div className="irow">
           <span>Next</span>
           <span className="v text-t2">none</span>
         </div>
@@ -944,10 +947,10 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
         const bad = problems.find((p) => p.param === x.name);
         return (
           <div key={i} className="flex flex-col gap-1">
-            <div className="prow">
+            <div className="irow">
               <input
                 aria-label={`Input ${i + 1} name`}
-                className="mono !max-w-none !text-left [text-align-last:left]"
+                className="nm"
                 value={x.name}
                 pattern="[a-z][a-z0-9_]*"
                 onChange={(e) =>
@@ -1054,7 +1057,7 @@ function StepPanel({
   const twice = new Set(names.filter((x, i) => names.indexOf(x) !== i));
   return (
     <>
-      <label className="prow">
+      <label className="irow">
         <span>Workflow</span>
         <select
           id="pp-wf"
@@ -1080,7 +1083,7 @@ function StepPanel({
         </select>
       </label>
       <div className="flex flex-col gap-2">
-        <label className="prow">
+        <label className="irow">
           <small>Seeds</small>
           <select value={n.seeds ?? 1} onChange={(e) => set({ seeds: Number(e.target.value) })}>
             {range(8).map((i) => (
@@ -1091,7 +1094,7 @@ function StepPanel({
           </select>
         </label>
         {presets.length > 0 && (
-          <label className="prow">
+          <label className="irow">
             <small>Preset</small>
             <select
               value={n.preset ?? ""}
@@ -1254,7 +1257,7 @@ function GatePanel({
         onChange={(v) => edit((d) => setNode(d, id, { ...n, takes: v }))}
       />
       <div className="flex flex-col gap-2">
-        <label className="prow">
+        <label className="irow">
           <small>Keep</small>
           <select
             value={n.keep ?? 1}
@@ -1270,7 +1273,7 @@ function GatePanel({
       </div>
       <Heading>Flow</Heading>
       <div className="flex flex-col gap-2">
-        <label className="prow">
+        <label className="irow">
           <small>Picked →</small>
           <select
             value={pass}
@@ -1290,7 +1293,7 @@ function GatePanel({
             ))}
           </select>
         </label>
-        <label className="prow">
+        <label className="irow">
           <small>None →</small>
           <select
             value={branch?.fail ?? ""}
@@ -1313,7 +1316,7 @@ function GatePanel({
         </label>
         {branch && (
           <>
-            <label className="prow">
+            <label className="irow">
               <small>Retries</small>
               <select
                 value={branch.max}
@@ -1326,7 +1329,7 @@ function GatePanel({
                 ))}
               </select>
             </label>
-            <label className="prow">
+            <label className="irow">
               <small>Then →</small>
               <select
                 value={branch.then}
@@ -1417,7 +1420,7 @@ function ModelChoice({
         type="button"
         aria-haspopup="menu"
         aria-label={`${label}: ${cur.label}`}
-        className="prow w-full text-left"
+        className="irow w-full text-left"
         onClick={(e) =>
           openMenu(e, {
             title: label,
@@ -1614,7 +1617,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
         </>
       )}
       {tab === "checks" && (
-        <label className="prow">
+        <label className="irow">
           <small>Keep</small>
           <select value={n.keep ?? 1} onChange={(e) => set({ keep: Number(e.target.value) })}>
             {range(Math.max(made, n.keep ?? 1)).map((i) => (
@@ -1628,7 +1631,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
       {tab === "outcome" && (
         <div className="flex flex-col gap-2">
           <label
-            className="prow"
+            className="irow"
             title={out ? undefined : "Wire its picked port to the next node first"}
           >
             <small>If none pass</small>
@@ -1657,7 +1660,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
               ))}
             </select>
           </label>
-          <label className="prow">
+          <label className="irow">
             <small>On retry</small>
             <select
               value={branch?.fail ?? ""}
@@ -1677,7 +1680,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
               ))}
             </select>
           </label>
-          <label className="prow">
+          <label className="irow">
             <small>Then</small>
             <select
               value={branch?.then ?? ""}
@@ -1738,7 +1741,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
             </h3>
             <div className="flex flex-col gap-2">
               <ModelChoice {...props} label="Judge runs on" />
-              <div className="prow">
+              <div className="irow">
                 <small>Remote agents</small>
                 <b className="font-semibold">{doc.remote?.enabled ? "On" : "Off"}</b>
               </div>
@@ -1974,7 +1977,7 @@ function RoutesEditor({
       </section>
       {edge && (
         <div className="flex flex-col gap-2">
-          <label className="prow">
+          <label className="irow">
             <small>Max</small>
             <select
               value={edge.max}
@@ -1987,7 +1990,7 @@ function RoutesEditor({
               ))}
             </select>
           </label>
-          <label className="prow">
+          <label className="irow">
             <small>Then</small>
             <select value={edge.then} onChange={(e) => edit((d) => setThen(d, id, e.target.value))}>
               {routes.map(([l]) => (
@@ -2146,7 +2149,7 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
               </Info>
             </h3>
             <div className="grid grid-cols-3 gap-2">
-              <label className="prow">
+              <label className="irow">
                 <small>Turns</small>
                 <select
                   value={caps.max_turns}
@@ -2157,7 +2160,7 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
                   ))}
                 </select>
               </label>
-              <label className="prow">
+              <label className="irow">
                 <small>Tool calls</small>
                 <select
                   value={caps.max_tool_calls}
@@ -2168,7 +2171,7 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
                   ))}
                 </select>
               </label>
-              <label className="prow">
+              <label className="irow">
                 <small>Tokens</small>
                 <select
                   value={caps.max_tokens}
@@ -2227,7 +2230,7 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
             ))}
           {n.director && (
             <div className="flex flex-col gap-2">
-              <label className="prow">
+              <label className="irow">
                 <small>Rows that wake it</small>
                 <select
                   value={n.wake_on_rows ?? "all"}
@@ -2240,7 +2243,7 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
                   <option value="none">None (messages only)</option>
                 </select>
               </label>
-              <label className="prow">
+              <label className="irow">
                 <small>Wakes at most</small>
                 <select
                   value={n.max_wakes ?? 100}
@@ -2308,7 +2311,7 @@ function CustomPanel({ doc, id, problems, titles, edit, custom }: PanelProps) {
           const opts = k === "text" ? text : takes;
           return (
             <div key={f} className="flex flex-col gap-1">
-              <label className="prow">
+              <label className="irow">
                 <span>{f} ←</span>
                 <select
                   aria-label={`${f} comes from`}
@@ -2371,7 +2374,7 @@ function CustomPanel({ doc, id, problems, titles, edit, custom }: PanelProps) {
       <section aria-labelledby={`pp-gives-${id}`} className="flex flex-col gap-1.5">
         <Heading id={`pp-gives-${id}`}>Gives</Heading>
         {customOutputs(reg).map((f) => (
-          <div key={f} className="prow">
+          <div key={f} className="irow">
             <span>{f}</span>
             <span className="v text-t2">
               {fieldKind(
@@ -2448,10 +2451,10 @@ function RemotePanel({
             </p>
           )}
           {remotes.map((p) => (
-            <label key={p.name} className="prow justify-start">
+            <label key={p.name} className="irow justify-start">
               <input
                 type="checkbox"
-                className="!flex-none accent-[var(--a2)]"
+                className="accent-[var(--a2)]"
                 checked={(r.providers ?? []).includes(p.name)}
                 onChange={(e) =>
                   set({
@@ -2465,7 +2468,7 @@ function RemotePanel({
             </label>
           ))}
           <div className="flex flex-col gap-2">
-            <label className="prow">
+            <label className="irow">
               <small>Calls</small>
               <select value={calls} onChange={(e) => set({ max_calls: Number(e.target.value) })}>
                 {[...new Set([...CALL_CAPS, calls])]
@@ -2477,7 +2480,7 @@ function RemotePanel({
                   ))}
               </select>
             </label>
-            <label className="prow">
+            <label className="irow">
               <small>Tokens</small>
               <select value={tokens} onChange={(e) => set({ max_tokens: Number(e.target.value) })}>
                 {[...new Set([...BATCH_TOKENS, tokens])]
@@ -2531,7 +2534,7 @@ function MemoryNodePanel(props: PanelProps) {
           </button>
         ))}
       </div>
-      <label className="prow">
+      <label className="irow">
         <span>Key</span>
         <input
           className="w-28"
@@ -2585,10 +2588,10 @@ function OutputPanel({ doc, id, problems, titles, edit }: PanelProps) {
         />
       )}
       <Heading id="pp-coll">Collection</Heading>
-      <label className="prow">
+      <label className="irow">
         <input
           aria-labelledby="pp-coll"
-          className="!max-w-none !text-left [text-align-last:left] !font-sans !text-[13px]"
+          className="nm plain"
           maxLength={80}
           value={n.collection}
           onChange={(e) =>

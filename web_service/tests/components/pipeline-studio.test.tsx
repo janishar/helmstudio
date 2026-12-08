@@ -126,7 +126,11 @@ describe("PipelineStudio", () => {
         .map((m) => m.querySelector(".lb")!.textContent),
     ).toEqual(["Run"]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    fireEvent.click(screen.getByRole("button", { name: "Run step 1" }));
+    fireEvent.click(
+      within(screen.getByRole("form", { name: "Composer" })).getByRole("button", {
+        name: "Run step 1",
+      }),
+    );
     await waitFor(() => expect(runs).toHaveLength(2));
     expect(runs[0]).toMatchObject({ workflow_id: "echo" });
     expect(JSON.parse(localStorage.getItem("pipeline-studio:p1")!)).toMatchObject({
