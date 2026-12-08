@@ -157,7 +157,12 @@ export function TakeMedia({ id }: { id: string }) {
           Use in ›
         </button>
         {/* G3: what went in, its own dialog */}
-        <button type="button" className="mb" aria-haspopup="dialog" onClick={() => setDetails(true)}>
+        <button
+          type="button"
+          className="mb"
+          aria-haspopup="dialog"
+          onClick={() => setDetails(true)}
+        >
           Details ›
         </button>
       </div>

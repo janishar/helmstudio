@@ -393,11 +393,7 @@ export const keysOf = (k: string): string[] =>
     .replace(/Alt\+/g, "⌥")
     .split(" ")
     .flatMap((w) =>
-      w === "Esc"
-        ? ["Escape"]
-        : /^[A-Za-z]{2,}$/.test(w)
-          ? [w]
-          : [...w].map((c) => MODS[c] ?? c),
+      w === "Esc" ? ["Escape"] : /^[A-Za-z]{2,}$/.test(w) ? [w] : [...w].map((c) => MODS[c] ?? c),
     );
 
 /** Slip's source window: the new in and out frames side by side and the part of the take used (board "Slip"). */

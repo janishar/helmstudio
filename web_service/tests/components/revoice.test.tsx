@@ -203,11 +203,11 @@ describe("the Revoice dialog", () => {
     expect(runBtn().disabled).toBe(true);
     await waitFor(() => expect(screen.getByLabelText("Speaker 1")).toBeTruthy(), { timeout: 3000 });
     expect(posts).toEqual([{ path: "speakers", body: {} }]);
-    expect(screen.getByText("2 found")).toBeTruthy();
     expect(screen.getByLabelText("Speaker 2").textContent).toContain("2.5 s");
-    expect(screen.getByText("1 sound not found as speech · kept as it is")).toBeTruthy();
-    expect(screen.getByText("0.2 s where both speak · kept as it is")).toBeTruthy();
-    expect(screen.getByText("−62 dB · almost none")).toBeTruthy();
+    // G16: the Other lane, Both kept as is, the background's level on hover
+    expect(screen.getByLabelText("Other").textContent).toContain("0.5 s");
+    expect(screen.getByLabelText("Both").textContent).toContain("Kept as is");
+    expect(screen.getByLabelText("Background").getAttribute("title")).toBe("−62 dB · almost none");
     expect(screen.getByText("about 23 s")).toBeTruthy();
     // every speaker keeps, nothing given, the background at 0 dB
     expect(screen.getByText("Nothing to change")).toBeTruthy();
@@ -241,10 +241,14 @@ describe("the Revoice dialog", () => {
     // Give to › Speaker 1: the "Baa!" converts too
     fireEvent.click(screen.getByRole("button", { name: "Give to" }));
     fireEvent.click(menu().getByRole("menuitemcheckbox", { name: "Speaker 1" }));
-    expect(screen.getByText("given to Speaker 1")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Give to" }).textContent).toContain("Speaker 1");
     expect(screen.queryByText("Nothing to change")).toBeNull();
     fireEvent.click(runBtn());
-    await screen.findByText("Convert Speaker 1 → Narrator");
+    // G16 Running: the lanes read only, each with its step, Stop in the foot
+    expect(await screen.findByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Voice for Speaker 1" }) as HTMLButtonElement).disabled,
+    ).toBe(true);
     expect(posts[1]).toEqual({
       path: "revoice",
       body: {
@@ -348,9 +352,7 @@ describe("the dialog in Magic and by hand (API 1.123)", () => {
     ]);
     // Tom on his asset's voice (a character's); Pip's has no clip: said on the row and on Run
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Voice for Tom" }).textContent).toBe(
-        "Narratorcharacter",
-      ),
+      expect(screen.getByRole("button", { name: "Voice for Tom" }).textContent).toBe("Narrator▾"),
     );
     expect(screen.getByText(/Ryan's voice has no clip/)).toBeTruthy();
     expect(screen.getByText("Pip needs a voice with a clip")).toBeTruthy();

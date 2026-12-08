@@ -8,8 +8,8 @@
 // …/revoice) with its estimate. Then the steps from the run's phases, Stop; the new take next to the original, A / B
 // in step, the sync line from its report. Phase 2: a span drawn on a speaker's strip by dragging, its edges moved
 // (that speaker's `spans` sent), and Speakers under More (Auto, 1 to 8: a new scan with `max_speakers`).
-import { useEffect, useRef, useState } from "react";
-import { Check, Mic, Pause, Play, Square } from "lucide-react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { Check, Mic, Pause, Play, Square, TriangleAlert } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { CompareView } from "@/components/create/compare";
 import { ErrorNote, Modal } from "@/components/kit";
@@ -438,27 +438,33 @@ export function RevoiceDialog({
             onClose={onClose}
           />
         ) : stage.at === "running" ? (
-          <Running
-            take={t}
-            run={stage.run}
-            error={stage.error}
-            scan={ready}
-            picks={picks}
-            onStop={() => stop(stage.run)}
-            onAgain={() => setStage({ at: "picks" })}
-            onClose={onClose}
-          />
+          <>
+            <Top take={t} scan={ready} />
+            {ready && (
+              <Speakers
+                take={t}
+                scan={ready}
+                picks={picks}
+                gives={gives}
+                spans={spans}
+                bg={bg}
+                voices={voices}
+                characters={[]}
+                name={name}
+                run={stage.run}
+              />
+            )}
+            <Running
+              run={stage.run}
+              error={stage.error}
+              onStop={() => stop(stage.run)}
+              onAgain={() => setStage({ at: "picks" })}
+              onClose={onClose}
+            />
+          </>
         ) : (
           <>
             <Top take={t} scan={ready} />
-            <h3 className="m-0 flex items-center gap-2 text-[13px] font-semibold">
-              Speakers
-              {ready && (
-                <span className="rounded-full bg-s4 px-2 text-[11px] font-medium text-t2">
-                  {ready.speakers.length} found
-                </span>
-              )}
-            </h3>
             {scanError ? (
               <ErrorNote>{scanError}</ErrorNote>
             ) : scan?.state === "failed" ? (
@@ -490,37 +496,19 @@ export function RevoiceDialog({
                 picks={picks}
                 gives={gives}
                 spans={spans}
+                bg={bg}
                 voices={voices}
                 characters={at?.characters ?? []}
                 name={name}
                 onSpans={(id, sp) => setSpans((x) => ({ ...x, [id]: sp }))}
                 onPick={(id, p) => setPicks((x) => ({ ...x, [id]: p }))}
                 onAnyTake={setChoosing}
-                onGive={(i, to) =>
-                  setGives((g) => {
-                    const n = { ...g };
-                    if (to) n[i] = to;
-                    else delete n[i];
-                    return n;
-                  })
+                onGive={(to) =>
+                  // G16: one Other lane; its pick gives every other sound
+                  setGives(to ? Object.fromEntries(ready.others.map((_, i) => [i, to])) : {})
                 }
+                onBg={setBg}
               />
-            )}
-            {ready && (
-              <div className="rvbg">
-                <span className="text-[13px] font-semibold">Background</span>
-                <span className="mono text-[11px] text-t2">{levelText(ready.background_db)}</span>
-                <Range
-                  aria-label="Background level"
-                  min={-24}
-                  max={6}
-                  step={1}
-                  value={bg}
-                  onChange={(e) => setBg(Number(e.target.value))}
-                  className="min-w-0 flex-1 accent-a1"
-                />
-                <span className="mono min-w-12 text-right text-[12px]">{dbText(bg)}</span>
-              </div>
             )}
             {error && <ErrorNote>{error}</ErrorNote>}
             {(!scan || ready) && (
@@ -607,7 +595,8 @@ export function RevoiceDialog({
   );
 }
 
-/** The take at the top: All plays it, Dialogue and Background the scan's stems in step with its picture. */
+/** The take at the top (G16): its picture on the left (a video), All, Dialogue and Background (the scan's stems, in
+ * step with the picture; greyed until the scan has them) over the player on the right. */
 function Top({ take: t, scan }: { take: Take; scan: Scan | null }) {
   const [hear, setHear] = useState<"all" | "dialogue" | "background">("all");
   const p = useLinked(2);
@@ -615,42 +604,49 @@ function Top({ take: t, scan }: { take: Take; scan: Scan | null }) {
     ? safeUrl(hear === "dialogue" ? scan.stems.dialogue_url : scan.stems.background_url)
     : undefined;
   return (
-    <>
+    <div className="rvtop">
       <TakeMedia take={t} p={p} i={0} muted={hear !== "all"} name={t.title} />
       {hear !== "all" && stem && <audio ref={p.ref(1)} src={stem} preload="auto" />}
-      <Controls p={p} d={lengthOf(t)}>
-        <Seg
-          label="Hear"
-          value={hear}
-          onChange={(h) => (p.stop(), setHear(h))}
-          options={[
-            ["all", "All"],
-            ...(scan?.stems
-              ? ([
-                  ["dialogue", "Dialogue"],
-                  ["background", "Background"],
-                ] as ["dialogue" | "background", string][])
-              : []),
-          ]}
-        />
-      </Controls>
-    </>
+      <div className="flex min-w-0 flex-1 flex-col justify-end gap-3">
+        <div className="seg w-fit" role="group" aria-label="Hear">
+          {(
+            [
+              ["all", "All"],
+              ["dialogue", "Dialogue"],
+              ["background", "Background"],
+            ] as const
+          ).map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={hear === v}
+              disabled={v !== "all" && !scan?.stems}
+              onClick={() => (p.stop(), setHear(v))}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        <Controls p={p} d={lengthOf(t)} />
+      </div>
+    </div>
   );
 }
 
-/** The seconds ruler over the first row. */
-function Ruler({ d }: { d: number }) {
-  const marks = Array.from({ length: Math.floor(d) + 1 }, (_, i) => i).filter(
-    (i) => d <= 12 || i % Math.ceil(d / 10) === 0,
-  );
+/** "0:10": a ruler mark. */
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
+/** The time ruler over the lanes (G16): up to 7 marks on a round step. */
+function Ruler({ d, run }: { d: number; run?: boolean }) {
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => d / x <= 6) ?? 600;
+  const marks = Array.from({ length: Math.floor(d / step) + 1 }, (_, i) => i * step);
   return (
-    <div className="rvrul" aria-hidden>
-      <span />
+    <div className={run ? "rvln run rul" : "rvln rul"} aria-hidden>
       <span />
       <span className="rvrt">
         {marks.map((i) => (
           <span key={i} style={{ left: `${(100 * i) / (d || 1)}%` }}>
-            {i}s
+            {mmss(i)}
           </span>
         ))}
       </span>
@@ -667,6 +663,63 @@ const Strip = ({ spans, d }: { spans: Span[]; d: number }) => (
     ))}
   </span>
 );
+
+/** A step's mark in a running lane: ticked, a small spinner or a dot. */
+const StateMark = ({ state }: { state: StepState }) => (
+  <span
+    className="st"
+    aria-label={state === "done" ? "Done" : state === "run" ? "Running" : "Waiting"}
+  >
+    {state === "done" ? (
+      <Check size={15} aria-hidden />
+    ) : state === "run" ? (
+      <span className="rvspin sm" aria-hidden />
+    ) : (
+      <span className="rvdot" aria-hidden />
+    )}
+  </span>
+);
+
+/** One lane (G16): its swatch (plays its spans), name and seconds; its strip; its pick; while running, its state. */
+function Lane({
+  label,
+  colour,
+  meta,
+  play,
+  title,
+  className = "",
+  children,
+  pick,
+  state,
+}: {
+  label: string;
+  colour: string;
+  meta?: string;
+  play?: React.ReactNode;
+  title?: string;
+  className?: string;
+  children: React.ReactNode;
+  pick: React.ReactNode;
+  state?: StepState;
+}) {
+  return (
+    <div
+      className={`rvln ${state ? "run" : ""} ${className}`}
+      aria-label={label}
+      title={title}
+      style={{ "--c": colour } as React.CSSProperties}
+    >
+      <span className="nm">
+        {play ?? <i className="rvsw" aria-hidden />}
+        <b>{label}</b>
+        {meta && <small>{meta}</small>}
+      </span>
+      {children}
+      <span className="pk">{pick}</span>
+      {state && <StateMark state={state} />}
+    </div>
+  );
+}
 
 /** API 1.123: a speaker's strip edited by hand: drag on it to draw a span, drag a span's edge (or arrow keys on it)
  * to move it. */
@@ -757,36 +810,46 @@ function EditStrip({
   );
 }
 
-/** The speaker rows, Other sound rows and Both speak; a play button plays that row's spans of the take. */
+/** The lanes (G16): a speaker per lane with its strip (drawn and moved by hand) and Voice pick; Other (every sound
+ * not found as speech) with its Give to; Both (where two speak: kept as it is); the background's level. A lane's
+ * swatch plays its spans of the take. With `run` the picks are read only and each lane shows its step's state. */
 function Speakers({
   take: t,
   scan,
   picks,
   gives,
   spans,
+  bg,
   voices,
   characters,
   name,
+  run,
   onSpans,
   onPick,
   onAnyTake,
   onGive,
+  onBg,
 }: {
   take: Take;
   scan: Scan;
   picks: Record<string, VoicePick>;
   gives: Record<number, string>;
   spans: Record<string, Span[]>;
+  bg: number;
   voices: ReturnType<typeof useVoices>;
   characters: string[];
   name: (s: S<"ScanSpeaker">) => string;
-  onSpans: (id: string, sp: Span[]) => void;
-  onPick: (id: string, p: VoicePick) => void;
-  onAnyTake: (id: string) => void;
-  onGive: (i: number, to: string | null) => void;
+  /** Running: the lanes read only, each with its step's state */
+  run?: Run;
+  onSpans?: (id: string, sp: Span[]) => void;
+  onPick?: (id: string, p: VoicePick) => void;
+  onAnyTake?: (id: string) => void;
+  onGive?: (to: string | null) => void;
+  onBg?: (db: number) => void;
 }) {
   const d = scan.duration_s ?? lengthOf(t);
-  // the rows' play: the dialogue stem when there is one (the speaker alone), else the take
+  const st = run ? phaseStates(run) : null;
+  // the lanes' play: the dialogue stem when there is one (the speaker alone), else the take
   const p = useLinked(1);
   const src = safeUrl(scan.stems?.dialogue_url) ?? safeUrl(t.url);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -802,13 +865,14 @@ function Speakers({
       }}
     >
       {p.on && playing === key ? (
-        <Square size={11} aria-hidden fill="currentColor" />
+        <Square size={8} aria-hidden fill="currentColor" />
       ) : (
-        <Play size={12} aria-hidden fill="currentColor" />
+        <Play size={9} aria-hidden fill="currentColor" />
       )}
     </button>
   );
   const voiceMenu = (e: React.MouseEvent, s: S<"ScanSpeaker">) => {
+    if (!onPick || !onAnyTake) return;
     const cur = picks[s.id] ?? KEEP;
     const row = (v: NonNullable<typeof voices>[number], character: boolean): Item => {
       const c = v.voice?.clip;
@@ -857,62 +921,75 @@ function Speakers({
       ],
     });
   };
-  const giveMenu = (e: React.MouseEvent, i: number) =>
+  const to = scan.speakers.find((s) => s.id === gives[0]);
+  const giveMenu = (e: React.MouseEvent) =>
+    onGive &&
     openMenu(e, {
       title: "Give the sound to",
       items: [
         ...scan.speakers.map((s) => ({
           id: "revoice.give",
           label: name(s),
-          checked: gives[i] === s.id,
-          onPick: () => onGive(i, s.id),
+          checked: to?.id === s.id,
+          onPick: () => onGive(s.id),
         })),
         "-",
         {
           id: "revoice.give_keep",
           label: "Keep as is",
-          checked: !gives[i],
-          onPick: () => onGive(i, null),
+          checked: !to,
+          onPick: () => onGive(null),
         },
       ],
     });
-  const overlap = scan.overlaps.reduce((a, o) => a + o.end - o.start, 0);
+  const sum = (sp: Span[]) => sp.reduce((a, o) => a + o.end - o.start, 0);
+  /** a pick's chip: the name and ▾ (G16), read only while running */
+  const chip = (
+    label: string,
+    aria: string,
+    onClick: (e: React.MouseEvent) => void,
+    bad?: boolean,
+  ) => (
+    <button
+      type="button"
+      className={bad ? "rvp bad" : "rvp"}
+      aria-label={aria}
+      aria-haspopup="menu"
+      disabled={!!run}
+      onClick={onClick}
+    >
+      <span>{label}</span>
+      {!run && <small aria-hidden>▾</small>}
+    </button>
+  );
   return (
     <div className="flex flex-col gap-1.5">
       <audio ref={p.ref(0)} src={src} preload="auto" onTimeUpdate={p.onTime} onEnded={p.stop} />
-      <Ruler d={d} />
+      <Ruler d={d} run={!!run} />
       {scan.speakers.map((s, i) => {
         const pick = picks[s.id] ?? KEEP;
-        const [label, kind] = pickText(pick);
+        const [label] = pickText(pick);
         const part = "take_id" in pick ? pick : null;
         const bad = "voice_id" in pick ? pick.bad : undefined;
         const own = spans[s.id] ?? s.spans;
         return (
-          <div
-            key={s.id}
-            className="flex flex-col gap-1.5"
-            style={{ "--c": colourOf(i) } as React.CSSProperties}
-          >
-            <div className="rvrow" aria-label={name(s)}>
-              {playBtn(s.id, name(s), own)}
-              <span className="rvn">
-                <b>{name(s)}</b>
-                <small>{secs(spans[s.id] ? spanSeconds(own) : s.seconds)}</small>
-              </span>
-              <EditStrip label={name(s)} spans={own} d={d} onChange={(sp) => onSpans(s.id, sp)} />
-              <button
-                type="button"
-                className={bad ? "rvp bad" : "rvp"}
-                aria-label={`Voice for ${name(s)}`}
-                aria-haspopup="menu"
-                onClick={(e) => voiceMenu(e, s)}
-              >
-                <span>{label}</span>
-                {kind && <small>{kind}</small>}
-              </button>
-            </div>
+          <div key={s.id} className="flex flex-col gap-1.5">
+            <Lane
+              label={name(s)}
+              colour={colourOf(i)}
+              meta={secs(spans[s.id] ? spanSeconds(own) : s.seconds)}
+              play={playBtn(s.id, name(s), own)}
+              pick={chip(label, `Voice for ${name(s)}`, (e) => voiceMenu(e, s), !!bad)}
+              state={st ? ("keep" in pick ? "done" : st.convert) : undefined}
+            >
+              {run || !onSpans ? (
+                <Strip spans={own} d={d} />
+              ) : (
+                <EditStrip label={name(s)} spans={own} d={d} onChange={(sp) => onSpans(s.id, sp)} />
+              )}
+            </Lane>
             {bad && <p className="rvbad">{bad}.</p>}
-            {part && (
+            {part && !run && onPick && (
               <Trim
                 label={name(s)}
                 pick={part}
@@ -923,52 +1000,54 @@ function Speakers({
         );
       })}
       {scan.others.length > 0 && (
-        <p className="m-0 mt-1 text-[11px] text-t2">
-          {scan.others.length === 1
-            ? "1 sound not found as speech"
-            : `${scan.others.length} sounds not found as speech`}{" "}
-          · kept as it is
-        </p>
+        <Lane
+          label="Other"
+          colour="#aaa"
+          meta={secs(sum(scan.others))}
+          title="Not found as speech"
+          play={playBtn("o", "the other sounds", scan.others)}
+          pick={chip(to ? name(to) : "Keep as is", "Give to", giveMenu)}
+          state={st?.mix}
+        >
+          <Strip spans={scan.others} d={d} />
+        </Lane>
       )}
-      {scan.others.map((o, i) => {
-        const to = scan.speakers.find((s) => s.id === gives[i]);
-        return (
-          <div key={`o${i}`} className="rvrow oth" aria-label={`Other sound ${i + 1}`}>
-            {playBtn(`o${i}`, "the other sound", [o])}
-            <span className="rvn">
-              <b>Other sound</b>
-              <small>{secs(o.end - o.start)} · not speech</small>
-            </span>
-            <Strip spans={[o]} d={d} />
-            <span className="rvkeep">{to ? `given to ${name(to)}` : "kept as it is"}</span>
-            <button
-              type="button"
-              className="rvp sm"
-              aria-label="Give to"
-              aria-haspopup="menu"
-              onClick={(e) => giveMenu(e, i)}
-            >
-              <span>{to ? name(to) : "Give to"}</span>
-            </button>
-          </div>
-        );
-      })}
       {scan.overlaps.length > 0 && (
-        <>
-          <div className="rvrow ovl" aria-label="Both speak">
-            <span />
-            <span className="rvn">
-              <b>Both speak</b>
-              <small>{secs(overlap)}</small>
+        <Lane
+          label="Both"
+          colour="var(--bad)"
+          meta={secs(sum(scan.overlaps))}
+          title="Where both speak"
+          className="ovl"
+          pick={
+            <span className="rvkeep">
+              <TriangleAlert size={14} aria-hidden />
+              Kept as is
             </span>
-            <Strip spans={scan.overlaps} d={d} />
-            <span className="rvkeep">kept as it is</span>
-          </div>
-          <p className="m-0 text-[12px] text-warn">
-            {secs(overlap)} where both speak · kept as it is
-          </p>
-        </>
+          }
+          state={st?.mix}
+        >
+          <Strip spans={scan.overlaps} d={d} />
+        </Lane>
       )}
+      <Lane
+        label="Background"
+        colour="var(--s5)"
+        title={levelText(scan.background_db)}
+        pick={<span className="mono text-[12px]">{dbText(bg)}</span>}
+        state={st?.separate}
+      >
+        <Range
+          aria-label="Background level"
+          min={-24}
+          max={6}
+          step={1}
+          value={bg}
+          disabled={!!run || !onBg}
+          onChange={(e) => onBg?.(Number(e.target.value))}
+          className="min-w-0 flex-1 accent-a1"
+        />
+      </Lane>
     </div>
   );
 }
@@ -1035,78 +1114,46 @@ export function Step({ state, label, note }: { state: StepState; label: string; 
   );
 }
 
-/** Running (frame 2b): the take with Revoicing…, the steps from the run's phases, the bar, Stop and Close (it keeps
- * running). */
+/** Running (G16): the lanes show each step (above); the footer the bar, "20 s left · host", Stop and Close (it keeps
+ * running); a failed run its reason and Revoice again. */
 function Running({
-  take: t,
   run,
   error,
-  scan,
-  picks,
   onStop,
   onAgain,
   onClose,
 }: {
-  take: Take;
   run: Run;
   error?: string;
-  scan: Scan | null;
-  picks: Record<string, VoicePick>;
   onStop: () => void;
   onAgain: () => void;
   onClose: () => void;
 }) {
-  const p = useLinked(1);
-  const st = phaseStates(run);
   const left = run.progress?.eta_s;
   return (
     <>
-      <TakeMedia take={t} p={p} i={0} muted={false} mark="Revoicing…" name={t.title} />
-      <div className="rvsteps">
-        <Step state={st.separate} label="Separate dialogue and background" />
-        <Step state="done" label="Find speakers" note="from the scan" />
-        {(scan?.speakers ?? []).map((s) => {
-          const to = targetName(picks[s.id]);
-          return (
-            to && (
-              <Step
-                key={s.id}
-                state={st.convert}
-                label={`Convert ${s.label || s.id} → ${to}`}
-                note={
-                  st.convert === "run" && run.progress?.of
-                    ? `${run.progress.step} of ${run.progress.of} steps`
-                    : undefined
-                }
-              />
-            )
-          );
-        })}
-        <Step state={st.mix} label={t.kind === "video" ? "Mix and copy the picture" : "Mix"} />
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-s4" aria-hidden>
-        <span
-          className="block h-1.5 rounded-full bg-a1"
-          style={{ width: `${Math.round(fraction(run) * 100)}%` }}
-        />
-      </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <span className="mono mr-auto text-[11px] text-t2">
-          {[left ? `about ${Math.round(left)} s left` : "", run.host ?? ""]
-            .filter(Boolean)
-            .join(" · ")}
+      <div className="mfoot">
+        <span className="block h-1.5 w-[200px] overflow-hidden rounded-full bg-s4" aria-hidden>
+          <span
+            className="block h-1.5 rounded-full bg-a1"
+            style={{ width: `${Math.round(fraction(run) * 100)}%` }}
+          />
         </span>
+        <span className="mfoot-st">
+          {[left ? `${Math.round(left)} s left` : "", run.host ?? ""].filter(Boolean).join(" · ")}
+        </span>
+        <span className="grow" />
         {error ? (
-          <button type="button" className="chip bevel" onClick={onAgain}>
+          <button type="button" className="ghost h-key" onClick={onAgain}>
             Revoice again
           </button>
         ) : (
-          <button type="button" className="chip bevel" onClick={onStop}>
-            <Square size={12} aria-hidden /> Stop
+          <button type="button" className="ghost h-key" onClick={onStop}>
+            Stop
           </button>
         )}
-        <button type="button" className="chip bevel" onClick={onClose}>
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Close
         </button>
       </div>
@@ -1114,8 +1161,8 @@ function Running({
   );
 }
 
-/** The result (frame 3a): the original (A) and the new take (B) in step, Hear A / Hear B, the sync line, each
- * speaker's line; Revoice again, Show in Gallery, Keep. */
+/** The result (G16, per G13): the original (A) and the new take (B) in step, Hear A / Hear B; what each speaker
+ * became and the sync in one line; Revoice again, Show in Gallery, Done. */
 function Result({
   take: t,
   made,
@@ -1164,52 +1211,30 @@ function Result({
           </Controls>
         </>
       )}
-      <div className="rvsum">
-        <span className="rvok big">
-          <Check size={16} strokeWidth={3} aria-hidden />
-        </span>
-        <span>
-          <b>{syncLine(rep)}</b>
-          <small>
-            {rep?.notes.length
-              ? rep.notes.join(" · ")
-              : t.kind === "video"
-                ? "every line fits its sample length; the video stream is copied"
-                : "every line fits its sample length"}
-          </small>
-        </span>
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-2">
-        {(scan?.speakers ?? []).map((s, i) => {
+      {/* G16: what each speaker became and the sync, one line */}
+      <p className="mono m-0 flex flex-wrap gap-x-1.5 text-[12px] text-t2">
+        {(scan?.speakers ?? []).map((s) => {
           const to = targetName(picks[s.id]);
           return (
-            <div
-              key={s.id}
-              className="flex items-center gap-2 rounded-field bg-s3 px-3 py-2 text-[13px]"
-              style={{ "--c": colourOf(i) } as React.CSSProperties}
-            >
-              <i className="rvsw" />
-              <span className="min-w-0 flex-1 truncate">
-                {to ? `${s.label || s.id} → ${to}` : `${s.label || s.id} kept`}
-              </span>
-              <span className="mono text-[11px] text-t2">{secs(s.seconds)}</span>
-            </div>
+            <Fragment key={s.id}>
+              <span>{to ? `${s.label || s.id} → ${to}` : `${s.label || s.id} kept`}</span>
+              <span aria-hidden>·</span>
+            </Fragment>
           );
         })}
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <span className="mono mr-auto truncate text-[11px] text-t2">
-          Made with Revoice · {made.title}
-        </span>
-        <button type="button" className="chip bevel" onClick={onAgain}>
+        <span title={rep?.notes.join(" · ") || undefined}>{syncLine(rep)}</span>
+      </p>
+      <div className="mfoot">
+        <button type="button" className="ghost h-key" onClick={onAgain}>
           Revoice again
         </button>
         {onShow && (
-          <button type="button" className="chip bevel" onClick={onShow}>
+          <button type="button" className="ghost h-key" onClick={onShow}>
             Show in Gallery
           </button>
         )}
-        <button type="button" className="key h-9 rounded-xl px-[18px]" onClick={onClose}>
+        <span className="grow" />
+        <button type="button" className="key" onClick={onClose}>
           Done
         </button>
       </div>

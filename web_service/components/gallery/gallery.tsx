@@ -731,7 +731,9 @@ export function Gallery({
   }
   useEffect(() => {
     if (shown)
-      document.querySelector(`[data-take="${CSS.escape(shown)}"]`)?.scrollIntoView?.({ block: "nearest" });
+      document
+        .querySelector(`[data-take="${CSS.escape(shown)}"]`)
+        ?.scrollIntoView?.({ block: "nearest" });
   }, [shown]);
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(new Set());
