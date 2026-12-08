@@ -3,14 +3,15 @@
 // the style tiles, options, texts and Advanced in the Inspector; the inputs, prompt, chips and the Generate key with
 // its cost in the composer; the stills strip and, while Stills first waits, Fix and Render; Made with on a code take.
 import { useEffect, useRef, useState } from "react";
-import { Code2, Download, Pencil, Plus, X } from "lucide-react";
+import { Code2, Download, MoreHorizontal, Pencil, Plus, X } from "lucide-react";
+import { openMenu } from "@/components/context-menu";
 import { CodeOptions, CodeTexts, CustomSize, fieldOf } from "@/components/create/code-form";
 import { useUser } from "@/components/shell";
 import { ChipPop, Tile } from "@/components/create/form";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { StylePicker } from "@/components/create/style-picker";
 import { useTakes } from "@/lib/take-cache";
-import { downloadCode, openTakeDialog } from "@/components/take/dialogs";
+import { codeActions, downloadCode, openTakeDialog } from "@/components/take/dialogs";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl, clock } from "@/lib/format";
 import { isActive, renderTime } from "@/lib/runs";
@@ -329,8 +330,8 @@ export function CodeButtons({ take }: { take: Take }) {
   );
 }
 
-/** Made with on a code take (frame 4): style and version, writer, tokens, render time and host, size; Edit… and
- * Code. */
+/** Made with on a code take (RedesignCreateDeep CD14): one line (style, tokens, render time, host) and a ⋯ with the
+ * take's code rows (Edit code shot…, Re-render…, Download code); a right-click opens the same menu. */
 function MadeWith({
   take,
   styles,
@@ -341,46 +342,35 @@ function MadeWith({
   styles: Style[] | null;
   hostLabel: (h: string) => string;
 }) {
-  const v = take.video;
-  const size = [
-    take.width && take.height && `${take.width} × ${take.height}`,
-    v?.fps && `${+v.fps.toFixed(2)} fps`,
-    v && lengthText(Math.round(v.duration_s)),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  const render = [
+  const [error, setError] = useState("");
+  const line = [
+    codeRows(take, styles)[0][1].split(" · ")[0],
+    tokensText(take.code!.tokens),
     renderTime(take.made_with?.render_s).replace("⏱ ", ""),
     take.made_with?.host && hostLabel(take.made_with.host),
   ]
     .filter(Boolean)
     .join(" · ");
-  const rows: [string, string, boolean?][] = [
-    ...codeRows(take, styles).map(
-      ([k, val]) => [k, val, k === "Tokens"] as [string, string, boolean],
-    ),
-    ...(render ? [["Render", render, true] as [string, string, boolean]] : []),
-    ...(size ? [["Size", size, true] as [string, string, boolean]] : []),
-  ];
+  const menu = (e: React.MouseEvent) =>
+    openMenu(e, { title: take.title, items: codeActions(take, { onError: setError }) });
   return (
-    <section
-      aria-label="Made with"
-      className="flex flex-col gap-2.5 rounded-[14px] bg-s1 px-3.5 py-3"
-    >
-      <h2 className="heading flex items-center">
-        Made with
-        <span className="grow" />
-        <CodeMark />
-      </h2>
-      <dl className="m-0 grid grid-cols-[56px_1fr] gap-x-2.5 gap-y-1 text-[13px]">
-        {rows.map(([k, val, mono]) => (
-          <div key={k} className="contents">
-            <dt className="text-t2">{k}</dt>
-            <dd className={`m-0 ${mono ? "mono text-[12px]" : ""}`}>{val}</dd>
-          </div>
-        ))}
-      </dl>
-      <CodeButtons take={take} />
+    <section aria-label="Made with" className="flex flex-col gap-2" onContextMenu={menu}>
+      <h2 className="heading">Made with</h2>
+      <div className="flex items-center gap-1.5">
+        <span className="mono min-w-0 grow truncate text-meta text-t2" title={line}>
+          {line}
+        </span>
+        <button
+          type="button"
+          className="ghost size-7 shrink-0 p-0"
+          aria-label="More for Made with"
+          aria-haspopup="menu"
+          onClick={menu}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </div>
+      {error && <p className="m-0 text-meta text-bad">{error}</p>}
     </section>
   );
 }
@@ -597,7 +587,10 @@ export function CodeComposer({
   const why = blocked ?? formWhy(style, form);
   const fits = plan?.plan?.code?.fits ?? plan?.error ?? null;
   const short = (s: string) => s.split(":")[0];
-  const line = why ?? (fits ? short(fits) : plan?.plan?.code ? costText(plan.plan.code) : "");
+  // CD14: "≈ 1 min · 30k" (the key says what the number is)
+  const line =
+    why ??
+    (fits ? short(fits) : plan?.plan?.code ? costText(plan.plan.code).replace(/ tokens$/, "") : "");
   const stills = stillsOn(form, style);
   return (
     <form
@@ -622,7 +615,9 @@ export function CodeComposer({
                   ...form,
                   inputs: { ...form.inputs, [i.name]: id },
                   // a clip under the shot: the shot as long as the clip; cleared: the default length
-                  ...(i.accepts === "video" && t?.video ? { length: clipLength(t.video.duration_s) } : {}),
+                  ...(i.accepts === "video" && t?.video
+                    ? { length: clipLength(t.video.duration_s) }
+                    : {}),
                   ...(i.accepts === "video" && !id ? { length: NEW_FORM.length } : {}),
                 })
               }
@@ -747,26 +742,15 @@ export function CodeComposer({
           open={pop === "code-sound"}
           setOpen={setPop}
         />
-        <span className="chip bevel inline-flex items-center gap-2 rounded-field bg-s4">
-          <span id="code-stills-l">Stills first</span>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={stills}
-            aria-labelledby="code-stills-l"
-            onClick={() => setForm({ ...form, stills: !stills })}
-            className="flex h-5 w-[34px] shrink-0 rounded-full border border-line p-0.5"
-            style={{ background: stills ? "var(--a1)" : "var(--s1)" }}
-          >
-            <span
-              className="block size-3.5 rounded-full transition-transform"
-              style={{
-                background: stills ? "var(--on1)" : "var(--t2)",
-                transform: stills ? "translateX(14px)" : undefined,
-              }}
-            />
-          </button>
-        </span>
+        {/* CD14: a toggle chip, on when pressed */}
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={stills}
+          onClick={() => setForm({ ...form, stills: !stills })}
+        >
+          Stills first
+        </button>
         {settings}
         <button
           type="submit"
@@ -947,56 +931,96 @@ export function CodeWait({
   };
   const canFix = c.round < 3;
   return (
+    <FixBar
+      label="Stills first"
+      note={note}
+      setNote={setNote}
+      busy={busy}
+      // CD15: after 3 rounds the field says so and only Render goes
+      placeholder={canFix ? "Change" : `${c.round} / 3 fixes used`}
+      canFix={canFix}
+      guess={fixGuess(c)}
+      onFix={() => void go("fix")}
+      focus={focus}
+      stop={stop}
+    >
+      <button
+        type="button"
+        className="key flex h-9 shrink-0 items-center gap-2 bg-a2 px-4 text-[var(--on2)]"
+        disabled={busy}
+        onClick={() => void go("render")}
+      >
+        <span className="text-ui">Render</span>
+        <span className="mono text-micro">
+          {render != null ? `≈ ${durText(render)} · ` : ""}0 tokens
+        </span>
+      </button>
+    </FixBar>
+  );
+}
+
+/** The wait bar (RedesignCreateDeep CD15): the change field, Fix with its token guess and Stop as ghosts, then the
+ * key (Render) when there is one. */
+function FixBar({
+  label,
+  note,
+  setNote,
+  busy,
+  placeholder,
+  canFix = true,
+  guess,
+  onFix,
+  focus,
+  stop,
+  children,
+}: {
+  label: string;
+  note: string;
+  setNote: (s: string) => void;
+  busy: boolean;
+  placeholder: string;
+  canFix?: boolean;
+  /** Fix's token guess, when known */
+  guess?: number;
+  onFix: () => void;
+  focus?: boolean;
+  stop?: () => void;
+  children?: React.ReactNode;
+}) {
+  return (
     <div
-      className="panel flex shrink-0 items-center gap-2.5 bg-s2 p-2.5"
+      className="panel flex shrink-0 items-center gap-2 bg-s2 p-2"
       role="group"
-      aria-label="Stills first"
+      aria-label={label}
     >
       <input
         autoFocus={focus}
         aria-label="Change"
-        placeholder={canFix ? "What to change" : "Fixes used: Render"}
+        placeholder={placeholder}
         disabled={!canFix || busy}
         value={note}
         maxLength={500}
         onChange={(e) => setNote(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && note.trim()) void go("fix");
+          if (e.key === "Enter" && note.trim()) onFix();
         }}
-        className="h-11 min-w-0 flex-1 rounded-field border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
+        className="h-9 min-w-0 flex-1 rounded-field border-0 bg-s1 px-2.5 text-body text-t1 outline-0 placeholder:text-t2"
       />
       <button
         type="button"
-        className="bevel h-11 shrink-0 rounded-field border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
+        className="ghost shrink-0"
         disabled={!canFix || busy || !note.trim()}
-        onClick={() => void go("fix")}
+        onClick={onFix}
       >
-        Fix{" "}
-        <span className="mono text-[11px] font-normal text-t2">
-          · ≈ {tokensText(fixGuess(c))} tokens
-        </span>
+        Fix
+        {guess != null && <span className="mono text-micro">≈ {tokensText(guess)}</span>}
       </button>
       {stop && (
-        <button
-          type="button"
-          className="bevel h-11 shrink-0 rounded-field border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
-          disabled={busy}
-          onClick={stop}
-        >
+        <button type="button" className="ghost shrink-0" disabled={busy} onClick={stop}>
           Stop
         </button>
       )}
-      <button
-        type="button"
-        className="key flex h-14 shrink-0 flex-col items-center justify-center gap-px bg-a2 px-6 text-[var(--on2)]"
-        disabled={busy}
-        onClick={() => void go("render")}
-      >
-        <span className="text-sm">Render</span>
-        <span className="mono text-[11px] font-medium">
-          {render != null ? `≈ ${durText(render)} · ` : ""}0 tokens
-        </span>
-      </button>
+      {children}
     </div>
   );
 }
@@ -1033,32 +1057,15 @@ export function CodeFix({
     }
   };
   return (
-    <div
-      className="panel flex shrink-0 items-center gap-2.5 bg-s2 p-2.5"
-      role="group"
-      aria-label="Fix"
-    >
-      <input
-        aria-label="Change"
-        placeholder="What to change"
-        disabled={busy}
-        value={note}
-        maxLength={500}
-        onChange={(e) => setNote(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && note.trim()) void fix();
-        }}
-        className="h-11 min-w-0 flex-1 rounded-field border-0 bg-s1 px-2.5 text-[14px] text-t1 outline-0 placeholder:text-t2"
-      />
-      <button
-        type="button"
-        className="bevel h-11 shrink-0 rounded-field border border-s5 bg-s3 px-3.5 text-[13px] font-medium"
-        disabled={busy || !note.trim()}
-        onClick={() => void fix()}
-      >
-        Fix
-      </button>
-    </div>
+    <FixBar
+      label="Fix"
+      note={note}
+      setNote={setNote}
+      busy={busy}
+      placeholder="Change"
+      guess={run.code ? fixGuess(run.code) : undefined}
+      onFix={() => void fix()}
+    />
   );
 }
 

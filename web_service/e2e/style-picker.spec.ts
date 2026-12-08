@@ -164,9 +164,6 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(dlg).toBeHidden();
   const tabletop = inspector.getByRole("button", { name: "Style: Tabletop" });
   await expect(tabletop).toBeFocused();
-  await expect(page.getByRole("button", { name: /Change workflow/ })).toContainText(
-    "Code · Tabletop",
-  );
 
   // frame 4: All opens it again; Esc: the menu, then the search, then the browser
   await inspector.getByRole("button", { name: "All 16" }).click();

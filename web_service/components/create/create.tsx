@@ -224,6 +224,7 @@ import {
   refIds,
 } from "@/lib/refs";
 import type { GraphProps } from "@/components/graph/graph";
+import { GraphLoading } from "@/components/graph/loading";
 import { useScreenTools } from "@/components/assistant/tools";
 import { useLibraryDialog } from "@/components/assistant/library";
 import { createTools } from "@/components/create/assistant";
@@ -259,11 +260,7 @@ const GraphView = dynamic<GraphProps>(
   () => import("@/components/graph/graph").then((m) => m.GraphView),
   {
     ssr: false,
-    loading: () => (
-      <main className="flex min-w-0 flex-[999_1_560px] items-center justify-center p-5 text-t2">
-        Loading the graph…
-      </main>
-    ),
+    loading: () => <GraphLoading />,
   },
 );
 
@@ -2274,7 +2271,8 @@ export function Create({
                       ? "Write a prompt"
                       : "";
   // RedesignCreate S1 (Shell 3.5's header line): session ▾ | kinds ▸ workflow ▾ … Studio/Graph, memory
-  const topBar = (badge?: string, extra?: React.ReactNode) => (
+  // `meta`: the Graph view's counts and save state, after its workflow ▾ (CD16)
+  const topBar = (badge?: string, extra?: React.ReactNode, meta?: React.ReactNode) => (
     <header className="flex min-h-header flex-wrap items-center gap-2.5">
       <SessionMenu
         sessions={sessions}
@@ -2323,7 +2321,8 @@ export function Create({
           label={
             badge ??
             (code
-              ? ["Code", codeStyle?.title].filter(Boolean).join(" · ")
+              ? // CD14: the workflow's name; the style is the Inspector's
+                (workflow?.title ?? "Code")
               : workflow
                 ? workflowLabel
                 : "Workflow")
@@ -2364,17 +2363,24 @@ export function Create({
           ))}
         </div>
       )}
+      {meta}
       <div className="grow" />
       {extra}
-      {/* a code shot has no graph to edit: studio fills its render node */}
-      {workflow && !code && (
+      {workflow && (
         <div role="group" aria-label="View" className="seg">
           {(["studio", "graph"] as const).map((v) => (
             <button
               key={v}
               type="button"
-              aria-pressed={view === v}
-              title={`${v === "studio" ? "Studio" : "Graph"} (⌘ or Ctrl + \\)`}
+              aria-pressed={code ? v === "studio" : view === v}
+              // CD14: a code shot has no graph to edit (studio fills its render node): Graph greyed, why on hover
+              disabled={code && v === "graph"}
+              className="disabled:opacity-40"
+              title={
+                code && v === "graph"
+                  ? "Code has no graph"
+                  : `${v === "studio" ? "Studio" : "Graph"} (⌘ or Ctrl + \\)`
+              }
               onClick={() => setView(v)}
             >
               {v === "studio" ? "Studio" : "Graph"}
@@ -2535,9 +2541,9 @@ export function Create({
         <GraphView
           workflow={workflow}
           palette={palette}
-          topBar={(badge, extra) => (
+          topBar={(badge, extra, meta) => (
             <>
-              {topBar(badge, extra)}
+              {topBar(badge, extra, meta)}
               {error && <ErrorNote>{error}</ErrorNote>}
             </>
           )}
@@ -3088,6 +3094,7 @@ export function Create({
             )}
             onDone={(r) => put(runsRef.current.map((x) => (x.id === r.id ? r : x)))}
             onError={setError}
+            stop={() => void cancel(shown.id)}
           />
         ) : code ? (
           <div className="flex shrink-0 flex-wrap items-stretch gap-2.5">

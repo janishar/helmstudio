@@ -226,6 +226,16 @@ export function StylePicker({
           </span>
           <ChevronDown size={16} aria-hidden />
         </button>
+      ) : list && !list.styles.length ? (
+        // CD14 "Style · none": one line, Plugins › for an admin
+        <p className="m-0 flex items-center gap-2 text-ui">
+          <span className="text-t2">No styles</span>
+          {menu.admin && (
+            <Link className="lk" href={settingsHref("plugins")}>
+              Plugins ›
+            </Link>
+          )}
+        </p>
       ) : (
         !error && (
           <div className="cs-sc sk" aria-hidden>
@@ -245,7 +255,7 @@ export function StylePicker({
       )}
       {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
       {menu.error && <ErrorNote>{menu.error}</ErrorNote>}
-      {list && (
+      {list && list.styles.length > 0 && (
         <div className="cs-qr" role="group" aria-label="Quick styles">
           {quick.map((s) => (
             <button
