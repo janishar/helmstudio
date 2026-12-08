@@ -111,6 +111,15 @@ This section owns version numbers; other sections name libraries without them.
 | Docker CLI (shipped in the app) | 29.10.0 (`docker-29.10.0.tgz`, download.docker.com static aarch64, with its `.sha256`) |
 | Docker Compose (shipped in the app) | v5.7.1 (`docker-compose-darwin-aarch64`), the CLI plugin |
 
+**GitHub Actions** (`.github/workflows/release-images.yml`; major tags, all on Node 24, none on retired Node 20; alpha.13 row 8)
+
+| Action | Version |
+|---|---|
+| actions/checkout, setup-go, setup-node, upload-artifact | v7 |
+| actions/download-artifact | v8 (artifact names stay unique per upload; `merge-multiple` as v4) |
+| docker/build-push-action | v7 |
+| docker/login-action, docker/setup-buildx-action | v4 |
+
 ### 18.2 Things that must move together
 
 - `langchain-core`, `langchain-openai` and `langgraph`: each release line
