@@ -34,6 +34,7 @@ import {
 import { key, mod, openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ErrorNote, Toast } from "@/components/kit";
+import { MoreText } from "@/components/expand-text";
 import { CodeStills, useCodeStyles } from "@/components/create/code";
 import { safeUrl } from "@/lib/format";
 import { CodeChangeDialog, type Changing } from "@/components/magic/code-change";
@@ -2417,9 +2418,12 @@ function BlockPanel({
         </div>
       )}
       {(b.request.prompt || b.request.line) && (
-        <p className="m-0 text-[13px] leading-[18px] text-t1b">
-          {b.request.line ? `"${b.request.line}"` : b.request.prompt}
-        </p>
+        // 4 lines then More (owner, 2026-12-08)
+        <MoreText
+          key={b.id}
+          text={b.request.line ? `"${b.request.line}"` : b.request.prompt!}
+          className="text-[13px] leading-[18px] text-t1b"
+        />
       )}
       <div className="kv">
         <div>

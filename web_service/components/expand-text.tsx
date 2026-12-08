@@ -176,3 +176,64 @@ export function SavedTextArea({
     />
   );
 }
+
+/** Read-only long text: `lines` lines, then More / Less when it is longer (owner, 2026-12-08: "the text is big in
+ * these cases show few line and a button to expand it"). Measured, so short text has no button. Give it
+ * `key={text}` where the text can change under it, so a new text starts clamped. */
+export function MoreText({
+  text,
+  lines = 4,
+  className = "",
+}: {
+  text: string;
+  lines?: number;
+  className?: string;
+}) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const id = useId();
+  const [over, setOver] = useState(false);
+  const [open, setOpen] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a layout measure, read before paint
+    const measure = () => setOver(el.scrollHeight > el.clientHeight + 1);
+    measure();
+    // measured again when its width changes (a panel resized)
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [text, open]);
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <p
+        ref={ref}
+        id={id}
+        className={`m-0 break-words whitespace-pre-line ${className}`}
+        style={
+          open
+            ? undefined
+            : {
+                display: "-webkit-box",
+                WebkitBoxOrient: "vertical",
+                WebkitLineClamp: lines,
+                overflow: "hidden",
+              }
+        }
+      >
+        {text}
+      </p>
+      {(over || open) && (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+          className="text-meta font-semibold text-a1 hover:underline"
+        >
+          {open ? "Less" : "More"}
+        </button>
+      )}
+    </div>
+  );
+}

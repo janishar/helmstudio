@@ -13,6 +13,7 @@ import { metaLine, sizeSeed, songLine, soundOf, templateLine } from "@/lib/takes
 import { Modal, Skeleton } from "@/components/kit";
 import { Thumb } from "@/components/media";
 import { Inputs } from "@/components/gallery/inputs";
+import { MoreText } from "@/components/expand-text";
 import { RefThumbs } from "@/components/create/refs";
 
 type Got =
@@ -43,7 +44,6 @@ export function WhatWentIn({
   onTake?: (t: S<"Take">) => void;
 }) {
   const [got, setGot] = useState<Got | null>(null);
-  const [long, setLong] = useState(false);
   useEffect(() => {
     let stop = false;
     const done = (g: Got) => !stop && setGot(g);
@@ -167,12 +167,7 @@ export function WhatWentIn({
               <h3 className="heading m-0">Prompt</h3>
               <CopyKey text={text} what="prompt" />
             </div>
-            <p
-              className={`m-0 cursor-pointer text-ui break-words whitespace-pre-line ${long ? "" : "line-clamp-3"}`}
-              onClick={() => setLong((x) => !x)}
-            >
-              {text}
-            </p>
+            <MoreText text={text} lines={3} className="text-ui" />
           </section>
         )}
         {lyrics && (
