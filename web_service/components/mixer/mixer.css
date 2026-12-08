@@ -404,9 +404,6 @@
   display: block;
   flex: 0 0 auto;
 }
-.mx .mx-kn .va {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--a1) 65%, transparent));
-}
 .mx .mx-kv {
   font:
     700 10px "JetBrains Mono",
