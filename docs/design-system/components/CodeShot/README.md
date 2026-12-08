@@ -27,7 +27,7 @@ As built in phase 4 (Edit, menus, the Gallery):
 
 As built in phase 5 (style packs, board frame 6):
 
-- **Pack row** (Hub › Plugins table): the title, under it "1.1.0 · helmstudio · Apache-2.0 · built in" (mono 12px `t2`; "yours" for one in `~/.helm/plugins`), the kind tag "Code styles", "16 styles" in the third cell, Status On / Off (or the scan's problem, faded, Remove only, when it can't be read), and the row's chips: **Enable** / **Disable**, then **Remove** for yours only (a built-in pack comes back on at the next scan).
+- **Pack row** (Hub › Plugins table): the title, under it "1.1.0 · helmstudio · Apache-2.0 · built in" (mono 12px `t2`; "yours" for one in `~/.helm/plugins`), the kind tag "Code styles", "17 styles" in the third cell, Status On / Off (or the scan's problem, faded, Remove only, when it can't be read), and the row's chips: **Enable** / **Disable**, then **Remove** for yours only (a built-in pack comes back on at the next scan).
 - **Pack menu** (ContextMenu on the row): **Enable** or **Disable**, then **Remove…** for yours.
 - **Pack aside**: the title and the on/off switch, the description, rows Version, Author, Licence, Folder, then **Styles** with the count at the right and one line per style: its thumb (72 × 40, 6px corners), the title (13px/600), the "2D" / "3D" tag (3D on `a2` / `on2`).
 - **The 17 styles' thumbs** are stills of their own starter pages (480 × 270 WebP): Cutline, Brushtale, Hand Crank, Foldstage, Tabletop, Lampshade, Leadlight, Gougework, Blackout, Facetland, Deepfield, Eightfold, Routeworn, Chalkline, Wordbeat, Vector, Free.
@@ -51,7 +51,7 @@ As built, alpha.11 row 18 (board `docs/mock/CodeShotStyles.dc.html`, approved 20
 - **Keys**: `/` focuses search; ↓ from search rings the first tile (Recent's first when not filtering); arrows move the ring across sections; ↵ uses and closes (grid only, never while search has focus); Esc closes an open menu first, then clears the search, then closes the browser. Closing returns focus to the StyleCard. The card and quick thumbs are reachable by Tab.
 - **Loading**: skeleton tiles (`sk`). **Load error**: an ErrorNote with the reason and Retry, in the grid pane and the Inspector (also when a reload fails with the list shown; Generate says the same). The list is asked again as a code run ends, so Recent stays current. With no pick yet the form holds the first style, so it too shows "Style is off" when its pack goes off, never the next pack's style. The Assistant and helm mcp read a guide with `code_style_guide`. **No thumb**: the name's initials on `s3` (`ph`).
 - **A new style for a take**: pick it in Create and Generate. Edit keeps the take's style (plan 59); Restyle would need its own plan row and a contract change.
-- Packs may add per style a 3 s `loop.webp` (480 × 270, 12 fps), made from the golden render's first 3 s by `runner_service/tests/test_code_render.py --loops`, not by hand; without it the still thumb shows. All 16 built-in styles have theirs.
+- Packs may add per style a 3 s `loop.webp` (480 × 270, 12 fps), made from the golden render's first 3 s by `runner_service/tests/test_code_render.py --loops`, not by hand; without it the still thumb shows. All 17 built-in styles have theirs.
 
 Built, alpha.11 row 19 (plan 60 phase 2, Code shots in Magic; board `docs/mock/MagicCodeShots.dc.html`; `web_service/components/magic/code-dialog.tsx`, `code-change.tsx`, `lib/magic-code.ts`, the classes in `components/magic/magic.css`): a Code shot is a Video block whose model is Code.
 
