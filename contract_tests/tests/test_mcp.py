@@ -7,11 +7,12 @@ import json
 import os
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 
 import pytest
 from conftest import API_KEY, BASE_URL
-from helpers import QUICK, STUDIO, ok, wait_for
+from helpers import NO_SUCH_ID, QUICK, STUDIO, ok, png_bytes, wait_for
 
 CLI = Path(__file__).resolve().parents[2] / "cli"
 
@@ -309,3 +310,56 @@ def test_mcp_designs_a_voice_and_keeps_it_with_consent(mcp):
     assert kept["voice_id"] == made["voice_id"] and kept["revision"] == rev + 1, kept
     assets = structured(mcp.tool("show_board", {"board_id": bid}))["board"]["assets"]
     assert assets[0]["voice_id"] == made["voice_id"]
+
+
+def test_mcp_alpha12_coverage(mcp, api_b, tmp_path):
+    """alpha.12 row 36: upload takes a sound (its length read from the WAV), search_takes sorts by longest,
+    a sequence is renamed, duplicated and deleted, and a batch's controls are tools (stop and delete destructive)."""
+    tools = {t["name"]: t for t in mcp.rpc("tools/list", {})["tools"]}
+    assert {"batch_control", "stop_batch", "manage_timeline", "delete_timeline"} <= set(tools)
+    for name in ("stop_batch", "delete_timeline"):
+        assert tools[name]["annotations"]["destructiveHint"] is True
+    assert tools["batch_control"]["annotations"]["destructiveHint"] is False
+    assert "longest" in tools["search_takes"]["inputSchema"]["properties"]["order"]["enum"]
+
+    song = tmp_path / "song.wav"
+    with wave.open(str(song), "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(48000)
+        w.writeframes(b"\x01\x00" * 72000)  # 1.5 s
+    take = structured(mcp.tool("upload", {"path": str(song), "sound": "music"}))
+    assert (take["kind"], take["sound"], take["audio"]["duration_s"]) == ("audio", "music", 1.5), (
+        take
+    )
+    pic = tmp_path / "pic.png"
+    pic.write_bytes(png_bytes(64, 64))
+    image = structured(mcp.tool("upload", {"path": str(pic)}))
+    longest = structured(mcp.tool("search_takes", {"order": "longest"}))["takes"]
+    assert [t["id"] for t in longest] == [take["id"], image["id"]], longest
+
+    seq = structured(mcp.tool("add_to_timeline", {"take_ids": [image["id"]], "name": "Cut"}))
+    renamed = structured(mcp.tool("manage_timeline", {"timeline_id": seq["id"], "action": "rename", "name": "Cut 2"}))  # fmt: skip
+    assert renamed["name"] == "Cut 2"
+    copy = structured(
+        mcp.tool("manage_timeline", {"timeline_id": seq["id"], "action": "duplicate"})
+    )
+    assert copy["id"] != seq["id"] and copy["name"] == "Cut 2 clone", copy
+    assert structured(mcp.tool("delete_timeline", {"timeline_id": copy["id"]})) == {
+        "deleted": copy["id"]
+    }
+    names = [t["id"] for t in structured(mcp.tool("list_timelines", {}))["timelines"]]
+    assert names == [seq["id"]], names
+
+    # a batch's controls reach the API: an unknown batch is its 404 as a tool error
+    for name, args in (("batch_control", {"action": "pause"}), ("stop_batch", {})):
+        res = mcp.tool(name, {"batch_id": NO_SUCH_ID} | args)
+        assert res.get("isError") and "404" in res["content"][0]["text"], res
+    # another user's sequence is a 404, as is one that does not exist
+    theirs = ok(api_b.post(f"{STUDIO}/timelines", json={}), 201)["id"]
+    for tid in (theirs, NO_SUCH_ID):
+        for name, args in (
+            ("manage_timeline", {"action": "rename", "name": "Mine"}),
+            ("delete_timeline", {}),
+        ):
+            res = mcp.tool(name, {"timeline_id": tid} | args)
+            assert res.get("isError") and "404" in res["content"][0]["text"], res
+    assert ok(api_b.get(f"{STUDIO}/timelines/{theirs}"))["name"] != "Mine"

@@ -228,7 +228,7 @@ func runCmd(args []string, stdout, stderr io.Writer, stop <-chan os.Signal) erro
 		return fmt.Errorf("workflow %s: %w", wfID, err)
 	}
 	wf.upload = func(file string) (string, error) {
-		t, err := c.upload(context.Background(), file)
+		t, err := c.upload(context.Background(), file, 0, "")
 		if err == nil {
 			fmt.Fprintf(stdout, "uploaded %s as take %s\n", file, t.ID)
 		}

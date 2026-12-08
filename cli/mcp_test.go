@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -123,7 +125,7 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 			t.Errorf("%s: annotations %+v, catalog read_only %v destructive %v", name, a, ct.ReadOnly, ct.Destructive)
 		}
 	}
-	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board"} {
+	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline"} {
 		if a := got[name].Annotations; a.ReadOnlyHint || !*a.DestructiveHint {
 			t.Errorf("%s: not destructive: %+v", name, a)
 		}
@@ -1208,5 +1210,172 @@ func TestBoardOpsInlined(t *testing.T) {
 	try, edit := string(cat["try_board_edit"].Input), string(cat["edit_board"].Input)
 	if strings.Contains(try, "$ref") || !strings.Contains(try, `"lane_add"`) || try != edit {
 		t.Fatalf("board ops not inlined the same in both tools:\n%.300s\n%.300s", try, edit)
+	}
+}
+
+// alpha.12 row 36: upload takes a sound, its length read from a WAV header, else ffprobe, else the duration_s given.
+func TestMCPUploadAudio(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	var bodies []map[string]any
+	f.extra["POST /v1/studio/uploads"] = func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		bodies = append(bodies, b)
+		w.WriteHeader(201)
+		fmt.Fprintf(w, `{"take_id":"t1","upload_url":"/files/u/o1/uploads/t1.png?exp=1&bytes=%v&ct=%s&sig=ok","content_type":"x","bytes":1,"expires_at":"2026-01-01T00:00:00Z"}`,
+			b["bytes"], url.QueryEscape(b["content_type"].(string)))
+	}
+	dir := t.TempDir()
+	// 1.5 s of 16-bit stereo 48 kHz (byte rate 192000), a LIST chunk before data
+	wav := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x02\x00\x80\xbb\x00\x00\x00\xee\x02\x00\x04\x00\x10\x00LIST\x03\x00\x00\x00abc\x00data\x00\x65\x04\x00")
+	wav = append(wav, make([]byte, 288000)...)
+	files := map[string][]byte{"song.wav": wav, "song.mp3": []byte("ID3 not really"), "song.m4a": []byte("....ftypM4A ")}
+	for n, b := range files {
+		if err := os.WriteFile(filepath.Join(dir, n), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	defer func(p func(string) (float64, error)) { probeLength = p }(probeLength)
+	probeLength = func(p string) (float64, error) {
+		if strings.HasSuffix(p, ".m4a") {
+			return 0, errors.New("ffprobe: not found")
+		}
+		return 61.25, nil
+	}
+	if res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.wav"), "sound": "music"}); res.IsError {
+		t.Fatal(text(res))
+	}
+	if res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.mp3")}); res.IsError {
+		t.Fatal(text(res))
+	}
+	res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.m4a")})
+	if !res.IsError || !strings.Contains(text(res), "give its duration") {
+		t.Fatalf("m4a without ffprobe: %s", text(res))
+	}
+	if res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.m4a"), "duration_s": 12.5}); res.IsError {
+		t.Fatal(text(res))
+	}
+	want := []string{
+		fmt.Sprintf("map[bytes:%d content_type:audio/wav duration_s:1.5 filename:song.wav sound:music]", len(wav)),
+		"map[bytes:14 content_type:audio/mpeg duration_s:61.25 filename:song.mp3]",
+		"map[bytes:12 content_type:audio/mp4 duration_s:12.5 filename:song.m4a]",
+	}
+	if fmt.Sprint(bodies) != "["+strings.Join(want, " ")+"]" {
+		t.Fatalf("bodies %v\nwant %v", bodies, want)
+	}
+}
+
+// alpha.12 row 36 review: a WAV's data size past the file's end goes to ffprobe; a length of 0 or over 10 minutes
+// is helm's own error; an extensionless WAV is a sound; a sound class on an image is refused.
+func TestAudioLengthChecks(t *testing.T) {
+	hdr := func(data uint32) []byte { // 16-bit mono 48 kHz: byte rate 96000, 1 s of data follows
+		b := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data")
+		b = binary.LittleEndian.AppendUint32(b, data)
+		return append(b, make([]byte, 96000)...)
+	}
+	defer func(p func(string) (float64, error)) { probeLength = p }(probeLength)
+	probed := 0.0
+	probeLength = func(string) (float64, error) { return probed, nil }
+	for _, c := range []struct {
+		data   uint32
+		probed float64
+		want   string
+	}{{96000, 9, "1"}, {960000, 1.25, "1.25"}, {0x7ffff000, 2, "2"}, {960000, 0, "give its duration"}, {960000, 601, "longer than 10 minutes"}} {
+		probed = c.probed
+		b := hdr(c.data)
+		d, err := audioLength(bytes.NewReader(b), int64(len(b)), "x.wav")
+		if got := fmt.Sprint(d); err != nil {
+			got = err.Error()
+			if !strings.Contains(got, c.want) {
+				t.Fatalf("data %d: %s, want %s", c.data, got, c.want)
+			}
+		} else if got != c.want {
+			t.Fatalf("data %d: %s, want %s", c.data, got, c.want)
+		}
+	}
+	f, _, _ := mcpSession(t, "")
+	var ct string
+	f.extra["POST /v1/studio/uploads"] = func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		ct = b["content_type"].(string)
+		w.WriteHeader(422)
+		fmt.Fprint(w, `{"detail":"stop"}`)
+	}
+	dir := t.TempDir()
+	wav, png := filepath.Join(dir, "song"), filepath.Join(dir, "pic.png")
+	_ = os.WriteFile(wav, hdr(96000), 0o600)
+	_ = os.WriteFile(png, []byte("\x89PNG\r\n\x1a\n"), 0o600)
+	c, err := loggedIn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.upload(context.Background(), wav, 0, ""); ct != "audio/wav" {
+		t.Fatalf("extensionless wav: %q %v", ct, err)
+	}
+	if _, err := c.upload(context.Background(), png, 0, "music"); err == nil || !strings.Contains(err.Error(), "only audio has a sound class") {
+		t.Fatalf("sound on an image: %v", err)
+	}
+}
+
+// alpha.12 row 36: the Batches and Sequences menus over MCP.
+func TestMCPBatchControlAndManageTimeline(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	const id = "aaaaaaaa-0000-4000-8000-000000000001"
+	var got []string
+	record := func(answer string, status int) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			got = append(got, strings.TrimSpace(fmt.Sprintf("%s %s %s", r.Method, r.URL.Path, b)))
+			w.WriteHeader(status)
+			fmt.Fprint(w, answer)
+		}
+	}
+	for _, a := range []string{"pause", "resume", "stop"} {
+		f.extra["POST /v1/studio/batches/"+id+"/"+a] = record(`{"id":"b"}`, 202)
+	}
+	f.extra["POST /v1/studio/batches/"+id+"/again"] = record(`{"id":"b2"}`, 201)
+	f.extra["POST /v1/studio/batches/"+id+"/rows/3/retry"] = record(`{"row":3}`, 202)
+	f.extra["PATCH /v1/studio/timelines/"+id] = record(`{"id":"tl"}`, 200)
+	f.extra["POST /v1/studio/timelines"] = record(`{"id":"tl2"}`, 201)
+	f.extra["DELETE /v1/studio/timelines/"+id] = record("", 204)
+	for _, c := range []struct {
+		tool string
+		in   map[string]any
+	}{
+		{"batch_control", map[string]any{"batch_id": id, "action": "pause"}},
+		{"batch_control", map[string]any{"batch_id": id, "action": "resume"}},
+		{"batch_control", map[string]any{"batch_id": id, "action": "again"}},
+		{"batch_control", map[string]any{"batch_id": id, "action": "again", "decisions": "again", "title": "B"}},
+		{"batch_control", map[string]any{"batch_id": id, "action": "retry", "row": 3}},
+		{"batch_control", map[string]any{"batch_id": id, "action": "retry", "row": 3, "from_step": 2}},
+		{"stop_batch", map[string]any{"batch_id": id}},
+		{"manage_timeline", map[string]any{"timeline_id": id, "action": "rename", "name": "Cut 2"}},
+		{"manage_timeline", map[string]any{"timeline_id": id, "action": "duplicate"}},
+		{"delete_timeline", map[string]any{"timeline_id": id}},
+	} {
+		if res, _ := call(t, cs, c.tool, c.in); res.IsError {
+			t.Fatalf("%s %v: %s", c.tool, c.in, text(res))
+		}
+	}
+	b := "POST /v1/studio/batches/" + id
+	want := []string{b + "/pause", b + "/resume", b + `/again {"decisions":"same"}`, b + `/again {"decisions":"again","title":"B"}`,
+		b + "/rows/3/retry", b + `/rows/3/retry {"from_step":2}`, b + "/stop",
+		"PATCH /v1/studio/timelines/" + id + ` {"name":"Cut 2"}`, `POST /v1/studio/timelines {"from_timeline_id":"` + id + `"}`,
+		"DELETE /v1/studio/timelines/" + id}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	for msg, in := range map[string]map[string]any{
+		"which row":    {"batch_id": id, "action": "retry"},
+		"the new name": {"timeline_id": id, "action": "rename"},
+	} {
+		tool := "batch_control"
+		if in["timeline_id"] != nil {
+			tool = "manage_timeline"
+		}
+		if res, _ := call(t, cs, tool, in); !res.IsError || !strings.Contains(text(res), msg) {
+			t.Errorf("%s %v: %s", tool, in, text(res))
+		}
 	}
 }

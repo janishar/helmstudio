@@ -58,7 +58,7 @@ Reads (never ask):
 |---|---|
 | `list_workflows`, `get_workflow` | Workflows and their params (types, ranges, defaults) |
 | `plan_run` | Where a run would go and what it would load, before it starts |
-| `search_takes`, `get_take` | The gallery; one take with a small thumbnail the agent can see |
+| `search_takes`, `get_take` | The gallery (newest, oldest, starred, name or longest first); one take with a small thumbnail the agent can see |
 | `list_library` | Elements, looks, voices and LoRAs |
 | `batch_status`, `review_batch` | A batch's rows, steps, decisions and chat; the rows waiting at a gate |
 | `list_timelines`, `show_timeline` | Sequences; one for an agent (every clip flat: ids, times in seconds and frames, its revision) with its exports |
@@ -73,8 +73,10 @@ Writes (your client may ask, depending on its settings):
 |---|---|
 | `run_workflow` | Starts a run and returns at once; at most 4 of this server's runs wait at a time |
 | `cancel_run` | Stops a run |
-| `upload` | A local png, jpeg or webp image becomes a take |
+| `upload` | A local png, jpeg or webp image, or a wav, mp3 or m4a sound (its length from the WAV header or ffprobe, else `duration_s`; `sound`: music, sound or voice), becomes a take |
 | `start_batch`, `pick`, `batch_chat` | Start a batch; answer a gate or judge; talk to the director |
+| `batch_control` | Pause, resume or run again a batch; retry a row (from a step) |
+| `manage_timeline` | Rename or duplicate a sequence |
 | `add_to_timeline`, `export_timeline` | Append takes (a new sequence without an id); export it (`out` waits and saves it; a path without an extension gets the file's, `.mp4` or `.mov`). `settings` (below) |
 
 Marked `destructiveHint` (the client asks before each one). The deletes cannot be undone; a sequence edit can
@@ -87,6 +89,8 @@ Marked `destructiveHint` (the client asks before each one). The deletes cannot b
 | `delete_take` | A take leaves the gallery |
 | `delete_run` | A finished run (its takes stay) |
 | `delete_session` | A session with nothing running (its takes stay) |
+| `delete_timeline` | A sequence (its takes stay) |
+| `stop_batch` | Cancels what a batch has not finished (finished rows stay) |
 
 ### Magic boards
 
