@@ -5,7 +5,7 @@
 // Every edit is lib/timeline's `apply` drawn at once, then its op saved through POST …/edits with the revision it
 // was made on (plan 24 28.8 A; the server's answer replaces the draft); a 409 reloads, says so and re-applies the
 // edit to the new revision once.
-import { isCode } from "@/lib/code";
+import { isCode, isCodeTake } from "@/lib/code";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStoredFlag } from "@/lib/hydrated";
@@ -1363,13 +1363,15 @@ export function TimelineEditor({ id }: { id?: string }) {
                 off,
                 onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
               },
-            made && {
-              id: "clip.rerender",
-              label: "Re-render…",
-              icon: RotateCcw,
-              off,
-              onPick: () => (choose(), setDialog("rerender")),
-            },
+            // row 17: a code shot's one Re-render… is its own (take.code_rerender, in g.run)
+            made &&
+              !isCodeTake(take!) && {
+                id: "clip.rerender",
+                label: "Re-render…",
+                icon: RotateCcw,
+                off,
+                onPick: () => (choose(), setDialog("rerender")),
+              },
             ...g.run,
           ],
           take: [
@@ -2504,7 +2506,10 @@ function ClipPanel({
         <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{title}</h2>
         <span className="text-[12px] text-t2">{sub}</span>
       </div>
-      {take && !c.offline && <TakeButtons items={takeActions(take)} />}
+      {take && !c.offline && (
+        // row 17: a code shot's Re-render… is the Clip row's one
+        <TakeButtons items={takeActions(take).filter((x) => x.id !== "take.code_rerender")} />
+      )}
 
       {c.off && (
         // 1.115 (SoundAndDisable frame 5b): off, with Turn on
@@ -2868,7 +2873,16 @@ function ClipPanel({
         <h3 className="heading">Clip</h3>
         <div className="grid grid-cols-2 gap-2">
           {ti === 0 && take?.workflow_id && !c.offline && (
-            <button type="button" className="act" disabled={busy} onClick={onRerender}>
+            <button
+              type="button"
+              className="act"
+              disabled={busy}
+              onClick={
+                isCodeTake(take)
+                  ? takeActions(take).find((x) => x.id === "take.code_rerender")?.onPick
+                  : onRerender
+              }
+            >
               Re-render…
             </button>
           )}

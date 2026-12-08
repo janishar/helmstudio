@@ -217,6 +217,22 @@ describe("Timeline", () => {
     act(() => openTakeDialog(null));
   });
 
+  it("alpha.12 row 17: a code-shot clip's menu and inspector show Re-render… once (the code one)", async () => {
+    const tl = structuredClone(TL);
+    const id = "aaaaaaaa-0000-4000-8000-000000000002";
+    tl.takes[id] = { ...tl.takes[id], workflow_id: "code-shot" };
+    start({ tl });
+    render(<TakeDialogs />);
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(labels()).toContain("Edit code shot…"));
+    expect(labels().filter((l) => l === "Re-render…")).toHaveLength(1);
+    act(closeMenu);
+    fireEvent.click(clip("c"));
+    const side = await screen.findByRole("complementary", { name: "Clip inspector" });
+    expect(within(side).getAllByRole("button", { name: "Re-render…" })).toHaveLength(1);
+  });
+
   it("Revoice… (API 1.123) on a V1 clip with sound: the dialog on its take; the toast's Use on clip is the replace edit", async () => {
     const made = "aaaaaaaa-0000-4000-8000-000000000003";
     const src = take({
