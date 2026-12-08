@@ -111,9 +111,10 @@ import {
   EST_S,
   estText,
   panelTake,
+  statusOf,
 } from "@/lib/magic";
-import { isSheet, viewName } from "@/lib/magic-assets";
-import { makeFrameOps } from "@/lib/magic-script";
+import { isSheet, sheetTake, viewName } from "@/lib/magic-assets";
+import { makeFrameOps, scenesOf, stages, type Stage } from "@/lib/magic-script";
 import { modelOf, type BlockRun, type Kinds } from "@/lib/magic-standard";
 import { codeRunOf, isCodeBlock, keptRunOf } from "@/lib/magic-code";
 import { durText, fixGuess, tokensText, styleId } from "@/lib/code";
@@ -273,6 +274,8 @@ export type Act = {
   codeRender?: (run: string) => void;
   /** API 1.138: Change… a Code shot's take (its shown one: absent take), or re-render it (`rerender`) */
   codeChange?: (block: string, take?: string, rerender?: boolean) => void;
+  /** plan 62 MD1: a stage's page in the side panel */
+  stage?: (id: Stage["id"]) => void;
 };
 
 const icon = (C: (p: { className?: string }) => React.ReactNode) => C as unknown as LucideIcon;
@@ -1277,15 +1280,18 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
         },
       ],
     };
+  // plan 62 MD19: Add (the dialog, every kind) and the lane's own kind; the others are in the dialog
+  const own = defaultKind(lane);
   return {
     title: `${lane.name} · at ${clock(at, a.doc.target.fps, true)}`,
     items: [
-      ...KINDS.map((k) => ({
-        id: `empty.add.${k}`,
-        label: `Add ${KIND_LABEL[k]}`,
-        icon: kindIcon(k),
-        onPick: () => a.add(lane.id, at, k),
-      })),
+      { id: "empty.add", label: "Add", icon: Plus, onPick: () => a.add(lane.id, at) },
+      {
+        id: `empty.add.${own}`,
+        label: own === "frame" ? "Frame" : KIND_LABEL[own],
+        icon: kindIcon(own),
+        onPick: () => a.add(lane.id, at, own),
+      },
       "-",
       {
         id: "empty.paste",
@@ -1313,13 +1319,18 @@ export function emptyMenu(a: Act, lane: Lane, at: number): { title: string; item
 }
 
 /** An asset in the Assets row. */
-export function assetMenu(a: Act, x: Asset): { title: string; items: Item[] } {
+export function assetMenu(
+  a: Act,
+  x: Asset,
+  /** its dialog's ⋯ (MD5): no Open */
+  inDialog = false,
+): { title: string; items: Item[] } {
   const n = usedIn(a.doc, x.id).length;
   const free = x.kind === "freeform";
   return {
     title: `@${x.handle}`,
     items: [
-      {
+      !inDialog && {
         id: "asset.open",
         label: "Open",
         icon: Maximize2,
@@ -2415,6 +2426,93 @@ function scriptLaneMenu(a: Act, lane: Lane): { title: string; items: Item[] } {
         meta: n ? `${n} scene${n === 1 ? "" : "s"}` : undefined,
         danger: true,
         onPick: () => a.edit({ op: "lane_delete", id: lane.id }),
+      },
+    ],
+  };
+}
+
+/** plan 62 MD1: what a stage's run does now: the things left to do and how they go (none: nothing to run, and why). */
+export function stageWork(a: Act, id: Stage["id"]): { n: number; off?: string; go: () => void } {
+  const d = a.doc;
+  const none = (off: string) => ({ n: 0, off, go: () => undefined });
+  if (id === "breakdown") {
+    // the Assistant breaks one scene down at a time
+    const left = scenesOf(d).filter((s) => !s.request.refs?.length);
+    if (!a.breakDown) return none("Comes with the Assistant");
+    if (!left.length) return none(scenesOf(d).length ? "Every scene is broken down" : "No scenes");
+    return { n: left.length, go: () => a.breakDown!(left[0].id) };
+  }
+  if (id === "sheets") {
+    const left = d.assets.filter((x) => x.kind !== "freeform" && !sheetTake(x));
+    if (!a.views) return none(a.runOff ?? RUNS_OFF);
+    if (!left.length) return none(d.assets.length ? "Every asset has a sheet" : "No assets");
+    return { n: left.length, go: () => left.forEach((x) => a.views!(x.id, [])) };
+  }
+  if (id === "storyboard") {
+    const left = onOnly(d, d.blocks).filter(
+      (b) =>
+        b.kind === "frame" &&
+        (b.request.panels ?? []).some((p) => !panelTake(b, p, a.takes, lookOf(b))),
+    );
+    if (!a.draw) return none(a.runOff ?? RUNS_OFF);
+    if (!left.length)
+      return none(d.blocks.some((b) => b.kind === "frame") ? "Every panel is drawn" : "No frames");
+    return { n: left.length, go: () => left.forEach((b) => a.draw!(b.id)) };
+  }
+  if (id === "shots") {
+    const left = onOnly(d, d.blocks).filter(
+      (b) => b.kind === "video" && !["done", "running"].includes(statusOf(d, b, a.takes).s),
+    );
+    if (a.runOff) return none(a.runOff);
+    if (!left.length)
+      return none(d.blocks.some((b) => b.kind === "video") ? "Every shot is done" : "No shots");
+    return { n: left.length, go: () => a.run(left.map((b) => b.id)) };
+  }
+  return none("Nothing to run");
+}
+
+/** plan 62 MD1: a stage (the stage chip's list, its page's ⋯): Open its page, Run this stage. */
+export function stageMenu(a: Act, id: Stage["id"]): { title: string; items: Item[] } {
+  const s = stages(a.doc, (b) => statusOf(a.doc, b, a.takes).s === "done", String).find(
+    (x) => x.id === id,
+  );
+  const w = stageWork(a, id);
+  return {
+    title: s?.name ?? "Stage",
+    items: [
+      {
+        id: "stage.open",
+        label: "Open",
+        icon: Maximize2,
+        off: a.stage ? undefined : "Comes with the board",
+        onPick: () => a.stage?.(id),
+      },
+      {
+        id: "stage.run",
+        label: "Run this stage",
+        icon: Play,
+        meta: w.n ? String(w.n) : undefined,
+        off: w.off,
+        onPick: w.go,
+      },
+    ],
+  };
+}
+
+/** plan 62 MD6: a colour of the Look (the board's, or a block's own): Remove. */
+export function colourMenu(a: Act, i: number, block?: string): { title: string; items: Item[] } {
+  const { l, put } = lookTarget(a, block);
+  const c = l?.palette[i];
+  return {
+    title: c ? `Colour · ${c.name}` : "Colour",
+    items: [
+      {
+        id: "look.remove_colour",
+        label: "Remove",
+        icon: X,
+        danger: true,
+        off: c ? undefined : "No such colour",
+        onPick: () => l && put({ ...l, palette: l.palette.filter((_, j) => j !== i) }),
       },
     ],
   };

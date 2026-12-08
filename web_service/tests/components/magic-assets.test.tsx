@@ -78,17 +78,17 @@ describe("assets", () => {
     );
     fireEvent.click(within(dlg).getByRole("button", { name: "Make asset" }));
     dlg = screen.getByRole("dialog", { name: /Character · @mara-2/ });
-    expect(within(dlg).getByText(/Not used yet/)).toBeTruthy();
+    expect(within(dlg).getByText("Not used yet")).toBeTruthy();
     // Make sheet (API 1.127): the sheet's 2K size, changed in the setup and kept for the board
     expect(within(dlg).getByText("No sheet")).toBeTruthy();
-    const line = within(dlg).getByRole("button", { name: /^2048 × 2048/ });
-    fireEvent.click(line);
-    const w = within(dlg).getByRole("spinbutton", { name: "Width" });
+    // MD4: the size chip's popup (a popover: hidden in jsdom)
+    within(dlg).getByRole("button", { name: /^2048 × 2048/ });
+    const w = within(dlg).getByRole("spinbutton", { name: "Width", hidden: true });
     fireEvent.change(w, { target: { value: "1536" } });
     fireEvent.blur(w);
     expect(within(dlg).getByRole("button", { name: /^1536 × 2048/ })).toBeTruthy();
-    // No reference (API 1.125): greyed while the sheet is empty; a character has no Detail
-    const noRef = within(dlg).getByRole("switch", { name: "No reference" }) as HTMLButtonElement;
+    // Reference (API 1.125; MD3 says it on): greyed while the sheet is empty; a character has no Detail
+    const noRef = within(dlg).getByRole("switch", { name: "Reference" }) as HTMLButtonElement;
     expect(noRef.disabled).toBe(true);
     expect(within(dlg).queryByRole("textbox", { name: "Detail" })).toBeNull();
     fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
@@ -98,7 +98,8 @@ describe("assets", () => {
       views: [],
       width: 1536,
     });
-    // Add a view: a named single view, at studio's size
+    // Add a view (the Views tab, MD3): a named single view, at studio's size
+    fireEvent.click(within(dlg).getByRole("tab", { name: "Views" }));
     const add = within(dlg).getByRole("textbox", { name: "Add a view" });
     fireEvent.change(add, { target: { value: "Front" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Add" }));
@@ -134,11 +135,14 @@ describe("assets", () => {
     expect(rows.some((t) => t?.startsWith("Make again"))).toBe(true);
     expect(rows.some((t) => /Rename|first frame/.test(t ?? ""))).toBe(false);
     act(closeMenu);
-    // with a sheet, No reference sends reference false (a fresh look; the sheet stays)
-    expect(noRef.disabled).toBe(false);
-    fireEvent.click(noRef);
-    expect(noRef.getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(within(dlg).getByRole("button", { name: /^Make sheet/ }));
+    // with a sheet, Reference off sends reference false (a fresh look; the sheet stays); Make sheet reads Redraw
+    fireEvent.click(within(dlg).getByRole("tab", { name: "Sheet" }));
+    const ref = within(dlg).getByRole("switch", { name: "Reference" }) as HTMLButtonElement;
+    expect(ref.disabled).toBe(false);
+    expect(ref.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(ref);
+    expect(ref.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Redraw sheet/ }));
     await waitFor(() =>
       expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toMatchObject({
         views: [],
@@ -195,7 +199,7 @@ describe("assets", () => {
     const pics = within(dlg).getByRole("list", { name: "Pictures" });
     await waitFor(() => expect(within(pics).getByRole("listitem", { name: "Main" })).toBeTruthy());
     // Add picture: its name and its own prompt, at the size picked
-    const add = () => within(dlg).getByRole("button", { name: /^Add( ·|$)/ }) as HTMLButtonElement;
+    const add = () => within(dlg).getByRole("button", { name: /^Add( ≈|$)/ }) as HTMLButtonElement;
     fireEvent.change(within(dlg).getByRole("textbox", { name: "Name" }), {
       target: { value: "Reverse" },
     });
@@ -244,10 +248,14 @@ describe("assets", () => {
     await board();
     fireEvent.doubleClick(screen.getByRole("button", { name: "Asset @mara, Character" }));
     const dlg = screen.getByRole("dialog", { name: /Character · @mara/ });
-    expect(within(dlg).getByRole("heading", { name: /Used in · 7/ })).toBeTruthy();
-    expect(within(dlg).getByRole("img", { name: "Where it is used, on the board" })).toBeTruthy();
+    // MD5: "Used in 7 ▾" in the title line; its popup the chips and the board small (hidden in jsdom)
+    expect(within(dlg).getByRole("button", { name: /^Used in 7/ })).toBeTruthy();
+    expect(within(dlg).getByRole("heading", { name: /Used in 7/, hidden: true })).toBeTruthy();
     // only the lanes it is used in; no chain line (owner, 2026-12-01)
-    const bars = within(dlg).getByRole("img", { name: "Where it is used, on the board" });
+    const bars = within(dlg).getByRole("img", {
+      name: "Where it is used, on the board",
+      hidden: true,
+    });
     for (const row of bars.children) expect(row.querySelector('[style*="var(--a1)"]')).toBeTruthy();
     expect(within(dlg).queryByText(/first frame chain/)).toBeNull();
   });
@@ -259,17 +267,20 @@ describe("the storyboard", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
       key: "Enter",
     });
-    const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
+    const dlg = screen.getByRole("dialog", { name: /Frame · Frame 3/ });
     expect(
       within(within(dlg).getByRole("list", { name: "Panel list" })).getAllByRole("listitem"),
     ).toHaveLength(6);
-    // Sketch: no panel has a Sketch take yet, Draw makes all six in it
-    fireEvent.click(
-      within(within(dlg).getByRole("group", { name: "Look" })).getByRole("button", {
-        name: "Sketch",
-      }),
-    );
-    fireEvent.click(within(dlg).getByRole("button", { name: "Draw 6" }));
+    // Sketch (the Look chip's popup): no panel has a Sketch take yet, Draw makes all six in it
+    const look = (name: string) =>
+      fireEvent.click(
+        within(within(dlg).getByRole("group", { name: "Look", hidden: true })).getByRole("button", {
+          name,
+          hidden: true,
+        }),
+      );
+    look("Sketch");
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Draw 6/ }));
     await waitFor(() =>
       expect(
         studio.calls.some(
@@ -287,7 +298,14 @@ describe("the storyboard", () => {
     fireEvent.change(within(panel).getByRole("textbox", { name: "Line" }), {
       target: { value: "Mara: Not again." },
     });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Generate from board" }));
+    look("Film");
+    // its ⋯ (MD7): Generate from board, with the dialog's changes first
+    fireEvent.click(within(dlg).getByRole("button", { name: "More" }));
+    fireEvent.click(
+      [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].find((b) =>
+        b.textContent?.startsWith("Generate from board"),
+      )!,
+    );
     // the frame's changes and the new shot, made from it, running
     const shot = screen.getByRole("button", { name: /Video block Shot 4/ });
     expect(await within(shot).findByText(/%/)).toBeTruthy();
@@ -300,16 +318,25 @@ describe("the storyboard", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 1/ }), {
       key: "Enter",
     });
+    // its ⋯ (MD7): Animatic closes the dialog and plays in the player dock
     fireEvent.click(
-      within(screen.getByRole("dialog", { name: /Board · Frame 1/ })).getByRole("button", {
-        name: "Animatic",
+      within(screen.getByRole("dialog", { name: /Frame · Frame 1/ })).getByRole("button", {
+        name: "More",
       }),
     );
-    const cut = screen.getByRole("dialog", { name: /Animatic/ });
+    fireEvent.click(
+      [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].find((b) =>
+        b.textContent?.startsWith("Animatic"),
+      )!,
+    );
+    // MD8: in the player dock while the side panel is open
+    const cut = screen.getByRole("group", { name: "Animatic" });
     expect(within(cut).getAllByRole("listitem")).toHaveLength(18);
-    expect(within(cut).getByText("Frame 1 · panel 1")).toBeTruthy();
-    fireEvent.click(within(cut).getByRole("button", { name: "Next panel" }));
-    expect(await within(cut).findByText("Frame 1 · panel 2")).toBeTruthy();
+    expect(screen.getByText(/^panel 1 · /)).toBeTruthy();
+    fireEvent.keyDown(cut, { key: "ArrowRight" });
+    expect(await screen.findByText(/^panel 2 · /)).toBeTruthy();
+    fireEvent.click(within(cut).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("group", { name: "Animatic" })).toBeNull();
   });
 
   it("@ in a prompt offers the board's assets; a pick writes the handle and joins the refs", async () => {
@@ -317,7 +344,7 @@ describe("the storyboard", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
       key: "Enter",
     });
-    const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
+    const dlg = screen.getByRole("dialog", { name: /Frame · Frame 3/ });
     const box = within(dlg).getByRole("textbox", { name: "What happens" }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "then @um", selectionStart: 8 } });
     box.setSelectionRange(8, 8);

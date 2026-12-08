@@ -122,6 +122,8 @@ export type ReqChip = {
   body: ReactNode;
   /** API 1.138: a switch in the chip, no popup (a Code shot's Stills first) */
   toggle?: { on: boolean; set: (on: boolean) => void };
+  /** plan 62 MD9: a chip of its own in place of the popup chip (Run on's) */
+  own?: ReactNode;
 };
 
 /** A request laid out by the block dialog (plan 53): the top bar's dropdowns, the left pane's texts and references,
@@ -557,30 +559,6 @@ function frameParts({ doc, id, req, kinds, model, takes, set }: FrameArgs) {
         ))}
       </span>
     );
-  // the block dialog's top bar (plan 53): Mode as a dropdown
-  const modeSel = (
-    <select
-      aria-label="Mode"
-      className="dd"
-      value={mode ?? ""}
-      onChange={(e) => {
-        const m = e.target.value === "references" ? refsModel : pairModel;
-        if (m)
-          set({
-            model: m.workflow_id,
-            advanced: undefined,
-            ...(e.target.value === "first_last" ? { panels_look: undefined } : {}),
-          });
-      }}
-    >
-      <option value="references" disabled={!refsModel}>
-        References
-      </option>
-      <option value="first_last" disabled={!pairModel}>
-        First and last
-      </option>
-    </select>
-  );
   const panelsCtl = (
     <span className="seg" role="group" aria-label="Panels">
       {(["film", "sketch"] as const).map((l) => (
@@ -612,7 +590,6 @@ function frameParts({ doc, id, req, kinds, model, takes, set }: FrameArgs) {
     name,
     mode,
     modeCtl,
-    modeSel,
     panelsCtl,
     sketchWhy,
     why,
@@ -690,39 +667,31 @@ export function LookSwitch({
 export const GROW =
   "in min-h-[84px] grow resize-none overflow-y-auto py-2 pr-9 pl-2.5 text-[13px] leading-[22px]";
 
-/** Variant as the block dialog's top bar has it (plan 53): a dropdown of the same choices as VariantField. */
-function VariantSelect({
-  model,
-  req,
-  set,
+/** A row of a foot chip's list (Model, Writer): ticked when picked; a pick closes the popup. */
+export function PickRow({
+  on,
+  title,
+  onPick,
+  children,
 }: {
-  model?: Model;
-  req: MagicRequest;
-  set: (p: Partial<MagicRequest>) => void;
+  on: boolean;
+  title?: string;
+  onPick: () => void;
+  children: ReactNode;
 }) {
-  const { choices, cur, why } = useVariant(model, req);
-  if (!choices.length) return null;
-  const own = variantOf(model, { ...req, advanced: undefined });
-  const pick = (id: string) => {
-    const adv = { ...req.advanced };
-    if (id === own) delete adv[VARIANT];
-    else adv[VARIANT] = id;
-    set({ advanced: Object.keys(adv).length ? adv : undefined });
-  };
   return (
-    <select
-      aria-label="Variant"
-      className="dd"
-      value={cur ?? ""}
-      title={why}
-      onChange={(e) => pick(e.target.value)}
+    <button
+      type="button"
+      className="vr"
+      aria-pressed={on}
+      title={title}
+      onClick={(e) => {
+        onPick();
+        (e.currentTarget.closest("[popover]") as HTMLElement | null)?.hidePopover?.();
+      }}
     >
-      {choices.map((c) => (
-        <option key={c.id} value={c.id} disabled={!!c.why && cur !== c.id} title={c.why}>
-          {c.title}
-        </option>
-      ))}
-    </select>
+      {children}
+    </button>
   );
 }
 
@@ -769,6 +738,7 @@ export function RequestForm({
   const kind = kindOf(kinds, block.kind);
   const models = kind?.models ?? [];
   const model = modelOf(kinds, req);
+  const variant = useVariant(model, req);
   const fps = doc.target.fps;
   const set = (patch: Partial<MagicRequest>) => onChange({ ...req, ...patch });
   const greyed = (f: Field) => (model ? model.greyed[f] : undefined);
@@ -1437,20 +1407,68 @@ export function RequestForm({
         body: advGrid("grid grid-cols-2 gap-2"),
       });
     }
-    const top = (
-      <>
-        {models.length ? modelPick("dd") : <span className="text-[12px] text-t2">No model</span>}
-        <VariantSelect model={model} req={req} set={set} />
-        {runOn && <RunOnField req={req} env={model?.env} set={set} bare />}
-        {ff && (
-          <>
-            {ff.mode === "keyframes" ? <span className="dd">Keyframes</span> : ff.modeSel}
-            {ff.panelsCtl}
-          </>
-        )}
-      </>
-    );
-    return slots({ top, left, chips });
+    // plan 62 MD9: the model, its variant, the mode and the panels' look, Run on: the foot's first chips
+    const pickModel = (m: Model) =>
+      // a model that takes no video drops the shot it was made from (its From would stay greyed)
+      set({
+        model: m.workflow_id,
+        advanced: undefined,
+        ...(m.fields.includes("from") ? {} : { from: undefined }),
+      });
+    chip("model", {
+      label: "Model",
+      value: model?.name ?? "None",
+      off: models.length ? undefined : "No model for this kind on any host",
+      width: 260,
+      body: (
+        <div className="vl" role="group" aria-label="Model">
+          {models.map((m) => (
+            <PickRow
+              key={m.workflow_id}
+              on={model?.workflow_id === m.workflow_id}
+              title={m.title}
+              onPick={() => pickModel(m)}
+            >
+              {m.name}
+            </PickRow>
+          ))}
+        </div>
+      ),
+    });
+    if (variant.choices.length)
+      chip("variant", {
+        label: "Variant",
+        value: variant.title ?? "",
+        width: 260,
+        body: <VariantField model={model} req={req} set={set} />,
+      });
+    if (ff) {
+      chip("mode", {
+        label: "Mode",
+        value:
+          ff.mode === "keyframes"
+            ? "Keyframes"
+            : ff.mode === "first_last"
+              ? "First and last"
+              : "References",
+        width: 300,
+        body: ff.modeCtl,
+      });
+      chip("panels", {
+        label: "Panels",
+        value: (req.panels_look ?? "film") === "film" ? "Film" : "Sketch",
+        width: 220,
+        body: ff.panelsCtl,
+      });
+    }
+    if (runOn)
+      chip("runon", {
+        label: "Run on",
+        value: "",
+        body: null,
+        own: <RunOnField req={req} env={model?.env} set={set} bare />,
+      });
+    return slots({ top: null, left, chips });
   }
 
   return (

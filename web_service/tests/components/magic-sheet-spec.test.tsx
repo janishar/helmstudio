@@ -94,15 +94,16 @@ describe("sheet boxes", () => {
       "Face, left",
       "Face, right",
     ]);
-    const layout = within(dlg).getByRole("group", { name: "Layout" });
-    expect(within(layout).getByRole("button", { name: "Tall" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    // Used in sits beside the boxes
+    // MD3: the layout as a chip ("Tall ▾"), its popup the layouts (hidden in jsdom); N boxes beside it
+    expect(within(dlg).getByRole("button", { name: /^Tall/ })).toBeTruthy();
+    expect(within(dlg).getByText("7 boxes")).toBeTruthy();
+    const layout = within(dlg).getByRole("group", { name: "Layout", hidden: true });
     expect(
-      within(dlg).getByRole("region", { name: "Boxes" }).querySelector('[aria-label="Used in"]'),
-    ).toBeTruthy();
-    fireEvent.click(within(layout).getByRole("button", { name: "Wide" }));
+      within(layout)
+        .getByRole("button", { name: "Tall", hidden: true })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    fireEvent.click(within(layout).getByRole("button", { name: "Wide", hidden: true }));
     await waitFor(() => expect(boxNames(dlg)).toEqual(["Front", "Side", "Back", "Head"]));
     expect(lastSpec().layout).toBe("wide");
     // a box: two thirds wide, its neighbour a third; a half's step that leaves no fraction is greyed
@@ -194,7 +195,7 @@ describe("sheet boxes", () => {
   it("a prop: its draft from the scenes, a pill for the chips, its scene tag; Make sheet sends the draft", async () => {
     const dlg = await open("Asset @red-umbrella, Prop");
     await waitFor(() => expect(within(dlg).getByText("From scenes")).toBeTruthy());
-    expect(within(dlg).queryByRole("group", { name: "Layout" })).toBeNull();
+    expect(within(dlg).queryByRole("group", { name: "Layout", hidden: true })).toBeNull();
     expect(
       within(within(dlg).getByRole("listitem", { name: "In a hand" })).getByText("Scene 2"),
     ).toBeTruthy();
@@ -212,8 +213,8 @@ describe("sheet boxes", () => {
   it("Save as layout: a chip beside Tall and Wide, Name taken, its menu renames and deletes (frame 9)", async () => {
     const { giveName } = await import("@/components/name-dialog");
     const dlg = await open("Asset @mara, Character");
-    const layout = within(dlg).getByRole("group", { name: "Layout" });
-    const chip = (name: string) => within(layout).queryByRole("button", { name });
+    const layout = within(dlg).getByRole("group", { name: "Layout", hidden: true });
+    const chip = (name: string) => within(layout).queryByRole("button", { name, hidden: true });
     fireEvent.click(chip("Wide")!);
     await waitFor(() => expect(boxNames(dlg)).toEqual(["Front", "Side", "Back", "Head"]));
     const save = within(dlg).getByRole("button", { name: "Save as layout" });

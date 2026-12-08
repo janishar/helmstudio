@@ -86,12 +86,10 @@ it("a voice missing from the first read is read again: its name shows and Play p
   await act(async () => {});
   fireEvent.doubleClick(screen.getByRole("button", { name: "Asset @mara, Character" }));
   const dlg = screen.getByRole("dialog", { name: /Character · @mara/ });
-  // the row and the select say its name, not its id
+  // the Voice tab (MD3): the row says its name, not its id
+  fireEvent.click(within(dlg).getByRole("tab", { name: "Voice" }));
   await waitFor(() => expect(within(dlg).getByText("Gus", { selector: "b" })).toBeTruthy());
-  expect(
-    within(dlg).getByRole<HTMLSelectElement>("combobox", { name: "Change voice" })
-      .selectedOptions[0].text,
-  ).toBe("Gus");
+  expect(within(dlg).getByRole("button", { name: "Change voice" })).toBeTruthy();
   expect(lib.voiceReads).toBe(2);
   const play = within(dlg).getByRole("button", { name: "Play" }) as HTMLButtonElement;
   expect(play.disabled).toBe(false);

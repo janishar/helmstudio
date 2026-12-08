@@ -161,9 +161,12 @@ export function Modal({
   aside,
   heading,
   tools,
+  end,
   foot,
   children,
 }: {
+  /** what sits at the title line's right, before × (a dialog's "Used in 12 ▾" and ⋯, plan 62 MD3, MD9) */
+  end?: ReactNode;
   /** the footer (RedesignDialogs 4.1): an s5 line, the status at the left (mono 12, t2), a ghost Cancel (closes; a
    * string renames it, false drops it) and the actions (one 40 px .key) */
   foot?: { status?: ReactNode; cancel?: string | false; actions?: ReactNode };
@@ -237,6 +240,7 @@ export function Modal({
           {aside && <span className="text-[11px] text-t2">{aside}</span>}
         </div>
         {tools && <div className="mr-auto flex min-w-0 flex-wrap items-center gap-2">{tools}</div>}
+        {end && <div className="flex shrink-0 items-center gap-1.5">{end}</div>}
         <button
           type="button"
           aria-label="Close"

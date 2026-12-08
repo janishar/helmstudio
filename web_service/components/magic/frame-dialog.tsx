@@ -1,24 +1,28 @@
 "use client";
+// plan 62 MD7: the title line says the frame, its span, panels and status with ⋯ (its menu); the foot holds Model,
+// Shot model, Look and Length as chips and one key: Draw N, or Make shot once every panel is drawn (its shot's status
+// and Open before it).
 // A storyboard frame opened (API 1.127, StoryboardPanels frame 2; plan 50 as plan 51 phase 3): left, the picked panel
 // big, the look (Film, the default, or Sketch: each panel keeps one take per look) and Draw (the panels with no take
 // in the look), then the panel list (thumb, number, length, action, line, camera; Redraw, ⋯) and + Panel; right, who
 // and where (assets: their pictures feed every panel), what happens, the model and the shot's model, the picked
 // panel's fields, and the shot made from it with Generate from board. Animatic plays the panels in time with the
 // sound. Frames never go to the Timeline. Every change is kept when the dialog closes.
-import { useEffect, useRef, useState } from "react";
-import { Film, Maximize2, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
+import { useState } from "react";
+import { ChevronDown, Maximize2, MoreHorizontal, Plus, RefreshCw, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
 import { FullScreen } from "@/components/media";
 import { useTakes } from "@/lib/take-cache";
 import { AtText } from "@/components/magic/at-text";
 import { StatusChip } from "@/components/magic/lanes";
-import { panelMenu, type Act } from "@/components/magic/menus";
-import { EstimateLine, VariantField, useOpenRequest, useVariant } from "@/components/magic/request";
+import { blockMenu, panelMenu, type Act } from "@/components/magic/menus";
+import { ChipPop, VariantField, useOpenRequest, useVariant } from "@/components/magic/request";
+import { plural } from "@/lib/format";
 import {
   clock,
   end,
-  panelStarts,
+  estText,
   panelStatuses,
   panelTake,
   secs,
@@ -67,31 +71,48 @@ export function FrameDialog({
   gallery?: boolean;
   onClose: () => void;
 }) {
-  const save = useRef<() => void>(() => undefined);
   return (
-    <Modal
-      open={!!block}
-      onClose={() => {
-        save.current();
-        onClose();
+    block && (
+      <Body
+        key={block.id}
+        act={act}
+        b={block}
+        first={panel}
+        kinds={kinds}
+        runs={runs.filter((r) => r.block === block.id)}
+        estimate={estimate}
+        shotEstimate={shotEstimate}
+        onClose={onClose}
+      />
+    )
+  );
+}
+
+/** One of the foot's list rows: ticked when picked; a pick closes the popup. */
+function Pick({
+  on,
+  title,
+  onPick,
+  children,
+}: {
+  on: boolean;
+  title?: string;
+  onPick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="vr"
+      aria-pressed={on}
+      title={title}
+      onClick={(e) => {
+        onPick();
+        (e.currentTarget.closest("[popover]") as HTMLElement | null)?.hidePopover?.();
       }}
-      title={block ? `Board · ${block.name}` : "Board frame"}
-      width="w-[min(96vw,1080px)]"
     >
-      {block && (
-        <Body
-          key={block.id}
-          act={act}
-          b={block}
-          first={panel}
-          kinds={kinds}
-          runs={runs.filter((r) => r.block === block.id)}
-          estimate={estimate}
-          shotEstimate={shotEstimate}
-          saveRef={save}
-        />
-      )}
-    </Modal>
+      {children}
+    </button>
   );
 }
 
@@ -103,7 +124,7 @@ function Body({
   runs,
   estimate,
   shotEstimate,
-  saveRef,
+  onClose,
 }: {
   act: Act;
   b: Block;
@@ -112,7 +133,7 @@ function Body({
   runs: BlockRun[];
   estimate?: Estimate;
   shotEstimate: (id: string) => Estimate | undefined;
-  saveRef: React.RefObject<() => void>;
+  onClose: () => void;
 }) {
   const d = a.doc;
   const fps = d.target.fps;
@@ -135,15 +156,15 @@ function Body({
     if (ops.length) a.edit(ops);
   };
   // the dialog's close keeps what changed
-  useEffect(() => {
-    saveRef.current = save;
-  });
+  const leave = () => {
+    save();
+    onClose();
+  };
   const set = (p: Partial<MagicRequest>) => setReq((r) => ({ ...r, ...p }));
   const ps = req.panels ?? [];
   const setPanels = (panels: Panel[]) => set({ panels });
   const look = req.look ?? "film";
   const frame: Block = { ...b, request: req };
-  const starts = panelStarts(frame);
   const [picked, setPicked] = useState(first ?? ps[0]?.id);
   const pi = Math.max(
     0,
@@ -159,7 +180,7 @@ function Body({
   const openFull = () => p && setFull(Math.max(0, drawn.indexOf(p.takes![look]!)));
   const status = panelStatuses(d, frame, a.takes, look);
   const toDraw = status.filter((s) => s.s !== "done" && s.s !== "running").length;
-  const [extra, setExtra] = useState<Set<"line" | "camera">>(new Set());
+  const [line, setLine] = useState(false);
   const models = kindOf(kinds, "frame")?.models ?? [];
   const model = modelOf(kinds, req);
   const variant = useVariant(model, req).title;
@@ -188,6 +209,10 @@ function Body({
       save();
       a.draw?.(f, panels, l ?? look);
     },
+    // Generate from board: the frame's changes first, in one edit
+    fromBoard: a.fromBoard && ((f) => a.fromBoard!(f, changes())),
+    // the Animatic plays in the player dock, on the board: the dialog closes for it (MD8)
+    animatic: a.animatic && ((from) => (leave(), a.animatic!(from))),
   };
   const setPanel = (patch: Partial<Panel>) =>
     setPanels(ps.map((x, i) => (i === pi ? { ...x, ...patch } : x)));
@@ -241,176 +266,147 @@ function Body({
       ],
     });
   const runOff = a.runOff ?? (model ? undefined : "No image model on any host");
-  const s = (f: number) => (f / fps).toFixed(1);
-  const shows = (k: "line" | "camera") => !!p?.[k] || extra.has(k);
+  const secsOf = (f: number) => `${+(f / fps).toFixed(1)} s`;
+  const est = estimate?.seconds;
+  const shotOff = !a.fromBoard
+    ? (a.runOff ?? "Runs come with the standard request")
+    : !made && !shots
+      ? "Add a Shots lane first"
+      : !shotModel
+        ? "No video model on any host"
+        : undefined;
+  const heading = (
+    <span className="mg-title flex min-w-0 items-center gap-2">
+      <span className="kb k-frame">Frame</span>
+      <span className="truncate">{b.name}</span>
+      <span className="mono text-meta font-normal whitespace-nowrap text-t2">
+        {clock(b.at, fps)}–{clock(end(b), fps)} · {plural(ps.length, "panel")}
+      </span>
+      <StatusChip d={d} b={b} takes={a.takes} onStop={a.stop && (() => a.stop!([b.id]))} />
+    </span>
+  );
   return (
-    <div className="mg-add flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-t2">
-        <span>
-          {d.lanes.find((l) => l.id === b.lane)?.name} ·{" "}
-          <span className="mono">
-            {clock(b.at, fps)} – {clock(end(b), fps)}
-          </span>{" "}
-          · {ps.length} panels
-        </span>
-        <StatusChip d={d} b={b} takes={a.takes} onStop={a.stop && (() => a.stop!([b.id]))} />
-        <span className="grow" />
+    <Modal
+      open
+      onClose={leave}
+      title={`Frame · ${b.name}`}
+      heading={heading}
+      end={
         <button
           type="button"
-          className="chip bevel rounded-field bg-s4"
-          disabled={!a.animatic}
-          onClick={() => {
-            save();
-            a.animatic?.(b.id);
-          }}
+          className="chip bevel h-8 w-8 justify-center rounded-field bg-s4 px-0"
+          aria-label="More"
+          onClick={(e) => openMenu(e, blockMenu({ ...local, sel: [b.id] }, frame))}
         >
-          <Film size={13} aria-hidden />
-          Animatic
+          <MoreHorizontal size={14} aria-hidden />
         </button>
-      </div>
-      <div className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <section className="flex min-w-0 flex-col gap-2.5" aria-label="Panels">
-          {fullTake && full != null && (
-            <FullScreen
-              take={fullTake}
-              onClose={() => setFull(null)}
-              onStep={(d) => setFull((full + d + drawn.length) % drawn.length)}
-            />
-          )}
-          {stage ? (
-            <div className="relative">
-              <button
-                type="button"
-                aria-label={`Panel ${pi + 1} full screen`}
-                className="block aspect-video w-full rounded-xl bg-cover bg-center"
-                style={{ backgroundColor: "var(--s3)", backgroundImage: stage.art }}
-                onClick={openFull}
+      }
+      width="bdlg w-[min(96vw,1180px)]"
+    >
+      <div className="mg-add flex flex-col gap-3">
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+          <section className="flex min-w-0 flex-col gap-2" aria-label="Panels">
+            {fullTake && full != null && (
+              <FullScreen
+                take={fullTake}
+                onClose={() => setFull(null)}
+                onStep={(d) => setFull((full + d + drawn.length) % drawn.length)}
               />
-              <button
-                type="button"
-                aria-label="Full screen"
-                title="Full screen"
-                className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
-                onClick={openFull}
-              >
-                <Maximize2 size={16} aria-hidden />
-              </button>
-            </div>
-          ) : (
-            <div
-              className="flex aspect-video items-center justify-center rounded-xl p-2 text-center"
-              style={{ backgroundColor: "var(--s3)" }}
-              role="img"
-              aria-label={`Panel ${pi + 1}, no picture yet`}
-            >
-              <span className="mono text-[28px] text-t2">{pi + 1}</span>
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="seg" role="group" aria-label="Look">
-              {LOOKS.map(([v, text]) => (
+            )}
+            {stage ? (
+              <div className="relative">
                 <button
-                  key={v}
                   type="button"
-                  aria-pressed={look === v}
-                  onClick={() => set({ look: v })}
+                  aria-label={`Panel ${pi + 1} full screen`}
+                  title={madeBy(kinds, runs, stage.id) || undefined}
+                  className="block aspect-video max-h-[min(300px,34vh)] w-full rounded-xl bg-black bg-contain bg-center bg-no-repeat"
+                  style={{ backgroundImage: stage.art }}
+                  onClick={openFull}
+                />
+                <button
+                  type="button"
+                  aria-label="Full screen"
+                  title="Full screen"
+                  className="absolute top-1.5 right-1.5 grid size-7 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
+                  onClick={openFull}
                 >
-                  {text}
+                  <Maximize2 size={16} aria-hidden />
                 </button>
-              ))}
-            </div>
-            <EstimateLine
-              est={changed ? undefined : estimate}
-              model={model}
-              block={{ ...b, request: req }}
-              doc={d}
-              variant={variant}
-            />
-            <span className="grow" />
-            <button
-              type="button"
-              className="key h-9 rounded-xl px-3.5 text-[13px]"
-              disabled={!!runOff || !a.draw}
-              title={runOff}
-              onClick={() => draw()}
+              </div>
+            ) : (
+              <div
+                className="flex aspect-video max-h-[min(300px,34vh)] items-center justify-center rounded-xl bg-black p-2 text-center"
+                role="img"
+                aria-label={`Panel ${pi + 1}, no picture yet`}
+              >
+                <span className="text-ui text-t2">{plural(ps.length, "panel")}</span>
+              </div>
+            )}
+            <div
+              className="flex max-h-[min(280px,30vh)] flex-col gap-1 overflow-y-auto"
+              role="list"
+              aria-label="Panel list"
             >
-              Draw {toDraw || ps.length}
-            </button>
-          </div>
-          {p && (
-            <span className="mono text-[11px] text-t2">
-              {[
-                `Panel ${pi + 1} · ${s(starts[pi])} – ${s(starts[pi] + p.length)} s`,
-                stage ? madeBy(kinds, runs, stage.id) : "",
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          )}
-          <div className="flex flex-col gap-1" role="list" aria-label="Panel list">
-            {ps.map((x, i) => {
-              const t = panelTake(frame, x, a.takes, look);
-              const st = status[i]?.s;
-              const menu = (e: React.MouseEvent) =>
-                openMenu(e, panelMenu(local, frame, x.id ?? ""));
-              return (
-                <div
-                  key={x.id ?? i}
-                  role="listitem"
-                  aria-current={i === pi}
-                  className={`flex items-center gap-2 rounded-lg p-1 ${i === pi ? "bg-s3" : ""}`}
-                  onClick={() => setPicked(x.id)}
-                  onContextMenu={menu}
-                >
-                  <span
-                    className={`grid h-9 w-14 shrink-0 place-items-center rounded-md bg-cover bg-center ${t ? "" : "border border-dashed border-t3"}`}
-                    style={{ backgroundImage: t?.art }}
-                    aria-hidden
+              {ps.map((x, i) => {
+                const t = panelTake(frame, x, a.takes, look);
+                const st = status[i]?.s;
+                const menu = (e: React.MouseEvent) =>
+                  openMenu(e, panelMenu(local, frame, x.id ?? ""));
+                return (
+                  <div
+                    key={x.id ?? i}
+                    role="listitem"
+                    aria-current={i === pi}
+                    className={`flex items-center gap-2 rounded-field p-1 ${i === pi ? "bg-s4" : "bg-s2"}`}
+                    onClick={() => setPicked(x.id)}
+                    onContextMenu={menu}
                   >
-                    {!t && <span className="mono text-[11px] text-t2">{i + 1}</span>}
-                  </span>
-                  <span className="mono w-4 text-[11px] text-t2">{i + 1}</span>
-                  <span className="min-w-0 grow truncate text-[12px]">
-                    {x.action || <span className="text-t2">No action yet</span>}
-                    {x.line && <span className="text-t2"> · “{x.line}”</span>}
-                    {x.camera && <span className="text-t2"> · {x.camera}</span>}
-                  </span>
-                  <span className="mono shrink-0 text-[11px] whitespace-nowrap text-t2">
-                    {secs(x.length, fps)}
-                  </span>
-                  {st === "running" && <span className="mst run">Drawing</span>}
-                  <button
-                    type="button"
-                    className="chip h-7 rounded-[9px] bg-s4 px-2"
-                    aria-label={`Redraw panel ${i + 1}`}
-                    title={runOff ?? "Redraw"}
-                    disabled={!!runOff || !a.draw}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      draw([x.id ?? ""]);
-                    }}
-                  >
-                    <RefreshCw size={12} aria-hidden />
-                  </button>
-                  <button
-                    type="button"
-                    className="chip h-7 rounded-[9px] bg-s4 px-2"
-                    aria-label={`Panel ${i + 1} menu`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      menu(e);
-                    }}
-                  >
-                    <MoreHorizontal size={12} aria-hidden />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          <div className="flex items-center gap-2">
+                    <span
+                      className={`grid h-9 w-14 shrink-0 place-items-center rounded-md bg-cover bg-center ${t ? "" : "border border-dashed border-t3"}`}
+                      style={{ backgroundImage: t?.art }}
+                      aria-hidden
+                    />
+                    <span className="mono w-4 text-micro text-t2">{i + 1}</span>
+                    <span className="min-w-0 grow truncate text-meta">
+                      {x.action || <span className="text-t2">No action yet</span>}
+                    </span>
+                    <span className="mono shrink-0 text-micro whitespace-nowrap text-t2">
+                      {secs(x.length, fps)}
+                    </span>
+                    {st === "running" && <span className="mst run">Drawing</span>}
+                    {t && (
+                      <button
+                        type="button"
+                        className="chip h-7 rounded-[9px] bg-s4 px-2"
+                        aria-label={`Redraw panel ${i + 1}`}
+                        title={runOff ?? "Redraw"}
+                        disabled={!!runOff || !a.draw}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          draw([x.id ?? ""]);
+                        }}
+                      >
+                        <RefreshCw size={12} aria-hidden />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="grid size-7 place-items-center rounded-lg text-t2 hover:text-t1"
+                      aria-label={`Panel ${i + 1} menu`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        menu(e);
+                      }}
+                    >
+                      <MoreHorizontal size={13} aria-hidden />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
             <button
               type="button"
-              className="chip bevel rounded-field bg-s4"
+              className="dashed self-start"
               disabled={ps.length >= MAX_PANELS || !p || p.length < 2}
               title={ps.length >= MAX_PANELS ? `At most ${MAX_PANELS}` : undefined}
               onClick={split}
@@ -418,225 +414,236 @@ function Body({
               <Plus size={13} aria-hidden />
               Panel
             </button>
-            <span className="mono text-[11px] text-t2">
-              {ps.length} of {MAX_PANELS}
-            </span>
-          </div>
-        </section>
-        <section className="flex min-w-0 flex-col gap-3" aria-label="The frame">
-          <div className="fld">
-            <span className="lb">Who and where</span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {who.map((x) => (
-                <span
-                  key={x.id}
-                  className={`rc big ${x.kind === "character" ? "ch" : ""} inline-flex items-center gap-1`}
-                >
-                  @{x.handle}
-                  <button
-                    type="button"
-                    aria-label={`Take @${x.handle} off`}
-                    onClick={() =>
-                      set({
-                        refs: (req.refs ?? []).filter((r) => !("asset" in r) || r.asset !== x.id),
-                      })
-                    }
-                  >
-                    <X size={11} aria-hidden />
-                  </button>
-                </span>
-              ))}
-              <button
-                type="button"
-                className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
-                onClick={addWho}
-              >
-                <Plus size={12} aria-hidden />
-                Add
-              </button>
-            </div>
-          </div>
-          <div className="fld">
-            <span className="lb">What happens</span>
-            <AtText
-              doc={d}
-              self={b.id}
-              label="What happens"
-              value={req.prompt ?? ""}
-              refs={req.refs ?? []}
-              onChange={(prompt, refs) => set({ prompt, refs })}
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+          </section>
+          <section className="flex min-w-0 flex-col gap-3" aria-label="The frame">
             <div className="fld">
-              <span className="lb">Model</span>
-              {models.length ? (
-                <div className="seg flex-wrap" role="group" aria-label="Model">
-                  {models.map((m) => (
+              <span className="lb">Who and where</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {who.map((x) => (
+                  <span
+                    key={x.id}
+                    className={`rc big ${x.kind === "character" ? "ch" : ""} inline-flex items-center gap-1`}
+                  >
+                    @{x.handle}
                     <button
-                      key={m.workflow_id}
                       type="button"
-                      aria-pressed={model?.workflow_id === m.workflow_id}
-                      title={m.title}
-                      // its variant is the model's own (API 1.94): another's Advanced goes (the picked one keeps it)
+                      aria-label={`Take @${x.handle} off`}
                       onClick={() =>
-                        m.workflow_id !== model?.workflow_id &&
-                        set({ model: m.workflow_id, advanced: undefined })
+                        set({
+                          refs: (req.refs ?? []).filter((r) => !("asset" in r) || r.asset !== x.id),
+                        })
                       }
                     >
-                      {m.name}
+                      <X size={11} aria-hidden />
                     </button>
-                  ))}
-                </div>
-              ) : (
-                <span className="text-[12px] text-t2">No image model on any host</span>
-              )}
-            </div>
-            <VariantField model={model} req={req} set={set} />
-          </div>
-          <div className="fld">
-            <span className="lb">Shot model</span>
-            {shotModels.length ? (
-              <div className="seg flex-wrap" role="group" aria-label="Shot model">
-                {shotModels.map((m) => (
-                  <button
-                    key={m.workflow_id}
-                    type="button"
-                    aria-pressed={shotModel?.workflow_id === m.workflow_id}
-                    title={m.title}
-                    onClick={() => set({ shot_model: m.workflow_id })}
-                  >
-                    {m.name}
-                  </button>
+                  </span>
                 ))}
+                <button
+                  type="button"
+                  className="grid size-7 place-items-center rounded-full bg-s4 text-t2"
+                  aria-label="Add who or where"
+                  onClick={addWho}
+                >
+                  <Plus size={13} aria-hidden />
+                </button>
               </div>
-            ) : (
-              <span className="text-[12px] text-t2">No video model on any host</span>
-            )}
-          </div>
-          {p && (
-            <div
-              className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5"
-              aria-label={`Panel ${pi + 1}`}
-              role="group"
-            >
-              <div className="flex items-center gap-2">
-                <b className="text-[12px]">Panel {pi + 1}</b>
-                <span className="grow" />
-                <label className="flex items-center gap-1.5 text-[12px] text-t2">
-                  Length
-                  <input
-                    type="number"
-                    aria-label="Panel length in seconds"
-                    className="in mono h-7 w-16 px-2 text-[12px]"
-                    min={0.1}
-                    step={0.1}
-                    disabled={ps.length < 2}
-                    value={+(p.length / fps).toFixed(2)}
-                    onChange={(e) => setLength(+e.target.value * fps)}
-                  />
-                </label>
-              </div>
-              <label className="fld">
-                <span className="lb">Action</span>
+            </div>
+            <div className="fld">
+              <span className="lb">What happens</span>
+              <AtText
+                doc={d}
+                self={b.id}
+                label="What happens"
+                value={req.prompt ?? ""}
+                refs={req.refs ?? []}
+                onChange={(prompt, refs) => set({ prompt, refs })}
+              />
+            </div>
+            {p && (
+              <div className="flex flex-col gap-2" aria-label={`Panel ${pi + 1}`} role="group">
+                <span className="lb">Panel {pi + 1}</span>
                 <input
                   aria-label="Action"
-                  className="in h-8 px-2 text-[13px]"
+                  placeholder="Action"
+                  className="in h-9 px-2.5 text-[13px]"
                   maxLength={500}
                   value={p.action ?? ""}
                   onChange={(e) => setPanel({ action: e.target.value })}
                 />
-              </label>
-              {shows("camera") && (
-                <label className="fld">
-                  <span className="lb">Camera</span>
-                  <input
-                    aria-label="Camera"
-                    className="in h-8 px-2 text-[13px]"
-                    maxLength={120}
-                    placeholder="Same shot"
-                    value={p.camera ?? ""}
-                    onChange={(e) => setPanel({ camera: e.target.value })}
-                  />
-                </label>
-              )}
-              {shows("line") && (
-                <label className="fld">
-                  <span className="lb">Line</span>
+                <textarea
+                  aria-label="Camera"
+                  placeholder="Camera"
+                  className="in min-h-[52px] px-2.5 py-2 text-[13px] leading-[19px]"
+                  maxLength={120}
+                  value={p.camera ?? ""}
+                  onChange={(e) => setPanel({ camera: e.target.value })}
+                />
+                {(!!p.line || line) && (
                   <input
                     aria-label="Line"
-                    className="in h-8 px-2 text-[13px]"
+                    className="in h-9 px-2.5 text-[13px]"
                     maxLength={500}
                     placeholder="Mara: …"
                     value={p.line ?? ""}
                     onChange={(e) => setPanel({ line: e.target.value })}
                   />
-                </label>
-              )}
-              <div className="flex gap-1.5">
-                {(["line", "camera"] as const)
-                  .filter((k) => !shows(k))
-                  .map((k) => (
-                    <button
-                      key={k}
-                      type="button"
-                      className="chip h-7 rounded-[9px] bg-s4 px-2.5 text-[12px]"
-                      onClick={() => setExtra((x) => new Set(x).add(k))}
-                    >
+                )}
+                <div className="flex items-center gap-2">
+                  {!p.line && !line && (
+                    <button type="button" className="chip sm bevel" onClick={() => setLine(true)}>
                       <Plus size={12} aria-hidden />
-                      {k === "line" ? "Line" : "Camera"}
+                      Line
                     </button>
-                  ))}
-              </div>
-            </div>
-          )}
-          <div className="flex flex-col gap-2 rounded-xl bg-s2 p-2.5">
-            {made && (
-              <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                <span className="kb k-video">Video</span>
-                <b>{made.name}</b>
-                <StatusChip d={d} b={made} takes={a.takes} />
+                  )}
+                  <span className="grow" />
+                  <ChipPop
+                    label="Panel length"
+                    value={secs(p.length, fps)}
+                    below
+                    width={200}
+                    chip={{
+                      className: "chip sm bevel",
+                      body: (
+                        <>
+                          {secs(p.length, fps)}
+                          <ChevronDown size={12} aria-hidden />
+                        </>
+                      ),
+                    }}
+                  >
+                    <label className="flex items-center gap-2 text-meta">
+                      <input
+                        type="number"
+                        aria-label="Panel length in seconds"
+                        className="in mono h-8 w-20 px-2 text-[13px]"
+                        min={0.1}
+                        step={0.1}
+                        disabled={ps.length < 2}
+                        value={+(p.length / fps).toFixed(2)}
+                        onChange={(e) => setLength(+e.target.value * fps)}
+                      />
+                      s
+                    </label>
+                  </ChipPop>
+                </div>
               </div>
             )}
-            <div className="flex items-center gap-2">
-              <EstimateLine
-                est={made ? shotEstimate(made.id) : undefined}
-                model={shotModel}
-                block={made ?? { kind: "video", length: len, request: { kind: "video" } }}
-                doc={d}
+          </section>
+        </div>
+        <div className="mfoot flex-wrap">
+          <ChipPop
+            label="Model"
+            value={model?.name ?? "None"}
+            off={models.length ? undefined : "No image model on any host"}
+            width={260}
+          >
+            <div className="vl" role="group" aria-label="Model">
+              {models.map((m) => (
+                <Pick
+                  key={m.workflow_id}
+                  on={model?.workflow_id === m.workflow_id}
+                  title={m.title}
+                  // its variant is the model's own (API 1.94): another's Advanced goes (the picked one keeps it)
+                  onPick={() =>
+                    m.workflow_id !== model?.workflow_id &&
+                    set({ model: m.workflow_id, advanced: undefined })
+                  }
+                >
+                  {m.name}
+                </Pick>
+              ))}
+            </div>
+            <VariantField model={model} req={req} set={set} />
+          </ChipPop>
+          <ChipPop
+            label="Shot model"
+            value={shotModel?.name ?? "None"}
+            off={shotModels.length ? undefined : "No video model on any host"}
+            width={260}
+          >
+            <div className="vl" role="group" aria-label="Shot model">
+              {shotModels.map((m) => (
+                <Pick
+                  key={m.workflow_id}
+                  on={shotModel?.workflow_id === m.workflow_id}
+                  title={m.title}
+                  onPick={() => set({ shot_model: m.workflow_id })}
+                >
+                  {m.name}
+                </Pick>
+              ))}
+            </div>
+          </ChipPop>
+          <ChipPop label="Look" value={look === "film" ? "Film" : "Sketch"} width={200}>
+            <div className="vl" role="group" aria-label="Look">
+              {LOOKS.map(([v, text]) => (
+                <Pick key={v} on={look === v} onPick={() => set({ look: v })}>
+                  {text}
+                </Pick>
+              ))}
+            </div>
+          </ChipPop>
+          <ChipPop label="Length" value={secsOf(len)} width={220}>
+            <label className="flex items-center gap-2 text-meta">
+              <input
+                type="number"
+                aria-label="Length in seconds"
+                className="in mono h-8 w-24 px-2 text-[13px]"
+                min={0.5}
+                step={0.5}
+                value={+(len / fps).toFixed(2)}
+                onChange={(e) => setLen(Math.max(1, Math.round(+e.target.value * fps)))}
               />
-              <span className="grow" />
+              s
+            </label>
+          </ChipPop>
+          <span className="grow" />
+          {made && !toDraw && (
+            <>
+              <StatusChip d={d} b={made} takes={a.takes} />
               <button
                 type="button"
-                className="key h-9 rounded-xl px-3.5 text-[13px]"
-                disabled={!a.fromBoard || (!made && !shots) || !shotModel}
-                title={
-                  !a.fromBoard
-                    ? (a.runOff ?? "Runs come with the standard request")
-                    : !made && !shots
-                      ? "Add a Shots lane first"
-                      : undefined
-                }
-                onClick={generate}
+                className="ghost h-8 text-a2"
+                onClick={() => {
+                  leave();
+                  a.open(made.id);
+                }}
               >
-                Generate from board
+                Open
               </button>
-            </div>
-          </div>
-          <label className="fld">
-            <span className="lb">Frame length</span>
-            <input
-              type="number"
-              aria-label="Length in seconds"
-              className="in mono h-8 w-24 px-2 text-[13px]"
-              min={0.5}
-              step={0.5}
-              value={+(len / fps).toFixed(2)}
-              onChange={(e) => setLen(Math.max(1, Math.round(+e.target.value * fps)))}
-            />
-          </label>
-        </section>
+            </>
+          )}
+          {toDraw > 0 || !a.fromBoard ? (
+            <button
+              type="button"
+              className="key flex h-key items-center gap-1.5 rounded-field px-4 text-ui"
+              disabled={!!runOff || !a.draw}
+              title={[runOff, variant].filter(Boolean).join(" · ") || undefined}
+              onClick={() => draw()}
+            >
+              Draw {toDraw || ps.length}
+              {!changed && est != null && (
+                <small className="mono font-normal opacity-75">{estText(est)}</small>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="key flex h-key items-center gap-1.5 rounded-field px-4 text-ui"
+              disabled={!!shotOff}
+              title={shotOff}
+              onClick={generate}
+            >
+              Make shot
+              {made && shotEstimate(made.id)?.seconds != null && (
+                <small className="mono font-normal opacity-75">
+                  {estText(shotEstimate(made.id)!.seconds!)}
+                </small>
+              )}
+            </button>
+          )}
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 }

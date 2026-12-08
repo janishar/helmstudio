@@ -5401,6 +5401,26 @@
      "on": [
       "selection"
      ]
+    },
+    "empty.add": {
+     "on": [
+      "empty"
+     ]
+    },
+    "stage.open": {
+     "on": [
+      "stage"
+     ]
+    },
+    "stage.run": {
+     "on": [
+      "stage"
+     ]
+    },
+    "look.remove_colour": {
+     "on": [
+      "colour"
+     ]
     }
    }
   }

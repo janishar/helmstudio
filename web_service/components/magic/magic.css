@@ -1400,13 +1400,13 @@
   color: var(--on1);
   white-space: nowrap;
 }
+/* plan 62 MD4: a box's popup floats over the sheet beside the right column (under it on a narrow window) */
 .ss-pop {
   position: absolute;
   z-index: 5;
   top: 0;
-  left: calc(var(--dgw) + 8px);
+  right: calc(100% + 16px);
   width: 330px;
-  max-width: calc(100% - var(--dgw) - 8px);
   box-sizing: border-box;
   padding: 12px;
   border-radius: 16px 16px 16px 6px;
@@ -1417,6 +1417,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+@media (max-width: 767px) {
+  .ss-pop {
+    position: static;
+    width: auto;
+  }
 }
 .ss-tg {
   height: 26px;
@@ -1852,28 +1858,30 @@
   padding-top: 10px;
   border-top: 1px solid var(--s4);
 }
+/* plan 62 MD7, MD9, MD11: a foot chip on one line, its name then its value (none while it is the default) */
 .bdlg .cp {
   display: inline-flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  height: 36px;
-  padding: 0 10px;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   background: var(--s4);
+  font-size: 12px;
   text-align: left;
   white-space: nowrap;
 }
 .bdlg .cp .cl {
-  font-size: 11px;
   font-weight: 500;
-  line-height: 12px;
-  color: var(--t2);
+  color: var(--t1);
 }
 .bdlg .cp b {
-  font: 500 12px/15px var(--font-mono);
-  color: var(--t1);
+  font-weight: 500;
+  color: var(--t2);
+}
+.bdlg .cp b:empty {
+  display: none;
 }
 .bdlg .cp[aria-expanded="true"] {
   background: var(--s5);

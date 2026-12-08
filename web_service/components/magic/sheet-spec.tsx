@@ -5,8 +5,13 @@
 // width and height in simple fractions, tags, Remove), a right-click its menu (Edit, Remove). Every change is the
 // asset op's spec, checked first as studio checks it. API 1.129: the user's saved layouts follow the built-in ones
 // (SheetSpec frame 9): Save as layout names the boxes shown; a saved chip's right-click Rename, Delete.
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { BookmarkPlus, Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { BookmarkPlus, ChevronDown, Plus, RotateCcw, Sparkles, X } from "lucide-react";
+import { ChipPop } from "@/components/magic/request";
+
+/** closes the popup a pick sits in */
+const hide = (e: React.MouseEvent) =>
+  (e.currentTarget.closest("[popover]") as HTMLElement | null)?.hidePopover?.();
 import { openMenu } from "@/components/context-menu";
 import { boxMenu, layoutMenu, type Act } from "@/components/magic/menus";
 import { askName } from "@/components/name-dialog";
@@ -86,7 +91,7 @@ export function SheetBoxes({
   x,
   spec,
   redraft,
-  side,
+  size,
 }: {
   act: Act;
   x: Asset;
@@ -94,8 +99,8 @@ export function SheetBoxes({
   spec: SheetSpec;
   /** a fresh draft from the note and the scenes (absent: none here) */
   redraft?: () => Promise<SheetSpec>;
-  /** Used in, beside the boxes */
-  side: ReactNode;
+  /** the Reference switch and the size chip, under the boxes (MD3) */
+  size?: ReactNode;
 }) {
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState("");
@@ -111,10 +116,12 @@ export function SheetBoxes({
     <button
       key={l.id}
       type="button"
+      className="vr"
       aria-pressed={shown === l}
-      onClick={() => {
+      onClick={(e) => {
         setOpen(null);
         put(l.spec as SheetSpec);
+        hide(e);
       }}
       onContextMenu={(e) =>
         openMenu(
@@ -144,9 +151,9 @@ export function SheetBoxes({
     </button>
   ));
   const d = a.doc;
-  // the diagram's width: a place's sheet is the board's shape
-  const dgw = x.kind === "place" ? 240 : 200;
+  // the diagram: a place's sheet is the board's shape
   const ratio = x.kind === "place" ? `${d.target.width} / ${d.target.height}` : "1 / 1";
+  const layoutName = shown?.name ?? (spec.layout ? LAYOUT_NAME[spec.layout] : "Layout");
   /** the spec stored, when it passes studio's rules; else why, in the popup or under the boxes */
   const put = (next: SheetSpec | undefined) => {
     if (!next) return false;
@@ -162,24 +169,41 @@ export function SheetBoxes({
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label="Boxes">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-[13px]">Boxes</h3>
-        {layouts.length > 1 ? (
-          <div className="seg sm" role="group" aria-label="Layout">
-            {layouts.map((l) => (
-              <button
-                key={l}
-                type="button"
-                aria-pressed={!shown && spec.layout === l}
-                onClick={() => {
-                  setOpen(null);
-                  put(layoutSpec(l));
-                }}
-              >
-                {LAYOUT_NAME[l]}
-              </button>
-            ))}
-            {savedChips}
-          </div>
+        {layouts.length > 1 || mine.length > 0 ? (
+          <ChipPop
+            label="Layout"
+            value={layoutName}
+            below
+            width={220}
+            chip={{
+              className: "chip bevel rounded-field bg-s4 text-[12px]",
+              body: (
+                <>
+                  {layoutName}
+                  <ChevronDown size={13} aria-hidden />
+                </>
+              ),
+            }}
+          >
+            <div className="vl" role="group" aria-label="Layout">
+              {layouts.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  className="vr"
+                  aria-pressed={!shown && spec.layout === l}
+                  onClick={(e) => {
+                    setOpen(null);
+                    put(layoutSpec(l));
+                    hide(e);
+                  }}
+                >
+                  {LAYOUT_NAME[l]}
+                </button>
+              ))}
+              {savedChips}
+            </div>
+          </ChipPop>
         ) : drafted(spec) ? (
           <span className="ss-pill ss-from">
             <Sparkles size={12} aria-hidden />
@@ -188,18 +212,21 @@ export function SheetBoxes({
         ) : (
           <span className="ss-pill ss-def">Default</span>
         )}
-        {layouts.length < 2 && mine.length > 0 && (
-          <div className="seg sm" role="group" aria-label="Layout">
-            {savedChips}
-          </div>
-        )}
+        <span className="grow" />
+        <span className="text-meta text-t2">
+          {spec.boxes.length} box{spec.boxes.length === 1 ? "" : "es"}
+        </span>
       </div>
-      <div className="relative flex min-w-0 gap-3" style={{ "--dgw": `${dgw}px` } as CSSProperties}>
+      <div className="relative flex min-w-0">
         <div
           className="ss-dg shrink-0"
           role="list"
           aria-label="Boxes"
-          style={{ aspectRatio: ratio, width: dgw }}
+          style={{
+            aspectRatio: ratio,
+            height: x.kind === "place" ? undefined : "min(240px, 28vh)",
+            width: x.kind === "place" ? "100%" : undefined,
+          }}
         >
           {spec.boxes.map((b, i) => (
             <button
@@ -229,7 +256,6 @@ export function SheetBoxes({
             </button>
           ))}
         </div>
-        <div className="min-w-0 grow">{side}</div>
         {box && open != null && (
           <BoxPopup
             key={`${open}:${box.name}`}
@@ -244,6 +270,7 @@ export function SheetBoxes({
           />
         )}
       </div>
+      {size}
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -378,9 +405,7 @@ function BoxPopup({
         onClose();
       }}
     >
-      <div className="flex items-center">
-        <b className="text-[13px]">Box</b>
-        <span className="grow" />
+      <div className="absolute top-2 right-2">
         <button
           type="button"
           aria-label="Close"
@@ -453,7 +478,7 @@ function BoxPopup({
       <div>
         <button
           type="button"
-          className="chip bevel rounded-field bg-s4 text-bad"
+          className="danger"
           disabled={spec.boxes.length < 2}
           onClick={() => {
             if (put(removeBox(spec, i))) onClose();

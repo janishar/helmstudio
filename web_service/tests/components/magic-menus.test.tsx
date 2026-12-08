@@ -19,6 +19,7 @@ import {
   turnMenu,
   effectMenu,
   viewMenu,
+  stageMenu,
   type Act,
 } from "@/components/magic/menus";
 import { joins, type Block, type Doc, type Lane } from "@/lib/magic";
@@ -402,27 +403,24 @@ describe("the other things on the board", () => {
     expect(item(laneMenu(a, a.doc.lanes[0]).items, "Move up").off).toBe("It's the first lane");
   });
 
-  it("the empty lane at a time: Add each kind (Music and Sound greyed), Paste, Playhead here", () => {
+  it("the empty lane at a time: Add, its own kind, Paste, From Gallery, Playhead here (MD19)", () => {
     const a = actOn();
     const l7 = a.doc.lanes.find((l) => l.id === "l7")!;
     const m = emptyMenu(a, l7, 18 * 24);
     expect(m.title).toBe("Lane 7 · at 0:18");
     expect(labels(m.items)).toEqual([
-      "Add Video",
-      "Add Image",
-      "Add Voice",
-      "Add Music",
-      "Add Sound",
-      "Add Board frame",
+      "Add",
+      "Video",
       "-",
       "Paste",
       "From Gallery",
       "Playhead here",
     ]);
-    expect(item(m.items, "Add Music").off).toBeUndefined();
     expect(item(m.items, "Paste").off).toBe("Copy a block first");
-    item(m.items, "Add Video").onPick!();
+    item(m.items, "Video").onPick!();
     expect(a.add).toHaveBeenCalledWith("l7", 432, "video");
+    item(m.items, "Add").onPick!();
+    expect(a.add).toHaveBeenCalledWith("l7", 432);
   });
 
   it("an asset, a join, a tie mark and an effect badge", () => {
@@ -810,5 +808,24 @@ describe("the script (API 1.127, plan 51 phase 4, Preproduction frame 8)", () =>
     expect(a.add).toHaveBeenCalledWith("script", 48, "scene");
     item(e.items, "Import script…").onPick!();
     expect(importScript).toHaveBeenCalled();
+  });
+});
+
+describe("a stage's menu (plan 62 MD1)", () => {
+  it("Open goes to its page; Run this stage makes the sheets left, and says why when there is nothing", () => {
+    const a = actOn({ stage: vi.fn(), views: vi.fn() });
+    a.doc.assets = a.doc.assets.map((x, i) => (i ? x : { ...x, sheet: [], views: {} }));
+    const m = stageMenu(a, "sheets");
+    expect(m.title).toBe("Sheets");
+    item(m.items, "Open").onPick!();
+    expect(a.stage).toHaveBeenCalledWith("sheets");
+    const run = item(m.items, "Run this stage");
+    expect(run.off).toBeUndefined();
+    run.onPick!();
+    expect(a.views).toHaveBeenCalledWith(a.doc.assets[0].id, []);
+    expect(item(stageMenu(a, "look").items, "Run this stage").off).toBe("Nothing to run");
+    expect(
+      item(stageMenu(actOn({ views: null }), "sheets").items, "Run this stage").off,
+    ).toBeTruthy();
   });
 });

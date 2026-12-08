@@ -2,7 +2,7 @@
 // Send to Timeline (MagicBoard frame 9, plan 39 phase G): the dialog's rows from studio's plan, the sends list's
 // right-click menu, a morph's items in its join's menu, its block over the join and its status.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { closeMenu, type Item, type MenuItem } from "@/components/context-menu";
 import { joinMenu, sendMenu, type Act } from "@/components/magic/menus";
 import {
@@ -246,10 +246,35 @@ function Flows(p: Parameters<typeof useSendFlows>[0]) {
       <button type="button" onClick={() => void f.openTimeline()}>
         Open in Timeline
       </button>
+      <button type="button" onClick={() => void f.exportBoard()}>
+        Export
+      </button>
       {f.ui}
     </>
   );
 }
+
+describe("Export from Magic (plan 62 MD15)", () => {
+  it("opens the Export dialog at once: Sending the board, then a failed send inline with Retry", async () => {
+    let fail: (s: unknown) => void = () => undefined;
+    const sends = {
+      key: "b1",
+      send: () => new Promise((r) => (fail = r)),
+    } as unknown as SendApi;
+    render(
+      <Flows doc={sampleBoard().doc} name="Rainy bus" sends={sends} onSent={() => undefined} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    const dlg = await screen.findByRole("dialog", { name: "Export" });
+    expect(within(dlg).getByText("Sending the board · sending")).toBeTruthy();
+    expect(
+      (within(dlg).getByRole("textbox", { name: "File name" }) as HTMLInputElement).value,
+    ).toBe("Rainy bus");
+    await act(async () => fail({ id: "s1", status: "failed", failure: "Shot 2 has no take" }));
+    expect(await within(dlg).findByText("Not sent: Shot 2 has no take")).toBeTruthy();
+    expect(within(dlg).getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+});
 
 describe("Send to Timeline: the board's current send", () => {
   const s = (over: Partial<Send>) =>

@@ -93,10 +93,12 @@ const popup = (name: string) =>
     .find((x) => x.getAttribute("aria-label") === name)!;
 
 describe("the block dialog without scrolling (plan 53)", () => {
-  it("a shot: top bar dropdowns, the prompt grows, a chip per setting, Run with its estimate", async () => {
+  it("a shot: the model's chips first, the prompt grows, a chip per setting, Run with its estimate", async () => {
     const dlg = await open(/Video block Shot 1/, /^Video · Shot 1/);
-    // the top bar: the model as a dropdown
-    expect(within(dlg).getByRole("combobox", { name: "Model" }).className).toContain("dd");
+    // MD9: the model and Run on lead the foot (no dropdowns in the title line), ⋯ at its right
+    expect(chips(dlg)[0]).toBe("Model");
+    expect(within(dlg).queryByRole("combobox", { name: "Model" })).toBeNull();
+    expect(within(dlg).getByRole("button", { name: "More" })).toBeTruthy();
     // the prompt fills the left column
     const prompt = within(dlg).getByRole("textbox", { name: "Prompt" });
     expect(prompt.className).toContain("grow");
@@ -129,7 +131,8 @@ describe("the block dialog without scrolling (plan 53)", () => {
       expect(pop.style.getPropertyValue("position-anchor")).toBe(`--${id}`);
     }
     // the popup's open state shows on its chip
-    const seed = within(dlg).getByRole("button", { name: /^Seed / });
+    // a default value is left off the chip (MD9)
+    const seed = within(dlg).getByRole("button", { name: /^Seed/ });
     expect(seed.getAttribute("aria-expanded")).toBe("false");
     const ev = new Event("toggle");
     Object.assign(ev, { newState: "open" });
@@ -182,7 +185,7 @@ describe("the block dialog without scrolling (plan 53)", () => {
 
   it("a voice: Voice, Seed, Time, Level and Fades chips; Fades sets the block's fade in", async () => {
     const dlg = await open(/Voice block Line 1/, /^Voice · Line 1/);
-    expect(chips(dlg)).toEqual(["Voice", "Seed", "Time", "Level", "Fades"]);
+    expect(chips(dlg)).toEqual(["Model", "Voice", "Seed", "Time", "Level", "Fades"]);
     expect(within(dlg).getByRole("textbox", { name: "Line" }).className).toContain("grow");
     const fades = popup("Fades");
     const fin = within(fades).getByRole("spinbutton", { name: "Fade in, s", hidden: true });
@@ -246,21 +249,18 @@ describe("the block dialog without scrolling (plan 53)", () => {
     await waitFor(() => expect(doc().lanes.find((l) => l.id === "lines")!.off).toBeFalsy());
   });
 
-  it("ties: a chip per tied block, Unlink only on the tied block itself", async () => {
+  it("ties: one Tied N chip, its popup a row per tied block, Unlink only on the tied block itself", async () => {
     const dlg = await open(/Music block Soft rain theme/, /^Music · Soft rain theme/);
-    expect([...dlg.querySelectorAll(".tie2")].map((x) => x.textContent)).toEqual([
-      "Shot 1",
-      "Shot 2",
-      "Shot 3",
-    ]);
-    const pop = popup("Tied to Shot 2");
-    fireEvent.click(within(pop).getByRole("button", { name: "Unlink", hidden: true }));
+    expect([...dlg.querySelectorAll(".tie2")].map((x) => x.textContent)).toEqual(["Tied 3"]);
+    const pop = popup("Tied");
+    expect(within(pop).getByText(/Shot 2/)).toBeTruthy();
+    fireEvent.click(within(pop).getAllByRole("button", { name: "Unlink", hidden: true })[0]);
     await waitFor(() => expect(doc().links.some((l) => l.block === "m1")).toBe(false));
     cleanup();
     reset();
     await open(/Video block Shot 1/, /^Video · Shot 1/);
     expect(
-      within(popup("Tied to Line 1")).queryByRole("button", { name: "Unlink", hidden: true }),
+      within(popup("Tied")).queryByRole("button", { name: "Unlink", hidden: true }),
     ).toBeNull();
   });
 

@@ -7,7 +7,7 @@
 import { GROW } from "@/components/magic/request";
 import { SavedTextArea } from "@/components/expand-text";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
-import { AudioLines, Columns2, Maximize2, Pin } from "lucide-react";
+import { AudioLines, ChevronDown, Columns2, Maximize2, MoreHorizontal, Pin } from "lucide-react";
 import { OffBadge } from "@/components/fit";
 import { Seg } from "@/components/gallery/revoice";
 import {
@@ -30,7 +30,7 @@ import { openMenu } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
 import { KIND_NAME, LinkGlyph } from "@/components/magic/icons";
 import { StatusChip } from "@/components/magic/lanes";
-import { runMenu, takeMenu, type Act } from "@/components/magic/menus";
+import { blockMenu, runMenu, takeMenu, type Act } from "@/components/magic/menus";
 import { lineReferenceItem } from "@/components/magic/references";
 import {
   ChipPop,
@@ -59,6 +59,7 @@ import {
   type Draft,
   estText,
   takeSizeText,
+  panelTake,
 } from "@/lib/magic";
 import { FIT_LABEL } from "@/lib/timeline";
 import {
@@ -324,25 +325,16 @@ function LevelSlider({ a, b }: { a: Act; b: Block }) {
 /** A new draft's setting (Draft, then upscale): 480 tall, 3B. */
 const DRAFT: Draft = { height: 480, model: "3b" };
 
-/** The foot's chips in the board's order (BlockDialog frames 1-5): the request's and the block's own. */
-const ORDER = [
-  "voice",
-  "length",
-  "key",
-  "bpm",
-  "size",
-  "seed",
-  "from",
-  "loop",
-  "fit",
-  "time",
-  "upscale",
-  "sound",
-  "level",
-  "fades",
-  "look",
-  "advanced",
+/** The foot's chips in the board's order, in groups (BlockDialog frames 1-5; plan 62 MD9: the model's first): the
+ * request's and the block's own; a Code shot's options go in a group of their own before Advanced. */
+const GROUPS = [
+  ["writer", "model", "variant", "mode", "panels", "runon"],
+  ["voice", "length", "key", "bpm", "size", "seed", "from", "loop"],
+  ["fit", "time", "upscale", "sound", "level", "fades", "look"],
 ];
+const ORDER = [...GROUPS.flat(), "advanced"];
+/** a chip's value that is its default, left off the chip (MD9: "Seed", not "Seed Random · 1") */
+const DEFAULTS = /^(Board|Random( · 1)?|0 dB|Auto|Trim|Assistant)$/;
 
 /** The block's own settings as chips (plan 53): Fit, Time, Upscale (Draft, then upscale), Sound (a shot's own:
  * on, level, Detach sound), Level and Fades (voice, music, sound). */
@@ -550,7 +542,16 @@ function Body({
   const refLim = model?.refs && b.kind === "video" ? model.refs : undefined;
   const limit = refLim ? refLimit(d, a.takes, req.refs ?? [], refLim) : undefined;
   const form = FORM_KINDS.includes(b.kind);
-  const tied = d.links.filter((l) => l.block === b.id || l.to.includes(b.id));
+  const ties = d.links
+    .filter((l) => l.block === b.id || l.to.includes(b.id))
+    .flatMap((l) =>
+      (l.block === b.id ? l.to : [l.block]).flatMap((id) => {
+        const other = d.blocks.find((x) => x.id === id);
+        return other ? [{ l, other }] : [];
+      }),
+    );
+  // MD9: a shot from a frame says so at the left's top, with Open
+  const fromFrame = b.from_frame ? d.blocks.find((x) => x.id === b.from_frame) : undefined;
   const seconds = (changed ? undefined : estimate?.seconds) ?? undefined;
   const variant = useVariant(model, req).title;
   // the dialog has no Save (plan 53): its request is saved by Run and on leaving it (×, Esc, a press outside)
@@ -617,46 +618,40 @@ function Body({
             </button>
           </>
         )}
-        {tied
-          .flatMap((l) => (l.block === b.id ? l.to : [l.block]).map((id) => ({ l, id })))
-          .map(({ l, id }) => {
-            const other = d.blocks.find((x) => x.id === id);
-            if (!other) return null;
-            const short = other.name.split(" · ")[0];
-            return (
-              <ChipPop
-                key={id}
-                label={`Tied to ${short}`}
-                value={short}
-                below
-                width={300}
-                chip={{
-                  className: "tie2",
-                  body: (
-                    <>
-                      <LinkGlyph />
-                      {short}
-                    </>
-                  ),
-                }}
-              >
-                <span className="flex items-center gap-2 text-[13px]">
-                  <span className={`kb k-${other.kind}`}>{KIND_NAME[other.kind]}</span>
-                  <span className="min-w-0 grow truncate">{other.name}</span>
-                  {l.block === b.id && (
-                    <button
-                      type="button"
-                      className="chip sm bevel"
-                      onClick={() => a.edit({ op: "unlink", block: b.id })}
-                    >
-                      Unlink
-                    </button>
-                  )}
-                </span>
-              </ChipPop>
-            );
-          })}
-        {top && <span className="vs" aria-hidden />}
+        {ties.length > 0 && (
+          <ChipPop
+            label="Tied"
+            value={ties.length}
+            below
+            width={320}
+            chip={{
+              className: "tie2",
+              body: (
+                <>
+                  <LinkGlyph />
+                  Tied {ties.length}
+                  <ChevronDown size={12} aria-hidden />
+                </>
+              ),
+            }}
+          >
+            {ties.map(({ l, other }) => (
+              <span key={other.id} className="flex items-center gap-2 text-[13px]">
+                <span className={`kb k-${other.kind}`}>{KIND_NAME[other.kind]}</span>
+                <span className="min-w-0 grow truncate">{other.name}</span>
+                {l.block === b.id && (
+                  <button
+                    type="button"
+                    className="chip sm bevel"
+                    onClick={() => a.edit({ op: "unlink", block: b.id })}
+                  >
+                    Unlink
+                  </button>
+                )}
+              </span>
+            ))}
+          </ChipPop>
+        )}
         {top}
       </>
     );
@@ -667,11 +662,55 @@ function Body({
         title={`${isCodeBlock(b) ? "Code" : KIND_NAME[b.kind]} · ${b.name}`}
         heading={<KindTitle block={b} />}
         tools={tools}
+        end={
+          <button
+            type="button"
+            className="chip bevel h-8 w-8 justify-center rounded-field bg-s4 px-0"
+            aria-label="More"
+            onClick={(e) => {
+              save();
+              openMenu(e, blockMenu({ ...a, sel: [b.id] }, b));
+            }}
+          >
+            <MoreHorizontal size={14} aria-hidden />
+          </button>
+        }
         width="bdlg w-[min(96vw,1328px)] md:h-[min(92vh,820px)] open:flex open:flex-col"
       >
         <div className="mg-add flex min-h-0 grow flex-col gap-3">
           <div className="grid min-h-0 grow gap-3.5 md:grid-cols-[minmax(0,37%)_minmax(0,1fr)]">
             <section className="pane" aria-label="Request">
+              {fromFrame && (
+                <div className="flex shrink-0 items-center gap-2.5 rounded-field bg-s2 p-1.5 pr-3">
+                  <span
+                    className="h-10 w-16 shrink-0 rounded-md bg-s3 bg-cover bg-center"
+                    style={{
+                      backgroundImage: (() => {
+                        const p0 = fromFrame.request.panels?.[0];
+                        return p0 ? panelTake(fromFrame, p0, a.takes)?.art : undefined;
+                      })(),
+                    }}
+                    aria-hidden
+                  />
+                  <span className="flex min-w-0 grow flex-col">
+                    <b className="truncate text-meta">From {fromFrame.name.split(" · ")[0]}</b>
+                    <span className="text-micro text-t2">
+                      {fromFrame.request.panels?.length ?? 0} panels
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="ghost h-8 text-a2"
+                    onClick={() => {
+                      save();
+                      onClose();
+                      a.open(fromFrame.id);
+                    }}
+                  >
+                    Open
+                  </button>
+                </div>
+              )}
               {left}
             </section>
             <section className="pane" aria-label="Takes">
@@ -738,7 +777,7 @@ function Body({
               </div>
               <div className="flex min-h-0 grow flex-col gap-1.5 overflow-y-auto">
                 {tab === "takes" && (
-                  <div className="flex flex-col gap-1.5" role="list" aria-label="Takes">
+                  <div className="grid grid-cols-3 gap-2" role="list" aria-label="Takes">
                     {/* a Code shot at its stills has no take running yet (frame 3) */}
                     {(code?.step === "wait" ? [] : running).map((t) => (
                       <div key={t.id} className="nr" role="listitem">
@@ -753,13 +792,16 @@ function Body({
                     {[...takes].reverse().map((id) => {
                       const t = a.takes[id];
                       const label = `Take ${n(id)}${t.seed != null && t.seed >= 0 ? ` · seed ${t.seed}` : ""}${t.variant ? ` · ${t.variant}` : ""}`;
+                      const sound = soundLook(b, t);
                       return (
                         <button
                           key={id}
                           type="button"
                           role="listitem"
                           aria-label={label}
-                          className={`flex items-center gap-2 rounded-field bg-s2 px-2 py-1.5 text-left text-[12px] ${picked === id ? "shadow-[inset_0_0_0_1.5px_var(--a1)]" : ""}`}
+                          title={label}
+                          className={`tk relative grid aspect-video place-items-center overflow-hidden rounded-field bg-s3 bg-cover bg-center ${picked === id ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+                          style={sound ? undefined : { backgroundImage: t.art }}
                           aria-current={picked === id}
                           onClick={() => setPicked(id)}
                           onContextMenu={(e) =>
@@ -769,16 +811,15 @@ function Body({
                             )
                           }
                         >
-                          {soundLook(b, t) ? (
-                            <SoundMark look={soundLook(b, t)!} art={t.art} />
-                          ) : (
-                            <span
-                              className="h-7 w-12 shrink-0 rounded-md bg-s3 bg-cover bg-center"
-                              style={{ backgroundImage: t.art }}
-                            />
+                          {sound && <SoundMark look={sound} art={t.art} />}
+                          <i className="absolute top-1 left-1 rounded bg-black/70 px-1.5 text-micro font-semibold text-white not-italic">
+                            {n(id)}
+                          </i>
+                          {b.pinned === id && (
+                            <i className="absolute top-1 right-1 rounded bg-a1 px-1.5 text-micro font-semibold text-on1 not-italic">
+                              Pin
+                            </i>
                           )}
-                          <b className="min-w-0 grow truncate">{label}</b>
-                          {b.pinned === id && <Pin size={12} aria-label="pinned" />}
                         </button>
                       );
                     })}
@@ -800,44 +841,51 @@ function Body({
           </div>
           {foot ?? (
             <div className="bb">
-              {/* a Code shot's options and Stills first (API 1.138) go before Advanced */}
+              {/* the groups (MD9), a line between; a Code shot's options and Stills first (API 1.138) before Advanced */}
               {[
-                ...ORDER.filter((k) => k !== "advanced"),
-                ...Object.keys(all).filter((k) => !ORDER.includes(k)),
-                "advanced",
-              ].map((k, i, keys) => {
-                const c = all[k];
-                // a Code shot's foot: base chips | its options | Stills first · Advanced (frame 2)
-                const bar = isCodeBlock(b) &&
-                  c &&
-                  (c.toggle || (!ORDER.includes(k) && ORDER.includes(keys[i - 1]))) && (
-                    <span key={`${k}-vs`} className="vs" aria-hidden />
-                  );
-                if (c?.toggle)
-                  return [
-                    bar,
-                    <span key={k} className="cp tg">
-                      <span className="cl">{c.label}</span>
-                      <button
-                        type="button"
-                        role="switch"
-                        aria-checked={c.toggle.on}
-                        aria-label={c.label}
-                        className="dk-tog"
-                        onClick={() => c.toggle!.set(!c.toggle!.on)}
-                      />
-                    </span>,
-                  ];
-                return (
-                  c && [
-                    bar,
-                    <ChipPop key={k} label={c.label} value={c.value} off={c.off} width={c.width}>
-                      {c.body}
-                    </ChipPop>,
-                  ]
-                );
-              })}
+                ...GROUPS,
+                Object.keys(all).filter((k) => !ORDER.includes(k) && k !== "stills"),
+                ["stills", "advanced"],
+              ]
+                .map((g) => g.filter((k) => all[k]))
+                .filter((g) => g.length)
+                .map((g, i) => [
+                  i > 0 && <span key={`vs${i}`} className="vs" aria-hidden />,
+                  ...g.map((k) => {
+                    const c = all[k]!;
+                    if (c.own) return <span key={k}>{c.own}</span>;
+                    if (c.toggle)
+                      return (
+                        <span key={k} className="cp tg">
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={c.toggle.on}
+                            aria-label={c.label}
+                            className="dk-tog"
+                            onClick={() => c.toggle!.set(!c.toggle!.on)}
+                          />
+                          <span className="cl">{c.label}</span>
+                        </span>
+                      );
+                    const dflt =
+                      (typeof c.value === "string" && DEFAULTS.test(c.value)) ||
+                      (k === "size" && c.value === `${d.target.width} × ${d.target.height}`);
+                    return (
+                      <ChipPop
+                        key={k}
+                        label={c.label}
+                        value={dflt ? "" : c.value}
+                        off={c.off}
+                        width={c.width}
+                      >
+                        {c.body}
+                      </ChipPop>
+                    );
+                  }),
+                ])}
               <span className="grow" />
+              {form && run?.off && <span className="mfoot-st">{run.off}</span>}
               {form && run && (
                 <button
                   type="button"
@@ -847,7 +895,7 @@ function Body({
                   onClick={generate}
                 >
                   {run.label}
-                  {(down || why || run.line) && (
+                  {(down || why || (run.line && !run.off)) && (
                     <small className="font-normal opacity-75">
                       {down ? DOWN_KEY : why ? why.key : run.line}
                     </small>

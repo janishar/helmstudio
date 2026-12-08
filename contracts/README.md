@@ -6563,7 +6563,9 @@ A screen's right-click menus are the Assistant's action list. Phase 2: Magic and
   `off` is the greyed reason, `value` a length's popover {title, value, min, max, unit}). `on` on Magic: a block id,
   `selection`, a lane id, `<lane>@<seconds>` (the empty lane there), an asset id, `<asset>/<take>` (a view),
   `<block>#<n>` (its nth effect), a join's key, `tie:<block>`, from 1.127 `look` (the Look chip) and `look/<take>` (a
-  mood picture), from 1.128 `box:<asset>/<n>` (the nth box of its next sheet: Edit, Remove); on the Timeline: a clip id, `selection`,
+  mood picture), from 1.128 `box:<asset>/<n>` (the nth box of its next sheet: Edit, Remove), from plan 62 `stage:<id>`
+  (a stage, `script` … `shots`: Open, Run this stage) and `look:colour/<n>` (the Look's nth colour: Remove); on the
+  Timeline: a clip id, `selection`,
   `sound:<clip>` (a V1 clip's own sound), a marker id, an audio track's name, `ruler`, `gap:<track>` (both at the
   playhead). A Timeline clip's offers are read first, as its right-click reads them.
 - **`press` {on, id, value?}** (shell action, effect `line`): the menu is built again at press time and the item

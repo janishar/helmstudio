@@ -16,6 +16,8 @@ import {
   tieMenu,
   viewMenu,
   boxMenu,
+  colourMenu,
+  stageMenu,
   type Act,
 } from "@/components/magic/menus";
 import type { Item } from "@/components/context-menu";
@@ -23,6 +25,17 @@ import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assist
 import { findItem, pick, refusal } from "@/lib/menu-press";
 import { joins, type Op } from "@/lib/magic";
 import { kindSpec } from "@/lib/magic-sheet";
+import type { Stage } from "@/lib/magic-script";
+
+const STAGES: string[] = [
+  "script",
+  "breakdown",
+  "look",
+  "sheets",
+  "storyboard",
+  "animatic",
+  "shots",
+];
 
 /** The thing kinds `menu` and `press` take on Magic (actions.json magic `items`' `on`). */
 export type MagicOn =
@@ -40,11 +53,14 @@ export type MagicOn =
   | "mood"
   | "panel"
   | "toolbar"
-  | "board";
+  | "board"
+  | "stage"
+  | "colour";
 
 /** The menu of a thing on the board: a block id, `selection`, a lane id, `<lane>@<seconds>` (the empty lane there),
  * an asset id, a join's key, `tie:<block>`, `look` and `look/<take>`, a frame's panel `<block>/<panel id>` (API 1.127),
- * `box:<asset>/<n>` a box of its next sheet (API 1.128);
+ * `box:<asset>/<n>` a box of its next sheet (API 1.128), `stage:<id>` a stage (script … shots) and `look:colour/<n>`
+ * the Look's nth colour (plan 62);
  * null when there is none. */
 export function magicMenu(
   a: Act,
@@ -61,6 +77,12 @@ export function magicMenu(
   if (on === "look") return { ...lookMenu(a), kind: "look" };
   if (on.startsWith("look/") && d.look_book?.pictures.includes(on.slice(5)))
     return { ...moodMenu(a, on.slice(5)), kind: "mood" };
+  // plan 62 (MD1, MD6): a stage, the Look's nth colour (from 1)
+  if (on.startsWith("stage:") && STAGES.includes(on.slice(6)))
+    return { ...stageMenu(a, on.slice(6) as Stage["id"]), kind: "stage" };
+  const col = /^look:colour\/(\d+)$/.exec(on);
+  if (col && d.look_book?.palette[Number(col[1]) - 1])
+    return { ...colourMenu(a, Number(col[1]) - 1), kind: "colour" };
   let id = on;
   if (on === "selection") {
     if (a.sel.length > 1) return { ...multiMenu(a, a.sel), kind: "selection" };

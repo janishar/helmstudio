@@ -1,4 +1,6 @@
 "use client";
+// plan 62 MD11: Writer (the model) and Run on lead the foot; the style's options are one chip, Options · N, a row
+// each.
 // A Code shot opened (plan 60 phase 2, API 1.138; docs/mock/MagicCodeShots.dc.html frames 2, 2b and 3; design system
 // MagicBlockDialog, Code mode): the block dialog's parts for a video block on the code workflow. Top: Model and Run on.
 // Left: the style card and quick thumbs, Text, the prompt (it grows), the style's inputs as @ picks, Brief. Right: the
@@ -25,6 +27,7 @@ import {
   ChipPop,
   GROW,
   LookSwitch,
+  PickRow,
   RunOnField,
   type ReqChip,
   type RequestParts,
@@ -208,41 +211,6 @@ export function CodeRequest({
   const take = b.takes.some((id) => a.takes[id]?.status === "done");
   const brief = briefOf(d, { ...b, request: req });
   const look = lookFor(d, { ...b, request: req });
-
-  const top = (
-    <>
-      <select
-        aria-label="Model"
-        className="dd"
-        value={req.model ?? ""}
-        onChange={(e) => {
-          const m = kindOf(kinds, "video")?.models.find((x) => x.workflow_id === e.target.value);
-          // request.code is a Code shot's (another model: 422)
-          if (m)
-            setReq({
-              ...req,
-              model: m.workflow_id,
-              advanced: undefined,
-              code: m.code ? c : undefined,
-            });
-        }}
-      >
-        {(kindOf(kinds, "video")?.models ?? []).map((m) => (
-          <option key={m.workflow_id} value={m.workflow_id}>
-            {m.name}
-          </option>
-        ))}
-      </select>
-      {runOn && (
-        <RunOnField
-          req={req}
-          env={kindOf(kinds, "video")?.models.find((m) => m.code)?.env}
-          set={(p) => setReq({ ...req, ...p })}
-          bare
-        />
-      )}
-    </>
-  );
 
   const left = (
     <>
@@ -545,12 +513,89 @@ export function CodeRequest({
       ),
     },
   };
-  for (const p of style?.options ?? [])
-    chips[`opt.${p.name}`] = {
-      label: p.label ?? p.name,
-      value: optionText(p, optionRaw(p, form)),
-      width: 220,
-      body: <OptionBody style={style!} p={p} form={form} set={setForm} />,
+  // plan 62 MD11: the writer (the Code model) and Run on first; the style's options in one chip, a row each
+  const codeModels = kindOf(kinds, "video")?.models ?? [];
+  const writer = codeModels.find((m) => m.workflow_id === req.model);
+  chips.writer = {
+    label: "Writer",
+    value: writer?.name ?? "",
+    width: 260,
+    body: (
+      <div className="vl" role="group" aria-label="Writer">
+        {codeModels.map((m) => (
+          <PickRow
+            key={m.workflow_id}
+            on={req.model === m.workflow_id}
+            title={m.title}
+            // request.code is a Code shot's (another model: 422)
+            onPick={() =>
+              setReq({
+                ...req,
+                model: m.workflow_id,
+                advanced: undefined,
+                code: m.code ? c : undefined,
+              })
+            }
+          >
+            {m.name}
+          </PickRow>
+        ))}
+      </div>
+    ),
+  };
+  if (runOn)
+    chips.runon = {
+      label: "Run on",
+      value: "",
+      body: null,
+      own: (
+        <RunOnField
+          req={req}
+          env={codeModels.find((m) => m.code)?.env}
+          set={(p) => setReq({ ...req, ...p })}
+          bare
+        />
+      ),
+    };
+  const opts = style?.options ?? [];
+  if (opts.length)
+    chips.options = {
+      label: "Options",
+      value: String(opts.length),
+      width: 280,
+      body: (
+        <div className="flex flex-col gap-2" role="group" aria-label="Options">
+          {opts.map((p) => {
+            const raw = optionRaw(p, form);
+            return (
+              <div key={p.name} className="flex items-center justify-between gap-3 text-[13px]">
+                <span title={optionText(p, raw)}>{p.label ?? p.name}</span>
+                {p.type === "bool" ? (
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={raw === true || raw === "true"}
+                    aria-label={p.label ?? p.name}
+                    className="dk-tog"
+                    onClick={() =>
+                      setForm(
+                        pickOption(
+                          style!,
+                          form,
+                          p.name,
+                          !(raw === true || raw === "true") as never,
+                        ),
+                      )
+                    }
+                  />
+                ) : (
+                  <OptionBody style={style!} p={p} form={form} set={setForm} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ),
     };
   // a Toggle in the chip, off by default (a block waiting holds a writer)
   chips.stills = {
@@ -597,5 +642,12 @@ export function CodeRequest({
       renderS={estimate?.code?.render_s}
     />
   );
-  return slots({ top, left, chips, stage, foot: waiting ? foot || <span /> : undefined, run });
+  return slots({
+    top: null,
+    left,
+    chips,
+    stage,
+    foot: waiting ? foot || <span /> : undefined,
+    run,
+  });
 }

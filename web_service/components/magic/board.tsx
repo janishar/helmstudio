@@ -46,10 +46,10 @@ import { BoardSwitcher, type BoardsMenu } from "@/components/magic/boards";
 import { BlockDialog, CompareDialog } from "@/components/magic/block-dialog";
 import { FrameDialog } from "@/components/magic/frame-dialog";
 import { ImportDialog } from "@/components/magic/import";
-import { Animatic } from "@/components/magic/animatic";
+import { Animatic, AnimaticDock } from "@/components/magic/animatic";
+import { StagePage } from "@/components/magic/stage-page";
 import { ImportScriptDialog, SceneDialog, ScenePanel } from "@/components/magic/scene-dialog";
-import { breakDownText, scenesOf } from "@/lib/magic-script";
-import { sheetTake } from "@/lib/magic-assets";
+import { breakDownText, scenesOf, type Stage } from "@/lib/magic-script";
 import { askAssistant } from "@/lib/assistant";
 import {
   MorphDialog,
@@ -271,6 +271,26 @@ function Editor({ board }: { board: Board }) {
   );
   // the side panel: open by default, a closed one remembered in this browser ("0"), as on Create and the Timeline
   const [panel, setPanel] = useStoredFlag(PANEL);
+  // plan 62 MD1: a stage's page in the side panel (a selection shows its block instead)
+  const [stagePage, setStagePage] = useState<Stage["id"] | null>(null);
+  // a block picked on the board leaves the stage's page
+  const [selWas, setSelWas] = useState(0);
+  if (selWas !== sel.length) {
+    setSelWas(sel.length);
+    if (sel.length) setStagePage(null);
+  }
+  const openStage = (id: Stage["id"]) => {
+    setSel([]);
+    setStagePage(id);
+    setLookImport(false);
+    setPanel(true);
+    if (id === "script" && !scenesOf(doc).length) setImportingScript(true);
+    if (id === "animatic") setAnimatic(doc.blocks.find((b) => b.kind === "frame")?.id);
+  };
+  const stageRef = useRef(openStage);
+  useEffect(() => {
+    stageRef.current = openStage;
+  });
   // plan 62 (RedesignDialogs 4.7): the shortcuts sheet, on ?
   const [keysOpen, setKeysOpen] = useState(false);
 
@@ -479,10 +499,15 @@ function Editor({ board }: { board: Board }) {
       openAsset: setAssetOpen,
       importTo: (asset) => setImporting({ asset }),
       look: (part, block) => {
+        if (!block) {
+          stageRef.current("look");
+          return setLookImport(part === "import");
+        }
         setLookImport(part === "import");
         setLookBlock(block);
         setLookOpen(true);
       },
+      stage: (id) => stageRef.current(id),
       animatic: setAnimatic,
       draw: (frame, panels, look) => {
         board.draw(frame, panels, look);
@@ -641,7 +666,6 @@ function Editor({ board }: { board: Board }) {
   const zPct = Math.round((Math.log(pps / lo) / Math.log(MAX_PPS / lo)) * 100) || 0;
 
   const runnable = onOnly(doc, doc.blocks.filter(runsHere));
-  const storyFrames = doc.blocks.filter((b) => b.kind === "frame"); // API 1.127: the pipeline strip
   const todo = runnable.filter((b) => statusOf(doc, b, takes).s !== "done");
   const ests = (todo.length ? todo : runnable).map(estOf);
   const boardHost = ests.find((e) => e?.host)?.host ?? "";
@@ -731,6 +755,7 @@ function Editor({ board }: { board: Board }) {
     current ?? sendsList.list.find((s) => s.status === "done" && s.timeline_id && !s.timeline_gone);
   const flows = useSendFlows({
     doc,
+    name: board.name,
     sends: board.sends,
     current,
     latest: latestSend,
@@ -795,10 +820,7 @@ function Editor({ board }: { board: Board }) {
       {
         id: "board.look",
         label: "Look",
-        onPick: () => {
-          setLookBlock(undefined);
-          setLookOpen(true);
-        },
+        onPick: () => openStage("look"),
       },
       {
         id: "board.play",
@@ -991,21 +1013,7 @@ function Editor({ board }: { board: Board }) {
           <StageChip
             act={act}
             shotDone={(b) => statusOf(doc, b, takes).s === "done"}
-            onStage={(s) => {
-              const ids = (k: string) => doc.blocks.filter((b) => b.kind === k).map((b) => b.id);
-              if (s === "script")
-                return scenesOf(doc).length ? setSel(ids("scene")) : setImportingScript(true);
-              if (s === "breakdown" || s === "sheets")
-                return setAssetOpen(
-                  (doc.assets.find((x) => !sheetTake(x)) ?? doc.assets[0])?.id ?? "new",
-                );
-              if (s === "look") {
-                setLookBlock(undefined);
-                return setLookOpen(true);
-              }
-              if (s === "animatic") return setAnimatic(storyFrames[0]?.id);
-              setSel(ids(s === "storyboard" ? "frame" : "video"));
-            }}
+            onStage={openStage}
           />
           <span className="grow" />
           <Versions
@@ -1506,7 +1514,12 @@ function Editor({ board }: { board: Board }) {
           onClose={() => setImporting(null)}
           onMade={setAssetOpen}
         />
-        <Animatic doc={doc} takes={takes} from={animatic} onClose={() => setAnimatic(null)} />
+        <Animatic
+          doc={doc}
+          takes={takes}
+          from={panel && !phone ? null : animatic}
+          onClose={() => setAnimatic(null)}
+        />
         <SceneDialog
           act={act}
           block={doc.blocks.find((b) => b.id === opened && b.kind === "scene") ?? null}
@@ -1677,8 +1690,16 @@ function Editor({ board }: { board: Board }) {
           aria-label="Block details"
           className="mg-side aside m-3.5 flex flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0"
         >
-          {/* S5 (open point 2): the player docked at the panel's top */}
-          {!phone && (
+          {/* S5 (open point 2): the player docked at the panel's top; MD8: the Animatic in its place */}
+          {!phone && animatic !== null && (
+            <AnimaticDock
+              doc={doc}
+              takes={takes}
+              from={animatic}
+              onClose={() => setAnimatic(null)}
+            />
+          )}
+          {!phone && animatic === null && (
             <Player
               docked
               doc={doc}
@@ -1705,6 +1726,14 @@ function Editor({ board }: { board: Board }) {
             )
           ) : sel.length > 1 ? (
             <MultiPanel d={doc} takes={takes} act={act} ids={sel} />
+          ) : stagePage ? (
+            <StagePage
+              act={act}
+              id={stagePage}
+              importing={lookImport}
+              onImporting={setLookImport}
+              onClose={() => setStagePage(null)}
+            />
           ) : (
             <BoardPanel
               d={doc}

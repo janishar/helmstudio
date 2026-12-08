@@ -4,7 +4,7 @@
 // toast while a send bakes and once it is sent, and the morph (frame 4b): its block over its join and its dialog.
 import { SavedTextArea } from "@/components/expand-text";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { ErrorNote, Modal, Toast } from "@/components/kit";
@@ -214,6 +214,7 @@ export function currentSend(list: Send[], revision: number): Send | undefined {
  * alpha.11 row 30). `line` says an Export's step while it sends and bakes; `ui` holds the dialogs and the error. */
 export function useSendFlows({
   doc,
+  name = "",
   sends,
   current,
   latest,
@@ -221,6 +222,8 @@ export function useSendFlows({
   onExport,
 }: {
   doc: Doc;
+  /** the board's name (the Export dialog's file name while it sends) */
+  name?: string;
   sends: SendApi | null;
   /** the board's own sequence: a send of this revision */
   current?: Send;
@@ -234,6 +237,9 @@ export function useSendFlows({
   const [line, setLine] = useState<string | null>(null);
   const [tl, setTl] = useState<S<"Timeline"> | null>(null);
   const [error, setError] = useState("");
+  // MD15: the Export dialog opens at once; it says the send, and Cancel stops waiting for it (the send goes on)
+  const [exporting, setExporting] = useState(false);
+  const live = useRef(0);
   const send = () => setOpen(true);
   const openTimeline = async () => {
     const s = current ? (await sends?.plan().catch(() => null))?.send : latest;
@@ -242,16 +248,28 @@ export function useSendFlows({
   };
   const exportBoard = async () => {
     if (!sends || line !== null) return;
+    const me = ++live.current;
+    const mine = () => live.current === me;
     setError("");
+    setTl(null);
+    setExporting(true);
     setLine("sending");
     try {
-      const s = await boardSequence(sends, setLine, onExport ?? onSent);
-      setTl(await getTimeline(s.timeline_id!));
+      const s = await boardSequence(sends, (l) => mine() && setLine(l), onExport ?? onSent, mine);
+      const got = await getTimeline(s.timeline_id!);
+      if (mine()) setTl(got);
     } catch (e) {
-      setError(message(e));
+      if (mine()) setError(message(e));
     } finally {
-      setLine(null);
+      if (mine()) setLine(null);
     }
+  };
+  const closeExport = () => {
+    live.current++;
+    setExporting(false);
+    setTl(null);
+    setLine(null);
+    setError("");
   };
   const ui = (
     <>
@@ -267,19 +285,18 @@ export function useSendFlows({
           }}
         />
       )}
-      {tl && <Export open tl={tl} onClose={() => setTl(null)} />}
-      {error && (
-        <Toast
-          tone="bad"
-          onClose={() => setError("")}
-          actions={
-            <button type="button" className="chip" onClick={() => void exportBoard()}>
-              Retry
-            </button>
-          }
-        >
-          {error}
-        </Toast>
+      {exporting && (
+        <Export
+          open
+          tl={tl}
+          onClose={closeExport}
+          sending={{
+            name,
+            line,
+            error: error || undefined,
+            onRetry: () => void exportBoard(),
+          }}
+        />
       )}
     </>
   );
@@ -294,11 +311,13 @@ export async function boardSequence(
   sends: SendApi,
   say: (line: string) => void,
   onSent: (s: Send) => void = () => undefined,
+  /** false once the user stopped waiting (MD15: the Export dialog's Cancel) */
+  still: () => boolean = () => true,
 ): Promise<Send> {
   say("sending");
   let s = await sends.send();
   onSent(s);
-  while (s.status === "baking") {
+  while (s.status === "baking" && still()) {
     say(`baking ${s.baked}/${s.bakes}`);
     await wait(1500);
     const id = s.id;
