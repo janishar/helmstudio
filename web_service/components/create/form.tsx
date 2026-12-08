@@ -1479,10 +1479,14 @@ export function Slider({
   // the board's plain number ("0.45", "2"), not a tile's "2.0"; a speaking rate as "0.95×" (CreateAudioZonos3); an
   // Auto value as Auto (API 1.79), a length as a clock (Music's "2:10"), a unit from the label ("300 ms")
   const unit = d.label !== (p.label ?? p.name) ? d.value.split(" ").pop() : undefined;
+  const secs = p.type === "float" && p.name === "seconds" ? Number(raw) || p.min! : null;
   const value =
-    auto || (p.type === "float" && p.name === "seconds" && p.auto) || p.name === "bpm"
-      ? chipText(f, raw)
-      : `${Math.round((Number(raw) || p.min!) * 100) / 100}${unit ? ` ${unit}` : ""}`;
+    // a short length in seconds ("2 s", RedesignCreateDeep CD2's Sound), a long one as a clock ("2:10")
+    !auto && secs != null && secs < 60
+      ? `${Math.round(secs * 10) / 10} s`
+      : auto || secs != null || p.name === "bpm"
+        ? chipText(f, raw)
+        : `${Math.round((Number(raw) || p.min!) * 100) / 100}${unit ? ` ${unit}` : ""}`;
   return (
     <div id={id + "-ed"} className={`flex flex-col gap-2 ${inPop ? "" : "col-span-2"}`}>
       <div className="flex items-center gap-2">
