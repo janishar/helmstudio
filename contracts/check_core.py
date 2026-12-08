@@ -63,7 +63,7 @@ HTTP_SCHEMAS = [
     "LibraryItem", "LibraryItemList", "LibraryItemCreate", "LibraryItemUpdate",
     "Lora", "LoraList", "LoraPatch", "LoraUploadCreate", "LoraUpload",
     "HostList",
-    "Decision", "DecisionList", "MemoryItem", "MemoryList", "MemoryCreate", "BatchAgain",
+    "Decision", "DecisionList", "MemoryItem", "MemoryList", "MemoryCreate", "MemoryPatch", "BatchAgain",
     "ChatMessage", "ChatPage", "ChatPost", "Provider", "ProviderPut", "ProviderList", "ProviderTest", "ModelSourceList",
     "ProviderPreset", "ProviderPresetList", "ProviderFetch", "ProviderKey",  # 1.51
     "ProviderKeySave", "ProviderKeySaved",  # 1.52

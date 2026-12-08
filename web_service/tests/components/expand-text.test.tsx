@@ -182,7 +182,7 @@ describe("Expand on its hosts", () => {
     });
     render(<MemoryPanel pipelineId="p1" title="Ads" />);
     const box = (await screen.findByLabelText("Add a note")) as HTMLTextAreaElement;
-    const add = screen.getByRole("button", { name: "Add note" }) as HTMLButtonElement;
+    const add = screen.getByRole("button", { name: "Add" }) as HTMLButtonElement;
     expect(add.disabled).toBe(true);
     const big = open("Note");
     fireEvent.change(big, { target: { value: "Keep the fox red" } });

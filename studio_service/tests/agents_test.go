@@ -269,7 +269,23 @@ func TestAgentNodes(t *testing.T) {
 	e.call(userA, "POST", "/v1/studio/memory", map[string]any{"pipeline_id": pipelineID, "text": "   "}, 422)
 	memoryReply = message.MemoryReply{Error: "memory is full (500 items); delete some first", Code: "full"}
 	e.call(userA, "POST", "/v1/studio/memory", map[string]any{"pipeline_id": pipelineID, "text": "more"}, 409)
+	// plan 62 P8: PATCH edits the text, asked as `edit`; blank is 422, another user's item 404
+	memoryReply = message.MemoryReply{Item: &message.MemoryItem{ID: memoryItem, Kind: "note", PipelineID: pipelineID,
+		Text: "Foxes face right.", Kept: []string{}, Rejected: []string{}, Source: json.RawMessage(`{"kind": "user"}`),
+		CreatedAt: "2026-11-15T10:21:00Z", UpdatedAt: "2026-11-15T10:22:00Z"}}
+	edited := e.call(userA, "PATCH", "/v1/studio/memory/"+memoryItem, map[string]any{"text": "  Foxes face right.  "}, 200)
+	if last := asked[len(asked)-1]; last.Op != "edit" || *last.Text != "Foxes face right." || *last.ItemID != memoryItem ||
+		edited["text"] != "Foxes face right." {
+		t.Fatal(last, edited)
+	}
+	e.call(userA, "PATCH", "/v1/studio/memory/"+memoryItem, map[string]any{"text": "  "}, 422)
+	before = len(asked)
+	e.call(userB, "PATCH", "/v1/studio/memory/"+memoryItem, map[string]any{"text": "mine"}, 404)
+	if len(asked) != before {
+		t.Fatal(asked[before:])
+	}
 	memoryReply = message.MemoryReply{Error: "memory item not found", Code: "not_found"}
+	e.call(userA, "PATCH", "/v1/studio/memory/"+memoryItem, map[string]any{"text": "x"}, 404)
 	e.call(userA, "DELETE", "/v1/studio/memory/"+memoryItem, nil, 404)
 	before = len(asked)
 	e.call(userB, "DELETE", "/v1/studio/memory/"+memoryItem, nil, 404)

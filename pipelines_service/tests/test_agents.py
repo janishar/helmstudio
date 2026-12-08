@@ -348,6 +348,14 @@ async def test_memory_reads_the_batch_snapshot_and_writes_for_the_next_batch(poo
     # the Memory panel's requests
     lst = await memory.answer(e.store, json.dumps(seed | {"op": "list", "kind": "note"}).encode())
     assert len(lst["items"]) == 3 and lst["items"][0]["created_at"] >= lst["items"][-1]["created_at"]
+    # plan 62 P8: edit changes the text only; another owner's item is not found
+    edit = {"owner_id": OWNER, "op": "edit", "pipeline_id": PIPELINE, "item_id": wrote[0]}
+    was = next(i for i in items if i["id"] == wrote[0])
+    got = (await memory.answer(e.store, json.dumps(edit | {"text": "foxes face right"}).encode()))["item"]
+    assert got["text"] == "foxes face right" and got["id"] == wrote[0]
+    assert {k: got[k] for k in ("kind", "key", "source")} == {k: was[k] for k in ("kind", "key", "source")}
+    stranger = edit | {"owner_id": str(uuid.uuid4()), "text": "x"}
+    assert (await memory.answer(e.store, json.dumps(stranger).encode()))["code"] == "not_found"
     gone = {"owner_id": OWNER, "op": "delete", "pipeline_id": PIPELINE, "item_id": wrote[0]}
     assert await memory.answer(e.store, json.dumps(gone).encode()) == {"deleted": 1}
     assert (await memory.answer(e.store, json.dumps(gone).encode()))["code"] == "not_found"

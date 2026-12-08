@@ -86,6 +86,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/takes/:id/decisions", c.takeDecisionsHandler)
 	group.GET("/memory", c.listMemoryHandler)
 	group.POST("/memory", c.createMemoryHandler)
+	group.PATCH("/memory/:id", c.editMemoryHandler)
 	group.DELETE("/memory/:id", c.deleteMemoryHandler)
 	group.GET("/pipelines", c.listPipelinesHandler)
 	group.POST("/pipelines", c.createPipelineHandler)
@@ -728,6 +729,16 @@ func (c *controller) createMemoryHandler(ctx *gin.Context) {
 		out, err = c.service.CreateMemoryNote(ctx.Request.Context(), common.MustCaller(ctx), body)
 	}
 	reply(ctx, http.StatusCreated, out, err)
+}
+
+// editMemoryHandler: PATCH /memory/{item_id} — 200 with the item (plan 62 P8).
+func (c *controller) editMemoryHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.MemoryPatch](ctx, false)
+	var out dto.MemoryItem
+	if err == nil {
+		out, err = c.service.EditMemoryItem(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	}
+	reply(ctx, http.StatusOK, out, err)
 }
 
 // deleteMemoryHandler: DELETE /memory/{item_id} — 204.

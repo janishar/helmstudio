@@ -171,6 +171,40 @@ func (s *Service) DeleteMemoryItem(ctx context.Context, caller common.Caller, it
 	return errNotFound
 }
 
+// EditMemoryItem changes one item's text (plan 62 P8); like delete, it asks each of the caller's pipelines' namespaces
+// until one has it.
+func (s *Service) EditMemoryItem(ctx context.Context, caller common.Caller, itemID string, body *dto.MemoryPatch) (dto.MemoryItem, error) {
+	if !utility.IsUUID(itemID) {
+		return dto.MemoryItem{}, errNotFound
+	}
+	var pipelines []string
+	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+		rows, _ := tx.Query(ctx, `SELECT id::text FROM user_pipelines ORDER BY updated_at DESC, id`)
+		pipelines, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		return err
+	})
+	if err != nil {
+		return dto.MemoryItem{}, err
+	}
+	for _, pipelineID := range pipelines {
+		reply, err := s.askMemory(ctx, message.MemoryRequest{OwnerID: caller.ID, Op: "edit", PipelineID: pipelineID,
+			ItemID: &itemID, Text: &body.Text})
+		if err == errNotFound {
+			continue
+		} else if err != nil {
+			return dto.MemoryItem{}, err
+		} else if reply.Item == nil {
+			return dto.MemoryItem{}, network.NewServiceUnavailableError("the pipeline service did not answer; try again", nil)
+		}
+		items, err := s.memoryDTOs(ctx, caller, []message.MemoryItem{*reply.Item})
+		if err != nil {
+			return dto.MemoryItem{}, err
+		}
+		return items[0], nil
+	}
+	return dto.MemoryItem{}, errNotFound
+}
+
 // clearMemory asks pipelines to clear a deleted pipeline's memory; it is the deletion's afterthought, so a failure is
 // only logged.
 func (s *Service) clearMemory(ctx context.Context, ownerID, pipelineID string) {
