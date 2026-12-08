@@ -332,7 +332,7 @@ function AdminPage({ setup }: { setup: boolean }) {
 
   return (
     <>
-      <div className="apage flex min-w-0 flex-col gap-4 pb-16">
+      <div className="apage @container flex min-w-0 flex-col gap-4 pb-16">
         <PageHeader
           title="Assistant"
           context={<StateChip chip={on ? "On" : setUp ? "Off" : "Not set up"} />}
@@ -773,7 +773,7 @@ function CacheTable({ cache, providers }: { cache: Cache; providers: Provider[] 
                   <td className={cell}>
                     <span className="flex items-center gap-2">
                       <span
-                        className="h-1.5 flex-[0_0_96px] overflow-hidden rounded-full bg-s4"
+                        className="h-1.5 max-w-24 min-w-8 flex-1 overflow-hidden rounded-full bg-s4"
                         role="meter"
                         aria-label={`Cache hits, ${m.model}`}
                         aria-valuemin={0}

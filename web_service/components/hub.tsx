@@ -6,7 +6,35 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAssistantApi, useUser } from "@/components/shell";
 import { api } from "@/lib/api";
+import {
+  Bot,
+  Brain,
+  CircleUser,
+  KeyRound,
+  Palette,
+  Plug,
+  Server,
+  Users,
+  Workflow,
+  Cloud,
+  type LucideIcon,
+} from "lucide-react";
 import { GROUPS, settingsHref, type SettingsTab } from "@/lib/settings-tabs";
+
+/** Each Settings section's icon, before its name (owner, 2026-12-08: "left panel redesign with icons on the left
+ * side"). */
+const TAB_ICON: Record<SettingsTab, LucideIcon> = {
+  account: CircleUser,
+  appearance: Palette,
+  memory: Brain,
+  assistant: Bot,
+  pipelines: Workflow,
+  providers: Cloud,
+  plugins: Plug,
+  users: Users,
+  hosts: Server,
+  keys: KeyRound,
+};
 
 export { settingsHref, type SettingsTab };
 
@@ -62,27 +90,31 @@ export function SettingsNav({ tab }: { tab: SettingsTab }) {
           <span className="gl" aria-hidden>
             {group}
           </span>
-          {tabs.map(([id, label]) => (
-            <Link
-              key={id}
-              href={settingsHref(id)}
-              aria-current={tab === id ? "page" : undefined}
-              className="si"
-            >
-              {label}
-              <span className="grow" />
-              {id === "assistant" ? (
-                <i
-                  className="sdot"
-                  data-on={on || undefined}
-                  aria-label={on ? "On" : "Off"}
-                  role="img"
-                />
-              ) : (
-                counts[id] != null && <span className="cn">{counts[id]}</span>
-              )}
-            </Link>
-          ))}
+          {tabs.map(([id, label]) => {
+            const Icon = TAB_ICON[id];
+            return (
+              <Link
+                key={id}
+                href={settingsHref(id)}
+                aria-current={tab === id ? "page" : undefined}
+                className="si"
+              >
+                <Icon size={15} aria-hidden className="sic" />
+                {label}
+                <span className="grow" />
+                {id === "assistant" ? (
+                  <i
+                    className="sdot"
+                    data-on={on || undefined}
+                    aria-label={on ? "On" : "Off"}
+                    role="img"
+                  />
+                ) : (
+                  counts[id] != null && <span className="cn">{counts[id]}</span>
+                )}
+              </Link>
+            );
+          })}
         </div>
       ))}
     </nav>

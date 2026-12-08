@@ -3940,7 +3940,8 @@
   gap: 16px;
   align-items: start;
 }
-@media (min-width: 1024px) {
+/* two columns only when the page itself is wide enough (an open side panel narrows it) */
+@container (min-width: 640px) {
   .apage .pgg {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -6524,6 +6525,14 @@ li:is(:hover, :focus-within) > .tmore,
   color: var(--t1b);
   white-space: nowrap;
 }
+.snav .si .sic {
+  margin-right: 10px;
+  flex: 0 0 auto;
+  color: var(--t2);
+}
+.snav .si[aria-current="page"] .sic {
+  color: var(--a1);
+}
 .snav .si:hover {
   background: var(--s3);
 }
@@ -6571,6 +6580,12 @@ li:is(:hover, :focus-within) > .tmore,
   justify-content: space-between;
   gap: 12px;
   font-size: 13px;
+}
+.apage .sr > span:first-child {
+  white-space: nowrap;
+}
+.apage .sr > .line {
+  text-align: right;
 }
 .aside.apage .pks {
   grid-template-columns: repeat(2, minmax(0, 1fr));
