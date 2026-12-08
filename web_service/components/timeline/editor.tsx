@@ -2239,6 +2239,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           if ("document" in r) setSetToast({ now: sizeText(r.document.target), rev: tl.revision });
           if (warnings.length) setNotice(warnings.join(" "));
         }}
+        onRerender={(ids) => (setSizeClips(ids), setDialog("rerender"))}
       />
       {revoicing && (
         <RevoiceDialog
