@@ -251,15 +251,11 @@ var probeLength = func(path string) (float64, error) {
 
 // put sends a file's bytes to a signed files_service link (the signature is the auth: no key, no token).
 func (c *client) put(ctx context.Context, uploadURL string, body io.Reader, size int64, ct string) error {
-	base, err := url.Parse(c.cfg.URL + "/")
+	link, err := c.fileLink(uploadURL)
 	if err != nil {
 		return err
 	}
-	link, err := base.Parse(uploadURL)
-	if err != nil {
-		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPut, link.String(), body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPut, link, body)
 	if err != nil {
 		return err
 	}

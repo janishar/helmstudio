@@ -726,17 +726,13 @@ func (s *mcpServer) image(ctx context.Context, link string, limit int64) ([]byte
 	if link == "" {
 		return nil, ""
 	}
-	base, err := url.Parse(s.c.cfg.URL + "/")
-	if err != nil {
-		return nil, ""
-	}
-	abs, err := base.Parse(link)
+	abs, err := s.c.fileLink(link)
 	if err != nil {
 		return nil, ""
 	}
 	ctx, cancel := context.WithTimeout(ctx, apiTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, abs.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, abs, nil)
 	if err != nil {
 		return nil, ""
 	}

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,6 +111,24 @@ func newClient(c config) (*client, error) {
 		return nil, err
 	}
 	return &client{cfg: c, key: key, app: "helm", http: &http.Client{}}, nil
+}
+
+// fileLink resolves a signed link against the CLI's own API address. A /files/ link goes there even when absolute:
+// the studio prefixes PUBLIC_BASE_URL (the Mac app: https with a self-signed cert the CLI does not trust), as the
+// web does (web_service/lib/format.ts).
+func (c *client) fileLink(link string) (string, error) {
+	base, err := url.Parse(c.cfg.URL + "/")
+	if err != nil {
+		return "", err
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(u.Path, "/files/") {
+		u = &url.URL{Path: u.Path, RawPath: u.RawPath, RawQuery: u.RawQuery}
+	}
+	return base.ResolveReference(u).String(), nil
 }
 
 // apiError is a non-2xx answer; detail is the server's {"detail"} when it sent one.

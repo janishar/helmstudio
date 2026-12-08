@@ -498,23 +498,20 @@ func (c *client) download(ctx context.Context, r run, dir, format string, stdout
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	base, err := url.Parse(c.cfg.URL + "/")
-	if err != nil {
-		return err
-	}
 	for _, o := range r.Outputs {
+		var err error
 		src, name := o.URL, path.Base(o.Key)
 		if format != "" && o.Kind == "audio" && o.TakeID != "" {
 			if name, src, err = c.audioFile(ctx, o.TakeID, format); err != nil {
 				return fmt.Errorf("output %d: %w", o.Index, err)
 			}
 		}
-		link, err := base.Parse(src) // a relative link resolves against the API base
+		link, err := c.fileLink(src)
 		if err != nil {
 			return err
 		}
 		dest := filepath.Join(dir, r.ID+"_"+filepath.Base(name))
-		if err := fetch(ctx, c.http, link.String(), dest); err != nil {
+		if err := fetch(ctx, c.http, link, dest); err != nil {
 			return fmt.Errorf("output %d: %w", o.Index, err)
 		}
 		if o.TakeID != "" {
