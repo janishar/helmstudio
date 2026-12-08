@@ -7,7 +7,7 @@
 # the authors' best quality (owner: "do the integration then"). 2B base (alpha.13): the 2B's base DiT, 50 steps with
 # APG as XL sft, in the 2B's folder (acestep-v15-base/) (owner: "also allow step 2b base for music generation").
 # XL base (alpha.13): the XL's base DiT, XL sft's layout and sampler (owner: "yes 4th option in song gen").
-# Lego (plan 66 phase 7) runs on it only: one part made to fit a song, the Mixer's New part.
+# Lego (plan 66 phase 7) runs on the two bases only: one part made to fit a song, the Mixer's New part.
 # Measured on the M5 Pro 64 GB (tests/test_ace_step_golden.py).
 # Generates exactly the canonical ace-step fixtures (contracts/fixtures/registry/ace-step.*.valid.json).
 id: ace-step-1.5
@@ -21,7 +21,7 @@ licences:
   mit: {title: MIT License, url: https://opensource.org/license/mit}
 model:
   help: Which DiT makes the song; the planner, text encoder and VAE are shared.
-  variant: {label: Model, help: "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base and XL base: 50 steps with guidance, most varied; the 2B base the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."}
+  variant: {label: Model, help: "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base and XL base: 50 steps with guidance, most varied; the two bases run Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."}
   precision: {label: Precision, help: "Fixed: the 2B DiTs run in float32, XL's in bf16; the planner and text encoder in float32, the VAE in float16."}
 variants:
   turbo-2b:
@@ -198,7 +198,7 @@ stages:
   lego:
     title: Lego
     component: transformer
-    help: "Makes one part (strings, drums, a vocal…) to fit a song: the song, or its other parts summed, is what it plays against; the part comes out alone, as long as the song, silent outside the range. 2B base only."
+    help: "Makes one part (strings, drums, a vocal…) to fit a song: the song, or its other parts summed, is what it plays against; the part comes out alone, as long as the song, silent outside the range. 2B base or XL base."
     uses: [transformer, transformer_base, transformer_xl, text_encoder, vae]
     inputs: {model: Model, song: Conditioning, text: Text, seed: Seed}
     outputs: {latent: Latent}

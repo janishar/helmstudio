@@ -600,7 +600,8 @@ export async function sendToMagic(
 
 export type Regen = S<"MixRegen">;
 export type RegenMode = S<"MixRegenerate">["mode"];
-export type Variant = NonNullable<S<"MixRegenerate">["variant"]>;
+export type LegoModel = "base-2b" | "xl-base";
+export type Variant = Exclude<NonNullable<S<"MixRegenerate">["variant"]>, LegoModel>;
 /** A range on one clip, or on stems of one song (a section's Repaint, flow 5): mix seconds. */
 export type Range = { clips: string[]; from: number; to: number };
 
@@ -638,6 +639,10 @@ export const LEGO_OF: Record<string, LegoTrack> = {
   piano: "keyboard",
 };
 /** Model ▾ (board RG2): the variant, its word, its note. */
+export const LEGO_MODELS: [LegoModel, string, string?][] = [
+  ["base-2b", "2B base"],
+  ["xl-base", "XL base", "richer"],
+];
 export const VARIANTS: [Variant, string, string?][] = [
   ["xl-turbo", "XL turbo"],
   ["xl-sft", "XL sft", "best"],
@@ -656,17 +661,18 @@ export const clockTenths = (t: number) => {
   return `${Math.floor(d / 600)}:${String(Math.floor((d % 600) / 10)).padStart(2, "0")}.${d % 10}`;
 };
 
+const LEGO_PER_S = { "base-2b": 0.76, "xl-base": 0.85 }; // warm s per second heard (XL base: 78 s for 92 s)
 /** Warm GPU seconds of one run, studio's regenEstimate twin (plan 66's measured rates: a 30 s window repaint, the
  * whole song for a cover; the split when Via song; Lego on the 2B base on the seconds heard, rangeS 0 the whole). */
 export function regenEstimate(
   mode: RegenMode,
-  variant: Variant | "base-2b",
+  variant: Variant | LegoModel,
   split: "htdemucs" | "bs-roformer-sw" | "",
   songS: number,
   rangeS: number,
 ): number {
-  if (variant === "base-2b")
-    return Math.round(0.76 * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
+  if (variant === "base-2b" || variant === "xl-base")
+    return Math.round(LEGO_PER_S[variant] * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
   let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0 }[variant];
   let heardS = songS;
   if (mode === "repaint") {

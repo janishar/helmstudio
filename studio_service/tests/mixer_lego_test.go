@@ -69,6 +69,8 @@ func TestRegenerateLego(t *testing.T) {
 		{with(map[string]any{"clips": []string{"c1", "c2"}}), "One clip for a new part"},
 		{with(map[string]any{"mode": "cover", "track": nil, "via": "lego", "from": nil, "to": nil}), "Lego can't cover"},
 		{with(map[string]any{"mode": "repaint", "track": nil, "via": "lego", "clips": []string{"c4"}}), "Lego can't make other"},
+		{with(map[string]any{"mode": "repaint", "track": nil, "variant": "xl-base"}), "variant is turbo-2b, xl-turbo or xl-sft"},
+		{with(map[string]any{"variant": "nope"}), "variant is turbo-2b, xl-turbo, xl-sft, base-2b or xl-base"},
 	} {
 		if got := e.call(userA, "POST", regen, c.body, 422)["detail"]; got != c.why {
 			t.Fatalf("%v: %q, want %q", c.body, got, c.why)
@@ -120,6 +122,13 @@ func TestRegenerateLego(t *testing.T) {
 	raw, _ := json.Marshal(p.Preview)
 	if p.Code != "" || string(raw) != `{"rows":[{"label":"Part","value":"Vocals · 0:04–0:12"},{"label":"Mode","value":"New part"},`+
 		`{"label":"Route","value":"Lego · Brass"},{"label":"Model","value":"2B base"},{"label":"Time","value":"about 23 s"}],"title":"Regenerate?"}` {
+		t.Fatal(p.Code, p.Error, string(raw))
+	}
+	args, _ = json.Marshal(map[string]any{"mix_id": mixID, "clips": []string{"c1"}, "mode": "new_part", "track": "brass",
+		"from": 4, "to": 12, "variant": "xl-base"}) // API 1.157
+	p = e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread, CallID: thread + ":1:2",
+		Tool: "regenerate_part", Args: args})
+	if raw, _ = json.Marshal(p.Preview); !bytes.Contains(raw, []byte(`{"label":"Model","value":"XL base"}`)) {
 		t.Fatal(p.Code, p.Error, string(raw))
 	}
 }

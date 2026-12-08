@@ -211,7 +211,7 @@
           ],
           "default": "turbo-2b",
           "label": "Model",
-          "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base and XL base: 50 steps with guidance, most varied; the 2B base the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."
+          "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base and XL base: 50 steps with guidance, most varied; the two bases run Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."
         },
         {
           "name": "precision",
@@ -710,7 +710,7 @@
         }
       ],
       "component": "transformer",
-      "help": "Makes one part (strings, drums, a vocal…) to fit a song: the song, or its other parts summed, is what it plays against; the part comes out alone, as long as the song, silent outside the range. 2B base only."
+      "help": "Makes one part (strings, drums, a vocal…) to fit a song: the song, or its other parts summed, is what it plays against; the part comes out alone, as long as the song, silent outside the range. 2B base or XL base."
     },
     {
       "kind": "ace-step/decode",

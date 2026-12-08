@@ -287,7 +287,7 @@ def test_lego_makes_the_part_alone_against_its_summed_context(tiny, monkeypatch)
     assert out["duration_s"] == 6.0
     assert not got[: int(2.99 * 48000)].any() and not got[int(4.01 * 48000) :].any()
     assert np.abs(got[3 * 48000 + 100 : 4 * 48000 - 100]).max() > 0
-    with pytest.raises(RunError, match=r"^lego: Lego runs on the 2B base model$"):
+    with pytest.raises(RunError, match=r"^lego: Lego runs on the 2B base or XL base model$"):
         ace.lego(ctx, params, ins | {"model": tiny.model})
 
 
