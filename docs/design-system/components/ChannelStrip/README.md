@@ -46,7 +46,8 @@ Every surface is a token; the stem colours, S and M colours and LED colours are 
 
 - Chips, S M A and the knob are buttons and sliders (keys: ↑ ↓, Shift fine; double-click resets the knob to its centre and the fader to 0 dB).
 - Delay popup: Tempo is a number field (20-300 BPM); the knob's Time steps through 1/4, 1/8, 1/8., 1/16 when synced.
-- The Inspector (Track) lists Volume, Pan, EQ, Comp, Reverb, **Delay, Limiter**, Automation; a row opens its popup. Clip: Start, Length, Level, Fade in, Fade out, Clip ›.
+- The Inspector (Track) is MixerInspector: Level (Volume, Pan as knobs), Effects (EQ, Comp, Reverb, Delay, Limiter with
+  icon, value and switch), Automation; an effect row opens its popup. Clip: Start, Length, Level, Fade in, Fade out, Clip ›.
 - A clip pill names its track on the track's first clip only (as the board draws it).
 - Regenerate part is greyed with "Not ready yet" (the music pack). Split stems (the empty state's tile, Add, the strip
   menu) opens the Split stems dialog (MX2, a Modal 460 wide in ExportDialog's option-A parts): the source take with
