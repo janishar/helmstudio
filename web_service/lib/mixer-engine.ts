@@ -332,6 +332,8 @@ export type Levels = {
   master: [number, number];
   /** 19 bars, 0..1 */
   spectrum: number[];
+  /** each track's mini spectrum, 14 bars 0..1 (empty when stopped) */
+  spectra: Record<string, number[]>;
   /** integrated loudness of what is heard since Play (null: nothing yet) */
   lufs: number | null;
   /** the loudest sample out, dB */
@@ -353,6 +355,7 @@ type Built = {
       send: import("tone").Gain | null;
       fx: FxNode[];
       meter: import("tone").Analyser;
+      fft: import("tone").Analyser;
       delayMix: { dry: import("tone").Gain; wet: import("tone").Gain } | null;
     }
   >;
@@ -376,6 +379,20 @@ const laneParams = (n: Built["tracks"] extends Map<string, infer V> ? V : never)
   n.delayMix?.wet.gain,
   n.delayMix?.dry.gain,
 ];
+
+/** FFT bins (dB) in `n` log-spaced bars, 0..1 (-90 dB to 0). */
+export function bands(bins: Float32Array, n: number): number[] {
+  // bin 0 is DC; each bar takes new bins, so low bars don't repeat one bin
+  let prev = 1;
+  return Array.from({ length: n }, (_, i) => {
+    const lo = Math.max(prev, Math.floor(2 ** ((i / n) * Math.log2(bins.length))));
+    const hi = Math.min(bins.length, Math.max(lo + 1, Math.floor(2 ** (((i + 1) / n) * Math.log2(bins.length)))));
+    prev = hi;
+    let m = -Infinity;
+    for (let j = lo; j < hi; j++) m = Math.max(m, bins[j]);
+    return Math.max(0, Math.min(1, (m + 90) / 90));
+  });
+}
 
 /** The live mix: build from a plan, play from a time, read the meters. */
 export class MixEngine {
@@ -664,14 +681,17 @@ export class MixEngine {
       const panner = keep(new T.Panner(t.pan));
       // 1024 samples (~21 ms at 48 kHz) covers a frame's worth between reads, so peaks are not missed
       const tm = keep(new T.Analyser({ type: "waveform", size: 1024, channels: 2 }));
+      // the strip's mini spectrum: a small FFT (64 bins) is plenty for 14 bars
+      const tf = keep(new T.Analyser({ type: "fft", size: 256 }));
       at.chain(fader, mute, panner, sum);
       panner.connect(tm);
+      panner.connect(tf);
       let send: import("tone").Gain | null = null;
       if (t.send != null) {
         send = gain(t.send);
         panner.chain(send, busIn);
       }
-      tracks.set(t.id, { input, fader, mute, panner, send, fx, meter: tm, delayMix });
+      tracks.set(t.id, { input, fader, mute, panner, send, fx, meter: tm, fft: tf, delayMix });
     }
     this.built = {
       dispose: () => own.forEach((n) => n.dispose()),
@@ -813,6 +833,7 @@ export class MixEngine {
         tracks,
         master: [0, 0],
         spectrum: [],
+        spectra: {},
         lufs: null,
         tp: -Infinity,
         gr,
@@ -833,15 +854,10 @@ export class MixEngine {
         this.loudN++;
       }
     }
-    const bins = this.playing ? (b.fft.getValue() as Float32Array) : null;
-    const spectrum = Array.from({ length: 19 }, (_, i) => {
-      if (!bins) return 0;
-      const lo = Math.floor(2 ** ((i / 19) * Math.log2(bins.length)));
-      const hi = Math.max(lo + 1, Math.floor(2 ** (((i + 1) / 19) * Math.log2(bins.length))));
-      let m = -Infinity;
-      for (let j = lo; j < hi; j++) m = Math.max(m, bins[j]);
-      return Math.max(0, Math.min(1, (m + 90) / 90));
-    });
+    const spectrum = this.playing ? bands(b.fft.getValue() as Float32Array, 19) : [];
+    const spectra: Levels["spectra"] = {};
+    if (this.playing)
+      b.tracks.forEach((n, id) => (spectra[id] = bands(n.fft.getValue() as Float32Array, 14)));
     const lufs = this.measured();
     const master_ = this.ab === "master";
     if (master_) b.loud.gain.rampTo(dbToGain(this.offset()), 0.2);
@@ -850,6 +866,7 @@ export class MixEngine {
       tracks,
       master,
       spectrum,
+      spectra,
       lufs: lufs == null ? null : lufs + (master_ ? this.offset() : 0),
       tp: gainToDb(Math.max(...master)),
       gr,

@@ -41,6 +41,7 @@ import {
   planOf,
   reverbImpulse,
   shapeOf,
+  bands,
 } from "@/lib/mixer-engine";
 
 const T = "11111111-1111-4111-8111-111111111111";
@@ -427,5 +428,21 @@ describe("mapping (the render's twin)", () => {
     expect(loudnessOffset(-14, -60)).toBe(24);
     expect(loudnessOffset(null, -20)).toBe(0);
     expect(loudnessOffset(-14, null)).toBe(0);
+  });
+});
+
+describe("bands (strip and master spectrum)", () => {
+  it("skips the DC bin and gives each bar its own bins", () => {
+    // bin 1 loud (bass), every other bin silent: only bar 0 lights
+    const bins = new Float32Array(128).fill(-120);
+    bins[1] = 0;
+    const b = bands(bins, 14);
+    expect(b).toHaveLength(14);
+    expect(b[0]).toBe(1);
+    expect(b.slice(1).every((x) => x === 0)).toBe(true);
+    // DC alone shows nothing
+    const dc = new Float32Array(128).fill(-120);
+    dc[0] = 0;
+    expect(bands(dc, 14).every((x) => x === 0)).toBe(true);
   });
 });
