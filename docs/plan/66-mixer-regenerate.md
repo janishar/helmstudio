@@ -241,6 +241,28 @@ Owner: "Approve, build it". API 1.153 (contracts/README.md "Mixer: regenerate").
 Left for later phases: the page (phase 5: range, popover, running lane, Versions with A/B, menus, design system),
 the ace_step GOTCHAS numbers, Lego (phase 7), a contract test from range to undo (phase 6).
 
+## Phase 5 as built (2026-12-09, branch feat/mixer-regenerate-web)
+
+The page (web_service components/mixer/regen.tsx, tracks.tsx, menus.ts, mixer.tsx; lib/mixer.ts). Calls made:
+
+- **Range**: ⌥ drag on a clip, ⌥ click on a section chip (its Repaint section), or a menu. Edges snap to the beat when
+  the mix has a bpm, else 0.1 s (the popover's Snap chip switches to 0.1 s); the edge handles drag inside the clip.
+  Esc or the range menu's Clear drops it. A menu's Repaint section with no range drawn takes the section under the
+  playhead within the clip (else 16 s from it).
+- **Popover**: the style box starts empty (empty sends no `text`: studio uses the source's caption; the page has no
+  caption to pre-fill). Repaint is greyed without a range. The estimate is studio's `regenEstimate` twin, times the
+  takes; no "· Mac" (the page does not know the host). Via ▾ shows on stems only; Lego greyed "base model" until
+  phase 7. A refusal from studio shows in the foot.
+- **Running**: the page reads the mix every 2 s while a regenerate runs (ponytail: polling; the run events if slow).
+- **Versions**: a row's press plays it at once (MixEngine.preview, not saved); the heard row's faint ✓ saves it (the
+  `clip` op's take_id). The board's per-row mode word ("Repaint") is left out: MixTake has no mode.
+- **Menus**: Regenerate part (clip, strip on the clip under the playhead) greyed "Music only" for a take that is not
+  music and "Running" while one runs on it; Versions › (wildcard `clip.versions.*`); the range menu (`range.*`, `on:
+  range`); Repaint section on a section chip: the picked track's clip under the whole section, else every stem of one
+  song there in line (flow 5), else the first music clip.
+- **Assistant**: the summary adds `range`, `regens` and a clip's `version` ("3/3"); `range` is a menu name. The run card
+  for regenerate_part is studio's generate card (built in phase 4); the page reads the mix again when the chat moves.
+
 ## Open points
 
 1. **Default route for a stem.** **A Via song** (mix, split, swap; ≈ 1:10) · B Stem only (≈ 30 s, may drift) · C hide

@@ -889,5 +889,5 @@
  "docs": {
   "sections": []
  },
- "lastChange": {"by": "Claude", "at": "2026-12-08T22:00:00Z", "via": "Claude Code", "note": "Mixer open points (plan 64): ChannelStrip effect chips gain Dly and Lim (15px rows), Delay and Limiter popups, automation lanes Vol | Pan | Rev | Dly; MasterStrip Reference chip and popup"}
+ "lastChange": {"by": "Claude", "at": "2026-12-09T01:00:00Z", "via": "Claude Code", "note": "Mixer Regenerate part (plan 66 phase 5): MixerRegenerate (range, popover, running lane, versions with A/B, crossfade mark, version badge)"}
 }

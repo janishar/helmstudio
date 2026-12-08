@@ -14,6 +14,8 @@ import {
   mixMenu,
   mixerPress,
   pointMenu,
+  rangeMenu,
+  sectionClips,
   sectionMenu,
   selectionMenu,
   stripMenu,
@@ -24,6 +26,7 @@ import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import type { MixDoc } from "@/lib/mixer";
 
 const T = "11111111-1111-4111-8111-111111111111";
+const T2 = "22222222-2222-4222-8222-222222222222";
 
 function actOn(over: Partial<Act> = {}): Act {
   const doc: MixDoc = {
@@ -56,7 +59,17 @@ function actOn(over: Partial<Act> = {}): Act {
     master: { gain_db: 0, lufs: -14, limiter: { on: true, ceiling_db: -1, release_ms: 50 } },
   };
   return {
-    mix: { id: "m1", name: "Hill theme mix", revision: 3, takes: {} },
+    mix: {
+      id: "m1",
+      name: "Hill theme mix",
+      revision: 3,
+      takes: {
+        [T]: { id: T, title: "Hill theme", url: "", duration_s: 20, sound: "music" },
+        [T2]: { id: T2, title: "Hill theme", url: "", duration_s: 20, sound: "music" },
+      },
+      versions: { [T]: [T, T2], [T2]: [T, T2] },
+      regens: [],
+    },
     doc,
     playhead: 5,
     sel: ["c1", "c2"],
@@ -82,6 +95,9 @@ function actOn(over: Partial<Act> = {}): Act {
     split: vi.fn(),
     panels: { inspector: true, console: false, toggle: vi.fn() },
     zoom: zoomItems({ onZoomOut: vi.fn(), onZoomIn: vi.fn(), onFit: vi.fn(), fitted: true }),
+    range: { clips: ["c1"], from: 2, to: 8 },
+    setRange: vi.fn(),
+    regen: vi.fn(),
     ...over,
   };
 }
@@ -100,6 +116,7 @@ function menus(): Item[][] {
     chipMenu(a, t, "eq"),
     pointMenu(a, t, "volume", 0),
     laneMenu(a, t, "volume"),
+    rangeMenu(a),
   ];
 }
 
@@ -150,13 +167,76 @@ describe("Mixer menus", () => {
     expect((mixerPress(a, "c1", "clip.split") as Outcome).error).toMatch(
       /Playhead outside the clip/,
     );
-    expect((mixerPress(a, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(
-      /Not ready yet/,
+    const voice = actOn({
+      mix: {
+        ...actOn().mix,
+        takes: { [T]: { id: T, title: "Line", url: "", duration_s: 9, sound: "voice" } },
+      },
+    });
+    expect((mixerPress(voice, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(
+      /Music only/,
     );
     expect((mixerPress(a, "t1", "strip.split_stems") as Outcome).status).toBe("done");
     expect(a.split).toHaveBeenCalledWith(T);
     expect((mixerPress(a, "master", "master.compare") as Outcome).status).toBe("done");
     expect(a.setAB).toHaveBeenCalledWith("master");
+  });
+
+  it("Regenerate part opens Regenerate: Repaint on the range, else the section at the playhead (plan 66)", () => {
+    const a = actOn();
+    expect(asked(mixerPress(a, "c1", "clip.regenerate.repaint"))).toBe(false);
+    expect(a.regen).toHaveBeenCalledWith("repaint", ["c1"], { from: 2, to: 8 });
+    const b = actOn({ range: null, playhead: 13 });
+    mixerPress(b, "t1", "strip.regenerate.cover");
+    expect(b.regen).toHaveBeenCalledWith("cover", ["c2"], null); // the clip under the playhead, whole
+    mixerPress(b, "c1", "clip.regenerate.repaint");
+    expect(b.regen).toHaveBeenCalledWith("repaint", ["c1"], { from: 0, to: 10 }); // Chorus from 0, the clip's end
+    const running = actOn({
+      mix: {
+        ...actOn().mix,
+        regens: [
+          {
+            id: "g",
+            state: "running",
+            step: "repaint",
+            progress: 0.4,
+            mode: "repaint",
+            via: "stem",
+            clips: ["c1"],
+            from: 2,
+            to: 8,
+            run_ids: [],
+            estimate_s: 9,
+            created_at: "",
+          },
+        ],
+      },
+    });
+    expect((mixerPress(running, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(
+      /Running/,
+    );
+  });
+
+  it("the range menu regenerates it or clears it; a section repaints its music", () => {
+    const a = actOn();
+    mixerPress(a, "range", "range.new_take");
+    expect(a.regen).toHaveBeenCalledWith("new_take", ["c1"], { from: 2, to: 8 });
+    mixerPress(a, "range", "range.clear");
+    expect(a.setRange).toHaveBeenCalledWith(null);
+    expect((mixerPress(a, "section:s1", "section.repaint") as Outcome).error).toMatch(
+      /No music here/, // the Chorus runs 0-16 s, past c1 (0-10): no clip under the whole section
+    );
+    expect(sectionClips(a, 1, 9)).toEqual(["c1"]);
+  });
+
+  it("Versions › picks one with the mix_edit card; Back to original", async () => {
+    const a = actOn();
+    const r = mixerPress(a, "c1", "clip.versions.2") as Asked;
+    await r.yes();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "clip", id: "c1", set: { take_id: T2 } }]);
+    expect((mixerPress(a, "c1", "clip.versions.original") as Outcome).error).toMatch(
+      /Original now/,
+    );
   });
 
   it("a fade is set with a value", async () => {

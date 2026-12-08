@@ -33,23 +33,31 @@ import {
   dbText,
   find,
   freshId,
+  lengthOf,
   ms,
+  regensOn,
   resetOp,
+  sectionSpans,
+  versionWord,
+  versionsOf,
+  type Clip,
   type Effect,
   type Lane,
   type Mix,
   type MixDoc,
   type Op,
+  type Range,
+  type RegenMode,
   type Section,
   type Track,
 } from "@/lib/mixer";
 
-/** Not built yet (Regenerate part and Repaint: the music pack; Send to Magic). */
+/** Not built yet (Send to Magic). */
 export const NOT_YET = "Not ready yet";
 
 /** What the menus act through: the page's own entry points. */
 export type Act = {
-  mix: Pick<Mix, "id" | "name" | "revision" | "takes">;
+  mix: Pick<Mix, "id" | "name" | "revision" | "takes" | "versions" | "regens">;
   doc: MixDoc;
   playhead: number;
   sel: string[];
@@ -77,6 +85,11 @@ export type Act = {
   /** opens Split stems (MX2) on a take, or with none picked */
   split: (take?: string) => void;
   panels: Panels;
+  /** plan 66: the range on a lane (RG1), set or cleared */
+  range: Range | null;
+  setRange: (r: Range | null) => void;
+  /** opens Regenerate (RG2) on clips: a range, or none for the whole clip */
+  regen: (mode: RegenMode, clips: string[], span: { from: number; to: number } | null) => void;
   /** the tracks' zoom: Zoom out, Zoom in, Fit (the Timeline's items) */
   zoom: Item[];
 };
@@ -182,16 +195,51 @@ export function mixMenu(a: Act): Item[] {
 
 // ------------------------------------------------------------------ strip
 
-const regen = (p: string): Item[] => [
-  {
-    id: `${p}.regenerate.repaint`,
-    label: "Repaint section",
-    off: NOT_YET,
-    onPick: () => undefined,
-  },
-  { id: `${p}.regenerate.cover`, label: "Cover", off: NOT_YET, onPick: () => undefined },
-  { id: `${p}.regenerate.new_take`, label: "New take", off: NOT_YET, onPick: () => undefined },
-];
+/** Why a clip cannot be made again (plan 66): a voice or sound take, or one already running on it. */
+function regenOff(a: Act, c: Clip | undefined): string | undefined {
+  if (!c) return "No clip";
+  if (a.mix.takes[c.take_id]?.sound !== "music") return "Music only";
+  if (regensOn(a.mix, c.id).some((g) => g.state === "running")) return "Running";
+}
+
+/** The range on clip c, if one is drawn there. */
+const rangeOn = (a: Act, c: Clip) =>
+  a.range?.clips.includes(c.id) ? { from: a.range.from, to: a.range.to } : null;
+
+/** Repaint's range when none is drawn: the section under the playhead within the clip, else 16 s from the playhead
+ * (or the clip's start); Regenerate checks 3-90 s. */
+export function repaintSpan(a: Act, c: Clip): { from: number; to: number } {
+  const on = rangeOn(a, c);
+  if (on) return on;
+  const end = clipEnd(c);
+  const ph = a.playhead >= c.at && a.playhead < end ? a.playhead : c.at;
+  const s = sectionSpans(a.doc, lengthOf(a.doc)).find((x) => x.from <= ph && ph < x.to);
+  const from = s ? Math.max(c.at, s.from) : ph;
+  return { from, to: Math.min(end, s ? s.to : from + 16, from + 90) };
+}
+
+/** Regenerate part › Repaint section · Cover · New take (RG4), on clip c. */
+const regen = (a: Act, p: string, c: Clip | undefined): Item[] => {
+  const off = regenOff(a, c);
+  const go = (mode: RegenMode) => () =>
+    c && a.regen(mode, [c.id], mode === "repaint" ? repaintSpan(a, c) : rangeOn(a, c));
+  return [
+    { id: `${p}.regenerate.repaint`, label: "Repaint section", off, onPick: go("repaint") },
+    { id: `${p}.regenerate.cover`, label: "Cover", off, onPick: go("cover") },
+    { id: `${p}.regenerate.new_take`, label: "New take", off, onPick: go("new_take") },
+  ];
+};
+/** The Regenerate part › item itself, greyed with the reason (RG4 "Music only"). */
+export const regenItem = (a: Act, p: string, c: Clip | undefined): Item => ({
+  id: `${p}.regenerate`,
+  label: "Regenerate part",
+  off: regenOff(a, c),
+  items: regen(a, p, c),
+});
+
+/** The track's clip under the playhead, else its first. */
+export const clipUnder = (t: Track, at: number) =>
+  t.clips.find((c) => c.at <= at && at < clipEnd(c)) ?? t.clips[0];
 
 /** A strip (MX3): Rename, Colour ›, Duplicate, Split stems, Regenerate part ›, Show in Gallery, Delete. */
 export function stripMenu(a: Act, t: Track): Item[] {
@@ -229,7 +277,7 @@ export function stripMenu(a: Act, t: Track): Item[] {
           : undefined,
       onPick: () => take && a.split(take),
     },
-    { id: "strip.regenerate", label: "Regenerate part", items: regen("strip") },
+    regenItem(a, "strip", clipUnder(t, a.playhead)),
     {
       id: "strip.show_in_gallery",
       label: "Show in Gallery",
@@ -308,7 +356,8 @@ export function clipMenu(a: Act, clipId: string): Item[] {
       icon: Copy,
       onPick: () => a.edit([{ op: "clip_duplicate", id: c.id }]),
     },
-    { id: "clip.regenerate", label: "Regenerate part", items: regen("clip") },
+    regenItem(a, "clip", c),
+    versionsItem(a, c),
     {
       id: "clip.show_in_gallery",
       label: "Show in Gallery",
@@ -325,6 +374,68 @@ export function clipMenu(a: Act, clipId: string): Item[] {
       onPick: () => a.edit([{ op: "clip_delete", ids: [c.id] }]),
     },
   ];
+}
+
+/** Versions › Original · Take n ✓ · Back to original (RG4): only when the clip's take has more than itself; a pick
+ * saves it (the `clip` op's take_id; ⌘Z takes it back). */
+function versionsItem(a: Act, c: Clip): Item {
+  const vs = versionsOf(a.mix, c.take_id);
+  if (vs.length < 2) return null;
+  const pickV = (v: string) => () => a.edit([{ op: "clip", id: c.id, set: { take_id: v } }]);
+  return {
+    id: "clip.versions",
+    label: "Versions",
+    items: [
+      ...vs.map((v, i) => ({
+        id: `clip.versions.${i + 1}`,
+        label: versionWord(i),
+        checked: v === c.take_id,
+        onPick: v === c.take_id ? undefined : pickV(v),
+      })),
+      "-",
+      {
+        id: "clip.versions.original",
+        label: "Back to original",
+        off: vs[0] === c.take_id ? "Original now" : undefined,
+        onPick: pickV(vs[0]),
+      },
+    ],
+  };
+}
+
+/** The range (RG1): Repaint section · Cover · New take · Clear (Esc). */
+export function rangeMenu(a: Act): Item[] {
+  const r = a.range;
+  if (!r) return [];
+  const go = (mode: RegenMode) => () => a.regen(mode, r.clips, { from: r.from, to: r.to });
+  return [
+    { id: "range.repaint", label: "Repaint section", onPick: go("repaint") },
+    { id: "range.cover", label: "Cover", onPick: go("cover") },
+    { id: "range.new_take", label: "New take", onPick: go("new_take") },
+    "-",
+    { id: "range.clear", label: "Clear", keys: "Esc", onPick: () => a.setRange(null) },
+  ];
+}
+
+/** A section's music to repaint (flow 5): the picked track's clip under the whole section, else every stem of one song
+ * there (one run serves them all; their clips in line), else the first music clip there. */
+export function sectionClips(a: Act, from: number, to: number): string[] {
+  const music = (c: Clip) =>
+    a.mix.takes[c.take_id]?.sound === "music" && c.at <= from + 5e-4 && clipEnd(c) >= to - 5e-4;
+  const picked = a.sel.map((id) => find(a.doc, id).track).find(Boolean);
+  const tracks = picked ? [picked] : a.doc.tracks;
+  const clips = tracks.flatMap((t) => t.clips.filter(music));
+  const first = clips.find((c) => a.mix.takes[c.take_id]?.stem_of) ?? clips[0];
+  if (!first) return [];
+  const song = a.mix.takes[first.take_id]?.stem_of;
+  if (!song) return [first.id];
+  return clips
+    .filter(
+      (c) =>
+        a.mix.takes[c.take_id]?.stem_of === song &&
+        Math.abs(c.in - c.at - (first.in - first.at)) < 1e-3,
+    )
+    .map((c) => c.id);
 }
 
 /** Several clips picked: Duplicate and Delete. */
@@ -361,7 +472,17 @@ export function sectionMenu(a: Act, s: Section): Item[] {
       checked: a.loop === s.id,
       onPick: () => a.setLoop(a.loop === s.id ? null : s.id),
     },
-    { id: "section.repaint", label: "Repaint section", off: NOT_YET, onPick: () => undefined },
+    (() => {
+      const span = sectionSpans(a.doc, lengthOf(a.doc)).find((x) => x.s.id === s.id);
+      const clips = span ? sectionClips(a, span.from, span.to) : [];
+      const len = span ? span.to - span.from : 0;
+      return {
+        id: "section.repaint",
+        label: "Repaint section",
+        off: !clips.length ? "No music here" : len < 3 || len > 90 ? "Range 3-90 s" : undefined,
+        onPick: () => span && a.regen("repaint", clips, { from: span.from, to: span.to }),
+      };
+    })(),
     {
       id: "section.rename",
       label: "Rename",
@@ -504,7 +625,7 @@ export function laneMenu(a: Act, t: Track, lane: Lane): Item[] {
 
 // ------------------------------------------------------------------ the Assistant (plan 46)
 
-/** A thing's menu by its name in the summary: `mix`, `add`, `master`, `selection`, a track or clip id,
+/** A thing's menu by its name in the summary: `mix`, `add`, `master`, `selection`, `range`, a track or clip id,
  * `section:<id>`, `chip:<track>:<effect>`, `lane:<track>:<lane>`, `point:<track>:<lane>:<index>`. */
 export function mixerMenu(a: Act, on: string): { title: string; items: Item[] } | null {
   const [kind, x, y, z] = on.split(":");
@@ -512,6 +633,7 @@ export function mixerMenu(a: Act, on: string): { title: string; items: Item[] } 
   if (on === "add") return { title: "Add", items: addMenu(a) };
   if (on === "master") return { title: "Master", items: masterMenu(a) };
   if (on === "selection") return { title: "Selection", items: selectionMenu(a) };
+  if (on === "range") return a.range ? { title: "Range", items: rangeMenu(a) } : null;
   if (kind === "section") {
     const s = a.doc.sections.find((s) => s.id === x);
     return s ? { title: s.name, items: sectionMenu(a, s) } : null;

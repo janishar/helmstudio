@@ -1514,3 +1514,217 @@
 .mx .mx-addln .mx-add:hover:not(:disabled) {
   opacity: 1;
 }
+
+/* ---- plan 66 · Regenerate (board MixerRegenerateBoard RG1-RG5; design system MixerRegenerate) */
+/* the range on a lane: a ringed span, its edge handles; its times and Regenerate above it */
+.mx .rg-rng {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 9px;
+  border: 2px solid var(--t1);
+  background: color-mix(in srgb, var(--t1) 18%, transparent);
+  z-index: 3;
+}
+.mx .rg-rng i {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 20px;
+  margin-top: -10px;
+  border-radius: 3px;
+  background: var(--t1);
+  cursor: ew-resize;
+  touch-action: none;
+}
+.mx .rg-rng i.l {
+  left: -4px;
+}
+.mx .rg-rng i.r {
+  right: -4px;
+}
+.mx .rg-bar {
+  position: absolute;
+  top: -42px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 999px;
+  background: var(--s2);
+  border: 1px solid var(--s5);
+  box-shadow: 0 12px 24px -8px color-mix(in srgb, var(--shd) 80%, transparent);
+  z-index: 6;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.mx .rg-bar .mono {
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+}
+.mx .rg-bar .key {
+  height: 28px;
+  min-height: 28px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+/* a regenerate running on the lane: hatched, its step and %, ×; failed: tinted bad with why */
+.mx .rg-run {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 10px;
+  color: #fff;
+  font-size: 11px;
+  overflow: hidden;
+  white-space: nowrap;
+  background: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.42) 0 6px,
+    rgba(0, 0, 0, 0.24) 6px 12px
+  );
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75) inset;
+}
+.mx .rg-run.bad {
+  background: color-mix(in srgb, var(--bad) 70%, #000);
+}
+.mx .rg-run b {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+.mx .rg-run .bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: #fff;
+}
+.mx .rg-x {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 11px;
+  cursor: pointer;
+}
+/* a clip with versions: its pick of how many; a crossfade's mark at a cut */
+.mx .rg-vb {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font:
+    600 9px "JetBrains Mono",
+    monospace;
+  z-index: 2;
+}
+.mx .rg-xf {
+  position: absolute;
+  top: 0;
+  z-index: 4;
+  opacity: 0.85;
+  pointer-events: none;
+}
+/* the popover (RG2) */
+.mx.mx-pop.rg-pop {
+  width: 460px;
+}
+.mx .rg-ta {
+  min-height: 72px;
+  resize: vertical;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--s1);
+  border: 1px solid var(--s4);
+  color: var(--t1);
+  font: inherit;
+  font-size: 13px;
+}
+.mx .rg-sl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.mx .rg-sl input {
+  flex: 1;
+  accent-color: var(--a1);
+}
+.mx .rg-err {
+  font-size: 12px;
+  color: var(--bad);
+}
+.mx .rg-warn {
+  font-size: 12px;
+  color: var(--warn);
+}
+/* Versions (RG4): A/B, a row per version, its radio and ✓ */
+.mx .rg-ab {
+  align-self: stretch;
+}
+.mx .rg-ab button {
+  flex: 1;
+}
+.mx .rg-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mx .rg-rd {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--t2);
+  flex: 0 0 auto;
+}
+.mx .rg-rd.on {
+  border-color: var(--a1);
+  background: radial-gradient(circle, var(--a1) 0 3px, transparent 3.5px);
+}
+.mx .ck {
+  color: var(--a1);
+  font-weight: 700;
+}
+.mx .rg-use {
+  border: 0;
+  background: none;
+  opacity: 0.55;
+  cursor: pointer;
+}
+.mx .rg-use:hover {
+  opacity: 1;
+}
+.mx .rg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--s5);
+  flex: 0 0 auto;
+}
+.mx .rg-dot.run {
+  background: var(--a1);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--a1) 25%, transparent);
+}

@@ -5891,6 +5891,36 @@
      "on": [
       "strip"
      ]
+    },
+    "clip.versions": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.versions.*": {
+     "on": [
+      "clip"
+     ]
+    },
+    "range.clear": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.cover": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.new_take": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.repaint": {
+     "on": [
+      "range"
+     ]
     }
    }
   }
