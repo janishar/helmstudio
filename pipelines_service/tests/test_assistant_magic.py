@@ -20,6 +20,10 @@ def test_create_cards_and_lines():
         create_done(lib, {"error": "not found", "code": "not_found"})["line"]["text"]
         == "Could not change it · not found"
     )
+    rg = {"id": "t:1:4", "name": "regenerate_part", "args": {}}  # API 1.153: the generate card, then its line
+    assert create_card(rg, {"title": "Regenerate?", "rows": []})["kind"] == "generate"
+    assert create_done(rg, {"result": {"regen": {"estimate_s": 18}}})["line"]["text"] == "Regenerating · about 18 s"
+    assert create_done(rg, {"error": "Range 3-90 s"})["line"]["text"] == "Could not regenerate · Range 3-90 s"
     sv = {"id": "t:1:3", "name": "save_voice", "args": {"take_id": "x"}}
     got = magic_card(sv, {"voice_id": "v", "name": "Nia"})["card"]
     assert got["kind"] == "library" and got["tags"] == ["your right to use it"] and "board" not in got

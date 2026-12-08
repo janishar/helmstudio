@@ -29,8 +29,10 @@ MAGIC_RUNS = ("run_blocks", "make_views", "design_voice", "revoice", "upscale", 
 # alpha.13 rows 12-21 (contracts/README.md "Assistant: Create tools"): studio answers these with a preview
 # {title, rows, note?} only when there is something to ask (a cloned voice, a delete, a run); the card kind is the
 # catalog's, its tag the card's (tools/actions.json); the Yes asks studio again with `confirmed`
+# API 1.153 (plan 66): regenerate_part's generate card (the part, the mode, the route, the model, the time)
 CREATE_CARDS = {"add_to_library": "library", "edit_library_item": "delete", "run_workflow": "generate",
-                "delete_session": "delete", "delete_run": "delete", "save_workflow": "delete"}  # fmt: skip
+                "delete_session": "delete", "delete_run": "delete", "save_workflow": "delete",
+                "regenerate_part": "generate"}  # fmt: skip
 TAGS = {"library": "your right to use it", "delete": "can't be undone", "generate": "uses the GPU"}
 
 
@@ -50,7 +52,7 @@ def create_done(c: dict, reply: dict) -> dict:
     if "error" in reply:
         what = {"add_to_library": "add it", "edit_library_item": "change it", "run_workflow": "run",
                 "delete_session": "delete the session", "delete_run": "delete the run",
-                "save_workflow": "save the workflow"}[name]  # fmt: skip
+                "save_workflow": "save the workflow", "regenerate_part": "regenerate"}[name]  # fmt: skip
         return {"status": "failed", "error": reply["error"],
                 "line": line | {"status": "failed", "text": _short(f"Could not {what} · {reply['error']}")}}  # fmt: skip
     r = reply["result"]
@@ -60,6 +62,8 @@ def create_done(c: dict, reply: dict) -> dict:
     elif name == "run_workflow":
         n = len(r.get("runs") or [r])
         text = f"Started {n} run{'s' * (n != 1)}"
+    elif name == "regenerate_part":  # placed on the mix when its runs are done
+        text = f"Regenerating · {secs_text((r.get('regen') or {}).get('estimate_s'))}"
     elif name == "save_workflow":
         text = f"Saved {r.get('title') or 'the workflow'}"
     else:

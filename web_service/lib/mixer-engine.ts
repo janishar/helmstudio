@@ -209,21 +209,42 @@ export function laneRamps(points: Point[], lane: Lane, from: number, dur: number
 
 /** A clip's level over time from `t0`: [seconds after t0, amplitude] corners of its fades (linear, as `afade`'s
  * default `tri`). ffmpeg: `afade=t=in:d=<fi>,afade=t=out:st=<len−fo>:d=<fo>` on the clip, then `volume=<gain_db>dB`. */
-export function clipEnvelope(c: Clip, t0: number): [number, number][] {
+export function clipEnvelope(c: Clip, t0: number, xin = 0, xout = 0): [number, number][] {
   const g = dbToGain(c.gain_db ?? 0);
-  const end = clipEnd(c);
-  const fi = c.fade_in ?? 0;
-  const fo = c.fade_out ?? 0;
+  const cut = clipEnd(c);
+  // API 1.153: a crossfade widens the clip by half of it at that edge and stands in for its fade there (equal
+  // power: sin in, cos out; ffmpeg's afade curve=qsin), drawn as 8 linear steps
+  const start = c.at - xin / 2;
+  const end = cut + xout / 2;
+  const fi = xin > 0 ? 0 : (c.fade_in ?? 0);
+  const fo = xout > 0 ? 0 : (c.fade_out ?? 0);
   const at = (t: number) => {
     let k = 1;
+    if (xin > 0 && t < start + xin) k = Math.min(k, Math.sin((Math.PI / 2) * Math.max(0, (t - start) / xin)));
+    if (xout > 0 && t > end - xout) k = Math.min(k, Math.cos((Math.PI / 2) * Math.min(1, (t - end + xout) / xout)));
     if (fi > 0 && t < c.at + fi) k = Math.min(k, (t - c.at) / fi);
-    if (fo > 0 && t > end - fo) k = Math.min(k, (end - t) / fo);
+    if (fo > 0 && t > cut - fo) k = Math.min(k, (cut - t) / fo);
     return g * Math.max(0, k);
   };
-  const corners = [Math.max(t0, c.at), c.at + fi, end - fo, end].filter(
-    (t, i, all) => t >= Math.max(t0, c.at) && t <= end && all.indexOf(t) === i,
+  const steps = (a: number, d: number) => (d > 0 ? Array.from({ length: 9 }, (_, i) => a + (d * i) / 8) : []);
+  const from = Math.max(t0, start);
+  const corners = [from, c.at + fi, cut - fo, end, ...steps(start, xin), ...steps(end - xout, xout)].filter(
+    (t, i, all) => t >= from && t <= end && all.indexOf(t) === i,
   );
   return corners.sort((a, b) => a - b).map((t) => [t - t0, at(t)]);
+}
+
+/** A track's clip k's crossfades (API 1.153): into it (the clip before's, when that one ends where k starts, within
+ * 1 ms) and out of it (its own, when the next starts at its end); 0 none. The studio's mixer.Xfades. */
+export function xfades(clips: Clip[], k: number): [number, number] {
+  const touches = (a: Clip, b: Clip) => Math.abs(b.at - clipEnd(a)) < 0.0005;
+  const c = clips[k];
+  const prev = clips[k - 1];
+  const next = clips[k + 1];
+  return [
+    prev?.crossfade && touches(prev, c) ? prev.crossfade : 0,
+    next && c.crossfade && touches(c, next) ? c.crossfade : 0,
+  ];
 }
 
 /** The master's live loudness: the gain that brings the measured loudness to the target, within ±24 dB (null target,
@@ -413,6 +434,8 @@ export class MixEngine {
   ab: "mix" | "master" = "mix";
   /** the reference take instead of the mix */
   listenRef = false;
+  /** API 1.153: clips playing another of their versions, heard and not saved (clip id → take id) */
+  private previews = new Map<string, string>();
 
   private constructor(private T: ToneLib) {}
 
@@ -451,6 +474,14 @@ export class MixEngine {
     );
     // a new take only changes what the players play: start them again where play is (the graph stays)
     if (added && this.playing) this.start(this.time);
+  }
+
+  /** Plays clip `clip` with take `take` (one of its versions, loaded) until cleared (null): a preview, never saved;
+   * it starts at once where play is, the edges as the document has them (API 1.153, Versions' rows and A/B). */
+  preview(clip: string, take: string | null) {
+    if (take == null) this.previews.delete(clip);
+    else this.previews.set(clip, take);
+    if (this.playing) this.start(this.time);
   }
 
   /** The document now: values set on the live nodes, the players and lanes started again when the clips or lanes
@@ -737,18 +768,20 @@ export class MixEngine {
     for (const t of plan.tracks) {
       const n = b.tracks.get(t.id);
       if (!n) continue;
-      for (const c of t.clips) {
-        const buf = this.buffers.get(c.take_id);
-        const end = clipEnd(c);
+      for (const [k, c] of t.clips.entries()) {
+        const take = this.previews.get(c.id) ?? c.take_id; // a version heard, not saved (Versions' row)
+        const buf = this.buffers.get(take);
+        const [xin, xout] = xfades(t.clips, k);
+        const end = clipEnd(c) + xout / 2;
         if (!buf || end <= t0) continue;
         const g = new T.Gain(0);
         const p = new T.Player(new T.ToneAudioBuffer(buf));
         p.chain(g, n.input);
-        const env = clipEnvelope(c, t0);
+        const env = clipEnvelope(c, t0, xin, xout);
         for (const [i, [dt, v]] of env.entries())
           if (i === 0) g.gain.setValueAtTime(v, now + dt);
           else g.gain.linearRampToValueAtTime(v, now + dt);
-        const s = Math.max(c.at, t0);
+        const s = Math.max(c.at - xin / 2, t0);
         p.start(now + (s - t0), c.in + (s - c.at), end - s);
         this.players.push({
           stop: () => p.stop(),
