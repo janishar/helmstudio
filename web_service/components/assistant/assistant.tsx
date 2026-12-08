@@ -1857,63 +1857,35 @@ function Said({ e }: { e: Entry }) {
   );
 }
 
-/** A memory item's ⋯ menu: Edit and Delete (Delete is two taps: ⋯, then Delete). Esc or a click outside closes it. */
+/** A memory item's ⋯: Edit and Delete in the shared menu (Menus 1.11; Delete is two taps: ⋯, then Delete). */
 function RowMenu({ busy, edit, remove }: { busy: boolean; edit: () => void; remove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    ref.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
-    const out = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("pointerdown", out);
-    return () => document.removeEventListener("pointerdown", out);
-  }, [open]);
-  const pick = (f: () => void) => () => {
-    setOpen(false);
-    f();
-  };
   return (
-    <div ref={ref} className="relative shrink-0">
-      <button
-        type="button"
-        className="ib"
-        aria-label="More for this item"
-        title="More for this item"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Ellipsis size={15} strokeWidth={2} aria-hidden />
-      </button>
-      {open && (
-        <div
-          role="menu"
-          aria-label="More for this item"
-          className="pop"
-          onKeyDown={(e) => {
-            if (e.key !== "Escape") return;
-            e.preventDefault();
-            setOpen(false);
-            ref.current?.querySelector<HTMLElement>("button")?.focus();
-          }}
-        >
-          <button type="button" role="menuitem" className="pr" onClick={pick(edit)}>
-            <Pencil size={14} strokeWidth={1.75} aria-hidden />
-            Edit
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="pr"
-            disabled={busy}
-            onClick={pick(remove)}
-          >
-            <Trash2 size={14} strokeWidth={1.75} aria-hidden />
-            Delete
-          </button>
-        </div>
-      )}
-    </div>
+    <button
+      type="button"
+      className="ib shrink-0"
+      aria-label="More for this item"
+      title="More for this item"
+      aria-haspopup="menu"
+      aria-expanded={false}
+      onClick={(e) =>
+        openMenu(e, {
+          title: "More for this item",
+          items: [
+            { label: "Edit", icon: Pencil, onPick: edit },
+            "-",
+            {
+              label: "Delete",
+              icon: Trash2,
+              danger: true,
+              off: busy ? "Working" : undefined,
+              onPick: remove,
+            },
+          ],
+        })
+      }
+    >
+      <Ellipsis size={15} strokeWidth={2} aria-hidden />
+    </button>
   );
 }
 

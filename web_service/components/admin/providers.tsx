@@ -8,7 +8,7 @@
 // value in its own state, never in the form, a URL or storage), checked with the provider, then saved to the file and
 // never shown again; Replace key and Remove key once Found.
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreHorizontal, Pencil, Power, Trash2, Zap } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { matches, SearchField } from "@/components/search";
@@ -97,6 +97,23 @@ export function ProvidersAdmin() {
       setError(message(e));
     }
   }
+  /** A row's menu (ContextMenus frame 12), its ⋯ and a right-click: Test, Edit, Enable or Disable, Delete…; the shared
+   * menu (Menus 1.11), so the ⋯ owns it. */
+  const menuOf = (p: Provider) => ({
+    title: p.title || p.name,
+    items: [
+      { label: "Test", icon: Zap, onPick: () => void test(p) },
+      { label: "Edit", icon: Pencil, onPick: () => setForm(formOf(p)) },
+      "-" as const,
+      {
+        label: p.enabled ? "Disable" : "Enable",
+        icon: Power,
+        danger: p.enabled,
+        onPick: () => void toggle(p),
+      },
+      { label: "Delete…", icon: Trash2, danger: true, onPick: () => setDeleting(p) },
+    ],
+  });
   async function remove(p: Provider) {
     try {
       await ok(api.DELETE("/v1/studio/admin/providers/{name}", path(p.name)));
@@ -169,28 +186,7 @@ export function ProvidersAdmin() {
                 <tr
                   key={p.name}
                   // docs/mock/ContextMenus.dc.html frame 12: the ⋯ menu's items
-                  onContextMenu={(e) =>
-                    openMenu(e, {
-                      title: p.title || p.name,
-                      items: [
-                        { label: "Test", icon: Zap, onPick: () => void test(p) },
-                        { label: "Edit", icon: Pencil, onPick: () => setForm(formOf(p)) },
-                        "-",
-                        {
-                          label: p.enabled ? "Disable" : "Enable",
-                          icon: Power,
-                          danger: p.enabled,
-                          onPick: () => void toggle(p),
-                        },
-                        {
-                          label: "Delete…",
-                          icon: Trash2,
-                          danger: true,
-                          onPick: () => setDeleting(p),
-                        },
-                      ],
-                    })
-                  }
+                  onContextMenu={(e) => openMenu(e, menuOf(p))}
                 >
                   <td className={cell}>
                     <b className="font-semibold">{p.title || p.name}</b>
@@ -252,15 +248,16 @@ export function ProvidersAdmin() {
                     )}
                   </td>
                   <td className={`${cell} w-[34px] text-right`}>
-                    <RowMenu
-                      label={p.title || p.name}
-                      items={[
-                        ["Test", () => void test(p)],
-                        ["Edit", () => setForm(formOf(p))],
-                        [p.enabled ? "Disable" : "Enable", () => void toggle(p)],
-                        ["Delete…", () => setDeleting(p)],
-                      ]}
-                    />
+                    <button
+                      type="button"
+                      aria-label="Actions for this provider"
+                      aria-haspopup="menu"
+                      aria-expanded={false}
+                      className="chip bevel ml-auto grid h-[30px] w-[34px] place-items-center p-0 aria-expanded:bg-s5"
+                      onClick={(e) => openMenu(e, menuOf(p))}
+                    >
+                      <MoreHorizontal size={16} aria-hidden />
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -305,87 +302,6 @@ export function ProvidersAdmin() {
           </button>
         </div>
       </Modal>
-    </>
-  );
-}
-
-/** A row's ⋯ and its menu (docs/mock/Providers.dc.html "Row menu · 1280 px"): a popover kept to the window, the
- * items in order with the last one (Delete…) red after a divider; arrow keys, Home and End move, Escape closes it and
- * gives focus back to ⋯. */
-function RowMenu({ label, items }: { label: string; items: [string, () => void][] }) {
-  const id = useId().replace(/:/g, "");
-  const more = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const menuItems = () => [
-    ...(document.getElementById(id)?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? []),
-  ];
-  function keys(e: React.KeyboardEvent) {
-    const all = menuItems();
-    const at = all.indexOf(document.activeElement as HTMLElement);
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
-    if (e.key === "Escape") {
-      e.preventDefault();
-      document.getElementById(id)?.hidePopover?.();
-      more.current?.focus();
-    } else if (to !== undefined) {
-      e.preventDefault();
-      all[(to + all.length) % all.length]?.focus();
-    }
-  }
-  return (
-    <>
-      <button
-        ref={more}
-        type="button"
-        popoverTarget={id}
-        aria-label="Actions for this provider"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        className="chip bevel ml-auto grid h-[30px] w-[34px] place-items-center p-0 aria-expanded:bg-s5"
-        style={{ anchorName: `--${id}` } as React.CSSProperties}
-      >
-        <MoreHorizontal size={16} aria-hidden />
-      </button>
-      <div
-        id={id}
-        popover="auto"
-        role="menu"
-        aria-label={label}
-        onKeyDown={keys}
-        onToggle={(e) => {
-          const now = (e.nativeEvent as ToggleEvent).newState === "open";
-          setOpen(now);
-          if (now) menuItems()[0]?.focus();
-        }}
-        className="pop w-[180px] flex-col gap-0.5 p-1.5 open:flex"
-        style={
-          {
-            positionAnchor: `--${id}`,
-            positionArea: "bottom span-left",
-            positionTryFallbacks: "flip-block",
-            marginTop: 4,
-          } as React.CSSProperties
-        }
-      >
-        {items.map(([text, act], i) => (
-          <Fragment key={text}>
-            {i === items.length - 1 && (
-              <div role="separator" className="mx-1.5 my-[3px] h-px bg-s5" />
-            )}
-            <button
-              type="button"
-              role="menuitem"
-              className={`h-8 rounded-lg px-2.5 text-left text-[13px] outline-0 hover:bg-s5 focus-visible:bg-s5 ${i === items.length - 1 ? "text-bad" : ""}`}
-              onClick={() => {
-                document.getElementById(id)?.hidePopover?.();
-                act();
-              }}
-            >
-              {text}
-            </button>
-          </Fragment>
-        ))}
-      </div>
     </>
   );
 }
