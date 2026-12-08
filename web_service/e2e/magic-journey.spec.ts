@@ -52,7 +52,7 @@ test("Add's From Gallery opens the Gallery for the point", async () => {
   const lane = page.getByRole("group", { name: "Lane Lane 7" });
   await lane.getByText("Empty · click to add").click({ position: { x: 7, y: 10 } });
   const add = page.getByRole("dialog", { name: /Add at 0:00 · Lane 7/ });
-  await add.getByRole("button", { name: "From Gallery" }).click();
+  await add.getByRole("button", { name: "Copy" }).click();
   await expect(add).toBeHidden();
   const picker = page.getByRole("dialog", { name: "From Gallery · Lane 7 at 0:00" });
   await expect(picker).toBeVisible();

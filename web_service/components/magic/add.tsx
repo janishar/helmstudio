@@ -162,7 +162,7 @@ function Step2({
         <span className="grow" />
         <button
           type="button"
-          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
+          className="ghost"
           onClick={onBack}
         >
           Back
@@ -281,34 +281,48 @@ function Form({
       : undefined;
   const add = () => (staged ? onNext(draft(), mode, tie) : onAdd(draft(), mode));
 
+  // MD19: the lane and Insert | Overwrite on the first line; the lane's own kind and Copy, the rest behind More;
+  // the length chips; Add (× closes)
+  const tile = (t: (typeof TILES)[number]) => {
+    const Icon = KIND_ICON[t.k];
+    return (
+      <button
+        key={t.k}
+        type="button"
+        className="kt"
+        aria-pressed={kind === t.k}
+        onClick={() => setKind(t.k)}
+      >
+        <span className="kn">
+          <i className={`kio k-${t.k}`}>
+            <Icon size={15} strokeWidth={2} aria-hidden />
+          </i>
+          {t.name}
+        </span>
+      </button>
+    );
+  };
+  const own = TILES.filter((t) => t.k === first);
+  const rest = TILES.filter((t) => !own.includes(t));
   return (
     <div className="mg-add flex flex-col gap-3">
-      <div className="kg" role="group" aria-label="Kind">
-        {TILES.map((t) => {
-          const Icon = KIND_ICON[t.k];
-          return (
-            <button
-              key={t.k}
-              type="button"
-              className="kt"
-              aria-pressed={kind === t.k}
-              onClick={() => setKind(t.k)}
-            >
-              <span className="kn">
-                <i className={`kio k-${t.k}`}>
-                  <Icon size={15} strokeWidth={2} aria-hidden />
-                </i>
-                {t.name}
-              </span>
-              <small>{t.sub}</small>
+      <div className="flex items-center gap-2">
+        <div className="seg" role="group" aria-label="Place">
+          {(["insert", "overwrite"] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              {m === "insert" ? "Insert" : "Overwrite"}
             </button>
-          );
-        })}
+          ))}
+        </div>
+        {pushes && <span className="min-w-0 truncate text-micro text-t2">{pushes}</span>}
+      </div>
+      <div className="kg" role="group" aria-label="Kind">
+        {[...own, ...rest].map(tile)}
         <button
           type="button"
           className="kt"
           disabled={!onGallery}
-          title={onGallery ? "A take you already have, at its own length" : SOON.gallery}
+          title={onGallery ? "From Gallery: a take you have, at its own length" : SOON.gallery}
           onClick={() => {
             onGallery?.(where, mode);
             onClose();
@@ -318,15 +332,14 @@ function Form({
             <i className="kio k-gallery">
               <Images size={15} strokeWidth={2} aria-hidden />
             </i>
-            From Gallery
+            Copy
           </span>
-          <small>a copy, or drop a file</small>
         </button>
       </div>
       <div className="fld">
         <span className="lb">Length</span>
         <div className="seg" role="group" aria-label="Length">
-          {[5, 10].map((s) => (
+          {[5, 8, 10].map((s) => (
             <button
               key={s}
               type="button"
@@ -348,7 +361,7 @@ function Form({
                 setLen(gap);
               }}
             >
-              Fill gap · {secs(gap, fps)}
+              Gap · {secs(gap, fps)}
             </button>
           )}
           <button type="button" aria-pressed={custom} onClick={() => setCustom(true)}>
@@ -356,29 +369,16 @@ function Form({
           </button>
         </div>
         {custom && (
-          <label className="flex items-center gap-2 text-[12px] text-t2">
-            Seconds
-            <input
-              type="number"
-              min={0.5}
-              step={0.5}
-              className="in h-8 w-24 px-2"
-              value={+(len / fps).toFixed(2)}
-              onChange={(e) => setLen(Math.max(1, Math.round(+e.target.value * fps)))}
-            />
-          </label>
+          <input
+            type="number"
+            aria-label="Seconds"
+            min={0.5}
+            step={0.5}
+            className="in h-8 w-24 px-2"
+            value={+(len / fps).toFixed(2)}
+            onChange={(e) => setLen(Math.max(1, Math.round(+e.target.value * fps)))}
+          />
         )}
-      </div>
-      <div className="fld">
-        <span className="lb">Place</span>
-        <div className="seg" role="group" aria-label="Place">
-          {(["insert", "overwrite"] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>
-              {m === "insert" ? "Insert" : "Overwrite"}
-            </button>
-          ))}
-        </div>
-        {pushes && <span className="text-[11px] text-t2">{pushes}</span>}
       </div>
       {shotKind && (prev?.kind === "video" || frame || code) && (
         <div className="flex flex-wrap gap-1.5">
@@ -416,16 +416,9 @@ function Form({
           )}
         </div>
       )}
-      <div className="flex items-center gap-2">
+      <div className="-mx-5 flex items-center gap-2 border-t border-s5 px-5 pt-3">
         <span className="grow" />
-        <button
-          type="button"
-          className="h-9 rounded-field px-3.5 text-[13px] font-medium text-t2"
-          onClick={onClose}
-        >
-          Cancel
-        </button>
-        <button type="button" className="key h-9 rounded-xl px-3.5 text-[13px]" onClick={add}>
+        <button type="button" className="key h-key rounded-xl px-4 text-ui" onClick={add}>
           {staged ? "Next" : "Add"}
         </button>
       </div>
