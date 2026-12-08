@@ -24,3 +24,4 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - One confirm card: the question and one tag (GPU, Board, Delete, Plugin, Web), rows, takes, the estimate, Yes · Not now · Always allow (sentence case). Only a delete says Can't be undone; only a search says what leaves.
 - The waiting card pins above the box; answered, one line ("✓ Yes · Search the web"). Right-click Yes ↵, Not now esc, Always allow, Copy.
+- Mixer change `mix_edit` (plan 68, alpha.13): Change, then one row per bus op: New bus, Rename, Effect, Bus, Route, Send, EQ band, Move bus, Remove bus ("Send −12 dB pre", "Route 2 → group").

@@ -63,6 +63,20 @@ function serve(list: Take[], byId: Record<string, Take> = {}) {
   return queries;
 }
 
+describe("Gallery hydration (React #418)", () => {
+  it("draws a tile's local time only after hydration, so the server's text matches", async () => {
+    const { renderToString } = await import("react-dom/server");
+    const { TakeCard } = await import("@/components/gallery/gallery");
+    const { shortTime } = await import("@/lib/takes");
+    const t = take({ created_at: new Date().toISOString() });
+    const card = <TakeCard take={t} on={false} selecting={false} onClick={() => undefined} />;
+    const time = shortTime(t.created_at);
+    expect(renderToString(card)).not.toContain(time);
+    render(card);
+    expect(screen.getByText(new RegExp(time))).toBeTruthy();
+  });
+});
+
 describe("Gallery tiles (plan 49)", () => {
   it("a tile shows the short name (whole title on hover), place · time and its marks as icons", () => {
     const t = take({ title: "Toy repair shop (The cozy to…", source: "tool" });

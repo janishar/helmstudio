@@ -2,7 +2,7 @@
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
 // ANDs them), pages load as the grid scrolls, images (and wav, mp3 or m4a audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
-import { useStoredFlag } from "@/lib/hydrated";
+import { useHydrated, useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -439,6 +439,7 @@ export function TakeCard({
 }) {
   const sound = soundOf(t);
   const count = onOpen ? stackCount(t) : 0;
+  const hydrated = useHydrated();
   const length = t.kind === "video" ? thumbOf(t).length : undefined;
   const ring = on ? "outline-2 -outline-offset-2 outline-a1" : "";
   return (
@@ -537,7 +538,10 @@ export function TakeCard({
           <i className="kd" aria-hidden />
           {stackCount(t) && t.stack?.name ? t.stack.name : shortName(t.title)}
         </b>
-        <small className="mono truncate px-2 pb-2 text-micro text-t2">{sub ?? placeLine(t)}</small>
+        {/* the time is the viewer's (time zone, today): drawn after hydration, as the server's differs (React #418) */}
+        <small className="mono truncate px-2 pb-2 text-micro text-t2">
+          {hydrated ? (sub ?? placeLine(t)) : "\u00a0"}
+        </small>
       </button>
       {onMore && !selecting && (
         // a sibling of the card's button (a button can't hold one): top right of the face, on hover and key focus
@@ -570,6 +574,7 @@ function AudioRow({
   onPlay: () => void;
 }) {
   const sound = soundOf(t) ?? "voice";
+  const hydrated = useHydrated();
   return (
     <div
       className={`flex h-11 items-center gap-3 rounded-field px-2 ${on ? "bg-s3" : "hover:bg-s2"}`}
@@ -612,7 +617,7 @@ function AudioRow({
           {t.audio ? clock(t.audio.duration_s) : ""}
         </span>
         <span className="mono w-36 shrink-0 truncate text-micro text-t2 max-md:hidden">
-          {placeLine(t)}
+          {hydrated && placeLine(t)}
         </span>
         <span className="w-4 shrink-0">
           {t.starred && <Star size={13} aria-label="starred" className="fill-a1 text-a1" />}

@@ -103,6 +103,34 @@ def test_the_mixer_cards():
     ]
     assert card["kind"] == "mix_edit" and card["mix"] == {"mix_id": mid, "base_revision": 4, "to": 2}
     assert card["rows"][0]["value"] == "rev 2 · by you · eq"
+    # plan 68: bus ops get a row per kind beside the Change line
+    bus_ops = [
+        {"op": "bus_add", "bus": {"kind": "fx", "effect": {"type": "chorus"}}},
+        {"op": "bus_add", "bus": {"kind": "group"}},
+        {"op": "bus", "id": "b1", "set": {"name": "Hall", "gain_db": -3, "effect": {"size": 120, "mix": 40}}},
+        {"op": "route", "tracks": ["t1", "t2"], "to": "b2"},
+        {"op": "route", "tracks": ["t3"], "to": None},
+        {"op": "send", "from": "t1", "bus": "b1", "set": {"send_db": -12, "pre": True}},
+        {"op": "send", "from": "t2", "bus": "b1", "set": None},
+        {"op": "eq", "track": "b1", "band": 3, "band_set": {"db": -3}},
+        {"op": "bus_move", "id": "b1", "by": 1},
+        {"op": "bus_delete", "id": "b3"},
+        {"op": "bus_delete", "id": "b4"},
+    ]
+    b = {"id": "c4", "name": "edit_mix", "args": {"mix_id": mid, "base_revision": 3, "ops": bus_ops}}
+    card = magic_card(b, {"revision": 3, "diff": {}, "warnings": [], "summary": "New FX bus Chorus (Chorus)"})["card"]
+    assert [(r["label"], r["value"]) for r in card["rows"]] == [
+        ("Change", "New FX bus Chorus (Chorus)"),
+        ("New bus", "Chorus · Group"),
+        ("Rename", "Hall"),
+        ("Effect", "size, mix"),
+        ("Bus", "level"),
+        ("Route", "2 → group · 1 → Master"),
+        ("Send", "−12 dB pre · off"),
+        ("EQ band", "3"),
+        ("Move bus", "1"),
+        ("Remove bus", "2"),
+    ]
     d = {"id": "c3", "name": "delete_mix", "args": {"mix_id": mid}}
     card = magic_card(d, {"name": "Hill theme mix", "tracks": 6, "duration_s": 192})["card"]
     assert card["kind"] == "delete" and card["tags"] == ["can't be undone"] and card["rows"][1]["value"] == "6"
