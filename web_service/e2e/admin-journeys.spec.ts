@@ -331,7 +331,8 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
     .getByRole("link", { name: /^Users/ })
     .click();
   await expect(admin).toHaveURL(/\/settings\?tab=users$/);
-  const add = admin.getByRole("complementary", { name: "Add a user" });
+  await admin.getByRole("button", { name: "New user" }).click();
+  const add = admin.getByRole("dialog", { name: "New user" });
   person = { name: `Rita ${t}`, email: `rita-${t}@example.com`, password: "" };
   await add.getByLabel("Name").fill(person.name);
   await add.getByLabel("Email").fill(person.email);
@@ -340,7 +341,7 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
   expect(person.password.length).toBeGreaterThanOrEqual(10);
   await expect(add.getByRole("checkbox", { name: /^User/ })).toBeChecked();
   await add.getByRole("button", { name: "Create user" }).click();
-  await expect(add.getByRole("status")).toHaveText(
+  await expect(admin.getByRole("status")).toHaveText(
     `Added ${person.email}. Share the email and password with them.`,
   );
   const r = row(person.email);
@@ -366,16 +367,28 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
 
 test("a07 reset a user's password, then disable and enable the account", async ({ browser }) => {
   const r = row(person.email);
-  await r.getByRole("button", { name: "Reset password" }).click();
+  // plan 62 P5 (M12): the row's ⋯ menu
+  const more = (item: string) =>
+    r
+      .getByRole("button", { name: /^More for / })
+      .click()
+      .then(() => admin.getByRole("menuitem", { name: item }).click());
+  await more("Reset password…");
   const dlg = admin.getByRole("dialog", { name: `New password for ${person.name}` });
   const fresh = `Fresh-pass-${t}`;
   await dlg.getByLabel("Temporary password").fill(fresh);
-  await dlg.getByRole("button", { name: "Set password" }).click();
+  await dlg.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(dlg.getByRole("status")).toContainText(fresh);
+  await dlg.getByRole("button", { name: "Done" }).click();
   await expect(dlg).toBeHidden();
   person.password = fresh;
   await shot(admin, "a07-password-reset");
 
-  await r.getByRole("button", { name: "Disable" }).click();
+  await more("Disable…");
+  await admin
+    .getByRole("dialog", { name: `Disable ${person.name}?` })
+    .getByRole("button", { name: "Disable" })
+    .click();
   await expect(r).toContainText("Disabled");
   const p = await (await browser.newContext()).newPage();
   await p.goto("/signin");
@@ -387,7 +400,7 @@ test("a07 reset a user's password, then disable and enable the account", async (
   await expect(p.locator("#form-error")).toHaveText("This account is off. Ask your admin.");
   await shot(p, "a07-disabled-signin");
 
-  await r.getByRole("button", { name: "Enable" }).click();
+  await more("Enable");
   await expect(r).toContainText("Active");
   await signIn(p, person);
   await p.context().close();
@@ -413,7 +426,6 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
   await admin.goto("/settings?tab=keys");
   const r = row(`e2e-${t}`);
   await expect(r).toContainText(key!.slice(0, 12) + "…");
-  await expect(r).toContainText("Active");
   expect(await admin.content()).not.toContain(key!);
   await shot(admin, "a08-key-listed");
   apiKeyId =
@@ -421,15 +433,18 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
       (k: { client: string }) => k.client === `e2e-${t}`,
     )?.id ?? "";
 
-  await r.getByRole("button", { name: "Revoke" }).click();
-  const dlg = admin.getByRole("dialog", { name: "Revoke this key?" });
-  await expect(dlg).toContainText(`e2e-${t} key (${key!.slice(0, 12)}…)`);
+  await r.getByRole("button", { name: /^More for / }).click();
+  await admin.getByRole("menuitem", { name: "Revoke…" }).click();
+  const dlg = admin.getByRole("dialog", { name: `Revoke e2e-${t}?` });
+  await expect(dlg).toContainText(`${key!.slice(0, 12)}… stops within a minute`);
   await dlg.getByRole("button", { name: "Revoke" }).click();
-  // a revoked key hides until Show revoked (Search.dc.html frame 7)
+  // plan 62 P5 (S10): a revoked key moves under Revoked
   await expect(r).toHaveCount(0);
-  await admin.getByRole("switch", { name: "Show revoked" }).click();
-  await expect(r).toContainText(/Revoked/);
-  await expect(r.getByRole("button", { name: "Revoke" })).toHaveCount(0);
+  await admin.getByRole("tab", { name: /^Revoked/ }).click();
+  await expect(r).toHaveCount(1);
+  await r.getByRole("button", { name: /^More for / }).click();
+  await expect(admin.getByRole("menuitem", { name: "Revoke…" })).toHaveCount(0);
+  await admin.keyboard.press("Escape");
   await shot(admin, "a08-key-revoked");
   await expect
     .poll(async () => (await me()).status(), { timeout: 75_000, intervals: [5_000] })
@@ -441,11 +456,11 @@ test("a09 check the hosts", async () => {
   const card = admin.getByRole("region", { name: /^fake / });
   await expect(card).toBeVisible();
   await expect(card.getByRole("meter", { name: "Memory used" })).toBeVisible();
-  await expect(card).toContainText(/Heartbeat \d+ s ago|Heartbeat/);
-  const side = admin.getByRole("complementary", { name: "Host settings" });
-  await expect(side.getByRole("heading", { name: /fake/ })).toBeVisible();
-  await expect(side.getByRole("radio", { name: "Keep warm" })).toBeVisible();
-  await expect(side.getByText("Memory reserve, GB")).toBeVisible();
+  // plan 62 P5 (S8, M14): no side panel; Settings… opens the host's dialog
+  await card.getByRole("button", { name: "Settings…" }).click();
+  const side = admin.getByRole("dialog", { name: "fake · Settings" });
+  await expect(side.getByRole("button", { name: "Keep warm" })).toBeVisible();
+  await expect(side.getByRole("group", { name: "Memory budget" })).toBeVisible();
   await shot(admin, "a09-hosts");
 });
 

@@ -1,8 +1,9 @@
 "use client";
-// Admin › API keys (docs/mock/ApiKeys.dc.html): every application key with its prefix, dates and state, Revoke with
-// confirm; the New key panel gives the server command that makes one (it prints the full key once).
+// Settings › API keys (plan 62 P5; RedesignHubSystem S10, ModelsSystem M16): Active · Revoked with their counts, each
+// key's prefix and dates, its menu (⋯ and right-click: Copy prefix, Revoke… as a dialog); the New key panel gives the
+// server command that makes one (it prints the full key once).
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, MoreHorizontal, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
@@ -42,149 +43,134 @@ export function ApiKeysAdmin() {
     }
   }
   const counts = keyCounts(keys ?? []);
-  // revoked keys never leave the list: hidden unless Show revoked (Search.dc.html frame 7)
+  // revoked keys never leave the list: Active · Revoked, with their counts (S10)
   const [revoked, setRevoked] = useState(false);
   const search = useSearch({
-    items: keyOrder(keys ?? []).filter((k) => revoked || !k.revoked_at),
+    items: keyOrder(keys ?? []).filter((k) => revoked === !!k.revoked_at),
     text: (k) => [k.client, k.prefix],
     id: (k) => k.id,
   });
-  const tile = "panel flex min-w-0 flex-col gap-1 px-4 py-3.5";
   const cell = "border-b border-s3 p-2.5";
   return (
     <>
       <div className="flex min-w-0 flex-col gap-4">
-        <PageHeader title="API keys" />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className={tile}>
-            <span className="heading">Active keys</span>
-            <span className="mono text-[24px] leading-[30px] font-medium">
-              {keys ? counts.active : "–"}
-            </span>
-          </div>
-          <div className={tile}>
-            <span className="heading">Revoked</span>
-            <span className="mono text-[24px] leading-[30px] font-medium">
-              {keys ? counts.revoked : "–"}
-            </span>
-          </div>
-          <div className={tile}>
-            <span className="heading flex items-center">
-              Checked by
+        <PageHeader
+          title="API keys"
+          context={
+            <span className="flex items-center text-ui text-t2">
+              Kong gateway
               <Info>
                 Kong checks the API key on every request. It identifies the calling application; the
                 user is identified separately by their sign-in token.
               </Info>
             </span>
-            <span className="mono text-[18px] leading-[30px] font-medium">Kong gateway</span>
-          </div>
-        </div>
-        {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
-        {(counts.revoked > 0 || search.show) && (
-          <div className="flex flex-wrap items-center justify-end gap-3">
-            {counts.revoked > 0 && (
-              <label className="flex items-center gap-2 text-[13px] text-t2">
+          }
+          tabs={
+            <div className="seg" role="tablist" aria-label="Keys">
+              {(
+                [
+                  [false, "Active", counts.active],
+                  [true, "Revoked", counts.revoked],
+                ] as const
+              ).map(([r, label, n]) => (
                 <button
+                  key={label}
                   type="button"
-                  role="switch"
-                  aria-checked={revoked}
-                  onClick={() => setRevoked(!revoked)}
-                  className={`flex h-[22px] w-[38px] shrink-0 rounded-full border bg-s1 p-0.5 ${revoked ? "justify-end border-a1" : "border-line"}`}
+                  role="tab"
+                  aria-selected={revoked === r}
+                  onClick={() => setRevoked(r)}
                 >
-                  <span className={`block size-4 rounded-full ${revoked ? "bg-a1" : "bg-t2"}`} />
+                  {label} {keys ? n : "–"}
                 </button>
-                Show revoked
-              </label>
-            )}
-            {search.show && (
-              <SearchField {...search.field} label="Search keys" className="w-72 max-md:w-full" />
-            )}
-          </div>
-        )}
+              ))}
+            </div>
+          }
+          search={
+            search.show && (
+              <SearchField {...search.field} label="Search keys" className="w-56 max-md:w-full" />
+            )
+          }
+        />
+        {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
         <div className="panel min-h-0 overflow-auto px-2 py-1.5" aria-busy={!keys && !error}>
           <table className="w-full min-w-[760px] border-collapse text-[13px]">
             <thead>
               <tr className="text-left text-[11px] tracking-[0.04em] text-t2">
-                {["Client", "Key prefix", "Created", "Last used", "Status", "Actions"].map((h) => (
+                {[
+                  "Client",
+                  "Key prefix",
+                  "Created",
+                  revoked ? "Revoked" : "Last used",
+                  "Actions",
+                ].map((h) => (
                   <th
                     key={h}
                     scope="col"
                     className="sticky -top-1.5 z-[1] border-b border-s3 bg-s1 p-2.5 font-semibold"
                   >
-                    {h}
+                    {h === "Actions" ? <span className="sr-only">{h}</span> : h}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="[&>tr:last-child>td]:border-b-0">
-              {search.shown.map((k) => (
-                <tr
-                  key={k.id}
-                  className="whitespace-nowrap"
-                  // docs/mock/ContextMenus.dc.html frame 12: Copy prefix (new) and Revoke…; a revoked key has none
-                  onContextMenu={(e) =>
-                    !k.revoked_at &&
-                    openMenu(e, {
-                      title: `${k.client} · ${k.prefix}…`,
-                      items: [
-                        {
-                          label: "Copy prefix",
-                          icon: Copy,
-                          onPick: () => void navigator.clipboard?.writeText(k.prefix),
-                        },
-                        "-",
-                        {
-                          label: "Revoke…",
-                          icon: Trash2,
-                          danger: true,
-                          onPick: () => setRevoking(k),
-                        },
-                      ],
-                    })
-                  }
-                >
-                  <td className={`${cell} font-semibold ${k.revoked_at ? "text-t2" : ""}`}>
-                    <Marked text={k.client} q={search.q} />
-                    {CLIENT_NOTE[k.client] && <Info>{CLIENT_NOTE[k.client]}</Info>}
-                  </td>
-                  <td className={`${cell} mono text-[12px] text-t2`}>
-                    <Marked text={k.prefix} q={search.q} />…
-                  </td>
-                  <td className={`${cell} mono text-[12px] text-t2`}>
-                    {hydrated ? when(k.created_at) : ""}
-                  </td>
-                  <td className={`${cell} mono text-[12px] text-t2`}>
-                    {hydrated ? lastUsed(k.last_used_at, now, when) : ""}
-                  </td>
-                  <td className={cell}>
-                    {k.revoked_at ? (
-                      <span className="tag">Revoked</span>
-                    ) : (
-                      <span className="tag bg-[color-mix(in_srgb,var(--a1)_22%,var(--s4))]">
-                        Active
-                      </span>
-                    )}
-                  </td>
-                  <td className={cell}>
-                    {k.revoked_at ? (
-                      <span className="text-[12px] text-t2">
-                        Revoked {hydrated ? when(k.revoked_at) : ""}
-                      </span>
-                    ) : (
+              {search.shown.map((k) => {
+                // the row's menu (⋯ and right-click): Copy prefix, Revoke…; a revoked key's Copy prefix only
+                const menu = (e: React.MouseEvent) =>
+                  openMenu(e, {
+                    title: `${k.client} · ${k.prefix}…`,
+                    items: [
+                      {
+                        id: "key.copy_prefix",
+                        label: "Copy prefix",
+                        icon: Copy,
+                        onPick: () => void navigator.clipboard?.writeText(k.prefix),
+                      },
+                      !k.revoked_at && "-",
+                      !k.revoked_at && {
+                        id: "key.revoke",
+                        label: "Revoke…",
+                        icon: Trash2,
+                        danger: true,
+                        onPick: () => setRevoking(k),
+                      },
+                    ],
+                  });
+                return (
+                  <tr key={k.id} className="whitespace-nowrap" onContextMenu={menu}>
+                    <td className={`${cell} font-semibold ${k.revoked_at ? "text-t2" : ""}`}>
+                      <Marked text={k.client} q={search.q} />
+                      {CLIENT_NOTE[k.client] && <Info>{CLIENT_NOTE[k.client]}</Info>}
+                    </td>
+                    <td className={`${cell} mono text-meta text-t2`}>
+                      <Marked text={k.prefix} q={search.q} />…
+                    </td>
+                    <td className={`${cell} mono text-meta text-t2`}>
+                      {hydrated ? when(k.created_at) : ""}
+                    </td>
+                    <td className={`${cell} mono text-meta text-t2`}>
+                      {!hydrated
+                        ? ""
+                        : k.revoked_at
+                          ? when(k.revoked_at)
+                          : lastUsed(k.last_used_at, now, when)}
+                    </td>
+                    <td className={`${cell} w-10 text-right`}>
                       <button
                         type="button"
-                        className="chip bevel h-[30px]"
-                        onClick={() => setRevoking(k)}
+                        className="mo"
+                        aria-label={`More for ${k.client}`}
+                        onClick={menu}
                       >
-                        Revoke
+                        <MoreHorizontal size={16} aria-hidden />
                       </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                  </tr>
+                );
+              })}
               {keys?.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="p-2.5 text-t2">
+                  <td colSpan={5} className="p-2.5 text-t2">
                     No keys yet.
                   </td>
                 </tr>
@@ -194,32 +180,28 @@ export function ApiKeysAdmin() {
           {search.q && !search.shown.length && (
             <NoMatch what="keys" onClear={() => search.setQ("")} />
           )}
-          {!!keys?.length && (
-            <p className="mono m-0 px-2.5 py-1.5 text-[11px] text-t2">
-              {counts.active} active
-              {counts.revoked > 0 && !revoked && ` · ${counts.revoked} revoked hidden`}
-            </p>
-          )}
         </div>
       </div>
       <NewKeyPanel />
-      <Modal open={!!revoking} onClose={() => setRevoking(null)} title="Revoke this key?">
-        <p className="mb-4 text-[13px] text-t2">
-          Every request with the {revoking?.client} key ({revoking?.prefix}…) is refused within a
-          minute. This cannot be undone: make a new key with the command if it is still needed.
+      <Modal
+        open={!!revoking}
+        onClose={() => setRevoking(null)}
+        title={`Revoke ${revoking?.client ?? ""}?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key px-[18px]"
+              onClick={() => revoking && void revoke(revoking)}
+            >
+              Revoke
+            </button>
+          ),
+        }}
+      >
+        <p className="m-0 text-ui text-t2">
+          <span className="mono">{revoking?.prefix}…</span> stops within a minute. No undo.
         </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setRevoking(null)}>
-            Keep it
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => revoking && void revoke(revoking)}
-          >
-            Revoke
-          </button>
-        </div>
       </Modal>
     </>
   );

@@ -247,7 +247,7 @@ describe("the admin's page", () => {
       },
     });
     const rows = within(section("Context")).getAllByRole("row").slice(1); // qwen3-8b: no prompt tokens
-    expect(rows.map((r) => r.textContent)).toEqual(["DeepSeek · deepseek-chat4285%"]);
+    expect(rows.map((r) => r.textContent)).toEqual(["deepseek-chat4285%"]);
     fireEvent.click(screen.getByRole("button", { name: "Edit Context" }));
     const ctx = screen.getByRole("form", { name: "Context" });
     expect(within(ctx).getByText("tokens · deepseek-chat")).toBeTruthy();

@@ -308,7 +308,7 @@ describe("Hub and System", () => {
     expect(await within(row).findByRole("button", { name: "Enable" })).toBeTruthy();
   });
 
-  it("a user: Roles…, Reset password…, Disable; the root admin's row has none", async () => {
+  it("a user: Copy email, Roles…, Reset password…, Disable… (a dialog); the root admin's greyed", async () => {
     const user = (id: string, name: string, roles: string[]) =>
       ({
         id,
@@ -329,16 +329,24 @@ describe("Hub and System", () => {
     render(
       <UsersAdmin initialUsers={[user("1", "root", ["admin"]), user("2", "asha", ["user"])]} />,
     );
+    // plan 62 P5 (M12): the root admin's row has Copy email, the rest greyed Locked · .env
     rightClick(screen.getByText("root").closest("tr")!);
-    expect(document.querySelector(".cm")).toBeNull();
-    rightClick(screen.getByText("asha").closest("tr")!);
+    expect(labels()).toEqual(["Copy email", "Roles…", "Reset password…"]);
+    expect(
+      [...document.querySelectorAll(".cm [aria-disabled=true]")].map((b) => b.textContent),
+    ).toEqual(["Roles…", "Reset password…"]);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    // the ⋯ opens the same menu
+    fireEvent.click(screen.getByRole("button", { name: "More for asha" }));
     expect(header()).toBe("asha · asha@studio.test");
-    expect(labels()).toEqual(["Roles…", "Reset password…", "Disable"]);
-    pick("Disable");
+    expect(labels()).toEqual(["Copy email", "Roles…", "Reset password…", "Disable…"]);
+    pick("Disable…");
+    const dlg = await screen.findByRole("dialog", { name: "Disable asha?" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Disable" }));
     await waitFor(() => expect(puts).toEqual([{ disabled: true }]));
   });
 
-  it("a host: Unload all…, Evict all…; a resident component: Pin, Unload… with their cards", async () => {
+  it("a host: Settings…, Unload all…, Evict all…; a resident component: Pin, Unload… with their cards", async () => {
     answer("GET", {
       "/v1/studio/hosts": () => ({ data: hostList }),
       "/v1/studio/queue": () => ({ data: { runs: [] } }),
@@ -350,15 +358,18 @@ describe("Hub and System", () => {
       r.getAttribute("aria-label")!.startsWith("mac"),
     )!;
     rightClick(section);
-    expect(labels()).toEqual(["Unload all…", "Evict all…"]);
+    expect(labels()).toEqual(["Settings…", "Unload all…", "Evict all…"]);
     pick("Evict all…");
     expect(await screen.findByRole("dialog", { name: "Evict all on mac?" })).toBeTruthy();
-    const unload = within(section).getAllByRole("button", { name: /^Unload (?!all)/ })[0];
-    rightClick(unload.parentElement!);
+    // a resident component's own ⋯ (M13)
+    const more = within(section)
+      .getAllByRole("button", { name: /^More for / })
+      .find((b) => b.getAttribute("aria-label") !== "More for mac")!;
+    fireEvent.click(more);
     expect(labels()).toEqual(["Pin", "Unload…"]);
   });
 
-  it("a host card: a click anywhere picks its host; ?host= opens with it picked", async () => {
+  it("a host's Settings… opens its dialog (no side panel); ?host= opens it (M14)", async () => {
     const two = {
       ...hostList,
       hosts: [...hostList.hosts, { ...hostList.hosts[0], host: "gpu1" }],
@@ -369,24 +380,20 @@ describe("Hub and System", () => {
       "/v1/studio/models": () => ({ data: list }),
       "/auth/admin/users": () => ({ data: { users: [] } }),
     });
-    const picked = () =>
-      screen
-        .getAllByRole("button", { pressed: true })
-        .map((b) => b.textContent)
-        .filter((t) => t === "mac" || t === "gpu1");
     const card = async (host: string) =>
       (await screen.findAllByRole("region")).find((r) =>
         r.getAttribute("aria-label")!.startsWith(`${host} `),
       )!;
     const { unmount } = render(<HostsAdmin />);
     const mac = await card("mac");
-    expect(picked()).toEqual(["gpu1"]); // the first card by default
-    fireEvent.click(mac.querySelector("span")!); // not the name: anywhere on the card
-    expect(picked()).toEqual(["mac"]);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(within(mac).getByRole("button", { name: "Settings…" }));
+    const dlg = await screen.findByRole("dialog", { name: "mac · Settings" });
+    expect(within(dlg).getByRole("group", { name: "After run" })).toBeTruthy();
     unmount();
-    render(<HostsAdmin host="mac" />);
-    await card("mac");
-    expect(picked()).toEqual(["mac"]);
+    render(<HostsAdmin host="gpu1" />);
+    expect(await screen.findByRole("dialog", { name: "gpu1 · Settings" })).toBeTruthy();
   });
 
   it("an API key: Copy prefix, Revoke…; a revoked key has none", async () => {
@@ -408,17 +415,19 @@ describe("Hub and System", () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     render(<ApiKeysAdmin />);
-    // revoked keys hide until Show revoked (Search.dc.html frame 7)
-    fireEvent.click(await screen.findByRole("switch", { name: "Show revoked" }));
+    // plan 62 P5 (S10, M16): a revoked key, under Revoked, has Copy prefix only
+    fireEvent.click(await screen.findByRole("tab", { name: /^Revoked/ }));
     rightClick((await screen.findByText("old")).closest("tr")!);
-    expect(document.querySelector(".cm")).toBeNull();
-    rightClick(screen.getByText("ci-runner").closest("tr")!);
+    expect(labels()).toEqual(["Copy prefix"]);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: /^Active/ }));
+    rightClick((await screen.findByText("ci-runner")).closest("tr")!);
     expect(header()).toBe("ci-runner · hs_4f2a…");
     expect(labels()).toEqual(["Copy prefix", "Revoke…"]);
     pick("Copy prefix");
     expect(writeText).toHaveBeenCalledWith("hs_4f2a");
     rightClick(screen.getByText("ci-runner").closest("tr")!);
     pick("Revoke…");
-    expect(await screen.findByRole("dialog", { name: "Revoke this key?" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Revoke ci-runner?" })).toBeTruthy();
   });
 });

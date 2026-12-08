@@ -733,7 +733,7 @@ function CacheTable({ cache, providers }: { cache: Cache; providers: Provider[] 
   const cell = "border-b border-s3 px-2.5 py-2 align-middle";
   return (
     <>
-      <span className="sub">Prompt cache, last {cache.days} days</span>
+      <span className="sub">Cache hits · {cache.days} d</span>
       {rows.length ? (
         <table className="w-full border-collapse text-[13px]">
           <thead>
@@ -761,8 +761,11 @@ function CacheTable({ cache, providers }: { cache: Cache; providers: Provider[] 
               const pct = Math.round((m.hit_rate ?? m.hit_tokens / m.prompt_tokens) * 100);
               return (
                 <tr key={`${m.provider}/${m.model}`} className="[&:last-child>td]:border-b-0">
-                  <td className={`${cell} mono text-[12px] text-t2`}>
-                    {pr ? titleOf(pr) : m.provider} · {m.model}
+                  <td
+                    className={`${cell} mono max-w-[150px] truncate text-meta text-t2`}
+                    title={`${pr ? titleOf(pr) : m.provider} · ${m.model}`}
+                  >
+                    {m.model}
                   </td>
                   <td className={`${cell} mono text-[12px] text-t2`}>
                     {m.calls.toLocaleString("en-US")}

@@ -1,5 +1,5 @@
 // Fresh users for the e2e specs: the test stack's admin (deploy/compose/fake.yml, the root Makefile's TEST_ADMIN)
-// makes each one through Admin → Add a user, as a person would.
+// makes each one through Settings › Users › New user, as a person would.
 import { randomUUID } from "node:crypto";
 import { expect, type Browser, type Page } from "@playwright/test";
 
@@ -34,12 +34,13 @@ export async function newUser(browser: Browser, name: string): Promise<Creds> {
   const page = await ctx.newPage();
   await signIn(page, ADMIN);
   await page.goto("/settings?tab=users");
-  const add = page.getByRole("complementary", { name: "Add a user" });
+  await page.getByRole("button", { name: "New user" }).click();
+  const add = page.getByRole("dialog", { name: "New user" });
   await add.getByLabel("Name").fill(`E2E ${name}`);
   await add.getByLabel("Email").fill(c.email);
   await add.getByLabel("Temporary password").fill(c.password);
   await add.getByRole("button", { name: "Create user" }).click();
-  await expect(add.getByRole("status")).toContainText(`Added ${c.email}`);
+  await expect(page.getByRole("status")).toContainText(`Added ${c.email}`);
   await ctx.close();
   return c;
 }
