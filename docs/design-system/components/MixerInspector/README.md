@@ -1,0 +1,20 @@
+# MixerInspector
+
+The Mixer's Inspector, Track tab (`aside` "Inspector"; web_service components/mixer/inspector.tsx; board
+docs/mock/MixerBoard.dc.html MX1, MX7 Parchment). Rows are `.zrw` (44px, `s2`, 12px corners, 13px), in three groups
+under small heads `mx-ih` (12px 600, 0.04em, `t2`, as Settings' `sub`): **Level**, **Effects**, **Automation**.
+
+- Each row leads with its icon tile `mx-ic`: 28px, 9px corners, the lucide icon (15px) in the row's colour on that
+  colour at 16%. Colours are fixed like the stem colours (they read on every theme): Volume `Volume2` #6d8bff, Pan
+  `MoveHorizontal` #2bb3a6, EQ `SlidersHorizontal` #e0a030, Comp `Gauge` #e0663a, Reverb `Waves` #8a6cf0, Delay `Repeat`
+  #2f9fe0, Limiter `ArrowUpToLine` #e0457a, Automation `Activity` #3fbf7f.
+- **Level**: Volume and Pan carry a 28px RotaryKnob in the row (drag, ↑ ↓, double-click resets) and the value in mono
+  at the right (`mx-iv`, 52px): "−3.0 dB", "L12".
+- **Effects** (`mx-ir`): EQ, Comp, Reverb, Delay, Limiter. Off: the name and a small switch (`mx-tgl sm`, off) only.
+  On: the row `on` (`s4`), its short value in `t1` ("+2 high", "3:1", "−18", "1/8 · 35%", "−1 dB") and the switch on.
+  The switch turns the effect on or off in place (on starts from its defaults); the rest of the row opens its popup.
+- **Automation**: one row "Lanes" with the lanes it has ("Vol · Pan") or Off; `on` while its lane is open; a click
+  opens or closes the lane.
+- The Clip tab keeps plain rows: Start, Length, Level, Fade in, Fade out, then Clip ›.
+
+> approved 2026-12-08 (owner: "better ui with icons"), built in alpha.13

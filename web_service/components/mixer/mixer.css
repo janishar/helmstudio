@@ -1292,3 +1292,47 @@
   border: 0;
   background: none;
 }
+
+/* the Inspector's Track rows (MixerInspector): section heads, the icon tile in the row's colour, knob, switch */
+.mx-side .mx-ih {
+  margin: 6px 2px 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--t2);
+}
+.mx .mx-ic {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  border-radius: 9px;
+  color: var(--fx);
+  background: color-mix(in srgb, var(--fx) 16%, transparent);
+}
+.mx .zrw .mx-iv {
+  min-width: 52px;
+  text-align: right;
+}
+.mx .zrw.on .mono {
+  color: var(--t1);
+}
+.mx .mx-ir {
+  padding-right: 12px;
+}
+.mx .mx-ir .mx-io {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  align-self: stretch;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
