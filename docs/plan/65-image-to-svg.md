@@ -184,3 +184,7 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 10. **Length cap.** **A 30000 tokens (upstream), stop button, "Incomplete SVG" error** · B 12000 for speed. Default
     **A**; phase 0 may lower it if a logo is short anyway.
 11. **Release.** **A alpha.13 row 2** · B later. Default **A**.
+
+## Decided by the owner
+
+1. Model: **Unlimited-SVG** (owner, 2026-12-08: "Unlimited-SVG"). OmniSVG, StarVector and vtracer-only not picked.
