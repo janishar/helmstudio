@@ -23,3 +23,7 @@
   byte (tests/golden/record_qwen3_tts.py).
 - **CUDA (M9)**: the same bf16 code path; sampling diverges from MPS, so CUDA has its own goldens
   (`tests/golden/qwen3-tts/<case>.cuda.*`, recorded on the VM by `tests/golden/record_qwen3_tts.py`).
+- **Low Variation runs on (owner, 2026-12-08).** At temperature 0.3 a Voice design line with a "..." pause spoke two
+  sentences, then hummed to its 992-frame cap (79 s); 0.7 and 0.9 end at 22 s. Defaults are the checkpoint's 0.9
+  ("Steady" 0.7), and `utter` says a capped piece again at seed + 1, then fails "the speech did not end". The 0.3
+  goldens stay valid: they pin the code path, not the default.

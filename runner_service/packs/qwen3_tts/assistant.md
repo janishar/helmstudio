@@ -29,7 +29,8 @@ voice, many languages, fine delivery sliders or speed.
 - No cloning here: this pack holds only Custom voice and Voice design; cloning a clip is ZONOS3's job. [pack]
 - A designed voice drifts from line to line, so Dialogue refuses designed voices (presets only). [pack]
 - Each preset sounds best in its own language; another language works but quality can drop. [card]
-- High Variation (temperature) makes the voice livelier but it drifts. [pack]
+- High Variation (temperature) makes the voice livelier but it drifts; low Variation (under 0.7) can run on past
+  the line. [pack]
 - The maker's own table puts this 12 Hz model behind its 25 Hz sibling on long-speech word errors (2.8 % vs 1.2 %
   in English): long passages can slur or drop words more often. [card]
 - Slower and heavier than ZONOS3: about 0.6 s of work per second of speech and about 6 GB, against ZONOS3's well
@@ -61,10 +62,12 @@ voice, many languages, fine delivery sliders or speed.
 - **Style** `speak.style` (Voice-over only, up to 500 characters; per line `dialogue.lines[].style`, up to 200, or
   `(style)` in the script): how to say it, in words. Empty means the speaker's natural read. Costs nothing.
   Not shown in Voice design: a designed voice carries its own description (and style) into the instruction. [pack]
-- **Variation** `speak.temperature` / `dialogue.temperature`: 0.1-1.2, step 0.05, default 0.3. Low (0.3, "Steady")
-  keeps the voice steady and the same take after take; raise toward 0.9 ("Lively") for more expressive reads,
-  accepting drift; above 0.9 is rarely worth it. The maker's default is 0.9 (generation_config.json); the pack
-  starts lower for steadiness. No time or memory cost. [pack] [card]
+- **Variation** `speak.temperature` / `dialogue.temperature`: 0.1-1.2, step 0.05, default 0.9, the maker's
+  (the checkpoint's generation_config.json: temperature 0.9, top_k 50, repetition_penalty 1.05; the
+  [Qwen3-TTS README](https://github.com/QwenLM/Qwen3-TTS) says sampling comes from that file). "Steady" (0.7) for a
+  steadier read; "Lively" (0.9). Below 0.7 a pause can run on as silence or hum and never end (a 15 s line ran to
+  79 s at 0.3); a piece that reaches its length cap is said once more at the next seed, then the run fails "the
+  speech did not end". Above 0.9 is rarely worth it. No time or memory cost. [pack] [card]
 - **Language** `speak.language` / `dialogue.language`: auto, en, zh, ja, ko, de, fr, ru, pt, es, it; default auto.
   Auto does not detect the text: it uses the voice's own language. Set it when the text is not in the speaker's
   language (Ryan reading French: `fr`). The maker also says to set it when known. [pack] [card]

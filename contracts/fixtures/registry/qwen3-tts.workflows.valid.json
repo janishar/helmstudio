@@ -47,7 +47,7 @@
             "voice": null,
             "language": "auto",
             "style": "",
-            "temperature": 0.3
+            "temperature": 0.9
           },
           "only": {
             "voice": [
@@ -82,7 +82,7 @@
         ],
         "presets": {
           "Steady": {
-            "speak.temperature": 0.3
+            "speak.temperature": 0.7
           },
           "Lively": {
             "speak.temperature": 0.9
@@ -146,7 +146,7 @@
             "voice": null,
             "language": "auto",
             "style": "",
-            "temperature": 0.3
+            "temperature": 0.9
           },
           "only": {
             "voice": [
@@ -180,7 +180,7 @@
         ],
         "presets": {
           "Steady": {
-            "speak.temperature": 0.3
+            "speak.temperature": 0.7
           },
           "Lively": {
             "speak.temperature": 0.9
@@ -228,7 +228,7 @@
             "lines": [],
             "pause": 0.35,
             "language": "auto",
-            "temperature": 0.3
+            "temperature": 0.9
           }
         },
         "output": {
@@ -266,7 +266,7 @@
         },
         "presets": {
           "Steady": {
-            "dialogue.temperature": 0.3
+            "dialogue.temperature": 0.7
           },
           "Lively": {
             "dialogue.temperature": 0.9

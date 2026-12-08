@@ -81,7 +81,12 @@ def _text_tools(folder) -> tuple:
 
 
 def synthesizer(model, talker: Talker, codec: CodecDecoder, temperature: float) -> Synthesizer:
-    """The port's Synthesizer over the loaded modules, both temperatures set to `temperature`."""
+    """The port's Synthesizer over the loaded modules, both temperatures set to `temperature` (Variation). The
+    maker's default is the checkpoint's generation_config.json: temperature and subtalker_temperature 0.9, top_k 50,
+    repetition_penalty 1.05 (github.com/QwenLM/Qwen3-TTS README: sampling comes from that file). Far below it the
+    talker can settle on silence after a pause and never write end-of-speech (owner, 2026-12-08: a 15 s line ran to
+    its 79 s cap at 0.3; at 0.7 and 0.9 it ended at 22 s), so the pack defaults to 0.9, "Steady" is 0.7, and utter()
+    retries a piece that hits its cap."""
     if talker.code_predictor.decoder is None:  # the fixed-size cache, uncompiled
         talker.enable_fast_decoding(compile=False)
     tokenizer, sampling = _text_tools(model.folder("talker"))
@@ -103,12 +108,17 @@ def check_speak(params: dict, wired: set, models: dict | None = None) -> str | N
     return None
 
 
+def frame_cap(tts: Synthesizer, text: str) -> int:
+    """The most frames a piece may take (Synthesizer.stream's cap): 5 s plus 1.2 s per text token."""
+    return int(FRAMES_PER_SECOND * (5 + 1.2 * len(tts._text_ids(text))))
+
+
 def say(tts: Synthesizer, text: str, speaker: str, language: str, instruct: str, seed: int, on_frame) -> tuple:
     """One piece as Synthesizer.stream speaks it: (float32 samples, codes [frames, 16] int64). `on_frame(n)` runs
     before each frame is kept (a cancel point)."""
     text_ids = tts._text_ids(text)
     prompt, pad = tts._prompt(text_ids, speaker, language, instruct)
-    max_frames = int(FRAMES_PER_SECOND * (5 + 1.2 * len(text_ids)))
+    max_frames = frame_cap(tts, text)
     codes: list = []
 
     def tapped(frames):
@@ -168,11 +178,17 @@ def _frames_counter(ctx, chars: int):
 
 def utter(ctx, tts, text: str, speaker: str, language: str, instruct: str, seed: int, on_frame):
     """`text` split on sentences into pieces of at most PIECE_CHARS, each said at `seed`, joined with PAUSE_S of
-    silence: float32 samples."""
+    silence: float32 samples. A piece that reaches its frame cap never wrote end-of-speech (it runs on as hum or
+    silence): said once more at seed + 1, then the run fails rather than keep it."""
     audio = []
     for i, part in enumerate(pieces(text, PIECE_CHARS)):
         ctx.check()
-        samples, _ = say(tts, part, speaker, language, instruct, seed, on_frame)
+        for attempt in range(2):
+            samples, codes = say(tts, part, speaker, language, instruct, seed + attempt, on_frame)
+            if len(codes) < frame_cap(tts, part):
+                break
+        else:
+            raise RunError(f"{ctx.node}: the speech did not end; try another seed or more Variation")
         if not len(samples):
             raise RunError(f"{ctx.node}: no speech came out")
         if i:

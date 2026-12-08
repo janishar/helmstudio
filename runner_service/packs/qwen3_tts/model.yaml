@@ -50,7 +50,7 @@ stages:
                            help: "The language of the text; auto lets the model tell."}
       style: {type: string, label: Style, default: "", max: 500, when: "model.variant == 'custom_voice'",
               help: "How to say it, in words: calm, angry, whispering."}
-      temperature: {type: float, label: Variation, default: 0.3, min: 0.1, max: 1.2, step: 0.05,
+      temperature: {type: float, label: Variation, default: 0.9, min: 0.1, max: 1.2, step: 0.05,
                     help: "Low keeps the voice steady; high is livelier and drifts."}
     # measured (torch 2.15 MPS, phys_footprint sampled every 50 ms, tests/test_qwen3_tts_golden.py): 5.24-5.28 GB for
     # 1.5-3.2 s takes, cold (loads included) or warm, over a 0.39 GB runner and 3.78 GB of components: 1.1 GB above
@@ -81,7 +81,7 @@ stages:
       pause: {type: float, label: Pause between lines, default: 0.35, min: 0, max: 2, step: 0.05,
               help: "The silence between two lines; each empty line in the script adds it once more."}
       language: *language
-      temperature: {type: float, label: Variation, default: 0.3, min: 0.1, max: 1.2, step: 0.05,
+      temperature: {type: float, label: Variation, default: 0.9, min: 0.1, max: 1.2, step: 0.05,
                     help: "Low keeps each voice steady; high is livelier and drifts."}
     peak_gb: "1.3 + 0.01 * min(speech_seconds, 60)"
     max_seconds: 600
@@ -92,19 +92,19 @@ stages:
 # against the canonical fixtures; the runner, the ones it publishes). assistant.md says when to use each.
 recipes:
   - {name: steady-narration, title: Steady narration, workflow: qwen3-tts-voice-over,
-     params: {speak.style: "", speak.temperature: 0.3, seed.seed: -1},
+     params: {speak.style: "", speak.temperature: 0.7, seed.seed: -1},
      note: "A preset voice and speak.language in the text's language."}
-  - {name: acted-line, title: Acted line, workflow: qwen3-tts-voice-over, params: {speak.temperature: 0.3},
+  - {name: acted-line, title: Acted line, workflow: qwen3-tts-voice-over, params: {speak.temperature: 0.9},
      note: "speak.style = the emotion in a few words; keep the seed, change only the style to compare reads."}
   - {name: lively-promo, title: Lively promo, workflow: qwen3-tts-voice-over,
      params: {speak.style: "energetic, upbeat", speak.temperature: 0.9}, note: "Voice Ryan or Aiden."}
   - {name: new-character-voice, title: New character voice, workflow: qwen3-tts-design-voice,
-     params: {speak.temperature: 0.3},
+     params: {speak.temperature: 0.9},
      note: "Describe the voice in one sentence (age, gender, pitch, pace, texture), a short test line; the user saves it."}
   - {name: preset-dialogue, title: Preset dialogue, workflow: qwen3-tts-dialogue,
-     params: {dialogue.temperature: 0.3, dialogue.pause: 0.35}, note: "Every Cast member a preset; (style) per line."}
+     params: {dialogue.temperature: 0.9, dialogue.pause: 0.35}, note: "Every Cast member a preset; (style) per line."}
   - {name: dramatic-pause-dialogue, title: Dramatic pause dialogue, workflow: qwen3-tts-dialogue,
-     params: {dialogue.temperature: 0.3, dialogue.pause: 0.6},
+     params: {dialogue.temperature: 0.9, dialogue.pause: 0.6},
      note: "An empty script line before the turn that should land."}
   - {name: chinese-dialect, title: Chinese dialect, workflow: qwen3-tts-voice-over, params: {speak.language: zh},
      note: "Voice Dylan (Beijing) or Eric (Sichuan)."}

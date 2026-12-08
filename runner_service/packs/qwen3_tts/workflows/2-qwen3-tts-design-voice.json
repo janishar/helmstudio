@@ -40,7 +40,7 @@
         "voice": null,
         "language": "auto",
         "style": "",
-        "temperature": 0.3
+        "temperature": 0.9
       },
       "only": {
         "voice": [
@@ -74,7 +74,7 @@
     ],
     "presets": {
       "Steady": {
-        "speak.temperature": 0.3
+        "speak.temperature": 0.7
       },
       "Lively": {
         "speak.temperature": 0.9
