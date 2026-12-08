@@ -12,19 +12,23 @@ weight holder.
   copied with the audio as its AAC stereo sound fitted to the picture's length, poster at frame 0 and the last frame;
   bake (API 1.82, README Magic: Send to Timeline): an export's conform with studio's own graph, bake.mp4 and its pictures;
   facts (API 1.104, README Take facts): each video or audio take's facts and a video's frame grid; audio (API 1.131,
-  README Audio downloads): one audio take as audio.mp3 (320 kbps CBR) or audio.wav (16-bit PCM)
+  README Audio downloads): one audio take as audio.mp3 (320 kbps CBR) or audio.wav (16-bit PCM); mix (API 1.149,
+  README Mixer: render): studio's graphs of a mix, its master's reference match and loudness passes, as WAVs
   → uploads under output_prefix → one terminal status →
   ack (after the status is acked). The temp dir is removed on every path. A redelivery starts over."""
 
 import asyncio
 import contextlib
 import hashlib
+import json
 import logging
+import math
 import os
 import shutil
 import signal
 import tempfile
 import time
+import zipfile
 from fractions import Fraction
 from pathlib import Path
 
@@ -33,7 +37,7 @@ from botocore.exceptions import ConnectionError as BotoConnectionError
 from PIL import Image
 
 from config import ENV, HOST
-from core import facts, images, media
+from core import facts, images, media, mixmatch
 from core.graph import Cancelled
 from core.media import MediaError
 from messaging import cancels
@@ -130,7 +134,7 @@ class MediaJobs:
                     extra = {"encoder": "copy"}
                 else:
                     await events.publish("status", {"status": "running"})
-                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio}.get(
+                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio, "mix": self.mix}.get(
                         data["kind"], self.frame
                     )
                     result = await job(data, tmp, cancel)
@@ -384,11 +388,11 @@ class MediaJobs:
             raise MediaError("verify", f"the output has {info['frames']} frames, not {ex['frames']}")
         return info
 
-    async def _ffmpeg(self, argv: list[str], total: int, events, cancel: asyncio.Event, tmp: Path) -> None:
+    async def _ffmpeg(self, argv: list[str], total: int, events, cancel: asyncio.Event, tmp: Path) -> str:
         """ffmpeg in its own process group (a list, never a shell), progress from its `frame=N` lines only when the
         count moved; a cancel stops the group (SIGTERM, KILL_AFTER, SIGKILL) and raises Cancelled; past its deadline
         (DEADLINE_BASE + DEADLINE_PER_FRAME × total, at most DEADLINE_MAX) it is stopped: MediaError ffmpeg; a
-        non-zero exit is MediaError ffmpeg with its last error line."""
+        non-zero exit is MediaError ffmpeg with its last error line. Its stderr's last 64 KB is answered."""
         proc = await asyncio.create_subprocess_exec(
             media.FFMPEG, *argv, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, cwd=tmp, start_new_session=True,
@@ -435,6 +439,7 @@ class MediaJobs:
             readers.cancel()
         if proc.returncode:
             raise MediaError("ffmpeg", media.last_line(err.decode(errors="replace")))
+        return err.decode(errors="replace")
 
     @staticmethod
     async def _stop(proc, waiter) -> None:
@@ -549,3 +554,89 @@ class MediaJobs:
             finally:
                 shutil.rmtree(work, ignore_errors=True)
         return {"facts": out}
+
+    async def mix(self, data: dict, tmp: Path, cancel: asyncio.Event) -> dict:
+        """API 1.149 (README, Mixer: render): each of studio's outputs rendered to a 48 kHz stereo WAV; a master's
+        `{match}` filled from the reference match (core.mixmatch on a first pass with it and `{loudness}` as anull)
+        and its `{loudness}` from a measuring pass (loudnorm's integrated loudness at that point): the gain to the
+        target (the reference's own loudness when the target is null). mix and master: mix.wav; stems: stems.zip of
+        <name>.wav; send: <i>.wav each."""
+        mx = data["mix"]
+        paths, _ = await self._fetch(data["inputs"], tmp, cancel)
+        budget = max(1, round(mx["seconds"]))  # ffmpeg's deadline: DEADLINE_BASE + a second per second of the mix
+        prefix, mode = data["output_prefix"], mx["mode"]
+
+        async def render(args: list[str], out: Path, fill: dict[str, str], loglevel: str = "error") -> str:
+            args = [a if a.startswith("{") else _fill(a, fill) for a in args]
+            if loglevel != "error":
+                args = [loglevel if i and args[i - 1] == "-loglevel" else a for i, a in enumerate(args)]
+            argv = media.build(args, paths, out=out, venc_args=[], listfile=None)
+            err = await self._ffmpeg(argv, budget, _Quiet(), cancel, tmp)
+            if cancel.is_set():
+                raise Cancelled
+            return err
+
+        files = []
+        for i, o in enumerate(mx["outputs"]):
+            graph = next((a for a in o["args"] if "{match}" in a or "{loudness}" in a), "")
+            fill = {"{match}": "anull", "{loudness}": "anull"}
+            target = (mx.get("loudness") or {}).get("lufs")
+            if "{match}" in graph and (m := mx.get("match")):
+                pre, ref = tmp / "pre.wav", paths[m["reference"]]
+                await render(o["args"], pre, fill)
+                fill["{match}"] = await asyncio.to_thread(mixmatch.filters, pre, ref, m["strength"])
+                if target is None:
+                    target = await asyncio.to_thread(facts.loudness, ref)
+                pre.unlink(missing_ok=True)
+            if "{loudness}" in graph and target is not None:
+                fill["{loudness}"] = f"loudnorm=I={target:g}:TP=-1:LRA=50:print_format=json"
+                err = await render(o["args"], tmp / "pass.wav", fill, "info")
+                measured = _measured(err)
+                fill["{loudness}"] = f"volume={round(target - measured, 2):g}dB" if measured is not None else "anull"
+            out = tmp / f"{i}.wav"
+            await render(o["args"], out, fill)
+            info = await asyncio.to_thread(media.probe, out) if out.is_file() else None
+            a = (info or {}).get("audio")
+            if a is None or int(a.get("sample_rate", 0)) != mx["sample_rate"] or a.get("channels") != 2:
+                raise MediaError("verify", f"output {o['name']} is not a {mx['sample_rate']} Hz stereo WAV")
+            if abs(info["seconds"] - mx["seconds"]) > 0.05:
+                raise MediaError("verify", f"output {o['name']} is {info['seconds']:.2f} s, not {mx['seconds']:g} s")
+            files.append((o["name"], out, info["seconds"]))
+        if mode in ("mix", "master"):
+            key = f"{prefix}mix.wav"
+            size, etag = await self._upload(key, files[0][1], "audio/wav", cancel)
+            return {"key": key, "bytes": size, "etag": etag, "seconds": round(files[0][2], 3)}
+        if mode == "stems":
+            zipped = tmp / "stems.zip"
+            await asyncio.to_thread(_zip, zipped, [(f"{name}.wav", path) for name, path, _ in files])
+            key = f"{prefix}stems.zip"
+            size, etag = await self._upload(key, zipped, "application/zip", cancel)
+            return {"key": key, "bytes": size, "etag": etag}
+        stems = []
+        for i, (_, path, seconds) in enumerate(files):
+            key = f"{prefix}{i}.wav"
+            size, etag = await self._upload(key, path, "audio/wav", cancel)
+            stems.append({"index": i, "key": key, "bytes": size, "etag": etag, "seconds": round(seconds, 3)})
+        return {"stems": stems}
+
+
+def _fill(arg: str, fill: dict[str, str]) -> str:
+    for k, v in fill.items():
+        arg = arg.replace(k, v)
+    return arg
+
+
+def _measured(stderr: str) -> float | None:
+    """loudnorm's measured integrated loudness from its JSON on stderr; None for silence or none found."""
+    try:
+        text = stderr[stderr.rindex("{") : stderr.rindex("}") + 1]
+        v = float(json.loads(text)["input_i"])
+    except ValueError, KeyError:
+        return None
+    return v if math.isfinite(v) and v > -70 else None
+
+
+def _zip(dest: Path, members: list[tuple[str, Path]]) -> None:
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_STORED) as z:  # WAV hardly compresses
+        for name, path in members:
+            z.write(path, name)

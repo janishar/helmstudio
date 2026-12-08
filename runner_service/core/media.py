@@ -210,7 +210,7 @@ OPTIONS = {
     "-bufsize": True, "-allow_sw": True, "-itsoffset": True, "-display_rotation": True,
 }  # fmt: skip
 CODECS = {"copy", "aac", "rawvideo", "pcm_s16le"}  # outside {venc}
-FORMATS = {"concat", "mp4", "mov", "image2"}  # never lavfi (its sources can open files)
+FORMATS = {"concat", "mp4", "mov", "image2", "wav"}  # never lavfi (its sources can open files); wav: a mix (1.149)
 # filters (and filter options) that open a file, a device or a URL
 DENY = re.compile(r"\b(a?movie|subtitles|ass|lut1d|lut3d|haldclutsrc|a?sendcmd|a?zmq|ladspa|lv2|frei0r|drawtext|"
                   r"lensfun|sofalizer|coreimagesrc|openclsrc|vidstab\w*|file|filename|textfile|fontfile)\b")  # fmt: skip
