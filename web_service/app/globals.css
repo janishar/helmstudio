@@ -4168,6 +4168,14 @@
 .ks button[aria-selected="false"] .kdot {
   opacity: 0.55;
 }
+/* a picker tile's ⋯ (RedesignCards 2.4): shown on the tile's hover or focus, and while its menu is open */
+.tmore {
+  opacity: 0;
+}
+li:is(:hover, :focus-within) > .tmore,
+.tmore[aria-expanded="true"] {
+  opacity: 1;
+}
 /* why Create's Generate is greyed, in one slot before it (RedesignCreate S3): "! 2 problems Graph ›" */
 .gen-why {
   display: inline-flex;

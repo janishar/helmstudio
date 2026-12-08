@@ -53,7 +53,7 @@ it("a look tile's menu: Use ticks it, Duplicate posts a copy, a starter's Edit a
     screen.getByRole(n === "Use" ? "menuitemcheckbox" : "menuitem", { name: new RegExp(n) });
   expect(
     [...document.querySelectorAll(".cm [data-lv]")].map((b) => b.querySelector(".lb")!.textContent),
-  ).toEqual(["Use", "Edit", "Duplicate", "Delete"]);
+  ).toEqual(["Use", "Edit…", "Duplicate", "Delete"]);
   fireEvent.click(item("Duplicate"));
   await waitFor(() =>
     expect(post.mock.calls[0][1]).toMatchObject({
@@ -67,4 +67,34 @@ it("a look tile's menu: Use ticks it, Duplicate posts a copy, a starter's Edit a
   });
   expect(why(item("Edit"))).toBe("Starter looks are read-only");
   expect(item("Delete").getAttribute("aria-disabled")).toBe("true");
+});
+
+it("the ⋯ opens the tile's menu; Delete hides it at once with Undo, the DELETE only when the toast ends", async () => {
+  answer("GET", {
+    "/v1/studio/library": () => ({ data: { items: [mine] } }),
+    "/v1/studio/loras": () => ({ data: { loras: [] } }),
+    "/v1/studio/hosts": () => ({ data: { hosts: [] } }),
+  });
+  const del = answer("DELETE", { "/v1/studio/library/{item_id}": () => ({ status: 204 }) });
+  render(
+    <LooksPicker
+      group={mine.group}
+      onClose={() => undefined}
+      chosen={{}}
+      onChosen={() => undefined}
+      reason={() => null}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: `${mine.name}: more` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
+  expect(screen.queryByText(mine.name)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  expect(await screen.findByText(mine.name)).toBeTruthy();
+  expect(del).not.toHaveBeenCalled();
+  vi.useFakeTimers();
+  fireEvent.click(screen.getByRole("button", { name: `${mine.name}: more` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /Delete/ }));
+  await act(() => vi.advanceTimersByTimeAsync(10_500));
+  vi.useRealTimers();
+  await waitFor(() => expect(del).toHaveBeenCalledTimes(1));
 });

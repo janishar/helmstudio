@@ -1,13 +1,20 @@
 "use client";
 // Elements (docs/mock/Elements.dc.html): the composer's Elements button, the picker (a grid by group with search,
-// insert at the caret, New element, edit, delete with confirm) and the editor (name, handle, group, text, 1-4
+// insert at the caret, New element, edit, delete with Undo) and the editor (name, handle, group, text, 1-4
 // images from the gallery picker). Saved through /v1/studio/library.
 import { useEffect, useRef, useState } from "react";
-import { AtSign, Mic, Pencil, Trash2, UsersRound, X } from "lucide-react";
-import { openMenu, type Item as Entry } from "@/components/context-menu";
+import { AtSign, Mic, Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
+import { key, openMenu, type Item as Entry } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
 import { Skeleton, EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
-import { Mark, VisualPicker, pickerWords } from "@/components/create/visual-picker";
+import {
+  Pic,
+  Tile,
+  TileMore,
+  useUndoDelete,
+  VisualPicker,
+  pickerWords,
+} from "@/components/create/visual-picker";
 import { matches } from "@/components/search";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { api, message, ok, type S } from "@/lib/api";
@@ -116,34 +123,47 @@ function Picker({
   const [group, setGroup] = useState<S<"LibraryGroup"> | "">("");
   const [q, setQ] = useState("");
   const [editing, setEditing] = useState<Item | "new" | null>(null);
-  const [deleting, setDeleting] = useState("");
   const [error, setError] = useState("");
+  async function remove(e: Item) {
+    try {
+      await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: e.id } } }));
+      await reloadLibrary();
+    } catch (err) {
+      setError(message(err));
+    }
+  }
+  // Delete with Undo (RedesignCards 2.11): hidden now, deleted when the toast ends
+  const del = useUndoDelete<Item>((e) => remove(e));
   // every word, in the name, the @handle or the text (Search.dc.html frame 6): the whole library is loaded
   const shown = (lib ?? []).filter(
-    (e) => (!group || e.group === group) && matches(pickerWords(q), [e.name, e.handle, e.text]),
+    (e) =>
+      e.id !== del.hidden &&
+      (!group || e.group === group) &&
+      matches(pickerWords(q), [e.name, e.handle, e.text]),
   );
-  /** An element's menu (ContextMenus frame 11; plan 46: the Assistant's too): the click, Edit (its dialog), Delete
-   * (its inline confirm). */
+  /** An element's menu (ContextMenus frame 11, RedesignCreateDeep CD9; plan 46: the Assistant's too): the click,
+   * Edit… (its dialog), Delete (with Undo). */
   const elementMenu = (e: Item): { title: string; items: Entry[] } => ({
     title: `@${e.handle} · ${e.name}`,
     items: [
       {
         id: "element.insert",
-        label: `Put @${e.handle} in the prompt`,
+        label: "Put in prompt",
         icon: AtSign,
         onPick: () => {
           if (e.handle) onInsert(e.handle);
           onClose();
         },
       },
-      { id: "element.edit", label: "Edit", icon: Pencil, onPick: () => setEditing(e) },
+      { id: "element.edit", label: "Edit…", icon: Pencil, onPick: () => setEditing(e) },
       "-",
       {
         id: "element.delete",
         label: "Delete",
         icon: Trash2,
+        keys: key("Delete"),
         danger: true,
-        onPick: () => setDeleting(e.id),
+        onPick: () => del.remove(e),
       },
     ],
   });
@@ -154,17 +174,8 @@ function Picker({
       return e ? elementMenu(e) : null;
     },
     undefined,
-    { confirms: ["element.delete"], shown: () => shown.map((x) => x.id) },
+    { undoable: ["element.delete"], undo: del.undo, shown: () => shown.map((x) => x.id) },
   );
-  async function remove(e: Item) {
-    try {
-      await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: e.id } } }));
-      setDeleting("");
-      await reloadLibrary();
-    } catch (err) {
-      setError(message(err));
-    }
-  }
   const info = (
     <>
       An element is a name, 1 to 4 images from your gallery and optional text. Type @ in any prompt
@@ -183,12 +194,9 @@ function Picker({
     <VisualPicker
       info={info}
       action={
-        <button
-          type="button"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          onClick={() => setEditing("new")}
-        >
-          New element
+        <button type="button" className="ghost" onClick={() => setEditing("new")}>
+          <Plus size={14} aria-hidden />
+          New
         </button>
       }
       search={{
@@ -202,7 +210,7 @@ function Picker({
       filters={[
         {
           label: "Group",
-          kind: "tab",
+          kind: "press",
           options: [["", "All"], ...GROUPS.map(([g, , plural]) => [g, plural] as const)],
           value: group,
           onChange: setGroup,
@@ -222,95 +230,42 @@ function Picker({
         </>
       }
       listLabel="Elements"
-      grid="grid-cols-1 gap-2.5 sm:grid-cols-2"
+      grid="grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3"
       footer={
         <>
-          <p className="m-0 text-[12px] text-t2">
-            Click an element to put its @handle in the prompt at the caret.
-            {lib ? ` ${lib.length + ownLooks} of 200.` : ""}
-          </p>
+          {/* PickerShell's footer (RedesignCreateDeep CD9): the library's count of 200, Cancel */}
+          <div className="mfoot">
+            <span className="mfoot-st">{lib ? `${lib.length + ownLooks} / 200` : ""}</span>
+            <span className="grow" />
+            <button type="button" className="ghost h-key" onClick={onClose}>
+              Cancel
+            </button>
+          </div>
           {editor}
+          {del.toast}
         </>
       }
     >
       {shown.map((e) => {
         const on = !!e.handle && inPrompt.includes(e.handle);
-        const n = e.images.length;
+        // one PickerTile for elements too (RedesignCards 2.7, open point 3 (a)): the @handle, its group
         return (
           <li
             key={e.id}
-            // docs/mock/ContextMenus.dc.html frame 11: the click, Edit, Delete (its inline confirm)
             onContextMenu={(ev) => openMenu(ev, elementMenu(e))}
-            className={`flex items-center gap-3 rounded-[18px_18px_18px_8px] border p-2.5 ${on ? "border-a1 bg-s2" : "border-s5 bg-s1"}`}
+            className="relative flex min-w-0 flex-col gap-1.5"
           >
-            <button
-              type="button"
-              data-pick
-              className="flex min-w-0 flex-1 items-center gap-3 text-left"
-              title={`Put @${e.handle} in the prompt`}
+            <Tile
+              pic={<Pic thumb={e.thumb_url} empty="no image" n={on ? 0 : -1} />}
+              name={`@${e.handle ?? ""}`}
+              line={`${groupLabel(e.group)}${e.images.length ? "" : " · images deleted"}`}
+              pressed={on}
               onClick={() => {
                 if (e.handle) onInsert(e.handle);
                 onClose();
               }}
-            >
-              {e.thumb_url ? (
-                <img
-                  loading="lazy"
-                  decoding="async"
-                  src={safeUrl(e.thumb_url)}
-                  alt=""
-                  className="size-16 shrink-0 rounded-field object-cover"
-                />
-              ) : (
-                <span className="grid size-16 shrink-0 place-items-center rounded-field border border-dashed border-dash text-[11px] text-t2">
-                  no image
-                </span>
-              )}
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <b className={`mono truncate font-medium ${on ? "text-a1" : ""}`}>
-                  @<Mark text={e.handle ?? ""} />
-                </b>
-                <small className="truncate text-[12px] text-t2">
-                  {deleting === e.id ? (
-                    `Delete @${e.handle}? Takes made with it keep it.`
-                  ) : (
-                    <>
-                      <Mark text={e.name} />
-                      {` · ${groupLabel(e.group)}${on ? " · in this prompt" : ""}${n ? "" : " · its images were deleted"}`}
-                    </>
-                  )}
-                </small>
-              </span>
-            </button>
-            {deleting === e.id ? (
-              <span className="flex gap-1.5">
-                <button type="button" className="chip h-7" onClick={() => setDeleting("")}>
-                  Cancel
-                </button>
-                <button type="button" className="chip danger h-7" onClick={() => void remove(e)}>
-                  Delete
-                </button>
-              </span>
-            ) : (
-              <span className="flex flex-col gap-1">
-                <button
-                  type="button"
-                  aria-label={`Edit @${e.handle}`}
-                  className="grid size-7 place-items-center rounded-lg bg-s3 text-t2"
-                  onClick={() => setEditing(e)}
-                >
-                  <Pencil size={13} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete @${e.handle}`}
-                  className="grid size-7 place-items-center rounded-lg bg-s3 text-t2"
-                  onClick={() => setDeleting(e.id)}
-                >
-                  <X size={14} aria-hidden />
-                </button>
-              </span>
-            )}
+            />
+            <TileMore name={`@${e.handle}`} onMenu={(ev) => openMenu(ev, elementMenu(e))} />
           </li>
         );
       })}

@@ -222,7 +222,7 @@ describe("Libraries", () => {
     expect(onPick).toHaveBeenCalledWith("v1");
   });
 
-  it("an element: Put @fox in the prompt, Edit, Delete (its inline confirm)", async () => {
+  it("an element: Put in prompt, Edit…, Delete (with Undo)", async () => {
     answer("GET", {
       "/v1/studio/library": ({ params }) => {
         const k = (params as { query: { kind: string } }).query.kind;
@@ -235,11 +235,13 @@ describe("Libraries", () => {
     const card = (await screen.findByText("@fox")).closest("li")!;
     rightClick(card);
     expect(header()).toBe("@fox · Fox");
-    expect(labels()).toEqual(["Put @fox in the prompt", "Edit", "Delete"]);
+    expect(labels()).toEqual(["Put in prompt", "Edit…", "Delete"]);
     pick("Delete");
-    expect(screen.getByText("Delete @fox? Takes made with it keep it.")).toBeTruthy();
-    rightClick(card);
-    pick("Put @fox in the prompt");
+    expect(screen.queryByText("@fox")).toBeNull();
+    expect(screen.getByText("Deleted Fox")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    rightClick((await screen.findByText("@fox")).closest("li")!);
+    pick("Put in prompt");
     expect(onInsert).toHaveBeenCalledWith("fox");
   });
 });

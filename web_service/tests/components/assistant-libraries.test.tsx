@@ -132,7 +132,7 @@ describe("Create's libraries as actions", () => {
     expect(deletes).toEqual([]);
   });
 
-  it("an element: its menu by id; Delete opens its inline confirm", async () => {
+  it("an element: its menu by id; Delete hides it at once, the line's Undo brings it back", async () => {
     const el = {
       id: "e1",
       kind: "element",
@@ -165,7 +165,10 @@ describe("Create's libraries as actions", () => {
     );
     await screen.findByText("@fox");
     expect(coverage("create", [r.current()!.spec.menu!("e1")!.items]).unlisted).toEqual([]);
-    out(await act(() => r.press("e1", "element.delete")));
-    expect(screen.getByText("Delete @fox? Takes made with it keep it.")).toBeTruthy();
+    const gone = out(await act(() => r.press("e1", "element.delete")));
+    expect(gone.text).toBe("Deleted · @fox · Fox › Delete");
+    expect(screen.queryByText("@fox")).toBeNull();
+    act(() => void gone.undo?.undo());
+    expect(await screen.findByText("@fox")).toBeTruthy();
   });
 });
