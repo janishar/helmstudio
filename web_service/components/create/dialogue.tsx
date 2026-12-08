@@ -6,7 +6,7 @@
 import { useMemo, useRef, useState } from "react";
 import { ChevronDown, Mic, Plus } from "lucide-react";
 import { Expand } from "@/components/expand-text";
-import { Modal } from "@/components/kit";
+import { Info, Modal } from "@/components/kit";
 import { PromptArea } from "@/components/create/prompt";
 import { TileWords, tileClass } from "@/components/create/elements";
 import { VoicePicker, type VoiceCtx } from "@/components/create/voices";
@@ -265,9 +265,6 @@ export function ScriptEditor({
           }}
           className="mono w-full shrink-0 grow resize-none border-0 bg-transparent text-[14px] leading-[22px] text-t1 outline-0 placeholder:text-t2"
         />
-        {f.param.help && !value.trim() && (
-          <span className="text-[12px] text-t2">{f.param.help}</span>
-        )}
       </div>
     );
   // the line numbers count spoken lines (the board's 1 2 3 around a blank line); errors name the script's lines
@@ -381,30 +378,37 @@ export function CastTile({
   cast,
   label,
   lines,
+  help,
   onVoice,
 }: {
   cast: Speaker[];
   label: string;
   /** the script's spoken lines (RedesignCreateDeep CD4: "Lines · 2 lines") */
   lines: number;
+  /** the script field's help: in an (i) beside the tile, not under the box (CD4) */
+  help?: string;
   onVoice: (el: Item) => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        title={castText(cast)}
-        className={tileClass("card")}
-        onClick={() => setOpen(true)}
-      >
-        <TileWords
-          big="card"
-          label={label}
-          value={lines ? `${lines} line${lines === 1 ? "" : "s"}` : "Write a script"}
-        />
-      </button>
+      {/* a grid cell: the tile, then its (i) */}
+      <div className="flex min-w-0 items-center">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          title={castText(cast)}
+          className={`${tileClass("card")} min-w-0`}
+          onClick={() => setOpen(true)}
+        >
+          <TileWords
+            big="card"
+            label={label}
+            value={lines ? `${lines} line${lines === 1 ? "" : "s"}` : "Write a script"}
+          />
+        </button>
+        {help && <Info label="Script help">{help}</Info>}
+      </div>
       <Modal open={open} onClose={() => setOpen(false)} title={label}>
         <div className="flex flex-col gap-2">
           {!cast.length && (

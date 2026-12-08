@@ -86,7 +86,7 @@ export function StageChip({
         popover="auto"
         role="dialog"
         aria-label="Stages"
-        className="pop vrs flex w-[260px] flex-col gap-0.5 p-1.5"
+        className="pop vrs w-[260px] flex-col gap-0.5 p-1.5 open:flex"
         onToggle={(e) => setOpen((e as unknown as { newState: string }).newState === "open")}
         style={
           {
@@ -102,7 +102,7 @@ export function StageChip({
             <button
               key={s.id}
               type="button"
-              className={`vr stg ${s === now ? "on" : ""}`}
+              className={`vr ${s === now ? "on" : ""}`}
               aria-current={s === now ? "step" : undefined}
               onClick={() => {
                 pop.current?.hidePopover?.();
@@ -205,7 +205,7 @@ export function Versions({
         popover="auto"
         role="dialog"
         aria-label="Versions"
-        className="pop flex w-[min(400px,calc(100vw-32px))] flex-col gap-2 p-2.5"
+        className="pop w-[min(400px,calc(100vw-32px))] flex-col gap-2 p-2.5 open:flex"
         style={
           {
             positionAnchor: "--magic-versions",

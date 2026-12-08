@@ -165,7 +165,7 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
       {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
       {hosts && !cards.length && <EmptyState>No runner has reported a host yet.</EmptyState>}
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] items-start gap-[18px]">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(380px,100%),1fr))] items-start gap-[18px]">
         {cards.map((c) => (
           <HostSection
             key={c.host}

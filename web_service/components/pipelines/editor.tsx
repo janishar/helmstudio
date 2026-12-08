@@ -21,7 +21,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ChevronDown, ChevronRight, ChevronUp, MoreHorizontal, Plus, X } from "lucide-react";
 import { ErrorNote, Info } from "@/components/kit";
-import { mod, openMenu } from "@/components/context-menu";
+import { Mod, mod, openMenu } from "@/components/context-menu";
 import { RowsBar, StateDot } from "@/components/pipelines/batch-menu";
 import { FullScreen } from "@/components/media";
 import { Problems } from "@/components/graph/panel";
@@ -742,7 +742,10 @@ export function PipelineEditor({
                 <kbd className="font-mono">A</kbd> Add
               </span>
               <span>
-                <kbd className="font-mono">{mod("Z")}</kbd> Undo
+                <kbd className="font-mono">
+                  <Mod k="Z" />
+                </kbd>{" "}
+                Undo
               </span>
               <span>
                 <kbd className="font-mono">⌫</kbd> Delete

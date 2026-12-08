@@ -2354,7 +2354,7 @@ export function Create({
   // RedesignCreate S1 (Shell 3.5's header line): session ▾ | kinds ▸ workflow ▾ … Studio/Graph, memory
   // `meta`: the Graph view's counts and save state, after its workflow ▾ (CD16)
   const topBar = (badge?: string, extra?: React.ReactNode, meta?: React.ReactNode) => (
-    <header className="flex min-h-header flex-wrap items-center gap-2.5">
+    <header className="flex min-h-header flex-wrap items-center gap-2 xl:flex-nowrap">
       <SessionMenu
         sessions={sessions}
         next={sessionsNext}
@@ -2934,6 +2934,15 @@ export function Create({
                   familyTitle={(f) => palette?.groups.find((g) => g.family === f)?.title ?? f}
                 />
               )}
+              {/* S2: Use in ›, Add to timeline, then Extend and the sound actions */}
+              {shownTake && (
+                <AddToTimeline
+                  key={`add-${shownTake.id}`}
+                  takeIds={[shownTake.id]}
+                  audio={shownTake.kind === "audio"}
+                  className="chip shrink-0"
+                />
+              )}
               {extendOffer && (
                 <button
                   type="button"
@@ -2999,14 +3008,6 @@ export function Create({
                     </span>
                   );
                 })}
-              {shownTake && (
-                <AddToTimeline
-                  key={`add-${shownTake.id}`}
-                  takeIds={[shownTake.id]}
-                  audio={shownTake.kind === "audio"}
-                  className="chip shrink-0"
-                />
-              )}
               {/* Save as voice (API 1.31): a cloned voice where a workflow clones, or the designed voice the take was
                   made with, kept with its clip */}
               {shownTake?.kind === "audio" &&
@@ -3228,6 +3229,7 @@ export function Create({
                             cast={cast}
                             label={fields.find((f) => f.key === linesKey)?.param.label ?? "Cast"}
                             lines={scriptLines(script).filter((l) => "handle" in l).length}
+                            help={scriptField.param.help}
                             onVoice={setVoiceFor}
                           />
                         )}

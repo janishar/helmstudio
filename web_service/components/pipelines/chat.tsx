@@ -5,7 +5,7 @@
 // rendered as text: React escapes it, nothing is parsed as HTML. Plan 62 PD6: the header, the thread and the composer.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, X } from "lucide-react";
-import { mod, openMenu } from "@/components/context-menu";
+import { Mod, openMenu } from "@/components/context-menu";
 import { EmptyState, ErrorNote } from "@/components/kit";
 import { followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, type S } from "@/lib/api";
@@ -207,7 +207,10 @@ export function ChatPanel({
           className="key h-key px-[18px]"
           disabled={!!closed || !v || sending || !text.trim()}
         >
-          Send <kbd className="ml-1 font-mono text-micro opacity-70">{mod("↵")}</kbd>
+          Send{" "}
+          <kbd className="ml-1 font-mono text-micro opacity-70">
+            <Mod k="↵" />
+          </kbd>
         </button>
       </form>
     </section>

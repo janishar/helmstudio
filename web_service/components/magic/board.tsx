@@ -1896,7 +1896,7 @@ function AskPop({
       popover="auto"
       role="alertdialog"
       aria-label={label}
-      className="pop flex w-[min(320px,calc(100vw-32px))] flex-col gap-2 text-[12px]"
+      className="pop w-[min(320px,calc(100vw-32px))] flex-col gap-2 text-[12px] open:flex"
       style={
         {
           positionAnchor: anchor,

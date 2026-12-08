@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { desktop } from "@/lib/desktop";
+import { useHydrated } from "@/lib/hydrated";
 import { matches, NoMatch, SearchField } from "@/components/search";
 
 export type MenuItem = {
@@ -115,6 +116,10 @@ let shut: { el: Element; t: number } | null = null;
 const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.userAgent);
 /** ⌘X on a Mac, Ctrl+X elsewhere. */
 export const mod = (k: string) => (isMac() ? `⌘${k}` : `Ctrl+${k}`);
+/** `mod(k)` as text in a render: the server's spelling while hydrating, the platform's after (no mismatch). */
+export function Mod({ k }: { k: string }) {
+  return useHydrated() ? mod(k) : `Ctrl+${k}`;
+}
 const KEYS: Record<string, [string, string]> = {
   Delete: ["⌫", "Del"],
   Enter: ["↵", "Enter"],

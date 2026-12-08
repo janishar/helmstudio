@@ -487,7 +487,9 @@ function ModelSection({
     <section
       id={`model-${m.id}`}
       aria-label={m.title}
-      className={`panel flex flex-col gap-3 p-4 ${selected ? "outline-2 outline-offset-2 outline-a1" : ""}`}
+      // M1: the picked row carries the ring, not its model
+      data-selected={selected || undefined}
+      className="panel flex flex-col gap-3 p-4"
     >
       <div className="flex flex-wrap items-center gap-2.5">
         <span
@@ -708,78 +710,72 @@ function VariantCard({
     <div
       onClick={onPick}
       onContextMenu={onMenu}
-      // a variant's row (S5): its name, source, tags and size on one line, its hosts' dots under it, the ⋯ at the end
-      className={`flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-[14px_14px_14px_6px] px-3 py-2 hover:bg-s3 ${picked ? "bg-s4" : ""}`}
+      // a variant's row (S5, M1): name, source, tags, size, its hosts' dots and the ⋯ on one line
+      className={`flex min-w-0 cursor-pointer flex-wrap items-center gap-2 rounded-[14px_14px_14px_6px] px-3 py-2 hover:bg-s3 ${picked ? "bg-s4 outline-1 outline-a1" : ""}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        aria-pressed={picked}
+        className="border-0 bg-transparent p-0 text-left text-sm font-bold"
+        onClick={(e) => {
+          e.stopPropagation();
+          onPick();
+        }}
+      >
+        {v.title}
+      </button>
+      <span className="mono truncate text-[12px] text-t2">
+        {v.licence?.id ?? "no download source"}
+      </span>
+      {tags.map((t) => (
+        <span key={t.text} className={t.q ? TAG_Q : `tag ${t.dim ? "text-t2" : ""}`}>
+          {t.text}
+        </span>
+      ))}
+      {sharesText(m, v).map((s) => (
+        <span key={s} className={TAG_SH}>
+          {s}
+        </span>
+      ))}
+      {tags[1]?.q ? (
+        <Info>
+          Stored in {tags[0].text}. It is quantized to{" "}
+          {v.precisions.filter((p) => p !== tags[0].text).join(" or ")} while loading, with no
+          second copy on disk.
+        </Info>
+      ) : tags[1] ? (
+        <Info>This variant is stored already quantized, so it loads as it is.</Info>
+      ) : (
+        <Info>This variant loads as it is stored.</Info>
+      )}
+      <div className="grow" />
+      {note && (
+        <span className="flex shrink-0 items-center text-[12px] text-t2">
+          {note}
+          <Info>
+            {note === "Mac only"
+              ? "This variant runs only on Apple silicon hosts."
+              : "This variant runs only on NVIDIA (CUDA) hosts."}
+          </Info>
+        </span>
+      )}
+      <span className="mono text-meta">{bytesText(variantBytes(v))}</span>
+      {v.hosts.map((h) => (
+        <HostChip key={h.host} list={list} h={h} label={`${v.title} on ${h.host}`} />
+      ))}
+      {onMenu && (
         <button
           type="button"
-          aria-pressed={picked}
-          className="border-0 bg-transparent p-0 text-left text-sm font-bold"
+          className="mo"
+          aria-label={`More for ${v.title}`}
           onClick={(e) => {
             e.stopPropagation();
-            onPick();
+            onMenu(e);
           }}
         >
-          {v.title}
+          <MoreHorizontal size={16} aria-hidden />
         </button>
-        <span className="mono truncate text-[12px] text-t2">
-          {v.licence?.id ?? "no download source"}
-        </span>
-        <div className="grow" />
-        {note && (
-          <span className="flex shrink-0 items-center text-[12px] text-t2">
-            {note}
-            <Info>
-              {note === "Mac only"
-                ? "This variant runs only on Apple silicon hosts."
-                : "This variant runs only on NVIDIA (CUDA) hosts."}
-            </Info>
-          </span>
-        )}
-        <span className="mono text-meta">{bytesText(variantBytes(v))}</span>
-        {onMenu && (
-          <button
-            type="button"
-            className="mo"
-            aria-label={`More for ${v.title}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              onMenu(e);
-            }}
-          >
-            <MoreHorizontal size={16} aria-hidden />
-          </button>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tags.map((t) => (
-          <span key={t.text} className={t.q ? TAG_Q : `tag ${t.dim ? "text-t2" : ""}`}>
-            {t.text}
-          </span>
-        ))}
-        {sharesText(m, v).map((s) => (
-          <span key={s} className={TAG_SH}>
-            {s}
-          </span>
-        ))}
-        {tags[1]?.q ? (
-          <Info>
-            Stored in {tags[0].text}. It is quantized to{" "}
-            {v.precisions.filter((p) => p !== tags[0].text).join(" or ")} while loading, with no
-            second copy on disk.
-          </Info>
-        ) : tags[1] ? (
-          <Info>This variant is stored already quantized, so it loads as it is.</Info>
-        ) : (
-          <Info>This variant loads as it is stored.</Info>
-        )}
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        {v.hosts.map((h) => (
-          <HostChip key={h.host} list={list} h={h} label={`${v.title} on ${h.host}`} />
-        ))}
-      </div>
+      )}
     </div>
   );
 }

@@ -210,7 +210,7 @@ export function WorkflowPicker({
         type="button"
         popoverTarget="workflows"
         aria-label={`Workflow: ${label}. Change workflow`}
-        className="chip max-w-[40ch] min-w-0"
+        className="chip max-w-[40ch] min-w-28"
         style={{ anchorName: "--workflows" } as React.CSSProperties}
       >
         {current && <WorkflowIcon w={current} size={14} />}

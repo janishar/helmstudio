@@ -4310,7 +4310,7 @@
 /* Create's kind tabs (RedesignCreate S1): a .seg on the header line, each tab with its kind's 10 px dot */
 .ks button {
   gap: 6px;
-  padding: 0 10px;
+  padding: 0 8px;
 }
 .kdot {
   width: 10px;
@@ -5778,6 +5778,34 @@ li:is(:hover, :focus-within) > .tmore,
 .xset .cpop .prow + .prow,
 .xset .cpop .prow + .why {
   margin-top: 8px;
+}
+/* Magic's stage list (RedesignMagicDeep MD1): rows like the Sequence settings' (.xset .vr), a second line for why */
+.vrs .vr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 13px;
+  text-align: left;
+  color: var(--t1);
+}
+.vrs .vr:hover,
+.vrs .vr.on {
+  background: var(--s4);
+}
+.vrs .vr.on b {
+  font-weight: 600;
+}
+.vrs .vr em {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-style: normal;
+  color: var(--t2);
 }
 .xset .vr {
   display: flex;

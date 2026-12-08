@@ -7,7 +7,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Copy, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
-import { key, menuGroups, mod, openMenu, type Item } from "@/components/context-menu";
+import { key, menuGroups, Mod, mod, openMenu, type Item } from "@/components/context-menu";
 import { EmptyState, ErrorNote, Modal, PageHeader } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { MemoryDialog, useMemory } from "@/components/pipelines/memory";
@@ -459,10 +459,15 @@ export function Pipelines({
               disabled={busy === "create"}
               onClick={() => void create(blankPipeline("Untitled pipeline"))}
             >
-              New
+              + New
             </button>
           )}
-          <button type="button" className="key h-key px-[18px]" onClick={() => setCreating(true)}>
+          {/* P1: a chip beside the list (the aside's Run is the primary); the primary on Batches */}
+          <button
+            type="button"
+            className={tab === "pipelines" ? "chip" : "key h-key px-[18px]"}
+            onClick={() => setCreating(true)}
+          >
             New batch
           </button>
         </PageHeader>
@@ -722,7 +727,10 @@ export function Pipelines({
               className="key h-key flex-1 px-[18px]"
               onClick={() => setRunning(selected)}
             >
-              Run <kbd className="ml-1.5 font-mono text-micro opacity-70">{mod("↵")}</kbd>
+              Run{" "}
+              <kbd className="ml-1.5 font-mono text-micro opacity-70">
+                <Mod k="↵" />
+              </kbd>
             </button>
             <button
               type="button"
