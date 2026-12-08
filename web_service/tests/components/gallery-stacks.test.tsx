@@ -107,12 +107,18 @@ const tile = (title: string) => grid().getByTitle(title);
 const findTile = (title: string) => grid().findByTitle(title);
 const noTile = (title: string) => grid().queryByTitle(title);
 
-/** View ▾ (RedesignCreate S7): the grouping on, and a pick of None, Similar (Stack) or Name (Stack names). */
-const view = () => screen.getByRole("button", { name: /^View/ }).textContent!.replace("View", "");
-const setView = (name: "None" | "Similar" | "Name") => {
+/** View ▾ (RedesignCreate S7): the Group ticked (its first three items), and a pick of None, Similar (Stack) or Name. */
+const groupItems = () => {
   fireEvent.click(screen.getByRole("button", { name: /^View/ }));
-  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(name), hidden: true }));
+  return screen.getAllByRole("menuitemcheckbox", { hidden: true }).slice(0, 3);
 };
+const view = () => {
+  const on = groupItems().find((m) => m.getAttribute("aria-checked") === "true");
+  act(closeMenu);
+  return on?.textContent!.replace("✓", "") ?? "";
+};
+const setView = (name: "None" | "Similar" | "Name") =>
+  fireEvent.click(groupItems().find((m) => m.textContent!.replace("✓", "") === name)!);
 
 const labels = () =>
   [...document.querySelectorAll(".cm [data-lv] .lb")].map((x) => x.textContent ?? "");

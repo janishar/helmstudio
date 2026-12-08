@@ -161,14 +161,14 @@ export const PANEL = [
   "take.export_file",
 ];
 
-/** View ▾ (RedesignCreate S7): None, Similar (lineage stacks, API 1.126) or Name (name stacks, API 1.139). */
+/** View ▾ Group section (RedesignCreate S7): None, Similar (lineage stacks, API 1.126) or Name (name stacks, API 1.139). */
 type Group = "none" | "similar" | "name";
 const GROUPS: [Group, string][] = [
   ["none", "None"],
   ["similar", "Similar"],
   ["name", "Name"],
 ];
-/** Sort ▾ (S7): Longest from API 1.144. */
+/** View ▾ Sort section (S7): Longest from API 1.144. */
 const SORTS: NonNullable<Filter["order"]>[] = ["newest", "oldest", "longest", "starred", "name"];
 const SORT_LABEL: Record<NonNullable<Filter["order"]>, string> = {
   newest: "Newest",
@@ -1559,20 +1559,184 @@ export function Gallery({
             }}
           >
             {/* the header stays while the takes scroll (owner, 2026-11-30: "gallery make the header not scroll");
-            RedesignCreate S7, TakeDialogs G1: PageHeader (title, a short search, Upload, Select, the count), then the
-            tools: Kind (Audio ▾ holds its classes), Filter with its count, View ▾, Sort ▾ and the filters that are on */}
+            RedesignCreate S7, TakeDialogs G1: one line (title, a short search, Kind with Audio ▾ holding its classes,
+            Filter with its count, View ▾ with Group and Sort, Upload, Select, the count), then the filters that are on */}
             <div className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-2 bg-[color-mix(in_srgb,var(--g)_88%,transparent)] px-5 pt-1 pb-3 backdrop-blur-md">
               <PageHeader
                 title="Gallery"
                 search={
-                  <SearchField
-                    id="q"
-                    label="Search"
-                    value={q}
-                    onChange={setQ}
-                    busy={!!q.trim() && loading}
-                    className="h-10 w-[min(40vw,280px)]"
-                  />
+                  <>
+                    <SearchField
+                      id="q"
+                      label="Search"
+                      value={q}
+                      onChange={setQ}
+                      busy={!!q.trim() && loading}
+                      className="h-10 w-[min(16vw,200px)]"
+                    />
+                    <div className="seg" role="group" aria-label="Kind">
+                      <button
+                        type="button"
+                        aria-pressed={!filter.kind}
+                        onClick={() => toKind(undefined)}
+                      >
+                        All
+                      </button>
+                      {KINDS.map(([k, label]) => (
+                        <button
+                          key={k}
+                          type="button"
+                          aria-pressed={k === "audio" ? rows : filter.kind === k}
+                          aria-haspopup={k === "audio" ? "menu" : undefined}
+                          // TakeDialogs G3: Audio ▾ lists its classes once it is on
+                          onClick={(e) => (k === "audio" && rows ? classMenu(e) : toKind(k))}
+                        >
+                          {label}
+                          {k === "audio" && <ChevronDown size={13} aria-hidden className="ml-1" />}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      popoverTarget="gallery-filter"
+                      style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
+                      className="chip"
+                      onClick={() => setPlacesOn(true)}
+                    >
+                      Filter
+                      {narrowed > 0 && <span className="mono text-micro text-a1">{narrowed}</span>}
+                    </button>
+                    <div
+                      id="gallery-filter"
+                      popover="auto"
+                      role="dialog"
+                      aria-label="Filter"
+                      className="pop w-[360px] max-w-[92vw] p-3 text-ui"
+                      style={
+                        {
+                          positionAnchor: "--gallery-filter",
+                          positionArea: "bottom span-right",
+                          marginTop: 6,
+                        } as React.CSSProperties
+                      }
+                    >
+                      {/* TakeDialogs G2: From as radio rows, Starred a switch, Place searched with counts, Clear */}
+                      <div className="flex flex-col gap-2.5">
+                        <span className="px-1 text-micro text-t2">From</span>
+                        <div role="group" aria-label="From" className="grid grid-cols-2 gap-0.5">
+                          {[[undefined, "Any"] as const, ...SOURCES].map(([v, label]) => (
+                            <button
+                              key={label}
+                              type="button"
+                              aria-pressed={filter.source === v}
+                              onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                              className="flex h-8 items-center gap-2 rounded-lg bg-transparent px-2 text-left hover:bg-s2"
+                            >
+                              <span
+                                aria-hidden
+                                className={`size-3.5 shrink-0 rounded-full ${filter.source === v ? "border-4 border-a1" : "border border-t2"}`}
+                              />
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={!!filter.starred}
+                          onClick={() =>
+                            setFilter((f) => ({ ...f, starred: !f.starred || undefined }))
+                          }
+                          className="flex h-11 items-center border-t border-s4 bg-transparent px-2 text-left"
+                        >
+                          Starred
+                          <span aria-hidden className="dk-tog ml-auto" data-on={!!filter.starred} />
+                        </button>
+                        <span className="px-1 text-micro text-t2">Place</span>
+                        <SearchField
+                          value={placeQ}
+                          onChange={setPlaceQ}
+                          label="Search"
+                          className="h-8"
+                        />
+                        <ul
+                          role="list"
+                          aria-label="Places"
+                          className="m-0 flex max-h-48 list-none flex-col gap-0.5 overflow-y-auto p-0"
+                        >
+                          {places?.map((p) => (
+                            <li key={p.id}>
+                              <button
+                                type="button"
+                                aria-pressed={filter.place === p.id}
+                                onClick={() =>
+                                  setFilter((f) => ({
+                                    ...f,
+                                    place: f.place === p.id ? undefined : p.id,
+                                  }))
+                                }
+                                onContextMenu={(e) => placeMenu(e, p)}
+                                className="flex h-8 w-full items-center gap-2 rounded-lg bg-transparent px-2 text-left aria-pressed:bg-s3 hover:bg-s2"
+                              >
+                                <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                                <span className="mono text-micro text-t2">{p.count}</span>
+                              </button>
+                            </li>
+                          ))}
+                          {places?.length === 0 && (
+                            <li className="px-2 py-4 text-center text-meta text-t2">No places</li>
+                          )}
+                        </ul>
+                        <div className="border-t border-s4 pt-2">
+                          <button
+                            type="button"
+                            className="ghost h-8"
+                            disabled={!narrowed}
+                            onClick={() =>
+                              setFilter((f) => ({
+                                ...f,
+                                source: undefined,
+                                starred: undefined,
+                                session_id: undefined,
+                                place: undefined,
+                              }))
+                            }
+                          >
+                            Clear
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      aria-haspopup="menu"
+                      className="chip"
+                      // RedesignCreate S7: one View ▾ holds Group (None, Similar, Name) and Sort
+                      onClick={(e) =>
+                        openMenu(e, {
+                          title: "View",
+                          items: [
+                            { label: "Group", heading: true },
+                            ...GROUPS.map(([g, label]) => ({
+                              label,
+                              checked: group === g,
+                              onPick: () => toGroup(g),
+                            })),
+                            { label: "Sort", heading: true },
+                            ...SORTS.map((o) => ({
+                              label: SORT_LABEL[o],
+                              checked: (filter.order ?? "newest") === o,
+                              onPick: () =>
+                                setFilter((f) => ({ ...f, order: o === "newest" ? undefined : o })),
+                            })),
+                          ],
+                        })
+                      }
+                    >
+                      View
+                      <ChevronDown size={13} aria-hidden />
+                    </button>
+                  </>
                 }
               >
                 <input
@@ -1608,226 +1772,53 @@ export function Gallery({
                 )}
               </PageHeader>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="seg" role="group" aria-label="Kind">
-                  <button
-                    type="button"
-                    aria-pressed={!filter.kind}
-                    onClick={() => toKind(undefined)}
-                  >
-                    All
-                  </button>
-                  {KINDS.map(([k, label]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      aria-pressed={k === "audio" ? rows : filter.kind === k}
-                      aria-haspopup={k === "audio" ? "menu" : undefined}
-                      // TakeDialogs G3: Audio ▾ lists its classes once it is on
-                      onClick={(e) => (k === "audio" && rows ? classMenu(e) : toKind(k))}
-                    >
-                      {label}
-                      {k === "audio" && <ChevronDown size={13} aria-hidden className="ml-1" />}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  aria-haspopup="dialog"
-                  popoverTarget="gallery-filter"
-                  style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
-                  className="chip"
-                  onClick={() => setPlacesOn(true)}
-                >
-                  Filter
-                  {narrowed > 0 && <span className="mono text-micro text-a1">{narrowed}</span>}
-                </button>
+              {(narrowed > 0 || filter.batch_id || inStack) && (
                 <div
-                  id="gallery-filter"
-                  popover="auto"
-                  role="dialog"
-                  aria-label="Filter"
-                  className="pop w-[360px] max-w-[92vw] p-3 text-ui"
-                  style={
-                    {
-                      positionAnchor: "--gallery-filter",
-                      positionArea: "bottom span-right",
-                      marginTop: 6,
-                    } as React.CSSProperties
-                  }
+                  role="group"
+                  aria-label="Filters on"
+                  className="flex flex-wrap items-center gap-2"
                 >
-                  {/* TakeDialogs G2: From as radio rows, Starred a switch, Place searched with counts, Clear */}
-                  <div className="flex flex-col gap-2.5">
-                    <span className="px-1 text-micro text-t2">From</span>
-                    <div role="group" aria-label="From" className="grid grid-cols-2 gap-0.5">
-                      {[[undefined, "Any"] as const, ...SOURCES].map(([v, label]) => (
-                        <button
-                          key={label}
-                          type="button"
-                          aria-pressed={filter.source === v}
-                          onClick={() => setFilter((f) => ({ ...f, source: v }))}
-                          className="flex h-8 items-center gap-2 rounded-lg bg-transparent px-2 text-left hover:bg-s2"
-                        >
-                          <span
-                            aria-hidden
-                            className={`size-3.5 shrink-0 rounded-full ${filter.source === v ? "border-4 border-a1" : "border border-t2"}`}
-                          />
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      aria-pressed={!!filter.starred}
-                      onClick={() => setFilter((f) => ({ ...f, starred: !f.starred || undefined }))}
-                      className="flex h-11 items-center border-t border-s4 bg-transparent px-2 text-left"
-                    >
-                      Starred
-                      <span aria-hidden className="dk-tog ml-auto" data-on={!!filter.starred} />
-                    </button>
-                    <span className="px-1 text-micro text-t2">Place</span>
-                    <SearchField
-                      value={placeQ}
-                      onChange={setPlaceQ}
-                      label="Search"
-                      className="h-8"
+                  {inStack && (
+                    <OnChip
+                      label={`Stack · ${opened?.name || "Versions"}`}
+                      name="Close stack"
+                      onClear={closeStack}
                     />
-                    <ul
-                      role="list"
-                      aria-label="Places"
-                      className="m-0 flex max-h-48 list-none flex-col gap-0.5 overflow-y-auto p-0"
-                    >
-                      {places?.map((p) => (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            aria-pressed={filter.place === p.id}
-                            onClick={() =>
-                              setFilter((f) => ({
-                                ...f,
-                                place: f.place === p.id ? undefined : p.id,
-                              }))
-                            }
-                            onContextMenu={(e) => placeMenu(e, p)}
-                            className="flex h-8 w-full items-center gap-2 rounded-lg bg-transparent px-2 text-left aria-pressed:bg-s3 hover:bg-s2"
-                          >
-                            <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                            <span className="mono text-micro text-t2">{p.count}</span>
-                          </button>
-                        </li>
-                      ))}
-                      {places?.length === 0 && (
-                        <li className="px-2 py-4 text-center text-meta text-t2">No places</li>
-                      )}
-                    </ul>
-                    <div className="border-t border-s4 pt-2">
-                      <button
-                        type="button"
-                        className="ghost h-8"
-                        disabled={!narrowed}
-                        onClick={() =>
-                          setFilter((f) => ({
-                            ...f,
-                            source: undefined,
-                            starred: undefined,
-                            session_id: undefined,
-                            place: undefined,
-                          }))
-                        }
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </div>
+                  )}
+                  {filter.source && (
+                    <OnChip
+                      label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
+                      onClear={() => setFilter((f) => ({ ...f, source: undefined }))}
+                    />
+                  )}
+                  {filter.starred && (
+                    <OnChip
+                      label="Starred"
+                      onClear={() => setFilter((f) => ({ ...f, starred: undefined }))}
+                    />
+                  )}
+                  {filter.session_id && (
+                    <OnChip
+                      label="Project"
+                      onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
+                    />
+                  )}
+                  {filter.place && (
+                    <OnChip
+                      label={placeTitle(filter.place)}
+                      name={`Clear place ${placeTitle(filter.place)}`}
+                      onClear={() => setFilter((f) => ({ ...f, place: undefined }))}
+                    />
+                  )}
+                  {filter.batch_id && (
+                    <OnChip
+                      label={`Batch · ${batch?.title || filter.batch_id.slice(0, 8)}`}
+                      name={`Clear batch ${batch?.title || ""}`.trim()}
+                      onClear={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
+                    />
+                  )}
                 </div>
-                <button
-                  type="button"
-                  aria-haspopup="menu"
-                  className="chip"
-                  onClick={(e) =>
-                    openMenu(e, {
-                      title: "View",
-                      items: GROUPS.map(([g, label]) => ({
-                        label,
-                        checked: group === g,
-                        onPick: () => toGroup(g),
-                      })),
-                    })
-                  }
-                >
-                  <span className="text-t2">View</span>
-                  {GROUPS.find(([g]) => g === group)?.[1]}
-                  <ChevronDown size={13} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-haspopup="menu"
-                  className="chip"
-                  onClick={(e) =>
-                    openMenu(e, {
-                      title: "Sort",
-                      items: SORTS.map((o) => ({
-                        label: SORT_LABEL[o],
-                        checked: (filter.order ?? "newest") === o,
-                        onPick: () =>
-                          setFilter((f) => ({ ...f, order: o === "newest" ? undefined : o })),
-                      })),
-                    })
-                  }
-                >
-                  <span className="text-t2">Sort</span>
-                  {SORT_LABEL[filter.order ?? "newest"]}
-                  <ChevronDown size={13} aria-hidden />
-                </button>
-                <span className="grow" />
-                {(narrowed > 0 || filter.batch_id || inStack) && (
-                  <div
-                    role="group"
-                    aria-label="Filters on"
-                    className="flex flex-wrap items-center gap-2"
-                  >
-                    {inStack && (
-                      <OnChip
-                        label={`Stack · ${opened?.name || "Versions"}`}
-                        name="Close stack"
-                        onClear={closeStack}
-                      />
-                    )}
-                    {filter.source && (
-                      <OnChip
-                        label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
-                        onClear={() => setFilter((f) => ({ ...f, source: undefined }))}
-                      />
-                    )}
-                    {filter.starred && (
-                      <OnChip
-                        label="Starred"
-                        onClear={() => setFilter((f) => ({ ...f, starred: undefined }))}
-                      />
-                    )}
-                    {filter.session_id && (
-                      <OnChip
-                        label="Project"
-                        onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
-                      />
-                    )}
-                    {filter.place && (
-                      <OnChip
-                        label={placeTitle(filter.place)}
-                        name={`Clear place ${placeTitle(filter.place)}`}
-                        onClear={() => setFilter((f) => ({ ...f, place: undefined }))}
-                      />
-                    )}
-                    {filter.batch_id && (
-                      <OnChip
-                        label={`Batch · ${batch?.title || filter.batch_id.slice(0, 8)}`}
-                        name={`Clear batch ${batch?.title || ""}`.trim()}
-                        onClear={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
-                      />
-                    )}
-                  </div>
-                )}
-              </div>
+              )}
             </div>
 
             {added && <AddedNote {...added} />}

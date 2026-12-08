@@ -61,38 +61,46 @@ afterEach(() => {
 });
 
 describe("Gallery filters", () => {
-  it("a short search; the header's count; View ▾ and Sort ▾ (RedesignCreate S7, plan 62 P3)", async () => {
+  it("a short search; the header's count; one View ▾ with Group and Sort (RedesignCreate S7, plan 62 P3)", async () => {
     const queries = serve();
     render(<Gallery initial={page(take(), take())} />);
     expect(screen.getByRole("searchbox").getAttribute("placeholder")).toBe("Search");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Gallery");
     expect(screen.getByTitle("Shown").textContent).toBe("2");
-    // View: None · Similar · Name, Name on by default
-    fireEvent.click(screen.getByRole("button", { name: /^View/ }));
+    // one header line: the kinds, Filter and View sit in the PageHeader; no Sort chip
+    const header = within(document.querySelector("header")!);
+    expect(header.getByRole("group", { name: "Kind" })).toBeTruthy();
+    expect(header.getByRole("button", { name: "Filter" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Sort/ })).toBeNull();
+    const items = () =>
+      screen
+        .getAllByRole("menuitemcheckbox", { hidden: true })
+        .map((m) => m.textContent!.replace("✓", ""));
     const ticked = () =>
       screen
         .getAllByRole("menuitemcheckbox", { hidden: true })
         .filter((m) => m.getAttribute("aria-checked") === "true")
         .map((m) => m.textContent!.replace("✓", ""));
-    expect(
-      screen
-        .getAllByRole("menuitemcheckbox", { hidden: true })
-        .map((m) => m.textContent!.replace("✓", "")),
-    ).toEqual(["None", "Similar", "Name"]);
-    expect(ticked()).toEqual(["Name"]);
+    // Group: None · Similar · Name (Name on by default); Sort: Newest · Oldest · Longest (API 1.144) · Starred · Name
+    fireEvent.click(header.getByRole("button", { name: /^View/ }));
+    expect(items()).toEqual([
+      "None",
+      "Similar",
+      "Name",
+      "Newest",
+      "Oldest",
+      "Longest",
+      "Starred",
+      "Name",
+    ]);
+    expect(ticked()).toEqual(["Name", "Newest"]);
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "None", hidden: true }));
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("group"));
-    expect(screen.getByRole("button", { name: /^View/ }).textContent).toBe("ViewNone");
-    // Sort: Newest · Oldest · Longest (API 1.144) · Starred · Name
-    fireEvent.click(screen.getByRole("button", { name: /^Sort/ }));
-    expect(
-      screen
-        .getAllByRole("menuitemcheckbox", { hidden: true })
-        .map((m) => m.textContent!.replace("✓", "")),
-    ).toEqual(["Newest", "Oldest", "Longest", "Starred", "Name"]);
+    fireEvent.click(header.getByRole("button", { name: /^View/ }));
     fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Longest", hidden: true }));
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ order: "longest" }));
-    expect(screen.getByRole("button", { name: /^Sort/ }).textContent).toBe("SortLongest");
+    fireEvent.click(header.getByRole("button", { name: /^View/ }));
+    expect(ticked()).toEqual(["None", "Longest"]);
   });
 
   it("Place lists where takes were made; a pick sends place and shows its chip (API 1.126)", async () => {
