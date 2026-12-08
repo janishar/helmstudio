@@ -37,6 +37,7 @@ const TIMELINE_NOT_IN_FIXTURE = [
   "clip.unlink",
   "clip.rerender_at_size",
   "clip.move_to_track.*",
+  "marker.go_to",
   "marker.rename",
   "marker.remove",
   "speed.fill_to_next",
@@ -625,7 +626,7 @@ describe("the tools (plan 23)", () => {
     key("KeyS", { shiftKey: true });
     expect([toggle("Snapping"), toggle("Hover scrub")]).toEqual(["false", "false"]);
     key("Slash", { shiftKey: true });
-    expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Shortcuts" })).toBeTruthy();
     expect(screen.getByText("Blade all tracks")).toBeTruthy();
   });
 });

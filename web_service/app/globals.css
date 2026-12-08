@@ -1644,7 +1644,8 @@
   }
   .tl-ks {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    /* plan 62 TD11: the groups side by side, the word left and its key right */
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 20px;
   }
   .tl-ks dl {
@@ -1656,10 +1657,11 @@
   .tl-ks dl div {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
   }
   .tl-ks dt {
-    flex: 0 0 96px;
+    flex: none;
   }
   .tl-ks dd {
     margin: 0;

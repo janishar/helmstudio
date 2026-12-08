@@ -3358,6 +3358,11 @@
      "on": [
       "toolbar"
      ]
+    },
+    "marker.go_to": {
+     "on": [
+      "marker"
+     ]
     }
    }
   },

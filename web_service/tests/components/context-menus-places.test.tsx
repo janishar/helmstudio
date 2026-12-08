@@ -476,7 +476,7 @@ describe("Timeline", () => {
       "Add clips to A2",
       "New line",
       "Add audio track",
-      "Remove track",
+      "Remove track…",
     ]);
     fireEvent.click(item("Mute"));
     await waitFor(() => expect(edits.at(-1)).toEqual([{ op: "track", track: "A2", mute: true }]));

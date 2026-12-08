@@ -372,7 +372,7 @@ test("j12 zoom in and out, fit, see the shortcuts and drop a marker", async () =
   await expect(span).not.toHaveText(at!);
   await zoom.getByRole("button", { name: "Zoom to fit" }).click();
   await page.keyboard.press("Shift+/");
-  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const keys = page.getByRole("dialog", { name: "Shortcuts" });
   await expect(keys).toBeVisible();
   await shot("j12-shortcuts");
   await page.keyboard.press("Escape");

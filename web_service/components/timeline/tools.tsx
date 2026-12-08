@@ -3,7 +3,7 @@
 // (icon, short name, key; a radio group with one tab stop, arrows move inside), the snap and hover-scrub toggles, the
 // zoom field with −, + and Fit on the right, and the ? button; the shortcut sheet (the board's dialog); Slip's source
 // window (the shared state "Slip with the source window").
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Clapperboard, Mic, Plus, Scissors, SlidersHorizontal } from "lucide-react";
 import { Modal } from "@/components/kit";
 import { mod, openMenu, type Item, type MenuItem } from "@/components/context-menu";
@@ -265,7 +265,8 @@ export function ToolRow(p: RowProps) {
   );
 }
 
-/** The shortcut sheet's groups, as the board lists them (plus M, markers: owner point 6). */
+/** The shortcut sheet's groups (plan 62 TD11: Play, Edit, Mark, Tools, Sequence; View holds the zoom keys). Tools
+ * comes first here: sheetOf lists it from the tool row's items; the sheet shows it fourth. */
 export const SHEET: [string, [string, string][]][] = [
   [
     "Tools",
@@ -279,49 +280,75 @@ export const SHEET: [string, [string, string][]][] = [
     ],
   ],
   [
+    "Play",
+    [
+      ["Space", "Play"],
+      ["← →", "Step (⇧ 1 s)"],
+      ["J K L", "Back · stop · forward"],
+      ["↑ ↓", "Cut"],
+      ["Home End", "Start · end"],
+    ],
+  ],
+  [
     "Edit",
     [
-      ["⌘B", "Blade at playhead"],
+      ["S", "Split"],
+      ["⌘B", "Blade"],
       ["⇧⌘B", "Blade all tracks"],
-      ["S", "Split at playhead"],
-      ["Delete", "Ripple delete"],
-      ["⇧Delete", "Lift"],
-      ["[ ]", "Trim a frame"],
+      ["[ ]", "Trim"],
       ["⌥[ ⌥]", "Trim to playhead"],
-      ["⌥, ⌥.", "Roll a frame"],
-      [", .", "Slip a frame"],
-      ["⇧, ⇧.", "Slide a frame"],
-      ["M", "Marker"],
+      ["⌥, ⌥.", "Roll"],
+      [", .", "Slip"],
+      ["⇧, ⇧.", "Slide"],
+      ["⌥← ⌥→", "Move"],
+      ["⌫", "Delete"],
+      ["⇧⌫", "Lift"],
       ["⇧E", "Turn off · on"],
-      ["⌘Z ⇧⌘Z", "Undo · Redo"],
     ],
   ],
   [
-    "Play and move",
+    "Mark",
     [
-      ["Space", "Play · pause"],
-      ["J K L", "Back · stop · forward"],
-      ["← →", "Frame (⇧ 1 s)"],
-      ["↑ ↓", "Previous · next cut"],
-      ["Home End", "Start · end"],
-      ["I O X", "In · out · clip"],
+      ["I", "In"],
+      ["O", "Out"],
+      ["X", "Clip"],
       ["⌥X", "Clear range"],
+      ["M", "Marker"],
     ],
   ],
   [
-    "Zoom and view",
+    "View",
     [
-      ["⌘= ⌘−", "Zoom in · out"],
+      ["⌘= ⌘−", "Zoom"],
       ["⇧Z", "Fit"],
-      ["⌃ wheel", "Zoom at pointer (pinch too)"],
-      ["N", "Snapping"],
-      ["⇧S", "Hover scrub"],
-      ["?", "This sheet"],
+      ["⌃ wheel", "Zoom at pointer"],
+    ],
+  ],
+  [
+    "Sequence",
+    [
+      ["⌘Z", "Undo"],
+      ["⇧⌘Z", "Redo"],
+      ["?", "Shortcuts"],
     ],
   ],
 ];
 
-/** The shortcut sheet (? or the ? button): a modal dialog, focus on Close, Esc closes, Tab stays inside. */
+/** The sheet's order on screen (TD11). */
+const ORDER = ["Play", "Edit", "Mark", "Tools", "View", "Sequence"];
+
+/** A Mac key as Windows says it: ⌘ Ctrl, ⌥ Alt, ⇧ Shift, ⌫ Del, ⌃ Ctrl. */
+export const winKey = (k: string) =>
+  k
+    .replace(/⌘/g, "Ctrl ")
+    .replace(/⌃/g, "Ctrl ")
+    .replace(/⌥/g, "Alt ")
+    .replace(/⇧/g, "Shift ")
+    .replace(/⌫/g, "Del")
+    .replace(/ {2,}/g, " ")
+    .trim();
+
+/** The shortcut sheet (? or the ? button, TD11): Mac or Windows keys, a modal dialog, focus on Close, Esc closes. */
 export function ShortcutSheet({
   open,
   onClose,
@@ -332,9 +359,27 @@ export function ShortcutSheet({
   /** plan 46 phase 4: the tool row's items (the Assistant's `toolbar`): the Tools group is listed from them */
   tools?: Item[];
 }) {
+  const [win, setWin] = useState(
+    () => typeof navigator !== "undefined" && !/Mac|iPhone|iPad/.test(navigator.userAgent),
+  );
   return (
-    <Modal open={open} onClose={onClose} title="Keyboard shortcuts" width="w-[min(94vw,940px)]">
-      <Sheet groups={tools ? sheetOf(tools) : SHEET} />
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Shortcuts"
+      width="w-[min(94vw,940px)]"
+      tools={
+        <div className="seg w-fit" role="group" aria-label="Keys for">
+          <button type="button" aria-pressed={!win} onClick={() => setWin(false)}>
+            Mac
+          </button>
+          <button type="button" aria-pressed={win} onClick={() => setWin(true)}>
+            Windows
+          </button>
+        </div>
+      }
+    >
+      <Sheet groups={tools ? sheetOf(tools) : SHEET} win={win} />
     </Modal>
   );
 }
@@ -358,23 +403,24 @@ export function sheetOf(tools: Item[]): [string, [string, string][]][] {
   return [["Tools", [...rows, ...rest]], ...SHEET.slice(1)];
 }
 
-function Sheet({ groups }: { groups: [string, [string, string][]][] }) {
+function Sheet({ groups, win }: { groups: [string, [string, string][]][]; win: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.closest("dialog")?.querySelector<HTMLElement>("[data-close]")?.focus();
   }, []);
+  const shown = [...groups].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
   return (
     <div ref={ref} className="tl-ks">
-      {groups.map(([h, rows]) => (
+      {shown.map(([h, rows]) => (
         <div key={h}>
           <h3 className="heading">{h}</h3>
           <dl>
             {rows.map(([k, d]) => (
               <div key={k}>
-                <dt>
-                  <kbd>{k}</kbd>
-                </dt>
                 <dd>{d}</dd>
+                <dt>
+                  <kbd>{win ? winKey(k) : k}</kbd>
+                </dt>
               </div>
             ))}
           </dl>
