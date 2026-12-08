@@ -126,7 +126,7 @@ import { RevoiceIcon } from "@/components/gallery/revoice";
 import { shotRevoiceOff } from "@/lib/revoice";
 import { UpscaleIcon } from "@/components/gallery/upscale";
 import { shotUpscaleOff } from "@/lib/upscale";
-import { downloadCode, takeActions } from "@/components/take/dialogs";
+import { downloadCode, starItem, takeActions } from "@/components/take/dialogs";
 import {
   backTo,
   blockOff,
@@ -1840,6 +1840,8 @@ export function takeMenu(
             },
       ],
       organise: [
+        // alpha.12 row 5 (ContextMenus frame 29): no key, S is Split on the board
+        done && starItem({ id: take }, { onError: (x) => a.fail?.(x) }),
         done &&
           info.kind === "audio" &&
           audioDownloadItem({ id: "take.download", label: "Download", icon: Download }, take, (x) =>

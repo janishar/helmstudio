@@ -1,0 +1,18 @@
+# Overlay (-f) only the Mac app adds (desktop/stack.json; alpha.12 row 34): Kong also serves https with HTTP/2 on
+# KONG_HTTPS_PORT (127.0.0.1 only), so the app's window sends every request over one connection instead of waiting for
+# one of six (http/1.1's per-host cap) behind Magic's video and live updates. The cert is stack_tls_cert (make-secrets:
+# localhost, 127.0.0.1), which the app trusts by its fingerprint. http on KONG_HTTP_PORT stays (the app's health checks
+# and first sign-in). The dev and test stacks never add this file.
+services:
+  kong:
+    environment:
+      KONG_PROXY_LISTEN: "0.0.0.0:8000, 0.0.0.0:8443 ssl http2"
+      KONG_SSL_CERT: /run/secrets/stack_tls_cert
+      KONG_SSL_CERT_KEY: /run/secrets/stack_tls_key
+      KONG_PORT_MAPS: "${KONG_HTTP_PORT:-8300}:8000, ${KONG_HTTPS_PORT:-8320}:8443"   # X-Forwarded-Port per listener
+    ports: ["127.0.0.1:${KONG_HTTPS_PORT:-8320}:8443"]
+    secrets: [stack_tls_cert, stack_tls_key]
+
+secrets:
+  stack_tls_cert: {file: "${HELM_SECRETS:-secrets}/stack_tls_cert"}
+  stack_tls_key: {file: "${HELM_SECRETS:-secrets}/stack_tls_key"}

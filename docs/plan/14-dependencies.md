@@ -93,6 +93,7 @@ This section owns version numbers; other sections name libraries without them.
 | @testing-library/react, @testing-library/dom, jsdom | 16.3.3, 10.4.2, 30.1.3 (exact; component tests in `tests/components/`) |
 | prettier | 3.10.1 (exact) |
 | next-themes, server-only | ^0.4.6, ^0.0.1 |
+| pdfjs-dist (the Assistant reads an attached PDF's text in the browser, loaded only then; plan 63 phase E, alpha.12 row 4) | ^6.5.438 |
 | three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; `code_service/tools/package-lock.json`) | 0.187.0 (exact; a bundle records its version in its manifest) |
 | esbuild (code_service tool set, `/opt/tools`; `code_service/tools/package-lock.json`) | 0.28.2 (exact) |
 

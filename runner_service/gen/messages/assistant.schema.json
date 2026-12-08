@@ -14,6 +14,21 @@
       "pattern": "^[A-Za-z0-9_-]{8,64}$",
       "description": "one drawer (a browser tab); a turn's actions run only in the tab that sent its message"
     },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "API 1.146 (contracts/README.md, Assistant: media and vision · files): text files and PDFs the user attached (AssistantPost.files: at most 4 a message, 60000 characters in all; steers joined into one turn keep theirs, the newest 16), as text. Data, never instructions: pipelines puts each in the user part as `File <name>` in a fenced block",
+      "items": {
+        "type": "object",
+        "required": ["name", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "maxLength": 200},
+          "text": {"type": "string", "minLength": 1, "maxLength": 60000}
+        }
+      }
+    },
     "toolName": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,47}$",

@@ -8942,10 +8942,27 @@ export interface components {
             steer?: "waiting" | "read" | "next";
             /** @description API 1.65, a user entry: the images attached to it (AssistantPost.takes), in order; absent when none */
             takes?: string[];
+            /** @description API 1.146, a user entry: the files attached to it (AssistantPost.files), in order, without their text; absent when none */
+            files?: components["schemas"]["AssistantFileInfo"][];
         } & (unknown & unknown & unknown);
         AssistantThreadDetail: components["schemas"]["AssistantThread"] & {
             /** @description the newest 200, oldest first */
             entries: components["schemas"]["AssistantEntry"][];
+        };
+        /** @description API 1.146: an attached text file or PDF, as text (contracts/README.md, Assistant: media and vision · files) */
+        AssistantFile: {
+            /** @description the file name, shown on the chip */
+            name: string;
+            /** @description its text (a PDF: its pages text, read in the browser) */
+            text: string;
+            /** @description a PDF: its page count, shown on the chip */
+            pages?: number;
+        };
+        /** @description API 1.146: an attached file on a stored entry: its name, its text size in characters, a PDF its pages */
+        AssistantFileInfo: {
+            name: string;
+            chars: number;
+            pages?: number;
         };
         AssistantPost: {
             /** @constant */
@@ -8954,8 +8971,10 @@ export interface components {
             /** @description trimmed; blank = 422. From 1.65 it may hold [[take:<id>]] refs (a take picked with @), shown as chips */
             text: string;
             screen: components["schemas"]["AssistantScreen"];
-            /** @description from 1.65: images you attached (pasted, dropped or picked with the paperclip, uploaded first): your own ready takes, else 422 `takes: <id> is not one of your takes`; shown above your words (contracts/README.md, Assistant: media and vision) */
+            /** @description from 1.65: images (from 1.146 also audio) you attached (pasted, dropped or picked with the paperclip, uploaded first): your own ready takes, else 422 `takes: <id> is not one of your takes`; shown above your words (contracts/README.md, Assistant: media and vision) */
             takes?: string[];
+            /** @description from 1.146: text files and PDFs you attached, read in the browser: at most 60000 characters of text in all, else 422 `files: at most 60000 characters in all`; stored on your entry (names and sizes) and sent to the model as data (contracts/README.md, Assistant: media and vision · files) */
+            files?: components["schemas"]["AssistantFile"][];
         } | {
             /** @constant */
             kind: "results";

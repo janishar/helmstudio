@@ -54,6 +54,7 @@
     "shot_list",
     "show_board",
     "show_timeline",
+    "star_take",
     "timeline_revisions",
     "try_board_edit",
     "upscale"
@@ -112,6 +113,7 @@
     "shot_list",
     "show_board",
     "show_timeline",
+    "star_take",
     "timeline_revisions",
     "try_board_edit",
     "upscale"
@@ -172,6 +174,7 @@
     "shot_list",
     "show_board",
     "show_timeline",
+    "star_take",
     "timeline_revisions",
     "try_board_edit",
     "upscale",
@@ -233,6 +236,7 @@
     "shot_list",
     "show_board",
     "show_timeline",
+    "star_take",
     "timeline_revisions",
     "try_board_edit",
     "upscale"
@@ -296,6 +300,7 @@
     "shot_list",
     "show_board",
     "show_timeline",
+    "star_take",
     "timeline_revisions",
     "try_board_edit",
     "upscale",
@@ -431,6 +436,7 @@
     "send_to_timeline",
     "shot_list",
     "show_board",
+    "star_take",
     "try_board_edit",
     "upscale"
    ]
@@ -487,6 +493,7 @@
     "search_takes",
     "shot_list",
     "show_timeline",
+    "star_take",
     "timeline_revisions",
     "upscale"
    ]
@@ -555,6 +562,7 @@
     "search_takes",
     "sessions",
     "shot_list",
+    "star_take",
     "upscale"
    ]
   }

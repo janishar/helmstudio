@@ -1483,7 +1483,7 @@ export function SoundStage({
   const action = span.param.label ?? span.param.name;
   const seed = t.made_with?.seed;
   return (
-    <div className="panel relative flex min-h-[400px] grow flex-col items-center justify-center gap-3 bg-inset px-6 pt-[68px] pb-6">
+    <div className="panel relative flex min-h-[180px] grow flex-col items-center justify-center gap-3 bg-inset px-6 pt-[68px] pb-6">
       <span className="mono absolute top-4 left-4 rounded-lg bg-s2/90 px-2.5 py-1.5 text-[12px]">
         {[action, seed != null ? `seed ${seed}` : t.title, clockOf(d)].join(" · ")}
       </span>

@@ -1562,9 +1562,10 @@
               "newest",
               "oldest",
               "starred",
-              "name"
+              "name",
+              "longest"
             ],
-            "description": "newest (default), oldest, starred first, name"
+            "description": "newest (default), oldest, starred first, name, longest (API 1.144: a video's or audio's length, an image as 0)"
           },
           "limit": {
             "type": "integer",
@@ -3757,7 +3758,7 @@
       }
     },
     "upload": {
-      "description": "Upload a local png, jpeg or webp image as a take, to use as an input by its take id.",
+      "description": "Upload a local png, jpeg or webp image, or a wav, mp3 or m4a sound (at most 10 minutes), as a take, to use as an input by its take id.",
       "surfaces": [
         "mcp"
       ],
@@ -3776,6 +3777,20 @@
             "type": "string",
             "minLength": 1,
             "description": "the local file"
+          },
+          "duration_s": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "maximum": 600,
+            "description": "audio only: its length in seconds, when helm cannot read it (a WAV's header is read, else ffprobe if installed)"
+          },
+          "sound": {
+            "enum": [
+              "music",
+              "sound",
+              "voice"
+            ],
+            "description": "audio only: what it is; default voice"
           }
         },
         "required": [
@@ -3969,6 +3984,110 @@
         "$ref": "../openapi.yaml#/components/schemas/ChatMessage"
       }
     },
+    "batch_control": {
+      "description": "Pause, resume or run again a batch, or retry one of its rows (a failed row, or any row from one step of its execution: batch_status with row lists the steps). stop_batch cancels the rest.",
+      "surfaces": [
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/batches/{batch_id}/pause",
+        "POST /v1/studio/batches/{batch_id}/resume",
+        "POST /v1/studio/batches/{batch_id}/again",
+        "POST /v1/studio/batches/{batch_id}/rows/{row}/retry"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the batch"
+          },
+          "action": {
+            "enum": [
+              "pause",
+              "resume",
+              "again",
+              "retry"
+            ],
+            "description": "pause holds its queued work; resume continues it; again runs an ended batch as a new batch; retry runs row again"
+          },
+          "row": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500,
+            "description": "retry: the row"
+          },
+          "from_step": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2000,
+            "description": "retry: re-run the row from this step of its execution (a pipeline batch), keeping what came before"
+          },
+          "decisions": {
+            "enum": [
+              "same",
+              "again"
+            ],
+            "description": "again: same (default) reuses the batch's stored decisions where the inputs match; again asks the models again"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "again: the new batch's title; default '<title> again'"
+          }
+        },
+        "required": [
+          "batch_id",
+          "action"
+        ]
+      },
+      "output": {
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/Batch"
+          },
+          {
+            "$ref": "../openapi.yaml#/components/schemas/BatchRow"
+          }
+        ]
+      }
+    },
+    "stop_batch": {
+      "description": "Stop a batch: cancels everything it has not finished; finished rows and their takes stay. Cannot be undone.",
+      "surfaces": [
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/batches/{batch_id}/stop"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the batch"
+          }
+        },
+        "required": [
+          "batch_id"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Batch"
+      },
+      "destructive": true
+    },
     "add_to_timeline": {
       "description": "Append takes to a sequence in order (V1, or A2-A9 for sound); without timeline_id, a new sequence of them.",
       "surfaces": [
@@ -4017,6 +4136,88 @@
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/Timeline"
       }
+    },
+    "manage_timeline": {
+      "description": "Rename a sequence, or duplicate it (its clips, sound and markers as a new sequence; nothing rendered again).",
+      "surfaces": [
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/timelines/{timeline_id}",
+        "POST /v1/studio/timelines"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timeline_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the sequence"
+          },
+          "action": {
+            "enum": [
+              "rename",
+              "duplicate"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "rename: the new name; duplicate: the copy's (default '<name> clone')"
+          }
+        },
+        "required": [
+          "timeline_id",
+          "action"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Timeline"
+      }
+    },
+    "delete_timeline": {
+      "description": "Delete a sequence (its takes stay in the gallery; unfinished exports are cancelled). Cannot be undone.",
+      "surfaces": [
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "DELETE /v1/studio/timelines/{timeline_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "timeline_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the sequence"
+          }
+        },
+        "required": [
+          "timeline_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "deleted": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
+      "destructive": true
     },
     "export_timeline": {
       "description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master) and fields to change (container: mp4 or mov). plan_only: the plan (reasons, size, hosts, resolved settings). Returns the job (show_timeline lists exports).",
@@ -6133,6 +6334,56 @@
         ]
       },
       "destructive": true
+    },
+    "star_take": {
+      "description": "Star or unstar a take (on: true stars it, false unstars it), as the menus' Star; the Gallery's Starred filter and sort read it.",
+      "mcp_description": "Star or unstar a take (on: true stars it, false unstars it). Search starred ones with search_takes starred: true.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/takes/{take_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the take"
+          },
+          "on": {
+            "type": "boolean",
+            "description": "true stars it, false unstars it"
+          }
+        },
+        "required": [
+          "take_id",
+          "on"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "starred": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "take_id",
+          "starred"
+        ]
+      }
     },
     "delete_run": {
       "description": "Delete a finished run (its takes stay in the gallery). Cannot be undone.",

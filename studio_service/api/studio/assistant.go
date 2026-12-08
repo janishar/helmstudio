@@ -482,9 +482,12 @@ type AssistantEntry struct {
 	Error json.RawMessage `json:"error,omitempty"`
 	Steer *string         `json:"steer,omitempty"` // API 1.59: waiting, read or next (a message sent while a turn worked)
 	Takes []string        `json:"takes,omitempty"` // API 1.65: a user entry's attached images
+	Files json.RawMessage `json:"files,omitempty"` // API 1.146: its attached files, [{name, chars, pages?}] (no text)
 }
 
-const entryCols = `id::text, turn, kind, at, text, line, card, error, steer, takes::text[]`
+const entryCols = `id::text, turn, kind, at, text, line, card, error, steer, takes::text[],
+	(SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', f->>'name', 'chars', length(f->>'text'), 'pages', f->'pages'))
+		ORDER BY i) FROM jsonb_array_elements(files) WITH ORDINALITY AS x(f, i)) AS files`
 
 // threadRow is an assistant_threads row.
 type threadRow struct {
@@ -968,14 +971,34 @@ type AssistantPost struct {
 	CardID   *string           `json:"card_id"`
 	Answer   *string           `json:"answer"`
 	Takes    []string          `json:"takes"` // API 1.65: attached images (message only)
+	Files    []AssistantFile   `json:"files"` // API 1.146: attached text files and PDFs, as text (message only)
 	screen   *AssistantScreen
+}
+
+// AssistantFile is an attached text file or PDF, read in the browser (API 1.146).
+type AssistantFile struct {
+	Name  string `json:"name"`
+	Text  string `json:"text"`
+	Pages *int   `json:"pages,omitempty"`
+}
+
+// maxFileText is a message's files' text in all, in characters (API 1.146).
+const maxFileText = 60000
+
+// sent is the files as a turn or steer carries them.
+func sent(files []AssistantFile) []message.AssistantFile {
+	out := make([]message.AssistantFile, len(files))
+	for i, f := range files {
+		out[i] = message.AssistantFile{Name: f.Name, Text: f.Text}
+	}
+	return out
 }
 
 // Validate checks the body of its kind (every other field absent).
 func (b *AssistantPost) Validate() string {
 	has := map[string]bool{"text": b.Text != nil, "screen": b.Screen != nil, "turn": b.Turn != nil, "results": b.Results != nil,
-		"card_id": b.CardID != nil, "answer": b.Answer != nil, "takes": b.Takes != nil}
-	allowed, known := map[string][]string{"message": {"text", "screen", "takes"}, "results": {"turn", "results", "screen"},
+		"card_id": b.CardID != nil, "answer": b.Answer != nil, "takes": b.Takes != nil, "files": b.Files != nil}
+	allowed, known := map[string][]string{"message": {"text", "screen", "takes", "files"}, "results": {"turn", "results", "screen"},
 		"answer": {"card_id", "answer"}, "continue": {}, "stop": {}}[b.Kind]
 	if !known {
 		return "kind must be message, results, answer, continue or stop"
@@ -1018,6 +1041,26 @@ func (b *AssistantPost) Validate() string {
 			if !utility.IsUUID(id) {
 				return "takes: each a take id"
 			}
+		}
+		if b.Files != nil && (len(b.Files) < 1 || len(b.Files) > 4) {
+			return "files: 1 to 4"
+		}
+		chars := 0
+		for _, f := range b.Files {
+			switch {
+			case f.Name == "" || utf8.RuneCountInString(f.Name) > 200:
+				return "files: each name 1-200 characters"
+			case f.Text == "":
+				return "files: " + f.Name + " has no text"
+			case strings.ContainsRune(f.Text, 0) || strings.ContainsRune(f.Name, 0):
+				return "files: no NUL characters"
+			case f.Pages != nil && (*f.Pages < 1 || *f.Pages > 10000):
+				return "files: pages 1 to 10000"
+			}
+			chars += utf8.RuneCountInString(f.Text)
+		}
+		if chars > maxFileText {
+			return fmt.Sprintf("files: at most %d characters in all", maxFileText)
 		}
 	case "results":
 		if b.Turn == nil || *b.Turn < 1 || len(b.Results) < 1 || len(b.Results) > 30 {
@@ -1171,8 +1214,9 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 					Actions: append([]string{}, actions...), Settings: snap, Input: map[string]any{"kind": "message", "screen": body.Screen},
 					Plugins: plugins, Skills: skills, Guides: cards}
 				entry, err := one[AssistantEntry](ctx, tx, `INSERT INTO assistant_entries (id, thread_id, owner_id, key, turn, kind, text,
-					steer, next, takes) VALUES ($1, $2, $3, $4, $5, 'user', $6, 'waiting', $7, $8::uuid[]) RETURNING `+entryCols,
-					utility.NewID(), t.ID, t.OwnerID, "message:"+messageID, t.Turn, *body.Text, toJSON(next), nilIfEmpty(body.Takes))
+					steer, next, takes, files) VALUES ($1, $2, $3, $4, $5, 'user', $6, 'waiting', $7, $8::uuid[], $9::jsonb) RETURNING `+entryCols,
+					utility.NewID(), t.ID, t.OwnerID, "message:"+messageID, t.Turn, *body.Text, toJSON(next), nilIfEmpty(body.Takes),
+					filesJSON(body.Files))
 				if err == nil {
 					err = putAssistantEvent(ctx, tx, t.ID, t.OwnerID, map[string]any{"type": "entry", "entry": entry})
 				}
@@ -1181,7 +1225,8 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 				}
 				out.Entry, out.Steer = &entry, true
 				return messaging.Enqueue(ctx, tx, messaging.Command{JobID: t.ID, OwnerID: t.OwnerID, MsgID: fmt.Sprintf("%s:steer:%s", t.ID, messageID),
-					Data: message.AssistantSteer{ThreadID: t.ID, Turn: t.Turn, SteerID: messageID, Text: said, At: input["at"].(string)}})
+					Data: message.AssistantSteer{ThreadID: t.ID, Turn: t.Turn, SteerID: messageID, Text: said, At: input["at"].(string),
+						Files: sent(body.Files)}})
 			}
 			if wait != nil { // parked on a tab that went away: what it waits on never ran
 				results := []map[string]any{}
@@ -1198,17 +1243,21 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 			}
 			// steers still waiting (the turn ended or parked on a card before reading them) go first, in order: never
 			// answered later as an out-of-order turn
-			steers, _, err := takeSteers(ctx, tx, t, "next")
+			steers, files, _, err := takeSteers(ctx, tx, t, "next")
 			if err != nil {
 				return err
 			} else if len(steers) > 0 {
 				text := []rune(strings.Join(append(steers, said), "\n\n"))
 				input["text"] = string(text[max(0, len(text)-maxTurnText):]) // the newest words win
 			}
+			if files := turnFiles(append(files, sent(body.Files)...)); files != nil {
+				input["files"] = files
+			}
 			entry, err := putEntry(ctx, tx, t, "message:"+messageID, turn, "user", body.Text, nil, nil, nil)
-			if err == nil && len(body.Takes) > 0 { // API 1.65: its images, the entry sent again with them
-				entry, err = one[AssistantEntry](ctx, tx, `UPDATE assistant_entries SET takes = $3::uuid[] WHERE thread_id = $1
-					AND key = $2 RETURNING `+entryCols, t.ID, "message:"+messageID, body.Takes)
+			if err == nil && (len(body.Takes) > 0 || len(body.Files) > 0) { // API 1.65, 1.146: its images and files, the entry sent again with them
+				entry, err = one[AssistantEntry](ctx, tx, `UPDATE assistant_entries SET takes = $3::uuid[], files = $4::jsonb
+					WHERE thread_id = $1 AND key = $2 RETURNING `+entryCols, t.ID, "message:"+messageID, nilIfEmpty(body.Takes),
+					filesJSON(body.Files))
 				if err == nil {
 					err = putAssistantEvent(ctx, tx, t.ID, t.OwnerID, map[string]any{"type": "entry", "entry": entry})
 				}
@@ -1400,7 +1449,7 @@ func (p *Projector) ApplyAssistantStep(ctx context.Context, ownerID string, step
 				return err
 			}
 			if stopped {
-				_, _, err = takeSteers(ctx, tx, t, "read")
+				_, _, _, err = takeSteers(ctx, tx, t, "read")
 			} else {
 				err = nextFromSteers(ctx, tx, t)
 			}
@@ -1416,7 +1465,7 @@ func (p *Projector) ApplyAssistantStep(ctx context.Context, ownerID string, step
 // nextFromSteers (API 1.59): the turn ended with steers unread; they become the next message, in order, as one new
 // turn (the command kept with the last one, its screen; text their texts joined), and show "sent as the next message".
 func nextFromSteers(ctx context.Context, tx pgx.Tx, t threadRow) error {
-	texts, last, err := takeSteers(ctx, tx, t, "next")
+	texts, files, last, err := takeSteers(ctx, tx, t, "next")
 	if err != nil || len(texts) == 0 {
 		return err
 	}
@@ -1427,6 +1476,9 @@ func nextFromSteers(ctx context.Context, tx pgx.Tx, t threadRow) error {
 	data.ThreadID, data.Turn = t.ID, t.Turn+1
 	data.Settings.Auto = t.Auto // API 1.68: the switch now, not at the steer
 	data.Input["message_id"], data.Input["text"] = utility.NewID(), cutRunes(strings.Join(texts, "\n\n"), maxTurnText)
+	if files := turnFiles(files); files != nil {
+		data.Input["files"] = files
+	}
 	data.Input["at"] = time.Now().UTC().Format(time.RFC3339Nano)
 	if _, err := tx.Exec(ctx, `UPDATE assistant_threads SET turn = $2, state = 'working', pending = NULL, roles = $3, actions = $4,
 		caps = '{"model_calls": 0, "tool_calls": 0, "memory_writes": 0}', last_message_at = clock_timestamp(), summarized_at = NULL,
@@ -1452,6 +1504,22 @@ func withTakes(text string, takes []string) string {
 	return text + "\n\n(attached: " + strings.Join(refs, " ") + ")"
 }
 
+// turnFiles is the files one turn carries (API 1.146): its steers' and its own in order, the newest 16; nil when none.
+func turnFiles(files []message.AssistantFile) []message.AssistantFile {
+	if len(files) == 0 {
+		return nil
+	}
+	return files[max(0, len(files)-16):]
+}
+
+// filesJSON is a message's files as stored (NULL for none).
+func filesJSON(files []AssistantFile) any {
+	if len(files) == 0 {
+		return nil
+	}
+	return toJSON(files)
+}
+
 // nilIfEmpty is NULL for no takes.
 func nilIfEmpty(ids []string) any {
 	if len(ids) == 0 {
@@ -1460,33 +1528,35 @@ func nilIfEmpty(ids []string) any {
 	return ids
 }
 
-// takeSteers sets the thread's waiting steers to steer (next or read), at now, and sends them; their texts in order
-// and the last one's kept command.
-func takeSteers(ctx context.Context, tx pgx.Tx, t threadRow, steer string) ([]string, json.RawMessage, error) {
+// takeSteers sets the thread's waiting steers to steer (next or read), at now, and sends them; their texts and files
+// in order and the last one's kept command.
+func takeSteers(ctx context.Context, tx pgx.Tx, t threadRow, steer string) ([]string, []message.AssistantFile, json.RawMessage, error) {
 	type steerRow struct {
 		Key   string
 		Text  string
 		Next  json.RawMessage
 		Takes []string
+		Files []AssistantFile
 	}
-	rows, err := collect[steerRow](ctx, tx, `SELECT key, text, next, takes::text[] FROM assistant_entries WHERE thread_id = $1
-		AND steer = 'waiting' ORDER BY at, id`, t.ID)
+	rows, err := collect[steerRow](ctx, tx, `SELECT key, text, next, takes::text[], coalesce(files, '[]') FROM assistant_entries
+		WHERE thread_id = $1 AND steer = 'waiting' ORDER BY at, id`, t.ID)
 	if err != nil || len(rows) == 0 {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	texts := []string{}
+	texts, files := []string{}, []message.AssistantFile{}
 	for _, r := range rows {
 		texts = append(texts, withTakes(r.Text, r.Takes))
+		files = append(files, sent(r.Files)...)
 		entry, err := one[AssistantEntry](ctx, tx, `UPDATE assistant_entries SET steer = $3, at = clock_timestamp()
 			WHERE thread_id = $1 AND key = $2 RETURNING `+entryCols, t.ID, r.Key, steer)
 		if err == nil {
 			err = putAssistantEvent(ctx, tx, t.ID, t.OwnerID, map[string]any{"type": "entry", "entry": entry})
 		}
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
-	return texts, rows[len(rows)-1].Next, nil
+	return texts, files, rows[len(rows)-1].Next, nil
 }
 
 // ApplyAssistantSteered marks the steers a turn read (evt.assistant.steered, API 1.59): read, at now (they show where

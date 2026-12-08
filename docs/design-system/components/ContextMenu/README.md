@@ -82,3 +82,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 ### As built (plan 62, round 3)
 
 - Create's media chips (`media.*`) answer the Assistant's menu and press by `media:<field>:<n>` (listed in the screen summary's `media`), as a speaker's `@handle` does; Show in Gallery opens `/gallery?take=<id>` with the take selected (the Timeline's Exported dialog too).
+
+### Star anywhere (alpha.12 row 5, ContextMenus frame 29)
+
+- One shared Star / Unstar row (`take.star`, the Star glyph, as Gallery's) in every take menu, under Organise: a Magic shot's take (before Download and Copy take id), a Timeline clip (after Use in), a Pick tile (`S`, before Download) and a take in the Assistant (after a separator). No key on Magic and the Timeline: S is Split there. A take not read yet shows Star, and Star sets it starred.

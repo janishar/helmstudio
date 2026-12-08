@@ -3,8 +3,8 @@
 [← Docs index](../README.md) · design: [plan 31](../plan/31-mac-app.md)
 
 The app runs the whole studio on this Mac: the services in a small VM of their own, the runners on the Mac's GPU, and
-the studio in one window. It runs beside the dev and prod stacks (its own ports: the studio is on
-`http://127.0.0.1:8310`).
+the studio in one window. It runs beside the dev and prod stacks (its own ports: the window uses
+`https://127.0.0.1:8320` with HTTP/2 and its own certificate; `helm` and a browser use `http://127.0.0.1:8310`).
 
 ## Install
 

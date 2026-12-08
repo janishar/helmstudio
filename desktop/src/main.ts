@@ -209,7 +209,8 @@ async function check() {
   if (phase !== 'ready' || fake || checking) return;
   checking = true;
   try {
-    const [web, api] = (await Promise.all([probe(`${cfg.studioUrl}/`), probe(`${cfg.studioUrl}/v1/studio/plugin/takes`)])).map(rules.answers);
+    const base = rules.httpUrl(cfg);
+    const [web, api] = (await Promise.all([probe(`${base}/`), probe(`${base}/v1/studio/plugin/takes`)])).map(rules.answers);
     stackUp = web && api;
     const o = outage.record(stackUp, Date.now());
     if (stackUp && studioIssue) reloadStudio();
@@ -515,7 +516,7 @@ async function signIn() {
   if (!a || fake) return;
   try {
     const key = fs.readFileSync(path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS, 'web_api_key'), 'utf8').trim();
-    const r = await fetch(`${cfg.studioUrl}/auth/signin`, {
+    const r = await fetch(`${rules.httpUrl(cfg)}/auth/signin`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key },
       body: JSON.stringify(a),
@@ -526,7 +527,7 @@ async function signIn() {
     const expirationDate = Math.floor(Date.now() / 1000) + 30 * 24 * 3600; // the web's cookies: 30 days
     const jar = session.fromPartition('persist:studio').cookies;
     for (const [name, value] of [['helm_at', s.access_token], ['helm_rt', s.refresh_token]])
-      if (typeof value === 'string') await jar.set({ url: cfg.studioUrl, name: name as string, value, path: '/', httpOnly: true, sameSite: 'lax', expirationDate });
+      if (typeof value === 'string') await jar.set({ url: cfg.studioUrl, name: name as string, value, path: '/', httpOnly: true, secure: true, sameSite: 'lax', expirationDate });
   } catch (e) {
     fs.mkdirSync(p.logs, { recursive: true });
     fs.appendFileSync(logFile, `${new Date().toISOString()} sign-in after the first open: ${(e as Error).message}\n`); // never the account
@@ -888,6 +889,15 @@ app.on('before-quit', (e) => {
 if (process.env.HELMSTUDIO_TEST === '1') (globalThis as Record<string, unknown>).helmTest = { menu: () => trayMenu, title: () => tray?.getTitle(), state: () => ({ phase, mode, status, upd: updSnap(), studioIssue, runnerIssue }) };
 
 app.whenReady().then(() => {
+  // row 34: the studio is https with the stack's own cert; its session trusts exactly that cert (rules.trustsCert)
+  const certFile = path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS, 'stack_tls_cert');
+  session.fromPartition('persist:studio').setCertificateVerifyProc((req, done) => {
+    let ours: string | null = null;
+    try {
+      ours = fs.readFileSync(certFile, 'utf8');
+    } catch {} // not made yet
+    done(rules.trustsCert(req.hostname, req.certificate.data, ours, cfg.studioUrl) ? 0 : -3);
+  });
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       {

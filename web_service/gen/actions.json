@@ -1869,6 +1869,11 @@
      "on": [
       "step"
      ]
+    },
+    "take.star": {
+     "on": [
+      "take"
+     ]
     }
    }
   },
@@ -3523,6 +3528,11 @@
     "marker.go_to": {
      "on": [
       "marker"
+     ]
+    },
+    "take.star": {
+     "on": [
+      "clip"
      ]
     }
    }
@@ -5421,6 +5431,11 @@
     "look.remove_colour": {
      "on": [
       "colour"
+     ]
+    },
+    "take.star": {
+     "on": [
+      "take"
      ]
     }
    }

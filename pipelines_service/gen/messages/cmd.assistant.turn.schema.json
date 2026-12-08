@@ -103,7 +103,8 @@
               "properties": {
                 "kind": {"const": "message"},
                 "message_id": {"$ref": "defs.schema.json#/$defs/uuid"},
-                "text": {"type": "string", "minLength": 1, "maxLength": 4400, "description": "the user's words; from API 1.65 [[take:<id>]] refs (taken with @) stay in it, and the attached images follow as a last line `(attached: [[take:<id>]] …)`"},
+                "text": {"type": "string", "minLength": 1, "maxLength": 4400, "description": "the user's words; from API 1.65 [[take:<id>]] refs (taken with @) stay in it, and the attached images (from 1.146 also audio) follow as a last line `(attached: [[take:<id>]] …)`"},
+                "files": {"$ref": "assistant.schema.json#/$defs/files", "description": "from API 1.146: the text files and PDFs attached to it (and to the steers joined into it), as text"},
                 "screen": {"$ref": "assistant.schema.json#/$defs/screen"},
                 "at": {"type": "string", "format": "date-time"},
                 "results": {"type": "array", "maxItems": 30, "items": {"$ref": "assistant.schema.json#/$defs/result"}, "description": "the parked turn's pending actions that never ran (did_not_run: the tab was closed), resumed before this message starts a turn"}

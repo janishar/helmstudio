@@ -14,3 +14,7 @@ A cut input (alpha.10, plan 54; Gallery2 frame 8B; `hs-cut` in bundle.css): open
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDialogs G11: full screen with "12 / 48", a timecode, and the take menu on ⋯.
+
+## Star (alpha.12 row 5, ContextMenus frame 29)
+
+- ★ in the header between the counter (and time) and ⋯: a 32px `s3` button, 8px corners, a 16px star in `t1`; starred, the star filled in `a1` with a 1px `a1` inset ring (`aria-pressed`). Its tip "Star · S" / "Unstar · S"; S toggles it anywhere in the viewer. A failed star goes back, its reason in `bad` before the button.
