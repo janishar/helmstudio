@@ -57,6 +57,15 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
   [pack]
 - Guidance (XL sft only, default 7, typical 5-9): higher follows the style more closely but can overdo it. [maker]
 
+## Mixer (regenerate_part)
+- A part of a mix's clip made again: repaint a 3-90 s range, cover (keep 1 close, ~0.2 a new style) or new_take.
+  The model hears the range and 30 s each side; outside it the song is kept sample for sample. [pack] [plan 66]
+- A stem goes via song (its song repainted, split again, the stem kept): a repainted lone stem grew a band in tests
+  (67 % of a drum range was not drums); via stem only when asked. [plan 66]
+- The text says what the part should be ("tom fill into the chorus"), in the song's own style words; BPM and key
+  never in the text (they come from the song). Absent, the song's own caption. [maker] [pack]
+- XL turbo by default (a 30 s window about 13 s warm); XL sft about 9x slower. [plan 66]
+
 ## Pitfalls
 - Repaint, Cover and Extend keep the source's length; Length on them does nothing. [pack]
 - Extend past 600 s in all is refused. [pack]
@@ -67,6 +76,7 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 
 ## Sources
 - [pack] runner_service/packs/ace_step (model.yaml, torch.py, GOTCHAS.md).
+- [plan 66] docs/plan/66-mixer-regenerate.md, "Phase 1 spike (measured 2026-12-08)".
 - [samples] ~/GenAI/model-samples/ace-step-1.5*/results.md (measured on the M5 Pro 64 GB).
 - [maker] ACE-Step 1.5 guide: https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/Tutorial.md (Caption,
   Lyrics, Music Metadata, SFT Model, DiT hyperparameters); model cards https://huggingface.co/ACE-Step/Ace-Step1.5

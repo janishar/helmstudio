@@ -132,6 +132,8 @@ stages:
       source: {type: media, label: Song, default: null, accepts: [audio], max_s: 600,
                help: "The song to repaint."}
       span: {type: span, label: Repaint, default: null, help: "The part to make again, in the song's seconds."}
+      context_s: {type: float, label: Context, default: 0, min: 0, max: 120, step: 1,
+                  help: "Seconds of the song each side of the range the model hears (0: the whole song); the rest is kept sample for sample."}
       steps: *steps
       guidance: *guidance
     peak_gb: *dit_peak

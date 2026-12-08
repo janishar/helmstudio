@@ -15,7 +15,8 @@ compose / repaint / cover / extend: the pipeline's __call__ with output_type lat
   a cancel point and a progress step per step. Text to music with the plan's codes is the repo's cover task (the
   pipeline switches itself, as the repo's handler does). Extend is a repaint of silence past the song's edge.
 decode: the VAE (float16, tiled past 512 latent frames), the pipeline's two-stage levelling (peak > 1 divided out,
-  then -1 dBFS peak); a repaint's or extend's outside part is the source's own samples (10 ms crossfades). A song
+  then -1 dBFS peak); a repaint's or extend's outside part is the source's own samples (10 ms crossfades). A repaint
+  with context_s (plan 66) runs on the range plus that much each side and goes back into the whole source unlevelled. A song
   with tagged lyrics carries sections: each tag's line, timed by the DiT's lyric cross-attention
   (lyric_timestamp.py's heads, its bidirectional consensus and DTW, ported in `sections`)."""
 
@@ -94,6 +95,9 @@ class Latent:
     sections: list = field(default_factory=list)
     keep: np.ndarray | None = None  # the source, float32 [2, n] at 48 kHz, where the output keeps it
     window: tuple[float, float] | None = None  # the generated seconds of the output
+    # plan 66: a windowed repaint's whole source (the window goes back in at `offset` samples, no levelling)
+    full: np.ndarray | None = None
+    offset: int = 0
 
 
 # --- components
@@ -483,8 +487,15 @@ def repaint(ctx, params: dict, inputs: dict) -> dict:
     a, b = float(span["start"]), min(float(span["end"]), end)
     if not 0 <= a < b:
         raise RunError(f"{ctx.node}.span: start must be before end")
-    latents, _ = _dit(ctx, params, inputs, "repaint", src, repainting_start=a, repainting_end=b)
-    return {"latent": Latent(latents, [], src, (a, b))}
+    around = float(params.get("context_s") or 0)
+    if around <= 0:
+        latents, _ = _dit(ctx, params, inputs, "repaint", src, repainting_start=a, repainting_end=b)
+        return {"latent": Latent(latents, [], src, (a, b))}
+    # plan 66: the DiT hears the range and `around` seconds each side; decode puts the window back into the source
+    lo, hi = max(0, round((a - around) * SAMPLE_RATE)), min(len(src[0]), round((b + around) * SAMPLE_RATE))
+    win, off = np.ascontiguousarray(src[:, lo:hi]), lo / SAMPLE_RATE
+    latents, _ = _dit(ctx, params, inputs, "repaint", win, repainting_start=a - off, repainting_end=b - off)
+    return {"latent": Latent(latents, [], win, (a - off, b - off), full=src, offset=lo)}
 
 
 def cover(ctx, params: dict, inputs: dict) -> dict:
@@ -544,7 +555,13 @@ def decode(ctx, params: dict, inputs: dict) -> dict:
         wav = wav / peak
     if latent.keep is not None:
         wav = splice(wav, latent.keep, latent.window)
-    wav = level(wav)
+    if latent.full is None:
+        wav = level(wav)
+    else:  # plan 66: a window goes back unlevelled, so the source outside the range stays sample for sample
+        whole = latent.full.copy()
+        n = min(wav.shape[1], whole.shape[1] - latent.offset)
+        whole[:, latent.offset : latent.offset + n] = wav[:, :n]
+        wav = np.clip(whole, -1, 1)
     pcm = media.pcm16(wav.T)
     audio = {
         "wav": pcm,

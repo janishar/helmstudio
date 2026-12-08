@@ -242,6 +242,23 @@ def test_repaint_and_extend_keep_the_source_outside_the_window(tiny, monkeypatch
         ace.extend(ctx, {"source": media_of(src), "seconds": 598, "where": "end", "steps": 1}, ins)
 
 
+def test_a_windowed_repaint_hears_its_context_and_keeps_the_rest_sample_for_sample(tiny, monkeypatch):
+    """Plan 66: context_s cuts the range plus that much each side, repaints its middle and puts it back into the
+    whole source unlevelled, so outside the window (and outside the range's 10 ms ramps) the samples are the source's."""
+    ctx = ctx_of(tiny, monkeypatch, "repaint")
+    src = np.random.default_rng(2).uniform(-0.3, 0.3, (2, 6 * 48000)).astype(np.float32)
+    ins = {"model": tiny.model, "song": song(), "text": "rock", "seed": 3}
+    params = {"source": media_of(src), "span": {"start": 3.0, "end": 4.0}, "context_s": 1, "steps": 1}
+    lat = ace.repaint(ctx, params, ins)["latent"]
+    assert (lat.window, lat.offset, lat.keep.shape, lat.latents.shape[1]) == ((1.0, 2.0), 2 * 48000, (2, 3 * 48000), 75)
+    out = ace.decode(ctx, {}, {"model": tiny.model, "latent": lat})["audio"]
+    assert out["duration_s"] == 6.0
+    got, kept = wav_of(out).astype(np.int32), np.round(src.T * 32767).astype(np.int32)
+    outside = np.r_[0 : int(2.99 * 48000), int(4.01 * 48000) : 6 * 48000]
+    assert np.abs(got[outside] - kept[outside]).max() <= 1  # the source's own samples (16-bit rounding)
+    assert np.abs(got[3 * 48000 + 100 : 4 * 48000 - 100] - kept[3 * 48000 + 100 : 4 * 48000 - 100]).max() > 100
+
+
 def test_cover_follows_the_source(tiny, monkeypatch):
     ctx = ctx_of(tiny, monkeypatch, "cover")
     src = np.random.default_rng(2).uniform(-0.3, 0.3, (2, 2 * 48000)).astype(np.float32)
