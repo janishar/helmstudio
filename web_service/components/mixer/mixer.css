@@ -471,6 +471,7 @@
 }
 /* fader: dB scale, track with its fill, round cap; meter: LED segments, peak hold */
 .mx .mx-fd {
+  margin-top: 8px; /* room for the clip LED above the meter, clear of S M A (owner, 2026-12-09: "margin top") */
   display: flex;
   gap: 5px;
   align-items: stretch;
@@ -1877,6 +1878,7 @@
 }
 .mx .bu-out {
   height: 16px;
+  margin-bottom: 6px; /* clear of the pan value under it (owner, 2026-12-09) */
   padding: 0 8px;
   border-radius: 999px;
   font:
