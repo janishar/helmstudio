@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -554,6 +555,77 @@ func TestAssistantSteer(t *testing.T) {
 	}
 	if got := entryOf(steer); got["steer"] != "next" {
 		t.Fatal(got)
+	}
+}
+
+// Attached files (API 1.146; board Assistant frame 12g): text files and PDFs as text, at most 4 and 60000 characters in
+// all; the entry shows names and sizes, the turn and a steer carry the text, a steer sent as the next message keeps
+// its files.
+func TestAssistantFiles(t *testing.T) {
+	e := setup(t)
+	e.assistantOn()
+	threads := "/v1/studio/assistant/threads"
+	id := e.call(userA, "POST", threads, map[string]any{"client_id": tabA}, 201)["id"].(string)
+	msgs := threads + "/" + id + "/messages"
+	say := func(files any, code int) map[string]any {
+		return e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA, "text": "Read these",
+			"screen": screen("/", "search"), "files": files}, code)
+	}
+	file := func(name, text string) map[string]any { return map[string]any{"name": name, "text": text} }
+	for detail, files := range map[string]any{
+		"files: 1 to 4":                          []any{file("a", "x"), file("b", "x"), file("c", "x"), file("d", "x"), file("e", "x")},
+		"files: at most 60000 characters in all": []any{file("a", strings.Repeat("é", 30000)), file("b", strings.Repeat("x", 30001))},
+		"files: b.txt has no text":               []any{file("b.txt", "")},
+		"files: each name 1-200 characters":      []any{file(strings.Repeat("n", 201), "x")},
+		"files: no NUL characters":               []any{file("a", "x\u0000y")},
+		"files: pages 1 to 10000":                []any{map[string]any{"name": "a.pdf", "text": "x", "pages": 0}},
+	} {
+		if got := say(files, 422); got["detail"] != detail {
+			t.Fatal(detail, got)
+		}
+	}
+	if got := say([]any{}, 422); got["detail"] != "files: 1 to 4" {
+		t.Fatal(got)
+	}
+	if got := e.call(userA, "POST", msgs, map[string]any{"kind": "continue", "client_id": tabA, "files": []any{file("a", "x")}}, 422); got["detail"] != "unknown field files" {
+		t.Fatal(got)
+	}
+	// stored: the entry shows each name and size in characters (a PDF its pages), the turn gets the text
+	pdf := map[string]any{"name": "brief.pdf", "text": "Page one", "pages": 3}
+	got := say([]any{file("script.fountain", strings.Repeat("é", 30000)), pdf}, 202)
+	want := []any{map[string]any{"name": "script.fountain", "chars": float64(30000)}, map[string]any{"name": "brief.pdf", "chars": float64(8), "pages": float64(3)}}
+	if !reflect.DeepEqual(got["entry"].(map[string]any)["files"], want) {
+		t.Fatal(got["entry"])
+	}
+	entries := e.call(userA, "GET", threads+"/"+id, nil, 200)["entries"].([]any)
+	if !reflect.DeepEqual(entries[len(entries)-1].(map[string]any)["files"], want) {
+		t.Fatal(entries)
+	}
+	turns, _ := e.steers()
+	sent := []any{map[string]any{"name": "script.fountain", "text": strings.Repeat("é", 30000)}, map[string]any{"name": "brief.pdf", "text": "Page one"}}
+	if len(turns) != 1 || !reflect.DeepEqual(turns[0].Input["files"], sent) {
+		t.Fatalf("%+v", turns)
+	}
+	// a steer carries its files; unread at the turn's end, they go with the next turn
+	steer := say([]any{file("notes.md", "# Notes")}, 202)
+	if steer["steer"] != true || steer["entry"].(map[string]any)["files"] == nil {
+		t.Fatal(steer)
+	}
+	turns, steers := e.steers()
+	if len(turns) != 0 || len(steers) != 1 || !slices.Equal(steers[0].Files, []message.AssistantFile{{Name: "notes.md", Text: "# Notes"}}) {
+		t.Fatal(turns, steers)
+	}
+	e.step(userA, message.AssistantStep{ThreadID: id, Turn: 1, Seq: 1, Text: "Done.", Done: true})
+	turns, _ = e.steers()
+	if len(turns) != 1 || !reflect.DeepEqual(turns[0].Input["files"], []any{map[string]any{"name": "notes.md", "text": "# Notes"}}) {
+		t.Fatalf("%+v", turns)
+	}
+	// a message without files sends none
+	e.step(userA, message.AssistantStep{ThreadID: id, Turn: 2, Seq: 2, Text: "Done.", Done: true})
+	_, _ = e.steers()
+	e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA, "text": "Thanks", "screen": screen("/", "search")}, 202)
+	if turns, _ = e.steers(); len(turns) != 1 || turns[0].Input["files"] != nil {
+		t.Fatalf("%+v", turns)
 	}
 }
 

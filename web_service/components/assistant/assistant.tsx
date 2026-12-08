@@ -110,11 +110,21 @@ import {
   AtPicker,
   AttChip,
   SentAtt,
+  SentFile,
   TakeMedia,
   type AtKey,
   type Pick,
 } from "@/components/assistant/media";
-import { uploadFile } from "@/lib/takes";
+import { AUDIO_ACCEPT, uploadFile } from "@/lib/takes";
+import {
+  attachKind,
+  clock,
+  fileSub,
+  MAX_FILES,
+  MAX_MEDIA,
+  overCap,
+  readAttached,
+} from "@/lib/attach";
 import { TextArea } from "@/components/expand-text";
 import { SkillLine } from "@/components/assistant/skills";
 import { skillLines } from "@/lib/skills";
@@ -506,7 +516,7 @@ export function useAssistant(me: S<"User"> | null) {
     setStopFor(null);
 
   const send = useCallback(
-    async (text: string, takes: string[] = []) => {
+    async (text: string, takes: string[] = [], files: S<"AssistantFile">[] = []) => {
       const t = text.trim();
       if (!t) return false;
       setRunsLeft(null); // a new message: the offer goes
@@ -529,6 +539,7 @@ export function useAssistant(me: S<"User"> | null) {
         text: t,
         screen: reg.summary(),
         ...(takes.length > 0 && { takes }),
+        ...(files.length > 0 && { files }),
       });
     },
     [cid, post, reg, view?.thread.id],
@@ -2020,13 +2031,21 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
   );
 }
 
-/** Your message: its attached images (item 8), then your words with the takes you picked with @ as chips (item 7). */
+/** Your message: its attached images and audio (item 8) and files (API 1.146, frame 12g), then your words with the
+ * takes you picked with @ as chips (item 7). */
 function Said({ e }: { e: Entry }) {
   return (
     <>
-      {e.takes?.map((id) => (
-        <SentAtt key={id} id={id} />
-      ))}
+      {!!(e.takes?.length || e.files?.length) && (
+        <div className="att-row">
+          {e.takes?.map((id) => (
+            <SentAtt key={id} id={id} />
+          ))}
+          {e.files?.map((f, i) => (
+            <SentFile key={i} f={f} />
+          ))}
+        </div>
+      )}
       <Refs text={e.text ?? ""} plain={(x, k) => <Text key={k} text={x} />} />
     </>
   );
@@ -2666,8 +2685,22 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
   );
 }
 
-/** An image attached in the box: uploading until it has its take's id. */
-type Att = { key: string; name: string; url: string; id?: string };
+/** An attachment in the box: an image or audio uploading until it has its take's id (`url` an image's picture, `sub`
+ * audio's length); a text file or PDF reading until it has its text (API 1.146), or `error` when it can't go. */
+type Att = {
+  key: string;
+  name: string;
+  kind: "image" | "audio" | "file";
+  url?: string;
+  sub?: string;
+  id?: string;
+  text?: string;
+  pages?: number;
+  error?: string;
+};
+
+/** The paperclip's file types (frame 12g): images, audio, text files and PDFs. */
+const ATTACH_ACCEPT = `image/png,image/jpeg,image/webp,${AUDIO_ACCEPT},text/*,application/json,application/pdf,.md,.csv,.json,.srt,.vtt,.fountain,.fdx,.yaml,.yml,.pdf`;
 
 /** A ⋯ that owns its shared menu (Menus 1.9): aria-expanded while open, a second press closes it. */
 function MoreButton({ label, items }: { label: string; items: () => Item[] }) {
@@ -2881,10 +2914,16 @@ function Drawer({ a }: { a: AssistantApi }) {
   ) : a.running || t?.state === "working" || t?.state === "waiting" ? (
     <span className="st st-go">Working</span>
   ) : null;
-  const uploading = atts.some((x) => !x.id);
+  // the files' text in all is capped (API 1.146): the file that passes 60k characters and those after it are red
+  const docs = atts.filter((x) => x.kind === "file");
+  const over = overCap(docs.map((x) => x.text?.length ?? 0));
+  const badOf = (x: Att) =>
+    x.error ?? (over[docs.indexOf(x)] ? "Files over 60k characters" : undefined);
+  const attErr = atts.map(badOf).find(Boolean);
+  const uploading = atts.some((x) => (x.kind === "file" ? x.text === undefined : !x.id));
   async function submit(e?: React.FormEvent) {
     e?.preventDefault();
-    if (!text.trim() || sending || uploading) return;
+    if (!text.trim() || sending || uploading || attErr) return;
     const said = withPicks(text, chosen); // each picked title becomes a 45-character ref
     if (said.length > 4000) {
       a.setError("Too long with its picked takes: shorten the message.");
@@ -2894,35 +2933,63 @@ function Drawer({ a }: { a: AssistantApi }) {
     if (
       await a.send(
         said,
-        atts.map((x) => x.id!),
+        atts.filter((x) => x.kind !== "file").map((x) => x.id!),
+        docs.map((x) => ({ name: x.name, text: x.text!, ...(x.pages && { pages: x.pages }) })),
       )
     ) {
       setText("");
       setChosen([]);
-      if (atts.length) setTold(true);
-      atts.forEach((x) => URL.revokeObjectURL(x.url));
+      if (atts.some((x) => x.kind === "image")) setTold(true);
+      atts.forEach((x) => x.url && URL.revokeObjectURL(x.url));
       setAtts([]);
     }
     setSending(false);
   }
-  /** Paperclip, paste or drop: each image uploads at once (to Uploads); the message names it once it has. */
+  /** Paperclip, paste or drop (frame 12g): an image or audio uploads at once (to Uploads), the message names it once
+   * it has; a text file or PDF is read here and goes in as text (API 1.146). No video. */
   const attach = (files: File[]) => {
-    const ok = files
-      .filter((f) => /^image\/(png|jpeg|webp)$/.test(f.type))
-      .slice(0, 8 - atts.length);
-    if (ok.length < files.length) a.setError("Attach PNG, JPEG or WebP images, at most 8.");
-    for (const f of ok) {
+    let media = atts.length - docs.length;
+    let nDocs = docs.length;
+    const refused = new Set<string>();
+    for (const f of files) {
+      const kind = attachKind(f);
+      const doc = kind === "text" || kind === "pdf";
+      const why =
+        kind === "video"
+          ? "No video"
+          : !kind
+            ? "Attach images, audio, text or PDF"
+            : doc
+              ? nDocs >= MAX_FILES && `At most ${MAX_FILES} files`
+              : media >= MAX_MEDIA && `At most ${MAX_MEDIA} images and audio`;
+      if (why || !kind || kind === "video") {
+        if (why) refused.add(why);
+        continue;
+      }
       const key = `${Date.now()}-${Math.random()}`;
+      const set = (p: Partial<Att>) =>
+        setAtts((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
+      if (kind === "text" || kind === "pdf") {
+        nDocs++;
+        setAtts((l) => [...l, { key, name: f.name || "Pasted text", kind: "file" }]);
+        readAttached(f, kind)
+          .then((got) => set({ ...got, sub: fileSub(got.text.length || f.size, got.pages) }))
+          .catch(() => set({ text: "", error: "Can't read this file" }));
+        continue;
+      }
+      media++;
       // a pasted screenshot has no name of its own
       const name = f.name && f.name !== "image.png" ? f.name : "Pasted image";
-      setAtts((l) => [...l, { key, name, url: URL.createObjectURL(f) }]);
-      uploadFile(f, () => undefined)
-        .then((t) => setAtts((l) => l.map((x) => (x.key === key ? { ...x, id: t.id } : x))))
+      const audio = kind === "audio";
+      setAtts((l) => [...l, { key, name, kind, ...(!audio && { url: URL.createObjectURL(f) }) }]);
+      uploadFile(f, () => undefined, undefined, { audio })
+        .then((t) => set({ id: t.id, ...(t.audio && { sub: clock(t.audio.duration_s) }) }))
         .catch((err) => {
           setAtts((l) => l.filter((x) => x.key !== key));
           a.setError(message(err));
         });
     }
+    if (refused.size) a.setError([...refused].join(" · "));
   };
   // the @ picker (item 7, board frames 12c and 16c: skills, elements, takes, uploads): open while the caret ends an @word, until Escape closes that one
   const at = a.readOnly ? null : atQuery(text, caret);
@@ -3371,7 +3438,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                 {a.error}
               </p>
             )}
-            {!a.readOnly && atts.length > 0 && !told && st && !st.sees && (
+            {!a.readOnly && atts.some((x) => x.kind === "image") && !told && st && !st.sees && (
               <div className="bar2 bg-s2">
                 <EyeOff size={18} strokeWidth={1.75} aria-hidden className="shrink-0 text-t2" />
                 <span className="flex-1">
@@ -3460,20 +3527,28 @@ function Drawer({ a }: { a: AssistantApi }) {
               >
                 {atOpen && <AtPicker q={at.q} keysRef={atKeys} onPick={pick} onActive={setAtCur} />}
                 {atts.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {atts.map((x) => (
                       <AttChip
                         key={x.key}
                         name={x.name}
                         url={x.url}
-                        busy={!x.id}
+                        icon={x.kind === "image" ? undefined : x.kind}
+                        sub={x.sub}
+                        busy={x.kind !== "file" && !x.id}
+                        bad={!!badOf(x)}
                         onRemove={() => {
-                          URL.revokeObjectURL(x.url);
+                          if (x.url) URL.revokeObjectURL(x.url);
                           setAtts((l) => l.filter((y) => y.key !== x.key));
                         }}
                       />
                     ))}
                   </div>
+                )}
+                {attErr && (
+                  <span role="alert" className="att-err">
+                    {attErr}
+                  </span>
                 )}
                 <label htmlFor="assistant-in" className="sr-only">
                   Message the assistant
@@ -3542,8 +3617,8 @@ function Drawer({ a }: { a: AssistantApi }) {
                   <button
                     type="button"
                     className="att"
-                    aria-label="Attach an image"
-                    title="Attach an image"
+                    aria-label="Attach a file"
+                    title="Attach a file"
                     disabled={!!limit}
                     style={
                       atts.length ? { background: "var(--s4)", color: "var(--t1)" } : undefined
@@ -3555,7 +3630,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                   <input
                     ref={file}
                     type="file"
-                    accept="image/png,image/jpeg,image/webp"
+                    accept={ATTACH_ACCEPT}
                     multiple
                     hidden
                     onChange={(e) => {

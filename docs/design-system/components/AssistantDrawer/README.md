@@ -45,3 +45,11 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Height drags at the floating drawer's bottom edge (`.ast-rz`), at least 320px, kept in this browser (owner: "make assistant resizable height"; alpha.12 row 24).
 - Float / Dock: the Magic player has the same pair, Float on the docked player, Dock on the floating one (PictureInPicture2), remembered in this browser; it floats while the side panel stays open (owner: "give floating screen option even the menu is not closed"; alpha.12 row 27).
 - Memory tabs: flat (no bevel inside `.ast`), centred, 6px above the rows (owner: "better margin"; alpha.12 row 32).
+
+### Attach any file, 2026-12-08 (alpha.12 row 4; board Assistant 12g; API 1.146)
+
+- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text, at most 4 and 60k characters in all. No video.
+- Chips `att-chip` in a wrapping row (`att-row` in your message, 4px apart): an image its 36 × 24 picture; audio `i.ico` "♪" and its length ("rain-loop · 0:12"); a file `i.ico` a page icon (lucide FileText 13px) and its size ("script.fountain · 12 KB", a PDF "brief.pdf · 3 pages"). `i.ico`: `s5`, `t1b`, centred. In the box each has × "Remove <name>".
+- A file the message can't take: the chip `att-chip bad` (1px `bad` ring) and one `att-err` line under the chips (11/15, `bad`, `role="alert"`): "No text in this PDF", "Files over 60k characters" (the file that passes the cap and those after it). Send waits until it is removed.
+- Refused on attach (the drawer's error line): "No video", "Attach images, audio, text or PDF", "At most 4 files", "At most 8 images and audio".
+- "This model can't see images" shows only for an attached image.

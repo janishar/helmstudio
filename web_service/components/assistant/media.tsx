@@ -9,6 +9,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Book,
+  FileText,
   Images,
   Play,
   Search,
@@ -27,6 +28,7 @@ import { WhatWentIn } from "@/components/take/what-went-in";
 import { addToTimeline } from "@/components/timeline/add";
 import { useSkills } from "@/components/assistant/skills";
 import { message } from "@/lib/api";
+import { clock, fileSub } from "@/lib/attach";
 import { safeUrl } from "@/lib/format";
 import { skillsMatching } from "@/lib/skills";
 import { useLibrary } from "@/lib/library";
@@ -442,21 +444,28 @@ export function AtPicker({
   );
 }
 
-/** An attached image: its picture and name; in the box with × to remove it (frame 12e). */
+/** An attachment: an image's picture, audio's ♪ or a file's page, its name and size; in the box with × to remove it
+ * (frames 12e, 12g); `bad` rings it red (a file the message can't take). */
 export function AttChip({
   name,
   url,
+  icon,
+  sub,
   busy,
+  bad,
   onRemove,
 }: {
   name: string;
   url?: string | null;
+  icon?: "audio" | "file";
+  sub?: string;
   busy?: boolean;
+  bad?: boolean;
   onRemove?: () => void;
 }) {
   return (
     <span
-      className="att-chip"
+      className={`att-chip${bad ? " bad" : ""}`}
       aria-busy={busy || undefined}
       // G10: an attachment's right-click, Remove
       onContextMenu={
@@ -468,10 +477,18 @@ export function AttChip({
           }))
       }
     >
-      <i className="pic" style={url ? { backgroundImage: `url("${url}")` } : undefined} />
-      <span className="truncate">{busy ? `${name} · uploading…` : name}</span>
+      {icon ? (
+        <i className="ico" aria-hidden>
+          {icon === "audio" ? "♪" : <FileText size={13} strokeWidth={1.9} />}
+        </i>
+      ) : (
+        <i className="pic" style={url ? { backgroundImage: `url("${url}")` } : undefined} />
+      )}
+      <span className="truncate">
+        {busy ? `${name} · uploading…` : sub ? `${name} · ${sub}` : name}
+      </span>
       {onRemove && (
-        <button type="button" className="x" aria-label="Remove the image" onClick={onRemove}>
+        <button type="button" className="x" aria-label={`Remove ${name}`} onClick={onRemove}>
           <X size={11} strokeWidth={2} aria-hidden />
         </button>
       )}
@@ -479,12 +496,25 @@ export function AttChip({
   );
 }
 
-/** An attachment on your sent message: the take's picture and title. */
+/** A file attached to your sent message (API 1.146): its name and size. */
+export const SentFile = ({ f }: { f: S<"AssistantFileInfo"> }) => (
+  <AttChip name={f.name} icon="file" sub={fileSub(f.chars, f.pages)} />
+);
+
+/** An attachment on your sent message: the take's picture (audio: ♪ and its length) and title. */
 export function SentAtt({ id }: { id: string }) {
   const take = useTakes([id])(id);
+  if (take?.kind === "audio")
+    return (
+      <AttChip
+        name={take.title}
+        icon="audio"
+        sub={take.audio ? clock(take.audio.duration_s) : undefined}
+      />
+    );
   return (
     <AttChip
-      name={take === null ? "deleted image" : (take?.title ?? "…")}
+      name={take === null ? "deleted take" : (take?.title ?? "…")}
       url={take ? safeUrl(take.thumb_url) : null}
     />
   );
