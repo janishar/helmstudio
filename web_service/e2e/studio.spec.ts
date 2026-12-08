@@ -90,7 +90,7 @@ test("Timeline: Retake a section replaces the clip, Extend inserts after it", as
     await expect(inspector.getByRole("button", { name: a, exact: true })).toBeVisible();
 
   await inspector.getByRole("button", { name: "Retake a section" }).click();
-  await expect(inspector.getByText(/^Regenerates frames \d+ – \d+ · /)).toBeVisible();
+  await expect(inspector.getByTitle(/^Regenerates frames \d+ – \d+ on the/)).toBeVisible();
   await expect(inspector.getByRole("button", { name: "Replace" })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -100,7 +100,10 @@ test("Timeline: Retake a section replaces the clip, Extend inserts after it", as
   // the shot's take, titled by its prompt, fills the same slot
   await expect(v1.getByRole("button", { name: /the fox leaps, / })).toBeVisible();
   await expect(v1.getByRole("button")).toHaveCount(1);
-  await expect(inspector.getByText(/From take the fox leaps · Echo retake/)).toBeVisible();
+  const from = /From take the fox leaps · Echo retake/; // S9: on its thumb (its text when it has none)
+  await expect(
+    inspector.getByRole("img", { name: from }).or(inspector.getByText(from)),
+  ).toBeVisible();
 
   // the retake's take is the clip now: Extend after it lands in a new slot after
   await inspector.getByRole("button", { name: "Extend", exact: true }).click();

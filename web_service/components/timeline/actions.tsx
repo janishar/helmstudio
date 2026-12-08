@@ -281,19 +281,18 @@ function ActionForm({
   );
   const length = estimateLength(all, v?.fps ?? 24, grid, trim?.param.max_s);
   const s1 = (x: number) => `${x.toFixed(1)} s`;
-  const inserted = before
-    ? `Insert before: a ${s1(length)} clip before ${name}.`
-    : `Insert after: a ${s1(length)} clip after ${name} holds only the new part.`;
-  const replaced = ext
-    ? before
-      ? `Replace: ${name} starts at the new part and keeps its end.`
-      : `Replace: ${name} runs on to ${grown && "frames" in grown && v ? `${(grown.frames / v.fps).toFixed(2)} s` : "the extension's end"}; later clips move.`
-    : span
-      ? "Replace keeps the clip's in and out; nothing moves."
-      : `Replace: the result takes ${name}'s slot.`;
-  // an extend shows both effects, the chosen one first (docs/mock/TakeActions); the rest the chosen one alone
-  const chosen = place === "insert" ? [inserted, replaced] : [replaced, inserted];
-  const note = ext ? chosen.join(" ") : chosen[0];
+  // plan 62 TD6 (d): where the result goes in a few words ("New 3.0 s · after S2"), the chosen one only
+  const short = clip.number ? `S${clip.number}` : name;
+  const note =
+    place === "insert"
+      ? `New ${s1(length)} · ${before ? "before" : "after"} ${short}`
+      : ext
+        ? before
+          ? `${short} starts at the new part`
+          : `${short} runs to ${grown && "frames" in grown && v ? `${(grown.frames / v.fps).toFixed(2)} s` : "the extension's end"} · later clips move`
+        : span
+          ? "Keeps in and out"
+          : `Takes ${short}'s slot`;
 
   async function generate(): Promise<Started> {
     if (down || why) return { error: why?.key ?? DOWN_KEY };
@@ -398,10 +397,18 @@ function ActionForm({
         </>
       )}
       {stretch && grid && (
-        <span className={`mono text-[12px] ${"error" in stretch ? "text-bad" : "text-t2"}`}>
+        // TD6 (d): the stretch on the take's time and its length; its frames on the grid on hover
+        <span
+          className={`mono text-[12px] ${"error" in stretch ? "text-bad" : "text-t2"}`}
+          title={
+            "error" in stretch
+              ? undefined
+              : `Regenerates frames ${Math.round(stretch.map.new_in_s * v!.fps)} – ${Math.round(stretch.map.new_out_s * v!.fps) - 1} on the ${grid.step}-frame grid`
+          }
+        >
           {"error" in stretch
             ? stretch.error
-            : `Regenerates frames ${Math.round(stretch.map.new_in_s * v!.fps)} – ${Math.round(stretch.map.new_out_s * v!.fps) - 1} · ${stretch.map.new_in_s.toFixed(2)} – ${stretch.map.new_out_s.toFixed(2)} s on the ${grid.step}-frame grid`}
+            : `${timecode(stretch.map.new_in_s)}–${timecode(stretch.map.new_out_s)} · ${s1(stretch.map.new_out_s - stretch.map.new_in_s)}`}
         </span>
       )}
       {ext && (
@@ -471,8 +478,7 @@ function ActionForm({
           </span>
         </>
       )}
-      <div className={`flex items-center justify-between gap-2 ${offer.slot ? "hidden" : ""}`}>
-        <span>Result</span>
+      <div className={`flex flex-wrap items-center gap-2 ${offer.slot ? "hidden" : ""}`}>
         <div className="seg" role="group" aria-label="Where the result goes">
           <button
             type="button"
@@ -489,14 +495,16 @@ function ActionForm({
             {before ? "Insert before" : "Insert after"}
           </button>
         </div>
+        <span className="mono text-[12px] text-t2">{note}</span>
       </div>
-      {!offer.slot && <span className="text-[12px] text-t2">{note}</span>}
       <div className="flex flex-wrap items-center gap-2">
         {model.length > 0 && (
-          <span className="chip bevel rounded-field" title={model[0].nodeHelp}>
+          <span className="chip h-chip-sm" title={model[0].nodeHelp}>
             {[model[0].nodeTitle, ...prettyModel(model.map((f) => String(raw(f))))].join(" · ")}
           </span>
         )}
+        {/* TD6 (d): the result's length */}
+        <span className="chip h-chip-sm mono">{s1(length)}</span>
         {tl.session_id && (
           <Link
             href={`/?s=${encodeURIComponent(tl.session_id)}`}
@@ -508,7 +516,7 @@ function ActionForm({
         <div className="grow" />
         <button
           type="button"
-          className="key h-11 rounded-xl px-5 text-sm"
+          className="key h-key px-5 text-sm"
           disabled={busy || !!why || down}
           onClick={() => void generate()}
         >

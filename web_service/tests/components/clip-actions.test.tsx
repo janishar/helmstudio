@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { ClipActions, actionShot } from "@/components/timeline/actions";
 import { estimateLength, extendMap, floorGrid, retakeMap } from "@/lib/source";
 import type { S } from "@/lib/api";
-import type { Clip, Norm } from "@/lib/timeline";
+import { timecode, type Clip, type Norm } from "@/lib/timeline";
 import { answer } from "./helpers";
 
 vi.mock("next/link", () => ({
@@ -257,9 +257,12 @@ describe("ClipActions", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Retake a section" }));
     const m = retakeMap(1, 2, 24, 97, GRID);
     if ("error" in m) throw new Error(m.error);
-    const text = `Regenerates frames ${Math.round(m.map.new_in_s * 24)} – ${Math.round(m.map.new_out_s * 24) - 1} · ${m.map.new_in_s.toFixed(2)} – ${m.map.new_out_s.toFixed(2)} s on the 8-frame grid`;
-    expect(await screen.findByText(text)).toBeTruthy();
-    expect(screen.getByText("Replace keeps the clip's in and out; nothing moves.")).toBeTruthy();
+    // TD6 (d): the stretch and its length, the frames on hover
+    const text = `${timecode(m.map.new_in_s)}–${timecode(m.map.new_out_s)} · ${(m.map.new_out_s - m.map.new_in_s).toFixed(1)} s`;
+    expect((await screen.findByText(text)).getAttribute("title")).toBe(
+      `Regenerates frames ${Math.round(m.map.new_in_s * 24)} – ${Math.round(m.map.new_out_s * 24) - 1} on the 8-frame grid`,
+    );
+    expect(screen.getByText("Keeps in and out")).toBeTruthy();
     expect(screen.getByRole("switch", { name: /Regenerate audio/ })).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Prompt"), { target: { value: "the fox jumps" } });
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
@@ -279,9 +282,7 @@ describe("ClipActions", () => {
     mount(null);
     fireEvent.click(await screen.findByRole("button", { name: "Retake a section" }));
     fireEvent.click(screen.getByRole("button", { name: "Insert after" }));
-    expect(
-      screen.getByText("Insert after: a 1.0 s clip after Fox run holds only the new part."),
-    ).toBeTruthy();
+    expect(screen.getByText("New 1.0 s · after Fox run")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0].slot).toMatchObject({ after: "c2", length: 1 });
@@ -324,18 +325,10 @@ describe("ClipActions", () => {
     expect(screen.getByRole("button", { name: "Replace" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
-    // both effects, the chosen one first (docs/mock/TakeActions)
-    expect(
-      screen.getByText(
-        "Replace: Fox run starts at the new part and keeps its end. Insert before: a 2.0 s clip before Fox run.",
-      ),
-    ).toBeTruthy();
+    // TD6 (d): the chosen one, in a few words
+    expect(screen.getByText("Fox run starts at the new part")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Insert before" }));
-    expect(
-      screen.getByText(
-        "Insert before: a 2.0 s clip before Fox run. Replace: Fox run starts at the new part and keeps its end.",
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText("New 2.0 s · before Fox run")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0].slot).toMatchObject({ at: 2, length: 2 });

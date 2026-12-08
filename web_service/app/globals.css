@@ -922,6 +922,42 @@
       inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),
       0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent);
   }
+  /* plan 62 S9, TD6: the clip inspector's facts (label and value) and its actions as chips; an open form or menu
+     takes the whole row */
+  .ikv {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    gap: 6px 10px;
+    margin: 0;
+    font-size: 13px;
+  }
+  .ikv dt {
+    color: var(--t2);
+  }
+  .ikv dd {
+    margin: 0;
+    min-width: 0;
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .acts > .heading,
+  .acts > [role="menu"],
+  .acts > div:has(> .act[aria-expanded="true"]) {
+    flex-basis: 100%;
+  }
+  .acts .act {
+    height: 32px;
+    padding: 0 12px;
+  }
+  .acts > div {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
   /* media inputs (docs/mock/VideoSource.dc.html): a sound's tile, the trim bar over a source's frames; the bars are one
      speech-like shape for every sound, not the real audio (owner, 2026-11-25: "not exact but common in all audio") */
   .wave {

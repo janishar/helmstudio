@@ -161,7 +161,8 @@ export function fitSpeedRows(
   ];
 }
 
-/** The clip inspector's Fit (a V1 picture) and Time (a video or audio take's clip) (ClipFit frame 3). */
+/** The clip inspector's Fit (a V1 picture) and Time (a video or audio take's clip) (ClipFit frame 3); `lengthOnly`
+ * (plan 62 S9: Fit and Speed are chips) only a fill clip's Length and rate. */
 export function FitTime({
   doc,
   c,
@@ -169,6 +170,7 @@ export function FitTime({
   facts,
   commit,
   disabled,
+  lengthOnly,
 }: {
   doc: Norm;
   c: Clip;
@@ -176,9 +178,10 @@ export function FitTime({
   facts: Takes;
   commit: (op: Op) => void;
   disabled?: boolean;
+  lengthOnly?: boolean;
 }) {
   const kind = kindOf(c, facts);
-  const pic = ti === 0 && (kind === "video" || kind === "image");
+  const pic = !lengthOnly && ti === 0 && (kind === "video" || kind === "image");
   const timed = kind === "video" || kind === "audio";
   const fill = c.speed === "fill";
   const g = new Grid(doc.target);
@@ -216,18 +219,20 @@ export function FitTime({
       )}
       {timed && (
         <div className="flex flex-col gap-1.5">
-          <span className="text-[12px] text-t2">Time</span>
-          <TimeSeg
-            fill={fill}
-            disabled={disabled}
-            onChange={(on) =>
-              commit(
-                on
-                  ? { op: "set", clip: c.id, speed: "fill" }
-                  : { op: "set", clip: c.id, speed: null },
-              )
-            }
-          />
+          {!lengthOnly && <span className="text-[12px] text-t2">Time</span>}
+          {!lengthOnly && (
+            <TimeSeg
+              fill={fill}
+              disabled={disabled}
+              onChange={(on) =>
+                commit(
+                  on
+                    ? { op: "set", clip: c.id, speed: "fill" }
+                    : { op: "set", clip: c.id, speed: null },
+                )
+              }
+            />
+          )}
           {fill && (
             <label className="flex items-center gap-2 text-[13px]">
               Length
