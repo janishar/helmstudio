@@ -1048,6 +1048,31 @@
      "on": [
       "speaker"
      ]
+    },
+    "media.play": {
+     "on": [
+      "media"
+     ]
+    },
+    "media.replace": {
+     "on": [
+      "media"
+     ]
+    },
+    "media.set_part": {
+     "on": [
+      "media"
+     ]
+    },
+    "media.show_in_gallery": {
+     "on": [
+      "media"
+     ]
+    },
+    "media.remove": {
+     "on": [
+      "media"
+     ]
     }
    }
   },

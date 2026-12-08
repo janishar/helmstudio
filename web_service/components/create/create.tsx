@@ -3324,6 +3324,7 @@ export function Create({
                       error={errors[f.key]}
                       onChange={change}
                       compact
+                      onPart={() => show(f.key)}
                     />
                   ))}
                   <QuickTiles
@@ -3377,18 +3378,27 @@ export function Create({
                   }
                 />
               )}
-              {/* a short text on the composer (Avoid, frame 4) */}
+              {/* a short text on the composer (Avoid, frame 4), as a field with its − (RedesignCreateDeep CD5) */}
               {shortTexts.map((f) => (
-                <input
+                <span
                   key={f.key}
-                  id={idOf(f.key)}
-                  aria-label={f.param.label ?? f.param.name}
-                  placeholder={f.param.label ?? f.param.name}
-                  maxLength={f.param.max}
-                  value={String(raws[f.key] ?? toRaw(f.initial, f.param))}
-                  onChange={(e) => change(f.key, e.target.value)}
-                  className="h-8 border-0 border-t border-s4 bg-transparent text-[13px] text-t1 outline-0 placeholder:text-t2"
-                />
+                  className="flex h-9 items-center gap-2 rounded-field bg-s1 px-3 text-[13px]"
+                >
+                  {/avoid|negative/i.test(f.param.name) && (
+                    <span aria-hidden className="text-t2">
+                      −
+                    </span>
+                  )}
+                  <input
+                    id={idOf(f.key)}
+                    aria-label={f.param.label ?? f.param.name}
+                    placeholder={f.param.label ?? f.param.name}
+                    maxLength={f.param.max}
+                    value={String(raws[f.key] ?? toRaw(f.initial, f.param))}
+                    onChange={(e) => change(f.key, e.target.value)}
+                    className="min-w-0 grow border-0 bg-transparent text-t1 outline-0 placeholder:text-t2"
+                  />
+                </span>
               ))}
               {note && (
                 <p
