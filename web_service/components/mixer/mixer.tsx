@@ -38,7 +38,6 @@ import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
 import {
   CHIPS,
-  LANES,
   addTakesOps,
   chipValue,
   clipEnd,
@@ -47,12 +46,10 @@ import {
   dbText,
   deleteMix,
   editMix,
-  eqText,
   find,
   getMix,
   lengthOf,
   listMixes,
-  panText,
   preview,
   renameMix,
   restoreMix,
@@ -88,6 +85,7 @@ import {
   type LevelBus,
   type StripAct,
 } from "@/components/mixer/strips";
+import { TrackRows } from "@/components/mixer/inspector";
 import { HEAD, MiniWave, Tracks, type TracksAct } from "@/components/mixer/tracks";
 import { ExportDialog, SendDialog, SplitDialog, Versions } from "@/components/mixer/dialogs";
 import { addToTimeline } from "@/components/timeline/add";
@@ -904,6 +902,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             tab={tab}
             setTab={setTab}
             openPopup={stripAct.openPopup}
+            onDrag={onDrag}
+            onSet={onSet}
           />
         ) : (
           <>
@@ -1123,8 +1123,8 @@ function PopupBox({
   );
 }
 
-/** The Inspector (MX1): the track's colour and name, Track | Clip, the clip's waveform, the source take, the strip's
- * values (each opens its popup), Regenerate part and Show in Gallery. */
+/** The Inspector (MX1): the track's colour and name, Track | Clip, the clip's waveform, the source take, the track's
+ * rows (TrackRows) or the clip's, Regenerate part and Show in Gallery. */
 function Inspector({
   a,
   menu,
@@ -1133,6 +1133,8 @@ function Inspector({
   tab,
   setTab,
   openPopup,
+  onDrag,
+  onSet,
 }: {
   a: Act;
   menu: (on: string) => Item[];
@@ -1141,6 +1143,8 @@ function Inspector({
   tab: "track" | "clip";
   setTab: (t: "track" | "clip") => void;
   openPopup: StripAct["openPopup"];
+  onDrag: (ops: Op[]) => void;
+  onSet: (ops: Op[]) => void;
 }) {
   const i = a.doc.tracks.findIndex((t) => t.id === trackId);
   const t = a.doc.tracks[i];
@@ -1148,20 +1152,13 @@ function Inspector({
   const c = (clipId && t.clips.find((x) => x.id === clipId)) || t.clips[0];
   const take = c && a.mix.takes[c.take_id];
   const showClip = tab === "clip" && c;
-  const row = (label: string, value: string, fx?: Effect, on?: boolean) => (
-    <button
-      key={label}
-      type="button"
-      className={`zrw${on ? " on" : ""}`}
-      onClick={(e) => fx && openPopup({ track: t.id, fx }, e.currentTarget.getBoundingClientRect())}
-      disabled={!fx}
-    >
+  const row = (label: string, value: string) => (
+    <div key={label} className="zrw">
       <span>{label}</span>
       <span className="grow" />
       <span className="mono">{value}</span>
-    </button>
+    </div>
   );
-  const lanes = Object.keys(t.automation ?? {}) as Lane[];
   return (
     <>
       <div className="zsh">
@@ -1229,43 +1226,14 @@ function Inspector({
           </button>
         </div>
       ) : (
-        <div className="col g8">
-          {row("Volume", `${dbText(t.gain_db)} dB`)}
-          {row("Pan", panText(t.pan))}
-          {row("EQ", eqText(t), "eq", !!t.eq?.on)}
-          {row(
-            "Comp",
-            t.compressor ? chipValue(t, "compressor") : "Off",
-            "compressor",
-            !!t.compressor?.on,
-          )}
-          {row(
-            "Reverb",
-            t.reverb ? `${dbText(t.reverb.send_db)} dB` : "Off",
-            "reverb",
-            !!t.reverb?.on,
-          )}
-          {row("Delay", t.delay ? chipValue(t, "delay") : "Off", "delay", !!t.delay?.on)}
-          {row(
-            "Limiter",
-            t.limiter ? `${dbText(t.limiter.ceiling_db)} dB` : "Off",
-            "limiter",
-            !!t.limiter?.on,
-          )}
-          <button
-            type="button"
-            className={`zrw${a.lane?.track === t.id ? " on" : ""}`}
-            onClick={() => a.openLane(t.id, a.lane?.track === t.id ? null : (lanes[0] ?? "volume"))}
-          >
-            <span>Automation</span>
-            <span className="grow" />
-            <span className="mono">
-              {lanes.length
-                ? lanes.map((l) => LANES.find((x) => x[0] === l)![1]).join(" · ")
-                : "Off"}
-            </span>
-          </button>
-        </div>
+        <TrackRows
+          t={t}
+          lane={a.lane}
+          openLane={a.openLane}
+          openPopup={openPopup}
+          onDrag={onDrag}
+          onSet={onSet}
+        />
       )}
       <span className="grow" />
       <div className="col g8">
