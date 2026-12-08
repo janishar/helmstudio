@@ -77,7 +77,7 @@ const pick = (name: string) => act(() => fireEvent.click(item(name)));
 const list = models as unknown as S<"ModelList">;
 
 describe("Models", () => {
-  it("a model card: Open, Licence, Download to host… (greyed with its reason), Delete from host…", async () => {
+  it("a model row: Open, Licence, Download… (greyed with its reason), Delete…", async () => {
     answer("GET", {
       "/v1/studio/models": () => ({ data: list }),
       "/v1/studio/admin/model-jobs": () => ({ data: { jobs: [] } }),
@@ -87,22 +87,16 @@ describe("Models", () => {
     const base = (await screen.findAllByRole("button", { name: "Base" }))[0];
     rightClick(base);
     expect(header()).toBe("Qwen Image 2.1 · Base");
-    expect(labels()).toEqual([
-      "Open",
-      "Licence",
-      "Show in Finder",
-      "Download to host…",
-      "Delete from host…",
-    ]);
+    expect(labels()).toEqual(["Open", "Licence", "Show in Finder", "Download…", "Delete…"]);
     expect(why(item("Show in Finder"))).toBe("Not on gpu1"); // ModelFolders 5c: greyed, saying why
-    expect(item("Delete from host…").className).toContain("danger");
+    expect(item("Delete…").className).toContain("danger");
     pick("Licence");
     expect(await screen.findByRole("dialog", { name: /^Licence · / })).toBeTruthy();
     // LTX-2.5 · Distilled names no licence: Licence and Download are greyed with why
     rightClick(screen.getByRole("button", { name: "Distilled" }));
     expect(item("Licence").getAttribute("aria-disabled")).toBe("true");
-    expect(item("Download to host…").getAttribute("aria-disabled")).toBe("true");
-    pick("Delete from host…");
+    expect(item("Download…").getAttribute("aria-disabled")).toBe("true");
+    pick("Delete…");
     expect(
       await screen.findByRole("dialog", { name: "Delete LTX-2.5 · Distilled from mac?" }),
     ).toBeTruthy();
@@ -144,9 +138,9 @@ describe("Libraries", () => {
     render(<ModelsScreen tab="loras" />);
     const tile = (await screen.findAllByText("my-sketch-style"))[0].closest("li")!;
     rightClick(tile);
-    expect(labels()).toEqual(["Rename", "Delete"]);
-    pick("Delete");
-    expect(await screen.findByRole("dialog", { name: "Delete this LoRA?" })).toBeTruthy();
+    expect(labels()).toEqual(["Rename", "Delete…"]);
+    pick("Delete…");
+    expect(await screen.findByRole("dialog", { name: "Delete my-sketch-style?" })).toBeTruthy();
   });
 
   it("Create's Add LoRA: Add puts it on the stack; a LoRA that does not fit is greyed", async () => {

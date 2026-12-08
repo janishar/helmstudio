@@ -474,7 +474,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   await expect(side.getByRole("heading", { name: "Echo (fake) · Plus" })).toBeVisible();
   const before = await side.textContent();
   expect(before, "Plus starts missing on the fake host").toMatch(/fake\s*missing/);
-  await side.getByRole("button", { name: "Download to host" }).click();
+  await side.getByRole("button", { name: "Download", exact: true }).click();
   const dlg = admin.getByRole("dialog", { name: "Download Echo (fake) · Plus" });
   await expect(dlg).toBeVisible();
   await shot(admin, "a10-download-dialog");
@@ -483,7 +483,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   await expect(side.getByRole("status")).toContainText("Download queued on fake.");
   await expect(side).toContainText(/fake\s*present/, { timeout: 180_000 });
   await shot(admin, "a10-downloaded");
-  await side.getByRole("button", { name: "Delete from host" }).click();
+  await side.getByRole("button", { name: "Delete…" }).click();
   const del = admin.getByRole("dialog", { name: "Delete Echo (fake) · Plus from fake?" });
   await del.getByRole("button", { name: /^Delete/ }).click();
   await expect(side).toContainText(/fake\s*missing/, { timeout: 120_000 });

@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { until, useDialogWait, useScreenTools } from "@/components/assistant/tools";
 import { modelsTools, type Row } from "@/components/models/assistant";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { openMenu, type Item } from "@/components/context-menu";
 import {
@@ -18,6 +18,7 @@ import {
   FileText,
   FolderOpen,
   HardDrive,
+  MoreHorizontal,
   PanelRight,
   Trash2,
   X,
@@ -44,7 +45,6 @@ import {
   jobOpen,
   deviceNote,
   mediaText,
-  parts,
   percent,
   precisionTags,
   variantStored,
@@ -222,7 +222,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
               }
             : {
                 id: "variant.download",
-                label: "Download to host…",
+                label: "Download…",
                 icon: Download,
                 off: plan.blocked
                   ? plan.blocked[0].toUpperCase() + plan.blocked.slice(1)
@@ -231,7 +231,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
               }),
         admin && {
           id: "variant.delete",
-          label: "Delete from host…",
+          label: "Delete…",
           icon: Trash2,
           danger: true,
           off: canDelete(v, target) ? undefined : `Not on ${target}`,
@@ -252,49 +252,90 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
         ? [host]
         : []
       : list.hosts.filter((h) => (h.folders ?? []).length > 1).map((h) => h.host);
-  const multi = list?.hosts.find((h) => strips.includes(h.host) && (h.folders ?? []).length > 1);
-  const states = new Set(
-    models.flatMap((m) => parts(m).flatMap((v) => v.hosts.map((h) => h.state))),
+  // S6: the running downloads, for the Downloads chip (only while there are any)
+  const running = (list?.models ?? []).flatMap((m) =>
+    m.variants.flatMap((v) =>
+      v.hosts
+        .filter((h) => h.state === "downloading" && h.job)
+        .map((h) => ({ m, v, h, p: percent(h.job) })),
+    ),
   );
+  const downloadsMenu = (e: React.MouseEvent) =>
+    openMenu(e, {
+      title: "Downloads",
+      items: running.flatMap(({ m, v, h, p }, i) => [
+        i > 0 && ("-" as const),
+        { label: `${m.title} · ${v.title}`, heading: true },
+        {
+          id: `variant.cancel_download.${h.job!.id}`,
+          label: "Cancel download",
+          icon: X,
+          meta: `${h.host} · ${p == null ? "queued" : `${p}%`}`,
+          onPick: () =>
+            void ok(
+              api.POST("/v1/studio/admin/model-jobs/{job_id}/cancel", {
+                params: { path: { job_id: h.job!.id } },
+              }),
+            )
+              .then(() => (setMenuError(""), reload()))
+              .catch((err) => setMenuError(message(err))),
+        },
+      ]),
+    });
 
   const header = (
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 className="font-display text-[22px] font-bold tracking-[0.01em]">Models</h1>
-      <div role="tablist" aria-label="Library" className="seg">
-        {(
-          [
-            ["models", "Models", "/models"],
-            ["loras", "LoRAs", "/models?tab=loras"],
-          ] as const
-        ).map(([id, label, href]) => (
-          <Link key={id} href={href} role="tab" aria-selected={tab === id}>
-            {label}
-          </Link>
-        ))}
-      </div>
-      <div className="grow" />
-      <label htmlFor="m-host" className="label">
-        Host
-      </label>
-      <select
-        id="m-host"
-        className="in w-[180px]"
-        value={host}
-        onChange={(e) => setHost(e.target.value)}
-      >
-        <option value="">All hosts</option>
-        {list?.hosts.map((h) => (
-          <option key={h.host} value={h.host}>
-            {h.host}
-            {h.live ? "" : " (offline)"}
-          </option>
-        ))}
-      </select>
-      {admin && <span className="tag tag-accent">Admin</span>}
-      {tab === "models" && search.show && (
-        <SearchField {...search.field} label="Search models" className="w-60 max-md:w-full" />
+    <PageHeader
+      title="Models"
+      tabs={
+        <div role="tablist" aria-label="Library" className="seg">
+          {(
+            [
+              ["models", "Models", "/models"],
+              ["loras", "LoRAs", "/models?tab=loras"],
+            ] as const
+          ).map(([id, label, href]) => (
+            <Link key={id} href={href} role="tab" aria-selected={tab === id}>
+              {label}
+            </Link>
+          ))}
+        </div>
+      }
+      search={
+        tab === "models" &&
+        search.show && (
+          <SearchField {...search.field} label="Search models" className="w-60 max-md:w-full" />
+        )
+      }
+    >
+      {admin && running.length > 0 && (
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          aria-haspopup="menu"
+          onClick={downloadsMenu}
+        >
+          Downloads {running.length}
+        </button>
       )}
-    </div>
+      <label className="chip h-chip-sm gap-1 pr-1">
+        <span className="text-t2">Host ·</span>
+        <select
+          id="m-host"
+          aria-label="Host"
+          className="bg-transparent outline-none"
+          value={host}
+          onChange={(e) => setHost(e.target.value)}
+        >
+          <option value="">All hosts</option>
+          {list?.hosts.map((h) => (
+            <option key={h.host} value={h.host}>
+              {h.host}
+              {h.live ? "" : " (offline)"}
+            </option>
+          ))}
+        </select>
+      </label>
+    </PageHeader>
   );
 
   if (tab === "loras")
@@ -309,27 +350,21 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
           strips.map((h) => (
             <FolderStrip key={h} list={list} host={h} admin={admin} onChanged={reload} />
           ))}
-        <div className="flex flex-wrap gap-2">
-          <Legend dot="bg-a1" text="present" />
-          <Legend dot="shadow-[inset_0_0_0_1.5px_var(--t2)]" text="missing" />
-          <Legend dot="bg-a2" text="downloading" />
-          {states.has("partial") && (
-            <Legend
-              dot="bg-[linear-gradient(90deg,var(--a1)_50%,transparent_50%)] shadow-[inset_0_0_0_1.5px_var(--a1)]"
-              text="partial"
-            />
-          )}
-          {states.has("mismatch") && <Legend dot="bg-bad" text="hash mismatch" />}
-          {multi && (
-            <span className="tag inline-flex items-center gap-1.5">
-              <DiskTag name={multi.folders!.at(-1)!.name} />
-              folder
-            </span>
-          )}
-        </div>
         {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
         {menuError && <ErrorNote>{menuError}</ErrorNote>}
-        {list && !all.length && <p className="text-t2">No host has published any model yet.</p>}
+        {list && !all.length && (
+          <EmptyState
+            action={
+              admin ? (
+                <Link href="/settings?tab=hosts" className="chip">
+                  Open Hosts
+                </Link>
+              ) : undefined
+            }
+          >
+            No models yet
+          </EmptyState>
+        )}
         {search.q && !models.length && <NoMatch what="models" onClear={() => search.setQ("")} />}
         {models.map((m) => (
           <ModelSection
@@ -394,15 +429,6 @@ function copyItems(list: List, v: Variant, host: string): Item[] {
       meta: copyWord(c, h!.folder),
     })),
   ];
-}
-
-function Legend({ dot, text }: { dot: string; text: string }) {
-  return (
-    <span className="tag inline-flex items-center gap-1.5">
-      <span className={`size-2 shrink-0 rounded-full ${dot}`} />
-      {text}
-    </span>
-  );
 }
 
 /** A kind colour's cube: light at the top left, deep at the bottom right (styles/tokens.css kind-*). */
@@ -473,7 +499,7 @@ function ModelSection({
           </span>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+      <div className="flex flex-col gap-1">
         {m.variants.map((v) => (
           <VariantCard
             key={v.id}
@@ -686,9 +712,10 @@ function VariantCard({
     <div
       onClick={onPick}
       onContextMenu={onMenu}
-      className={`flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-[18px_18px_18px_8px] bg-[linear-gradient(180deg,var(--s3),var(--s2))] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.08),0_12px_22px_-12px_color-mix(in_srgb,var(--shd)_80%,transparent)] ${picked ? "outline-2 outline-t2" : ""}`}
+      // a variant's row (S5): its name, source, tags and size on one line, its hosts' dots under it, the ⋯ at the end
+      className={`flex min-w-0 cursor-pointer flex-col gap-1.5 rounded-[14px_14px_14px_6px] px-3 py-2 hover:bg-s3 ${picked ? "bg-s4" : ""}`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           aria-pressed={picked}
@@ -714,7 +741,20 @@ function VariantCard({
             </Info>
           </span>
         )}
-        <span className="mono text-[12px]">{bytesText(variantBytes(v))}</span>
+        <span className="mono text-meta">{bytesText(variantBytes(v))}</span>
+        {onMenu && (
+          <button
+            type="button"
+            className="mo"
+            aria-label={`More for ${v.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onMenu(e);
+            }}
+          >
+            <MoreHorizontal size={16} aria-hidden />
+          </button>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {tags.map((t) => (
@@ -748,6 +788,15 @@ function VariantCard({
   );
 }
 
+const STATE_WORD: Record<VariantHost["state"], string> = {
+  present: "present",
+  downloading: "downloading",
+  missing: "missing",
+  partial: "partial",
+  mismatch: "hash mismatch",
+  unplugged: "not connected",
+};
+
 /** The presence dot of one state. */
 function Dot({ state }: { state: VariantHost["state"] }) {
   const cls = {
@@ -759,7 +808,8 @@ function Dot({ state }: { state: VariantHost["state"] }) {
     mismatch: "bg-bad",
     unplugged: "shadow-[inset_0_0_0_1.5px_var(--t2)]", // API 1.78: only on a folder not connected
   }[state];
-  return <span className={`size-2 shrink-0 rounded-full ${cls}`} />;
+  // no legend (S5): the dot says its state on hover
+  return <span title={STATE_WORD[state]} className={`size-2 shrink-0 rounded-full ${cls}`} />;
 }
 
 /** A host chip's folder tag (frame 1): `Mac`, `T9`. */
@@ -1063,7 +1113,7 @@ function VariantPanel({
               title={plan.blocked ?? undefined}
               onClick={() => setDialog("download")}
             >
-              Download to host
+              Download
             </button>
           )}
           <button
@@ -1072,7 +1122,7 @@ function VariantPanel({
             disabled={!canDelete(v, target)}
             onClick={() => setDialog("delete")}
           >
-            Delete from host
+            Delete…
           </button>
         </div>
       )}

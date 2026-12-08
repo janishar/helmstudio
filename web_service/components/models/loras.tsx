@@ -3,7 +3,7 @@
 // progress), the quota, rename and delete; shared: the files on the hosts' disks (the header's host filter), which an
 // admin deletes from one host at a time. Tiles are the visual picker's.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pencil, Trash2, X } from "lucide-react";
+import { Copy, Pencil, Trash2, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { Skeleton, ErrorNote, Info, Modal } from "@/components/kit";
 import { UploadTile } from "@/components/create/loras";
@@ -89,17 +89,24 @@ export function LorasTab({
     setPicked(l.id);
     setTimeout(() => nameInput.current?.focus(), 0);
   };
-  // docs/mock/ContextMenus.dc.html frame 11: yours Rename and Delete; shared (admin) Delete from host…
+  // ModelsSystem M10: yours Rename and Delete…; shared, an admin's Delete from host…, anyone's Copy name
   const menu = (l: Lora): Item[] =>
     l.source === "mine"
       ? [
-          { label: "Rename", icon: Pencil, onPick: () => rename(l) },
+          { id: "lora.rename", label: "Rename", icon: Pencil, onPick: () => rename(l) },
           "-",
-          { label: "Delete", icon: Trash2, danger: true, onPick: () => setDeleting(l) },
+          {
+            id: "lora.delete",
+            label: "Delete…",
+            icon: Trash2,
+            danger: true,
+            onPick: () => setDeleting(l),
+          },
         ]
       : admin && l.hosts.length
         ? [
             {
+              id: "lora.delete_from_host",
               label: "Delete from host…",
               icon: Trash2,
               danger: true,
@@ -110,7 +117,14 @@ export function LorasTab({
               },
             },
           ]
-        : [];
+        : [
+            {
+              id: "lora.copy_name",
+              label: "Copy name",
+              icon: Copy,
+              onPick: () => void navigator.clipboard?.writeText(l.name),
+            },
+          ];
   const tile = (l: Lora) => (
     <li
       key={l.id}
@@ -265,22 +279,23 @@ export function LorasTab({
           hostAsk={hostAsk}
         />
       )}
-      <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Delete this LoRA?">
-        <p className="mb-4 text-[13px] text-t2">
-          {deleting?.name} is deleted. Takes made with it keep it in their settings.
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setDeleting(null)}>
-            Keep it
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => deleting && void remove(deleting)}
-          >
-            Delete
-          </button>
-        </div>
+      <Modal
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        title={`Delete ${deleting?.name ?? ""}?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key px-[18px]"
+              onClick={() => deleting && void remove(deleting)}
+            >
+              Delete
+            </button>
+          ),
+        }}
+      >
+        <p className="m-0 text-ui text-t2">Takes keep it in their settings.</p>
       </Modal>
     </>
   );
@@ -474,23 +489,19 @@ function LoraPanel({
         open={confirm}
         onClose={() => setConfirm(false)}
         title={`Delete ${l.name} from ${target}?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key px-[18px]"
+              onClick={() => void removeFromHost()}
+            >
+              Delete
+            </button>
+          ),
+        }}
       >
-        <p className="mb-4 text-[13px] text-t2">
-          Its file is removed from {target}&apos;s disk for everyone. Takes made with it keep it in
-          their settings.
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setConfirm(false)}>
-            Keep it
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => void removeFromHost()}
-          >
-            Delete
-          </button>
-        </div>
+        <p className="m-0 text-ui text-t2">Removed for everyone on {target}.</p>
       </Modal>
     </aside>
   );
