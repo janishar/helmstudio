@@ -1,7 +1,7 @@
 {
-  "description": "five output nodes: more than 4 (a run's work budget)",
+  "description": "seven output nodes: more than 6 (a run's work budget; 4 before API 1.149)",
   "workflow": {
-    "title": "Five outputs",
+    "title": "Seven outputs",
     "family": "echo",
     "env": "fake",
     "nodes": {
@@ -60,6 +60,18 @@
         }
       },
       "output_5": {
+        "kind": "output",
+        "in": {
+          "media": "echo.image"
+        }
+      },
+      "output_6": {
+        "kind": "output",
+        "in": {
+          "media": "echo.image"
+        }
+      },
+      "output_7": {
         "kind": "output",
         "in": {
           "media": "echo.image"

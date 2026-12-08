@@ -2751,7 +2751,7 @@ checked, so the work stays bounded).
 |---|---|---|---|
 | `too_many_nodes` | save | — | more than 64 nodes |
 | `too_large` | save | — | the document as compact JSON (`json.Marshal` / `JSON.stringify`, UTF-8) is over 262144 bytes |
-| `too_many_outputs` | run | — | more than 4 nodes of kind `output` (a run's work budget: each output pulls its own chain) |
+| `too_many_outputs` | run | — | more than 6 nodes of kind `output` (4 before API 1.149; a run's work budget: each output pulls its own chain) |
 | `too_many_seeds` | run | — | more than one unwired `seed` param over the known kinds (a run reports one seed, as a batch does) |
 | `wrong_family` | save | node | `family(kind)` exists and is not the workflow's `family` (a workflow is one family; crossing families is a pipeline) |
 | `unknown_kind` | run | node | the kind is not in the palette; nothing else of that node is checked (its params, its `in`, wires from it, studio paths and presets on it) |
@@ -6151,6 +6151,34 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   `restore_mix` (card `mix_edit`), `delete_mix` (card `delete`; destructive). The page's menu items are
   tools/actions.json screen `mixer` (`mix.*`, `strip.*`, `clip.*`, `section.*`, `master.*`, `chip.*`, `point.*`,
   `lane.*`), pressed through the shell's `press` like every screen's.
+
+## Stems (API 1.149; alpha.13 row 7, plan 64 phase 6, board docs/mock/MixerBoard.dc.html MX2; normative)
+
+An audio take split into its parts, each a take tied to it, for the Mixer's Split stems (owner, 2026-12-08: "both,
+picked per split"; the 6-stem model BS-Roformer-SW "with our own code").
+
+- **The route**: `POST /v1/studio/takes/{take_id}/stems {model?}` → 202 Run. `htdemucs` (default) runs workflow
+  `split` (the `stems` pack, variant `htdemucs`: vocals, drums, bass, other); `bs-roformer-sw` runs `split-6`
+  (variant `bs-roformer-sw`: also guitar, piano); the fakes `echo-split`, `echo-split-6` when the real one is not
+  published. In the take's session, else the caller's newest (409 `open Create once first: Split needs a
+  session`). The take must be the caller's ready audio take (else 404), at most 600 s (422 `Over 600 s`), not a
+  stem itself (422 `Already a stem`); a video is 422 `Not audio`. No workflow that can run now: 409 `Can't split: no
+  runner that can split is on; start the Mac's runner and ask again.`, or the model's variant missing on every host
+  `Can't split: <BS-Roformer-SW> is not on this Mac; download it in Models and ask again.` (the Models page's
+  Download, ≈ 0.7 GB, licence `bs-roformer-sw`, must accept).
+- **The stems**: the run's outputs in that order, each a WAV (44.1 kHz stereo, as long as the take) whose
+  `evt.run.output` `audio.stem` names its part. Studio keeps `stem` only on a split workflow's output (any other's is
+  dropped) and adds `stem_of`: the run's source take, also its parent. The take: sound class `music`, title
+  `<source title> · <Stem>` (`Vocals`, `Drums`, …), `audio.stem` and `audio.stem_of`; the run's takes stack together
+  (Stacks: a run's other takes), never under the source.
+- **The Mixer**: `MixTake.stem` and `stem_of`; `create_mix` with stem takes makes a track per stem named by its part
+  (`Vocals`) with `stem` set; the page groups tracks whose clips' takes share `stem_of` under that take (MX2).
+- **Graphs**: a run may have 6 `output` nodes (4 before 1.149). A workflow with a `*/split` node runs only through
+  this route: never listed in GET /v1/studio/workflows, never a "Use in…" offer.
+- **Tools**: `split_stems {take_id, model?}` (surfaces assistant and mcp, served by studio; no card: seconds to
+  minutes of GPU, nothing lost) answers the Run; the Assistant awaits it, helm mcp's wait_run gives its takes.
+- **Fake**: `echo/split` makes six tones as long as the source, one per stem, each tagged; `echo-split` wires four,
+  `echo-split-6` six.
 
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 

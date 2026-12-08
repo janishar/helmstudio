@@ -275,7 +275,8 @@ def take_uses(take: dict, workflows: list[dict], palette: dict, rng: tuple | Non
     for wf in workflows:
         if wf.get("media") == "text":  # API 1.107: a text workflow (listen) answers, it makes no take: never a use
             continue
-        if any(n["kind"].endswith("/revoice") or n["kind"] in UPSCALE_KINDS + CODE_KINDS for n in wf["nodes"].values()):  # API 1.122 Revoice, 1.124 Upscale: their dialogs
+        if any(n["kind"].endswith(("/revoice", "/split")) or n["kind"] in UPSCALE_KINDS + CODE_KINDS
+               for n in wf["nodes"].values()):  # API 1.122 Revoice, 1.124 Upscale, 1.149 Split stems: their dialogs
             continue
         found, shown = [], placed_paths(wf)
         cls = workflow_sound(wf["nodes"], palette)

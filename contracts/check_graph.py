@@ -111,7 +111,7 @@ def spoken(nodes: dict, kinds: dict) -> bool:
 WIREABLE = {"int": "Int", "float": "Float", "seed": "Seed", "string": "Text", "text": "Text", "image": "Image"}
 RUN_ONLY = {"unknown_kind", "env_mismatch", "required_input", "no_output", "too_many_outputs", "too_many_seeds",
             "lora_unknown", "lora_family"}  # every other code blocks saving
-MAX_NODES, MAX_BYTES, MAX_OUTPUTS = 64, 262144, 4
+MAX_NODES, MAX_BYTES, MAX_OUTPUTS = 64, 262144, 6  # outputs: 4 before API 1.149 (6 stems)
 
 
 def family(kind: str) -> str | None:

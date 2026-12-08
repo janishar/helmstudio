@@ -251,6 +251,17 @@
                 "$ref": "defs.schema.json#/$defs/section"
               },
               "description": "API 1.79, a song with tagged lyrics only (ACE-Step's lyric timestamps): its parts in order, each inside [0, duration_s]; absent otherwise"
+            },
+            "stem": {
+              "enum": [
+                "vocals",
+                "drums",
+                "bass",
+                "other",
+                "guitar",
+                "piano"
+              ],
+              "description": "API 1.149, a split's take only (contracts/README.md, Stems): the stem's part; studio keeps it with the run's source take as AudioInfo.stem and stem_of, and drops it from any other workflow's output"
             }
           }
         },

@@ -3854,6 +3854,46 @@
         ]
       }
     },
+    "split_stems": {
+      "description": "Split an audio take into stems, each a new take titled `<song> · <Stem>`: htdemucs (default) vocals, drums, bass, other; bs-roformer-sw adds guitar and piano. Seconds to minutes of GPU, no card; await the run, then create_mix with its takes (a track per stem) or edit_mix track_add and clip_add.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "mcp_description": "Split an audio take into stems (htdemucs: vocals, drums, bass, other; bs-roformer-sw: 6, adding guitar and piano); returns the run (wait_run: its takes are the stems in that order), then create_mix with them.",
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/takes/{take_id}/stems"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "an audio take, up to 600 s (search_takes kind audio)"
+          },
+          "model": {
+            "type": "string",
+            "enum": [
+              "htdemucs",
+              "bs-roformer-sw"
+            ],
+            "description": "htdemucs (default, 4 stems) or bs-roformer-sw (6 stems; downloaded in Models first)"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Run",
+        "description": "the split run (from API 1.149, contracts/README.md Stems); its takes are the stems in order, each with audio.stem and audio.stem_of"
+      }
+    },
     "code_styles": {
       "description": "The code shot styles that are on, in the picker's order (built-in pack, then added packs by name): each style's pack, name, title, what it is for, 2D or 3D, options, inputs and texts; `packs`; `recent`: your last code takes' styles (pack/name, newest first). Read it before make_code_shot.",
       "surfaces": [

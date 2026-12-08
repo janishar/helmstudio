@@ -155,8 +155,9 @@ def check_openapi() -> None:
 # cancel_runs stops runs (only work in flight is lost; owner, 2026-11-27: "yes build it"); 1.107: listen makes a run
 # that answers (nothing is lost or made; it costs a model run, the director skill says when)
 # 1.122: find_speakers makes a scan run that answers (seconds of GPU, nothing lost or made); 1.140: export_timeline
-# makes an export take with ffmpeg (no model, no tokens; nothing lost; plan 61)
-CARDLESS_WRITES = {"create_board", "create_mix", "cancel_runs", "listen", "find_speakers", "code_shot_go", "export_timeline",
+# makes an export take with ffmpeg (no model, no tokens; nothing lost; plan 61); 1.149: split_stems makes stem takes
+# (seconds of GPU, nothing lost)
+CARDLESS_WRITES = {"create_board", "create_mix", "cancel_runs", "listen", "find_speakers", "split_stems", "code_shot_go", "export_timeline",
                    "star_take"}  # alpha.12 row 5: a star is undone by another
 ASSISTANT_CARD_KINDS = {"delete", "plugin"}  # cards the server asks without a catalog tool: Clear all (a delete card); API 1.61 a plugin tool with a risk flag
 
