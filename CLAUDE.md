@@ -20,6 +20,9 @@
     for the routes, messages and texts changed). Go DB tests need `.tools/test-db`.
   - **A feature or plan built:** the full `make test` once, at the end of the build (not after every fix).
   - **Before pushing a day's run of small changes** that never had a full run: the full `make test` once.
+  - **Every new feature, once it is on dev:** a real user test, one case per feature, driven in the in-app browser
+    pane where the owner watches, end to end as a user; the owner signs in (owner, 2026-12-09: "make this rule for
+    any new feature").
 - **Safety.** Tests never run against the dev stack (`helmstudio`, Kong 8300, Postgres 5463) or its volumes; they use
   `helmstudio-test` (8390 / 5464), scratch databases and fake mode. Never `down -v` a stack you did not create.
 - **Never commit secrets.** Secrets are files in `deploy/secrets/` (`.tools/make-secrets`), read through `X_FILE`;
