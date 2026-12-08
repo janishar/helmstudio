@@ -97,6 +97,12 @@
     "machine"
    ],
    "shows": "the new sequence's name, what goes, the joins baked and their time, the warnings"
+  },
+  "mix_edit": {
+   "tags": [
+    "board"
+   ],
+   "shows": "what the change sets on the mix (strips, clips, automation, master), with Apply and Discard"
   }
  },
  "screens": {
@@ -125,7 +131,8 @@
          "/models",
          "/admin",
          "/settings",
-         "/magic"
+         "/magic",
+         "/mixer"
         ]
        },
        "id": {
@@ -5436,6 +5443,390 @@
     "take.star": {
      "on": [
       "take"
+     ]
+    }
+   }
+  },
+  "mixer": {
+   "routes": [
+    "/mixer"
+   ],
+   "tools": [
+    "create_mix",
+    "delete_mix",
+    "edit_mix",
+    "list_mixes",
+    "mix_revisions",
+    "restore_mix",
+    "show_mix",
+    "try_mix_edit"
+   ],
+   "actions": {
+    "selectStrip": {
+     "description": "Select tracks or clips (none: clear); the Inspector shows the first.",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "ids": {
+        "type": "array",
+        "maxItems": 100,
+        "uniqueItems": true,
+        "items": {
+         "type": "string",
+         "pattern": "^[A-Za-z0-9_-]{1,40}$"
+        }
+       }
+      },
+      "required": [
+       "ids"
+      ]
+     }
+    },
+    "playMix": {
+     "description": "Play the mix from the playhead (at_s: from there), or pause it; ab: master plays B (Master), else A (Mix).",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "pause": {
+        "type": "boolean"
+       },
+       "at_s": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 3600
+       },
+       "ab": {
+        "type": "string",
+        "enum": [
+         "mix",
+         "master"
+        ]
+       }
+      }
+     }
+    },
+    "scrubMix": {
+     "description": "Move the playhead to a mix time.",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "at_s": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 3600
+       }
+      },
+      "required": [
+       "at_s"
+      ]
+     }
+    },
+    "openLane": {
+     "description": "Open or close a track's automation lane under it.",
+     "effect": "line",
+     "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "track",
+       "lane"
+      ],
+      "properties": {
+       "track": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+       },
+       "lane": {
+        "type": "string",
+        "enum": [
+         "volume",
+         "pan",
+         "reverb",
+         "delay",
+         "none"
+        ]
+       }
+      }
+     }
+    }
+   },
+   "items": {
+    "chip.bypass": {
+     "on": [
+      "chip"
+     ]
+    },
+    "chip.copy": {
+     "on": [
+      "chip"
+     ]
+    },
+    "chip.paste": {
+     "on": [
+      "chip"
+     ]
+    },
+    "chip.reset": {
+     "on": [
+      "chip"
+     ]
+    },
+    "clip.delete": {
+     "on": [
+      "clip",
+      "selection"
+     ]
+    },
+    "clip.duplicate": {
+     "on": [
+      "clip",
+      "selection"
+     ]
+    },
+    "clip.fade.in": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.fade.out": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.fade.remove": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.regenerate.cover": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.regenerate.new_take": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.regenerate.repaint": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.show_in_gallery": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.split": {
+     "on": [
+      "clip"
+     ]
+    },
+    "lane.clear": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.delay": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.hide": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.pan": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.reverb": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.volume": {
+     "on": [
+      "lane"
+     ]
+    },
+    "master.compare": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.limiter_off": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.reset": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.target.-14": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.target.-16": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.target.-9": {
+     "on": [
+      "master"
+     ]
+    },
+    "master.target.as_mixed": {
+     "on": [
+      "master"
+     ]
+    },
+    "mix.add_from_gallery": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.delete": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.empty_track": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.export": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.from_create": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.rename": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.send_stems": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.send_to_magic": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.send_to_timeline": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.split_stems": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.versions": {
+     "on": [
+      "mix"
+     ]
+    },
+    "point.clear_lane": {
+     "on": [
+      "point"
+     ]
+    },
+    "point.delete": {
+     "on": [
+      "point"
+     ]
+    },
+    "point.hide_lane": {
+     "on": [
+      "point"
+     ]
+    },
+    "section.loop": {
+     "on": [
+      "section"
+     ]
+    },
+    "section.rename": {
+     "on": [
+      "section"
+     ]
+    },
+    "section.repaint": {
+     "on": [
+      "section"
+     ]
+    },
+    "strip.colour": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.colour.*": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.delete": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.duplicate": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.regenerate.cover": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.regenerate.new_take": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.regenerate.repaint": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.rename": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.show_in_gallery": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.split_stems": {
+     "on": [
+      "strip"
      ]
     }
    }

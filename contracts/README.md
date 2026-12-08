@@ -6096,6 +6096,62 @@ held in the board's session and indexed to the block, so the block shows its ste
   (from `at_s`, or `pause`) and `scrub` (`at_s`); the summary's fields are the board's id, name, revision and length,
   its lanes with their block counts, the selection and the playhead. `navigate` takes `/magic` with `b` (a board id).
 
+## Mixer (API 1.148; alpha.13 row 7, plan 64 phases 1 and 2, board docs/mock/MixerBoard.dc.html; normative)
+
+A mix is audio takes on tracks with their strips and a master: one JSON document per mix (`MixDoc`), stored as
+revisions and edited by named ops tried first without saving, Magic's shape (Magic: edits by ops) for a document of
+its own. Owner, 2026-12-08: "Yes, build it". Phases 1 and 2 keep the mix in studio with its tools; the page, the live
+engine, the render (media job `mix`), stems and Send come in later phases.
+
+- **Mixes**: `GET /v1/studio/mixer/mixes` (newest `updated_at` first; `q`, `cursor`, `limit`), `POST` (an empty body:
+  "Untitled mix", no tracks, the master at −14 LUFS with its limiter on; `takes` makes a track per take, named by its
+  title, its clip the whole take at 0:00; `doc` starts it from a whole
+  document), `GET/PATCH/DELETE …/mixes/{mix_id}` (PATCH renames, no revision; DELETE is soft and takes its
+  revisions; the takes stay). **100 mixes** per user: the 101st is the 409 `You have 100 mixes; delete some first.`
+  Owner-scoped by `app_can_see` (another user's mix is 404 everywhere). A name is 1-80 characters. `Mix.takes` are the
+  document's takes by id (title, signed url, sound class, seconds, a song's sections); `duration_s` its last clip's end.
+- **The document** (`MixDoc`): `tracks[]` in order (at most **16**), each with `clips[]` (a take from `in` to `out`
+  seconds playing from `at`, its level and fades), `gain_db`, `pan` (-100 to 100), `mute`, `solo`, a `stem` part and a
+  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (3 bands), `compressor`,
+  `reverb` (the send to the one reverb bus), `delay` (`time_ms`, or `note` synced to `bpm`), `limiter`; `automation`
+  lanes `volume`, `pan`, `reverb`, `delay` (points `{t, v}`); `master` (`gain_db`, `lufs` −14, −16, −9 or null for as
+  mixed, `limiter`, `reference` take with `strength` and `match`); `sections[]` (named markers in time order);
+  `bpm` (absent: 120) and `reverb_kind` (room, hall, plate). Times are seconds, kept to the millisecond.
+- **The mix rules** (a whole document given to studio, and every edit's result): ids `[A-Za-z0-9_-]{1,40}`, unique
+  among tracks, clips and sections together; at most 16 tracks, 1000 clips, 64 sections, 500 points a lane; every
+  time 0 to 3600 s; clips on a track in time order and never overlapping, `out` after `in`, both fades within the
+  clip; automation points in time order, one per time, in the lane's range; sections one per time; levels -60 to 12
+  dB; each effect's ranges (`MixEQ` … `MixLimiter`). A broken rule is a 422 `{detail}` (`tracks[1].clips[0]: it
+  overlaps the clip before it`). Every take a document names that the stored one did not must be the caller's ready
+  **audio** take (`take <id> not found`, `<title> is not audio.`), and a clip's `out` within its take
+  (`<clip> runs past its take's end.`).
+- **Edits**: `POST …/mixes/{mix_id}/edits {base_revision, ops, dry_run?}` as Magic's: 1 to 200 ops (`MixOp`) in
+  order under the row lock, all or nothing, one revision per call (one undo undoes it); 409 `mix changed since you
+  opened it (now revision <n>)` when `base_revision` is not the current one. 200 `MixEditResult {revision, dry_run,
+  mix, diff, summary, warnings}`: `diff` by id (tracks as strips, clips, sections), `summary` what it changes in the
+  mixer's words (`Drums volume −1.5 → −4.5 dB; Rain volume automation 4 points`; an Assistant edit's revision keeps
+  it as its `ops_summary`). Refusals are `MagicEditError {detail, op_index}` in the mixer's words (`That track is
+  gone.`, `Vocals is taken there.`, `Split inside the clip.`, `That id is taken.`, `A mix has at most 16 tracks.`).
+- **The ops**: `track_add` (after `after`, else last), `track` (`set` name, stem, colour, gain_db, pan, mute, solo),
+  `track_move` (`by` -1 or 1), `track_delete` (its clips go), `track_duplicate` (under it, `<name> copy`),
+  `clip_add`, `clip_move` (`at`, onto `track`), `clip_trim` (`in` moves the head with its start, so the sound stays
+  where it plays; `out` the tail), `clip` (`set` gain_db, fade_in, fade_out; 0 or null takes one off),
+  `clip_split` (at a mix time inside it: the first keeps the fade in, the second the fade out), `clip_duplicate`
+  (right after it), `clip_delete`; `eq`, `compressor`, `reverb`, `delay`, `limiter` (`track`, `set`: the fields given
+  over what it has, a new one from its defaults; `time_ms` unsyncs a delay, `note` syncs it; null takes the effect
+  off: Reset); `automation` (`track`, `lane`, `points` whole; none clears it); `master` (`set` gain_db, lufs,
+  limiter, reference: given fields over what it has, null takes it off); `section_add`, `section`, `section_delete`;
+  `mix` (`set` bpm, reverb_kind). Absent ids: studio makes the first unused `t<n>`, `c<n>`, `s<n>`.
+- **History**: `GET …/revisions` (the last 100, newest first, `before`, `limit` ≤ 100; `tracks` per revision),
+  `POST …/undo` and `…/redo` `{revision}`, `POST …/restore {revision, to}`, as Magic's. `can_undo` and `can_redo` on
+  every `Mix`.
+- **Tools** (tools/catalog.json, surfaces assistant and mcp, served by studio): `list_mixes`, `create_mix`,
+  `show_mix` (the document, its takes, revision), `try_mix_edit` (a dry run: diff, warnings, summary), `edit_mix`
+  (the Assistant's card `mix_edit`: the change drawn with Apply; over helm mcp at once, destructive), `mix_revisions`,
+  `restore_mix` (card `mix_edit`), `delete_mix` (card `delete`; destructive). The page's menu items are
+  tools/actions.json screen `mixer` (`mix.*`, `strip.*`, `clip.*`, `section.*`, `master.*`, `chip.*`, `point.*`,
+  `lane.*`), pressed through the shell's `press` like every screen's.
+
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 
 - `DELETE /v1/studio/runs/{run_id}` removes a **finished** run (`failed`, `cancelled` or `succeeded`) from its

@@ -1253,6 +1253,1089 @@
           }
         ]
       }
+    },
+    "mixOps": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "description": "applied in order, all or nothing; ids you give new tracks, clips and sections are kept (unused ones), absent ones studio makes (t<n>, c<n>, s<n>); times are seconds",
+      "items": {
+        "type": "object",
+        "required": [
+          "op"
+        ],
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track"
+            ],
+            "additionalProperties": false,
+            "description": "track_add: a track (after `after`, absent: last)",
+            "properties": {
+              "op": {
+                "const": "track_add"
+              },
+              "track": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                    "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "stem": {
+                    "type": "string",
+                    "enum": [
+                      "vocals",
+                      "drums",
+                      "bass",
+                      "guitar",
+                      "piano",
+                      "other"
+                    ],
+                    "description": "a stem's part (Split stems)"
+                  },
+                  "colour": {
+                    "type": "string",
+                    "enum": [
+                      "teal",
+                      "amber",
+                      "rose",
+                      "sky",
+                      "emerald",
+                      "indigo"
+                    ],
+                    "description": "the strip's and clips' colour; absent: by stem, else by place"
+                  },
+                  "gain_db": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 12,
+                    "description": "dB"
+                  },
+                  "pan": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  }
+                }
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "track: a track's name, look, level, pan, mute and solo (null takes stem or colour off)",
+            "properties": {
+              "op": {
+                "const": "track"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "stem": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "vocals",
+                          "drums",
+                          "bass",
+                          "guitar",
+                          "piano",
+                          "other"
+                        ],
+                        "description": "a stem's part (Split stems)"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "colour": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "teal",
+                          "amber",
+                          "rose",
+                          "sky",
+                          "emerald",
+                          "indigo"
+                        ],
+                        "description": "the strip's and clips' colour; absent: by stem, else by place"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "gain_db": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 12,
+                    "description": "dB"
+                  },
+                  "pan": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  },
+                  "mute": {
+                    "type": "boolean"
+                  },
+                  "solo": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "by"
+            ],
+            "additionalProperties": false,
+            "description": "track_move: a track one place up (-1) or down (1)",
+            "properties": {
+              "op": {
+                "const": "track_move"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "by": {
+                "type": "integer",
+                "enum": [
+                  -1,
+                  1
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "track_delete: a track with its clips",
+            "properties": {
+              "op": {
+                "const": "track_delete"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "track_duplicate: a copy of a track under it, `<name> copy`, its clips with new ids",
+            "properties": {
+              "op": {
+                "const": "track_duplicate"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "new_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "clip"
+            ],
+            "additionalProperties": false,
+            "description": "clip_add: a clip on a track where it is free (`<track> is taken there.`)",
+            "properties": {
+              "op": {
+                "const": "clip_add"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "clip": {
+                "type": "object",
+                "required": [
+                  "take_id",
+                  "at",
+                  "out"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                    "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+                  },
+                  "take_id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "at": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "seconds on the mix (or in a take), kept to the millisecond"
+                  },
+                  "in": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "absent: 0"
+                  },
+                  "out": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "seconds on the mix (or in a take), kept to the millisecond"
+                  },
+                  "gain_db": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 12,
+                    "description": "dB"
+                  },
+                  "fade_in": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  },
+                  "fade_out": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "clip_move: a clip to `at`, on `track` (absent: its own)",
+            "properties": {
+              "op": {
+                "const": "clip_move"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "seconds on the mix (or in a take), kept to the millisecond"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "clip_trim: a clip's head (`in`: its start moves with it, the sound stays where it plays) or tail (`out`)",
+            "properties": {
+              "op": {
+                "const": "clip_trim"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "in": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "seconds on the mix (or in a take), kept to the millisecond"
+              },
+              "out": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "seconds on the mix (or in a take), kept to the millisecond"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "clip: a clip's level and fades (0 or null takes one off)",
+            "properties": {
+              "op": {
+                "const": "clip"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "gain_db": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": -60,
+                        "maximum": 12,
+                        "description": "dB"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fade_in": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "fade_out": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "at"
+            ],
+            "additionalProperties": false,
+            "description": "clip_split: a clip in two at mix time `at` (inside it); the second `new_id`",
+            "properties": {
+              "op": {
+                "const": "clip_split"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "at": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 3600,
+                "description": "seconds on the mix (or in a take), kept to the millisecond"
+              },
+              "new_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "clip_duplicate: a copy of a clip right after it on its track",
+            "properties": {
+              "op": {
+                "const": "clip_duplicate"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "new_id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "ids"
+            ],
+            "additionalProperties": false,
+            "description": "clip_delete: clips",
+            "properties": {
+              "op": {
+                "const": "clip_delete"
+              },
+              "ids": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1000,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                  "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "eq: a track's EQ: the fields given (a new one starts at 0 dB); null takes it off",
+            "properties": {
+              "op": {
+                "const": "eq"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "low_db": {
+                        "type": "number",
+                        "minimum": -18,
+                        "maximum": 18
+                      },
+                      "mid_db": {
+                        "type": "number",
+                        "minimum": -18,
+                        "maximum": 18
+                      },
+                      "high_db": {
+                        "type": "number",
+                        "minimum": -18,
+                        "maximum": 18
+                      },
+                      "low_hz": {
+                        "type": "number",
+                        "minimum": 20,
+                        "maximum": 500
+                      },
+                      "mid_hz": {
+                        "type": "number",
+                        "minimum": 200,
+                        "maximum": 8000
+                      },
+                      "high_hz": {
+                        "type": "number",
+                        "minimum": 2000,
+                        "maximum": 20000
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "compressor: a track's compressor (Gentle, Vocal, Punch are values); null takes it off",
+            "properties": {
+              "op": {
+                "const": "compressor"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "threshold_db": {
+                        "type": "number",
+                        "minimum": -60,
+                        "maximum": 0
+                      },
+                      "ratio": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 20
+                      },
+                      "makeup_db": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 24
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "reverb: a track's reverb send; null takes it off",
+            "properties": {
+              "op": {
+                "const": "reverb"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "send_db": {
+                        "type": "number",
+                        "minimum": -60,
+                        "maximum": 0
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "delay: a track's delay: time_ms unsyncs it, note syncs it to the bpm; null takes it off",
+            "properties": {
+              "op": {
+                "const": "delay"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "time_ms": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 2000
+                      },
+                      "note": {
+                        "type": "string",
+                        "enum": [
+                          "1/4",
+                          "1/8",
+                          "1/8.",
+                          "1/16"
+                        ],
+                        "description": "a delay synced to the bpm"
+                      },
+                      "feedback": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 95
+                      },
+                      "mix": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "ping_pong": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "limiter: a track's limiter; null takes it off",
+            "properties": {
+              "op": {
+                "const": "limiter"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "ceiling_db": {
+                        "type": "number",
+                        "minimum": -12,
+                        "maximum": 0
+                      },
+                      "release_ms": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 1000
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "track",
+              "lane",
+              "points"
+            ],
+            "additionalProperties": false,
+            "description": "automation: a track's automation lane, whole (empty or null clears it)",
+            "properties": {
+              "op": {
+                "const": "automation"
+              },
+              "track": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "lane": {
+                "type": "string",
+                "enum": [
+                  "volume",
+                  "pan",
+                  "reverb",
+                  "delay"
+                ],
+                "description": "volume: dB -60..12; pan: -100..100; reverb: the send, dB -60..0; delay: its mix, 0..100 %"
+              },
+              "points": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "t",
+                        "v"
+                      ],
+                      "additionalProperties": false,
+                      "properties": {
+                        "t": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 3600,
+                          "description": "seconds on the mix (or in a take), kept to the millisecond"
+                        },
+                        "v": {
+                          "type": "number",
+                          "minimum": -100,
+                          "maximum": 100,
+                          "description": "in the lane's range (MixLane)"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "master: the master: level, loudness target (null: as mixed), limiter and reference (null takes either off; given fields over what it has)",
+            "properties": {
+              "op": {
+                "const": "master"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "gain_db": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 12,
+                    "description": "dB"
+                  },
+                  "lufs": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "enum": [
+                          -14,
+                          -16,
+                          -9
+                        ],
+                        "description": "the master's loudness target"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "limiter": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "on": {
+                            "type": "boolean"
+                          },
+                          "ceiling_db": {
+                            "type": "number",
+                            "minimum": -12,
+                            "maximum": 0
+                          },
+                          "release_ms": {
+                            "type": "number",
+                            "minimum": 1,
+                            "maximum": 1000
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reference": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "take_id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "strength": {
+                            "type": "number",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "match": {
+                            "type": "boolean"
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "section"
+            ],
+            "additionalProperties": false,
+            "description": "section_add: a section marker (one per time)",
+            "properties": {
+              "op": {
+                "const": "section_add"
+              },
+              "section": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "at"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                    "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "at": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "seconds on the mix (or in a take), kept to the millisecond"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "section: a section's name or time",
+            "properties": {
+              "op": {
+                "const": "section"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "at": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "seconds on the mix (or in a take), kept to the millisecond"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "section_delete: a section marker",
+            "properties": {
+              "op": {
+                "const": "section_delete"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "mix: the mix's tempo (null: 120) and reverb room",
+            "properties": {
+              "op": {
+                "const": "mix"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "bpm": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 20,
+                        "maximum": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reverb_kind": {
+                    "type": "string",
+                    "enum": [
+                      "room",
+                      "hall",
+                      "plate"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
     }
   },
   "tools": {
@@ -8136,6 +9219,408 @@
           }
         }
       }
+    },
+    "list_mixes": {
+      "description": "Your mixes, newest first: name, revision, tracks, clips, length; q finds them by name.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/mixer/mixes"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "q": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "words that must all occur in the name (any case)"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/MixList"
+      }
+    },
+    "create_mix": {
+      "description": "Make a new mix: empty, or a track per audio take (its clip the whole take at 0:00); then open it with navigate /mixer, query m, and shape it with edit_mix.",
+      "mcp_description": "Make a new mix: empty, or a track per audio take (its clip the whole take at 0:00); then shape it with edit_mix.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "absent: Untitled mix"
+          },
+          "takes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "your audio takes (search_takes kind audio), a track each"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "name",
+          "revision"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "show_mix": {
+      "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects and automation, the master, sections, bpm, and its takes (title, seconds).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/mixer/mixes/{mix_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          }
+        },
+        "required": [
+          "mix_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix"
+        ],
+        "properties": {
+          "mix": {
+            "$ref": "../openapi.yaml#/components/schemas/Mix"
+          }
+        }
+      }
+    },
+    "try_mix_edit": {
+      "description": "Try edits on a mix without saving: the diff, the warnings and a summary, or the op that fails and why. Then propose the same ops with edit_mix.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes/{mix_id}/edits"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "base_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the revision the ops were planned on (show_mix's); a stale one is refused: read the mix again and re-plan"
+          },
+          "ops": {
+            "$ref": "#/$defs/mixOps"
+          }
+        },
+        "required": [
+          "mix_id",
+          "base_revision",
+          "ops"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "diff",
+          "warnings",
+          "summary"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "diff": {
+            "$ref": "../openapi.yaml#/components/schemas/MixDiff"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string",
+            "description": "what it changes, in the mixer's words"
+          }
+        }
+      }
+    },
+    "edit_mix": {
+      "description": "Propose edits on a mix: a card with Apply; the user's Apply saves them as one revision (one undo step, by Assistant in Versions). Try them first with try_mix_edit.",
+      "mcp_description": "Apply edits to a mix (all or nothing, one undo step, via mcp in Versions): the new revision, the diff (new ids in added), warnings and the summary, or the op that fails and why. Try them first with try_mix_edit.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "destructive": true,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes/{mix_id}/edits"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "base_revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the revision the ops were planned on (show_mix's); a stale one is refused: read the mix again and re-plan"
+          },
+          "ops": {
+            "$ref": "#/$defs/mixOps"
+          }
+        },
+        "required": [
+          "mix_id",
+          "base_revision",
+          "ops"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision",
+          "diff",
+          "warnings",
+          "summary"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "diff": {
+            "$ref": "../openapi.yaml#/components/schemas/MixDiff"
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "summary": {
+            "type": "string",
+            "description": "what it changes, in the mixer's words"
+          }
+        }
+      },
+      "card": "mix_edit"
+    },
+    "mix_revisions": {
+      "description": "A mix's history (the last 100 revisions, newest first: who, via what, which change, when).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/mixer/mixes/{mix_id}/revisions"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "only revisions below this one"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20,
+            "description": "default 10"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/MixRevisionList"
+      }
+    },
+    "restore_mix": {
+      "description": "Bring back a kept revision of a mix as a new revision (Versions; nothing is lost), after the user's Apply.",
+      "mcp_description": "Bring back a kept revision of a mix as a new revision (Versions; nothing is lost); revision is the current one.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "destructive": true,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes/{mix_id}/restore",
+        "GET /v1/studio/mixer/mixes/{mix_id}/revisions"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "revision",
+          "to"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the current revision"
+          },
+          "to": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the revision to bring back"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "revision"
+        ],
+        "properties": {
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the new revision"
+          }
+        }
+      },
+      "card": "mix_edit"
+    },
+    "delete_mix": {
+      "description": "Delete a mix with its history (its takes stay in the gallery). Cannot be undone.",
+      "mcp_description": "Delete a mix with its history (its takes stay in the gallery). No card over MCP: it deletes at once (the client asks before the call). Cannot be undone.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "destructive": true,
+      "roles": [],
+      "routes": [
+        "DELETE /v1/studio/mixer/mixes/{mix_id}",
+        "GET /v1/studio/mixer/mixes/{mix_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "card": "delete"
     }
   }
 }

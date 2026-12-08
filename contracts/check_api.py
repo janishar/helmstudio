@@ -156,7 +156,7 @@ def check_openapi() -> None:
 # that answers (nothing is lost or made; it costs a model run, the director skill says when)
 # 1.122: find_speakers makes a scan run that answers (seconds of GPU, nothing lost or made); 1.140: export_timeline
 # makes an export take with ffmpeg (no model, no tokens; nothing lost; plan 61)
-CARDLESS_WRITES = {"create_board", "cancel_runs", "listen", "find_speakers", "code_shot_go", "export_timeline",
+CARDLESS_WRITES = {"create_board", "create_mix", "cancel_runs", "listen", "find_speakers", "code_shot_go", "export_timeline",
                    "star_take"}  # alpha.12 row 5: a star is undone by another
 ASSISTANT_CARD_KINDS = {"delete", "plugin"}  # cards the server asks without a catalog tool: Clear all (a delete card); API 1.61 a plugin tool with a risk flag
 
@@ -311,6 +311,15 @@ def check_tools(schemas: dict[str, dict], registry: Registry) -> None:
                      f"(differ: {sorted(k for k in set(magic) | set(have) if magic.get(k) != have.get(k))})")
             if any(not o.get("description") for o in ops):
                 fail(f"tools/catalog.json {n}: every op needs a one-line description")
+    # 1.148: the Mixer's edit tools write out openapi MixOp's variants, the same way
+    mixer = {v["properties"]["op"]["const"]: (sorted(v["required"]), sorted(v["properties"]))
+             for v in spec["components"]["schemas"]["MixOp"]["oneOf"]}
+    for n in ("try_mix_edit", "edit_mix"):
+        ops = catalog["tools"][n]["input"]["properties"]["ops"]["items"]["oneOf"]
+        have = {o["properties"]["op"]["const"]: (sorted(o.get("required", [])), sorted(o["properties"])) for o in ops}
+        if have != mixer:
+            fail(f"tools/catalog.json {n}: ops must be openapi MixOp's variants "
+                 f"(differ: {sorted(k for k in set(mixer) | set(have) if mixer.get(k) != have.get(k))})")
     # 1.93: every copy of the standard request's description is one text, and it names a dialogue's turns, Run on
     # (host) and loop, so the model never applies Create's "@name: text" script to Magic (owner, 2026-11-27)
     texts = set()

@@ -4137,6 +4137,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/mixer/mixes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.148: the caller's mixes, newest `updated_at` first (then `id`), paginated
+         * @description contracts/README.md, Mixer. `q` matches the name; `cursor` / `limit` page the list (default 100: a user has at most 100 mixes).
+         */
+        get: operations["studioListMixes"];
+        put?: never;
+        /**
+         * From 1.148: a new mix (revision 1): empty, from takes, or from a document
+         * @description contracts/README.md, Mixer. An empty body is "Untitled mix" with no tracks, the master at −14 LUFS with its
+         *     limiter on. `takes` (your ready audio takes, at most 16) makes one track per take, named by its title, its
+         *     clip the whole take at 0:00. `doc` starts it from a whole document (the mix rules must hold; every take it names
+         *     must be your audio take). 409 at 100 mixes (`You have 100 mixes; delete some first.`). 422 `name must be 1-80
+         *     characters`, `doc and takes are not allowed together`, a mix rule (`tracks[2].clips[1]: it overlaps the clip
+         *     before it`), `take <id> not found`, `<title> is not audio.` or `<clip> runs past its take's end.`
+         */
+        post: operations["studioCreateMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** From 1.148: one mix at its current revision, with its takes */
+        get: operations["studioGetMix"];
+        put?: never;
+        post?: never;
+        /** From 1.148: delete a mix (soft): gone from every answer at once, with its revisions; its takes stay */
+        delete: operations["studioDeleteMix"];
+        options?: never;
+        head?: never;
+        /** From 1.148: rename (no revision; not undone) */
+        patch: operations["studioPatchMix"];
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.148: named ops applied in order, all or nothing (or tried: dry_run)
+         * @description contracts/README.md, Mixer: edits by ops. Applies `ops` (at most 200) in order with the mix rules to the
+         *     current document, which must be `base_revision`, and stores the result as one revision (one undo undoes the
+         *     call). `dry_run: true` answers the same and stores nothing (`revision` = the current one). An op that makes a
+         *     track, clip or section and leaves out its id gets one from studio (`t<n>`, `c<n>`, `s<n>`; answered in `diff`).
+         *     `X-Helm-Client` labels the revision's `via`. 409 `mix changed since you opened it (now revision <n>)` when
+         *     `base_revision` is not the current one (a dry run too). 422 `MagicEditError` when an op cannot apply
+         *     (`op_index` and the reason, `That track is gone.`), `take <id> not found`, `<title> is not audio.`,
+         *     `<clip> runs past its take's end.`, or `{detail}` for a body that does not fit (`ops[1]: unknown field x`;
+         *     `too_many_ops` past 200). Nothing is stored on any error.
+         */
+        post: operations["studioEditMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** From 1.148: the kept revisions (the last 100), newest first */
+        get: operations["studioListMixRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.148: write a kept revision's document forward as a new revision (Versions' Restore)
+         * @description The document of `to` stored as revision + 1 (`undo` goes back to the current one, redo is cleared); history is never rewritten. 409 when `revision` is not the current one; 422 `revision <n> is not kept`.
+         */
+        post: operations["studioRestoreMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.148: undo the latest edit (written forward as a new revision)
+         * @description 409 when `revision` is not the current one, or `nothing to undo`.
+         */
+        post: operations["studioUndoMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/redo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.148: redo the latest undo (written forward as a new revision)
+         * @description 409 when `revision` is not the current one, or `nothing to redo` (any edit after an undo clears redo).
+         */
+        post: operations["studioRedoMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/{path}": {
         parameters: {
             query?: never;
@@ -11485,6 +11638,463 @@ export interface components {
         MagicRevisionList: {
             revisions: components["schemas"]["MagicRevisionItem"][];
         };
+        /** @description a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>` */
+        MixId: string;
+        /** @description seconds on the mix (or in a take), kept to the millisecond */
+        MixSeconds: number;
+        /** @description dB */
+        MixGain: number;
+        /**
+         * @description a stem's part (Split stems)
+         * @enum {string}
+         */
+        MixStem: "vocals" | "drums" | "bass" | "guitar" | "piano" | "other";
+        /**
+         * @description the strip's and clips' colour; absent: by stem, else by place
+         * @enum {string}
+         */
+        MixColour: "teal" | "amber" | "rose" | "sky" | "emerald" | "indigo";
+        /**
+         * @description volume: dB -60..12; pan: -100..100; reverb: the send, dB -60..0; delay: its mix, 0..100 %
+         * @enum {string}
+         */
+        MixLane: "volume" | "pan" | "reverb" | "delay";
+        /**
+         * @description the master's loudness target
+         * @enum {number}
+         */
+        MixLUFS: -14 | -16 | -9;
+        /**
+         * @description a delay synced to the bpm
+         * @enum {string}
+         */
+        MixNote: "1/4" | "1/8" | "1/8." | "1/16";
+        /** @description one mix: sections in time order, tracks in order with their clips and strips, the master (contracts/README.md, Mixer: the mix rules) */
+        MixDoc: {
+            /** @description the tempo a synced delay follows; absent: 120 */
+            bpm?: number;
+            /**
+             * @description the one reverb bus's room
+             * @enum {string}
+             */
+            reverb_kind: "room" | "hall" | "plate";
+            sections: components["schemas"]["MixSection"][];
+            tracks: components["schemas"]["MixTrack"][];
+            master: components["schemas"]["MixMaster"];
+        };
+        /** @description a named marker; it runs to the next one (or the mix's end) */
+        MixSection: {
+            id: components["schemas"]["MixId"];
+            name: string;
+            at: components["schemas"]["MixSeconds"];
+        };
+        /** @description a track and its strip; an effect absent is off (no chip value), `on: false` is bypassed */
+        MixTrack: {
+            id: components["schemas"]["MixId"];
+            name: string;
+            stem?: components["schemas"]["MixStem"];
+            colour?: components["schemas"]["MixColour"];
+            gain_db: components["schemas"]["MixGain"];
+            /** @description -100 left, 0 centre, 100 right (L12, C, R18) */
+            pan: number;
+            mute: boolean;
+            /** @description any soloed track: only soloed tracks play (Play and the render) */
+            solo: boolean;
+            /** @description in time order, never overlapping */
+            clips: components["schemas"]["MixClip"][];
+            eq?: components["schemas"]["MixEQ"];
+            compressor?: components["schemas"]["MixCompressor"];
+            reverb?: components["schemas"]["MixReverb"];
+            delay?: components["schemas"]["MixDelay"];
+            limiter?: components["schemas"]["MixLimiter"];
+            /** @description lanes with points; a lane's points replace its control while it plays */
+            automation?: {
+                volume?: components["schemas"]["MixPoints"];
+                pan?: components["schemas"]["MixPoints"];
+                reverb?: components["schemas"]["MixPoints"];
+                delay?: components["schemas"]["MixPoints"];
+            };
+        };
+        /** @description in time order, one per time */
+        MixPoints: components["schemas"]["MixPoint"][];
+        MixPoint: {
+            t: components["schemas"]["MixSeconds"];
+            /** @description in the lane's range (MixLane) */
+            v: number;
+        };
+        /** @description a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in); `out` within the take */
+        MixClip: {
+            id: components["schemas"]["MixId"];
+            /**
+             * Format: uuid
+             * @description your audio take
+             */
+            take_id: string;
+            at: components["schemas"]["MixSeconds"];
+            in: components["schemas"]["MixSeconds"];
+            out: components["schemas"]["MixSeconds"];
+            gain_db?: components["schemas"]["MixGain"];
+            /** @description seconds; both fades within the clip */
+            fade_in?: number;
+            fade_out?: number;
+        };
+        /** @description 3 bands: low shelf, peak, high shelf (new: 0 dB at 120 Hz, 1.2 kHz, 8 kHz) */
+        MixEQ: {
+            on: boolean;
+            low_db: number;
+            mid_db: number;
+            high_db: number;
+            low_hz: number;
+            mid_hz: number;
+            high_hz: number;
+        };
+        /** @description new: -18 dB, 3:1, +0 dB */
+        MixCompressor: {
+            on: boolean;
+            threshold_db: number;
+            ratio: number;
+            makeup_db: number;
+        };
+        /** @description the send to the reverb bus (new: -18 dB) */
+        MixReverb: {
+            on: boolean;
+            send_db: number;
+        };
+        /** @description exactly one of time_ms and note (new: 1/8, 35 %, 20 %) */
+        MixDelay: {
+            on: boolean;
+            time_ms?: number;
+            note?: components["schemas"]["MixNote"];
+            /** @description % */
+            feedback: number;
+            /** @description % */
+            mix: number;
+            ping_pong: boolean;
+        };
+        /** @description new: -1 dB, 50 ms */
+        MixLimiter: {
+            on: boolean;
+            ceiling_db: number;
+            release_ms: number;
+        };
+        /** @description a track whose tone, width and loudness the master matches (new: 70 %, match on) */
+        MixReference: {
+            /**
+             * Format: uuid
+             * @description your audio take
+             */
+            take_id: string;
+            /** @description % */
+            strength: number;
+            match: boolean;
+        };
+        /** @description the master strip: B in A/B (Mix vs Master) plays it */
+        MixMaster: {
+            gain_db: components["schemas"]["MixGain"];
+            /** @description null: as mixed */
+            lufs: components["schemas"]["MixLUFS"] | null;
+            limiter?: components["schemas"]["MixLimiter"];
+            reference?: components["schemas"]["MixReference"];
+        };
+        MixTake: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @description signed */
+            url: string;
+            sound?: components["schemas"]["SoundClass"];
+            duration_s: number;
+            /** @description a song's tagged parts */
+            sections?: components["schemas"]["AudioSection"][];
+        };
+        Mix: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            revision: number;
+            doc: components["schemas"]["MixDoc"];
+            /** @description its last clip's end */
+            duration_s: number;
+            /** @description the takes the document names, by id (one deleted since is left out) */
+            takes: {
+                [key: string]: components["schemas"]["MixTake"];
+            };
+            can_undo: boolean;
+            can_redo: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MixSummary: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            revision: number;
+            tracks: number;
+            clips: number;
+            duration_s: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        MixList: {
+            mixes: components["schemas"]["MixSummary"][];
+            /** @description pass as `cursor` for the next page; null on the last page */
+            next_cursor: string | null;
+        };
+        MixCreate: {
+            /** @description absent: Untitled mix */
+            name?: string;
+            /** @description a track per take, its clip the whole take at 0:00 */
+            takes?: string[];
+            doc?: components["schemas"]["MixDoc"];
+        };
+        MixPatch: {
+            name: string;
+        };
+        MixTrackNew: {
+            id?: components["schemas"]["MixId"];
+            name: string;
+            stem?: components["schemas"]["MixStem"];
+            colour?: components["schemas"]["MixColour"];
+            gain_db?: components["schemas"]["MixGain"];
+            pan?: number;
+        };
+        MixClipNew: {
+            id?: components["schemas"]["MixId"];
+            /** Format: uuid */
+            take_id: string;
+            at: components["schemas"]["MixSeconds"];
+            /** @description absent: 0 */
+            in?: components["schemas"]["MixSeconds"];
+            out: components["schemas"]["MixSeconds"];
+            gain_db?: components["schemas"]["MixGain"];
+            fade_in?: number;
+            fade_out?: number;
+        };
+        /** @description one named edit (contracts/README.md, Mixer: edits by ops); every op's fields are closed; a set's fields absent are kept */
+        MixOp: {
+            /** @constant */
+            op: "track_add";
+            track: components["schemas"]["MixTrackNew"];
+            after?: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "track";
+            id: components["schemas"]["MixId"];
+            set: {
+                name?: string;
+                stem?: components["schemas"]["MixStem"] | null;
+                colour?: components["schemas"]["MixColour"] | null;
+                gain_db?: components["schemas"]["MixGain"];
+                pan?: number;
+                mute?: boolean;
+                solo?: boolean;
+            };
+        } | {
+            /** @constant */
+            op: "track_move";
+            id: components["schemas"]["MixId"];
+            /** @enum {integer} */
+            by: -1 | 1;
+        } | {
+            /** @constant */
+            op: "track_delete";
+            id: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "track_duplicate";
+            id: components["schemas"]["MixId"];
+            new_id?: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "clip_add";
+            track: components["schemas"]["MixId"];
+            clip: components["schemas"]["MixClipNew"];
+        } | {
+            /** @constant */
+            op: "clip_move";
+            id: components["schemas"]["MixId"];
+            at: components["schemas"]["MixSeconds"];
+            track?: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "clip_trim";
+            id: components["schemas"]["MixId"];
+            in?: components["schemas"]["MixSeconds"];
+            out?: components["schemas"]["MixSeconds"];
+        } | {
+            /** @constant */
+            op: "clip";
+            id: components["schemas"]["MixId"];
+            set: {
+                gain_db?: components["schemas"]["MixGain"] | null;
+                fade_in?: number | null;
+                fade_out?: number | null;
+            };
+        } | {
+            /** @constant */
+            op: "clip_split";
+            id: components["schemas"]["MixId"];
+            at: components["schemas"]["MixSeconds"];
+            new_id?: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "clip_duplicate";
+            id: components["schemas"]["MixId"];
+            new_id?: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "clip_delete";
+            ids: components["schemas"]["MixId"][];
+        } | {
+            /** @constant */
+            op: "eq";
+            track: components["schemas"]["MixId"];
+            set: {
+                on?: boolean;
+                low_db?: number;
+                mid_db?: number;
+                high_db?: number;
+                low_hz?: number;
+                mid_hz?: number;
+                high_hz?: number;
+            } | null;
+        } | {
+            /** @constant */
+            op: "compressor";
+            track: components["schemas"]["MixId"];
+            set: {
+                on?: boolean;
+                threshold_db?: number;
+                ratio?: number;
+                makeup_db?: number;
+            } | null;
+        } | {
+            /** @constant */
+            op: "reverb";
+            track: components["schemas"]["MixId"];
+            set: {
+                on?: boolean;
+                send_db?: number;
+            } | null;
+        } | {
+            /** @constant */
+            op: "delay";
+            track: components["schemas"]["MixId"];
+            set: {
+                on?: boolean;
+                time_ms?: number;
+                note?: components["schemas"]["MixNote"];
+                feedback?: number;
+                mix?: number;
+                ping_pong?: boolean;
+            } | null;
+        } | {
+            /** @constant */
+            op: "limiter";
+            track: components["schemas"]["MixId"];
+            set: {
+                on?: boolean;
+                ceiling_db?: number;
+                release_ms?: number;
+            } | null;
+        } | {
+            /** @constant */
+            op: "automation";
+            track: components["schemas"]["MixId"];
+            lane: components["schemas"]["MixLane"];
+            points: components["schemas"]["MixPoint"][] | null;
+        } | {
+            /** @constant */
+            op: "master";
+            set: {
+                gain_db?: components["schemas"]["MixGain"];
+                lufs?: components["schemas"]["MixLUFS"] | null;
+                limiter?: {
+                    on?: boolean;
+                    ceiling_db?: number;
+                    release_ms?: number;
+                } | null;
+                reference?: {
+                    /** Format: uuid */
+                    take_id?: string;
+                    strength?: number;
+                    match?: boolean;
+                } | null;
+            };
+        } | {
+            /** @constant */
+            op: "section_add";
+            section: {
+                id?: components["schemas"]["MixId"];
+                name: string;
+                at: components["schemas"]["MixSeconds"];
+            };
+        } | {
+            /** @constant */
+            op: "section";
+            id: components["schemas"]["MixId"];
+            set: {
+                name?: string;
+                at?: components["schemas"]["MixSeconds"];
+            };
+        } | {
+            /** @constant */
+            op: "section_delete";
+            id: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "mix";
+            set: {
+                bpm?: number | null;
+                /** @enum {string} */
+                reverb_kind?: "room" | "hall" | "plate";
+            };
+        };
+        MixEdits: {
+            /** @description the revision the ops were planned on (409 when it is not the current one) */
+            base_revision: number;
+            ops: components["schemas"]["MixOp"][];
+            /**
+             * @description try it: the same answer, nothing stored
+             * @default false
+             */
+            dry_run?: boolean;
+        };
+        /** @description what changed, by id, in document order (studio-made ids in `added`); `tracks` are strips (a clip's change is in `clips`) */
+        MixDiff: {
+            tracks: components["schemas"]["MagicIdDiff"];
+            clips: components["schemas"]["MagicIdDiff"];
+            sections: components["schemas"]["MagicIdDiff"];
+        };
+        MixEditResult: {
+            /** @description the stored revision; a dry run: the current one */
+            revision: number;
+            dry_run: boolean;
+            /** @description as GET answers it (a dry run: what it would be) */
+            mix: components["schemas"]["Mix"];
+            diff: components["schemas"]["MixDiff"];
+            /** @description what it changes in the mixer's words (`Drums volume −1.5 → −4.5 dB`) */
+            summary: string;
+            /** @description never a refusal */
+            warnings: string[];
+        };
+        MixRevisionItem: {
+            revision: number;
+            /** @enum {string} */
+            by: "user" | "studio";
+            /** @enum {string|null} */
+            via: "web" | "api" | "mcp" | "assistant" | null;
+            /** Format: date-time */
+            saved_at: string;
+            /** @description the op names of an /edits call, else the write's kind (create, undo, redo, restore); an Assistant's edit: its summary */
+            ops_summary: string;
+            tracks: number;
+        };
+        MixRevisionList: {
+            revisions: components["schemas"]["MixRevisionItem"][];
+        };
         MagicSnapshot: {
             /** Format: uuid */
             id: string;
@@ -12539,6 +13149,8 @@ export interface components {
         MagicSheetLayoutId: string;
         /** @description from 1.82: a send's UUID (malformed = 404) */
         MagicSendId: string;
+        /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+        MixId: string;
     };
     requestBodies: never;
     headers: never;
@@ -18647,6 +19259,304 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioListMixes: {
+        parameters: {
+            query?: {
+                /** @description from 1.92: every whitespace-separated word must occur, case-insensitively, in the fields the list names (contracts/README.md, Search in lists); blank = no filter; longer = 422 */
+                q?: components["parameters"]["Q"];
+                /** @description `next_cursor` of the previous page; opaque (malformed = 422) */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description from 1.92: the page size; the default is the list's old cap, so a caller without `limit` gets what it got before */
+                limit?: components["parameters"]["ListLimit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the mixes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioCreateMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MixCreate"];
+            };
+        };
+        responses: {
+            /** @description the mix */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioGetMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the mix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioDeleteMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioPatchMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixPatch"];
+            };
+        };
+        responses: {
+            /** @description the mix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioEditMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixEdits"];
+            };
+        };
+        responses: {
+            /** @description the result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixEditResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["MagicEditUnprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioListMixRevisions: {
+        parameters: {
+            query?: {
+                /** @description only revisions below this one (paging) */
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixRevisionList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioRestoreMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicRestore"];
+            };
+        };
+        responses: {
+            /** @description the mix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioUndoMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicRevision"];
+            };
+        };
+        responses: {
+            /** @description the mix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioRedoMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MagicRevision"];
+            };
+        };
+        responses: {
+            /** @description the mix */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mix"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
     };
