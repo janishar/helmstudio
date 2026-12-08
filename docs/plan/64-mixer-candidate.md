@@ -151,6 +151,24 @@ MIDI in this plan).
 9. **How much to copy.** Decided (owner, 2026-12-08): design only, our own code, no credit needed.
 10. **Release.** alpha.13 rows · later. Default: a release row only once the owner says build.
 
+## Decided by the owner (2026-12-08)
+
+1. Placement: own page next to Magic.
+2. Stems: both, picked per split: htdemucs (4 stems, installed) by default, BS-Roformer (6 stems) as an option once its
+   pack is added (research its checkpoints and licences first; the owner picks the model).
+3. Effects per channel: EQ 3-band, compressor, reverb send, **plus delay and limiter** (each with a matching ffmpeg
+   filter for the export).
+4. Mastering: ffmpeg loudnorm + true-peak limiter with LUFS chips (−14, −16, −9), **plus matching a reference track**
+   (needs a non-GPL library: research and compare, the owner picks; Matchering stays out).
+5. A/B: Mix vs Master.
+6. Automation: volume, pan **and the effect sends** (reverb, delay).
+7. Tracks: 16 per mix.
+8. Output: one mixed (and mastered) take; Send stems to Timeline as a second action.
+9. Copy: design only, our own code.
+
+The board needs small additions for 3, 4 and 6 (delay and limiter popups, a reference-track control on the master,
+send automation lanes) before the build.
+
 ## Alternatives (2026-12-08)
 
 Owner: "any other laternaitive to this repo any where similar features". Research only. Copy = can code go into our
