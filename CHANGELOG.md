@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.1.0-alpha.12 (2026-12-08)
+
+A redesigned studio, stars on any take, and files for the Assistant.
+
+### What's new
+
+- **Redesign.** Every screen rebuilt to the new design system: the rail, buttons, dialogs, menus, cards, Create,
+  Gallery, Magic, Timeline, Pipelines, Settings, Models and the Assistant. Create's kinds as icons, the page never
+  scrolls; Settings pages at most 960 px wide with icons in the left panel, their editors open as dialogs; no
+  underlined links; the rail answers a click at once.
+- **Star anywhere.** A star on every take, clip, block and picker tile and in every right-click menu.
+- **The Assistant attaches files:** pictures, audio, text files (txt, md, csv, json, srt, fountain…) and PDF text. A
+  provider limit says why ("Claude limit reached · resets 4:30"); a lean 200k token window by default; each screen
+  sends only its own tools; the floating Assistant's height drags.
+- **Code shots:** an `Effects:` line places sound effects (a gull, waves) as cues; prompt-cache hits count a tenth
+  against the token budget; a code take names its prompt in What went in.
+- **Magic:** Play shows the transitions as Send bakes them (wipe, fade through black, morph); the player floats while
+  the side panel stays open.
+- **Timeline Export dialog:** a preview strip (first frame, length, size, fps, ≈ file size), presets as tiles,
+  settings as cards, re-encode notes as warning chips. Big exports finish (multipart uploads no longer re-encode).
+- **Create:** audio and video inputs named as such; What went in shows a song's lyrics, with Copy; Reuse settings.
+- **Upscale** shows each model's peak memory against the budget; a step's run report shows as its stats.
+- **Memory gate:** a local LLM server's memory is held only while it runs.
+- **Mac app:** its stack serves the studio over https with HTTP/2; **Connect Claude Code** in Settings adds the
+  helmstudio MCP server to Claude Code, signed in from the app.
+- **`helm mcp`:** upload takes audio (wav, mp3, m4a), `batch_control`, `stop_batch`, `manage_timeline`,
+  `delete_timeline`, `star_take`. The Assistant and `helm mcp` can do all of the above.
+
+### Known limits
+
+Same as 0.1.0-alpha.11, and:
+
+- The Mac app's https and Connect Claude Code were tested but not walked in a built app yet.
+- The browser journeys (Playwright e2e) were not run for this release.
+- The Assistant does not attach video yet (alpha.13).
+- Code shots: single-line texts (narration) still get credits' Role and Name boxes.
+
 ## 0.1.0-alpha.11 (2026-12-07)
 
 Code shots: short films an AI writes as code, rendered frame by frame. And Export settings with presets.
