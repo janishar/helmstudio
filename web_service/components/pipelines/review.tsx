@@ -10,8 +10,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ErrorNote, Info } from "@/components/kit";
 import { FullScreen } from "@/components/media";
-import { openMenu } from "@/components/context-menu";
-import { takeActions } from "@/components/take/dialogs";
+import { menuGroups, openMenu } from "@/components/context-menu";
+import { takeGroups } from "@/components/take/dialogs";
 import { MemoryPanel } from "@/components/pipelines/memory";
 import { StateChip, followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, okOr, type S } from "@/lib/api";
@@ -329,19 +329,22 @@ function ReviewRow({
                 onContextMenu={(e) =>
                   openMenu(e, {
                     title: `Take ${i + 1}`,
-                    items: [
-                      ...takeActions({
+                    // the shared group order (Menus 1.2): Run, Take, then Download under Organise
+                    items: menuGroups({
+                      ...takeGroups({
                         id: c.take_id,
                         kind: c.kind,
                         title: `Row ${item.row} · take ${i + 1}`,
                       }),
-                      c.kind === "audio" &&
-                        audioDownloadItem(
-                          { id: "take.download", label: "Download", icon: Download },
-                          c.take_id,
-                          onError,
-                        ),
-                    ],
+                      organise: [
+                        c.kind === "audio" &&
+                          audioDownloadItem(
+                            { id: "take.download", label: "Download", icon: Download },
+                            c.take_id,
+                            onError,
+                          ),
+                      ],
+                    }),
                   })
                 }
               >

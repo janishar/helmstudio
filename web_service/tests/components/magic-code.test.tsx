@@ -464,8 +464,10 @@ describe("a Code shot's menu (frame 4)", () => {
     expect(a.codeChange).toHaveBeenNthCalledWith(1, "c1", "t1");
     expect(a.codeChange).toHaveBeenNthCalledWith(2, "c1", "t1", true);
     const l = labels(m.items);
-    expect(l.indexOf("Pin take 1")).toBeLessThan(l.indexOf("Edit code shot…"));
+    // the shared group order (Menus 1.2): Show, Re-render… (Run), then the take's rows with Pin last
+    expect(l.indexOf("Re-render…")).toBeLessThan(l.indexOf("Edit code shot…"));
     expect(l.indexOf("Edit code shot…")).toBeLessThan(l.indexOf("Download code"));
+    expect(l.indexOf("Download code")).toBeLessThan(l.indexOf("Pin take 1"));
   });
 });
 

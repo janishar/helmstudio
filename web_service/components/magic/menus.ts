@@ -1756,64 +1756,68 @@ export function takeMenu(
 ): { title: string; items: Item[] } {
   const pinned = b.pinned === take;
   const info = a.takes[take];
+  const done = info?.status === "done";
+  const code = done && isCodeBlock(b);
+  // the shared group order (Menus 1.2): Show; Re-render…; the take's rows and Pin; Download, Copy take id
   return {
     title: `Take ${n}`,
-    items: [
-      { id: "take.show", label: "Show", icon: Eye, onPick: show },
-      // plan 56: the shared What went in and Compare with original (an upscale's source)
-      ...(info?.status === "done"
-        ? takeActions(
-            { id: take, kind: info.kind, of: info.of, title: `${b.name} · take ${n}` },
-            { code: false },
-          )
-        : []),
-      pinned
-        ? {
-            id: "take.unpin",
-            label: "Unpin",
-            icon: Pin,
-            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
-          }
-        : {
-            id: "take.pin",
-            label: `Pin take ${n}`,
-            icon: Pin,
-            onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take } }),
-          },
-      // API 1.138 (MagicCodeShots frame 4): a Code shot's take, edited through the board so the new take joins it
-      ...(info?.status === "done" && isCodeBlock(b)
-        ? ([
-            {
-              id: "take.code_edit",
-              label: "Edit code shot…",
-              icon: Pencil,
-              off: a.codeChange ? undefined : SOON.dialog,
-              onPick: () => a.codeChange?.(b.id, take),
+    items: menuGroups({
+      open: [{ id: "take.show", label: "Show", icon: Eye, onPick: show }],
+      run: [
+        code && {
+          id: "take.code_rerender",
+          label: "Re-render…",
+          icon: RefreshCw,
+          off: a.codeChange ? undefined : SOON.dialog,
+          onPick: () => a.codeChange?.(b.id, take, true),
+        },
+      ],
+      take: [
+        // plan 56: the shared What went in and Compare with original (an upscale's source)
+        ...(done
+          ? takeActions(
+              { id: take, kind: info.kind, of: info.of, title: `${b.name} · take ${n}` },
+              { code: false },
+            )
+          : []),
+        // API 1.138 (MagicCodeShots frame 4): a Code shot's take, edited through the board so the new take joins it
+        code && {
+          id: "take.code_edit",
+          label: "Edit code shot…",
+          icon: Pencil,
+          off: a.codeChange ? undefined : SOON.dialog,
+          onPick: () => a.codeChange?.(b.id, take),
+        },
+        code && {
+          id: "take.code_download",
+          label: "Download code",
+          icon: Download,
+          yours: true,
+          onPick: () => void downloadCode(take).catch((e) => a.fail?.(String(e?.message ?? e))),
+        },
+        pinned
+          ? {
+              id: "take.unpin",
+              label: "Unpin",
+              icon: Pin,
+              onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: null } }),
+            }
+          : {
+              id: "take.pin",
+              label: `Pin take ${n}`,
+              icon: Pin,
+              onPick: () => a.edit({ op: "block", id: b.id, set: { pinned: take } }),
             },
-            {
-              id: "take.code_rerender",
-              label: "Re-render…",
-              icon: RefreshCw,
-              off: a.codeChange ? undefined : SOON.dialog,
-              onPick: () => a.codeChange?.(b.id, take, true),
-            },
-            {
-              id: "take.code_download",
-              label: "Download code",
-              icon: Download,
-              yours: true,
-              onPick: () => void downloadCode(take).catch((e) => a.fail?.(String(e?.message ?? e))),
-            },
-          ] as MenuItem[])
-        : []),
-      info?.status === "done" &&
-        info.kind === "audio" &&
-        audioDownloadItem({ id: "take.download", label: "Download", icon: Download }, take, (x) =>
-          a.fail?.(x),
-        ),
-      "-",
-      { id: "take.copy_id", label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
-    ],
+      ],
+      organise: [
+        done &&
+          info.kind === "audio" &&
+          audioDownloadItem({ id: "take.download", label: "Download", icon: Download }, take, (x) =>
+            a.fail?.(x),
+          ),
+        { id: "take.copy_id", label: "Copy take id", icon: Copy, onPick: () => a.copyText(take) },
+      ],
+    }),
   };
 }
 
