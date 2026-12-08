@@ -261,7 +261,7 @@ func (c *client) put(ctx context.Context, uploadURL string, body io.Reader, size
 	}
 	req.ContentLength = size
 	req.Header.Set("Content-Type", ct)
-	resp, err := c.http.Do(req)
+	resp, err := c.hc().Do(req)
 	if err != nil {
 		return err
 	}

@@ -4205,6 +4205,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description API 1.147 (plan 63 phase H): a new session (its own refresh-token family) for the caller of a valid access token, so a second client (the Mac app's helm, sent with the helm key) never spends the first one's refresh token. `refresh_token` must be the live refresh token of the access token's own session (checked, not spent), so an access token alone can't become a 30-day session. Signing either out leaves the other. Kong rate-limits it per IP like sign-in. */
+        post: operations["authNewSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/signout": {
         parameters: {
             query?: never;
@@ -18822,6 +18839,32 @@ export interface operations {
             /** @description unknown, expired, revoked or already-used refresh token (reuse revokes the whole family), or the user is disabled: "invalid or expired token" */
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["AuthUnprocessable"];
+            429: components["responses"]["GatewayRateLimited"];
+        };
+    };
+    authNewSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description a new session for the same user */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             429: components["responses"]["GatewayRateLimited"];
         };
     };

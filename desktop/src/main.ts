@@ -14,6 +14,7 @@ import * as updates from './update';
 import { spellingOf, isWord } from './spelling';
 import { localPath, tilde } from './folders';
 import * as rules from './rules';
+import * as cc from './claude';
 import shipped from '../stack.json';
 import type { Cfg, Cmd, Exec, Issue, PageSnap, PipeOpts, RunnerIssue, RunOpts, Snap, Snapshot, TitledError, Upd } from './types';
 
@@ -482,6 +483,11 @@ async function startUp(again?: 'restart' | 'resize') {
   if (result === 'done') {
     await signIn();
     if (!settings.installed || settings.version !== version) Object.assign(settings, { installed: true, version }).save();
+    try {
+      cc.keepUrl(ccCtx().home, ccCtx().helm, cfg.studioUrl); // a port picked meanwhile (2c)
+    } catch (e) {
+      logError(e);
+    }
     phase = 'ready';
     stackUp = true;
     outage.record(true, Date.now());
@@ -541,14 +547,15 @@ async function restartWith(again: 'restart' | 'resize') {
   startUp(again);
 }
 
-// ---------- settings (board Desktop.dc.html frame 12): the VM's size
+// ---------- settings (board Desktop.dc.html frame 12): the VM's size; Claude Code (RedesignPipelinesEntry P13)
 
 let setWin: BrowserWindow | null = null;
 function showSettings() {
   if (setWin && !setWin.isDestroyed()) return reveal(setWin);
+  if (ccState?.state !== 'busy') ccState = null; // the row's state read again at each open
   setWin = new BrowserWindow({
     width: 420,
-    height: 380,
+    height: 470,
     resizable: false,
     fullscreenable: false,
     minimizable: false,
@@ -581,6 +588,52 @@ async function saveVm(e: IpcMainInvokeEvent, vm: Record<string, unknown> | null)
   setWin.close();
   restartWith('resize');
   return { restart: true };
+}
+
+// Connect Claude Code (plan 63 phase H, src/claude.ts): the row's state, kept while a Connect runs or after it failed;
+// else read again at each Settings open
+const ccCtx = (): cc.Ctx => ({
+  home: app.getPath('home'),
+  helm: path.join(res, 'bin', 'helm'),
+  url: cfg.studioUrl,
+  httpUrl: rules.httpUrl(cfg),
+  secrets: path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS),
+  run,
+});
+let ccState: cc.CcState | null = null;
+const ccNow = (): cc.CcState => ccState || { state: cc.connected(ccCtx().home, ccCtx().helm) ? 'on' : 'off' };
+function setCc(next: cc.CcState | null) {
+  ccState = next && ['busy', 'failed', 'none'].includes(next.state) ? next : null;
+  if (setWin && !setWin.isDestroyed()) setWin.webContents.send('cc', ccNow());
+}
+
+async function ccAct(e: IpcMainInvokeEvent, action: unknown) {
+  if (!setWin || setWin.isDestroyed() || e.sender !== setWin.webContents || ccState?.state === 'busy') return;
+  if (action === 'get') return void openExternal('https://claude.com/claude-code');
+  if (action === 'disconnect') return setCc(await cc.disconnect(ccCtx()));
+  if (action !== 'connect') return;
+  setCc({ state: 'busy' });
+  const jar = session.fromPartition('persist:studio').cookies;
+  const r = await cc
+    .connect({
+      ...ccCtx(),
+      ready: phase === 'ready' && !fake,
+      tokens: async () => {
+        const [at, rt] = await Promise.all(['helm_at', 'helm_rt'].map(async (name) => (await jar.get({ url: cfg.studioUrl, name }))[0]?.value));
+        return at && rt ? { access: at, refresh: rt } : null;
+      },
+      reload: () =>
+        new Promise<void>((done) => {
+          if (!studioWin || studioWin.isDestroyed() || studioPage) return done();
+          const t = setTimeout(done, 15000);
+          studioWin.webContents.once('did-finish-load', () => (clearTimeout(t), done()));
+          studioWin.webContents.reload();
+        }),
+      replace: async () =>
+        (await dialog.showMessageBox(setWin!, { message: 'Replace helmstudio server?', buttons: ['Replace', 'Cancel'], defaultId: 0, cancelId: 1 })).response === 0,
+    })
+    .catch((err: Error) => (logError(err), { state: 'failed', reason: 'Couldn’t add server' }) as cc.CcState);
+  setCc(r);
 }
 
 async function restartRunners() {
@@ -747,6 +800,8 @@ function installUpdate() {
 
 ipcMain.handle('vm-hello', () => stack.vmState());
 ipcMain.handle('vm-save', saveVm);
+ipcMain.handle('cc-hello', () => ccNow());
+ipcMain.handle('cc', ccAct);
 ipcMain.handle('upd-hello', () => updSnap());
 ipcMain.on('upd', (_e, action: string) => {
   if (action === 'install' && ['available', 'dlfail', 'sumfail'].includes(upd.state)) downloadUpdate();

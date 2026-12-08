@@ -93,7 +93,10 @@ check at a file shaped like GitHub's releases list; `HELMSTUDIO_HIDE=1` keeps th
 
 ## Use it from Claude (MCP)
 
-`helm` ships inside the app. Sign in once (it asks for the admin password), then add it to Claude Code:
+Settings (⌘,) › Claude Code › **Connect**: the app adds its `helm` to Claude Code (user scope) and signs it in
+with your studio session. Restart running Claude Code sessions to pick it up. **Disconnect** undoes both.
+
+By hand instead (a `helm login` wins over Connect):
 
 ```sh
 /Applications/helmstudio.app/Contents/Resources/bin/helm login --url http://127.0.0.1:8310 --email <admin email> \

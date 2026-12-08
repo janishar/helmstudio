@@ -511,7 +511,7 @@ func (c *client) download(ctx context.Context, r run, dir, format string, stdout
 			return err
 		}
 		dest := filepath.Join(dir, r.ID+"_"+filepath.Base(name))
-		if err := fetch(ctx, c.http, link, dest); err != nil {
+		if err := fetch(ctx, c.hc(), link, dest); err != nil {
 			return fmt.Errorf("output %d: %w", o.Index, err)
 		}
 		if o.TakeID != "" {

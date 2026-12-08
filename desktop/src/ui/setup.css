@@ -90,4 +90,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .stp input::-webkit-inner-spin-button{-webkit-appearance:none}
 .vr .rg{width:60px;text-align:right;white-space:nowrap}
 .set p:empty{display:none}
+.set h2.d{font-size:22px;line-height:26px;margin-top:6px}
+.cc .grow{flex:1}
+.cc .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+:root{--agent:#9fe0a8}[data-theme="parchment"]{--agent:#256a29}@media (prefers-color-scheme:light){:root:not([data-theme]){--agent:#256a29}}
+.dot.bd{background:color-mix(in srgb,var(--t2) 70%,var(--s4))}.dot.bw{background:var(--warn)}.dot.bf{background:var(--bad)}.dot.ok{background:var(--agent)}
+.sm2{height:32px;font-size:13px;padding:0 14px}
 :focus-visible{outline:2px solid var(--a1);outline-offset:2px}

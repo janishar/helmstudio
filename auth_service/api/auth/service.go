@@ -260,6 +260,31 @@ func (s *Service) rejectReuse(ctx context.Context, userID, family string) error 
 	return ErrUnauthorized
 }
 
+// NewSession starts a new session (refresh-token family) for the caller of a valid access token, so a second client
+// (the Mac app's helm) never spends the first one's refresh token. refresh must be the live (unused, unrevoked,
+// unexpired) refresh token of the access token's own session, checked without spending it: a stolen access token
+// alone can't become a 30-day session. Validate has checked the user is enabled.
+func (s *Service) NewSession(ctx context.Context, claims *model.Claims, refresh string) (dto.Session, error) {
+	var live bool
+	err := s.DB.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM refresh_tokens WHERE token_hash = $1 AND user_id = $2
+		AND family_id = $3 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > now())`,
+		utility.SHA256(refresh), claims.Subject, claims.FamilyID).Scan(&live)
+	if err != nil {
+		return dto.Session{}, err
+	}
+	if !live {
+		return dto.Session{}, ErrUnauthorized
+	}
+	user, err := s.GetUser(ctx, claims.Subject)
+	if errors.Is(err, ErrNotFound) || (err == nil && user.Disabled) {
+		return dto.Session{}, ErrUnauthorized
+	}
+	if err != nil {
+		return dto.Session{}, err
+	}
+	return s.issue(ctx, s.DB, user, "")
+}
+
 // Signout revokes the session (refresh-token family) the access token belongs to.
 func (s *Service) Signout(ctx context.Context, claims *model.Claims) error {
 	return s.revokeFamily(ctx, claims.Subject, claims.FamilyID, claims.ID, "signout")

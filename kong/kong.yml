@@ -16,7 +16,7 @@ services:
     url: http://auth:8080
     routes:
       - name: auth-session
-        paths: [/auth/signin, /auth/refresh]
+        paths: [/auth/signin, /auth/refresh, /auth/session]
         strip_path: false
         plugins:
           - name: rate-limiting                # per browser: the web BFF forwards its IP (X-Forwarded-For), which

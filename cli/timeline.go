@@ -485,7 +485,7 @@ func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.W
 		u, _ := url.Parse(link)
 		out += path.Ext(u.Path)
 	}
-	if err := fetch(ctx, c.http, link, out); err != nil {
+	if err := fetch(ctx, c.hc(), link, out); err != nil {
 		return "", err
 	}
 	fmt.Fprintln(stdout, out)

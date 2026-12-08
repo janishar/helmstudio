@@ -21,8 +21,9 @@ Users, sessions and client API keys (Go, gomicro layout, Gin through helmgo). Co
 ## HTTP (port 8080)
 | Route | Auth | |
 |---|---|---|
-| `POST /auth/signin` `{email,password}` | — | 200 Session; 401 generic; 429 after 5 failures / email or 50 / IP in 15 min (client IP from `X-Forwarded-For` only when the peer is a trusted proxy — Kong/web; Kong also rate-limits `/auth/signin\|refresh` per real client IP) |
+| `POST /auth/signin` `{email,password}` | — | 200 Session; 401 generic; 429 after 5 failures / email or 50 / IP in 15 min (client IP from `X-Forwarded-For` only when the peer is a trusted proxy — Kong/web; Kong also rate-limits `/auth/signin\|refresh\|session` per real client IP) |
 | `POST /auth/refresh` `{refresh_token}` | — | 200 rotated Session; reuse of a used token → 401 and the family is revoked |
+| `POST /auth/session` `{refresh_token}` | Bearer | 201 a new Session (its own family) for the caller: the Mac app's helm (API 1.147, plan 63 phase H); the refresh token must be the live one of the access token's own session (checked, not spent), else 401; Kong rate-limits it like sign-in |
 | `DELETE /auth/signout` | Bearer | 204, revokes the session's family |
 | `PUT /auth/password` `{current_password,new_password}` | Bearer | 204, revokes all sessions |
 | `GET /auth/me` | Bearer | User |

@@ -135,12 +135,21 @@ func mcpCmd(args []string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) != 0 {
 		return errors.New("usage: helm mcp   (an MCP server over stdio; add it to your MCP client)")
 	}
-	c, err := loggedIn()
-	if err != nil {
-		return err
-	}
-	srv := newMCPServer(c)
+	srv := newMCPServer(mcpClient())
 	return srv.Run(context.Background(), &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopWriteCloser{stdout}})
+}
+
+// mcpClient is the logged-in client, or one whose every call answers why there is none: helm mcp always starts, so
+// Claude Code lists its tools and each says in one line what to do.
+func mcpClient() *client {
+	cfg, err := loadLogin()
+	if err == nil {
+		var c *client
+		if c, err = newClient(cfg); err == nil {
+			return c
+		}
+	}
+	return &client{down: err, http: &http.Client{}}
 }
 
 type nopWriteCloser struct{ io.Writer }
@@ -736,7 +745,7 @@ func (s *mcpServer) image(ctx context.Context, link string, limit int64) ([]byte
 	if err != nil {
 		return nil, ""
 	}
-	resp, err := s.c.http.Do(req)
+	resp, err := s.c.hc().Do(req)
 	if err != nil {
 		return nil, ""
 	}

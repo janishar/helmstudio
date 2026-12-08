@@ -40,6 +40,7 @@ func NewController(
 func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.POST("/signin", c.signinHandler)
 	group.POST("/refresh", c.refreshHandler)
+	group.POST("/session", c.Authentication(), c.sessionHandler)
 	group.DELETE("/signout", c.Authentication(), c.signoutHandler)
 	group.PUT("/password", c.Authentication(), c.passwordHandler)
 	group.GET("/.well-known/jwks.json", c.jwksHandler)
@@ -124,6 +125,26 @@ func (c *controller) refreshHandler(ctx *gin.Context) {
 		return
 	}
 	network.SendJSON(ctx, http.StatusOK, session)
+}
+
+// sessionHandler starts a second session for the caller (plan 63 phase H: the Mac app's helm gets its own). The
+// caller's own refresh token proves it holds the session, not only an access token; an empty one is a 401.
+func (c *controller) sessionHandler(ctx *gin.Context) {
+	body, err := network.ReqBody[dto.RefreshRequest](ctx)
+	if err != nil {
+		network.SendMixedError(ctx, err)
+		return
+	}
+	if body.RefreshToken == "" {
+		network.SendMixedError(ctx, ErrUnauthorized)
+		return
+	}
+	session, err := c.service.NewSession(ctx.Request.Context(), common.MustClaims(ctx), body.RefreshToken)
+	if err != nil {
+		network.SendMixedError(ctx, err)
+		return
+	}
+	network.SendJSON(ctx, http.StatusCreated, session)
 }
 
 // signoutHandler ends the session of the caller's access token.

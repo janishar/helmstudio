@@ -142,6 +142,11 @@ The components here are static renditions of the app's own classes in `component
 - **Export settings** (alpha.11 row 10, plan 61; docs/mock/ExportSettings.dc.html; built in web_service `components/timeline/dialogs.tsx` and `lib/export-settings.ts`, classes `fname` and `.xset` in `app/globals.css`): ExportDialog (file name in the title row; preset tiles Match sequence, YouTube 1080p, YouTube 4K, Reel 9:16 (greyed off a 9:16 sequence), ProRes master; seven setting chips with popups (ChipPopup): Video, Size, Frame rate, Quality, Audio, Range, Runs on; the facts card with a Settings line, CountPopup lines and Upscale them first) and the Export key's line "<preset> · <plan line>" (Magic's Export key opens this same dialog over the board, on the board's sequence (owner, 2026-12-07)). Job states and blocked lines as TimelineDialogs Export. See ExportDialog.
 - **A step's run report** (alpha.12 row 41; web_service `components/create/create.tsx` `stepReport`): a resolved text that is a JSON run report (`total_s` or `peak_gb`, e.g. LTX upscale) shows under its node's title as one `mono` line "5:22 · peak 46.9 GB · mps"; opened, label and value rows Time, Memory, Made.
 
+## Plan 63 as built (phase H)
+
+- Mac Settings' Claude Code row (RedesignPipelinesEntry P13): heading, dot, one status line, one button; five states;
+  the foreign-server dialog "Replace helmstudio server?" Cancel / Replace. See DesktopScreens.
+
 ## Plan 63 as built (phases C and F)
 
 - Magic Play shows each join as Send bakes it: a dissolve; a wipe with the incoming revealed from the right edge

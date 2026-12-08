@@ -209,7 +209,12 @@ export interface HelmApi {
   vmSave(vm: Record<string, string>): Promise<{ error?: string; later?: boolean; restart?: boolean }>;
   // the studio's theme changed (plan 62 S12)
   onTheme(cb: (theme: string) => void): void;
+  // Settings' Claude Code row (plan 63 phase H): its state; connect | disconnect | get
+  ccHello(): Promise<CcState>;
+  cc(action: string): Promise<void>;
+  onCc(cb: (s: CcState) => void): void;
 }
+export type CcState = { state: 'off' | 'busy' | 'on' | 'none' | 'failed'; reason?: string };
 
 declare global {
   interface Window {

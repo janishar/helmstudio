@@ -6,7 +6,7 @@ The gateway: Kong 3.9 DB-less ([kong.yml](kong.yml), baked into the image) plus 
 
 | Route | Upstream | Notes |
 |---|---|---|
-| `/auth/signin`, `/auth/refresh` | auth:8080 | `rate-limiting` per real client IP (trusted proxies only may set `X-Forwarded-For`) |
+| `/auth/signin`, `/auth/refresh`, `/auth/session` | auth:8080 | `rate-limiting` per real client IP (trusted proxies only may set `X-Forwarded-For`) |
 | `/auth` | auth:8080 | |
 | `/v1/studio` | studio:8080 | SSE: 1 h read timeout |
 | `/v1/studio/plugin/` | studio:8080 | (API 1.70) no API key: a plugin tool call's pass is the auth, checked by studio |

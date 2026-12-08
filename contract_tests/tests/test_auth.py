@@ -74,6 +74,33 @@ def test_signout_revokes_the_session(new_user, no_token):
     )
 
 
+def test_new_session_is_its_own(new_user, no_token):
+    """POST /auth/session (API 1.147, plan 63 phase H): a second session for the Mac app's helm, given the access
+    token and the live refresh token of the caller's own session (not spent); signing it out leaves the first one
+    signed in. The route is rate-limited like sign-in."""
+    u = new_user("Second")
+    rt = {"refresh_token": u["refresh_token"]}
+    assert limited(no_token, "/auth/session", rt).status_code == 401
+    with make_client(headers(u["access_token"])) as c:
+        assert limited(c, "/auth/session", {}).status_code == 401
+        assert limited(c, "/auth/session", {"refresh_token": "not-a-token"}).status_code == 401
+        r = limited(c, "/auth/session", rt)
+        assert r.status_code == 201
+        s2 = r.json()
+        assert (
+            limited(c, "/auth/session", {"refresh_token": s2["refresh_token"]}).status_code == 401
+        )
+    assert s2["user"]["id"] == u["user"]["id"] and s2["refresh_token"] != u["refresh_token"]
+    with make_client(headers(s2["access_token"])) as c:
+        assert c.delete("/auth/signout").status_code == 204
+        assert (
+            limited(c, "/auth/session", {"refresh_token": s2["refresh_token"]}).status_code == 401
+        )
+    with make_client(headers(u["access_token"])) as c:
+        assert ok(c.get("/auth/me"))["id"] == u["user"]["id"]
+    assert ok(limited(no_token, "/auth/refresh", rt))
+
+
 def test_change_password(new_user):
     u = new_user("Password")
     new_password = f"Changed-{uuid.uuid4().hex}"
