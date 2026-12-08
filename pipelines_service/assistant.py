@@ -101,7 +101,8 @@ STEPS = {
     "try_board_edit": "Trying the edits…", "plan_board": "Planning the runs…", "cancel_runs": "Stopping runs…",
     "board_frame": "Looking at the board…", "make_views": "Making the sheet…",
     "list_mixes": "Finding mixes…", "create_mix": "Making the mix…", "show_mix": "Reading the mix…",
-    "try_mix_edit": "Trying the edits…", "mix_revisions": "Reading the history…",
+    "try_mix_edit": "Trying the edits…", "mix_revisions": "Reading the history…", "render_mix": "Rendering the mix…",
+    "send_mix_to_timeline": "Sending to the Timeline…", "mix_frame": "Looking at the mix…",
 }  # fmt: skip
 
 
