@@ -142,6 +142,17 @@ func TestRenderEffects(t *testing.T) {
 	if r, _ := BuildRender(solo, RenderOptions{Mode: "mix", Inputs: inputs}); strings.Contains(graphOf(r.Outputs[0]), "[t0o]") {
 		t.Fatal("a track plays under another's solo")
 	}
+	// off: silent in a mix and in stems, and not a solo
+	off := run(t, d, `{"op":"track","id":"t1","set":{"off":true}}`)
+	if got := off.Rendered("mix"); len(got) != 1 || off.Tracks[got[0]].ID != "t2" {
+		t.Fatalf("mix %v", got)
+	}
+	if got := off.Rendered("stems"); len(got) != 1 || off.Tracks[got[0]].ID != "t2" {
+		t.Fatalf("stems %v", got)
+	}
+	if off2 := run(t, off, `{"op":"track","id":"t1","set":{"solo":true}}`); !off2.Audible(off2.Tracks[1]) {
+		t.Fatal("an off track's solo silences the others")
+	}
 	if _, err := BuildRender(Empty(), RenderOptions{Mode: "mix"}); err == nil {
 		t.Fatal("an empty mix renders")
 	}

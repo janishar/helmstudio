@@ -362,7 +362,7 @@ func opTrack(d *Doc, f fields) string {
 			return nil
 		},
 		"stem": opt(&t.Stem, false), "colour": opt(&t.Colour, false),
-		"gain_db": val(&t.GainDB), "pan": val(&t.Pan), "mute": val(&t.Mute), "solo": val(&t.Solo),
+		"gain_db": val(&t.GainDB), "pan": val(&t.Pan), "mute": val(&t.Mute), "solo": val(&t.Solo), "off": val(&t.Off),
 	})
 }
 

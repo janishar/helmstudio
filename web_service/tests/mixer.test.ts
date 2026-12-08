@@ -115,6 +115,12 @@ describe("readouts", () => {
     expect(audible(d, d.tracks[0])).toBe(false);
     expect(audible(d, d.tracks[1])).toBe(true);
   });
+
+  it("plays no off track, and an off track's solo is no solo", () => {
+    const d = doc([track({ solo: true, off: true }), track({ id: "t2" })]);
+    expect(audible(d, d.tracks[0])).toBe(false);
+    expect(audible(d, d.tracks[1])).toBe(true);
+  });
 });
 
 describe("doc model", () => {

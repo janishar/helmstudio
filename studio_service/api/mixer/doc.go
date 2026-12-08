@@ -64,7 +64,8 @@ type Track struct {
 	Pan        float64            `json:"pan"` // -100 (L) .. 100 (R)
 	Mute       bool               `json:"mute"`
 	Solo       bool               `json:"solo"`
-	Clips      []*Clip            `json:"clips"` // in time order, never overlapping
+	Off        bool               `json:"off,omitempty"` // turned off: kept in place, silent in play, render and export
+	Clips      []*Clip            `json:"clips"`         // in time order, never overlapping
 	EQ         *EQ                `json:"eq,omitempty"`
 	Compressor *Compressor        `json:"compressor,omitempty"`
 	Reverb     *Reverb            `json:"reverb,omitempty"`

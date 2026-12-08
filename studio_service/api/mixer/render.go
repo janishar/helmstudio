@@ -69,12 +69,12 @@ type RenderOptions struct {
 	Inputs   map[string]int
 }
 
-// Audible is whether track t plays in a mix or master: not muted, and soloed when any track is.
+// Audible is whether track t plays in a mix or master: not off or muted, and soloed when any track is.
 func (d Doc) Audible(t *Track) bool {
-	if t.Mute {
+	if t.Mute || t.Off {
 		return false
 	}
-	return t.Solo || !slices.ContainsFunc(d.Tracks, func(o *Track) bool { return o.Solo && !o.Mute })
+	return t.Solo || !slices.ContainsFunc(d.Tracks, func(o *Track) bool { return o.Solo && !o.Mute && !o.Off })
 }
 
 // Rendered are the tracks a render of mode plays: a mix or master the audible ones, stems and send every unmuted
@@ -82,7 +82,7 @@ func (d Doc) Audible(t *Track) bool {
 func (d Doc) Rendered(mode string) []int {
 	var out []int
 	for i, t := range d.Tracks {
-		if len(t.Clips) > 0 && (mode == "stems" || mode == "send") && !t.Mute || len(t.Clips) > 0 && d.Audible(t) {
+		if len(t.Clips) > 0 && (mode == "stems" || mode == "send") && !t.Mute && !t.Off || len(t.Clips) > 0 && d.Audible(t) {
 			out = append(out, i)
 		}
 	}
