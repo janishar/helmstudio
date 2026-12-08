@@ -47,7 +47,7 @@ import {
   type Track,
 } from "@/lib/mixer";
 
-/** Not built yet (Regenerate part and Repaint: the music pack; Send to Magic). */
+/** Not built yet (Regenerate part and Repaint: the music pack). */
 export const NOT_YET = "Not ready yet";
 
 /** What the menus act through: the page's own entry points. */
@@ -67,6 +67,8 @@ export type Act = {
   create: () => void;
   exportOpen: () => void;
   sendOpen: (stems: boolean) => void;
+  /** Send to Magic (plan 64 "Send to Magic, small") */
+  magicOpen: () => void;
   versions: () => void;
   showTake: (take: string) => void;
   lane: { track: string; lane: Lane } | null;
@@ -171,7 +173,7 @@ export function mixMenu(a: Act): Item[] {
       off: empty,
       onPick: () => a.sendOpen(true),
     },
-    { id: "mix.send_to_magic", label: "Send to Magic", off: NOT_YET, onPick: () => undefined },
+    { id: "mix.send_to_magic", label: "Send to Magic", off: empty, onPick: a.magicOpen },
     "-",
     { id: "mix.rename", label: "Rename", icon: Pencil, onPick: () => a.askRename("mix", a.mix.id) },
     { id: "mix.versions", label: "Versions", onPick: a.versions },

@@ -119,6 +119,22 @@ def test_render_mix_master_stems_and_send(mixer, anon, api_b):
     ]
     titles = sorted(t["title"] for t in tl["takes"].values())
     assert titles[0] == "Render cut · Lead"
+    assert len(done["take_ids"]) == 2, done
+
+    # API 1.154 takes (Send to Magic): the stem takes only, no sequence; then placed on a board by its own edit
+    done = wait_job(mixer, render(mixer, url, {"revision": 2, "mode": "takes"})["id"])
+    assert done["status"] == "succeeded" and done["mode"] == "takes" and not done["timeline_id"], (
+        done
+    )
+    ids = done["take_ids"]
+    assert len(ids) == 2, done
+    board = ok(mixer.post(f"{STUDIO}/magic/boards", json={"name": "Render"}), 201)
+    ops = [{"op": "lane_add", "lane": {"id": "l1", "name": "Lead", "role": "music"}}, {"op": "add", "mode": "overwrite",
+        "block": {"lane": "l1", "at": 0, "length": 24, "kind": "music", "name": "Lead", "request": {"kind": "music"},
+                  "takes": [ids[0]], "pinned": ids[0], "effects": []}}]  # fmt: skip
+    edited = ok(mixer.post(f"{STUDIO}/magic/boards/{board['id']}/edits",
+                           json={"base_revision": board["revision"], "ops": ops}))  # fmt: skip
+    assert edited["board"]["doc"]["blocks"][0]["takes"] == [ids[0]], edited
 
     # the mix at a time
     frame = ok(mixer.get(f"{url}/frame", params={"at": 1}))

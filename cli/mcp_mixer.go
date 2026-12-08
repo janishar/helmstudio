@@ -87,7 +87,8 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 				return nil, err
 			}
 			raw, err := s.renderMix(ctx, in, in.pick("mode", "lufs"))
-			if err != nil || out == "" {
+			// API 1.154: takes waits for its take_ids (Send to Magic: edit_board adds them next)
+			if err != nil || out == "" && in.str("mode") != "takes" {
 				return map[string]any{"job": raw}, err
 			}
 			return s.waitMix(ctx, raw, out)
@@ -153,6 +154,8 @@ func (s *mcpServer) waitMix(ctx context.Context, raw json.RawMessage, out string
 			return nil, err
 		}
 		switch {
+		case j.Status == "succeeded" && out == "": // takes (API 1.154): its take_ids, nothing to save
+			return map[string]any{"job": raw}, nil
 		case j.Status == "succeeded" && j.URL != nil:
 			link, err := s.c.fileLink(*j.URL)
 			if err == nil {

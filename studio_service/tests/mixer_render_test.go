@@ -124,6 +124,32 @@ func TestMixRender(t *testing.T) {
 	if tl["name"] != "Hill cut" || len(tracks) != 3 || tl["takes"].(map[string]any)[first].(map[string]any)["title"] != "Hill cut · Vocals" {
 		t.Fatal(tl)
 	}
+	if ids := done["take_ids"].([]any); len(ids) != 2 || ids[0] != first {
+		t.Fatal(done)
+	}
+
+	// API 1.154 takes (Send to Magic): rendered as a send, the stem takes only, no sequence
+	job = render(map[string]any{"revision": 2, "mode": "takes"}, 202)
+	_, sent = e.relay()
+	_ = json.Unmarshal(sent[len(sent)-1].Data, &command)
+	if job["mode"] != "takes" || command.Mix.Mode != "send" || len(command.Mix.Outputs) != 2 {
+		t.Fatalf("%v %+v", job, command.Mix)
+	}
+	jobID, prefix = job["id"].(string), "u/"+userA+"/mixes/"+job["id"].(string)+"/"
+	stems = []any{}
+	for i := range 2 {
+		stems = append(stems, map[string]any{"index": i, "key": fmt.Sprintf("%s%d.wav", prefix, i), "bytes": 4800,
+			"etag": "8b9caefd0c1e4a7b9d2f3e4a5b6c7d8e", "seconds": 14.52})
+	}
+	e.media(group, userA, jobID, "status", 1, map[string]any{"status": "succeeded", "result": map[string]any{"stems": stems}})
+	done = e.call(userA, "GET", "/v1/studio/media-jobs/"+jobID, nil, 200)
+	ids, _ := done["take_ids"].([]any)
+	if done["status"] != "succeeded" || done["timeline_id"] != nil || len(ids) != 2 {
+		t.Fatal(done)
+	}
+	if tk := e.call(userA, "GET", "/v1/studio/takes/"+ids[1].(string), nil, 200); !strings.HasPrefix(fmt.Sprint(tk["title"]), "Hill · ") {
+		t.Fatal(tk)
+	}
 
 	// nothing audible is refused; the frame reads the loudness from the facts
 	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": 2, "ops": []any{

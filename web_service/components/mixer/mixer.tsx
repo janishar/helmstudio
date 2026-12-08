@@ -3,6 +3,7 @@
 // Undo, Redo, Export ▾; the tracks with their stem pills, sections and playhead; the console of card strips and the
 // master; the transport; the Inspector. Mixes live in studio (lib/mixer.ts): every change is a named op, shown at once
 // while a control is dragged and saved when it is let go. The sound is the live engine (lib/mixer-engine.ts).
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
@@ -63,6 +64,7 @@ import {
   type MixDoc,
   type Op,
   renderMix,
+  sendToMagic,
   splitStems,
 } from "@/lib/mixer";
 import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
@@ -92,7 +94,13 @@ import {
 } from "@/components/mixer/strips";
 import { TrackRows } from "@/components/mixer/inspector";
 import { HEAD, MiniWave, Tracks, type TracksAct } from "@/components/mixer/tracks";
-import { ExportDialog, SendDialog, SplitDialog, Versions } from "@/components/mixer/dialogs";
+import {
+  ExportDialog,
+  MagicDialog,
+  SendDialog,
+  SplitDialog,
+  Versions,
+} from "@/components/mixer/dialogs";
 import { addToTimeline } from "@/components/timeline/add";
 import { audioFile } from "@/lib/audio-download";
 import "./mixer.css";
@@ -308,7 +316,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const [zoomed, setZoomed] = useState<{ id?: string; pps: number | null }>({ pps: null });
   const [tab, setTab] = useState<"track" | "clip">("track");
   const [dialog, setDialog] = useState<
-    null | "export" | "send" | "stems" | "versions" | "delete" | "split"
+    null | "export" | "send" | "stems" | "magic" | "versions" | "delete" | "split"
   >(null);
   const [picking, setPicking] = useState<null | "add" | "reference" | "upload" | "split">(null);
   // Split stems' source take (MX2)
@@ -316,7 +324,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     null,
   );
   const [playing, setPlaying] = useState(false);
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useState<React.ReactNode>("");
   // the Inspector and the console, shown or hidden, remembered (board MX9); the Inspector shows only once a track
   // or clip is selected (owner, 2026-12-08: "its shoudl come later after selection")
   const [inspector, setInspector] = useStoredFlag("mixer-inspector");
@@ -524,6 +532,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             create: () => router.push("/"),
             exportOpen: () => setDialog("export"),
             sendOpen: (stems) => setDialog(stems ? "stems" : "send"),
+            magicOpen: () => setDialog("magic"),
             versions: () => setDialog("versions"),
             showTake: (take) => router.push(`/gallery?take=${encodeURIComponent(take)}`),
             lane,
@@ -1102,6 +1111,21 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
               const job = await renderMix(mix, { mode: "mix" });
               const t = await addToTimeline([job.take_id!], true, timeline ?? "new");
               setSaid(`Sent to ${t.name}`);
+            }}
+          />
+          <MagicDialog
+            open={dialog === "magic"}
+            onClose={() => setDialog(null)}
+            onSend={async (to) => {
+              const b = await sendToMagic(mix, to);
+              setSaid(
+                <>
+                  Sent to {b.name} ·{" "}
+                  <Link href={`/magic?b=${encodeURIComponent(b.id)}`} className="text-t1 underline">
+                    Open board
+                  </Link>
+                </>,
+              );
             }}
           />
           <Versions

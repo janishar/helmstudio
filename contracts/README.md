@@ -6215,13 +6215,18 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   it read); stems: no take, `MediaJob.url` the ZIP signed once it succeeded; send: an audio take per stem (source
   `mix`, `<mix> · <track>`) and the sequence (the Timeline's rules and its 100 cap: when either refuses, the job fails
   with it and the stems stay in the Gallery), `MediaJob.timeline_id` its id.
+- **Takes** (API 1.154, Send to Magic, plan 64 "Send to Magic, small"): mode `takes` renders as `send` (the runner
+  gets `mode: send`, same checks, no 8-track cap) and makes only the stem takes, no sequence. Once a send or takes
+  job succeeded, `MediaJob.take_ids` lists its stem takes in track order (`<mix> · <track>`). Send to Magic is the
+  caller's own board edit: a mix's take (mode `mix`) or each stem take as a music block from 0:00 (Magic: edits by ops).
 - **A mix at a time**: `GET …/mixes/{mix_id}/frame?at=<s>` (`MixFrame`): the section playing; per track its clip
   there and the second into its take, `level_db` (the volume lane or fader, clip gain, fades; −60 floor), `pan`,
   `reverb_db` and `delay_mix` (their lanes when drawn), `audible`, and `lufs`: the take's measured integrated loudness
   (Take facts; not measured here) plus `level_db`; the master's `lufs` the audible tracks' summed in power plus its
   fader, and its `target`. An estimate: no effects or pan law.
-- **Tools**: `render_mix {mix_id, mode: mix|master|stems, revision?, lufs?}` (no card: ffmpeg only, nothing lost, as
-  export_timeline; answers the job; over helm mcp `out` waits and saves the WAV or ZIP), `send_mix_to_timeline
+- **Tools**: `render_mix {mix_id, mode: mix|master|stems|takes, revision?, lufs?}` (no card: ffmpeg only, nothing lost, as
+  export_timeline; answers the job; over helm mcp `out` waits and saves the WAV or ZIP, and `takes` always waits
+  for its `take_ids`; Send to Magic is then `edit_board`'s `add` of those takes), `send_mix_to_timeline
   {mix_id, revision?, name?}` (no card; answers the job), `mix_frame {mix_id, at}` (read only). Absent `revision`:
   the current one. Offered on the Mixer screen (tools/actions.json `mixer.tools`).
 

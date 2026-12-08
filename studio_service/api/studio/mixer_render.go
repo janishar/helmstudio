@@ -48,9 +48,12 @@ func mixPrefix(job mediaRow) string {
 	return common.OwnerPrefix(job.OwnerID) + "mixes/" + job.ID + "/"
 }
 
-// mediaDTO is a job as answered: a mix's stems with their ZIP signed once made.
+// mediaDTO is a job as answered: a mix's stems with their ZIP signed once made; a send's or takes' stem takes.
 func (s *Service) mediaDTO(r mediaRow) dto.MediaJob {
 	out := r.dto()
+	if r.Kind == "mix" && r.Status == "succeeded" && (deref(r.Mode) == "send" || deref(r.Mode) == "takes") {
+		out.TakeIDs = r.TakeIDs
+	}
 	if r.Kind == "mix" && deref(r.Mode) == "stems" && r.Status == "succeeded" && s.signer != nil {
 		url := s.signer.Sign(mixPrefix(r) + "stems.zip")
 		out.URL = &url
@@ -118,7 +121,7 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 			return network.NewUnprocessableError(fmt.Sprintf("A sequence has at most %d audio tracks; this mix sends %d.",
 				timeline.MaxAudioTracks, len(render.Outputs)), nil)
 		}
-		if body.Mode == "stems" || body.Mode == "send" {
+		if body.Mode == "stems" || body.Mode == "send" || body.Mode == "takes" {
 			for n, i := range doc.Rendered(body.Mode) {
 				render.Outputs[n].Name = stemName(n+1, doc.Tracks[i].Name)
 			}
@@ -128,18 +131,22 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 			return network.NewConflictError(noHost, nil)
 		}
 		title := row.Name + " · " + map[string]string{"mix": "Mix", "master": "Master", "stems": "Stems", "send": "Send"}[body.Mode]
-		if body.Mode == "send" {
+		if body.Mode == "send" || body.Mode == "takes" {
 			title = row.Name
 			if body.Name != nil {
 				title = strings.TrimSpace(*body.Name)
 			}
 		}
 		parents, _ := json.Marshal(takes)
+		runMode := body.Mode // takes (API 1.154) renders as a send: the runner's modes are mix, master, stems, send
+		if runMode == "takes" {
+			runMode = "send"
+		}
 		jobID := utility.NewID()
 		out, err = insertMediaJob(ctx, tx, mediaRow{ID: jobID, OwnerID: caller.ID, Kind: "mix", Host: env.Host, Env: env.Env,
 			MixID: &row.ID, Revision: &row.Revision, Mode: &body.Mode, TimelineName: &title, Parents: parents},
 			mediaCommand{Kind: "mix", Inputs: inputs, OutputPrefix: common.OwnerPrefix(caller.ID) + "mixes/" + jobID + "/",
-				Mix: &mediaMix{MixID: row.ID, Revision: row.Revision, Mode: body.Mode, Render: render}})
+				Mix: &mediaMix{MixID: row.ID, Revision: row.Revision, Mode: runMode, Render: render}})
 		return err
 	})
 	return s.mediaDTO(out), err
@@ -229,7 +236,7 @@ func storeMixTake(ctx context.Context, tx pgx.Tx, job mediaRow, id string, r *me
 		}
 		return "", "", nil
 	}
-	tracks := doc.Rendered("send")
+	tracks := doc.Rendered(mode)
 	if len(r.Stems) != len(tracks) {
 		return "", outside, nil
 	}
@@ -252,9 +259,18 @@ func storeMixTake(ctx context.Context, tx pgx.Tx, job mediaRow, id string, r *me
 			return "", "", err
 		}
 		ids = append(ids, take)
+		if mode == "takes" { // API 1.154: the takes only
+			continue
+		}
 		in, out, at := 0.0, st.Seconds, 0.0
 		tl.Tracks = append(tl.Tracks, timeline.Track{Kind: "audio", Name: track, Clips: []timeline.Clip{{ID: "a" + strconv.Itoa(i+1),
 			TakeID: &take, In: &in, Out: &out, At: &at, Alternatives: []string{}}}})
+	}
+	if _, err := tx.Exec(ctx, `UPDATE media_jobs SET take_ids = $2::uuid[] WHERE id = $1`, job.ID, ids); err != nil {
+		return "", "", err
+	}
+	if mode == "takes" {
+		return "", "", nil
 	}
 	rules, _, err := loadTakes(ctx, tx, job.OwnerID, ids)
 	if err != nil {

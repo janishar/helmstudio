@@ -9761,8 +9761,8 @@
       }
     },
     "render_mix": {
-      "description": "Render a mix: mix (as mixed), master (through the master: reference match, loudness target, limiters), or stems (a ZIP of each track). Takes a minute or so; answers the job (a mix or master lands in the Gallery as a music take).",
-      "mcp_description": "Render a mix: mix (as mixed), master (reference match, loudness target, limiters) or stems (a ZIP of each track). With out, waits for it and saves the WAV (or the ZIP) there; else answers the job.",
+      "description": "Render a mix: mix, master (reference match, loudness target, limiters), stems (a ZIP of each track) or takes (each track as a take: take_ids). Answers the job. Send to Magic: render mix or takes, then edit_board adds each as a music block at 0 (stems: a lane each).",
+      "mcp_description": "Render a mix: mix, master (reference match, loudness target, limiters), stems (a ZIP) or takes (each track as a take: take_ids; waits). With out, waits and saves the WAV or ZIP there. Send to Magic: render mix or takes, then edit_board adds each as a music block at 0 (stems: a lane each).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -9793,7 +9793,8 @@
             "enum": [
               "mix",
               "master",
-              "stems"
+              "stems",
+              "takes"
             ]
           },
           "revision": {

@@ -674,6 +674,7 @@ type MediaJob struct {
 	Settings     json.RawMessage `json:"settings,omitempty"`      // API 1.140, export only: null for one without settings
 	MixID        *string         `json:"mix_id,omitempty"`        // API 1.149, mix only
 	URL          *string         `json:"url,omitempty"`           // API 1.149, a mix's stems: stems.zip signed once made
+	TakeIDs      []string        `json:"take_ids,omitempty"`      // API 1.154, a mix's send or takes: its stem takes
 }
 
 // MediaJobList is GET …/exports.
