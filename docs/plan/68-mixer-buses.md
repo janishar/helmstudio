@@ -255,8 +255,9 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 
 Branch `feat/mixer-buses` (from alpha.11's tip 18c447a8). Phases 1 and 2 done, with the render's part of phase 3
 (groups, FX buses, pre/post, chorus, 8 biquads) so old mixes render the same; the Assistant and helm mcp reach the
-ops through the catalog. Open: phase 3's `fx:` lanes in the render, phase 4 (live engine), phase 5 (page, menus,
-design system), phase 6's card drawing and the full `make test`.
+ops through the catalog. Phase 3 finished on `feat/mixer-buses-render` (cut from it): the `fx:` lanes (calls 16,
+17). Open: phase 4 (live engine), phase 5 (page, menus, design system), phase 6's card drawing and the full
+`make test`.
 
 Calls made while building (owner: "Your own decisions are accepted"):
 
@@ -285,6 +286,17 @@ Calls made while building (owner: "Your own decisions are accepted"):
 12. **Stems** order: first appearance in track order, an ungrouped track by its id, a group by its id and name.
 13. **Labels**: the first FX bus that plays keeps `ir`, `bus`, `rev`; the rest `ir1`, `rev1` …; track post sends
     `r`/`v`, then `r1`/`v1`; pre sends `k0`/`h0`; groups `g<bus index>`.
-14. **Not yet rendered**: the `fx:` lanes (stored, checked per effect; another effect drops them). Phase 3.
+14. **Not yet rendered** on `feat/mixer-buses`: the `fx:` lanes (stored, checked per effect; another effect drops
+    them). Rendered on `feat/mixer-buses-render` (16).
 15. **Web**: `make gen` run there too; the page and engine still read the old shape (55 type errors, all Mixer):
     phases 4 and 5.
+16. **Effect lanes in the render** (the engine's twins in phase 4). Size: two impulses at the lane's lowest and
+    highest size, blended by where the lane is between them (one when it holds one value; the engine's convolver
+    pair the same). Mix: the dry/wet pair, ramped. Time: the input cut at each point, each part echoed at its time
+    (earlier echoes keep theirs). Feedback: a tap each (`adelay` + `volume`), echo n at feedback(t)^n, as many taps
+    as the lane's highest rings. Rate and Depth: the chorus cut at their points and every 0.25 s along a Depth ramp
+    (at most 40 cuts a ramp), each part at its middle's values, the LFO's phase carried across, 10 ms crossfades.
+    The tail counts a lane's highest Size, Time and Feedback.
+17. **Lane parity** before the engine exists: a lane holding one value nulls against the effect's own value through
+    real ffmpeg (chorus, delay, reverb, within -60 dB); the moving lanes run through ffmpeg in `TestRenderRuns`; the
+    contract e2e renders its Size lane through the runner.

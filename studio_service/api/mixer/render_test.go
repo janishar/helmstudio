@@ -199,13 +199,14 @@ func TestRenderRuns(t *testing.T) {
 			t.Fatalf("%v %s", err, out)
 		}
 	}
-	// API 1.156: the bus mix too (groups, a pre send, delay and chorus buses, the master's EQ), its group's stem
+	// API 1.156: the bus mix too (groups, a pre send, delay and chorus buses, the master's EQ), its group's stem; with
+	// lanes on every bus too (plan 68 phase 3)
 	for _, x := range []struct {
 		d    Doc
 		mode string
 		o    int
 	}{{full(t), "master", 0}, {full(t), "mix", 0}, {full(t), "stems", 0}, {buses(t), "master", 0}, {buses(t), "mix", 0},
-		{buses(t), "stems", 1}} {
+		{buses(t), "stems", 1}, {busLanes(t), "mix", 0}, {busLanes(t), "stems", 1}} {
 		mode := x.mode
 		r, err := BuildRender(x.d, RenderOptions{Mode: mode, Inputs: inputs})
 		if err != nil {

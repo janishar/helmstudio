@@ -229,12 +229,24 @@ func (d Doc) tail(tracks []int) float64 {
 		delay(b.Delay)
 	}
 	for _, b := range fx {
+		lane := func(name string, v float64) float64 { // the highest an effect lane goes, or v
+			if l := b.Automation["fx:"+name]; len(l) > 0 {
+				_, v = span(l)
+			}
+			return v
+		}
 		switch e := b.Effect; e.Type {
 		case "reverb":
 			room := Rooms[*e.Room]
-			out = max(out, room.Decay**e.Size/100+room.PreDelay)
+			out = max(out, room.Decay*lane("size", *e.Size)/100+room.PreDelay)
 		case "delay":
-			delay(e.delay())
+			dl := e.delay()
+			if l := b.Automation["fx:time"]; len(l) > 0 {
+				_, hi := span(l)
+				dl.TimeMS = &hi
+			}
+			dl.Feedback = lane("feedback", dl.Feedback)
+			delay(dl)
 		default:
 			out = max(out, 0.03)
 		}
@@ -554,15 +566,26 @@ func (g *graph) echo(d Doc, p, in string, dl *Delay, after string) string {
 func (g *graph) fxReturn(d Doc, b *Bus, k int, sends []string) string {
 	sfx := suffix(k)
 	e := b.Effect
+	var sizes []float64     // a reverb's impulses: its size, or a Size lane's lowest and highest
 	if e.Type == "reverb" { // its impulse first (as before API 1.156)
-		room := Rooms[*e.Room]
-		decay := room.Decay * *e.Size / 100
-		pre, dec := num(room.PreDelay), num(decay)
-		noise := func(r string) string {
-			return fmt.Sprintf("if(lt(t,%s),0,(%s)*exp(-6.907755*(t-%s)/%s))", pre, r, pre, dec)
+		sizes = []float64{*e.Size}
+		if lane := b.Automation["fx:size"]; len(lane) > 0 {
+			lo, hi := span(lane)
+			sizes = []float64{lo}
+			if hi > lo {
+				sizes = append(sizes, hi)
+			}
 		}
-		g.add("aevalsrc=exprs='%s|%s':s=%d:d=%s[ir%s]", noise("2*random(0)-1"), noise("2*random(0)-1+0*random(0)"), SampleRate,
-			num(room.PreDelay+decay), sfx)
+		room := Rooms[*e.Room]
+		for j, size := range sizes {
+			decay := room.Decay * size / 100
+			pre, dec := num(room.PreDelay), num(decay)
+			noise := func(r string) string {
+				return fmt.Sprintf("if(lt(t,%s),0,(%s)*exp(-6.907755*(t-%s)/%s))", pre, r, pre, dec)
+			}
+			g.add("aevalsrc=exprs='%s|%s':s=%d:d=%s[ir%s%s]", noise("2*random(0)-1"), noise("2*random(0)-1+0*random(0)"), SampleRate,
+				num(room.PreDelay+decay), sfx, []string{"", "h"}[j])
+		}
 	}
 	in := sends[0]
 	if len(sends) > 1 {
@@ -583,6 +606,10 @@ func (g *graph) fxReturn(d Doc, b *Bus, k int, sends []string) string {
 	switch e.Type {
 	case "reverb":
 		mix := *e.Mix / 100
+		if len(b.Automation["fx:size"]) > 0 || len(b.Automation["fx:mix"]) > 0 {
+			g.reverbLanes(p, in, sfx, sizes, mix, b.Automation, after, out)
+			return out
+		}
 		if mix >= 1 {
 			g.add("[%s][ir%s]afir=irnorm=2:irfmt=input%s[%s]", in, sfx, after, out)
 			return out
@@ -592,9 +619,14 @@ func (g *graph) fxReturn(d Doc, b *Bus, k int, sends []string) string {
 		g.add("[%sd]volume=%s[%sy]", p, num(1-mix), p)
 		g.add("[%sy][%sx]%s%s[%s]", p, p, sum(2), after, out)
 	case "delay":
-		x := g.echo(d, p, in, e.delay(), "")
+		x := g.delayLanes(d, p, in, e, b.Automation)
 		g.add("[%s]%s[%s]", x, cmp.Or(strings.TrimPrefix(after, ","), "anull"), out)
 	default: // chorus: a wet voice a channel, a delay its LFO moves (vibrato), the right's LFO half a cycle on
+		if len(b.Automation["fx:rate"]) > 0 || len(b.Automation["fx:depth"]) > 0 {
+			g.chorusLanes(p, in, e, b.Automation)
+			g.add("[%sa][%sb]join=inputs=2:channel_layout=stereo%s[%s]", p, p, after, out)
+			return out
+		}
 		half := 0.5 / *e.RateHz
 		v := fmt.Sprintf("vibrato=f=%s:d=%s", num(*e.RateHz), num(*e.Depth/100))
 		g.add("[%s]channelsplit=channel_layout=stereo[%sL][%sR]", in, p, p)
@@ -693,4 +725,216 @@ func clean(v float64) float64 {
 		return 0
 	}
 	return v
+}
+
+// span is a lane's lowest and highest value.
+func span(lane []Point) (lo, hi float64) {
+	lo, hi = lane[0].V, lane[0].V
+	for _, p := range lane {
+		lo, hi = min(lo, p.V), max(hi, p.V)
+	}
+	return lo, hi
+}
+
+// stepAt is a stepped lane's value at t: the last point's at or before t, the first's before it.
+func stepAt(lane []Point, t float64) float64 {
+	v := lane[0].V
+	for _, p := range lane {
+		if p.T <= t {
+			v = p.V
+		}
+	}
+	return v
+}
+
+// frame is a volume that moves: expr of t, evaluated each frame.
+func frame(expr string) string { return "volume=eval=frame:volume='" + expr + "'" }
+
+// reverbLanes adds a reverb with a Size or Mix lane (plan 68, effect lanes) on in, into out (then after): Size blends
+// the impulses at the lane's lowest and highest (sizes: [ir<sfx>] and [ir<sfx>h]) by where the lane is between them
+// (the engine's convolver pair); Mix (%) ramps the dry and wet branches.
+func (g *graph) reverbLanes(p, in, sfx string, sizes []float64, mix float64, lanes map[string][]Point, after, out string) {
+	m := num(mix)
+	if lane := lanes["fx:mix"]; len(lane) > 0 {
+		m = "(" + laneExpr(lane) + ")/100"
+	}
+	g.add("[%s]asplit=2[%sd][%sw]", in, p, p)
+	if len(sizes) == 2 {
+		w := fmt.Sprintf("clip(((%s)-%s)/%s,0,1)", laneExpr(lanes["fx:size"]), num(sizes[0]), num(sizes[1]-sizes[0]))
+		g.add("[%sw]asplit=2[%sw0][%sw1]", p, p, p)
+		g.add("[%sw0][ir%s]afir=irnorm=2:irfmt=input,%s[%sl]", p, sfx, frame("1-"+w), p)
+		g.add("[%sw1][ir%sh]afir=irnorm=2:irfmt=input,%s[%sh]", p, sfx, frame(w), p)
+		g.add("[%sl][%sh]%s[%sv]", p, p, sum(2), p)
+	} else {
+		g.add("[%sw][ir%s]afir=irnorm=2:irfmt=input[%sv]", p, sfx, p)
+	}
+	g.add("[%sv]%s[%sx]", p, frame(m), p)
+	g.add("[%sd]%s[%sy]", p, frame("1-"+m), p)
+	g.add("[%sy][%sx]%s%s[%s]", p, p, sum(2), after, out)
+}
+
+// delayLanes adds a delay bus's echoes of in (their label): as echo, or with a Time lane cut where the time steps
+// (each part of the input echoed at its own time, so earlier echoes keep theirs), and with a Feedback lane a tap each,
+// tap n at feedback(t)^n (as many taps as the lane's highest feedback rings).
+func (g *graph) delayLanes(d Doc, p, in string, e *Effect, lanes map[string][]Point) string {
+	timeLane, fbLane := lanes["fx:time"], lanes["fx:feedback"]
+	if len(timeLane) == 0 && len(fbLane) == 0 {
+		return g.echo(d, p, in, e.delay(), "")
+	}
+	dl := e.delay()
+	if len(fbLane) > 0 {
+		_, dl.Feedback = span(fbLane)
+	}
+	parts := []*Delay{dl}
+	if len(timeLane) > 0 {
+		parts = nil
+		for _, pt := range timeLane {
+			c, ms := *dl, pt.V
+			c.TimeMS, c.Note = &ms, nil
+			parts = append(parts, &c)
+		}
+	}
+	ins := []string{in}
+	if len(parts) > 1 {
+		ins = nil
+		for j := range parts {
+			ins = append(ins, fmt.Sprintf("%sq%d", p, j))
+		}
+		g.add("[%s]asplit=%d[%s]", in, len(parts), strings.Join(ins, "]["))
+	}
+	var outs []string
+	for j, dl := range parts {
+		q, src := fmt.Sprintf("%st%d", p, j), ins[j]
+		if len(parts) > 1 { // this part: from its point (the first from 0) to the next
+			var gate []string
+			if j > 0 {
+				gate = append(gate, "gte(t,"+num(timeLane[j].T)+")")
+			}
+			if j < len(parts)-1 {
+				gate = append(gate, "lt(t,"+num(timeLane[j+1].T)+")")
+			}
+			g.add("[%s]%s[%sg]", src, frame(strings.Join(gate, "*")), q)
+			src = q + "g"
+		}
+		if len(fbLane) == 0 {
+			outs = append(outs, g.echo(d, q, src, dl, ""))
+		} else {
+			outs = append(outs, g.taps(d, q, src, dl, "("+laneExpr(fbLane)+")/100"))
+		}
+	}
+	if len(outs) == 1 {
+		return outs[0]
+	}
+	g.add("[%s]%s[%sx]", strings.Join(outs, "]["), sum(len(outs)), p)
+	return p + "x"
+}
+
+// taps adds a delay's echoes of in a tap each (label <p>x): tap n after n steps at fb(t)^(n-1), fb an expression of
+// t; ping-pong as echo (the mono sum's taps left, right, left).
+func (g *graph) taps(d Doc, p, in string, dl *Delay, fb string) string {
+	step, decays := d.echoes(dl)
+	pp := dl.PingPong && len(decays) > 1
+	var labels, outs []string
+	for k := range decays {
+		labels, outs = append(labels, fmt.Sprintf("%sn%d", p, k)), append(outs, fmt.Sprintf("%so%d", p, k))
+	}
+	split := fmt.Sprintf("asplit=%d", len(decays))
+	if pp {
+		split = "pan=mono|c0=0.5*c0+0.5*c1," + split
+	}
+	g.add("[%s]%s[%s]", in, split, strings.Join(labels, "]["))
+	for k := range decays {
+		steps := []string{fmt.Sprintf("adelay=delays=%dS:all=1", int(math.Round(step*float64(k+1)*SampleRate)))}
+		if k > 0 {
+			steps = append(steps, frame(fmt.Sprintf("pow(%s,%d)", fb, k)))
+		}
+		if pp {
+			steps = append(steps, []string{"pan=stereo|c0=c0|c1=0*c0", "pan=stereo|c0=0*c0|c1=c0"}[k%2])
+		}
+		g.add("[%s]%s[%s]", labels[k], strings.Join(steps, ","), outs[k])
+	}
+	g.add("[%s]%s[%sx]", strings.Join(outs, "]["), sum(len(outs)), p)
+	return p + "x"
+}
+
+// ChorusStep is how finely a chorus's moving Depth is cut, seconds (vibrato's depth is fixed per run).
+const ChorusStep = 0.25
+
+// chorusLanes adds a chorus with a Rate or Depth lane on in: its voices <p>a (left) and <p>b (right). The bus is cut
+// at each point of either lane and every ChorusStep along a Depth ramp (at most 40 cuts a ramp); each part runs
+// vibrato at its middle's rate and depth with its LFO where the whole run's would be (phase carried across parts, the
+// right's half a cycle on), fading in and out over 10 ms against its neighbours.
+func (g *graph) chorusLanes(p, in string, e *Effect, lanes map[string][]Point) {
+	rate, depth := lanes["fx:rate"], lanes["fx:depth"]
+	cuts := []float64{0}
+	for _, pt := range rate {
+		cuts = append(cuts, pt.T)
+	}
+	for k, pt := range depth {
+		cuts = append(cuts, pt.T)
+		if k > 0 && pt.V != depth[k-1].V { // ponytail: at most 40 cuts a ramp; finer if a long ramp is heard to step
+			a := depth[k-1].T
+			n := min(int(math.Ceil((pt.T-a)/ChorusStep)), 40)
+			for j := 1; j < n; j++ {
+				cuts = append(cuts, a+(pt.T-a)*float64(j)/float64(n))
+			}
+		}
+	}
+	slices.Sort(cuts)
+	cuts = slices.Compact(cuts)
+	at := func(k int) (float64, float64) { // part k's rate and depth, at its middle
+		mid := cuts[k]
+		if k+1 < len(cuts) {
+			mid = (cuts[k] + cuts[k+1]) / 2
+		}
+		f, dp := *e.RateHz, *e.Depth
+		if len(rate) > 0 {
+			f = stepAt(rate, mid)
+		}
+		if len(depth) > 0 {
+			dp = LaneAt(depth, mid)
+		}
+		return f, dp
+	}
+	const xf, lead = 0.01, 0.05
+	sr := float64(SampleRate)
+	n := len(cuts)
+	g.add("[%s]channelsplit=channel_layout=stereo[%sL][%sR]", in, p, p)
+	for c, ch := range []string{"L", "R"} {
+		var parts, voices []string
+		for k := range n {
+			parts = append(parts, fmt.Sprintf("%s%s%d", p, ch, k))
+		}
+		g.add("[%s%s]asplit=%d[%s]", p, ch, n, strings.Join(parts, "]["))
+		phase := 0.5 * float64(c) // the LFO's cycles at cuts[k]
+		for k := range n {
+			f, dp := at(k)
+			a := cuts[k]
+			s := max(0, a-lead) // a little before the cut: the delay's history
+			x := phase + f*(s-a)
+			pad := int(math.Round((x - math.Floor(x)) / f * sr)) // the LFO run on so it is at phase when the part starts
+			trim := fmt.Sprintf("atrim=start_sample=%d", int(math.Round(s*sr)))
+			if k+1 < n {
+				trim += fmt.Sprintf(":end_sample=%d", int(math.Round((cuts[k+1]+xf)*sr)))
+			}
+			steps := []string{trim, "asetpts=PTS-STARTPTS",
+				fmt.Sprintf("adelay=delays=%dS:all=1", int(math.Round(0.02*sr))+pad),
+				fmt.Sprintf("vibrato=f=%s:d=%s", num(f), num(dp/100)),
+				fmt.Sprintf("atrim=start_sample=%d", pad), "asetpts=PTS-STARTPTS"}
+			if k > 0 {
+				steps = append(steps, fmt.Sprintf("afade=t=in:st=%s:d=%s", num(a-s), num(xf)))
+			}
+			if k+1 < n {
+				steps = append(steps, fmt.Sprintf("afade=t=out:st=%s:d=%s", num(cuts[k+1]-s), num(xf)))
+				phase += f * (cuts[k+1] - a)
+			}
+			if s > 0 {
+				steps = append(steps, fmt.Sprintf("adelay=delays=%dS:all=1", int(math.Round(s*sr))))
+			}
+			v := fmt.Sprintf("%sv%s%d", p, ch, k)
+			g.add("[%s]%s[%s]", parts[k], strings.Join(steps, ","), v)
+			voices = append(voices, v)
+		}
+		g.add("[%s]%s[%s%s]", strings.Join(voices, "]["), sum(n), p, []string{"a", "b"}[c])
+	}
 }

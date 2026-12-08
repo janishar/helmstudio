@@ -6271,8 +6271,13 @@ bus before is FX 1 "Reverb" on every mix.
   plays (`[sends]amix` → reverb `afir` on the room's impulse with its decay × size, mix as a dry/wet pair below 100
   %; delay `aecho` taps at full wet; chorus a `vibrato` voice a channel after 20 ms, the right's LFO half a cycle on)
   → EQ → fader, into the master's sum. The first FX bus keeps the old labels (`ir`, `bus`, `rev`): a migrated mix
-  renders the very graph it did (studio's parity test against graphs the old code wrote). Not yet rendered: the
-  `fx:` lanes (plan 68 phase 3; stored and checked now).
+  renders the very graph it did (studio's parity test against graphs the old code wrote). **Effect lanes** (the
+  engine's twin): Size blends two impulses, at the lane's lowest and highest size, by where the lane is between
+  them; Mix ramps the dry/wet pair; Time steps (each part of the input echoed at its point's time, earlier echoes
+  keep theirs); Feedback ramps, echo n at feedback(t)^n; Rate steps and Depth ramps, the chorus cut at their points
+  (a Depth ramp every 0.25 s, at most 40 cuts a ramp), each part at its middle's rate and depth, the LFO's phase
+  carried across (10 ms crossfades). A lane holding one value renders what the effect's own value does (studio's
+  null test). The tail counts a lane's highest Size, Time and Feedback.
 - **Migration** (studio 00092, once): every stored mix, current and every revision: FX 1 "Reverb" (the first free
   `b<n>`, room the old `reverb_kind`, 100 %, 100 %), each `reverb` send its post send to it, lane `reverb` →
   `send:<it>`, each 3-band EQ bands 1-3 (low shelf `low_hz`/`low_db` Q 0.707, bell `mid_hz`/`mid_db` Q 1, high shelf
