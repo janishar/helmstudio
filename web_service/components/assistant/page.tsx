@@ -5,15 +5,16 @@
 // the prompt cache), and their own Memory. Behind it are the admin routes as they are (providers, provider-keys, /admin/assistant, the plugins and their
 // switches, Add as provider); keys are checked by KeyArea, never kept in React state.
 // One editor at a time (alpha.9 row 18): Model, Auto mode and Context show their values with Change or Edit, which
-// opens that card's editor in its place and closes any other; Cancel, Save or Esc closes it, dropping what was not
-// saved (as Cancel always has). Tools and Skills stay instant switches. Model also holds the caller's own two
+// opens that card's editor as a dialog (owner, 2026-12-08: "make setting righ pannel ... as dialogs, the ui shifts a
+// lot other wise"); Cancel, Save, × or Esc closes it, dropping what was not saved (as Cancel always has). Tools
+// and Skills stay instant switches. Model also holds the caller's own two
 // switches (API 1.119), offered only while the Assistant runs on their own Your Claude subscription.
 import { sleep } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { ErrorNote, Info, PageHeader } from "@/components/kit";
+import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { StateChip, Switch, settingsHref } from "@/components/hub";
 import { KeyArea, ReadFailed } from "@/components/admin/providers";
 import { useAssistantApi, useUser } from "@/components/shell";
@@ -215,6 +216,7 @@ function AdminPage({ setup }: { setup: boolean }) {
   }, []);
   // the drawer's Set up while this page is open: the form opens
   const [asked, setAsked] = useState(setup);
+  const [dismissed, setDismissed] = useState(false);
   if (asked !== setup) {
     setAsked(setup);
     if (setup) setEditing("model");
@@ -297,9 +299,12 @@ function AdminPage({ setup }: { setup: boolean }) {
   });
   const tools = (plugins ?? []).filter((p) => p.kind === "assistant-tools" && !unusable(p));
   const skills = (plugins ?? []).filter((p) => p.kind === "skill" && !unusable(p));
-  const close = () => setEditing(null);
-  // not set up: the Model panel is open until Save (H5 "panel opens")
-  const panel = editing ?? (setUp ? null : "model");
+  const close = () => {
+    setEditing(null);
+    setDismissed(true);
+  };
+  // not set up: the Model dialog opens by itself until closed (H5 "panel opens")
+  const panel = editing ?? (setUp || dismissed ? null : "model");
   const setupForm = (
     <SetupForm
       settings={settings}
@@ -462,11 +467,21 @@ function AdminPage({ setup }: { setup: boolean }) {
           </div>
         </div>
       </div>
-      {panel && (
-        <aside
-          aria-label={PANEL_NAME[panel]}
-          className="aside apage flex flex-col gap-3.5 px-[18px] pt-4 pb-6"
-          onKeyDown={(e) => e.key === "Escape" && setUp && close()}
+      <Modal
+        open={!!panel}
+        onClose={close}
+        title={panel ? PANEL_NAME[panel] : ""}
+        heading={panel && HEADING[panel]}
+        width="w-[min(94vw,560px)]"
+      >
+        <div
+          className="ed apage flex flex-col gap-3.5"
+          onKeyDown={(e) =>
+            // not an Escape from a dialog inside this one (KeyArea's "Remove … key?")
+            e.key === "Escape" &&
+            (e.target as Element).closest("dialog") === e.currentTarget.closest("dialog") &&
+            close()
+          }
         >
           {panel === "model" ? (
             setupForm
@@ -486,12 +501,14 @@ function AdminPage({ setup }: { setup: boolean }) {
               onClose={close}
             />
           )}
-        </aside>
-      )}
+        </div>
+      </Modal>
     </>
   );
 }
 
+/** Each editor dialog's visible title (PANEL_NAME is its accessible name). */
+const HEADING: Record<Editor, string> = { model: "Model", auto: "Auto mode", context: "Context" };
 const PANEL_NAME: Record<Editor, string> = {
   model: "Model setup",
   auto: "Auto mode editor",
@@ -595,7 +612,7 @@ function SaveRow({ fine, busy, onCancel }: { fine?: string; busy: boolean; onCan
   );
 }
 
-/** A side panel's form (H4): its name, the fields, Cancel and Save; focus moves into it, Esc closes it. */
+/** An editor dialog's form (H4): the fields, Cancel and Save; focus moves into it, Esc closes it. */
 function EditorForm({
   name,
   onClose,
@@ -609,7 +626,8 @@ function EditorForm({
 }) {
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>("input, select")?.focus();
+    // after the dialog's showModal (its effect runs after this one)
+    queueMicrotask(() => ref.current?.querySelector<HTMLElement>("input, select")?.focus());
   }, []);
   return (
     <form
@@ -622,7 +640,6 @@ function EditorForm({
         onSubmit();
       }}
     >
-      <h2 className="m-0 font-display text-title">{name}</h2>
       {children}
     </form>
   );
@@ -868,6 +885,10 @@ function SetupForm({
     cards.find((c) => c.kind === "preset" && usable(c)) ??
     cards.find((c) => c.kind === "local")!;
   const radios = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // the checked Who pick takes focus after the dialog's showModal (as EditorForm's first field)
+    queueMicrotask(() => radios.current?.querySelector<HTMLElement>('[role=radio][tabindex="0"]')?.focus());
+  }, []);
 
   /** Save's last step: the Assistant on with this provider and model (web search kept while the switch is on). */
   async function saveWith(provider: string, model: string) {
@@ -888,10 +909,7 @@ function SetupForm({
   }
   const step = { onCancel, saveWith, providers, settings };
   return (
-    <section aria-label="Set up the Model" className="panel sec">
-      <div className="pgh">
-        <h2>Model</h2>
-      </div>
+    <section aria-label="Set up the Model" className="sec p-0!">
       <span className="sl">Who</span>
       <div
         ref={radios}
