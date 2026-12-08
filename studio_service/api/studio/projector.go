@@ -251,6 +251,9 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 		_ = json.Unmarshal(run.Nodes, &graph)
 		sound = registry.WorkflowSound(graph, p.Workflows.Schemas())
 	}
+	if fileStem(run.WorkflowID, data.Audio, lineage) { // API 1.149: a split's stem is music (README, Stems)
+		sound = "music"
+	}
 	takeID, err := gallery.Record(ctx, tx, gallery.Output{OwnerID: run.OwnerID, SessionID: run.SessionID, RunID: run.ID,
 		Index: data.Index, Key: data.Key, Kind: data.Kind, Width: data.Width, Height: data.Height, Bytes: data.Bytes,
 		Etag: data.Etag, MadeWith: made, BatchID: run.BatchID, Parents: lineage, Video: data.Video, SourceMap: data.SourceMap,

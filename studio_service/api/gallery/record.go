@@ -81,6 +81,13 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 			return id, err
 		}
 	}
+	if a := output.Audio; a != nil && a.Stem != nil { // API 1.149: "<original> · Vocals" (README, Stems)
+		if _, err := tx.Exec(ctx, `UPDATE takes SET title = CASE WHEN p.title <> '' THEN left(p.title, 180) || ' · ' ELSE '' END
+			|| $3 FROM takes p WHERE takes.id = $1 AND p.id = $2`, id, output.Parents[0],
+			strings.ToUpper((*a.Stem)[:1])+(*a.Stem)[1:]); err != nil {
+			return id, err
+		}
+	}
 	if _, err = tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
 		SELECT $1, parent, $2, idx - 1 FROM unnest($3::uuid[]) WITH ORDINALITY AS u(parent, idx)
 		ON CONFLICT DO NOTHING`, id, output.OwnerID, output.Parents); err != nil || !output.Version {
@@ -93,6 +100,10 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 
 // RevoiceWorkflows make a revoiced take (API 1.122, contracts/README.md Revoice): titled after the take it changed.
 var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
+
+// SplitWorkflows make stems (API 1.149, contracts/README.md Stems), in order of preference per model: each output a
+// stem titled after the take it was split from.
+var SplitWorkflows = []string{"split", "split-6", "echo-split", "echo-split-6"}
 
 // UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale), in order of preference: titled
 // after the take it upscaled with its new size.

@@ -202,6 +202,9 @@ type AudioInfo struct {
 	// API 1.79 (contracts/README.md, Music and sound): 2 for a stereo WAV (absent: mono), a song's sections in order
 	Channels *int           `json:"channels,omitempty"`
 	Sections []AudioSection `json:"sections,omitempty"`
+	// API 1.149 (contracts/README.md, Stems), a split's take only: its part, and the take it was split from (studio's)
+	Stem   *string `json:"stem,omitempty"`
+	StemOf *string `json:"stem_of,omitempty"`
 }
 
 // AudioSection is one part of a song in its take (API 1.79, defs section): its lyrics tag and [start_s, end_s).
