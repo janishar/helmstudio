@@ -141,6 +141,15 @@ The components here are static renditions of the app's own classes in `component
 - **Export dialog without scrolling** (alpha.11 row 8, plan 58; docs/mock/TimelineDialogs.dc.html, Export): the export plan's reasons group by (code, detail) — 139 shots at one size are one line, "139 shots 480 × 864 · canvas 720 × 1280", at one rate "139 shots 30 fps, sequence 24" — and every counted line (a grouped reason, the below-canvas warning "139 shots below canvas") opens its shot numbers in a CountPopup; the dialog fits one screen at any count. Board first; the web build follows (plan 58 P1). See CountPopup and UpscaleDialog.
 - **Export settings** (alpha.11 row 10, plan 61; docs/mock/ExportSettings.dc.html; built in web_service `components/timeline/dialogs.tsx` and `lib/export-settings.ts`, classes `fname` and `.xset` in `app/globals.css`): ExportDialog (file name in the title row; preset tiles Match sequence, YouTube 1080p, YouTube 4K, Reel 9:16 (greyed off a 9:16 sequence), ProRes master; seven setting chips with popups (ChipPopup): Video, Size, Frame rate, Quality, Audio, Range, Runs on; the facts card with a Settings line, CountPopup lines and Upscale them first) and the Export key's line "<preset> · <plan line>" (Magic's Export key opens this same dialog over the board, on the board's sequence (owner, 2026-12-07)). Job states and blocked lines as TimelineDialogs Export. See ExportDialog.
 
+## Plan 63 as built (phases C and F)
+
+- Magic Play shows each join as Send bakes it: a dissolve; a wipe with the incoming revealed from the right edge
+  leftward (ffmpeg `wipeleft`, CSS `clip-path: inset`); a fade through black (the outgoing darkens over the first
+  half, the incoming lights over the second, `filter: brightness`); the Shots lane's fade in and out; a morph's take
+  as its own clip on the cut. No new control.
+- UpscaleDialog's peak bars (G17), ExportDialog's label and value rows (TD1), Sequences rows with a picture (TD2):
+  see those pages. Dropped as built: G18 options as chips, G8 Fit ▾, Cards ↔, the `helm run` line for code shots.
+
 ## Plan 62 as built (rounds 1–2)
 
 Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the redesign ends with an "As built (plan 62, rounds 1–2)" section; it wins over that page's Redesign lines where they differ.

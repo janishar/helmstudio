@@ -5068,3 +5068,14 @@ select.in, .dd { border-radius: var(--radius-field); }
 /* NoticeBar: the Assistant's limit bar (AssistantGlobal G6) */
 .bar2 { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px 16px 16px 6px; font-size: 12px; line-height: 17px; color: var(--t1b); background: var(--s3); }
 .bar2.limit { align-items: flex-start; color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); box-shadow: inset 0 0 0 1px var(--bad); }
+/* plan 63 phase F, as built (web_service/app/globals.css): G17 Upscale's model rows wrap to a peak bar line (red past
+   the budget); TD1 Export settings as one column of label-left value-right rows */
+.upm { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+.upm .upbar { flex: 1; }
+.upbar.over i { background: var(--bad); }
+.xset .sets { display: flex; flex-direction: column; gap: 8px; }
+.xset .sc { min-height: 40px; width: 100%; gap: 8px; padding: 0 12px; border-radius: 12px; background: var(--s2); font-size: 13px; }
+.xset .sc:hover { background: var(--s3); }
+.xset .sc .l { font-size: 13px; line-height: inherit; color: var(--t1); }
+.xset .sc b { margin-left: auto; font-weight: 400; }
+.xset .sc svg { margin-left: 0; }

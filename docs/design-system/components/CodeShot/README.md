@@ -81,4 +81,4 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - Create's Inspector (CD14): Options starts with **Sound** ("Off", "Music", "Music + effects"; only what the style makes) and **Stills first** (On / Off) as `set` tiles, the style's own options after them; the composer keeps its chips.
 - A code style's row in Settings › Plugins (the pack aside) has a ⋯ and right-click: **Use in Create** (opens `/?style=<name>`: Code with that style) and Copy name (RedesignHubFull H11).
-- Explain run still has no `helm run` line for a code shot: the CLI has no code-shot path, so the drawn line would not make it again.
+- Explain run has no `helm run` line for a code shot, dropped as built (plan 63): the CLI has no code-shot path, and helm mcp covers it.

@@ -63,3 +63,8 @@ Approved 2026-12-08; wins over the lines above where they differ. RedesignTakeDi
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
 - No confirm; each model's time and peak with Fits or Too big (not downloaded: Models); Tiles · Auto ▾; the key "Upscale · ≈ 3 min"; running "40% · 1:50 left"; "Stopped · why"; the result Again, Show, Done.
+
+### As built (plan 63 phase F)
+
+- G17: under each model row, its peak as a bar against the memory budget (`.upbar` filled to peak ÷ budget, at most
+  full; red `.over` past it) with Fits or Too big at its end.
