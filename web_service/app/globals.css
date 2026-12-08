@@ -366,6 +366,10 @@
     font-family: var(--font-display);
     font-weight: 700;
     letter-spacing: 0.04em;
+    /* every key has room round its word (a bare .key sat at 0 padding: "buton padding", owner 2026-12-08);
+       a px-* utility still wins */
+    padding: 0 16px;
+    white-space: nowrap;
   }
   .key:disabled {
     opacity: 0.55;
