@@ -14,12 +14,19 @@ import {
   SCALE_MARKS,
   chipValue,
   dbText,
+  eqDrag,
+  eqKey,
+  eqDotText,
+  eqX,
+  eqY,
   faderDb,
   faderTop,
+  hzText,
   meterTop,
   panText,
   stemVars,
   type Colour,
+  type EqBand,
   type Effect,
   type MixDoc,
   type Op,
@@ -674,22 +681,32 @@ function Gr({ track, kind }: { track: string; kind: "compressor" | "limiter" }) 
   );
 }
 
-/** The EQ's curve: the three bands' gains over a log axis (20 Hz–20 kHz). */
-function EqCurve({ e }: { e: NonNullable<Track["eq"]> }) {
-  const x = (hz: number) => (Math.log10(hz / 20) / 3) * 300;
-  const y = (db: number) => 55 - (db / 18) * 45;
+/** The EQ's curve: the three bands over a log axis (20 Hz–20 kHz); each dot drags its band's gain (up/down) and
+ * frequency (left/right), live while it moves and one edit when let go; keys move a focused dot, double-click resets. */
+export function EqCurve({
+  e,
+  onDrag,
+  onSet,
+}: {
+  e: NonNullable<Track["eq"]>;
+  onDrag: (set: Record<string, number>) => void;
+  onSet: (set: Record<string, number>) => void;
+}) {
+  const bands = ["low", "mid", "high"] as const;
+  const set = (b: EqBand, v: { db: number; hz: number }) => ({
+    [`${b}_db`]: v.db,
+    [`${b}_hz`]: v.hz,
+  });
   const pts: [number, number][] = [
-    [0, y(e.low_db)],
-    [x(e.low_hz), y(e.low_db)],
-    [x(e.mid_hz), y(e.mid_db)],
-    [x(e.high_hz), y(e.high_db)],
-    [300, y(e.high_db)],
+    [0, eqY(e.low_db)],
+    ...bands.map((b): [number, number] => [eqX(e[`${b}_hz`]), eqY(e[`${b}_db`])]),
+    [300, eqY(e.high_db)],
   ];
   const d = pts
     .map(([px, py], i) => (i ? `S${(px + pts[i - 1][0]) / 2} ${py} ${px} ${py}` : `M${px} ${py}`))
     .join(" ");
   return (
-    <div className="mx-eq" aria-hidden>
+    <div className="mx-eq">
       <svg width="100%" height="110" viewBox="0 0 300 110" preserveAspectRatio="none">
         {[1, 2].map((i) => (
           <line
@@ -709,23 +726,60 @@ function EqCurve({ e }: { e: NonNullable<Track["eq"]> }) {
           stroke="color-mix(in srgb,var(--t1) 10%,transparent)"
         />
         <path d={d} fill="none" stroke="var(--a1)" strokeWidth={2} />
-        {pts.slice(1, 4).map(([px, py], i) => (
-          <circle
-            key={i}
-            cx={px}
-            cy={py}
-            r={4}
-            fill={i === 2 ? "var(--t1)" : "var(--a1)"}
-            stroke="var(--s2)"
-            strokeWidth={1.5}
-          />
-        ))}
+        {bands.map((b, i) => {
+          const db = e[`${b}_db`];
+          const hz = e[`${b}_hz`];
+          const [px, py] = pts[i + 1];
+          return (
+            <g
+              key={b}
+              role="slider"
+              tabIndex={0}
+              aria-label={`${b[0].toUpperCase()}${b.slice(1)}`}
+              aria-valuemin={-18}
+              aria-valuemax={18}
+              aria-valuenow={db}
+              aria-valuetext={eqDotText(b, db, hz)}
+              onPointerDown={(ev) => {
+                const r = (
+                  ev.currentTarget as SVGGElement
+                ).ownerSVGElement!.getBoundingClientRect();
+                let now: { db: number; hz: number } | null = null;
+                drag(
+                  ev,
+                  (dx, dy) => {
+                    now = eqDrag(b, db, hz, (dx * 300) / r.width, (dy * 110) / r.height);
+                    onDrag(set(b, now));
+                  },
+                  () => {
+                    if (now && (now.db !== db || now.hz !== hz)) onSet(set(b, now));
+                  },
+                );
+              }}
+              onDoubleClick={() => onSet(set(b, { db: 0, hz: DEFAULTS.eq[`${b}_hz`] }))}
+              onKeyDown={(ev) => {
+                const v = eqKey(b, db, hz, ev.key, ev.shiftKey);
+                if (!v) return;
+                ev.preventDefault();
+                if (v.db !== db || v.hz !== hz) onSet(set(b, v));
+              }}
+            >
+              <circle cx={px} cy={py} r={11} fill="transparent" />
+              <circle
+                cx={px}
+                cy={py}
+                r={4}
+                fill={i === 2 ? "var(--t1)" : "var(--a1)"}
+                stroke="var(--s2)"
+                strokeWidth={1.5}
+              />
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
 }
-
-const hz = (v: number) => (v >= 1000 ? `${+(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`);
 
 /** One effect's popup (MX4): its switch, knobs and choices; every change is the effect's op. */
 export function EffectPopup({
@@ -772,7 +826,11 @@ export function EffectPopup({
       </div>
       {fx === "eq" && (
         <>
-          <EqCurve e={v as unknown as NonNullable<Track["eq"]>} />
+          <EqCurve
+            e={v as unknown as NonNullable<Track["eq"]>}
+            onDrag={(set) => onDrag(op(set))}
+            onSet={(set) => onSet(op(set))}
+          />
           <div className="mx-kr">
             {(["low", "mid", "high"] as const).map((b) => (
               <KnobCell
@@ -791,7 +849,7 @@ export function EffectPopup({
           </div>
           <div className="mx-kv2">
             {(["low", "mid", "high"] as const).map((b) => (
-              <span key={b}>{hz(v[`${b}_hz`])}</span>
+              <span key={b}>{hzText(v[`${b}_hz`])}</span>
             ))}
           </div>
         </>

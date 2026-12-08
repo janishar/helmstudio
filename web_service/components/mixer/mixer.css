@@ -742,6 +742,15 @@
   position: absolute;
   inset: 0;
 }
+.mx .mx-eq g[role="slider"] {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.mx .mx-eq g[role="slider"]:focus-visible circle + circle {
+  stroke: var(--a1);
+  stroke-width: 3;
+}
 .mx .mx-kr {
   display: flex;
   justify-content: space-between;
