@@ -1790,7 +1790,7 @@
     align-items: center;
     gap: 8px;
     font-family: var(--font-display);
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
   }
   .ast .dh > *,
@@ -1862,19 +1862,15 @@
     background: transparent;
     color: var(--t1);
   }
+  /* G1: one quiet line under the header, "Gallery · this machine" */
   .ast .where {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    font-size: 11px;
+    margin: -4px 0 0;
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 16px;
     color: var(--t2);
-  }
-  .ast .where span {
-    padding: 2px 8px;
-    border-radius: 999px;
-    background: var(--s3);
-    color: var(--t1b);
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
   .ast .rem {
     display: flex;
@@ -3449,7 +3445,8 @@
 .ast .aut.mdl {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 14ch;
+  max-width: 20ch;
+  gap: 3px;
   padding: 0 9px;
   font-weight: 500;
 }

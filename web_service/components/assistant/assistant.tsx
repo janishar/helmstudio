@@ -49,6 +49,8 @@ import {
   Monitor,
   PanelRight,
   Paperclip,
+  PictureInPicture2,
+  Settings,
   Pencil,
   Plus,
   Redo2,
@@ -82,6 +84,7 @@ import {
   limitOf,
   mentionParts,
   plainAnswer,
+  modelName,
   noticeText,
   plainError,
   stepSummary,
@@ -2510,7 +2513,25 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
 /** An image attached in the box: uploading until it has its take's id. */
 type Att = { key: string; name: string; url: string; id?: string };
 
+/** A ⋯ that owns its shared menu (Menus 1.9): aria-expanded while open, a second press closes it. */
+function MoreButton({ label, items }: { label: string; items: () => Item[] }) {
+  return (
+    <button
+      type="button"
+      className="ib"
+      aria-label={label}
+      title={label}
+      aria-haspopup="menu"
+      aria-expanded={false}
+      onClick={(e) => openMenu(e, { title: label, items: items() })}
+    >
+      <Ellipsis size={15} strokeWidth={2} aria-hidden />
+    </button>
+  );
+}
+
 function Drawer({ a }: { a: AssistantApi }) {
+  const router = useRouter();
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   // media in the box (board frame 12): images attached (uploaded at once, sent as takes) and takes picked with @ (the
@@ -2852,6 +2873,40 @@ function Drawer({ a }: { a: AssistantApi }) {
     floatAt(s.left + d[0], s.top + d[1]);
   };
   const box = moving ?? a.pos;
+  /** the header's ⋯ and its right-click (G1, S5): Settings, Full screen, Float or Dock, Minimize */
+  const headItems = (): Item[] => [
+    a.status?.can_set_up && {
+      id: "assistant.settings",
+      label: "Settings",
+      icon: Settings,
+      onPick: () => (a.close(), router.push("/hub")),
+    },
+    "-",
+    !phone && {
+      id: "assistant.full",
+      label: full ? "Back to the drawer" : "Full screen",
+      icon: full ? Minimize2 : Maximize2,
+      keys: fullKey(),
+      onPick: () => a.setFull(!full),
+    },
+    full && {
+      id: "assistant.relaxed",
+      label: "Relaxed",
+      icon: relaxed ? AArrowDown : AArrowUp,
+      checked: relaxed,
+      onPick: () => setRelaxed(!relaxed),
+    },
+    movable &&
+      (a.floating
+        ? { id: "assistant.dock", label: "Dock", icon: PanelRight, onPick: dock }
+        : {
+            id: "assistant.float",
+            label: "Float",
+            icon: PictureInPicture2,
+            onPick: () => floatAt(a.win.w - FW - EDGE - 48, EDGE + 48),
+          }),
+    { id: "assistant.minimize", label: "Minimize", icon: Minus, onPick: a.minimize },
+  ];
 
   return (
     <>
@@ -2925,28 +2980,20 @@ function Drawer({ a }: { a: AssistantApi }) {
           </>
         ) : (
           <>
-            <div className="dh" {...handle}>
-              {/* while a chip shows (Working, Waiting) it takes the title's place, so every button fits; in the 340 px
-                drawer the Settings gear (plan 32) leaves room for the mark only, the word shows full screen and on a
-                phone */}
-              <h2
-                aria-label="Assistant"
-                className={chip ? (full || phone ? "shrink-0 grow-0" : "sr-only") : ""}
-              >
-                <Bot aria-hidden strokeWidth={2} />
-                {!chip && (full || phone) && <span className="truncate">Assistant</span>}
+            <div
+              className="dh"
+              {...handle}
+              onContextMenu={(e) => {
+                if ((e.target as Element).closest("button")) return;
+                openMenu(e, { title: "Assistant menu", items: headItems() });
+              }}
+            >
+              {/* G1, S5: the word, the state chip, Chats, Memory, ⋯ (Settings, Full screen, Float, Minimize), Close */}
+              <h2 aria-label="Assistant" className={chip && !full && !phone ? "sr-only" : ""}>
+                {!(chip && !full && !phone) && <span className="truncate">Assistant</span>}
               </h2>
               {chip}
-              {chip && <span className="flex-1" />}
-              <button
-                type="button"
-                className="ib"
-                aria-label="Memory"
-                title="Memory"
-                onClick={() => setMemory(true)}
-              >
-                <Brain size={15} strokeWidth={1.75} aria-hidden />
-              </button>
+              <span className="flex-1" />
               <button
                 ref={chatsBtn}
                 type="button"
@@ -2959,58 +3006,32 @@ function Drawer({ a }: { a: AssistantApi }) {
               >
                 <MessagesSquare size={15} strokeWidth={1.75} aria-hidden />
               </button>
-              <HubButton a={a} />
-              {phone ? (
-                <button
-                  type="button"
-                  className="ib"
-                  aria-label="Shrink"
-                  onClick={() => a.setShrunk(true)}
-                >
-                  <ChevronDown size={15} strokeWidth={2} aria-hidden />
-                </button>
-              ) : (
-                <>
-                  {full && (
-                    // the icon and words say what a click does: A↓ Compact while Relaxed, A↑ Relaxed while Compact
-                    <button
-                      type="button"
-                      className="ib"
-                      aria-label={relaxed ? "Compact" : "Relaxed"}
-                      title={relaxed ? "Compact" : "Relaxed"}
-                      onClick={() => setRelaxed(!relaxed)}
-                    >
-                      {relaxed ? (
-                        <AArrowDown size={15} strokeWidth={1.75} aria-hidden />
-                      ) : (
-                        <AArrowUp size={15} strokeWidth={1.75} aria-hidden />
-                      )}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="ib"
-                    aria-label={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
-                    title={`${full ? "Back to the drawer" : "Full screen"} (${fullKey()})`}
-                    onClick={() => a.setFull(!full)}
-                  >
-                    {full ? (
-                      <Minimize2 size={15} strokeWidth={1.75} aria-hidden />
-                    ) : (
-                      <Maximize2 size={15} strokeWidth={1.75} aria-hidden />
-                    )}
-                  </button>
-                </>
-              )}
               <button
                 type="button"
                 className="ib"
-                aria-label="Minimize"
-                title="Minimize"
-                onClick={a.minimize}
+                aria-label="Memory"
+                title="Memory"
+                onClick={() => setMemory(true)}
               >
-                <Minus size={15} strokeWidth={2} aria-hidden />
+                <Brain size={15} strokeWidth={1.75} aria-hidden />
               </button>
+              <MoreButton label="Assistant menu" items={headItems} />
+              {phone && (
+                // a phone keeps Shrink and Minimize at hand (44 px targets)
+                <>
+                  <button
+                    type="button"
+                    className="ib"
+                    aria-label="Shrink"
+                    onClick={() => a.setShrunk(true)}
+                  >
+                    <ChevronDown size={15} strokeWidth={2} aria-hidden />
+                  </button>
+                  <button type="button" className="ib" aria-label="Minimize" onClick={a.minimize}>
+                    <Minus size={15} strokeWidth={2} aria-hidden />
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 className="x"
@@ -3033,19 +3054,14 @@ function Drawer({ a }: { a: AssistantApi }) {
                 }}
               />
             )}
-            {!phone && sees.length > 0 && (
-              <div className="where">
-                Sees
-                {sees.map((s) => (
-                  <span key={s}>{s}</span>
-                ))}
-              </div>
-            )}
-            {onMachine && (
-              <div className="rem local">
-                <Globe size={13} strokeWidth={1.75} aria-hidden />
-                Runs on this machine
-              </div>
+            {/* G1: one quiet line, the screen it sees and where it runs ("Gallery · this machine") */}
+            {((!phone && sees.length > 0) || onMachine) && (
+              <p
+                className="where"
+                aria-label={!phone && sees.length ? `Sees: ${sees.join(", ")}` : undefined}
+              >
+                {[!phone && sees[0], onMachine && "this machine"].filter(Boolean).join(" · ")}
+              </p>
             )}
 
             <div
@@ -3154,8 +3170,7 @@ function Drawer({ a }: { a: AssistantApi }) {
             {!a.readOnly && autoTip && (
               <div className="tip" role="tooltip" id="auto-tip">
                 <b>Auto</b>
-                Runs safe steps without asking: generations on your machines, Hear it, saves you can
-                undo. Up to the cap. Deletes, anything off the machine and big runs still ask.
+                Safe steps run without asking. Deletes, off-machine and big runs still ask.
               </div>
             )}
             {!a.readOnly && modelTip && a.status?.provider?.model && (
@@ -3166,8 +3181,10 @@ function Drawer({ a }: { a: AssistantApi }) {
                 id="model-tip"
                 ref={modelCard}
               >
-                <span>Model</span>
-                <code>{a.status.provider.model}</code>
+                <b className="col-span-2">{modelName(a.status.provider.model)}</b>
+                <code className="col-span-2 -mt-1.5 truncate text-t2">
+                  {a.status.provider.model}
+                </code>
                 <span>Thinking</span>
                 <code>{a.status.provider.thinking ?? "off"}</code>
                 <span>Context</span>
@@ -3248,13 +3265,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                   rows={phone ? 1 : 2}
                   maxLength={4000}
                   disabled={!!limit}
-                  placeholder={
-                    limit
-                      ? limit.until
-                      : a.steering
-                        ? "Steer the answer…"
-                        : "Ask, or say what to do"
-                  }
+                  placeholder={limit ? limit.until : a.steering ? "Steer…" : "Ask · @ for takes"}
                   value={text}
                   aria-autocomplete="list"
                   aria-expanded={atOpen}
@@ -3340,6 +3351,32 @@ function Drawer({ a }: { a: AssistantApi }) {
                     aria-describedby={autoTip ? "auto-tip" : undefined}
                     title="Auto: safe steps run without asking"
                     onClick={() => void a.setAuto(!t?.auto)}
+                    onContextMenu={(e) =>
+                      openMenu(e, {
+                        title: "Auto",
+                        items: [
+                          {
+                            id: "auto.on",
+                            label: "On",
+                            checked: !!t?.auto,
+                            onPick: () => void a.setAuto(true),
+                          },
+                          {
+                            id: "auto.off",
+                            label: "Off",
+                            checked: !t?.auto,
+                            onPick: () => void a.setAuto(false),
+                          },
+                          a.status?.can_set_up && "-",
+                          a.status?.can_set_up && {
+                            id: "auto.settings",
+                            label: "Settings › Auto mode",
+                            icon: Settings,
+                            onPick: () => (a.close(), router.push("/hub")),
+                          },
+                        ],
+                      })
+                    }
                     onMouseEnter={() => setAutoTip(true)}
                     onMouseLeave={() => setAutoTip(false)}
                     onFocus={() => setAutoTip(true)}
@@ -3362,9 +3399,32 @@ function Drawer({ a }: { a: AssistantApi }) {
                       className="aut mdl"
                       aria-expanded={modelTip}
                       aria-controls="model-tip"
+                      aria-label={`Model: ${a.status.provider.model}`}
                       onClick={() => setModelTip((v) => !v)}
+                      onContextMenu={(e) => {
+                        const id = a.status?.provider?.model ?? "";
+                        openMenu(e, {
+                          title: "Model",
+                          items: [
+                            {
+                              id: "model.change",
+                              label: "Change in Settings",
+                              icon: Settings,
+                              off: a.status?.can_set_up ? undefined : "Your admin picks it",
+                              onPick: () => (a.close(), router.push("/hub")),
+                            },
+                            {
+                              id: "model.copy_id",
+                              label: "Copy model id",
+                              icon: Copy,
+                              onPick: () => copyText(id),
+                            },
+                          ],
+                        });
+                      }}
                     >
-                      <span className="min-w-0 truncate">{a.status.provider.model}</span>
+                      <span className="min-w-0 truncate">{modelName(a.status.provider.model)}</span>
+                      <ChevronDown size={12} strokeWidth={2} aria-hidden className="shrink-0" />
                     </button>
                   )}
                   <small>
@@ -3379,20 +3439,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                           picks
                         </>
                       )
-                    ) : (
-                      !phone && (
-                        <>
-                          {atts.length > 0 ? (
-                            "or paste, or drop"
-                          ) : (
-                            <>
-                              <span className="kbd">{shortcut()}</span> open or close ·{" "}
-                              <span className="kbd">@</span> takes
-                            </>
-                          )}
-                        </>
-                      )
-                    )}
+                    ) : null}
                   </small>
                   {a.steering && (
                     <button

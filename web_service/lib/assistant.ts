@@ -445,6 +445,22 @@ export function limitOf(
   };
 }
 
+/** A model id as the footer's chip says it (G10, S6): "claude-sonnet-4-6" → "Claude Sonnet 4.6", "qwen4-35b-a3b" →
+ * "Qwen4 35B A3B"; a date or "latest" at the end is dropped. */
+export function modelName(id: string): string {
+  const parts = (id.split("/").pop() ?? id)
+    .replace(/[-_](\d{8}|latest)$/i, "")
+    .split(/[-_\s:]+/)
+    .filter(Boolean);
+  const out: string[] = [];
+  for (const p of parts) {
+    if (/^\d+$/.test(p) && out.length && /^\d+(\.\d+)*$/.test(out.at(-1)!))
+      out[out.length - 1] += `.${p}`;
+    else out.push(/^[a-z]?\d+[bkm]$/i.test(p) ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1));
+  }
+  return out.join(" ") || id;
+}
+
 /** A provider's error as its notice says it (G6): "deepseek busy", else the plain words; the raw text for Details. */
 export function noticeText(text: string): { plain: string; raw?: string } {
   const busy = /^(?:(.+?): )?the provider is busy or down \(HTTP \d+\)$/.exec(text);

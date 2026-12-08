@@ -224,7 +224,7 @@ test("J1 I open the assistant, ask what is on this screen, read the answer and c
   await expect(drawer()).toBeVisible();
   await expect(box()).toBeFocused();
   await expect(drawer().getByText("Hi. What should we make?")).toBeVisible();
-  await expect(drawer().getByText("Runs on this machine")).toBeVisible();
+  await expect(drawer().getByText(/this machine$/)).toBeVisible(); // G1: "Create · this machine"
   await expect(drawer().getByRole("button", { name: "Send" })).toBeDisabled();
   // Shift+Enter is a new line, not a send
   await box().fill("a");
@@ -894,7 +894,7 @@ test("J15 on a phone: a bottom sheet that shrinks to one line while it acts", as
     await p.goto("/");
     await open(p);
     await expect(drawer(p).getByRole("button", { name: "Shrink" })).toBeVisible();
-    await expect(drawer(p).getByText("Sees", { exact: true })).toBeHidden();
+    await expect(drawer(p).getByLabel(/^Sees:/)).toHaveCount(0);
     await shot("j15-phone-sheet", p);
     script(
       MODEL,
@@ -948,7 +948,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   );
   await say("make a rainy London still");
   // a · the box stays open while it works
-  await expect(box()).toHaveAttribute("placeholder", "Steer the answer…");
+  await expect(box()).toHaveAttribute("placeholder", "Steer…");
   await expect(drawer().getByRole("button", { name: "Stop" })).toBeVisible();
   await shot("j16-steer-working");
   // b · sent: at the bottom, dimmed, at the next step (the first model call runs by now)
@@ -972,7 +972,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   await shot("j16-steer-read");
   await expect(prompt()).toHaveValue("a rainy London street, a red bus behind her");
   expect(told(n)[1]).toContain("User: add a red bus behind her");
-  await expect(box()).toHaveAttribute("placeholder", "Ask, or say what to do");
+  await expect(box()).toHaveAttribute("placeholder", "Ask · @ for takes");
   await expect(drawer().getByRole("button", { name: "Stop" })).toHaveCount(0);
 
   // d · it finished first: my message starts the next answer
@@ -1065,9 +1065,8 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   await shot("d1-folded-open");
 
   // c · full screen and back (frame 9)
-  await drawer()
-    .getByRole("button", { name: /^Full screen/ })
-    .click();
+  await drawer().getByRole("button", { name: "Assistant menu" }).click(); // G1: the header's ⋯
+  await page.getByRole("menuitem", { name: /^Full screen/ }).click();
   await expect(drawer()).toHaveClass(/full/);
   await shot("d1-full-screen");
   await box().focus();
@@ -1078,7 +1077,8 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   // d · minimized while it works, then a new answer; it never covers Generate
   script(MODEL, { delay_s: 4, content: "Done: the window shot is set." });
   await say("set up the window shot");
-  await drawer().getByRole("button", { name: "Minimize" }).click();
+  await drawer().getByRole("button", { name: "Assistant menu" }).click();
+  await page.getByRole("menuitem", { name: "Minimize" }).click();
   await expect(drawer()).toBeHidden();
   await expect(page.getByRole("button", { name: "Open the Assistant · Working" })).toBeVisible();
   await shot("d1-minimized-working");
