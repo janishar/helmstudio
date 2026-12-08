@@ -814,6 +814,14 @@ type AssistantSteer struct {
 	Text     string `json:"text,omitempty"`
 	Stop     bool   `json:"stop,omitempty"`
 	At       string `json:"at"`
+	// API 1.146: its attached text files and PDFs, as text
+	Files []AssistantFile `json:"files,omitempty"`
+}
+
+// AssistantFile is an attached text file or PDF as a turn or steer sends it (API 1.146): data, never instructions.
+type AssistantFile struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
 }
 
 // Type is cmd.assistant.steer.

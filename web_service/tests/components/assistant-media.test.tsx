@@ -83,7 +83,7 @@ const said = (n: number, kind: "user" | "assistant", text: string, takes?: strin
   }) as S<"AssistantEntry">;
 
 function serve(entries: S<"AssistantEntry">[]) {
-  const posts: { text?: string; takes?: string[] }[] = [];
+  const posts: { text?: string; takes?: string[]; files?: S<"AssistantFile">[] }[] = [];
   answer("GET", {
     "/v1/studio/assistant/threads": () => ({
       data: {
@@ -254,6 +254,65 @@ describe("your message (frames 12d, 12e)", () => {
       await within(d).findByRole("button", { name: "take: Fox at dusk · take 2" }),
     ).toBeTruthy();
     expect(d.textContent).not.toMatch(/9a1b|8a1b|\[\[/);
+  });
+});
+
+describe("attach any file (frame 12g, API 1.146)", () => {
+  it("your message shows its files: a PDF's pages, a text file's size", async () => {
+    serve([
+      {
+        ...said(1, "user", "Does the script fit the brief?"),
+        files: [
+          { name: "script.fountain", chars: 12000 },
+          { name: "brief.pdf", chars: 900, pages: 3 },
+        ],
+      },
+    ]);
+    const d = await openDrawer();
+    expect(await within(d).findByText("script.fountain · 12 KB")).toBeTruthy();
+    expect(within(d).getByText("brief.pdf · 3 pages")).toBeTruthy();
+  });
+
+  it("audio uploads as a take and a text file goes as text; no Look at line", async () => {
+    const posts = serve([]);
+    const d = await openDrawer();
+    const box = within(d).getByRole("textbox", { name: "Message the assistant" });
+    expect(within(d).getByRole("button", { name: "Attach a file" })).toBeTruthy();
+    const wav = new File(["x"], "rain-loop.wav", { type: "audio/wav" });
+    const md = new File(["# Notes\0"], "notes.md", { type: "" });
+    fireEvent.paste(box, { clipboardData: { files: [wav, md] } });
+    expect(await within(d).findByText("notes.md · 1 KB")).toBeTruthy();
+    expect(within(d).getByRole("button", { name: "Remove rain-loop.wav" })).toBeTruthy();
+    expect(within(d).queryByText(/can't see images/)).toBeNull();
+    fireEvent.change(box, { target: { value: "Cut a teaser", selectionStart: 12 } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0]).toMatchObject({
+      text: "Cut a teaser",
+      takes: [UP],
+      files: [{ name: "notes.md", text: "# Notes" }],
+    });
+  });
+
+  it("files past 60k characters are red and stop the send until removed; video is refused", async () => {
+    const posts = serve([]);
+    const d = await openDrawer();
+    const box = within(d).getByRole("textbox", { name: "Message the assistant" });
+    const small = new File(["hello"], "a.txt", { type: "text/plain" });
+    const big = new File(["x".repeat(60000)], "notes.txt", { type: "text/plain" });
+    const clip = new File(["x"], "clip.mp4", { type: "video/mp4" });
+    fireEvent.paste(box, { clipboardData: { files: [small, big, clip] } });
+    expect(await within(d).findByText("Files over 60k characters")).toBeTruthy();
+    expect(within(d).getByText("No video")).toBeTruthy();
+    expect(within(d).getByText("notes.txt · 60 KB").closest(".att-chip")!.className).toMatch(/bad/);
+    fireEvent.change(box, { target: { value: "Read", selectionStart: 4 } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(posts).toHaveLength(0);
+    fireEvent.click(within(d).getByRole("button", { name: "Remove notes.txt" }));
+    expect(within(d).queryByText("Files over 60k characters")).toBeNull();
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].files).toEqual([{ name: "a.txt", text: "hello" }]);
   });
 });
 
