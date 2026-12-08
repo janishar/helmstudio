@@ -103,7 +103,7 @@ describe("Export: Upscale them first", () => {
         { revision: TL.revision, settings: MATCH, upscale: { model: "3b" } },
       ]),
     );
-    expect(await screen.findByText("upscaling 0 first")).toBeTruthy();
+    expect(await screen.findByText(/· Upscaling 0 first/)).toBeTruthy(); // plan 62 TD1
   });
   it("off: a plain export", async () => {
     const { bodies } = open();

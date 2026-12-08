@@ -8,7 +8,7 @@ import Link from "next/link";
 import { X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormSlot, Started, Want } from "@/lib/timeline";
-import { ErrorNote } from "@/components/kit";
+import { ErrorNote, ModelsLink } from "@/components/kit";
 import { TileWords, tileClass } from "@/components/create/elements";
 import { VoiceTile } from "@/components/create/voices";
 import { usePlannedPeak } from "@/components/create/memory-chip";
@@ -242,13 +242,9 @@ export function LineComposer({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="m-0 font-display text-sm font-bold tracking-[0.04em]">New line</h2>
         <span className="mono text-[12px] text-t2">
-          {[
-            workflow?.title,
-            `at ${shortTime(at)}${track ? ` on ${track}` : ""}`,
-            scriptField && tl.defaults.cast.length && "uses this sequence's cast",
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          {/* plan 62 TD9: the time and the track */}
+          {shortTime(at)}
+          {track && ` · ${track}`}
         </span>
         <div className="grow" />
         {modes && (
@@ -324,11 +320,6 @@ export function LineComposer({
             }}
             className={`w-full resize-none border-0 bg-transparent text-t1 outline-0 placeholder:text-t2 ${scriptField ? "mono text-[13px] leading-5" : "text-[15px] leading-[22px]"}`}
           />
-          {!scriptField && (
-            <span className="text-[12px] text-t2">
-              Mentions are not read aloud: the voice comes from the Voice tile.
-            </span>
-          )}
         </>
       )}
 
@@ -357,8 +348,7 @@ export function LineComposer({
           ))}
           {scriptField && (
             <span className="mono ml-auto text-[11px] text-t2">
-              {scriptLines(text).filter((l) => "handle" in l).length} lines · an empty line is a
-              pause · a line&apos;s (style) adds to these
+              {scriptLines(text).filter((l) => "handle" in l).length} lines
             </span>
           )}
         </div>
@@ -491,12 +481,13 @@ export function LineComposer({
           </span>
         </button>
       </div>
-      {!speech.length && <p className="m-0 text-[13px] text-t2">No voice workflow is installed.</p>}
-      {!track && (
-        <p className="m-0 text-[13px] text-t2">
-          No audio track is free at the playhead: add an audio track, or move the playhead.
+      {/* plan 62 TD9 (RD 4.4): the empty states, one line each */}
+      {!speech.length && (
+        <p className="m-0 flex gap-2 text-[13px] text-t2">
+          No voice workflow <ModelsLink />
         </p>
       )}
+      {!track && <p className="m-0 text-[13px] text-t2">No free audio track here</p>}
       {error && <ErrorNote>{error}</ErrorNote>}
     </section>
   );

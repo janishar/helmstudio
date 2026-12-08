@@ -3094,26 +3094,36 @@ function AudioClip({
     return (
       c.shot?.status === "failed" && (
         <div className="flex flex-col gap-2">
-          {/* ErrorStates c2: plain words first, the raw text under them */}
-          <span className="text-[13px] text-bad">{failWords(c.shot.error)}</span>
+          {/* plan 62 TD6 (c): ! Line failed, the raw text, Retry · Remove · Copy */}
+          <ErrorNote>
+            Line failed
+            <span className="block text-[12px] text-t2">{failWords(c.shot.error)}</span>
+          </ErrorNote>
           <span className="mono text-[11px] break-words text-t2 select-text">
             {c.shot.error ?? "The run failed."}
           </span>
           <div className="flex gap-2">
             {c.shot.run_id && (
-              <button type="button" className="chip bevel" onClick={() => void retry()}>
+              <button type="button" className="chip h-chip-sm" onClick={() => void retry()}>
                 Retry
               </button>
             )}
             <button
               type="button"
-              className="chip bevel"
+              className="chip h-chip-sm"
               onClick={() => {
                 onCommit({ op: "remove", clip: c.id });
                 onDeselect();
               }}
             >
               Remove
+            </button>
+            <button
+              type="button"
+              className="ghost h-chip-sm"
+              onClick={() => void navigator.clipboard?.writeText(c.shot?.error ?? "")}
+            >
+              Copy
             </button>
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
