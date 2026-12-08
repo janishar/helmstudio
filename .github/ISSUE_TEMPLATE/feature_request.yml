@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Version
-      placeholder: 0.1.0-alpha.13
+      placeholder: 0.1.0-alpha.13.1
   - type: dropdown
     id: install
     attributes:
