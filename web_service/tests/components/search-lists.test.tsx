@@ -196,7 +196,7 @@ describe("Sequences", () => {
   });
 });
 
-describe("All batches", () => {
+describe("Batches tab", () => {
   const base = batchFixture as unknown as S<"Batch">;
   it("the state chips and the words ask the server (q, state) and Load more pages the matches", async () => {
     vi.useFakeTimers();
@@ -211,9 +211,15 @@ describe("All batches", () => {
         data: { batches: [{ ...batches[0], id: "old", title: "Old failure" }], next_cursor: "n2" },
         response: new Response(null, { status: 200 }),
       })) as never);
-    render(<Pipelines initial={{ batches, next_cursor: null }} pipelines={[]} workflows={[]} />);
-    fireEvent.click(screen.getByRole("button", { name: "All batches" }));
-    fireEvent.click(screen.getByRole("button", { name: "Failed" }));
+    render(
+      <Pipelines
+        initial={{ batches, next_cursor: null }}
+        pipelines={[]}
+        workflows={[]}
+        tab="batches"
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Failed · 1" }));
     // at once: the loaded failed batch
     expect(screen.getByText("Run 0")).toBeTruthy();
     expect(screen.queryByText("Run 1")).toBeNull();
