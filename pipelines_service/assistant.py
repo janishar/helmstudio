@@ -100,6 +100,8 @@ STEPS = {
     "show_board": "Reading the board…", "magic_kinds": "Reading Magic's kinds…",
     "try_board_edit": "Trying the edits…", "plan_board": "Planning the runs…", "cancel_runs": "Stopping runs…",
     "board_frame": "Looking at the board…", "make_views": "Making the sheet…",
+    "list_mixes": "Finding mixes…", "create_mix": "Making the mix…", "show_mix": "Reading the mix…",
+    "try_mix_edit": "Trying the edits…", "mix_revisions": "Reading the history…",
 }  # fmt: skip
 
 

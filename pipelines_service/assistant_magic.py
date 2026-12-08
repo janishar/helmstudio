@@ -17,6 +17,9 @@ MAGIC_CARDS = (
     "upscale",  # API 1.124: a take's upscale run (plan: true answers without one)
     "make_code_shot",  # API 1.137: a code shot (plan: true answers without one)
     "edit_code_shot",  # plan 59 phase 4: a code shot edited or re-rendered (the same card)
+    "edit_mix",  # API 1.148 (plan 64): a mix's change, the mix_edit card
+    "restore_mix",
+    "delete_mix",  # the delete card
 )
 # API 1.93: Magic runs that start without a card count under Auto mode's hourly caps; past them they ask once
 # alpha.6: design_voice too (one voice design run)
@@ -62,10 +65,34 @@ def code_rows(plan: dict, blocks: list | None) -> list[dict]:
     return rows
 
 
+def mix_card(c: dict, p: dict, base: dict) -> dict:
+    """API 1.148 (plan 64, MixerBoard MX8): the Mixer's cards: a change or a restore (mix_edit), a delete."""
+    a = c["args"]
+    if c["name"] == "delete_mix":
+        rows = [{"label": "Mix", "value": _short(p["name"])}, {"label": "Tracks", "value": str(p["tracks"])}]
+        return base | {"kind": "delete", "title": "Delete this mix?", "rows": rows, "tags": ["can't be undone"]}
+    if c["name"] == "restore_mix":
+        to = p["to"]
+        who = "Assistant" if to.get("via") == "assistant" else "studio" if to.get("by") == "studio" else "you"
+        what = f"rev {to['revision']} · by {who}" + (f" · {to['ops_summary']}" if to.get("ops_summary") else "")
+        return base | {"kind": "mix_edit", "title": f"Restore rev {to['revision']}?",
+                       "rows": [{"label": "Revision", "value": _short(what)}],
+                       "note": "Restore makes a new revision; nothing is lost.", "tags": ["changes the mix"],
+                       "mix": {"mix_id": a["mix_id"], "base_revision": a["revision"], "to": to["revision"]}}  # fmt: skip
+    card = base | {"kind": "mix_edit", "title": "Assistant's change", "rows": [{"label": "Change", "value": _short(p["summary"])}],
+                   "tags": ["changes the mix"],
+                   "mix": {"mix_id": a["mix_id"], "base_revision": a["base_revision"], "ops": a["ops"]}}  # fmt: skip
+    if p.get("warnings"):
+        card["note"] = _short("; ".join(p["warnings"]))
+    return card
+
+
 def magic_card(c: dict, p: dict) -> dict:
     """The card of a Magic card tool's preview, and the lines of what already started: {card, lines}."""
     a, base = c["args"], {"id": c["id"], "state": "waiting"}
     lines = []
+    if c["name"] in ("edit_mix", "restore_mix", "delete_mix"):
+        return {"card": mix_card(c, p, base), "lines": lines}
     # alpha.6: save_voice keeps the picked take as the voice's clip and sets the voice on the asset
     if c["name"] == "save_voice":
         card = base | {"kind": "board_edit", "title": "Save the voice?",
@@ -173,13 +200,20 @@ def magic_done(c: dict, reply: dict) -> dict:
               "send_to_timeline": "Could not send", "design_voice": "Could not design the voice",
               "save_voice": "Could not save the voice", "revoice": "Could not revoice",
               "upscale": "Could not upscale", "make_code_shot": "Could not make the code shot",
-              "edit_code_shot": "Could not edit the code shot"}  # fmt: skip
+              "edit_code_shot": "Could not edit the code shot", "edit_mix": "Could not change the mix",
+              "restore_mix": "Could not restore the mix", "delete_mix": "Could not delete the mix"}  # fmt: skip
     if "error" in reply:
         return {"status": "failed", "error": reply["error"],
                 "line": line | {"status": "failed", "text": _short(f"{labels[c['name']]} · {reply['error']}")}}  # fmt: skip
     r = reply["result"]
     if c["name"] == "edit_board":
         text, status = f"Changed the board · {r['summary']}", "done"
+    elif c["name"] == "edit_mix":
+        text, status = f"Changed the mix · {r['summary']}", "done"
+    elif c["name"] == "restore_mix":
+        text, status = f"Restored rev {c['args']['to']} · now rev {r['revision']}", "done"
+    elif c["name"] == "delete_mix":
+        text, status = "Deleted the mix", "done"
     elif c["name"] == "save_voice":
         text, status = f"Saved the voice · {r['summary']}", "done"
     elif c["name"] == "restore_board":
