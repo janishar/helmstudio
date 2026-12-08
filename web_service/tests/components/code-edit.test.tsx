@@ -58,7 +58,7 @@ const STYLE = {
   sound: ["music", "effects"],
   texts: [
     { name: "title", label: "Title", max: 80 },
-    { name: "credits", label: "Credits", max: 120, rows: 60 },
+    { name: "credits", label: "Credits", max: 120, rows: 60, credits: true },
   ],
 };
 

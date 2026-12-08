@@ -6586,6 +6586,13 @@ li:is(:hover, :focus-within) > .tmore,
   gap: 6px;
   align-items: center;
 }
+/* a plain line (API 1.151): one box and its × */
+.cs-lrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22px;
+  gap: 6px;
+  align-items: center;
+}
 .cs-x {
   display: grid;
   place-items: center;

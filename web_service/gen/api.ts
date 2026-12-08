@@ -6688,8 +6688,10 @@ export interface components {
                 name: string;
                 label: string;
                 max: number;
-                /** @description a list of lines (credits): at most this many */
+                /** @description a list of lines: at most this many */
                 rows?: number;
+                /** @description from 1.151 (alpha.13 row 1), rows only: each line is a role and a name, sent "Role: Name" (the form: Role and Name boxes); absent: a line of text (one box per line) */
+                credits?: boolean;
             }[];
             /** @description plan 59 phase 5: the style's own Stills first default (its manifest's); absent: on for 3d and shots over 20 s */
             stills_first?: boolean;

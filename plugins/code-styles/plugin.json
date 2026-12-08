@@ -90,7 +90,8 @@
           "name": "credits",
           "label": "Credits",
           "max": 120,
-          "rows": 60
+          "rows": 60,
+          "credits": true
         }
       ],
       "tokens": {

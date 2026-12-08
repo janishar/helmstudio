@@ -418,6 +418,17 @@ func TestCodeStylesPickerOrderRecentLoopAndGuide(t *testing.T) {
 		s := x.(map[string]any)
 		id := s["pack"].(string) + "/" + s["name"].(string)
 		ids, loops[id] = append(ids, id), s["loop_url"] != nil
+		if want, ok := map[string]string{"code-styles/cutline": "[credits]", "code-styles/brushtale": "[]"}[id]; ok {
+			var credits []string // API 1.151: only credits are "Role: Name" rows
+			for _, t := range s["texts"].([]any) {
+				if t.(map[string]any)["credits"] == true {
+					credits = append(credits, t.(map[string]any)["name"].(string))
+				}
+			}
+			if fmt.Sprint(credits) != want {
+				t.Fatal(id, credits)
+			}
+		}
 	}
 	var want []string
 	for _, pack := range []string{"code-styles", "aaa-styles"} {

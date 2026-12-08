@@ -1573,7 +1573,9 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
 
 - **Make.** `POST /v1/studio/code/shots` (CodeShot: a style that is on, the prompt, its options, texts and inputs, size,
   fps, length, Stills first, Writer, seed; `plan: true` answers the RunPlan; `length_s` absent: the length of the
-  first of the style's video inputs given, held to 2-1200 s, else 10 s: alpha.11 row 20) makes a run of `code-shot` (the fake
+  first of the style's video inputs given, held to 2-1200 s, else 10 s: alpha.11 row 20; a text with `rows` is a list
+  of lines, `credits: true` (API 1.151, alpha.13 row 1) lines of `Role: Name`, the form's Role and Name boxes; without
+  it a line each, one box per line) makes a run of `code-shot` (the fake
   `echo-code` only where no `code-shot` is published) in `session_id` or the caller's newest session. A run of a
   `code/render` workflow by `POST …/sessions/{session_id}/runs` is 422 `Make a code shot with POST
   /v1/studio/code/shots` (the fake `echo/code` still renders at once: phase 1's tests). The writer is the Assistant's
