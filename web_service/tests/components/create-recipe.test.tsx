@@ -106,12 +106,15 @@ describe("Create: LTX's Recipe tile (Q17)", () => {
     expect(within(quality).getByText("Stage 2 steps")).toBeTruthy();
     // it leads the section's tiles (docs/mock/TextToVideo.dc.html)
     expect(quality.querySelector(".grid")!.firstElementChild!.textContent).toContain("Recipe");
-    expect(inspector().textContent).toContain("stage 1 runs at 352 × 224");
+    // RedesignCreateDeep CD1: the Size tile reads W × H, stage 1's size on hover
+    const size = () => within(inspector()).getByRole("button", { name: /^Size/ });
+    expect(size().textContent).toBe("Size704 × 448");
+    expect(size().title).toBe("stage 1 runs at 352 × 224");
     fireEvent.click(recipe());
     const pick = within(quality).getByRole("group", { name: "Recipe" });
     fireEvent.click(within(pick).getByRole("button", { name: "One-stage" }));
     expect(recipe().textContent).toBe("RecipeOne-stage");
-    expect(inspector().textContent).toContain("one-stage: the clip is 352 × 224");
+    expect(size().title).toBe("one-stage: the clip is 352 × 224");
     await waitFor(
       () => {
         expect(plans.at(-1)?.inputs?.["upscale.bypass"]).toBe(true);

@@ -757,10 +757,11 @@ function CanvasPicker({
   const mp = megapixelsOf(w, h, choices);
   // the exact ratio of the aspect it is, so a size change keeps it (the grid rounds w / h)
   const ratio = ASPECTS.find(([l]) => l === aspectOf(w, h, grid))?.[1] ?? w / h;
-  const tile = (k: "aspect" | "size", label: string, value: string) => (
+  const tile = (k: "aspect" | "size", label: string, value: string, title?: string) => (
     <button
       type="button"
       className="set bevel flex flex-col gap-0.5 text-left"
+      title={title}
       aria-expanded={opened === k}
       onClick={() => setOpened(opened === k ? null : k)}
     >
@@ -799,6 +800,9 @@ function CanvasPicker({
   ));
   // a video's line has no megapixels (the Size tile says them); a two-stage one adds stage 1's size
   // (docs/mock/TextToVideo.dc.html)
+  const stage1Text =
+    stage1 &&
+    `${stage1.clip ? "one-stage: the clip is" : "stage 1 runs at"} ${Math.round(w / stage1.by)} × ${Math.round(h / stage1.by)}`;
   const line = (
     <span className="mono text-[12px] text-t2">
       {w} × {h}
@@ -806,8 +810,7 @@ function CanvasPicker({
       {c.fromRef
         ? ` · from the ${c.first ? "first" : "last"} reference`
         : grid > 1 && ` · on the ${grid} px grid`}
-      {stage1 &&
-        ` · ${stage1.clip ? "one-stage: the clip is" : "stage 1 runs at"} ${Math.round(w / stage1.by)} × ${Math.round(h / stage1.by)}`}
+      {stage1Text && ` · ${stage1Text}`}
     </span>
   );
   if (popup)
@@ -844,7 +847,8 @@ function CanvasPicker({
       {compact && (
         <div className="grid grid-cols-2 gap-2">
           {tile("aspect", "Aspect", aspect ?? `${w} × ${h}`)}
-          {tile("size", "Size", mpText(w, h))}
+          {/* RedesignCreateDeep CD1: a video's Size reads W × H, no megapixels and no line under it */}
+          {tile("size", "Size", `${w} × ${h}`, stage1Text || undefined)}
         </div>
       )}
       <div
@@ -861,7 +865,7 @@ function CanvasPicker({
       <div className="flex flex-col gap-1.5" hidden={compact && opened !== "size"}>
         <label htmlFor="canvas-size" className="flex justify-between gap-2">
           <span>Size</span>
-          <span className="mono text-[12px] text-t2">{mp} MP</span>
+          <span className="mono text-[12px] text-t2">{compact ? `${w} × ${h}` : `${mp} MP`}</span>
         </label>
         <Range
           id="canvas-size"
@@ -870,16 +874,18 @@ function CanvasPicker({
           max={choices.length - 1}
           step={1}
           value={choices.indexOf(mp)}
-          aria-valuetext={`${mp} MP`}
+          aria-valuetext={compact ? `${w} × ${h}` : `${mp} MP`}
           onChange={(e) => set(fit(ratio, choices[Number(e.target.value)]))}
           className="w-full accent-a1"
         />
-        <span className="mono flex justify-between text-[12px] text-t2" aria-hidden>
-          <span>{choices[0]} MP</span>
-          <span>{choices.at(-1)} MP</span>
-        </span>
+        {!compact && (
+          <span className="mono flex justify-between text-[12px] text-t2" aria-hidden>
+            <span>{choices[0]} MP</span>
+            <span>{choices.at(-1)} MP</span>
+          </span>
+        )}
       </div>
-      {line}
+      {!compact && line}
       <FieldError k={width.key} errors={errors} />
       <FieldError k={height.key} errors={errors} />
     </>
@@ -948,11 +954,9 @@ function Duration({
       />
       {f.param.auto && (
         <div className="flex items-center justify-between gap-3">
-          <span className="flex flex-col gap-0.5">
-            <span id={id + "-auto-l"}>Auto length</span>
-            {span && (
-              <span className="text-[12px] text-t2">The model picks {span} from the prompt</span>
-            )}
+          {/* RedesignCreateDeep CD1: no helper sentence; the span the model picks from is on hover */}
+          <span id={id + "-auto-l"} title={span ? `The model picks ${span}` : undefined}>
+            Auto length
           </span>
           <button
             type="button"
