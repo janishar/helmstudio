@@ -60,7 +60,7 @@ def test_mixes_and_edits(mixer, anon, api_b):
             "lane": "volume",
             "points": [{"t": 0.5, "v": -21}, {"t": 1.5, "v": -12}],
         },
-        {"op": "eq", "track": "t1", "set": {"high_db": 4}},
+        {"op": "eq", "track": "t1", "band": 3, "band_set": {"db": 4}},  # 1.156: 8 bands
         {"op": "delay", "track": "t1", "set": {"note": "1/8", "ping_pong": True}},
         {"op": "clip_split", "id": "c1", "at": 1},
         {"op": "section_add", "section": {"name": "Chorus", "at": 1}},
@@ -77,9 +77,9 @@ def test_mixes_and_edits(mixer, anon, api_b):
         and done["diff"]["clips"]["added"] == ["c3"]
         and done["diff"]["sections"]["added"] == ["s1"]
     )
-    assert [c["id"] for c in d["tracks"][0]["clips"]] == ["c1", "c3"] and d["tracks"][0]["eq"][
-        "mid_hz"
-    ] == 1200
+    bands = d["tracks"][0]["eq"]["bands"]
+    assert [c["id"] for c in d["tracks"][0]["clips"]] == ["c1", "c3"]
+    assert len(bands) == 8 and bands[1]["hz"] == 1200 and bands[2]["db"] == 4
     assert (
         d["master"]["reference"] == {"take_id": song["id"], "strength": 50, "match": True}
         and d["bpm"] == 96
@@ -147,6 +147,9 @@ def test_the_take_rules_on_create(mixer, anon):
     doc["tracks"][0]["clips"][0]["out"] = 2
     made = ok(mixer.post(MIXES, json={"doc": doc}), 201)
     assert made["doc"]["master"]["lufs"] is None and made["duration_s"] == 2
+    # 1.156: a document of the old shape is upgraded: FX 1 Reverb with its room
+    fx = made["doc"]["buses"][0]
+    assert (fx["kind"], fx["name"], fx["effect"]["room"]) == ("fx", "Reverb", "hall")
     mixer.delete(f"{MIXES}/{made['id']}")
 
 

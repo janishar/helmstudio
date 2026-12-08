@@ -29,7 +29,8 @@ func TestMixRender(t *testing.T) {
 	base := root + "/" + mix["id"].(string)
 	ops := []any{
 		map[string]any{"op": "track", "id": "t1", "set": map[string]any{"name": "Vocals", "gain_db": -3}},
-		map[string]any{"op": "reverb", "track": "t2", "set": map[string]any{}},
+		map[string]any{"op": "send", "from": "t2", "bus": "b1", "set": map[string]any{}},
+		map[string]any{"op": "bus", "id": "b1", "set": map[string]any{"effect": map[string]any{"room": "hall"}}},
 		map[string]any{"op": "section_add", "section": map[string]any{"name": "Intro", "at": 0}},
 		map[string]any{"op": "section_add", "section": map[string]any{"name": "Verse", "at": 4}},
 		map[string]any{"op": "master", "set": map[string]any{"reference": map[string]any{"take_id": ref, "strength": 70, "match": true}}},

@@ -3,6 +3,7 @@ package mixer
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -15,11 +16,12 @@ type IDDiff struct {
 	Changed []string `json:"changed"`
 }
 
-// Diff is MixDiff: tracks (their strips, not their clips), clips and sections.
+// Diff is MixDiff: tracks (their strips, not their clips), clips, sections and buses (API 1.156).
 type Diff struct {
 	Tracks   IDDiff `json:"tracks"`
 	Clips    IDDiff `json:"clips"`
 	Sections IDDiff `json:"sections"`
+	Buses    IDDiff `json:"buses"`
 }
 
 // byID is each item's JSON by its id, and the ids in order.
@@ -84,6 +86,7 @@ func DiffDocs(a, b Doc) Diff {
 		Tracks:   diffBy(strips(a), strips(b), func(t Track) string { return t.ID }),
 		Clips:    diffBy(clipsOf(a), clipsOf(b), func(c placed) string { return c.ID }),
 		Sections: diffBy(a.Sections, b.Sections, func(s Section) string { return s.ID }),
+		Buses:    diffBy(a.Buses, b.Buses, func(x *Bus) string { return x.ID }),
 	}
 }
 
@@ -115,20 +118,169 @@ func same(a, b any) bool {
 	return string(x) == string(y)
 }
 
-// effectNames are a strip's chips in its order, with their field.
-var effectNames = []struct {
-	name string
-	get  func(*Track) any
-}{
-	{"EQ", func(t *Track) any { return t.EQ }},
-	{"Comp", func(t *Track) any { return t.Compressor }},
-	{"Reverb", func(t *Track) any { return t.Reverb }},
-	{"Delay", func(t *Track) any { return t.Delay }},
-	{"Limiter", func(t *Track) any { return t.Limiter }},
+// stripView is a track's or bus's strip as Describe compares it.
+type stripView struct {
+	name, look       string
+	gain, pan        float64
+	mute, solo, off  bool
+	out              *string
+	eq               *EQ
+	comp, delay, lim any
+	effect           *Effect
+	sends            map[string]*Send
+	lanes            map[string][]Point
+}
+
+func trackView(t *Track) stripView {
+	return stripView{t.Name, string(must([]any{t.Stem, t.Colour})), t.GainDB, t.Pan, t.Mute, t.Solo, t.Off, t.Out, t.EQ,
+		t.Compressor, t.Delay, t.Limiter, nil, t.Sends, t.Automation}
+}
+
+func busView(b *Bus) stripView {
+	return stripView{b.Name, string(must(b.Colour)), b.GainDB, b.Pan, b.Mute, b.Solo, b.Off, b.Out, b.EQ, b.Compressor,
+		b.Delay, b.Limiter, b.Effect, b.Sends, b.Automation}
+}
+
+// busName is bus id's name on a, else on b.
+func busName(a, b Doc, id *string) string {
+	if id == nil {
+		return "Master"
+	}
+	if x := b.bus(*id); x != nil {
+		return x.Name
+	}
+	if x := a.bus(*id); x != nil {
+		return x.Name
+	}
+	return *id
+}
+
+// laneName is a lane as the mixer says it: volume, pan, delay, send to Hall, Size.
+func laneName(a, b Doc, lane string) string {
+	if id, ok := strings.CutPrefix(lane, "send:"); ok {
+		return "send to " + busName(a, b, &id)
+	}
+	if p, ok := strings.CutPrefix(lane, "fx:"); ok {
+		return EffectName(p)
+	}
+	return lane
+}
+
+// bandText is a band as the EQ says it: "Bell 350 Hz −3 dB", "Low cut 30 Hz", "off".
+func bandText(b Band) string {
+	if !b.On {
+		return "off"
+	}
+	kind := strings.ReplaceAll(EffectName(b.Type), "_", " ")
+	hz := fmt.Sprintf("%g Hz", b.Hz)
+	if b.Hz >= 1000 {
+		hz = fmt.Sprintf("%g kHz", math.Round(b.Hz/100)/10)
+	}
+	if b.Type == "low_cut" || b.Type == "high_cut" || b.Type == "notch" {
+		return kind + " " + hz
+	}
+	return kind + " " + hz + " " + strings.ReplaceAll(fmt.Sprintf("%g dB", b.DB), "-", "−")
+}
+
+// describeStrip adds what changed on one strip (was nil: new).
+func describeStrip(add func(string, ...any), a, b Doc, was, now stripView) {
+	n := now.name
+	if was.name != n {
+		add("renamed %s to %s", was.name, n)
+	}
+	if was.gain != now.gain {
+		add("%s volume %s → %s", n, strings.TrimSuffix(DB(was.gain), " dB"), DB(now.gain))
+	}
+	if was.pan != now.pan {
+		add("%s pan %s → %s", n, PanText(was.pan), PanText(now.pan))
+	}
+	for _, x := range []struct {
+		on, was bool
+		yes, no string
+	}{{now.mute, was.mute, "muted", "unmuted"}, {now.solo, was.solo, "soloed", "unsoloed"}, {now.off, was.off, "turned off", "turned on"}} {
+		if x.on != x.was {
+			add("%s %s", map[bool]string{true: x.yes, false: x.no}[x.on], n)
+		}
+	}
+	if was.look != now.look {
+		add("%s look", n)
+	}
+	if !same(was.out, now.out) {
+		add("%s → %s", n, busName(a, b, now.out))
+	}
+	if !same(was.effect, now.effect) && now.effect != nil {
+		add("%s %s", n, EffectName(now.effect.Type))
+	}
+	if was.eq == nil && now.eq != nil { // a new EQ: its bands that moved from the new EQ's
+		if was.eq = newEQ(); same(was.eq, now.eq) {
+			add("%s EQ", n)
+		}
+	}
+	switch {
+	case same(was.eq, now.eq):
+	case now.eq == nil:
+		add("%s EQ reset", n)
+	case was.eq.On != now.eq.On:
+		add("%s EQ", n)
+	default:
+		for i, band := range now.eq.Bands {
+			if i < len(was.eq.Bands) && was.eq.Bands[i] != band {
+				add("%s EQ band %d %s", n, i+1, bandText(band))
+			}
+		}
+	}
+	for _, e := range []struct {
+		name     string
+		was, now any
+	}{{"Comp", was.comp, now.comp}, {"Delay", was.delay, now.delay}, {"Limiter", was.lim, now.lim}} {
+		switch {
+		case same(e.now, e.was):
+		case string(must(e.now)) == "null":
+			add("%s %s reset", n, e.name)
+		default:
+			add("%s %s", n, e.name)
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(merged(was.sends, now.sends))) {
+		s, w := now.sends[id], was.sends[id]
+		switch {
+		case same(s, w):
+		case s == nil:
+			add("%s send to %s removed", n, busName(a, b, &id))
+		case w != nil && w.Pre != s.Pre && w.SendDB == s.SendDB && w.On == s.On:
+			add("%s send to %s %s", n, busName(a, b, &id), map[bool]string{true: "pre-fader", false: "post-fader"}[s.Pre])
+		case !s.On:
+			add("%s send to %s off", n, busName(a, b, &id))
+		default:
+			add("%s send to %s %s%s", n, busName(a, b, &id), DB(s.SendDB), map[bool]string{true: " pre-fader", false: ""}[s.Pre])
+		}
+	}
+	for _, lane := range slices.Sorted(maps.Keys(merged(was.lanes, now.lanes))) {
+		pts, old := now.lanes[lane], was.lanes[lane]
+		switch {
+		case same(pts, old):
+		case len(pts) == 0:
+			add("%s %s automation cleared", n, laneName(a, b, lane))
+		default:
+			add("%s %s automation %d point%s", n, laneName(a, b, lane), len(pts), plural(len(pts)))
+		}
+	}
+}
+
+// merged is every key of x and y.
+func merged[V any](x, y map[string]V) map[string]bool {
+	out := map[string]bool{}
+	for k := range x {
+		out[k] = true
+	}
+	for k := range y {
+		out[k] = true
+	}
+	return out
 }
 
 // Describe is what changed from a to b in the mixer's words (History's line for an Assistant edit, the card's
-// Change): "Drums volume −1.5 → −4.5 dB; Rain volume automation 4 points".
+// Change): "Drums volume −1.5 → −4.5 dB; Rain volume automation 4 points; Snare → Drums; New FX bus Wide (Chorus)".
 func Describe(a, b Doc) string {
 	var out []string
 	add := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
@@ -138,46 +290,7 @@ func Describe(a, b Doc) string {
 			add("added %s", t.Name)
 			continue
 		}
-		if was.Name != t.Name {
-			add("renamed %s to %s", was.Name, t.Name)
-		}
-		if was.GainDB != t.GainDB {
-			add("%s volume %s → %s", t.Name, strings.TrimSuffix(DB(was.GainDB), " dB"), DB(t.GainDB))
-		}
-		if was.Pan != t.Pan {
-			add("%s pan %s → %s", t.Name, PanText(was.Pan), PanText(t.Pan))
-		}
-		for _, x := range []struct {
-			on, was bool
-			yes, no string
-		}{{t.Mute, was.Mute, "muted", "unmuted"}, {t.Solo, was.Solo, "soloed", "unsoloed"}, {t.Off, was.Off, "turned off", "turned on"}} {
-			if x.on != x.was {
-				add("%s %s", map[bool]string{true: x.yes, false: x.no}[x.on], t.Name)
-			}
-		}
-		if !same(was.Stem, t.Stem) || !same(was.Colour, t.Colour) {
-			add("%s look", t.Name)
-		}
-		for _, e := range effectNames {
-			now, old := e.get(t), e.get(was)
-			switch {
-			case same(now, old):
-			case string(must(now)) == "null":
-				add("%s %s reset", t.Name, e.name)
-			default:
-				add("%s %s", t.Name, e.name)
-			}
-		}
-		for _, lane := range Lanes {
-			now, old := t.Automation[lane], was.Automation[lane]
-			switch {
-			case same(now, old):
-			case len(now) == 0:
-				add("%s %s automation cleared", t.Name, lane)
-			default:
-				add("%s %s automation %d point%s", t.Name, lane, len(now), plural(len(now)))
-			}
-		}
+		describeStrip(add, a, b, trackView(was), trackView(t))
 	}
 	for _, t := range a.Tracks {
 		if b.track(t.ID) == nil {
@@ -195,6 +308,33 @@ func Describe(a, b Doc) string {
 	}; !slices.Equal(order(a), order(b)) {
 		add("moved tracks")
 	}
+	for _, x := range b.Buses {
+		was := a.bus(x.ID)
+		switch {
+		case was != nil:
+			describeStrip(add, a, b, busView(was), busView(x))
+		case x.Kind == "fx":
+			add("New FX bus %s (%s)", x.Name, EffectName(x.Effect.Type))
+		default:
+			add("New group %s", x.Name)
+		}
+	}
+	for _, x := range a.Buses {
+		if b.bus(x.ID) == nil {
+			add("removed %s", x.Name)
+		}
+	}
+	if order := func(d Doc) []string {
+		var ids []string
+		for _, x := range d.Buses {
+			if a.bus(x.ID) != nil && b.bus(x.ID) != nil {
+				ids = append(ids, x.ID)
+			}
+		}
+		return ids
+	}; !slices.Equal(order(a), order(b)) {
+		add("moved buses")
+	}
 	c := DiffDocs(a, b).Clips
 	for _, x := range []struct {
 		n    int
@@ -211,6 +351,9 @@ func Describe(a, b Doc) string {
 	if !same(m.LUFS, w.LUFS) {
 		add("master to %s", lufsText(m.LUFS))
 	}
+	if !same(m.EQ, w.EQ) {
+		add("master EQ")
+	}
 	if !same(m.Limiter, w.Limiter) {
 		add("master limiter")
 	}
@@ -220,8 +363,8 @@ func Describe(a, b Doc) string {
 	if s := DiffDocs(a, b).Sections; len(s.Added)+len(s.Changed)+len(s.Removed) > 0 {
 		add("sections")
 	}
-	if !same(a.BPM, b.BPM) || a.ReverbKind != b.ReverbKind {
-		add("tempo and reverb room")
+	if !same(a.BPM, b.BPM) {
+		add("tempo")
 	}
 	if len(out) == 0 {
 		return "no change"
@@ -234,7 +377,7 @@ func Describe(a, b Doc) string {
 
 // verbs are Describe's own first words, capitalised when they start it.
 var verbs = []string{"added", "removed", "renamed", "moved", "changed", "muted", "unmuted", "soloed", "unsoloed", "master",
-	"sections", "tempo"}
+	"sections", "tempo", "turned"}
 
 func must(v any) []byte { data, _ := json.Marshal(v); return data }
 

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -48,6 +49,14 @@ type fields struct {
 	Lane    string          `json:"lane"`
 	Points  json.RawMessage `json:"points"`
 	Set     json.RawMessage `json:"set"`
+	// API 1.156: buses, routes, sends, EQ bands
+	Bus     json.RawMessage `json:"bus"` // bus_add: the new bus; send: an FX bus's id
+	Tracks  []string        `json:"tracks"`
+	To      json.RawMessage `json:"to"`
+	From    string          `json:"from"`
+	Band    *int            `json:"band"`
+	BandSet json.RawMessage `json:"band_set"`
+	Reset   *bool           `json:"reset"`
 }
 
 // opFields is each op's fields (MixOp): the ones it takes, then the required ones.
@@ -64,9 +73,8 @@ var opFields = map[string][2][]string{
 	"clip_split":      {{"id", "at", "new_id"}, {"id", "at"}},
 	"clip_duplicate":  {{"id", "new_id"}, {"id"}},
 	"clip_delete":     {{"ids"}, {"ids"}},
-	"eq":              {{"track", "set"}, {"track", "set"}},
+	"eq":              {{"track", "set", "band", "band_set", "reset"}, {"track"}},
 	"compressor":      {{"track", "set"}, {"track", "set"}},
-	"reverb":          {{"track", "set"}, {"track", "set"}},
 	"delay":           {{"track", "set"}, {"track", "set"}},
 	"limiter":         {{"track", "set"}, {"track", "set"}},
 	"automation":      {{"track", "lane", "points"}, {"track", "lane", "points"}},
@@ -75,7 +83,16 @@ var opFields = map[string][2][]string{
 	"section":         {{"id", "set"}, {"id", "set"}},
 	"section_delete":  {{"id"}, {"id"}},
 	"mix":             {{"set"}, {"set"}},
+	"bus_add":         {{"bus", "after"}, {"bus"}},
+	"bus":             {{"id", "set"}, {"id", "set"}},
+	"bus_move":        {{"id", "by"}, {"id", "by"}},
+	"bus_delete":      {{"id"}, {"id"}},
+	"route":           {{"tracks", "to"}, {"tracks", "to"}},
+	"send":            {{"from", "bus", "set"}, {"from", "bus", "set"}},
 }
+
+// lanePattern is a lane's name (API 1.156); which strip has it is checked when it applies.
+var lanePattern = regexp.MustCompile(`^(volume|pan|delay|send:[A-Za-z0-9_-]{1,40}|fx:(size|mix|time|feedback|rate|depth))$`)
 
 // OpNames are the ops, sorted.
 func OpNames() []string {
@@ -130,8 +147,25 @@ func Shape(op Op) string {
 	if f.By != nil && *f.By != 1 && *f.By != -1 {
 		return "by must be -1 or 1"
 	}
-	if f.Op == "automation" && !slices.Contains(Lanes, f.Lane) {
-		return "lane is one of " + strings.Join(Lanes, ", ")
+	if f.Op == "automation" && !lanePattern.MatchString(f.Lane) {
+		return "lane is volume, pan, delay, send:<fx bus> or fx:<param>"
+	}
+	if _, ok := keys["tracks"]; ok && len(f.Tracks) == 0 {
+		return "tracks must not be empty"
+	}
+	if f.Op == "eq" {
+		_, set := keys["set"]
+		_, bandSet := keys["band_set"]
+		switch {
+		case (f.Band == nil) == bandSet:
+			return "band and band_set go together"
+		case f.Band != nil && (*f.Band < 1 || *f.Band > 8):
+			return "band is 1 to 8"
+		case !set && !bandSet && f.Reset == nil:
+			return "set, band_set or reset is required"
+		case string(bytes.TrimSpace(f.Set)) == "null" && (bandSet || f.Reset != nil):
+			return "set null takes the EQ off: nothing else with it"
+		}
 	}
 	for _, t := range []*float64{f.At, f.In, f.Out} {
 		if t != nil && !in(*t, 0, MaxSeconds) {
@@ -184,6 +218,16 @@ func tidy(d *Doc) {
 			}
 		}
 	}
+	for _, b := range d.Buses {
+		for lane, points := range b.Automation {
+			for i := range points {
+				points[i].T = round(points[i].T)
+			}
+			if len(points) == 0 {
+				delete(b.Automation, lane)
+			}
+		}
+	}
 	for i := range d.Sections {
 		d.Sections[i].At = round(d.Sections[i].At)
 	}
@@ -204,9 +248,8 @@ var opApply = map[string]func(d *Doc, f fields) string{
 	"clip_split":      opClipSplit,
 	"clip_duplicate":  opClipDuplicate,
 	"clip_delete":     opClipDelete,
-	"eq":              opEffect,
+	"eq":              opEQ,
 	"compressor":      opEffect,
-	"reverb":          opEffect,
 	"delay":           opEffect,
 	"limiter":         opEffect,
 	"automation":      opAutomation,
@@ -215,12 +258,19 @@ var opApply = map[string]func(d *Doc, f fields) string{
 	"section":         opSection,
 	"section_delete":  opSectionDelete,
 	"mix":             opMix,
+	"bus_add":         opBusAdd,
+	"bus":             opBus,
+	"bus_move":        opBusMove,
+	"bus_delete":      opBusDelete,
+	"route":           opRoute,
+	"send":            opSend,
 }
 
 const (
 	goneTrack   = "That track is gone."
 	goneClip    = "That clip is gone."
 	goneSection = "That section is gone."
+	goneBus     = "That bus is gone."
 	takenID     = "That id is taken."
 )
 
@@ -572,52 +622,41 @@ func opClipDelete(d *Doc, f fields) string {
 	return ""
 }
 
-// opEffect sets a track's effect (eq, compressor, reverb, delay, limiter): the fields given over what it has (a new
-// one starts from its defaults); null takes it off (Reset).
+// opEffect sets a track's or group's effect (compressor, delay, limiter): the fields given over what it has (a new one
+// starts from its defaults); null takes it off (Reset).
 func opEffect(d *Doc, f fields) string {
-	tid, why := trackID(f)
+	id, why := trackID(f)
 	if why != "" {
 		return why
 	}
-	t := d.track(tid)
-	if t == nil {
+	s := d.strip(id)
+	if s == nil {
 		return goneTrack
 	}
 	null := string(bytes.TrimSpace(f.Set)) == "null"
 	switch f.Op {
-	case "eq":
-		if null {
-			t.EQ = nil
-			return ""
-		}
-		e := orNew(t.EQ, newEQ)
-		t.EQ = e
-		return applySet(f.Set, map[string]setter{"on": val(&e.On), "low_db": val(&e.LowDB), "mid_db": val(&e.MidDB),
-			"high_db": val(&e.HighDB), "low_hz": val(&e.LowHz), "mid_hz": val(&e.MidHz), "high_hz": val(&e.HighHz)})
 	case "compressor":
+		if s.comp == nil {
+			return s.name + " has no compressor."
+		}
 		if null {
-			t.Compressor = nil
+			*s.comp = nil
 			return ""
 		}
-		c := orNew(t.Compressor, newCompressor)
-		t.Compressor = c
+		c := orNew(*s.comp, newCompressor)
+		*s.comp = c
 		return applySet(f.Set, map[string]setter{"on": val(&c.On), "threshold_db": val(&c.ThresholdDB), "ratio": val(&c.Ratio),
 			"makeup_db": val(&c.MakeupDB)})
-	case "reverb":
-		if null {
-			t.Reverb = nil
-			return ""
-		}
-		r := orNew(t.Reverb, newReverb)
-		t.Reverb = r
-		return applySet(f.Set, map[string]setter{"on": val(&r.On), "send_db": val(&r.SendDB)})
 	case "delay":
+		if s.delay == nil {
+			return s.name + " has no delay."
+		}
 		if null {
-			t.Delay = nil
+			*s.delay = nil
 			return ""
 		}
-		g := orNew(t.Delay, newDelay)
-		t.Delay = g
+		g := orNew(*s.delay, newDelay)
+		*s.delay = g
 		return applySet(f.Set, map[string]setter{"on": val(&g.On), "feedback": val(&g.Feedback), "mix": val(&g.Mix),
 			"ping_pong": val(&g.PingPong),
 			"time_ms": func(v json.RawMessage, null bool) error { // a time unsyncs it
@@ -629,12 +668,15 @@ func opEffect(d *Doc, f fields) string {
 				return opt(&g.Note, false)(v, null)
 			}})
 	}
-	if null { // limiter
-		t.Limiter = nil
+	if s.lim == nil { // limiter
+		return s.name + " has no limiter."
+	}
+	if null {
+		*s.lim = nil
 		return ""
 	}
-	l := orNew(t.Limiter, newLimiter)
-	t.Limiter = l
+	l := orNew(*s.lim, newLimiter)
+	*s.lim = l
 	return limiterSet(l, f.Set)
 }
 
@@ -642,23 +684,94 @@ func limiterSet(l *Limiter, raw json.RawMessage) string {
 	return applySet(raw, map[string]setter{"on": val(&l.On), "ceiling_db": val(&l.CeilingDB), "release_ms": val(&l.ReleaseMS)})
 }
 
-func opAutomation(d *Doc, f fields) string {
-	tid, why := trackID(f)
+// opEQ sets an 8-band EQ (a track's, group's, FX bus's or the master's): set {on} (null takes it off), reset (the new
+// EQ's bands), one band's fields over what it has (band, band_set); an EQ absent starts as a new one.
+func opEQ(d *Doc, f fields) string {
+	id, why := trackID(f)
 	if why != "" {
 		return why
 	}
-	t := d.track(tid)
-	if t == nil {
+	s := d.strip(id)
+	if s == nil {
 		return goneTrack
+	}
+	if string(bytes.TrimSpace(f.Set)) == "null" {
+		*s.eq = nil
+		return ""
+	}
+	e := orNew(*s.eq, newEQ)
+	*s.eq = e
+	if f.Reset != nil && *f.Reset {
+		e.Bands = NewBands()
+	}
+	if len(f.Set) > 0 {
+		if why := applySet(f.Set, map[string]setter{"on": val(&e.On)}); why != "" {
+			return why
+		}
+	}
+	if f.Band == nil {
+		return ""
+	}
+	b := &e.Bands[*f.Band-1]
+	why = applySet(f.BandSet, map[string]setter{"type": val(&b.Type), "hz": val(&b.Hz), "db": val(&b.DB), "q": val(&b.Q),
+		"on": val(&b.On)})
+	return strings.Replace(why, "set", "band_set", 1)
+}
+
+// strip is what an op on id edits: a track's, a group's or an FX bus's strip, or the master's (its EQ); nil: gone.
+// A field nil is one that strip lacks (an FX bus has no compressor, delay, limiter or sends; the master only its EQ).
+type strip struct {
+	name, kind string // kind: track, group, fx, master
+	eq         **EQ
+	comp       **Compressor
+	delay      **Delay
+	lim        **Limiter
+	sends      *map[string]*Send
+	auto       *map[string][]Point
+}
+
+func (d *Doc) strip(id string) *strip {
+	if t := d.track(id); t != nil {
+		return &strip{t.Name, "track", &t.EQ, &t.Compressor, &t.Delay, &t.Limiter, &t.Sends, &t.Automation}
+	}
+	if b := d.bus(id); b != nil {
+		s := &strip{name: b.Name, kind: b.Kind, eq: &b.EQ, auto: &b.Automation}
+		if b.Kind == "group" {
+			s.comp, s.delay, s.lim, s.sends = &b.Compressor, &b.Delay, &b.Limiter, &b.Sends
+		}
+		return s
+	}
+	if id == MasterID {
+		return &strip{name: "Master", kind: "master", eq: &d.Master.EQ}
+	}
+	return nil
+}
+
+func opAutomation(d *Doc, f fields) string {
+	id, why := trackID(f)
+	if why != "" {
+		return why
+	}
+	s := d.strip(id)
+	if s == nil {
+		return goneTrack
+	}
+	if s.auto == nil {
+		return "The master has no lanes."
 	}
 	var points []Point
 	if err := strict(f.Points, &points); err != nil {
 		return "points: " + err.Error()
 	}
-	if t.Automation == nil {
-		t.Automation = map[string][]Point{}
+	if len(points) > 0 {
+		if _, why := d.laneRange(id, f.Lane); why != "" {
+			return why
+		}
 	}
-	t.Automation[f.Lane] = points // none (or null) clears the lane; tidy drops it
+	if *s.auto == nil {
+		*s.auto = map[string][]Point{}
+	}
+	(*s.auto)[f.Lane] = points // none (or null) clears the lane; tidy drops it
 	return ""
 }
 
@@ -743,7 +856,7 @@ func opSectionDelete(d *Doc, f fields) string {
 }
 
 func opMix(d *Doc, f fields) string {
-	return applySet(f.Set, map[string]setter{"bpm": opt(&d.BPM, false), "reverb_kind": val(&d.ReverbKind)})
+	return applySet(f.Set, map[string]setter{"bpm": opt(&d.BPM, false)})
 }
 
 // orNew is p, else a fresh one.

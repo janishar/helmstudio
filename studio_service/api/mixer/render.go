@@ -1,6 +1,7 @@
 package mixer
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -16,8 +17,9 @@ import (
 // SampleRate is every render's rate: stereo, 16-bit WAV.
 const SampleRate = 48000
 
-// Render modes: mix (the tracks and the master fader), master (plus the reference match, the loudness target and the
-// limiters), stems (each track alone through its strip, in one ZIP), send (the stems as takes, then a sequence).
+// Render modes: mix (the tracks, buses and the master fader), master (plus the reference match, the loudness target and
+// the limiters), stems (each ungrouped track and top-level group alone, in one ZIP), send (the stems as takes, then a
+// sequence).
 var RenderModes = []string{"mix", "master", "stems", "send"}
 
 // MaxTail is the longest ring-out a render adds after the last clip (reverb and delay tails).
@@ -69,24 +71,46 @@ type RenderOptions struct {
 	Inputs   map[string]int
 }
 
-// Audible is whether track t plays in a mix or master: not off or muted, and soloed when any track is.
-func (d Doc) Audible(t *Track) bool {
-	if t.Mute || t.Off {
-		return false
-	}
-	return t.Solo || !slices.ContainsFunc(d.Tracks, func(o *Track) bool { return o.Solo && !o.Mute && !o.Off })
-}
-
-// Rendered are the tracks a render of mode plays: a mix or master the audible ones, stems and send every unmuted
-// one; each with at least one clip.
+// Rendered are the tracks a render of mode plays: a mix or master the audible ones, stems and send every one not
+// muted or off (nor a group it goes through); each with at least one clip.
 func (d Doc) Rendered(mode string) []int {
 	var out []int
 	for i, t := range d.Tracks {
-		if len(t.Clips) > 0 && (mode == "stems" || mode == "send") && !t.Mute && !t.Off || len(t.Clips) > 0 && d.Audible(t) {
+		if len(t.Clips) > 0 && ((mode == "stems" || mode == "send") && d.unmuted(t) || d.Audible(t)) {
 			out = append(out, i)
 		}
 	}
 	return out
+}
+
+// unmuted is whether t is not muted or off, nor a group it goes through (solo aside: stems and send).
+func (d Doc) unmuted(t *Track) bool {
+	return !t.Mute && !t.Off && !slices.ContainsFunc(d.Chain(t.Out), func(g *Bus) bool { return g.Mute || g.Off })
+}
+
+// Stems are what stems and send write, a file each, in track order (API 1.156): each ungrouped track and each
+// top-level group (its tracks and child groups in it), with the tracks of each.
+func (d Doc) Stems() []Stem {
+	var out []Stem
+	for _, i := range d.Rendered("stems") {
+		t := d.Tracks[i]
+		id, name := t.ID, t.Name
+		if chain := d.Chain(t.Out); len(chain) > 0 {
+			id, name = chain[len(chain)-1].ID, chain[len(chain)-1].Name
+		}
+		k := slices.IndexFunc(out, func(s Stem) bool { return s.ID == id })
+		if k < 0 {
+			out, k = append(out, Stem{ID: id, Name: name}), len(out)
+		}
+		out[k].Tracks = append(out[k].Tracks, i)
+	}
+	return out
+}
+
+// Stem is one stems or send file: an ungrouped track or a top-level group, and the tracks in it.
+type Stem struct {
+	ID, Name string
+	Tracks   []int
 }
 
 // BuildRender plans the render of d in opts.Mode. Refusals are in the mixer's words (a 422).
@@ -98,41 +122,26 @@ func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 	if len(tracks) == 0 {
 		return Render{}, errors.New("Nothing plays: add a clip, or unmute a track.")
 	}
-	tail := 0.0
-	for _, i := range tracks {
-		tail = max(tail, d.tail(d.Tracks[i]))
-	}
-	seconds := round(d.Duration() + min(tail, MaxTail))
+	seconds := round(d.Duration() + min(d.tail(tracks), MaxTail))
 	r := Render{Seconds: seconds, SampleRate: SampleRate}
 	total := int(math.Round(seconds * SampleRate))
 	if opts.Mode == "stems" || opts.Mode == "send" {
-		for _, i := range tracks {
+		for _, s := range d.Stems() {
 			g := newGraph(opts.Inputs)
-			out, send := g.track(d, i, total)
-			if send != "" {
-				ret := g.reverb(d.ReverbKind, []string{send})
-				g.add("[%s][%s]amix=inputs=2:normalize=0:duration=longest,atrim=end_sample=%d[out]", out, ret, total)
+			outs := g.mixdown(d, s.Tracks, total)
+			if len(outs) == 1 {
+				g.add("[%s]atrim=end_sample=%d[out]", outs[0], total)
 			} else {
-				g.add("[%s]atrim=end_sample=%d[out]", out, total)
+				g.add("[%s]%s,atrim=end_sample=%d[out]", strings.Join(outs, "]["), sum(len(outs)), total)
 			}
-			r.Outputs = append(r.Outputs, Output{Name: d.Tracks[i].ID, Args: g.args()})
+			r.Outputs = append(r.Outputs, Output{Name: s.ID, Args: g.args()})
 		}
 		return r, nil
 	}
 	g := newGraph(opts.Inputs)
-	var outs, sends []string
-	for _, i := range tracks {
-		out, send := g.track(d, i, total)
-		outs = append(outs, out)
-		if send != "" {
-			sends = append(sends, send)
-		}
-	}
-	if len(sends) > 0 {
-		outs = append(outs, g.reverb(d.ReverbKind, sends))
-	}
+	outs := g.mixdown(d, tracks, total)
 	m := d.Master
-	steps := []string{sum(len(outs))}
+	steps := append([]string{sum(len(outs))}, eqSteps(m.EQ)...)
 	if m.GainDB != 0 {
 		steps = append(steps, "volume="+db(m.GainDB))
 	}
@@ -165,18 +174,77 @@ func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 	return r, nil
 }
 
-// tail is how long track t rings after its last clip: its reverb room, its delay's last echo.
-func (d Doc) tail(t *Track) float64 {
-	out := 0.0
-	if t.Reverb != nil && t.Reverb.On {
-		room := Rooms[d.ReverbKind]
-		out = room.Decay + room.PreDelay
+// played are what the tracks (indices) play through: their groups (each that one of them goes through) and the FX
+// buses their sends or their groups' reach, each passing sound (BusAudible); in bus order.
+func (d Doc) played(tracks []int) (groups, fx []*Bus) {
+	in := map[string]bool{}
+	for _, i := range tracks {
+		for _, g := range d.Chain(d.Tracks[i].Out) {
+			in[g.ID] = true
+		}
 	}
-	if g := t.Delay; g != nil && g.On {
-		step, decays := d.echoes(g)
-		out = max(out, step*float64(len(decays)))
+	sends := func(m map[string]*Send) {
+		for id, s := range m {
+			if s != nil && s.On {
+				in[id] = true
+			}
+		}
+	}
+	for _, i := range tracks {
+		sends(d.Tracks[i].Sends)
+	}
+	for _, b := range d.Buses {
+		if b.Kind == "group" && in[b.ID] {
+			sends(b.Sends)
+		}
+	}
+	for _, b := range d.Buses {
+		if !in[b.ID] || !d.BusAudible(b) {
+			continue
+		}
+		if b.Kind == "group" {
+			groups = append(groups, b)
+		} else {
+			fx = append(fx, b)
+		}
+	}
+	return groups, fx
+}
+
+// tail is how long the tracks ring after the last clip: the delays of the tracks and groups that play, each FX bus's
+// ring-out (a reverb's room decay × size and pre-delay; a delay's last echo; a chorus's 30 ms).
+func (d Doc) tail(tracks []int) float64 {
+	out := 0.0
+	delay := func(g *Delay) {
+		if g != nil && g.On {
+			step, decays := d.echoes(g)
+			out = max(out, step*float64(len(decays)))
+		}
+	}
+	for _, i := range tracks {
+		delay(d.Tracks[i].Delay)
+	}
+	groups, fx := d.played(tracks)
+	for _, b := range groups {
+		delay(b.Delay)
+	}
+	for _, b := range fx {
+		switch e := b.Effect; e.Type {
+		case "reverb":
+			room := Rooms[*e.Room]
+			out = max(out, room.Decay**e.Size/100+room.PreDelay)
+		case "delay":
+			delay(e.delay())
+		default:
+			out = max(out, 0.03)
+		}
 	}
 	return out
+}
+
+// delay is a delay bus's effect as a delay at full wet (its echoes).
+func (e *Effect) delay() *Delay {
+	return &Delay{On: true, TimeMS: e.TimeMS, Note: e.Note, Feedback: *e.Feedback, Mix: 100, PingPong: *e.PingPong}
 }
 
 // echoes are a delay's step in seconds and each echo's level: the first at full, each next one × feedback, down to
@@ -231,8 +299,67 @@ func (g *graph) args() []string {
 		"-c:a", "pcm_s16le", "-ar", strconv.Itoa(SampleRate), "-ac", "2", "-f", "wav", "{out}")
 }
 
-// track adds track i's clips and strip, padded to total samples: its output label and its reverb send's ("" none).
-func (g *graph) track(d Doc, i, total int) (string, string) {
+// mixdown adds the tracks (indices), the groups they go through (children before parents) and the FX buses they
+// reach: the labels to sum on top, the top-level tracks' and groups' outputs, then each FX return.
+func (g *graph) mixdown(d Doc, tracks []int, total int) []string {
+	groups, fx := d.played(tracks)
+	live := map[string]bool{}
+	for _, b := range fx {
+		live[b.ID] = true
+	}
+	var top []string
+	ins := map[string][]string{}   // a group's inputs
+	sends := map[string][]string{} // an FX bus's sends
+	route := func(out *string, label string, s map[string]string) {
+		if out == nil {
+			top = append(top, label)
+		} else {
+			ins[*out] = append(ins[*out], label)
+		}
+		for _, b := range fx {
+			if l, ok := s[b.ID]; ok {
+				sends[b.ID] = append(sends[b.ID], l)
+			}
+		}
+	}
+	for _, i := range tracks {
+		out, s := g.track(d, i, total, live)
+		route(d.Tracks[i].Out, out, s)
+	}
+	// children first: the deepest groups, then up (a group's out is a parent)
+	depth := func(b *Bus) int { return len(d.Chain(b.Out)) }
+	order := slices.Clone(groups)
+	slices.SortStableFunc(order, func(a, b *Bus) int { return depth(b) - depth(a) })
+	for _, b := range order {
+		j := slices.Index(d.Buses, b)
+		out, s := g.strip(d, "g"+strconv.Itoa(j), ins[b.ID], []string{sum(len(ins[b.ID]))}, b.chain(), live)
+		route(b.Out, out, s)
+	}
+	for k, b := range fx {
+		top = append(top, g.fxReturn(d, b, k, sends[b.ID]))
+	}
+	return top
+}
+
+// chainOf is a strip's settings as the render reads them: a track's or a group's.
+type chainOf struct {
+	eq     *EQ
+	comp   *Compressor
+	delay  *Delay
+	lim    *Limiter
+	gainDB float64
+	pan    float64
+	sends  map[string]*Send
+	lanes  map[string][]Point
+}
+
+func (b *Bus) chain() chainOf {
+	return chainOf{b.EQ, b.Compressor, b.Delay, b.Limiter, b.GainDB, b.Pan, b.Sends, b.Automation}
+}
+
+// track adds track i's clips and strip, padded to total samples: its output label and its sends' labels by FX bus
+// (only to live ones).
+func (g *graph) track(d Doc, i, total int, live map[string]bool) (string, map[string]string) {
 	t := d.Tracks[i]
 	p := "t" + strconv.Itoa(i)
 	var clips []string
@@ -259,67 +386,150 @@ func (g *graph) track(d Doc, i, total int) (string, string) {
 	if len(clips) > 1 {
 		steps = slices.Insert(steps, 0, sum(len(clips)))
 	}
-	if e := t.EQ; e != nil && e.On {
-		for _, b := range []struct {
-			kind   string
-			hz, db float64
-		}{{"lowshelf", e.LowHz, e.LowDB}, {"equalizer", e.MidHz, e.MidDB}, {"highshelf", e.HighHz, e.HighDB}} {
-			if b.db != 0 {
-				w := "t=s:w=1" // shelves: slope 1 (Web Audio's)
-				if b.kind == "equalizer" {
-					w = "t=q:w=1" // the peak: Q 1
-				}
-				steps = append(steps, fmt.Sprintf("%s=f=%s:%s:g=%s", b.kind, num(b.hz), w, num(b.db)))
+	return g.strip(d, p, clips, steps,
+		chainOf{t.EQ, t.Compressor, t.Delay, t.Limiter, t.GainDB, t.Pan, t.Sends, t.Automation}, live)
+}
+
+// strip adds a strip on ins (steps first: the clips summed and padded, or a group's inputs summed): EQ, compressor,
+// delay, limiter, the pre sends, fader (or volume lane), pan (or pan lane), the post sends. Its output label and its
+// sends' labels by FX bus; labels start with p.
+func (g *graph) strip(d Doc, p string, ins, steps []string, c chainOf, live map[string]bool) (string, map[string]string) {
+	steps = append(steps, eqSteps(c.eq)...)
+	if cm := c.comp; cm != nil && cm.On {
+		steps = append(steps, fmt.Sprintf("acompressor=threshold=%s:ratio=%s:attack=3:release=250:makeup=%s:knee=8:link=maximum:detection=peak",
+			num(max(lin(cm.ThresholdDB), 0.000976563)), num(cm.Ratio), num(lin(cm.MakeupDB))))
+	}
+	cur := p + "s"
+	g.add("[%s]%s[%s]", strings.Join(ins, "]["), strings.Join(steps, ","), cur)
+	if dl := c.delay; dl != nil && dl.On {
+		cur = g.delay(d, p, cur, dl, c.lanes["delay"])
+	}
+	var pre, post []string // FX bus ids, in bus order
+	for _, b := range d.Buses {
+		if s := c.sends[b.ID]; s != nil && s.On && live[b.ID] {
+			if s.Pre {
+				pre = append(pre, b.ID)
+			} else {
+				post = append(post, b.ID)
 			}
 		}
 	}
-	if c := t.Compressor; c != nil && c.On {
-		steps = append(steps, fmt.Sprintf("acompressor=threshold=%s:ratio=%s:attack=3:release=250:makeup=%s:knee=8:link=maximum:detection=peak",
-			num(max(lin(c.ThresholdDB), 0.000976563)), num(c.Ratio), num(lin(c.MakeupDB))))
-	}
-	cur := p + "s"
-	g.add("[%s]%s[%s]", strings.Join(clips, "]["), strings.Join(steps, ","), cur)
-	if dl := t.Delay; dl != nil && dl.On {
-		cur = g.delay(d, p, cur, dl, t.Automation["delay"])
+	sends := map[string]string{}
+	level := func(from, to, id string) {
+		v := "volume=" + db(c.sends[id].SendDB)
+		if lane := c.lanes["send:"+id]; len(lane) > 0 {
+			v = fmt.Sprintf("volume=eval=frame:volume='pow(10,(%s)/20)'", laneExpr(lane))
+		}
+		g.add("[%s]%s[%s]", from, v, to)
+		sends[id] = to
 	}
 	steps = nil
-	if l := t.Limiter; l != nil && l.On {
+	if l := c.lim; l != nil && l.On {
 		steps = append(steps, limiter(l))
 	}
-	if lane := t.Automation["volume"]; len(lane) > 0 {
-		steps = append(steps, fmt.Sprintf("volume=eval=frame:volume='pow(10,(%s)/20)'", laneExpr(lane)))
-	} else if t.GainDB != 0 {
-		steps = append(steps, "volume="+db(t.GainDB))
+	if len(pre) > 0 { // a pre-fader send: after the limiter, before the fader, its lane and the pan
+		labels := []string{p + "m"}
+		for k := range pre {
+			labels = append(labels, fmt.Sprintf("%sk%d", p, k))
+		}
+		g.add("[%s]%s[%s]", cur, strings.Join(append(steps, fmt.Sprintf("asplit=%d", len(labels))), ","), strings.Join(labels, "]["))
+		for k, id := range pre {
+			level(labels[k+1], fmt.Sprintf("%sh%d", p, k), id)
+		}
+		cur, steps = p+"m", nil
 	}
-	if lane := t.Automation["pan"]; len(lane) > 0 {
+	if lane := c.lanes["volume"]; len(lane) > 0 {
+		steps = append(steps, fmt.Sprintf("volume=eval=frame:volume='pow(10,(%s)/20)'", laneExpr(lane)))
+	} else if c.gainDB != 0 {
+		steps = append(steps, "volume="+db(c.gainDB))
+	}
+	if lane := c.lanes["pan"]; len(lane) > 0 {
 		if len(steps) > 0 {
 			g.add("[%s]%s[%sf]", cur, strings.Join(steps, ","), p)
 			cur, steps = p+"f", nil
 		}
 		cur = g.pan(p, cur, "("+laneExpr(lane)+")/100")
-	} else if a, b, c, e := panGains(t.Pan / 100); t.Pan != 0 {
-		steps = append(steps, fmt.Sprintf("pan=stereo|c0=%s*c0+%s*c1|c1=%s*c0+%s*c1", num(a), num(b), num(e), num(c)))
+	} else if a, b, cc, e := panGains(c.pan / 100); c.pan != 0 {
+		steps = append(steps, fmt.Sprintf("pan=stereo|c0=%s*c0+%s*c1|c1=%s*c0+%s*c1", num(a), num(b), num(e), num(cc)))
 	}
 	if len(steps) == 0 {
 		steps = []string{"anull"}
 	}
-	r := t.Reverb
-	if r == nil || !r.On {
+	if len(post) == 0 {
 		g.add("[%s]%s[%so]", cur, strings.Join(steps, ","), p)
-		return p + "o", ""
+		return p + "o", sends
 	}
-	g.add("[%s]%s,asplit=2[%so][%sr]", cur, strings.Join(steps, ","), p, p)
-	send := "volume=" + db(r.SendDB)
-	if lane := t.Automation["reverb"]; len(lane) > 0 {
-		send = fmt.Sprintf("volume=eval=frame:volume='pow(10,(%s)/20)'", laneExpr(lane))
+	// post sends after the pan, as the one reverb send before API 1.156: the first [<p>r] → [<p>v], then r1 → v1 …
+	labels := []string{p + "o"}
+	for k := range post {
+		labels = append(labels, p+"r"+suffix(k))
 	}
-	g.add("[%sr]%s[%sv]", p, send, p)
-	return p + "o", p + "v"
+	g.add("[%s]%s,asplit=%d[%s]", cur, strings.Join(steps, ","), len(labels), strings.Join(labels, "]["))
+	for k, id := range post {
+		level(labels[k+1], p+"v"+suffix(k), id)
+	}
+	return p + "o", sends
 }
 
-// delay adds a delay on cur: the dry part (1 - mix) and the echoes (mix), its lane's mix over time when it has one;
-// ping-pong sends the mono sum's echoes left, right, left.
+// suffix is k as a label's suffix: none for the first, then 1, 2 …
+func suffix(k int) string {
+	if k == 0 {
+		return ""
+	}
+	return strconv.Itoa(k)
+}
+
+// eqSteps are an EQ's filters: one RBJ biquad per band that is on (a bell or shelf at 0 dB is none); a shelf at Q
+// 0.707 is slope 1, as the 3-band EQ before API 1.156.
+func eqSteps(e *EQ) []string {
+	if e == nil || !e.On {
+		return nil
+	}
+	var out []string
+	for _, b := range e.Bands {
+		if !b.On {
+			continue
+		}
+		w := "t=q:w=" + num(b.Q)
+		switch b.Type {
+		case "bell", "low_shelf", "high_shelf":
+			if b.DB == 0 {
+				continue
+			}
+			kind := map[string]string{"bell": "equalizer", "low_shelf": "lowshelf", "high_shelf": "highshelf"}[b.Type]
+			if b.Type != "bell" && b.Q == ShelfQ {
+				w = "t=s:w=1"
+			}
+			out = append(out, fmt.Sprintf("%s=f=%s:%s:g=%s", kind, num(b.Hz), w, num(b.DB)))
+		case "low_cut":
+			out = append(out, fmt.Sprintf("highpass=f=%s:p=2:%s", num(b.Hz), w))
+		case "high_cut":
+			out = append(out, fmt.Sprintf("lowpass=f=%s:p=2:%s", num(b.Hz), w))
+		case "notch":
+			out = append(out, fmt.Sprintf("bandreject=f=%s:%s", num(b.Hz), w))
+		}
+	}
+	return out
+}
+
+// delay adds a delay on cur: the dry part (1 - mix) and the echoes (mix), its lane's mix over time when it has one.
 func (g *graph) delay(d Doc, p, cur string, dl *Delay, lane []Point) string {
+	mix := num(dl.Mix / 100)
+	dry, wet := "volume="+num(1-dl.Mix/100), "volume="+mix
+	if len(lane) > 0 {
+		m := "(" + laneExpr(lane) + ")/100"
+		dry, wet = "volume=eval=frame:volume='1-"+m+"'", "volume=eval=frame:volume='"+m+"'"
+	}
+	g.add("[%s]asplit=2[%sd][%sw]", cur, p, p)
+	g.echo(d, p, p+"w", dl, ","+wet)
+	g.add("[%sd]%s[%sy]", p, dry, p)
+	g.add("[%sy][%sx]%s[%se]", p, p, sum(2), p)
+	return p + "e"
+}
+
+// echo adds a delay's echoes of in (then the steps after, ",<filter>" or ""): its label <p>x. Ping-pong sends the
+// mono sum's echoes left, right, left.
+func (g *graph) echo(d Doc, p, in string, dl *Delay, after string) string {
 	step, decays := d.echoes(dl)
 	echo := func(from int, every int) string {
 		var ds, gs []string
@@ -328,24 +538,71 @@ func (g *graph) delay(d Doc, p, cur string, dl *Delay, lane []Point) string {
 		}
 		return "aecho=0:1:" + strings.Join(ds, "|") + ":" + strings.Join(gs, "|")
 	}
-	mix := num(dl.Mix / 100)
-	dry, wet := "volume="+num(1-dl.Mix/100), "volume="+mix
-	if len(lane) > 0 {
-		m := "(" + laneExpr(lane) + ")/100"
-		dry, wet = "volume=eval=frame:volume='1-"+m+"'", "volume=eval=frame:volume='"+m+"'"
-	}
-	g.add("[%s]asplit=2[%sd][%sw]", cur, p, p)
 	if dl.PingPong && len(decays) > 1 {
-		g.add("[%sw]pan=mono|c0=0.5*c0+0.5*c1,asplit=2[%swl][%swr]", p, p, p)
+		g.add("[%s]pan=mono|c0=0.5*c0+0.5*c1,asplit=2[%swl][%swr]", in, p, p)
 		g.add("[%swl]%s[%sel]", p, echo(0, 2), p)
 		g.add("[%swr]%s[%ser]", p, echo(1, 2), p)
-		g.add("[%sel][%ser]join=inputs=2:channel_layout=stereo,%s[%sx]", p, p, wet, p)
+		g.add("[%sel][%ser]join=inputs=2:channel_layout=stereo%s[%sx]", p, p, after, p)
 	} else {
-		g.add("[%sw]%s,%s[%sx]", p, echo(0, 1), wet, p)
+		g.add("[%s]%s%s[%sx]", in, echo(0, 1), after, p)
 	}
-	g.add("[%sd]%s[%sy]", p, dry, p)
-	g.add("[%sy][%sx]%s[%se]", p, p, sum(2), p)
-	return p + "e"
+	return p + "x"
+}
+
+// fxReturn adds FX bus b (the k-th that plays): its sends summed, its effect, EQ and fader; its return's label (the
+// first's labels ir, bus and rev, as the one reverb bus before API 1.156).
+func (g *graph) fxReturn(d Doc, b *Bus, k int, sends []string) string {
+	sfx := suffix(k)
+	e := b.Effect
+	if e.Type == "reverb" { // its impulse first (as before API 1.156)
+		room := Rooms[*e.Room]
+		decay := room.Decay * *e.Size / 100
+		pre, dec := num(room.PreDelay), num(decay)
+		noise := func(r string) string {
+			return fmt.Sprintf("if(lt(t,%s),0,(%s)*exp(-6.907755*(t-%s)/%s))", pre, r, pre, dec)
+		}
+		g.add("aevalsrc=exprs='%s|%s':s=%d:d=%s[ir%s]", noise("2*random(0)-1"), noise("2*random(0)-1+0*random(0)"), SampleRate,
+			num(room.PreDelay+decay), sfx)
+	}
+	in := sends[0]
+	if len(sends) > 1 {
+		g.add("[%s]%s[bus%s]", strings.Join(sends, "]["), sum(len(sends)), sfx)
+		in = "bus" + sfx
+	}
+	steps := eqSteps(b.EQ)
+	if lane := b.Automation["volume"]; len(lane) > 0 {
+		steps = append(steps, fmt.Sprintf("volume=eval=frame:volume='pow(10,(%s)/20)'", laneExpr(lane)))
+	} else if b.GainDB != 0 {
+		steps = append(steps, "volume="+db(b.GainDB))
+	}
+	after := ""
+	if len(steps) > 0 {
+		after = "," + strings.Join(steps, ",")
+	}
+	out, p := "rev"+sfx, "x"+strconv.Itoa(k)
+	switch e.Type {
+	case "reverb":
+		mix := *e.Mix / 100
+		if mix >= 1 {
+			g.add("[%s][ir%s]afir=irnorm=2:irfmt=input%s[%s]", in, sfx, after, out)
+			return out
+		}
+		g.add("[%s]asplit=2[%sd][%sw]", in, p, p)
+		g.add("[%sw][ir%s]afir=irnorm=2:irfmt=input,volume=%s[%sx]", p, sfx, num(mix), p)
+		g.add("[%sd]volume=%s[%sy]", p, num(1-mix), p)
+		g.add("[%sy][%sx]%s%s[%s]", p, p, sum(2), after, out)
+	case "delay":
+		x := g.echo(d, p, in, e.delay(), "")
+		g.add("[%s]%s[%s]", x, cmp.Or(strings.TrimPrefix(after, ","), "anull"), out)
+	default: // chorus: a wet voice a channel, a delay its LFO moves (vibrato), the right's LFO half a cycle on
+		half := 0.5 / *e.RateHz
+		v := fmt.Sprintf("vibrato=f=%s:d=%s", num(*e.RateHz), num(*e.Depth/100))
+		g.add("[%s]channelsplit=channel_layout=stereo[%sL][%sR]", in, p, p)
+		g.add("[%sL]adelay=delays=20:all=1,%s[%sa]", p, v, p)
+		g.add("[%sR]adelay=delays=%s:all=1,%s,atrim=start=%s,asetpts=PTS-STARTPTS[%sb]", p, num(20+half*1000), v, num(half), p)
+		g.add("[%sa][%sb]join=inputs=2:channel_layout=stereo%s[%s]", p, p, after, out)
+	}
+	return out
 }
 
 // pan adds a pan that moves (expr: -1 to 1 over t) on cur, Web Audio's StereoPannerNode for a stereo input.
@@ -372,25 +629,6 @@ func panGains(p float64) (a, b, c, e float64) {
 	}
 	x := p * math.Pi / 2
 	return clean(math.Cos(x)), 0, 1, clean(math.Sin(x))
-}
-
-// reverb adds the reverb bus: the sends summed through the room's impulse (stereo noise falling 60 dB over its decay
-// after its pre-delay, scaled to unit energy); its return's label.
-func (g *graph) reverb(kind string, sends []string) string {
-	room := Rooms[kind]
-	pre, dec := num(room.PreDelay), num(room.Decay)
-	noise := func(r string) string {
-		return fmt.Sprintf("if(lt(t,%s),0,(%s)*exp(-6.907755*(t-%s)/%s))", pre, r, pre, dec)
-	}
-	g.add("aevalsrc=exprs='%s|%s':s=%d:d=%s[ir]", noise("2*random(0)-1"), noise("2*random(0)-1+0*random(0)"), SampleRate,
-		num(room.PreDelay+room.Decay))
-	in := sends[0]
-	if len(sends) > 1 {
-		g.add("[%s]%s[bus]", strings.Join(sends, "]["), sum(len(sends)))
-		in = "bus"
-	}
-	g.add("[%s][ir]afir=irnorm=2:irfmt=input[rev]", in)
-	return "rev"
 }
 
 // laneExpr is an automation lane as an ffmpeg expression of t: the first value before the first point, the last

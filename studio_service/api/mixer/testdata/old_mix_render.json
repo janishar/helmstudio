@@ -1,0 +1,182 @@
+{
+ "master": [
+  {
+   "name": "mix",
+   "args": [
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-y",
+    "-nostats",
+    "-i",
+    "{in:0}",
+    "-i",
+    "{in:1}",
+    "-filter_complex",
+    "[0:a:0]atrim=start=0:end=1,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=-3dB,afade=t=in:st=0:d=0.1:curve=tri,afade=t=out:st=0.8:d=0.2:curve=tri[t0c0];[0:a:0]atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=72000S:all=1[t0c1];[t0c0][t0c1]amix=inputs=2:normalize=0:duration=longest,apad=whole_len=204000,lowshelf=f=120:t=s:w=1:g=3,equalizer=f=1200:t=q:w=1:g=-2,acompressor=threshold=0.125893:ratio=3:attack=3:release=250:makeup=1:knee=8:link=maximum:detection=peak[t0s];[t0s]asplit=2[t0d][t0w];[t0w]pan=mono|c0=0.5*c0+0.5*c1,asplit=2[t0wl][t0wr];[t0wl]aecho=0:1:250|750|1250|1750:1|0.1225|0.015006|0.001838[t0el];[t0wr]aecho=0:1:500|1000|1500:0.35|0.042875|0.005252[t0er];[t0el][t0er]join=inputs=2:channel_layout=stereo,volume=eval=frame:volume='((0+25*clip(t-0,0,2)))/100'[t0x];[t0d]volume=eval=frame:volume='1-((0+25*clip(t-0,0,2)))/100'[t0y];[t0y][t0x]amix=inputs=2:normalize=0:duration=longest[t0e];[t0e]alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true,volume=eval=frame:volume='pow(10,((-6+3*clip(t-0,0,2)))/20)'[t0f];[t0f]channelsplit=channel_layout=stereo[t0L][t0R];[t0L]asplit=2[t0L1][t0L2];[t0R]asplit=2[t0R1][t0R2];[t0L1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),1,cos(ld(0)*PI/2))'[t0a];[t0R1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),cos((ld(0)+1)*PI/2),0)'[t0b];[t0R2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),sin((ld(0)+1)*PI/2),1)'[t0c];[t0L2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),0,sin(ld(0)*PI/2))'[t0q];[t0a][t0b]amix=inputs=2:normalize=0:duration=longest[t0l];[t0c][t0q]amix=inputs=2:normalize=0:duration=longest[t0r2];[t0l][t0r2]join=inputs=2:channel_layout=stereo[t0p];[t0p]anull,asplit=2[t0o][t0r];[t0r]volume=eval=frame:volume='pow(10,((-30+18*clip(t-0,0,1)))/20)'[t0v];[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=12000S:all=1[t1c0];[t1c0]apad=whole_len=204000,lowshelf=f=80:t=s:w=1:g=-4.5,equalizer=f=2500:t=q:w=1:g=2.5,highshelf=f=12000:t=s:w=1:g=-1[t1s];[t1s]asplit=2[t1d][t1w];[t1w]aecho=0:1:250:1,volume=0.2[t1x];[t1d]volume=0.8[t1y];[t1y][t1x]amix=inputs=2:normalize=0:duration=longest[t1e];[t1e]volume=-2dB,pan=stereo|c0=0.707107*c0+0*c1|c1=0.707107*c0+1*c1,asplit=2[t1o][t1r];[t1r]volume=-24dB[t1v];aevalsrc=exprs='if(lt(t,0),0,(2*random(0)-1)*exp(-6.907755*(t-0)/1.6))|if(lt(t,0),0,(2*random(0)-1+0*random(0))*exp(-6.907755*(t-0)/1.6))':s=48000:d=1.6[ir];[t0v][t1v]amix=inputs=2:normalize=0:duration=longest[bus];[bus][ir]afir=irnorm=2:irfmt=input[rev];[t0o][t1o][rev]amix=inputs=3:normalize=0:duration=longest,volume=-1dB,{match},{loudness},alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true,alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true,atrim=end_sample=204000[out]",
+    "-map",
+    "[out]",
+    "-map_metadata",
+    "-1",
+    "-c:a",
+    "pcm_s16le",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-f",
+    "wav",
+    "{out}"
+   ]
+  }
+ ],
+ "mix": [
+  {
+   "name": "mix",
+   "args": [
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-y",
+    "-nostats",
+    "-i",
+    "{in:0}",
+    "-i",
+    "{in:1}",
+    "-filter_complex",
+    "[0:a:0]atrim=start=0:end=1,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=-3dB,afade=t=in:st=0:d=0.1:curve=tri,afade=t=out:st=0.8:d=0.2:curve=tri[t0c0];[0:a:0]atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=72000S:all=1[t0c1];[t0c0][t0c1]amix=inputs=2:normalize=0:duration=longest,apad=whole_len=204000,lowshelf=f=120:t=s:w=1:g=3,equalizer=f=1200:t=q:w=1:g=-2,acompressor=threshold=0.125893:ratio=3:attack=3:release=250:makeup=1:knee=8:link=maximum:detection=peak[t0s];[t0s]asplit=2[t0d][t0w];[t0w]pan=mono|c0=0.5*c0+0.5*c1,asplit=2[t0wl][t0wr];[t0wl]aecho=0:1:250|750|1250|1750:1|0.1225|0.015006|0.001838[t0el];[t0wr]aecho=0:1:500|1000|1500:0.35|0.042875|0.005252[t0er];[t0el][t0er]join=inputs=2:channel_layout=stereo,volume=eval=frame:volume='((0+25*clip(t-0,0,2)))/100'[t0x];[t0d]volume=eval=frame:volume='1-((0+25*clip(t-0,0,2)))/100'[t0y];[t0y][t0x]amix=inputs=2:normalize=0:duration=longest[t0e];[t0e]alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true,volume=eval=frame:volume='pow(10,((-6+3*clip(t-0,0,2)))/20)'[t0f];[t0f]channelsplit=channel_layout=stereo[t0L][t0R];[t0L]asplit=2[t0L1][t0L2];[t0R]asplit=2[t0R1][t0R2];[t0L1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),1,cos(ld(0)*PI/2))'[t0a];[t0R1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),cos((ld(0)+1)*PI/2),0)'[t0b];[t0R2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),sin((ld(0)+1)*PI/2),1)'[t0c];[t0L2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),0,sin(ld(0)*PI/2))'[t0q];[t0a][t0b]amix=inputs=2:normalize=0:duration=longest[t0l];[t0c][t0q]amix=inputs=2:normalize=0:duration=longest[t0r2];[t0l][t0r2]join=inputs=2:channel_layout=stereo[t0p];[t0p]anull,asplit=2[t0o][t0r];[t0r]volume=eval=frame:volume='pow(10,((-30+18*clip(t-0,0,1)))/20)'[t0v];[1:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=12000S:all=1[t1c0];[t1c0]apad=whole_len=204000,lowshelf=f=80:t=s:w=1:g=-4.5,equalizer=f=2500:t=q:w=1:g=2.5,highshelf=f=12000:t=s:w=1:g=-1[t1s];[t1s]asplit=2[t1d][t1w];[t1w]aecho=0:1:250:1,volume=0.2[t1x];[t1d]volume=0.8[t1y];[t1y][t1x]amix=inputs=2:normalize=0:duration=longest[t1e];[t1e]volume=-2dB,pan=stereo|c0=0.707107*c0+0*c1|c1=0.707107*c0+1*c1,asplit=2[t1o][t1r];[t1r]volume=-24dB[t1v];aevalsrc=exprs='if(lt(t,0),0,(2*random(0)-1)*exp(-6.907755*(t-0)/1.6))|if(lt(t,0),0,(2*random(0)-1+0*random(0))*exp(-6.907755*(t-0)/1.6))':s=48000:d=1.6[ir];[t0v][t1v]amix=inputs=2:normalize=0:duration=longest[bus];[bus][ir]afir=irnorm=2:irfmt=input[rev];[t0o][t1o][rev]amix=inputs=3:normalize=0:duration=longest,volume=-1dB,atrim=end_sample=204000[out]",
+    "-map",
+    "[out]",
+    "-map_metadata",
+    "-1",
+    "-c:a",
+    "pcm_s16le",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-f",
+    "wav",
+    "{out}"
+   ]
+  }
+ ],
+ "send": [
+  {
+   "name": "t1",
+   "args": [
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-y",
+    "-nostats",
+    "-i",
+    "{in:0}",
+    "-filter_complex",
+    "[0:a:0]atrim=start=0:end=1,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=-3dB,afade=t=in:st=0:d=0.1:curve=tri,afade=t=out:st=0.8:d=0.2:curve=tri[t0c0];[0:a:0]atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=72000S:all=1[t0c1];[t0c0][t0c1]amix=inputs=2:normalize=0:duration=longest,apad=whole_len=204000,lowshelf=f=120:t=s:w=1:g=3,equalizer=f=1200:t=q:w=1:g=-2,acompressor=threshold=0.125893:ratio=3:attack=3:release=250:makeup=1:knee=8:link=maximum:detection=peak[t0s];[t0s]asplit=2[t0d][t0w];[t0w]pan=mono|c0=0.5*c0+0.5*c1,asplit=2[t0wl][t0wr];[t0wl]aecho=0:1:250|750|1250|1750:1|0.1225|0.015006|0.001838[t0el];[t0wr]aecho=0:1:500|1000|1500:0.35|0.042875|0.005252[t0er];[t0el][t0er]join=inputs=2:channel_layout=stereo,volume=eval=frame:volume='((0+25*clip(t-0,0,2)))/100'[t0x];[t0d]volume=eval=frame:volume='1-((0+25*clip(t-0,0,2)))/100'[t0y];[t0y][t0x]amix=inputs=2:normalize=0:duration=longest[t0e];[t0e]alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true,volume=eval=frame:volume='pow(10,((-6+3*clip(t-0,0,2)))/20)'[t0f];[t0f]channelsplit=channel_layout=stereo[t0L][t0R];[t0L]asplit=2[t0L1][t0L2];[t0R]asplit=2[t0R1][t0R2];[t0L1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),1,cos(ld(0)*PI/2))'[t0a];[t0R1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),cos((ld(0)+1)*PI/2),0)'[t0b];[t0R2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),sin((ld(0)+1)*PI/2),1)'[t0c];[t0L2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),0,sin(ld(0)*PI/2))'[t0q];[t0a][t0b]amix=inputs=2:normalize=0:duration=longest[t0l];[t0c][t0q]amix=inputs=2:normalize=0:duration=longest[t0r2];[t0l][t0r2]join=inputs=2:channel_layout=stereo[t0p];[t0p]anull,asplit=2[t0o][t0r];[t0r]volume=eval=frame:volume='pow(10,((-30+18*clip(t-0,0,1)))/20)'[t0v];aevalsrc=exprs='if(lt(t,0),0,(2*random(0)-1)*exp(-6.907755*(t-0)/1.6))|if(lt(t,0),0,(2*random(0)-1+0*random(0))*exp(-6.907755*(t-0)/1.6))':s=48000:d=1.6[ir];[t0v][ir]afir=irnorm=2:irfmt=input[rev];[t0o][rev]amix=inputs=2:normalize=0:duration=longest,atrim=end_sample=204000[out]",
+    "-map",
+    "[out]",
+    "-map_metadata",
+    "-1",
+    "-c:a",
+    "pcm_s16le",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-f",
+    "wav",
+    "{out}"
+   ]
+  },
+  {
+   "name": "t2",
+   "args": [
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-y",
+    "-nostats",
+    "-i",
+    "{in:1}",
+    "-filter_complex",
+    "[0:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=12000S:all=1[t1c0];[t1c0]apad=whole_len=204000,lowshelf=f=80:t=s:w=1:g=-4.5,equalizer=f=2500:t=q:w=1:g=2.5,highshelf=f=12000:t=s:w=1:g=-1[t1s];[t1s]asplit=2[t1d][t1w];[t1w]aecho=0:1:250:1,volume=0.2[t1x];[t1d]volume=0.8[t1y];[t1y][t1x]amix=inputs=2:normalize=0:duration=longest[t1e];[t1e]volume=-2dB,pan=stereo|c0=0.707107*c0+0*c1|c1=0.707107*c0+1*c1,asplit=2[t1o][t1r];[t1r]volume=-24dB[t1v];aevalsrc=exprs='if(lt(t,0),0,(2*random(0)-1)*exp(-6.907755*(t-0)/1.6))|if(lt(t,0),0,(2*random(0)-1+0*random(0))*exp(-6.907755*(t-0)/1.6))':s=48000:d=1.6[ir];[t1v][ir]afir=irnorm=2:irfmt=input[rev];[t1o][rev]amix=inputs=2:normalize=0:duration=longest,atrim=end_sample=204000[out]",
+    "-map",
+    "[out]",
+    "-map_metadata",
+    "-1",
+    "-c:a",
+    "pcm_s16le",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-f",
+    "wav",
+    "{out}"
+   ]
+  }
+ ],
+ "stems": [
+  {
+   "name": "t1",
+   "args": [
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-y",
+    "-nostats",
+    "-i",
+    "{in:0}",
+    "-filter_complex",
+    "[0:a:0]atrim=start=0:end=1,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=-3dB,afade=t=in:st=0:d=0.1:curve=tri,afade=t=out:st=0.8:d=0.2:curve=tri[t0c0];[0:a:0]atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=72000S:all=1[t0c1];[t0c0][t0c1]amix=inputs=2:normalize=0:duration=longest,apad=whole_len=204000,lowshelf=f=120:t=s:w=1:g=3,equalizer=f=1200:t=q:w=1:g=-2,acompressor=threshold=0.125893:ratio=3:attack=3:release=250:makeup=1:knee=8:link=maximum:detection=peak[t0s];[t0s]asplit=2[t0d][t0w];[t0w]pan=mono|c0=0.5*c0+0.5*c1,asplit=2[t0wl][t0wr];[t0wl]aecho=0:1:250|750|1250|1750:1|0.1225|0.015006|0.001838[t0el];[t0wr]aecho=0:1:500|1000|1500:0.35|0.042875|0.005252[t0er];[t0el][t0er]join=inputs=2:channel_layout=stereo,volume=eval=frame:volume='((0+25*clip(t-0,0,2)))/100'[t0x];[t0d]volume=eval=frame:volume='1-((0+25*clip(t-0,0,2)))/100'[t0y];[t0y][t0x]amix=inputs=2:normalize=0:duration=longest[t0e];[t0e]alimiter=limit=0.891251:attack=5:release=50:level=false:latency=true,volume=eval=frame:volume='pow(10,((-6+3*clip(t-0,0,2)))/20)'[t0f];[t0f]channelsplit=channel_layout=stereo[t0L][t0R];[t0L]asplit=2[t0L1][t0L2];[t0R]asplit=2[t0R1][t0R2];[t0L1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),1,cos(ld(0)*PI/2))'[t0a];[t0R1]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),cos((ld(0)+1)*PI/2),0)'[t0b];[t0R2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),sin((ld(0)+1)*PI/2),1)'[t0c];[t0L2]volume=eval=frame:volume='st(0,((-100+100*clip(t-0,0,2)))/100);if(lte(ld(0),0),0,sin(ld(0)*PI/2))'[t0q];[t0a][t0b]amix=inputs=2:normalize=0:duration=longest[t0l];[t0c][t0q]amix=inputs=2:normalize=0:duration=longest[t0r2];[t0l][t0r2]join=inputs=2:channel_layout=stereo[t0p];[t0p]anull,asplit=2[t0o][t0r];[t0r]volume=eval=frame:volume='pow(10,((-30+18*clip(t-0,0,1)))/20)'[t0v];aevalsrc=exprs='if(lt(t,0),0,(2*random(0)-1)*exp(-6.907755*(t-0)/1.6))|if(lt(t,0),0,(2*random(0)-1+0*random(0))*exp(-6.907755*(t-0)/1.6))':s=48000:d=1.6[ir];[t0v][ir]afir=irnorm=2:irfmt=input[rev];[t0o][rev]amix=inputs=2:normalize=0:duration=longest,atrim=end_sample=204000[out]",
+    "-map",
+    "[out]",
+    "-map_metadata",
+    "-1",
+    "-c:a",
+    "pcm_s16le",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-f",
+    "wav",
+    "{out}"
+   ]
+  },
+  {
+   "name": "t2",
+   "args": [
+    "-hide_banner",
+    "-nostdin",
+    "-loglevel",
+    "error",
+    "-y",
+    "-nostats",
+    "-i",
+    "{in:1}",
+    "-filter_complex",
+    "[0:a:0]atrim=start=0:end=2,asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=delays=12000S:all=1[t1c0];[t1c0]apad=whole_len=204000,lowshelf=f=80:t=s:w=1:g=-4.5,equalizer=f=2500:t=q:w=1:g=2.5,highshelf=f=12000:t=s:w=1:g=-1[t1s];[t1s]asplit=2[t1d][t1w];[t1w]aecho=0:1:250:1,volume=0.2[t1x];[t1d]volume=0.8[t1y];[t1y][t1x]amix=inputs=2:normalize=0:duration=longest[t1e];[t1e]volume=-2dB,pan=stereo|c0=0.707107*c0+0*c1|c1=0.707107*c0+1*c1,asplit=2[t1o][t1r];[t1r]volume=-24dB[t1v];aevalsrc=exprs='if(lt(t,0),0,(2*random(0)-1)*exp(-6.907755*(t-0)/1.6))|if(lt(t,0),0,(2*random(0)-1+0*random(0))*exp(-6.907755*(t-0)/1.6))':s=48000:d=1.6[ir];[t1v][ir]afir=irnorm=2:irfmt=input[rev];[t1o][rev]amix=inputs=2:normalize=0:duration=longest,atrim=end_sample=204000[out]",
+    "-map",
+    "[out]",
+    "-map_metadata",
+    "-1",
+    "-c:a",
+    "pcm_s16le",
+    "-ar",
+    "48000",
+    "-ac",
+    "2",
+    "-f",
+    "wav",
+    "{out}"
+   ]
+  }
+ ]
+}

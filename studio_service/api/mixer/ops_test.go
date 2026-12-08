@@ -53,7 +53,7 @@ func TestEmpty(t *testing.T) {
 	if why := Check(d); why != "" {
 		t.Fatal(why)
 	}
-	if *d.Master.LUFS != -14 || !d.Master.Limiter.On || d.ReverbKind != "hall" {
+	if *d.Master.LUFS != -14 || !d.Master.Limiter.On || len(d.Buses) != 1 || d.Buses[0].Name != "Reverb" || *d.Buses[0].Effect.Room != "room" {
 		t.Fatalf("%+v", d.Master)
 	}
 	data, _ := json.Marshal(d)
@@ -146,14 +146,14 @@ func TestClips(t *testing.T) {
 
 func TestEffects(t *testing.T) {
 	d := run(t, base(t),
-		`{"op":"eq","track":"t1","set":{"high_db":4}}`,
+		`{"op":"eq","track":"t1","band":3,"band_set":{"db":4}}`,
 		`{"op":"compressor","track":"t1","set":{"ratio":4}}`,
-		`{"op":"reverb","track":"t1","set":{}}`,
+		`{"op":"send","from":"t1","bus":"b1","set":{}}`,
 		`{"op":"delay","track":"t1","set":{"time_ms":250,"ping_pong":true}}`,
 		`{"op":"limiter","track":"t1","set":{"on":false}}`)
 	tr := d.Tracks[0]
-	if !tr.EQ.On || tr.EQ.HighDB != 4 || tr.EQ.MidHz != 1200 || tr.Compressor.Ratio != 4 || tr.Compressor.ThresholdDB != -18 ||
-		tr.Reverb.SendDB != -18 || tr.Delay.Note != nil || *tr.Delay.TimeMS != 250 || !tr.Delay.PingPong || tr.Limiter.On ||
+	if !tr.EQ.On || tr.EQ.Bands[2].DB != 4 || tr.EQ.Bands[1].Hz != 1200 || tr.Compressor.Ratio != 4 || tr.Compressor.ThresholdDB != -18 ||
+		tr.Sends["b1"].SendDB != -18 || tr.Sends["b1"].Pre || tr.Delay.Note != nil || *tr.Delay.TimeMS != 250 || !tr.Delay.PingPong || tr.Limiter.On ||
 		tr.Limiter.CeilingDB != -1 {
 		t.Fatalf("%+v", tr)
 	}
@@ -163,7 +163,7 @@ func TestEffects(t *testing.T) {
 	}
 	refusedWith(t, d, "note is one of", `{"op":"delay","track":"t1","set":{"note":"1/3"}}`)
 	refusedWith(t, d, "ratio 1 to 20", `{"op":"compressor","track":"t1","set":{"ratio":40}}`)
-	refusedWith(t, d, "gone", `{"op":"reverb","track":"nope","set":{}}`)
+	refusedWith(t, d, "gone", `{"op":"send","from":"nope","bus":"b1","set":{}}`)
 }
 
 func TestAutomationMasterSections(t *testing.T) {
@@ -175,7 +175,7 @@ func TestAutomationMasterSections(t *testing.T) {
 		`{"op":"section_add","section":{"name":"Chorus","at":48}}`,
 		`{"op":"section_add","section":{"name":"Intro","at":0}}`,
 		`{"op":"section","id":"s1","set":{"name":"Chorus 1"}}`,
-		`{"op":"mix","set":{"bpm":96,"reverb_kind":"plate"}}`)
+		`{"op":"mix","set":{"bpm":96}}`)
 	a := d.Tracks[0].Automation
 	if len(a) != 1 || a["volume"][1].T != 2 {
 		t.Fatalf("automation: %+v", a)
@@ -184,8 +184,7 @@ func TestAutomationMasterSections(t *testing.T) {
 	if m.GainDB != -1 || *m.LUFS != -9 || m.Limiter.CeilingDB != -2 || m.Reference.Strength != 70 || !m.Reference.Match {
 		t.Fatalf("master: %+v", m)
 	}
-	if d.Sections[0].Name != "Intro" || d.Sections[1].ID != "s1" || d.Sections[1].Name != "Chorus 1" || *d.BPM != 96 ||
-		d.ReverbKind != "plate" {
+	if d.Sections[0].Name != "Intro" || d.Sections[1].ID != "s1" || d.Sections[1].Name != "Chorus 1" || *d.BPM != 96 {
 		t.Fatalf("sections, mix: %+v", d)
 	}
 	if ids := TakeIDs(d); len(ids) != 1 || ids[0] != take {
@@ -210,7 +209,7 @@ func TestShape(t *testing.T) {
 		`{"op":"track_delete","id":"t1","x":1}`:                    "unknown field x",
 		`{"op":"clip_delete","ids":[]}`:                            "ids must not be empty",
 		`{"op":"track_move","id":"t1","by":2}`:                     "by must be -1 or 1",
-		`{"op":"automation","track":"t1","lane":"eq","points":[]}`: "lane is one of",
+		`{"op":"automation","track":"t1","lane":"eq","points":[]}`: "lane is volume, pan",
 		`{"op":"clip_split","id":"c1","at":-1}`:                    "times are seconds",
 	} {
 		if got := Shape(op(t, raw)); !strings.Contains(got, want) {

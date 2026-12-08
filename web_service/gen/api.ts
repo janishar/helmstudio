@@ -4727,9 +4727,9 @@ export interface components {
         };
         /**
          * @description An input accepts an output of the same type; an input of type `Media` (the output node's `media`; never an
-         *     output) also accepts `Image`, `Video`, from 1.30 `Audio` and from 1.151 `Svg` (contracts/README.md, Graph rules:
+         *     output) also accepts `Image`, `Video`, from 1.30 `Audio` and from 1.153 `Svg` (contracts/README.md, Graph rules:
          *     fits). `Video` is an MP4 that may carry an audio track; `Audio` (1.30) is speech, a WAV (PCM 16-bit, mono, the
-         *     model's own rate); `Duration` is `{frames, fps}`; `Svg` (1.151) is a drawing `{svg, width, height}` the output
+         *     model's own rate); `Duration` is `{frames, fps}`; `Svg` (1.153) is a drawing `{svg, width, height}` the output
          *     node stores as an SVG take (contracts/README.md, Image to SVG). Model, Conditioning and Latent are family-scoped handles:
          *     they wire nodes of one family inside one workflow and never cross a process (`Latent` of ltx carries video and
          *     audio latents together).
@@ -6595,11 +6595,11 @@ export interface components {
         /** @enum {string} */
         TakeKind: "image" | "video" | "audio";
         /**
-         * @description from 1.151 (contracts/README.md, Image to SVG): what an image take holds; svg = an SVG drawing (`Take.svg`) with its PNG poster as the take's file (`url`, `width`, `height`, `content_type` image/png), so everything that reads an image reads the poster; a format on kind image, never a take kind of its own
+         * @description from 1.153 (contracts/README.md, Image to SVG): what an image take holds; svg = an SVG drawing (`Take.svg`) with its PNG poster as the take's file (`url`, `width`, `height`, `content_type` image/png), so everything that reads an image reads the poster; a format on kind image, never a take kind of its own
          * @enum {string}
          */
         TakeFormat: "png" | "svg";
-        /** @description from 1.151, a take of format svg: its SVG file (sanitised by the runner: no scripts, event handlers, foreignObject or outside links), served as image/svg+xml with a strict Content-Security-Policy; show it through <img> only */
+        /** @description from 1.153, a take of format svg: its SVG file (sanitised by the runner: no scripts, event handlers, foreignObject or outside links), served as image/svg+xml with a strict Content-Security-Policy; show it through <img> only */
         TakeSvg: {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
@@ -6623,9 +6623,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             kind: components["schemas"]["TakeKind"];
-            /** @description from 1.151, kind image only: svg for an SVG take (sent then); absent = png */
+            /** @description from 1.153, kind image only: svg for an SVG take (sent then); absent = png */
             format?: components["schemas"]["TakeFormat"];
-            /** @description from 1.151, format svg only: the SVG file (Download offers it beside the PNG poster at `url`) */
+            /** @description from 1.153, format svg only: the SVG file (Download offers it beside the PNG poster at `url`) */
             svg?: components["schemas"]["TakeSvg"];
             source: components["schemas"]["TakeSource"];
             title: string;
@@ -11824,7 +11824,7 @@ export interface components {
         MagicRevisionList: {
             revisions: components["schemas"]["MagicRevisionItem"][];
         };
-        /** @description a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>` */
+        /** @description a track's, clip's, section's or (from 1.156) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>` */
         MixId: string;
         /** @description seconds on the mix (or in a take), kept to the millisecond */
         MixSeconds: number;
@@ -11850,11 +11850,12 @@ export interface components {
          * @enum {string}
          */
         MixColour: "teal" | "amber" | "rose" | "sky" | "emerald" | "indigo";
-        /**
-         * @description volume: dB -60..12; pan: -100..100; reverb: the send, dB -60..0; delay: its mix, 0..100 %
-         * @enum {string}
-         */
-        MixLane: "volume" | "pan" | "reverb" | "delay";
+        /** @description from 1.156 (the `reverb` lane is `send:<bus>`): volume dB -60..12 (any strip); pan -100..100 and delay its mix 0..100 % (tracks, groups); send:<fx bus> the send, dB -60..0 (tracks, groups); fx:<param> an FX bus's effect: size 50..200 % and mix 0..100 % (reverb), time 1..2000 ms and feedback 0..95 % (delay), rate 0.1..10 Hz and depth 0..100 % (chorus); time and rate step, the others ramp */
+        MixLane: string;
+        /** @description from 1.156: lanes by MixLane, each whole; a lane's points replace its control while it plays */
+        MixLanes: {
+            [key: string]: components["schemas"]["MixPoints"];
+        };
         /**
          * @description the master's loudness target
          * @enum {number}
@@ -11865,15 +11866,12 @@ export interface components {
          * @enum {string}
          */
         MixNote: "1/4" | "1/8" | "1/8." | "1/16";
-        /** @description one mix: sections in time order, tracks in order with their clips and strips, the master (contracts/README.md, Mixer: the mix rules) */
+        /** @description one mix: sections in time order, tracks in order with their clips and strips, the buses (from 1.156; `reverb_kind` gone: FX 1's room), the master (contracts/README.md, Mixer: the mix rules) */
         MixDoc: {
             /** @description the tempo a synced delay follows; absent: 120 */
             bpm?: number;
-            /**
-             * @description the one reverb bus's room
-             * @enum {string}
-             */
-            reverb_kind: "room" | "hall" | "plate";
+            /** @description from 1.156: at most 4 fx and 4 group; their order is the strips' order; a new mix has FX 1 Reverb (Room) */
+            buses: components["schemas"]["MixBus"][];
             sections: components["schemas"]["MixSection"][];
             tracks: components["schemas"]["MixTrack"][];
             master: components["schemas"]["MixMaster"];
@@ -11901,20 +11899,71 @@ export interface components {
              * @default false
              */
             off?: boolean;
+            /** @description from 1.156: a group's id; absent: the master */
+            out?: components["schemas"]["MixId"];
             /** @description in time order, never overlapping */
             clips: components["schemas"]["MixClip"][];
             eq?: components["schemas"]["MixEQ"];
             compressor?: components["schemas"]["MixCompressor"];
-            reverb?: components["schemas"]["MixReverb"];
             delay?: components["schemas"]["MixDelay"];
             limiter?: components["schemas"]["MixLimiter"];
-            /** @description lanes with points; a lane's points replace its control while it plays */
-            automation?: {
-                volume?: components["schemas"]["MixPoints"];
-                pan?: components["schemas"]["MixPoints"];
-                reverb?: components["schemas"]["MixPoints"];
-                delay?: components["schemas"]["MixPoints"];
-            };
+            sends?: components["schemas"]["MixSends"];
+            automation?: components["schemas"]["MixLanes"];
+        };
+        /** @description from 1.156 (replaces `reverb`): a send per FX bus, by its id */
+        MixSends: {
+            [key: string]: components["schemas"]["MixSend"];
+        };
+        /** @description from 1.156: a send to an FX bus (new: on, -18 dB, post); post taps after the pan, pre after the limiter (before the fader, volume lane and pan) */
+        MixSend: {
+            on: boolean;
+            send_db: number;
+            pre: boolean;
+        };
+        /** @description from 1.156: an FX bus (kind fx: its sends summed through its effect, EQ and fader into the master; mute, no solo; effect required) or a group (kind group: the tracks and groups routed to it summed through a strip like a track's into its out); fields of the other kind absent */
+        MixBus: {
+            id: components["schemas"]["MixId"];
+            /** @enum {string} */
+            kind: "fx" | "group";
+            name: string;
+            colour?: components["schemas"]["MixColour"];
+            gain_db: components["schemas"]["MixGain"];
+            /** @description a group's; absent: 0 */
+            pan?: number;
+            /** @description a group's silences everything under it, their sends too */
+            mute: boolean;
+            /** @description a group's: solos everything under it */
+            solo?: boolean;
+            /** @description kept in place, silent */
+            off?: boolean;
+            /** @description a group's parent group (never itself or one under it); absent: the master */
+            out?: components["schemas"]["MixId"];
+            effect?: components["schemas"]["MixEffect"];
+            eq?: components["schemas"]["MixEQ"];
+            compressor?: components["schemas"]["MixCompressor"];
+            delay?: components["schemas"]["MixDelay"];
+            limiter?: components["schemas"]["MixLimiter"];
+            sends?: components["schemas"]["MixSends"];
+            automation?: components["schemas"]["MixLanes"];
+        };
+        /** @description from 1.156: an FX bus's effect, its type's fields only: reverb room, size, mix (new: Room 100 % 100 %); delay at 100 % wet, exactly one of time_ms and note, feedback, ping_pong (new: 1/4, 35 %, off); chorus rate_hz, depth (new: 0.8 Hz, 40 %) */
+        MixEffect: {
+            /** @enum {string} */
+            type: "reverb" | "delay" | "chorus";
+            /** @enum {string} */
+            room?: "room" | "hall" | "plate";
+            /** @description % of the room's decay */
+            size?: number;
+            /** @description % wet against the bus's own input */
+            mix?: number;
+            time_ms?: number;
+            note?: components["schemas"]["MixNote"];
+            /** @description % */
+            feedback?: number;
+            ping_pong?: boolean;
+            rate_hz?: number;
+            /** @description % */
+            depth?: number;
         };
         /** @description in time order, one per time */
         MixPoints: components["schemas"]["MixPoint"][];
@@ -11939,15 +11988,19 @@ export interface components {
             fade_in?: number;
             fade_out?: number;
         };
-        /** @description 3 bands: low shelf, peak, high shelf (new: 0 dB at 120 Hz, 1.2 kHz, 8 kHz) */
+        /** @description from 1.156 an 8-band parametric EQ (was 3 bands; migrated as bands 1-3): new: 1 low shelf 120 Hz, 2 bell 1.2 kHz, 3 high shelf 8 kHz at 0 dB (on), 4 low cut 30 Hz, 5 bell 250 Hz, 6 bell 3 kHz, 7 notch 6 kHz Q 4, 8 high cut 18 kHz (off); shelves and cuts Q 0.707, bells Q 1 */
         MixEQ: {
             on: boolean;
-            low_db: number;
-            mid_db: number;
-            high_db: number;
-            low_hz: number;
-            mid_hz: number;
-            high_hz: number;
+            bands: components["schemas"]["MixEQBand"][];
+        };
+        /** @description from 1.156: one RBJ biquad; cuts and notch ignore db; a shelf at Q 0.707 is the old slope 1 */
+        MixEQBand: {
+            /** @enum {string} */
+            type: "bell" | "low_shelf" | "high_shelf" | "low_cut" | "high_cut" | "notch";
+            hz: number;
+            db: number;
+            q: number;
+            on: boolean;
         };
         /** @description new: -18 dB, 3:1, +0 dB */
         MixCompressor: {
@@ -11955,11 +12008,6 @@ export interface components {
             threshold_db: number;
             ratio: number;
             makeup_db: number;
-        };
-        /** @description the send to the reverb bus (new: -18 dB) */
-        MixReverb: {
-            on: boolean;
-            send_db: number;
         };
         /** @description exactly one of time_ms and note (new: 1/8, 35 %, 20 %) */
         MixDelay: {
@@ -11994,6 +12042,8 @@ export interface components {
             gain_db: components["schemas"]["MixGain"];
             /** @description null: as mixed */
             lufs: components["schemas"]["MixLUFS"] | null;
+            /** @description from 1.156: on the sum, before the fader and the master's chain (mix and master) */
+            eq?: components["schemas"]["MixEQ"];
             limiter?: components["schemas"]["MixLimiter"];
             reference?: components["schemas"]["MixReference"];
         };
@@ -12054,6 +12104,21 @@ export interface components {
             /** @description the section playing */
             section: string | null;
             tracks: components["schemas"]["MixFrameTrack"][];
+            /** @description from 1.156: each bus then */
+            buses: {
+                id: components["schemas"]["MixId"];
+                name: string;
+                /** @enum {string} */
+                kind: "fx" | "group";
+                /** @description not off or muted, nor a group it goes through (FX returns are solo-safe) */
+                audible: boolean;
+                /** @description its fader or volume lane */
+                level_db: number;
+                /** @description a group's (or its lane); null: an FX bus */
+                pan: number | null;
+                /** @description a group's parent; null: the master */
+                out: components["schemas"]["MixId"] | null;
+            }[];
             master: {
                 gain_db: components["schemas"]["MixGain"];
                 /** @description the audible tracks' loudness summed with the master fader; null when none is measured */
@@ -12064,7 +12129,7 @@ export interface components {
         MixFrameTrack: {
             track: components["schemas"]["MixId"];
             name: string;
-            /** @description not off or muted, and soloed when any track is */
+            /** @description not off or muted, nor a group it goes through; soloed (itself or a group it goes through) when any track or group is */
             audible: boolean;
             /** @description the clip playing; null: none */
             clip: components["schemas"]["MixId"] | null;
@@ -12075,8 +12140,12 @@ export interface components {
             /** @description fader or volume lane, clip gain and fades (-60 floor); null when no clip plays */
             level_db: number | null;
             pan: number;
-            /** @description the reverb send (or its lane); null: no reverb on */
-            reverb_db: number | null;
+            /** @description from 1.156: its group; null: the master */
+            out: components["schemas"]["MixId"] | null;
+            /** @description from 1.156 (was reverb_db): each send that is on, dB (or its lane), by FX bus id */
+            sends: {
+                [key: string]: number;
+            };
             /** @description the delay's mix % (or its lane); null: no delay on */
             delay_mix: number | null;
             /** @description the take's measured loudness plus level_db; null: not measured or nothing plays */
@@ -12208,15 +12277,19 @@ export interface components {
             /** @constant */
             op: "eq";
             track: components["schemas"]["MixId"];
-            set: {
+            set?: {
                 on?: boolean;
-                low_db?: number;
-                mid_db?: number;
-                high_db?: number;
-                low_hz?: number;
-                mid_hz?: number;
-                high_hz?: number;
             } | null;
+            band?: number;
+            band_set?: {
+                /** @enum {string} */
+                type?: "bell" | "low_shelf" | "high_shelf" | "low_cut" | "high_cut" | "notch";
+                hz?: number;
+                db?: number;
+                q?: number;
+                on?: boolean;
+            };
+            reset?: boolean;
         } | {
             /** @constant */
             op: "compressor";
@@ -12226,14 +12299,6 @@ export interface components {
                 threshold_db?: number;
                 ratio?: number;
                 makeup_db?: number;
-            } | null;
-        } | {
-            /** @constant */
-            op: "reverb";
-            track: components["schemas"]["MixId"];
-            set: {
-                on?: boolean;
-                send_db?: number;
             } | null;
         } | {
             /** @constant */
@@ -12305,9 +12370,73 @@ export interface components {
             op: "mix";
             set: {
                 bpm?: number | null;
-                /** @enum {string} */
-                reverb_kind?: "room" | "hall" | "plate";
             };
+        } | {
+            /** @constant */
+            op: "bus_add";
+            bus: {
+                id?: components["schemas"]["MixId"];
+                /** @enum {string} */
+                kind: "fx" | "group";
+                name?: string;
+                colour?: components["schemas"]["MixColour"];
+                effect?: components["schemas"]["MixEffectSet"];
+            };
+            after?: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "bus";
+            id: components["schemas"]["MixId"];
+            set: {
+                name?: string;
+                colour?: components["schemas"]["MixColour"] | null;
+                gain_db?: components["schemas"]["MixGain"];
+                pan?: number;
+                mute?: boolean;
+                solo?: boolean;
+                off?: boolean;
+                effect?: components["schemas"]["MixEffectSet"];
+            };
+        } | {
+            /** @constant */
+            op: "bus_move";
+            id: components["schemas"]["MixId"];
+            /** @enum {integer} */
+            by: -1 | 1;
+        } | {
+            /** @constant */
+            op: "bus_delete";
+            id: components["schemas"]["MixId"];
+        } | {
+            /** @constant */
+            op: "route";
+            tracks: components["schemas"]["MixId"][];
+            to: components["schemas"]["MixId"] | null;
+        } | {
+            /** @constant */
+            op: "send";
+            from: components["schemas"]["MixId"];
+            bus: components["schemas"]["MixId"];
+            set: {
+                on?: boolean;
+                send_db?: number;
+                pre?: boolean;
+            } | null;
+        };
+        /** @description from 1.156: an FX bus's effect fields to set (MixEffect's; time_ms unsyncs a delay, note syncs it) */
+        MixEffectSet: {
+            /** @enum {string} */
+            type?: "reverb" | "delay" | "chorus";
+            /** @enum {string} */
+            room?: "room" | "hall" | "plate";
+            size?: number;
+            mix?: number;
+            time_ms?: number;
+            note?: components["schemas"]["MixNote"];
+            feedback?: number;
+            ping_pong?: boolean;
+            rate_hz?: number;
+            depth?: number;
         };
         MixEdits: {
             /** @description the revision the ops were planned on (409 when it is not the current one) */
@@ -12324,6 +12453,8 @@ export interface components {
             tracks: components["schemas"]["MagicIdDiff"];
             clips: components["schemas"]["MagicIdDiff"];
             sections: components["schemas"]["MagicIdDiff"];
+            /** @description from 1.156 */
+            buses: components["schemas"]["MagicIdDiff"];
         };
         MixEditResult: {
             /** @description the stored revision; a dry run: the current one */
@@ -14851,7 +14982,7 @@ export interface operations {
                 source?: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "mix" | "magic";
                 /** @description true = only starred, false = only unstarred */
                 starred?: boolean;
-                /** @description from 1.151: only image takes of this format (`Take.format`; png = every image take that is not svg; contracts/README.md, Image to SVG) */
+                /** @description from 1.153: only image takes of this format (`Take.format`; png = every image take that is not svg; contracts/README.md, Image to SVG) */
                 format?: components["schemas"]["TakeFormat"];
                 /** @description from 1.126: only the takes of this place (`Take.place.id`: a Create project, a Magic board or a batch); unknown or another user's matches nothing (contracts/README.md, Places) */
                 place?: string;

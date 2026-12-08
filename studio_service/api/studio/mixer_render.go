@@ -119,8 +119,8 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 				timeline.MaxAudioTracks, len(render.Outputs)), nil)
 		}
 		if body.Mode == "stems" || body.Mode == "send" {
-			for n, i := range doc.Rendered(body.Mode) {
-				render.Outputs[n].Name = stemName(n+1, doc.Tracks[i].Name)
+			for n, st := range doc.Stems() { // API 1.156: an ungrouped track's or a top-level group's
+				render.Outputs[n].Name = stemName(n+1, st.Name)
 			}
 		}
 		env, live := s.mediaEnv(nil)
@@ -229,8 +229,8 @@ func storeMixTake(ctx context.Context, tx pgx.Tx, job mediaRow, id string, r *me
 		}
 		return "", "", nil
 	}
-	tracks := doc.Rendered("send")
-	if len(r.Stems) != len(tracks) {
+	stems := doc.Stems()
+	if len(r.Stems) != len(stems) {
 		return "", outside, nil
 	}
 	seconds := 0.0
@@ -247,7 +247,7 @@ func storeMixTake(ctx context.Context, tx pgx.Tx, job mediaRow, id string, r *me
 	tl := timeline.Doc{Target: target, Tracks: []timeline.Track{{Kind: "video",
 		Clips: []timeline.Clip{{ID: "v1", Hold: &hold, Alternatives: []string{}}}}}}
 	for i, st := range r.Stems {
-		take, track := utility.NewID(), doc.Tracks[tracks[i]].Name
+		take, track := utility.NewID(), stems[i].Name
 		if err := insert(take, name+" · "+track, st.Key, st.Bytes, st.Etag, audio(st.Seconds)); err != nil {
 			return "", "", err
 		}

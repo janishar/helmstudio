@@ -5540,7 +5540,7 @@
      }
     },
     "openLane": {
-     "description": "Open or close a track's automation lane under it.",
+     "description": "Open or close a track's or bus's automation lane under it (API 1.156: send:<fx bus>, fx:<param>).",
      "effect": "line",
      "input": {
       "type": "object",
@@ -5556,19 +5556,83 @@
        },
        "lane": {
         "type": "string",
-        "enum": [
-         "volume",
-         "pan",
-         "reverb",
-         "delay",
-         "none"
-        ]
+        "pattern": "^(none|volume|pan|delay|send:[A-Za-z0-9_-]{1,40}|fx:(size|mix|time|feedback|rate|depth))$"
        }
       }
      }
     }
    },
    "items": {
+    "bus.automation": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.colour": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.colour.*": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.delete": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.effect": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.effect.*": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.mute": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.output": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.output.*": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.rename": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.select_tracks": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.solo": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.turn_off": {
+     "on": [
+      "bus"
+     ]
+    },
+    "bus.ungroup": {
+     "on": [
+      "bus"
+     ]
+    },
     "chip.bypass": {
      "on": [
       "chip"
@@ -5676,12 +5740,22 @@
       "clip"
      ]
     },
+    "eq.band.type.*": {
+     "on": [
+      "chip"
+     ]
+    },
     "lane.clear": {
      "on": [
       "lane"
      ]
     },
     "lane.delay": {
+     "on": [
+      "lane"
+     ]
+    },
+    "lane.fx.*": {
      "on": [
       "lane"
      ]
@@ -5696,7 +5770,7 @@
       "lane"
      ]
     },
-    "lane.reverb": {
+    "lane.send.*": {
      "on": [
       "lane"
      ]
@@ -5746,7 +5820,32 @@
       "master"
      ]
     },
+    "mix.add.chorus_bus": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.add.delay_bus": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.add.group": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.add.reverb_bus": {
+     "on": [
+      "mix"
+     ]
+    },
     "mix.add_from_gallery": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.console": {
      "on": [
       "mix"
      ]
@@ -5767,6 +5866,17 @@
      ]
     },
     "mix.from_create": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.group_selected": {
+     "on": [
+      "mix",
+      "selection"
+     ]
+    },
+    "mix.inspector": {
      "on": [
       "mix"
      ]
@@ -5801,31 +5911,6 @@
       "mix"
      ]
     },
-    "mix.inspector": {
-     "on": [
-      "mix"
-     ]
-    },
-    "mix.console": {
-     "on": [
-      "mix"
-     ]
-    },
-    "zoom.in": {
-     "on": [
-      "mix"
-     ]
-    },
-    "zoom.out": {
-     "on": [
-      "mix"
-     ]
-    },
-    "zoom.fit": {
-     "on": [
-      "mix"
-     ]
-    },
     "point.clear_lane": {
      "on": [
       "point"
@@ -5856,6 +5941,26 @@
       "section"
      ]
     },
+    "send.automation": {
+     "on": [
+      "send"
+     ]
+    },
+    "send.post": {
+     "on": [
+      "send"
+     ]
+    },
+    "send.pre": {
+     "on": [
+      "send"
+     ]
+    },
+    "send.turn_off": {
+     "on": [
+      "send"
+     ]
+    },
     "strip.colour": {
      "on": [
       "strip"
@@ -5872,6 +5977,16 @@
      ]
     },
     "strip.duplicate": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.output": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.output.*": {
      "on": [
       "strip"
      ]
@@ -5901,6 +6016,16 @@
       "strip"
      ]
     },
+    "strip.send": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.send.*": {
+     "on": [
+      "strip"
+     ]
+    },
     "strip.show_in_gallery": {
      "on": [
       "strip"
@@ -5914,6 +6039,21 @@
     "strip.turn_off": {
      "on": [
       "strip"
+     ]
+    },
+    "zoom.fit": {
+     "on": [
+      "mix"
+     ]
+    },
+    "zoom.in": {
+     "on": [
+      "mix"
+     ]
+    },
+    "zoom.out": {
+     "on": [
+      "mix"
      ]
     }
    }

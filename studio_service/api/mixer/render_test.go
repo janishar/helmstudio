@@ -22,14 +22,16 @@ func full(t *testing.T) Doc {
 		`{"op":"clip_trim","id":"c1","out":1}`,
 		`{"op":"clip","id":"c1","set":{"gain_db":-3,"fade_in":0.1,"fade_out":0.2}}`,
 		`{"op":"clip_add","track":"t1","clip":{"take_id":"`+take+`","at":1.5,"in":0.5,"out":1.5}}`,
-		`{"op":"eq","track":"t1","set":{"low_db":3,"mid_db":-2,"high_db":0}}`,
+		`{"op":"eq","track":"t1","band":1,"band_set":{"db":3}}`,
+		`{"op":"eq","track":"t1","band":2,"band_set":{"db":-2}}`,
+		`{"op":"bus","id":"b1","set":{"effect":{"room":"hall"}}}`,
 		`{"op":"compressor","track":"t1","set":{}}`,
 		`{"op":"delay","track":"t1","set":{"time_ms":250,"ping_pong":true}}`,
 		`{"op":"limiter","track":"t1","set":{}}`,
-		`{"op":"reverb","track":"t1","set":{}}`,
+		`{"op":"send","from":"t1","bus":"b1","set":{}}`,
 		`{"op":"automation","track":"t1","lane":"volume","points":[{"t":0,"v":-6},{"t":2,"v":0}]}`,
 		`{"op":"automation","track":"t1","lane":"pan","points":[{"t":0,"v":-100},{"t":2,"v":100}]}`,
-		`{"op":"automation","track":"t1","lane":"reverb","points":[{"t":0,"v":-30},{"t":1,"v":-12}]}`,
+		`{"op":"automation","track":"t1","lane":"send:b1","points":[{"t":0,"v":-30},{"t":1,"v":-12}]}`,
 		`{"op":"automation","track":"t1","lane":"delay","points":[{"t":0,"v":0},{"t":2,"v":50}]}`,
 		`{"op":"clip_add","track":"t2","clip":{"take_id":"`+take2+`","at":0.25,"out":2}}`,
 		`{"op":"track","id":"t2","set":{"pan":50,"gain_db":-2}}`,
@@ -197,13 +199,19 @@ func TestRenderRuns(t *testing.T) {
 			t.Fatalf("%v %s", err, out)
 		}
 	}
-	d := full(t)
-	for _, mode := range []string{"master", "mix", "stems"} {
-		r, err := BuildRender(d, RenderOptions{Mode: mode, Inputs: inputs})
+	// API 1.156: the bus mix too (groups, a pre send, delay and chorus buses, the master's EQ), its group's stem
+	for _, x := range []struct {
+		d    Doc
+		mode string
+		o    int
+	}{{full(t), "master", 0}, {full(t), "mix", 0}, {full(t), "stems", 0}, {buses(t), "master", 0}, {buses(t), "mix", 0},
+		{buses(t), "stems", 1}} {
+		mode := x.mode
+		r, err := BuildRender(x.d, RenderOptions{Mode: mode, Inputs: inputs})
 		if err != nil {
 			t.Fatal(err)
 		}
-		o := r.Outputs[0]
+		o := r.Outputs[x.o]
 		out := filepath.Join(dir, mode+".wav")
 		var args []string
 		for _, a := range o.Args {
@@ -262,7 +270,7 @@ func TestFrame(t *testing.T) {
 	f := FrameAt(d, 0.05, map[string]float64{take: -20})
 	v, dr, bass := f.Tracks[0], f.Tracks[1], f.Tracks[2]
 	if *f.Section != "Intro" || *v.Clip != "c1" || *v.OffsetS != 0.05 || *v.LevelDB != -14.9 || v.Pan != -95 ||
-		*v.ReverbDB != -29.1 || *v.DelayMix != 1.3 || *v.LUFS != -34.9 || !v.Audible {
+		v.Sends["b1"] != -29.1 || *v.DelayMix != 1.3 || *v.LUFS != -34.9 || !v.Audible {
 		t.Fatalf("%+v", v)
 	}
 	if dr.Clip != nil || dr.LevelDB != nil || bass.Audible || *f.Master.LUFS != -35.9 || *f.Master.Target != -14 {

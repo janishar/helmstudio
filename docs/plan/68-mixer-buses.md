@@ -3,7 +3,8 @@
 Owner, 2026-12-09, after buses were explained ("a second reverb, a shared delay, a group bus such as all drums into one
 fader"): "okay do it". Planning only: this doc and the board [MixerBusesBoard](../mock/MixerBusesBoard.dc.html)
 (BU1-BU7, dark and Parchment; the 8-band EQ also redraws MixerBoard MX4). Owner, 2026-12-09, after the open points
-were answered: "Update board first" (board redrawn for the answers, plan re-sized; build waits for board approval). No service code. Builds on [plan 64](64-mixer-candidate.md), whose decision "one aux
+were answered: "Update board first" (board redrawn for the answers, plan re-sized). Owner, 2026-12-09, on the board
+(BU1-BU7, MX4) and every decided point: "yes approved"; building on `feat/mixer-buses` (see "Built"). Builds on [plan 64](64-mixer-candidate.md), whose decision "one aux
 bus (reverb) plus master; more buses later if asked" this replaces.
 
 **Verdict.** Two bus kinds on the mix: **FX buses** (up to 4; one effect each, Reverb, Delay or Chorus; every track
@@ -249,3 +250,41 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 12. Console fit: **tracks and buses scroll together, master pinned** (owner, 2026-12-09: "Scroll, master pinned").
 13. Bus automation: **volume, a group's pan, sends, plus effect parameters** (reverb size/mix, delay time/feedback, chorus rate/depth); sized at +14 h (Render, Live engine) (owner, 2026-12-09: "Plus effect params").
 14. Send rows: **one LED row per FX bus**, two per row from 3 buses (owner, 2026-12-09: "One row per bus").
+
+## Built
+
+Branch `feat/mixer-buses` (from alpha.11's tip 18c447a8). Phases 1 and 2 done, with the render's part of phase 3
+(groups, FX buses, pre/post, chorus, 8 biquads) so old mixes render the same; the Assistant and helm mcp reach the
+ops through the catalog. Open: phase 3's `fx:` lanes in the render, phase 4 (live engine), phase 5 (page, menus,
+design system), phase 6's card drawing and the full `make test`.
+
+Calls made while building (owner: "Your own decisions are accepted"):
+
+1. **API 1.156**, not 1.154: 1.154 went to Send to Magic (row 50); 1.155 left for plan 66's own bump. Migration
+   **00092** (00091 is plan 66's `mix_regens`), a Go migration so the shape has one writer (`mixer.Upgrade`, the
+   code `create_mix {doc}` uses for an old-shape document).
+2. **Percent units** throughout, as the track delay: Size 50-200 % and Mix 0-100 % (reverb), Feedback 0-95 %, Depth
+   0-100 %; the plan's fractions (`size: 1.2`, `mix: 1`) dropped.
+3. **Size** scales the room's decay (100 % = today's room), not a blend of two impulses: one `afir`, and at 100 % the
+   graph is the old one byte for byte.
+4. **Reverb Mix** below 100 % is a dry/wet pair around `afir` (its own `dry`/`wet` options are gains, not a mix).
+5. **Chorus** render: per channel `adelay 20 ms` → `vibrato`; the right voice is padded by half an LFO period and
+   trimmed after, so its LFO runs half a cycle on with the signal in place.
+6. **Delay bus** has no mix (100 % wet), defaults 1/4, 35 %, ping-pong off; its tail counts as the track delay's.
+7. **EQ**: a shelf at Q 0.707 renders as `t=s:w=1` (the old slope 1), any other Q as `t=q`; the new band 7 notch
+   starts at Q 4; a 0 dB bell or shelf renders nothing (as before). The master's EQ sits on the sum, before its fader,
+   in mix and master (plan's order).
+8. **Names**: an FX bus is named by its effect (`Reverb`, `Delay`, `Chorus`), a group `Group <n>`; `master` is a
+   reserved id (the eq op's master).
+9. **Group fields on an FX bus** (pan, solo, out, comp, delay, limiter, sends) are refused, and an effect on a group;
+   `bus {set: {pan}}` on an FX bus: `a group's, not an FX bus's`.
+10. **Sends**: `send … set: null` takes the send off but keeps its lane (harmless: a lane plays only with its send);
+    `bus_delete` of an FX bus drops both. Pre taps after the limiter, so a pre send also skips the volume lane.
+11. **Solo**: a soloed group counts as "any soloed"; a muted or off group silences its tracks and their sends;
+    `Rendered` in stems and send ignores solo, as before.
+12. **Stems** order: first appearance in track order, an ungrouped track by its id, a group by its id and name.
+13. **Labels**: the first FX bus that plays keeps `ir`, `bus`, `rev`; the rest `ir1`, `rev1` …; track post sends
+    `r`/`v`, then `r1`/`v1`; pre sends `k0`/`h0`; groups `g<bus index>`.
+14. **Not yet rendered**: the `fx:` lanes (stored, checked per effect; another effect drops them). Phase 3.
+15. **Web**: `make gen` run there too; the page and engine still read the old shape (55 type errors, all Mixer):
+    phases 4 and 5.

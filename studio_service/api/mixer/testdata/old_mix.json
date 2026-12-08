@@ -1,0 +1,175 @@
+{
+ "reverb_kind": "plate",
+ "sections": [],
+ "tracks": [
+  {
+   "id": "t1",
+   "name": "Vocals",
+   "stem": "vocals",
+   "gain_db": 0,
+   "pan": 0,
+   "mute": false,
+   "solo": false,
+   "clips": [
+    {
+     "id": "c1",
+     "take_id": "0b9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c4",
+     "at": 0,
+     "in": 0,
+     "out": 1,
+     "gain_db": -3,
+     "fade_in": 0.1,
+     "fade_out": 0.2
+    },
+    {
+     "id": "c2",
+     "take_id": "0b9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c4",
+     "at": 1.5,
+     "in": 0.5,
+     "out": 1.5
+    }
+   ],
+   "eq": {
+    "on": true,
+    "low_db": 3,
+    "mid_db": -2,
+    "high_db": 0,
+    "low_hz": 120,
+    "mid_hz": 1200,
+    "high_hz": 8000
+   },
+   "compressor": {
+    "on": true,
+    "threshold_db": -18,
+    "ratio": 3,
+    "makeup_db": 0
+   },
+   "reverb": {
+    "on": true,
+    "send_db": -18
+   },
+   "delay": {
+    "on": true,
+    "time_ms": 250,
+    "feedback": 35,
+    "mix": 20,
+    "ping_pong": true
+   },
+   "limiter": {
+    "on": true,
+    "ceiling_db": -1,
+    "release_ms": 50
+   },
+   "automation": {
+    "delay": [
+     {
+      "t": 0,
+      "v": 0
+     },
+     {
+      "t": 2,
+      "v": 50
+     }
+    ],
+    "pan": [
+     {
+      "t": 0,
+      "v": -100
+     },
+     {
+      "t": 2,
+      "v": 100
+     }
+    ],
+    "reverb": [
+     {
+      "t": 0,
+      "v": -30
+     },
+     {
+      "t": 1,
+      "v": -12
+     }
+    ],
+    "volume": [
+     {
+      "t": 0,
+      "v": -6
+     },
+     {
+      "t": 2,
+      "v": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "t2",
+   "name": "Drums",
+   "gain_db": -2,
+   "pan": 50,
+   "mute": false,
+   "solo": false,
+   "clips": [
+    {
+     "id": "c3",
+     "take_id": "1c9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c5",
+     "at": 0.25,
+     "in": 0,
+     "out": 2
+    }
+   ],
+   "eq": {
+    "on": true,
+    "low_db": -4.5,
+    "mid_db": 2.5,
+    "high_db": -1,
+    "low_hz": 80,
+    "mid_hz": 2500,
+    "high_hz": 12000
+   },
+   "reverb": {
+    "on": true,
+    "send_db": -24
+   },
+   "delay": {
+    "on": true,
+    "note": "1/8",
+    "feedback": 0,
+    "mix": 20,
+    "ping_pong": false
+   }
+  },
+  {
+   "id": "t3",
+   "name": "Bass",
+   "gain_db": 0,
+   "pan": 0,
+   "mute": true,
+   "solo": false,
+   "clips": [
+    {
+     "id": "c4",
+     "take_id": "1c9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c5",
+     "at": 0,
+     "in": 0,
+     "out": 1
+    }
+   ]
+  }
+ ],
+ "master": {
+  "gain_db": -1,
+  "lufs": -14,
+  "limiter": {
+   "on": true,
+   "ceiling_db": -1,
+   "release_ms": 50
+  },
+  "reference": {
+   "take_id": "1c9d7c1e-2f3a-4b5c-8d6e-7f8091a2b3c5",
+   "strength": 70,
+   "match": true
+  }
+ }
+}

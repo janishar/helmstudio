@@ -49,11 +49,11 @@ def test_mcp_mixes_a_song_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
     ops = [
         {"op": "track", "id": "t1", "set": {"gain_db": -3, "pan": -12}},
         {"op": "compressor", "track": "t1", "set": {"ratio": 4}},
-        {"op": "reverb", "track": "t1", "set": {"send_db": -18}},
+        {"op": "send", "from": "t1", "bus": "b1", "set": {"send_db": -18}},
         {
             "op": "automation",
             "track": "t1",
-            "lane": "reverb",
+            "lane": "send:b1",
             "points": [{"t": 0, "v": -30}, {"t": 1, "v": -12}],
         },
         {"op": "master", "set": {"lufs": -9}},
