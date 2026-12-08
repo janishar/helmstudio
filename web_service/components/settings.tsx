@@ -22,7 +22,7 @@ export function AccountSection() {
   const [pw, setPw] = useState(false);
   const [done, setDone] = useState(false);
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <PageHeader title="Account" />
       <section aria-label="Account" className={`${PANEL} max-w-[560px]`}>
         {user ? (
@@ -91,17 +91,17 @@ export function AccountSection() {
           }}
         />
       </Modal>
-    </>
+    </div>
   );
 }
 
 /** Appearance: the themes, applied at once on this device. */
 export function AppearanceSection() {
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <PageHeader title="Appearance" />
       <Appearance />
-    </>
+    </div>
   );
 }
 
@@ -109,7 +109,7 @@ export function AppearanceSection() {
 export function MemorySection() {
   const [items, setItems] = useState<MemoryItem[] | null>(null);
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <PageHeader title="Memory">
         {items && <span className="text-meta text-t2">{countLine(items)}</span>}
       </PageHeader>
@@ -118,7 +118,7 @@ export function MemorySection() {
           <MemoryList onItems={setItems} />
         </div>
       </section>
-    </>
+    </div>
   );
 }
 

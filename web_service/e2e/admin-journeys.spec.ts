@@ -227,7 +227,7 @@ test("a04 make it the assistant in Settings, ask it something, then turn it off"
     .getByRole("link", { name: /^In pipelines/ })
     .click();
   await expect(admin).toHaveURL(/tab=pipelines/);
-  await expect(admin.getByRole("row").filter({ hasText: "Pipeline steps" })).toHaveCount(1);
+  await expect(admin.getByRole("region", { name: /^Pipeline steps / })).toHaveCount(1);
   await snav()
     .getByRole("link", { name: /^Assistant/ })
     .click();
@@ -238,9 +238,7 @@ test("a04 make it the assistant in Settings, ask it something, then turn it off"
   if (await change.isVisible()) await change.click(); // set up before: Change opens the form
   await form.getByRole("radio", { name: new RegExp(TITLE) }).click();
   await expect(form.getByLabel("Model", { exact: true })).toContainText("deepseek-flash");
-  await expect(form).toContainText(
-    `Sends your messages, the screen summary and tool results to ${TITLE}; never images.`,
-  );
+  await expect(form).toContainText(`Sends to ${TITLE} · no images`);
   await shot(admin, "a04-assistant-form");
   await form.getByRole("button", { name: "Save" }).click();
   // Save turns it on and opens the drawer

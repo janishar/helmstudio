@@ -12,6 +12,7 @@ import { sleep } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openMenu, type Item } from "@/components/context-menu";
 import { ErrorNote, Info, PageHeader } from "@/components/kit";
 import { StateChip, Switch, settingsHref } from "@/components/hub";
 import { KeyArea } from "@/components/admin/providers";
@@ -46,11 +47,12 @@ const BRIDGE = "claude-code-bridge";
 
 /** The built-in plugins' lines, as short as the board's; anything else shows its own description. */
 const SHORT: Record<string, string> = {
-  "web-search": "Free, no key. It asks before each search.",
-  "media-tools": "Crop, resize, trim, join, pull frames. Each edit is a new take.",
-  "cinematic-filmmaker": "A short live-action film, script to MP4.",
-  animator: "A cartoon film in one style, script to MP4.",
-  "magic-director": "Always on for Magic: plans a board in order, then runs it.",
+  "web-search": "Free · asks first",
+  "media-tools": "Crop, resize, trim, join, frames",
+  "cinematic-filmmaker": "Live-action film, script to MP4",
+  animator: "Cartoon film, script to MP4",
+  "code-shots": "Titles, credits, maps, moving text",
+  "magic-director": "Always on for Magic",
   [BRIDGE]: "Your own Claude plan, through Claude Code on this Mac",
 };
 
@@ -89,18 +91,18 @@ function modelLine(p: Provider, model: string) {
   return `${model} · thinking ${p.thinking?.[model] ?? info?.default ?? "off"}`;
 }
 
-const sendsLine = (title: string, server: boolean) =>
-  `Sends your messages, the screen summary and tool results to ${title}${server ? ", on this network" : ""}; never images.`;
+/** What the Assistant sends (H1): messages, the screen summary and tool results; never images. */
+const sendsLine = (title: string) => `Sends to ${title} · no images`;
 
 // the caps (API 1.68: an older studio leaves the Auto ones out)
 const AUTO: [keyof Limits, string][] = [
-  ["auto_takes_per_hour", "Auto takes, an hour"],
-  ["auto_gpu_minutes_per_hour", "Auto GPU minutes, an hour"],
+  ["auto_takes_per_hour", "Takes"],
+  ["auto_gpu_minutes_per_hour", "GPU min"],
 ];
 const PER_USER: [keyof Limits, string][] = [
-  ["model_calls_per_day", "Model calls a day"],
+  ["model_calls_per_day", "Calls a day"],
   ["tokens_per_day", "Tokens a day"],
-  ["look_at_per_hour", "Look at, an hour"],
+  ["look_at_per_hour", "Look at an hour"],
   ["messages_per_minute", "Messages a minute"],
 ];
 const CAPS = [...AUTO, ...PER_USER];
@@ -129,6 +131,7 @@ function Row({
   on,
   readOnly,
   onToggle,
+  onMenu,
   children,
 }: {
   title: string;
@@ -136,10 +139,12 @@ function Row({
   on: boolean;
   readOnly?: boolean;
   onToggle?: () => void;
+  /** its right-click menu (the shared menu, H4) */
+  onMenu?: (e: React.MouseEvent) => void;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="trow">
+    <div className="trow" onContextMenu={onMenu}>
       <div>
         <b>{title}</b>
         {sub && <small>{sub}</small>}
@@ -274,10 +279,27 @@ function AdminPage({ setup }: { setup: boolean }) {
       setError(message(e));
     }
   }
+  /** A tool's or skill's row menu (H4): Turn off or on, Open in Plugins. */
+  const pluginMenu = (p: Plugin) => ({
+    title: p.title,
+    items: [
+      p.name !== "magic-director" && {
+        id: "assistant.plugin.toggle",
+        label: p.enabled ? "Turn off" : "Turn on",
+        onPick: () => void togglePlugin(p),
+      },
+      {
+        id: "assistant.plugin.open",
+        label: "Open in Plugins",
+        onPick: () => router.push(settingsHref("plugins")),
+      },
+    ] as Item[],
+  });
   const tools = (plugins ?? []).filter((p) => p.kind === "assistant-tools" && !unusable(p));
   const skills = (plugins ?? []).filter((p) => p.kind === "skill" && !unusable(p));
-  const open = !setUp;
   const close = () => setEditing(null);
+  // not set up: the Model panel is open until Save (H5 "panel opens")
+  const panel = editing ?? (setUp ? null : "model");
   const setupForm = (
     <SetupForm
       settings={settings}
@@ -296,91 +318,92 @@ function AdminPage({ setup }: { setup: boolean }) {
       }}
     />
   );
-  const mine = !!settings.personal; // the caller's own Only-you provider answers: their switches are offered
+  const edit = (name: string, e: Editor) => (
+    <button
+      type="button"
+      className="chip h-chip-sm"
+      aria-label={e === "model" ? undefined : `Edit ${name}`}
+      aria-expanded={panel === e}
+      onClick={() => setEditing(e)}
+    >
+      {e === "model" ? (setUp ? "Change" : "Set up") : "Edit"}
+    </button>
+  );
 
   return (
-    <div className="apage flex min-w-0 flex-col gap-4 pb-16">
-      <PageHeader
-        title="Assistant"
-        context={<StateChip chip={on ? "On" : setUp ? "Off" : "Not set up"} />}
-      >
-        <Switch
-          on={on}
-          label="Assistant on"
-          disabled={!setUp}
-          onClick={() => void tryPut({ enabled: !on })}
-        />
-      </PageHeader>
-      {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
-      {open ? (
-        <div className="flex max-w-[860px] flex-col gap-4">
-          {setupForm}
-          <Summary settings={settings} tools={tools} skills={skills} />
-        </div>
-      ) : (
+    <>
+      <div className="apage flex min-w-0 flex-col gap-4 pb-16">
+        <PageHeader
+          title="Assistant"
+          context={<StateChip chip={on ? "On" : setUp ? "Off" : "Not set up"} />}
+        >
+          <Switch
+            on={on}
+            label="Assistant on"
+            disabled={!setUp}
+            onClick={() => void tryPut({ enabled: !on })}
+          />
+        </PageHeader>
+        {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
         <div className="pgg">
           <div className="pgc">
-            {editing === "model" ? (
-              <div onKeyDown={(e) => e.key === "Escape" && close()}>{setupForm}</div>
-            ) : (
-              <section aria-label="Model" className="panel sec">
-                <div className="pgh">
-                  <h2>Model</h2>
-                  <button
-                    type="button"
-                    className="chip bevel h-[30px]"
-                    onClick={() => setEditing("model")}
-                  >
-                    Change
-                  </button>
-                </div>
-                <div className="who">
-                  <Tile id={live!.preset ?? live!.plugin ?? live!.name} title={titleOf(live!)} />
-                  <div>
-                    <b>{titleOf(live!)}</b>
-                    <small>{modelLine(live!, model!)}</small>
+            <section
+              aria-label="Model"
+              className="panel sec"
+              onContextMenu={(e) =>
+                openMenu(e, {
+                  title: "Model",
+                  items: [
+                    {
+                      id: "assistant.model.change",
+                      label: setUp ? "Change…" : "Set up…",
+                      onPick: () => setEditing("model"),
+                    },
+                    {
+                      id: "assistant.model.providers",
+                      label: "Open in Providers",
+                      onPick: () => router.push(settingsHref("providers")),
+                    },
+                  ],
+                })
+              }
+            >
+              <div className="pgh">
+                <h2>Model</h2>
+                {edit("Model", "model")}
+              </div>
+              {live ? (
+                <>
+                  <div className="who">
+                    <Tile id={live.preset ?? live.plugin ?? live.name} title={titleOf(live)} />
+                    <div>
+                      <b>{titleOf(live)}</b>
+                      <small>{modelLine(live, model!)}</small>
+                    </div>
+                    <span className={`tag ${live.kind === "remote" ? "tag-accent" : ""}`}>
+                      {live.kind === "remote" ? "remote" : "on this network"}
+                    </span>
                   </div>
-                  <span className={`tag ${live!.kind === "remote" ? "tag-accent" : ""}`}>
-                    {live!.kind === "remote" ? "remote" : "on this network"}
+                  <div className="sr">
+                    <span>Thinking</span>
+                    <Link href={settingsHref("providers")} className="line">
+                      Set in Providers
+                    </Link>
+                  </div>
+                  <span className={live.kind === "remote" ? "warn" : "line"}>
+                    {sendsLine(titleOf(live))}
                   </span>
-                </div>
-                <span className="line">
-                  Thinking is set per model in{" "}
-                  <Link href={settingsHref("providers")}>Providers</Link>.
-                </span>
-                <span className={live!.kind === "remote" ? "warn" : "line"}>
-                  {sendsLine(titleOf(live!), live!.kind === "server")}
-                </span>
-                <span className="sub">With your Claude subscription</span>
-                <Row
-                  title="Name my sessions"
-                  sub="Your new sessions, from their first prompt"
-                  on={mine && !!settings.name_sessions}
-                  readOnly={!mine}
-                  onToggle={() => void tryPut({ name_sessions: !settings.name_sessions })}
-                />
-                <Row
-                  title="Run my pipeline steps"
-                  sub="Write, decide and agent steps on Auto"
-                  on={mine && !!settings.run_pipelines}
-                  readOnly={!mine}
-                  onToggle={() => void tryPut({ run_pipelines: !settings.run_pipelines })}
-                />
-                <p className="fine">
-                  {mine
-                    ? "Only yours. Off by default."
-                    : "Pick Your Claude subscription as the Model to use these."}
-                </p>
-              </section>
-            )}
+                </>
+              ) : (
+                <span className="line">—</span>
+              )}
+            </section>
             <section aria-label="Tools" className="panel sec">
               <div className="pgh">
                 <h2>Tools</h2>
                 <Link href={settingsHref("plugins")}>Plugins</Link>
               </div>
-              {plugins && !tools.length && (
-                <span className="line">No assistant tools in Plugins.</span>
-              )}
+              {plugins && !tools.length && <span className="line">None in Plugins</span>}
               {tools.map((p) => (
                 <Row
                   key={p.name}
@@ -388,20 +411,20 @@ function AdminPage({ setup }: { setup: boolean }) {
                   sub={SHORT[p.name] ?? p.description}
                   on={p.enabled}
                   onToggle={() => void togglePlugin(p)}
+                  onMenu={(e) => openMenu(e, pluginMenu(p))}
                 >
                   {p.name === "web-search" && (
                     <SearchWith settings={settings} providers={providers} put={tryPut} />
                   )}
                 </Row>
               ))}
-              <p className="fine">Turned on and off only here.</p>
             </section>
             <section aria-label="Skills" className="panel sec">
               <div className="pgh">
                 <h2>Skills</h2>
                 <Link href={settingsHref("plugins")}>Plugins</Link>
               </div>
-              {plugins && !skills.length && <span className="line">No skills in Plugins.</span>}
+              {plugins && !skills.length && <span className="line">None in Plugins</span>}
               {skills.map((p) => (
                 <Row
                   key={p.name}
@@ -410,37 +433,97 @@ function AdminPage({ setup }: { setup: boolean }) {
                   on={p.enabled}
                   readOnly={p.name === "magic-director"} // API 1.96: built in, always on for Magic
                   onToggle={() => void togglePlugin(p)}
+                  onMenu={(e) => openMenu(e, pluginMenu(p))}
                 />
               ))}
-              <p className="fine">
-                It reads a skill when an ask fits, or when you type @ and pick one.
-              </p>
             </section>
           </div>
           <div className="pgc">
-            <AutoSection
+            <section aria-label="Auto mode" className="panel sec">
+              <div className="pgh">
+                <h2>Auto mode</h2>
+                {edit("Auto mode", "auto")}
+              </div>
+              <AutoLines l={settings.limits} />
+            </section>
+            <section aria-label="Context" className="panel sec">
+              <div className="pgh">
+                <h2>Context</h2>
+                {edit("Context", "context")}
+              </div>
+              <div className="sr">
+                <span>Chat window</span>
+                <span className="mono line">
+                  {short(settings.window_tokens ?? WINDOW)} · {model ?? "—"}
+                </span>
+              </div>
+              {cache && <CacheTable cache={cache} providers={providers} />}
+            </section>
+          </div>
+        </div>
+      </div>
+      {panel && (
+        <aside
+          aria-label={PANEL_NAME[panel]}
+          className="aside apage flex flex-col gap-3.5 px-[18px] pt-4 pb-6"
+          onKeyDown={(e) => e.key === "Escape" && setUp && close()}
+        >
+          {panel === "model" ? (
+            setupForm
+          ) : panel === "auto" ? (
+            <AutoEditor
               key={`a${settings.updated_at}`}
               settings={settings}
               put={put}
-              open={editing === "auto"}
-              onOpen={() => setEditing("auto")}
               onClose={close}
             />
-            <ContextSection
+          ) : (
+            <ContextEditor
               key={`c${settings.updated_at}`}
               settings={settings}
-              model={model!}
-              cache={cache}
-              providers={providers}
+              model={model ?? "—"}
               put={put}
-              open={editing === "context"}
-              onOpen={() => setEditing("context")}
               onClose={close}
             />
-          </div>
-        </div>
+          )}
+        </aside>
       )}
-    </div>
+    </>
+  );
+}
+
+const PANEL_NAME: Record<Editor, string> = {
+  model: "Model setup",
+  auto: "Auto mode editor",
+  context: "Context editor",
+};
+
+/** 1000000 → "1M", 60000000 → "60M", 128000 → "128k". */
+const short = (n: number) =>
+  n >= 1e6 && n % 1e5 === 0
+    ? `${n / 1e6}M`
+    : n >= 1000 && n % 100 === 0
+      ? `${n / 1000}k`
+      : String(n);
+
+/** Auto mode's caps in two lines (H1): per hour, per user. */
+function AutoLines({ l }: { l: Limits }) {
+  return (
+    <>
+      <div className="sr">
+        <span>Per hour</span>
+        <span className="mono line">
+          {capOf(l, "auto_takes_per_hour")} takes · {capOf(l, "auto_gpu_minutes_per_hour")} GPU min
+        </span>
+      </div>
+      <div className="sr">
+        <span>Per user</span>
+        <span className="mono line">
+          {capOf(l, "model_calls_per_day")} calls · {short(capOf(l, "tokens_per_day") ?? 0)} tokens
+          / day
+        </span>
+      </div>
+    </>
   );
 }
 
@@ -497,87 +580,67 @@ function useSave(put: (over: Partial<Put>) => Promise<unknown>) {
   return { busy, error, save };
 }
 
-type Editing = { open: boolean; onOpen: () => void; onClose: () => void };
-
-/** A card that shows its values with Edit, or, open, its editor (a form: Esc closes it; focus moves into it). */
-function EditCard({
-  name,
-  open,
-  onOpen,
-  onClose,
-  onSubmit,
-  children,
-}: Editing & { name: string; onSubmit: () => void; children: React.ReactNode }) {
-  const ref = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (open) ref.current?.querySelector<HTMLElement>("input, select")?.focus();
-  }, [open]);
-  const head = (
-    <div className="pgh">
-      <h2>{name}</h2>
-      {!open && (
-        <button
-          type="button"
-          className="chip bevel h-[30px]"
-          aria-label={`Edit ${name}`}
-          onClick={onOpen}
-        >
-          Edit
-        </button>
-      )}
-    </div>
-  );
-  return open ? (
-    <form
-      ref={ref}
-      aria-label={name}
-      className="panel sec"
-      onKeyDown={(e) => e.key === "Escape" && onClose()}
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSubmit();
-      }}
-    >
-      {head}
-      {children}
-    </form>
-  ) : (
-    <section aria-label={name} className="panel sec">
-      {head}
-      {children}
-    </section>
-  );
-}
-
 /** Cancel and Save at an editor's foot. */
 function SaveRow({ fine, busy, onCancel }: { fine?: string; busy: boolean; onCancel: () => void }) {
   return (
     <div className="sv">
       {fine ? <p className="fine flex-auto">{fine}</p> : <span className="flex-auto" />}
-      <button type="button" className="chip bevel h-[34px]" onClick={onCancel}>
+      <button type="button" className="ghost h-key" onClick={onCancel}>
         Cancel
       </button>
-      <button type="submit" className="key h-[34px] px-[18px] text-[13px]" disabled={busy}>
+      <button type="submit" className="key h-key px-[18px]" disabled={busy}>
         Save
       </button>
     </div>
   );
 }
 
+/** A side panel's form (H4): its name, the fields, Cancel and Save; focus moves into it, Esc closes it. */
+function EditorForm({
+  name,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  name: string;
+  onClose: () => void;
+  onSubmit: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("input, select")?.focus();
+  }, []);
+  return (
+    <form
+      ref={ref}
+      aria-label={name}
+      className="flex flex-col gap-3.5"
+      onKeyDown={(e) => e.key === "Escape" && onClose()}
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit();
+      }}
+    >
+      <h2 className="m-0 font-display text-title">{name}</h2>
+      {children}
+    </form>
+  );
+}
+
 const AUTO_FINE = "Auto still asks for deletes, overwrites and anything sent off the machine.";
 
-function AutoSection({
+/** Auto mode's editor (H4): per hour, per user; it opens on what is saved. */
+function AutoEditor({
   settings,
   put,
-  open,
-  onOpen,
   onClose,
-}: Editing & {
+}: {
   settings: Settings;
   put: (over: Partial<Put>) => Promise<unknown>;
+  onClose: () => void;
 }) {
-  const l = settings.limits;
-  const [caps, setCaps] = useState(() => capsText(l));
+  const [caps, setCaps] = useState(() => capsText(settings.limits));
   const { busy, error, save } = useSave(put);
   const field = ([k, label]: [keyof Limits, string]) => (
     <div key={k} className="fl">
@@ -594,13 +657,8 @@ function AutoSection({
     </div>
   );
   return (
-    <EditCard
+    <EditorForm
       name="Auto mode"
-      open={open}
-      onOpen={() => {
-        setCaps(capsText(l)); // an editor opens on what is saved
-        onOpen();
-      }}
       onClose={onClose}
       onSubmit={() =>
         void save(
@@ -613,100 +671,59 @@ function AutoSection({
         )
       }
     >
-      {open ? (
-        <>
-          <div className="g4">{AUTO.map(field)}</div>
-          <span className="sub">Caps per user</span>
-          <div className="g4">{PER_USER.map(field)}</div>
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <SaveRow fine={AUTO_FINE} busy={busy} onCancel={onClose} />
-        </>
-      ) : (
-        <>
-          <span className="line">
-            {capOf(l, "auto_takes_per_hour")} takes · {capOf(l, "auto_gpu_minutes_per_hour")} GPU
-            minutes an hour
-          </span>
-          <span className="sub">Caps per user</span>
-          <span className="line">
-            {PER_USER.map(([k, label]) => `${label}: ${capOf(l, k)}`).join(" · ")}
-          </span>
-          <p className="fine">{AUTO_FINE}</p>
-        </>
-      )}
-    </EditCard>
+      <span className="sub">Per hour</span>
+      <div className="g2">{AUTO.map(field)}</div>
+      <span className="sub">Per user</span>
+      <div className="g2">{PER_USER.map(field)}</div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <SaveRow fine={AUTO_FINE} busy={busy} onCancel={onClose} />
+    </EditorForm>
   );
 }
 
-function ContextSection({
+/** Context's editor (H4): the chat window for the model that answers. */
+function ContextEditor({
   settings,
   model,
-  cache,
-  providers,
   put,
-  open,
-  onOpen,
   onClose,
-}: Editing & {
+}: {
   settings: Settings;
   model: string;
-  cache: Cache | null;
-  providers: Provider[];
   put: (over: Partial<Put>) => Promise<unknown>;
+  onClose: () => void;
 }) {
-  const saved = settings.window_tokens ?? WINDOW;
-  const [win, setWin] = useState(String(saved));
+  const [win, setWin] = useState(String(settings.window_tokens ?? WINDOW));
   const { busy, error, save } = useSave(put);
   return (
-    <EditCard
+    <EditorForm
       name="Context"
-      open={open}
-      onOpen={() => {
-        setWin(String(saved));
-        onOpen();
-      }}
       onClose={onClose}
       onSubmit={() => void save({ window_tokens: Number(win) }, onClose)}
     >
-      {open ? (
-        <div className="g2">
-          <div className="fl">
-            <label htmlFor="c-win" className="flex items-center">
-              Chat window, tokens
-              <Info>
-                The model&apos;s real limit. Past 90% the oldest half of a chat folds once into a
-                short summary, so plans and decisions stay.
-              </Info>
-            </label>
-            <input
-              id="c-win"
-              className="in"
-              type="number"
-              min={8000}
-              max={1000000}
-              required
-              value={win}
-              onChange={(e) => setWin(e.target.value)}
-            />
-          </div>
-          <span className="line pb-[9px]">for {model}</span>
-        </div>
-      ) : (
-        <span className="line">
-          Chat window: {saved} tokens for {model}
-        </span>
-      )}
-      <span className="line">
-        Each model keeps its own. Past 90% the oldest half folds into a summary.
-      </span>
-      {cache && <CacheTable cache={cache} providers={providers} />}
-      {open && (
-        <>
-          {error && <ErrorNote>{error}</ErrorNote>}
-          <SaveRow busy={busy} onCancel={onClose} />
-        </>
-      )}
-    </EditCard>
+      <div className="fl">
+        <label htmlFor="c-win" className="flex items-center">
+          Chat window
+          <Info>
+            Tokens; the model&apos;s real limit. Each model keeps its own. Past 90% the oldest half
+            of a chat folds once into a short summary, so plans and decisions stay.
+          </Info>
+        </label>
+        <input
+          id="c-win"
+          className="in"
+          type="number"
+          min={8000}
+          max={1000000}
+          required
+          value={win}
+          onChange={(e) => setWin(e.target.value)}
+        />
+        <span className="line">tokens · {model}</span>
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <SaveRow busy={busy} onCancel={onClose} />
+    </EditorForm>
   );
 }
 
@@ -779,59 +796,6 @@ function CacheTable({ cache, providers }: { cache: Cache; providers: Provider[] 
   );
 }
 
-/** Frame 20's faded lines under the form: the rest of the page, in one line each. */
-function Summary({
-  settings,
-  tools,
-  skills,
-}: {
-  settings: Settings;
-  tools: Plugin[];
-  skills: Plugin[];
-}) {
-  const [mem, setMem] = useState<MemoryItem[] | null>(null);
-  useEffect(() => {
-    ok(api.GET("/v1/studio/assistant/memory"))
-      .then((l) => setMem(l.items))
-      .catch(() => setMem(null));
-  }, []);
-  const names = (l: Plugin[]) =>
-    l
-      .filter((p) => p.enabled)
-      .map((p) => p.title)
-      .join(" · ") || "none on";
-  const l = settings.limits;
-  return (
-    <section
-      aria-label="Tools, Skills, Auto mode, Context, Memory"
-      className="flex flex-col gap-2 opacity-55"
-    >
-      <div className="sum2">
-        Tools<span>{names(tools)}</span>
-      </div>
-      <div className="sum2">
-        Skills<span>{names(skills)}</span>
-      </div>
-      <div className="sum2">
-        Auto mode
-        <span>
-          {capOf(l, "auto_takes_per_hour")} takes · {capOf(l, "auto_gpu_minutes_per_hour")} GPU
-          minutes an hour
-        </span>
-      </div>
-      <div className="sum2">
-        Context<span>{settings.window_tokens ?? WINDOW} tokens</span>
-      </div>
-      <div className="sum2">
-        Memory<span>{mem ? countLine(mem) : ""}</span>
-      </div>
-    </section>
-  );
-}
-
-// ------------------------------------------------------------------ the setup form (frame 20)
-
-/** One card of "Who answers". */
 type Card =
   | { id: string; kind: "plugin"; title: string; plugin: Plugin }
   | { id: string; kind: "preset"; title: string; preset: Preset; saved?: Provider }
@@ -985,14 +949,14 @@ function SetupForm({
                   <span
                     className="pst"
                     style={{
-                      color: st.ok ? "#7fd88f" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
+                      color: st.ok ? "var(--ok)" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
                     }}
                   >
                     <span
                       className="dt"
                       style={{
                         background: st.ok
-                          ? "#7fd88f"
+                          ? "var(--ok)"
                           : st.tone === "red"
                             ? "var(--bad)"
                             : "var(--warn)",
@@ -1237,7 +1201,7 @@ function RemoteStep({
         </div>
       )}
       <ModelPick id="f-model" n={3} models={models} def={def} value={chosen} onChange={setModel} />
-      <span className="warn">{sendsLine(preset.title, false)}</span>
+      <span className="warn">{sendsLine(preset.title)}</span>
       <Foot
         fine="The key is saved on the server and never shown again."
         error={error}
@@ -1278,7 +1242,7 @@ function SavedStep({ saved, settings, onCancel, saveWith }: Step & { saved: Prov
         value={chosen}
         onChange={setModel}
       />
-      <span className="warn">{sendsLine(titleOf(saved), false)}</span>
+      <span className="warn">{sendsLine(titleOf(saved))}</span>
       <Foot
         error={error}
         busy={busy}

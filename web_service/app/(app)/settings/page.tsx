@@ -42,11 +42,16 @@ export default async function SettingsPage({ searchParams }: Props) {
     keys: () => <ApiKeysAdmin />,
   }[tab]();
   return (
-    <div className="flex min-w-0 flex-[999_1_560px] gap-4 px-5 pt-4 pb-6 max-md:flex-col">
+    // the nav and <main> sit in the shell's row as any page's main and side panel do (main scrolls on its own); a
+    // section's column and its side panel (an editor) sit side by side inside main, the panel sticky
+    <>
       <SettingsNav tab={tab} />
-      <main id="main" className="flex min-w-0 flex-1 flex-col gap-4">
+      <main
+        id="main"
+        className="flex min-w-0 flex-[999_1_560px] flex-wrap content-start items-start gap-4 px-5 pt-4 pb-6 md:pl-0 min-[75rem]:flex-nowrap [&>.aside]:sticky [&>.aside]:top-0 [&>.aside]:m-0 [&>.aside]:max-w-[420px] [&>div]:min-w-0 [&>div]:flex-[1_1_560px]"
+      >
         {body}
       </main>
-    </div>
+    </>
   );
 }
