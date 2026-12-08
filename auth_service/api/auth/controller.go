@@ -127,9 +127,19 @@ func (c *controller) refreshHandler(ctx *gin.Context) {
 	network.SendJSON(ctx, http.StatusOK, session)
 }
 
-// sessionHandler starts a second session for the caller (plan 63 phase H: the Mac app's helm gets its own).
+// sessionHandler starts a second session for the caller (plan 63 phase H: the Mac app's helm gets its own). The
+// caller's own refresh token proves it holds the session, not only an access token; an empty one is a 401.
 func (c *controller) sessionHandler(ctx *gin.Context) {
-	session, err := c.service.NewSession(ctx.Request.Context(), common.MustClaims(ctx))
+	body, err := network.ReqBody[dto.RefreshRequest](ctx)
+	if err != nil {
+		network.SendMixedError(ctx, err)
+		return
+	}
+	if body.RefreshToken == "" {
+		network.SendMixedError(ctx, ErrUnauthorized)
+		return
+	}
+	session, err := c.service.NewSession(ctx.Request.Context(), common.MustClaims(ctx), body.RefreshToken)
 	if err != nil {
 		network.SendMixedError(ctx, err)
 		return

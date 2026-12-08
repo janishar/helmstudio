@@ -4214,7 +4214,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description API 1.146 (plan 63 phase H): a new session (its own refresh-token family) for the caller of a valid access token, so a second client (the Mac app's helm, sent with the helm key) never spends the first one's refresh token. Signing either out leaves the other. */
+        /** @description API 1.147 (plan 63 phase H): a new session (its own refresh-token family) for the caller of a valid access token, so a second client (the Mac app's helm, sent with the helm key) never spends the first one's refresh token. `refresh_token` must be the live refresh token of the access token's own session (checked, not spent), so an access token alone can't become a 30-day session. Signing either out leaves the other. Kong rate-limits it per IP like sign-in. */
         post: operations["authNewSession"];
         delete?: never;
         options?: never;
@@ -18849,7 +18849,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshRequest"];
+            };
+        };
         responses: {
             /** @description a new session for the same user */
             201: {
@@ -18861,6 +18865,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            429: components["responses"]["GatewayRateLimited"];
         };
     };
     authSignout: {
