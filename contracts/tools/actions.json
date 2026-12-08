@@ -1492,6 +1492,26 @@
      "on": [
       "canvas"
      ]
+    },
+    "step.open_graph": {
+     "on": [
+      "step"
+     ]
+    },
+    "step.run": {
+     "on": [
+      "step"
+     ]
+    },
+    "step.rename": {
+     "on": [
+      "step"
+     ]
+    },
+    "step.remove": {
+     "on": [
+      "step"
+     ]
     }
    }
   },

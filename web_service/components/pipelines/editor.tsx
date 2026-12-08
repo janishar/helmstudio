@@ -69,6 +69,7 @@ import {
   pipelineProblems,
   resolveModels,
   setCap,
+  removePipelineNodes,
   setNode,
   setRoutes,
   setThen,
@@ -592,6 +593,12 @@ export function PipelineEditor({
         hosts={hosts}
         head={head}
         onAddStep={() => setView("graph")}
+        onOpenGraph={(id) => {
+          setView("graph");
+          setSelected(id);
+        }}
+        onRename={(id, t) => edit((d) => setNode(d, id, { ...d.nodes[id], title: t } as PNodeOf))}
+        onRemove={(id) => edit((d) => removePipelineNodes(d, [id]))}
       />
     );
 

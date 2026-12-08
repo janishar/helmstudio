@@ -113,7 +113,19 @@ describe("PipelineStudio", () => {
     });
     studio();
     const cards = screen.getByLabelText("Pipeline steps");
-    expect(within(cards).getByText("Waiting for you to pick an image")).toBeTruthy();
+    // PD5: a step is a chip; its state is its tip, its right-click the step menu
+    expect(within(cards).getByTitle("Waiting for you to pick an image")).toBeTruthy();
+    fireEvent.contextMenu(within(cards).getAllByRole("button")[0], {
+      button: 2,
+      clientX: 5,
+      clientY: 5,
+    });
+    expect(
+      within(screen.getByRole("menu"))
+        .getAllByRole("menuitem")
+        .map((m) => m.querySelector(".lb")!.textContent),
+    ).toEqual(["Run"]);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Run step 1" }));
     await waitFor(() => expect(runs).toHaveLength(2));
     expect(runs[0]).toMatchObject({ workflow_id: "echo" });
