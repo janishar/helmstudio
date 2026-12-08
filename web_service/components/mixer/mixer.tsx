@@ -525,6 +525,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         gain_db: t.gain_db,
         pan: t.pan,
         ...(t.mute && { mute: true }),
+        ...(t.off && { off: true }),
         ...(t.solo && { solo: true }),
         effects: CHIPS.filter(([fx]) => t[fx]).map(([fx, l]) =>
           `${l}${t[fx]!.on ? "" : " (bypassed)"} ${chipValue(t, fx)}`.trim(),

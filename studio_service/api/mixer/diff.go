@@ -150,7 +150,7 @@ func Describe(a, b Doc) string {
 		for _, x := range []struct {
 			on, was bool
 			yes, no string
-		}{{t.Mute, was.Mute, "muted", "unmuted"}, {t.Solo, was.Solo, "soloed", "unsoloed"}} {
+		}{{t.Mute, was.Mute, "muted", "unmuted"}, {t.Solo, was.Solo, "soloed", "unsoloed"}, {t.Off, was.Off, "turned off", "turned on"}} {
 			if x.on != x.was {
 				add("%s %s", map[bool]string{true: x.yes, false: x.no}[x.on], t.Name)
 			}

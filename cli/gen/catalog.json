@@ -1346,7 +1346,7 @@
               "set"
             ],
             "additionalProperties": false,
-            "description": "track: a track's name, look, level, pan, mute and solo (null takes stem or colour off)",
+            "description": "track: a track's name, look, level, pan, mute, solo and off (off: kept in place, silent in play, render and export; null takes stem or colour off)",
             "properties": {
               "op": {
                 "const": "track"
@@ -1418,6 +1418,9 @@
                     "type": "boolean"
                   },
                   "solo": {
+                    "type": "boolean"
+                  },
+                  "off": {
                     "type": "boolean"
                   }
                 }

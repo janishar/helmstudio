@@ -5852,6 +5852,11 @@
      "on": [
       "strip"
      ]
+    },
+    "strip.turn_off": {
+     "on": [
+      "strip"
+     ]
     }
    }
   }

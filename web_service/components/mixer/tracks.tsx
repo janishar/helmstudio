@@ -136,7 +136,7 @@ export function Tracks({
 
 function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
   return (
-    <div className={`mx-ln${audible(a.doc, t) ? "" : " mx-dim"}`} style={stemVars(colourOf(t, i))}>
+    <div className={`mx-ln${audible(a.doc, t) ? "" : " mx-dim"}${t.off ? " is-off" : ""}`} style={stemVars(colourOf(t, i))}>
       <span
         className="mx-lh"
         onPointerDown={() => a.select([t.id])}

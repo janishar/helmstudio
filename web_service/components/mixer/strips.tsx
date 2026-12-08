@@ -377,11 +377,11 @@ export function Strip({
   a: StripAct;
 }) {
   const soloed = a.doc.tracks.some((x) => x.solo);
-  const dim = t.mute || (soloed && !t.solo);
+  const dim = t.mute || !!t.off || (soloed && !t.solo);
   const automated = !!t.automation && Object.keys(t.automation).length > 0;
   return (
     <div
-      className={`mx-st${a.sel.includes(t.id) ? " sel" : ""}${dim ? " dimd" : ""}`}
+      className={`mx-st${a.sel.includes(t.id) ? " sel" : ""}${dim ? " dimd" : ""}${t.off ? " is-off" : ""}`}
       style={stemVars(colour)}
       role="group"
       aria-label={t.name}

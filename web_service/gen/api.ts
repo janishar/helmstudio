@@ -11804,6 +11804,11 @@ export interface components {
             mute: boolean;
             /** @description any soloed track: only soloed tracks play (Play and the render) */
             solo: boolean;
+            /**
+             * @description turned off: kept in place, silent in Play, the render, Export and Send (stems too); absent: on
+             * @default false
+             */
+            off?: boolean;
             /** @description in time order, never overlapping */
             clips: components["schemas"]["MixClip"][];
             eq?: components["schemas"]["MixEQ"];
@@ -11967,7 +11972,7 @@ export interface components {
         MixFrameTrack: {
             track: components["schemas"]["MixId"];
             name: string;
-            /** @description not muted, and soloed when any track is */
+            /** @description not off or muted, and soloed when any track is */
             audible: boolean;
             /** @description the clip playing; null: none */
             clip: components["schemas"]["MixId"] | null;
@@ -12049,6 +12054,7 @@ export interface components {
                 pan?: number;
                 mute?: boolean;
                 solo?: boolean;
+                off?: boolean;
             };
         } | {
             /** @constant */

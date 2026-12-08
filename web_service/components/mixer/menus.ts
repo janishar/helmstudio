@@ -10,6 +10,7 @@ import {
   Palette,
   Pencil,
   Plus,
+  Power,
   Repeat,
   Scissors,
   Send,
@@ -199,6 +200,13 @@ export function stripMenu(a: Act, t: Track): Item[] {
       icon: FolderOpen,
       off: take ? undefined : "No take on it",
       onPick: () => take && a.showTake(take),
+    },
+    "-",
+    {
+      id: "strip.turn_off",
+      label: t.off ? "Turn on" : "Turn off",
+      icon: Power,
+      onPick: () => a.edit([{ op: "track", id: t.id, set: { off: !t.off } }]),
     },
     "-",
     {

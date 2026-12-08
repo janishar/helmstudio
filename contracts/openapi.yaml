@@ -11144,6 +11144,7 @@ components:
         pan: {type: number, minimum: -100, maximum: 100, description: '-100 left, 0 centre, 100 right (L12, C, R18)'}
         mute: {type: boolean}
         solo: {type: boolean, description: 'any soloed track: only soloed tracks play (Play and the render)'}
+        off: {type: boolean, default: false, description: 'turned off: kept in place, silent in Play, the render, Export and Send (stems too); absent: on'}
         clips: {type: array, items: {$ref: '#/components/schemas/MixClip'}, description: 'in time order, never overlapping'}
         eq: {$ref: '#/components/schemas/MixEQ'}
         compressor: {$ref: '#/components/schemas/MixCompressor'}
@@ -11312,7 +11313,7 @@ components:
       properties:
         track: {$ref: '#/components/schemas/MixId'}
         name: {type: string}
-        audible: {type: boolean, description: 'not muted, and soloed when any track is'}
+        audible: {type: boolean, description: 'not off or muted, and soloed when any track is'}
         clip: {oneOf: [{$ref: '#/components/schemas/MixId'}, {type: 'null'}], description: 'the clip playing; null: none'}
         take_id: {type: [string, 'null'], format: uuid}
         offset_s: {type: [number, 'null'], description: 'seconds into the take'}
@@ -11381,7 +11382,7 @@ components:
         - type: object
           required: [op, id, set]
           additionalProperties: false
-          description: 'a track''s name, look, level, pan, mute and solo (null takes stem or colour off)'
+          description: 'a track''s name, look, level, pan, mute, solo and off (null takes stem or colour off)'
           properties:
             op: {const: track}
             id: {$ref: '#/components/schemas/MixId'}
@@ -11396,6 +11397,7 @@ components:
                 pan: {type: number, minimum: -100, maximum: 100}
                 mute: {type: boolean}
                 solo: {type: boolean}
+                off: {type: boolean}
         - {type: object, required: [op, id, by], additionalProperties: false, description: 'a track one place up (-1) or down (1)', properties: {op: {const: track_move}, id: {$ref: '#/components/schemas/MixId'}, by: {type: integer, enum: [-1, 1]}}}
         - {type: object, required: [op, id], additionalProperties: false, description: 'a track with its clips', properties: {op: {const: track_delete}, id: {$ref: '#/components/schemas/MixId'}}}
         - {type: object, required: [op, id], additionalProperties: false, description: 'a copy of a track under it, `<name> copy`, its clips with new ids', properties: {op: {const: track_duplicate}, id: {$ref: '#/components/schemas/MixId'}, new_id: {$ref: '#/components/schemas/MixId'}}}
