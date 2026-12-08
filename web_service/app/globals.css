@@ -6483,11 +6483,35 @@ li:is(:hover, :focus-within) > .tmore,
   font-size: 13px;
 }
 .aside.apage .pks {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+/* HubFull H1–H3: the side panel's Who picks in two columns, one line each (the letter tile, the name, its kind) */
 .aside.apage .pk {
-  min-height: 52px;
-  padding: 8px 10px;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+.aside.apage .pk .lg {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px 7px 7px 3px;
+  font-size: 12px;
+}
+.apage .pk .tg {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--s5);
+  font-size: 11px;
+  color: var(--t2);
+}
+/* a section's name in an editor (Who, Key, Model) */
+.apage .sl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--t2);
 }
 .aside.apage .sec.panel {
   background: none;

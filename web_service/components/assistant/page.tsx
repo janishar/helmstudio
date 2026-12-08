@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { ErrorNote, Info, PageHeader } from "@/components/kit";
 import { StateChip, Switch, settingsHref } from "@/components/hub";
-import { KeyArea } from "@/components/admin/providers";
+import { KeyArea, ReadFailed } from "@/components/admin/providers";
 import { useAssistantApi, useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
 import { ASSISTANT_CHANGED } from "@/lib/assistant";
@@ -892,9 +892,7 @@ function SetupForm({
       <div className="pgh">
         <h2>Model</h2>
       </div>
-      <span className="stp2">
-        <b>1</b>Who answers
-      </span>
+      <span className="sl">Who</span>
       <div
         ref={radios}
         role="radiogroup"
@@ -937,45 +935,22 @@ function SetupForm({
                 id={c.kind === "local" ? "local" : c.id}
                 title={c.kind === "local" ? "L" : c.title}
               />
-              <span>
-                <b>{c.title}</b>
-                <small>
-                  {c.kind === "plugin"
-                    ? (SHORT[c.id] ?? c.plugin.description)
-                    : c.kind === "local"
-                      ? "Any local server · sends nothing out"
-                      : c.kind === "saved"
-                        ? "Remote · saved in Providers"
-                        : "Remote · needs a key"}
-                </small>
-                {st && (
-                  <span
-                    className="pst"
-                    style={{
-                      color: st.ok ? "var(--ok)" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
-                    }}
-                  >
-                    <span
-                      className="dt"
-                      style={{
-                        background: st.ok
-                          ? "var(--ok)"
-                          : st.tone === "red"
-                            ? "var(--bad)"
-                            : "var(--warn)",
-                      }}
-                    />
-                    {st.text}
-                  </span>
-                )}
+              <b className="min-w-0 flex-auto truncate">{c.title}</b>
+              {/* HubFull H1–H3: what it is in one word; a plugin's state is under Key */}
+              <span className="tg" title={st?.text}>
+                {c.kind === "plugin"
+                  ? c.plugin.personal
+                    ? "Personal"
+                    : "plugin"
+                  : c.kind === "local"
+                    ? "local"
+                    : "remote"}
               </span>
             </button>
           );
         })}
       </div>
-      {!remoteOn && (
-        <span className="line">Remote ones: remote models are off on this deployment.</span>
-      )}
+      {!remoteOn && <span className="line">Remote off on this deployment</span>}
       {card.kind === "plugin" ? (
         <PluginStep key={card.id} plugin={card.plugin} reload={reloadPlugins} {...step} />
       ) : card.kind === "preset" ? (
@@ -1016,32 +991,37 @@ function ModelPick({
 }) {
   return (
     <>
-      <span className="stp2">
-        <b>{n}</b>Model
-      </span>
-      <div className="g2">
-        <div className="fl">
-          <label htmlFor={id}>Model</label>
-          <select
-            id={id}
-            className="in"
-            value={value}
-            disabled={disabled || !models.length}
-            onChange={(e) => onChange(e.target.value)}
-          >
-            {models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-                {m === def ? " (default)" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-        <span />
+      <label htmlFor={id} className="sl" data-step={n}>
+        Model
+      </label>
+      <div className="fl">
+        <select
+          id={id}
+          className="in"
+          value={value}
+          disabled={disabled || !models.length}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          {models.map((m) => (
+            <option key={m} value={m}>
+              {m}
+              {m === def ? " (default)" : ""}
+            </option>
+          ))}
+        </select>
       </div>
     </>
   );
 }
+
+/** ":8420" from a plugin's URL. */
+const portOf = (u: string) => {
+  try {
+    return new URL(u).port;
+  } catch {
+    return "";
+  }
+};
 
 /** The model chosen: `model` when listed, else the default when listed, else the first. */
 const chosenOf = (models: string[], model: string, def?: string) =>
@@ -1066,16 +1046,16 @@ function Foot({
   return (
     <>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="sv">
+      <div className="sv mt-auto border-t border-s5 pt-3">
         {fine ? <p className="fine flex-auto">{fine}</p> : <span className="flex-auto" />}
         {onCancel && (
-          <button type="button" className="chip bevel h-[38px]" onClick={onCancel}>
+          <button type="button" className="ghost h-key" onClick={onCancel}>
             Cancel
           </button>
         )}
         <button
           type="button"
-          className="key h-[38px] px-[18px] text-[13px]"
+          className="key h-key px-[18px] text-[13px]"
           disabled={busy || disabled}
           onClick={onSave}
         >
@@ -1128,6 +1108,7 @@ function RemoteStep({
 }: Step & { preset: Preset; saved?: Provider }) {
   const keyName = saved?.key_secret ?? preset.key_secret ?? preset.id;
   const [key, setKey] = useState<S<"ProviderKey"> | null>(null);
+  const [keyFailed, setKeyFailed] = useState(false);
   const [recheck, setRecheck] = useState(0);
   const [fetched, setFetched] = useState<{ models?: string[]; error?: string } | null>(null);
   const [again, setAgain] = useState(0);
@@ -1140,8 +1121,16 @@ function RemoteStep({
         params: { path: { key_secret: keyName } },
       }),
     )
-      .then((k) => live && setKey(k))
-      .catch(() => live && setKey(null));
+      .then((k) => {
+        if (!live) return;
+        setKey(k);
+        setKeyFailed(false);
+      })
+      .catch(() => {
+        if (!live) return;
+        setKey(null);
+        setKeyFailed(true);
+      });
     return () => {
       live = false;
     };
@@ -1173,9 +1162,8 @@ function RemoteStep({
   const chosen = chosenOf(models, model, saved?.default_model ?? def);
   return (
     <>
-      <span className="stp2">
-        <b>2</b>Key
-      </span>
+      <span className="sl">Key</span>
+      {keyFailed && <ReadFailed onRetry={() => setRecheck((n) => n + 1)} />}
       {key && (
         <KeyArea
           status={key}
@@ -1187,13 +1175,13 @@ function RemoteStep({
         />
       )}
       {fetched?.models && (
-        <span className="text-[12px] text-a1">
-          ✓ Checked with {preset.title} · {fetched.models.length} models
-        </span>
+        <span className="mono text-[12px] text-a1">✓ {fetched.models.length} models</span>
       )}
       {fetched?.error && (
         <div role="alert" className="flex items-center gap-2 text-[12px] text-bad">
-          <span className="flex-auto">{fetched.error}</span>
+          <span className="flex-auto" title={fetched.error}>
+            Couldn&apos;t load models
+          </span>
           <button
             type="button"
             className="chip h-[26px] text-[12px] text-t1"
@@ -1206,7 +1194,6 @@ function RemoteStep({
       <ModelPick id="f-model" n={3} models={models} def={def} value={chosen} onChange={setModel} />
       <span className="warn">{sendsLine(preset.title)}</span>
       <Foot
-        fine="The key is saved on the server and never shown again."
         error={error}
         busy={busy}
         disabled={!found || !chosen}
@@ -1235,7 +1222,7 @@ function SavedStep({ saved, settings, onCancel, saveWith }: Step & { saved: Prov
   return (
     <>
       <span className="line">
-        Its key is set in <Link href={settingsHref("providers")}>Providers</Link>.
+        Found in <Link href={settingsHref("providers")}>Providers</Link>
       </span>
       <ModelPick
         id="f-saved"
@@ -1286,44 +1273,50 @@ function PluginStep({
   const [typed, setTyped] = useState(false);
   const needsKey = !p.provider && !p.key_from_host; // API 1.73: studio gets its key from its host
   const { busy, error, setError, run } = useBusy();
-  const tone = st.tone === "red" ? "var(--bad)" : "var(--warn)";
   const [rest, link] = [p.disclaimer?.text ?? "", p.disclaimer?.link];
   return (
     <>
-      {!running && p.enabled && (
-        <div className="bar2">
-          <span className="dt mt-[5px]" style={{ background: tone }} />
-          <span className="flex flex-auto flex-col">
-            <b className="text-[13px]">{st.text}</b>
-            <span className="text-t1b">
-              {p.status === "starting"
-                ? "Starting on its own. Wait a moment, then Try again."
-                : "Install Claude Code and sign in, then Try again."}
-            </span>
-          </span>
-          <button
-            type="button"
-            className="chip h-[30px] flex-none text-[12px]"
-            onClick={() =>
-              void (p.status === "failed"
-                ? // on while on: its runner starts it again at once (API 1.67 retry)
-                  api
-                    .PUT("/v1/studio/admin/plugins/{plugin}", {
-                      params: { path: { plugin: p.name } },
-                      body: { enabled: true },
-                    })
-                    .finally(reload)
-                : reload())
-            }
-          >
-            Try again
-          </button>
+      <span className="sl">Key</span>
+      <span className="sr">
+        None needed<span className="text-t2">your Claude login</span>
+      </span>
+      {p.enabled && (
+        <div className="flex items-center gap-2 text-[12px]" role="status">
+          <span
+            className="dt"
+            style={{
+              background: running ? "var(--ok)" : st.tone === "red" ? "var(--bad)" : "var(--warn)",
+            }}
+          />
+          <b className="font-semibold">{st.text}</b>
+          {running && p.url && <span className="mono text-t2">:{portOf(p.url)}</span>}
+          <span className="flex-auto" />
+          {!running && (
+            <button
+              type="button"
+              className="chip h-chip-sm"
+              onClick={() =>
+                void (p.status === "failed"
+                  ? // on while on: its runner starts it again at once (API 1.67 retry)
+                    api
+                      .PUT("/v1/studio/admin/plugins/{plugin}", {
+                        params: { path: { plugin: p.name } },
+                        body: { enabled: true },
+                      })
+                      .finally(reload)
+                  : reload())
+              }
+            >
+              Try again
+            </button>
+          )}
         </div>
       )}
-      <span className="line">No key: it uses your own Claude login. Save turns the plugin on.</span>
       {needsKey && (
         <div className="fl">
-          <label htmlFor="f-token">Bridge token</label>
+          <label htmlFor="f-token" className="flex items-center">
+            Bridge token{p.key_hint && <Info>{p.key_hint}. Never your Claude login.</Info>}
+          </label>
           <input
             id="f-token"
             ref={token}
@@ -1334,18 +1327,7 @@ function PluginStep({
             placeholder="Paste the token"
             onChange={(e) => setTyped(e.target.value.trim() !== "")}
           />
-          {p.key_hint && <span className="line">{p.key_hint}. Never your Claude login.</span>}
         </div>
-      )}
-      {p.disclaimer && (
-        <span className="warn">
-          {rest}{" "}
-          {link && (
-            <a href={link} target="_blank" rel="noreferrer" className="text-inherit underline">
-              Terms
-            </a>
-          )}
-        </span>
       )}
       <ModelPick
         id="f-plugin"
@@ -1356,6 +1338,22 @@ function PluginStep({
         onChange={setModel}
         disabled={!running}
       />
+      {p.disclaimer && (
+        <span className="warn flex items-center gap-1">
+          {p.personal ? (
+            <>
+              Personal use only<Info>{rest}</Info>
+            </>
+          ) : (
+            rest
+          )}{" "}
+          {link && (
+            <a href={link} target="_blank" rel="noreferrer" className="text-inherit underline">
+              Terms
+            </a>
+          )}
+        </span>
+      )}
       <Foot
         error={error}
         busy={busy}
@@ -1463,7 +1461,7 @@ function LocalStep({
   if (!c)
     return (
       <span className="line">
-        No local server yet: add one in <Link href={settingsHref("providers")}>Providers</Link>.
+        No local server · <Link href={settingsHref("providers")}>Add provider</Link>
       </span>
     );
   const title = "saved" in c ? titleOf(c.saved) : c.preset.title;
@@ -1492,14 +1490,24 @@ function LocalStep({
           </select>
         </div>
       ) : (
-        <span className="line">
-          Server: {title} · {url}
+        <span className="sr">
+          Server
+          <span className="mono text-t2" title={url}>
+            {title}
+            {"saved" in c && c.saved.host ? ` · ${c.saved.host}` : ""}
+          </span>
         </span>
       )}
+      <span className="sl">Key</span>
+      <span className="sr">
+        None needed<span className="text-t2">local</span>
+      </span>
       {presetId && !got && <span className="line">Loading models…</span>}
       {got?.error && (
         <div role="alert" className="flex items-center gap-2 text-[12px] text-bad">
-          <span className="flex-auto">{got.error}</span>
+          <span className="flex-auto" title={got.error}>
+            Couldn&apos;t load models
+          </span>
           <button
             type="button"
             className="chip h-[26px] text-[12px] text-t1"
@@ -1510,7 +1518,6 @@ function LocalStep({
         </div>
       )}
       <ModelPick id="f-local" n={2} models={models} def={def} value={chosen} onChange={setModel} />
-      <span className="line">Runs on your GPU hosts. Sends nothing out.</span>
       <Foot
         error={error}
         busy={busy}

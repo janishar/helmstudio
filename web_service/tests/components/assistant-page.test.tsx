@@ -280,7 +280,7 @@ describe("the admin's page", () => {
     expect(cards[0].getAttribute("aria-disabled")).toBe("true");
     expect(cards[1].getAttribute("aria-checked")).toBe("true"); // the usable one
     expect(
-      within(form).getByText("Remote ones: remote models are off on this deployment."),
+      within(form).getByText("Remote off on this deployment"),
     ).toBeTruthy();
     // plan 62 P5 (H5): the cards stay beside the panel
     expect(screen.getByRole("complementary", { name: "Model setup" }).contains(form)).toBe(true);
@@ -392,7 +392,7 @@ describe("the admin's page", () => {
     });
     render(<AssistantScreen setup={false} />);
     const form = await screen.findByRole("region", { name: "Set up the Model" });
-    expect(await within(form).findByText("✓ Checked with DeepSeek · 2 models")).toBeTruthy();
+    expect(await within(form).findByText("✓ 2 models")).toBeTruthy();
     expect(fetch.mock.calls[0][1]).toEqual({
       params: { path: { id: "deepseek" } },
       body: { key_secret: "deepseek" },
