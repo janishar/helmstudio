@@ -200,3 +200,4 @@ part), MIDI or piano roll, Extend inside the Mixer (Create has it).
 
 1. Route for a stem: **Via song** (mix, split, swap), Stem only kept as a chip (owner, 2026-12-08: "Via song").
 2. Repaint window: **30 s each side** of the range; phase 1 measures the time (owner, 2026-12-08: "30 s each side").
+3. Default model: **XL turbo**; the chip keeps XL sft and 2B turbo (owner, 2026-12-08: "XL turbo").
