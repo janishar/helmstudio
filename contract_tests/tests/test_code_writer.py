@@ -176,6 +176,22 @@ def test_a_code_shot_with_sound_gets_music_and_effects_at_its_cues(api, writer):
     assert take_of_run(api, quiet["id"])["video"]["has_audio"] is False
 
 
+def test_an_effects_line_adds_an_effect_beside_the_styles(api, writer):
+    # plan 63 row 2: "Effects: gull: a seagull cry" is one more effect run, and cmd.code.write's effects reach the brief
+    token = writer_of(writer, finish())
+    body = {"style": "cutline", "prompt": f"Titles by the sea\nEffects: gull: a seagull cry\n{token}",
+            "stills_first": False, "sound": "music_effects", "texts": {"title": "The Keeper"}} | SMALL  # fmt: skip
+    run = ok(api.post(SHOTS, json=body), 202)
+    done = ended(api, run["id"])
+    assert done["status"] == "succeeded", done
+    chained = [run_of(api, r) for r in done["code"]["sound_runs"]]
+    assert [c["workflow_id"] for c in chained] == ["echo-music", "echo-sound", "echo-sound"]
+    briefs = [str(r["body"]["messages"]) for r in fake("GET", "/__requests") if r["model"] == writer]
+    assert any(token in b and "gull (a seagull cry)" in b for b in briefs)
+    # plan 62 G12: the take names the shot's prompt in What went in
+    assert take_of_run(api, run["id"])["made_with"]["prompt"] == body["prompt"]
+
+
 def test_stills_first_waits_then_a_fix_round_then_render(api, writer):
     token = writer_of(writer, finish(), finish())
     run = ok(api.post(SHOTS, json={"style": "cutline", "prompt": f"End credits {token}", "stills_first": True,
