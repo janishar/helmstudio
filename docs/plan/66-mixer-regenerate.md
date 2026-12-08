@@ -205,3 +205,4 @@ part), MIDI or piano roll, Extend inside the Mixer (Create has it).
 5. Takes per run: **1**, a chip for 2 (owner, 2026-12-08: "1 (chip for 2)").
 6. Intermediate takes: **keep the repainted full song** as a version of the source; **drop the split's other stems** after placing (owner, 2026-12-08: "Yes").
 7. A section on every stem of a song: **build it in phase 5** (one run serves all stems) (owner, 2026-12-08: "Build it now").
+8. Lego: **now**; download the **2B base** (`ACE-Music/acestep-v15-base`, MIT) first, XL base after (owner, 2026-12-08: "Now (download base)"). Lego moves from candidate to a phase of this build.
