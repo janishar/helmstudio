@@ -194,10 +194,13 @@ describe("the Judge panel (PipelineGraph board)", () => {
       }),
     );
     expect(await within(panel).findByText("queued…")).toBeTruthy();
-    const result = await within(panel).findByText("pass · keeps take 2", {}, { timeout: 4000 });
+    const result = await within(panel).findByText("Test · 2 takes · 1 kept", {}, { timeout: 4000 });
     const list = within(result.closest("section")!);
     expect(list.getByText("the fox has five legs")).toBeTruthy();
-    expect(list.getByText("fails: No extra or missing limbs")).toBeTruthy();
-    expect(list.getByText("kept")).toBeTruthy();
+    expect(list.getByText(/^No extra or missing limbs/)).toBeTruthy();
+    expect(list.getByText("Kept")).toBeTruthy();
+    // PD4: Clear drops the result, Test on takes comes back
+    fireEvent.click(list.getByRole("button", { name: "Clear" }));
+    expect(within(panel).getByRole("button", { name: "Test on takes" })).toBeTruthy();
   });
 });
