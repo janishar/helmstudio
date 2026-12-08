@@ -19,6 +19,7 @@ import {
   stripMenu,
   type Act,
 } from "@/components/mixer/menus";
+import { zoomItems } from "@/components/timeline/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import type { MixDoc } from "@/lib/mixer";
 
@@ -80,6 +81,7 @@ function actOn(over: Partial<Act> = {}): Act {
     copy: vi.fn(),
     split: vi.fn(),
     panels: { inspector: true, console: false, toggle: vi.fn() },
+    zoom: zoomItems({ onZoomOut: vi.fn(), onZoomIn: vi.fn(), onFit: vi.fn(), fitted: true }),
     ...over,
   };
 }
@@ -113,6 +115,13 @@ describe("Mixer menus", () => {
     const a = actOn();
     expect(asked(mixerPress(a, "mix", "mix.console"))).toBe(false);
     expect(a.panels.toggle).toHaveBeenCalledWith("console");
+  });
+
+  it("press zooms at once, no card (the Timeline's zoom items)", () => {
+    const onZoomIn = vi.fn();
+    const a = actOn({ zoom: zoomItems({ onZoomOut: vi.fn(), onZoomIn, onFit: vi.fn() }) });
+    expect(asked(mixerPress(a, "mix", "zoom.in"))).toBe(false);
+    expect(onZoomIn).toHaveBeenCalled();
   });
 
   it("press holds an edit for the mix_edit card; its Yes applies it", async () => {

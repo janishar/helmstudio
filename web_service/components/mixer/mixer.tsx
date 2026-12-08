@@ -17,7 +17,6 @@ import {
   AudioLines,
   ChevronDown,
   Library,
-  Minus,
   MoreHorizontal,
   Pause,
   Play,
@@ -32,7 +31,7 @@ import { askName } from "@/components/name-dialog";
 import { ErrorNote, Modal } from "@/components/kit";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useRegistry, useScreenTools, type ServerCards } from "@/components/assistant/tools";
-import { noSubscribe, useStoredFlag } from "@/lib/hydrated";
+import { noSubscribe, stored, useStoredFlag } from "@/lib/hydrated";
 import { message, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
@@ -49,6 +48,7 @@ import {
   find,
   getMix,
   lengthOf,
+  mixZoom,
   listMixes,
   preview,
   renameMix,
@@ -78,6 +78,8 @@ import {
   type Panels,
 } from "@/components/mixer/menus";
 import { ItemButton, useItemKeys } from "@/components/item-button";
+import { ZoomGroup, zoomItems } from "@/components/timeline/tools";
+import { spanText } from "@/lib/timeline-tools";
 import {
   EffectPopup,
   LevelsContext,
@@ -280,6 +282,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   // a drag's values over the mix until studio answers
   const [draft, setDraft] = useState<Op[] | null>(null);
   const base = mix?.doc;
+  const mixId = mix?.id;
   const doc: MixDoc = useMemo(
     () =>
       base && draft
@@ -301,7 +304,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const [ab, setAB] = useState<"mix" | "master">("mix");
   const [hear, setHear] = useState(false);
   const [copied, setCopied] = useState<{ fx: Effect; value: unknown } | null>(null);
-  const [zoom, setZoom] = useState(1);
+  // the tracks' zoom (px a second; null: Fit), kept per mix in this browser
+  const [zoomed, setZoomed] = useState<{ id?: string; pps: number | null }>({ pps: null });
   const [tab, setTab] = useState<"track" | "clip">("track");
   const [dialog, setDialog] = useState<
     null | "export" | "send" | "stems" | "versions" | "delete" | "split"
@@ -357,7 +361,30 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const pps = (Math.max(200, wrapW - HEAD - 40) / length) * zoom;
+  // zoom (the Timeline's, alpha.13): fit up to a second filling the view, ×1.25 a step, ⌘ + wheel or a pinch at the
+  // pointer; the span in view in the group
+  const view = Math.max(200, wrapW - HEAD - 40);
+  const [zLo, zHi] = mixZoom(view, length);
+  const kept =
+    mix && zoomed.id !== mix.id ? stored.json<number>(`mixer-zoom:${mix.id}`) : zoomed.pps;
+  const pps = Math.min(zHi, Math.max(zLo, typeof kept === "number" && kept > 0 ? kept : zLo));
+  const atFit = pps / zLo < 1.005;
+  const zoomTo = useCallback(
+    (v: number) => {
+      if (!mixId) return;
+      const p = Math.min(zHi, Math.max(zLo, v));
+      const next = p / zLo < 1.005 ? null : p;
+      setZoomed({ id: mixId, pps: next });
+      stored.set(`mixer-zoom:${mixId}`, next === null ? null : String(next));
+    },
+    [mixId, zLo, zHi],
+  );
+  const zoom = zoomItems({
+    onZoomOut: () => zoomTo(pps * 0.8),
+    onZoomIn: () => zoomTo(pps * 1.25),
+    onFit: () => zoomTo(0),
+    fitted: atFit,
+  });
   const loopSpan = useMemo(
     () => sectionSpans(doc, length).find((s) => s.s.id === loop) ?? null,
     [doc, length, loop],
@@ -383,6 +410,13 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       }
       timeNow.current = l.time;
       ph.current?.style.setProperty("--ph", `${l.time * f.pps}px`);
+      // playing past the view's edge pages it so the playhead sits a tenth in (the Timeline's)
+      const sc = ph.current?.parentElement;
+      if (e.isPlaying && sc) {
+        const x = HEAD + l.time * f.pps - sc.scrollLeft;
+        if (x < HEAD || x > sc.clientWidth - 2)
+          sc.scrollLeft = Math.max(0, l.time * f.pps - (sc.clientWidth - HEAD) / 10);
+      }
       if (timeText.current) timeText.current.textContent = clock(l.time);
       bus.get("all")?.forEach((fn) => fn(l));
     };
@@ -492,6 +526,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             setAB,
             copied,
             copy: (fx, value) => setCopied({ fx, value }),
+            zoom,
             split: (take) => {
               const tk = take ? mix.takes[take] : undefined;
               setSplitOf(tk ? { id: take!, title: tk.title, seconds: tk.duration_s } : null);
@@ -501,7 +536,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, doc, sel, lane, loop, ab, copied, inspector, consoleOn],
+    [mix, doc, sel, lane, loop, ab, copied, inspector, consoleOn, pps, atFit, zoomTo],
   );
   const actRef = useRef<Act | null>(null);
   useLayoutEffect(() => {
@@ -646,6 +681,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   }, [doc, sel, mix, m, edit, play, pause]);
   // I and C: the panel toggles' keys
   useItemKeys(panelItems(panels), true, "input, textarea, select, [contenteditable], dialog");
+  // ⌘− ⌘= ⇧Z: the zoom's keys
+  useItemKeys(zoom, !!mix, "input, textarea, select, [contenteditable], dialog");
 
   // ---------------------------------------------------------------- pieces
   const stripAct: StripAct = {
@@ -686,9 +723,11 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             onSet,
             onDrag,
             menu,
+            zoom: zoomTo,
+            time: () => timeNow.current,
           }
         : null,
-    [mix, doc, pps, length, sel, seek, loop, lane, openLane, onSet, onDrag, menu],
+    [mix, doc, pps, length, sel, seek, loop, lane, openLane, onSet, onDrag, menu, zoomTo],
   );
   const picked = sel[0] ? find(doc, sel[0]) : {};
   const empty = !doc.tracks.length;
@@ -892,24 +931,12 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             <span>/ {clock(lengthOf(doc))}</span>
           </span>
           <span className="grow" />
-          <button
-            type="button"
-            className="chip h-8 w-8 justify-center px-0"
-            aria-label="Zoom out"
-            disabled={zoom <= 1}
-            onClick={() => setZoom((z) => Math.max(1, z / 1.5))}
-          >
-            <Minus size={14} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="chip h-8 w-8 justify-center px-0"
-            aria-label="Zoom in"
-            disabled={zoom >= 20}
-            onClick={() => setZoom((z) => Math.min(20, z * 1.5))}
-          >
-            <Plus size={14} aria-hidden />
-          </button>
+          {!empty && (
+            <ZoomGroup
+              items={zoom}
+              text={spanText(view / pps, 30, atFit ? lengthOf(doc) : null)}
+            />
+          )}
         </div>
       </main>
 

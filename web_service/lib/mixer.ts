@@ -62,6 +62,21 @@ export const sectionSpans = (d: MixDoc, end: number) =>
   [...d.sections]
     .sort((a, b) => a.at - b.at)
     .map((s, i, all) => ({ s, from: s.at, to: Math.max(s.at, all[i + 1]?.at ?? end) }));
+/** The tracks' zoom bounds in px a second: fit (the mix, at least 10 s, fills `view`) up to one second filling it,
+ * the lanes at most 50 000 px wide. ponytail: the lanes aren't virtualised (Timeline's are); lift the cap with them. */
+export function mixZoom(view: number, length: number): [number, number] {
+  const fit = view / Math.max(length, 10);
+  return [fit, Math.max(fit, Math.min(view, 50000 / Math.max(length, 10)))];
+}
+/** The ruler's step: the first leaving 80 px between labels; tenths when zoomed in. */
+const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+export const rulerStep = (pps: number) => STEPS.find((s) => s * pps >= 80) ?? 600;
+/** A ruler label: "1:05", or "0:01.5" on a step under a second. */
+export function rulerLabel(t: number, step: number) {
+  const d = Math.round(t * 10);
+  const m = `${Math.floor(d / 600)}:${String(Math.floor(d / 10) % 60).padStart(2, "0")}`;
+  return step < 1 ? `${m}.${d % 10}` : m;
+}
 /** Seconds kept to the millisecond, as studio keeps them. */
 export const ms = (s: number) => Math.round(Math.max(0, s) * 1000) / 1000;
 

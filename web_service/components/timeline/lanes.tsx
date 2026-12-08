@@ -16,7 +16,7 @@ import { Ellipsis, Link2, X } from "lucide-react";
 import type { S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { actionShot } from "@/components/timeline/actions";
-import { MagnetIcon, ToolIcon } from "@/components/timeline/tools";
+import { MagnetIcon, ToolIcon, useWheelZoom } from "@/components/timeline/tools";
 import { Filmstrip, RulerCanvas, Waveform } from "@/components/timeline/detail";
 import { DuckShades, FadeCurve, FadeHandles, XfadeBadge, sText, spansIn } from "@/components/fades";
 import {
@@ -46,7 +46,6 @@ import {
   cutText,
   fits,
   virtualWindow,
-  wheelZoom,
   zoomAbout,
   signed,
   snapTo,
@@ -386,44 +385,11 @@ export function Lanes({
     // only a move of the playhead, not a zoom, pages
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now]);
-  // Ctrl / ⌘ / ⌥ + wheel and pinch (a wheel with ctrlKey; Safari's gesture events) zoom at the pointer; React's
-  // wheel listener is passive, so this one is the element's own
-  const zoomRef = useRef({ pps, onZoom });
-  useEffect(() => {
-    zoomRef.current = { pps, onZoom };
+  // ⌘ / Ctrl / ⌥ + wheel and a pinch zoom at the pointer
+  useWheelZoom(scroller, (k, x) => {
+    anchor.current = x;
+    onZoom(pps * k);
   });
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const at = (clientX: number) => (anchor.current = clientX - el.getBoundingClientRect().left);
-    const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey && !e.altKey) return;
-      e.preventDefault();
-      at(e.clientX);
-      const z = zoomRef.current;
-      z.onZoom(z.pps * wheelZoom(e.deltaY, e.deltaMode));
-    };
-    let scale = 1;
-    const gesture = (e: Event) => {
-      const ge = e as Event & { scale: number; clientX: number };
-      e.preventDefault();
-      if (e.type === "gesturestart") scale = 1;
-      else {
-        at(ge.clientX);
-        const z = zoomRef.current;
-        z.onZoom((z.pps * ge.scale) / scale);
-      }
-      scale = ge.scale;
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    el.addEventListener("gesturestart", gesture);
-    el.addEventListener("gesturechange", gesture);
-    return () => {
-      el.removeEventListener("wheel", wheel);
-      el.removeEventListener("gesturestart", gesture);
-      el.removeEventListener("gesturechange", gesture);
-    };
-  }, []);
 
   /** The snap points besides the cuts: the playhead, the range's ends and the markers. */
   const extra: SnapPt[] = [
