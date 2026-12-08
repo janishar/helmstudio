@@ -231,31 +231,30 @@ function CompareBody({ a, b }: { a: Act; b: Block }) {
   return (
     <div className="mg-add grid gap-4 md:grid-cols-2">
       {pair.map((id, side) => (
-        <section
-          key={side}
-          className="flex min-w-0 flex-col gap-2"
-          aria-label={side ? "Right" : "Left"}
-        >
-          <select
-            aria-label={side ? "Right take" : "Left take"}
-            className="in h-8 px-2 text-[13px]"
-            value={id}
-            onChange={(e) =>
-              setPair((p) => (side ? [p[0], e.target.value] : [e.target.value, p[1]]))
-            }
-          >
-            {done.map((t) => {
-              const seed = a.takes[t]?.seed;
-              return (
-                <option key={t} value={t}>
-                  Take {n(t)}
-                  {chainText(a.takes[t])}
-                  {seed != null && seed >= 0 ? ` · seed ${seed}` : ""}
-                  {b.pinned === t ? " · pinned" : ""}
-                </option>
-              );
-            })}
-          </select>
+        <section key={side} className="flex min-w-0 flex-col gap-2" aria-label={side ? "B" : "A"}>
+          <span className="flex items-center gap-2">
+            <b className="mono text-meta text-t2">{side ? "B" : "A"}</b>
+            <select
+              aria-label={side ? "Take B" : "Take A"}
+              className="in h-8 px-2 text-[13px]"
+              value={id}
+              onChange={(e) =>
+                setPair((p) => (side ? [p[0], e.target.value] : [e.target.value, p[1]]))
+              }
+            >
+              {done.map((t) => {
+                const seed = a.takes[t]?.seed;
+                return (
+                  <option key={t} value={t}>
+                    Take {n(t)}
+                    {chainText(a.takes[t])}
+                    {seed != null && seed >= 0 ? ` · seed ${seed}` : ""}
+                    {b.pinned === t ? " · pinned" : ""}
+                  </option>
+                );
+              })}
+            </select>
+          </span>
           <div
             onContextMenu={(e) =>
               openMenu(
@@ -273,7 +272,7 @@ function CompareBody({ a, b }: { a: Act; b: Block }) {
             onClick={() => a.edit({ op: "block", id: b.id, set: { pinned: id } })}
           >
             <Pin size={13} aria-hidden />
-            {b.pinned === id ? `Take ${n(id)} is pinned` : `Pin take ${n(id)}`}
+            {b.pinned === id ? "Pinned" : `Pin ${side ? "B" : "A"}`}
           </button>
         </section>
       ))}
@@ -692,11 +691,11 @@ function Body({
                 <div className="seg" role="group" aria-label="Show">
                   {(
                     [
-                      ["takes", "Takes", takes.length],
-                      ["history", "History", runs.length],
-                      ["notes", "Notes", 0],
+                      ["takes", "Takes"],
+                      ["history", "History"],
+                      ["notes", "Notes"],
                     ] as const
-                  ).map(([k, label, c]) => (
+                  ).map(([k, label]) => (
                     <button
                       key={k}
                       type="button"
@@ -704,7 +703,6 @@ function Body({
                       onClick={() => setTab(k)}
                     >
                       {label}
-                      {c > 0 && <span className="mono ml-1 text-[11px] text-t2">{c}</span>}
                     </button>
                   ))}
                 </div>
@@ -966,7 +964,7 @@ export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] 
     return (
       <div
         key={r.run_id}
-        className="flex flex-col rounded-field bg-s2 px-2.5 py-1.5 text-[12px]"
+        className="flex items-center gap-2 rounded-field bg-s2 px-2.5 py-1.5 text-meta"
         role="group"
         aria-label={line.title}
         // ErrorStates c2: a failed run's plain words (the raw text in its menu's details)
@@ -974,7 +972,7 @@ export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] 
         onContextMenu={(e) => openMenu(e, runMenu(a, b, r, i + 1))}
       >
         <b className="text-t1">{line.title}</b>
-        <span className="mono min-w-0 truncate text-[11px] text-t2">{line.sub}</span>
+        <span className="mono ml-auto min-w-0 truncate text-micro text-t2">{line.sub}</span>
       </div>
     );
   };
@@ -996,10 +994,10 @@ export function RunHistory({ a, b, runs }: { a: Act; b: Block; runs: BlockRun[] 
           {runs.length > SHOWN && (
             <button
               type="button"
-              className="self-start text-[12px] text-t2 underline"
+              className="ghost h-7 self-start px-2 text-meta"
               onClick={() => setAll(!all)}
             >
-              {all ? `Show the newest ${SHOWN}` : `Show all ${runs.length} runs`}
+              {all ? "Show less" : `Show all ${runs.length}`}
             </button>
           )}
         </>

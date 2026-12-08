@@ -287,15 +287,15 @@ describe("the board", () => {
       );
       fireEvent.click(within(dlg).getByRole("button", { name: "Compare" }));
       const cmp = screen.getByRole("dialog", { name: /Compare takes · Shot 2/ });
-      const left = within(cmp).getByRole("combobox", { name: "Left take" }) as HTMLSelectElement;
-      const right = within(cmp).getByRole("combobox", { name: "Right take" }) as HTMLSelectElement;
+      const left = within(cmp).getByRole("combobox", { name: "Take A" }) as HTMLSelectElement;
+      const right = within(cmp).getByRole("combobox", { name: "Take B" }) as HTMLSelectElement;
       expect(left.value).not.toBe(right.value);
       fireEvent.click(
-        within(within(cmp).getByRole("region", { name: "Right" })).getByRole("button", {
-          name: /Pin take/,
+        within(within(cmp).getByRole("region", { name: "B" })).getByRole("button", {
+          name: "Pin B",
         }),
       );
-      expect(within(cmp).getByText(/is pinned/)).toBeTruthy();
+      expect(within(cmp).getByText("Pinned")).toBeTruthy();
     }
   });
 
