@@ -497,7 +497,6 @@ test("J6 I come back later in a new window, find my chat, and start a new one", 
     const list = drawer(p).getByRole("menu", { name: "Chats" });
     const rows = list.getByRole("menuitemradio");
     await expect(rows.first()).toHaveAttribute("aria-checked", "true");
-    await expect(rows.first()).toContainText("Open");
     await shot("j06-chats-list", p);
     await rows.nth(1).click();
     await expect(list).toBeHidden();
@@ -512,9 +511,9 @@ test("J6 I come back later in a new window, find my chat, and start a new one", 
     await rows.first().click();
     await expect(drawer(p).getByText("Hi. What should we make?")).toBeVisible();
     await drawer(p).getByRole("button", { name: "Memory" }).click();
-    await drawer(p).getByRole("tab", { name: "Chats" }).click();
+    await drawer(p).getByRole("tab", { name: "Summaries" }).click(); // G8
     await expect(
-      drawer(p).getByRole("list", { name: "Chats" }).getByRole("listitem").first(),
+      drawer(p).getByRole("list", { name: "Summaries" }).getByRole("listitem").first(),
     ).toContainText("chat · ");
     await shot("j06-memory-chats", p);
   } finally {
@@ -567,8 +566,8 @@ test("J7 I tell it a preference and a new chat remembers it", async () => {
     .filter({ hasText: "Likes warm, golden-hour light" })
     .getByRole("button", { name: "More for this item" })
     .click();
-  await drawer().getByRole("menuitem", { name: "Delete" }).click();
-  await expect(drawer().getByText("Nothing here yet.")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Delete" }).click(); // the shared menu, on the page
+  await expect(drawer().getByText("Nothing yet")).toBeVisible();
   await drawer().getByRole("button", { name: "Clear all" }).click();
   const clear = drawer().getByRole("region", { name: "Confirm: Clear all memory?" });
   await expect(clear).toBeVisible();

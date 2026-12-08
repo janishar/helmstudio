@@ -12,7 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Modal, ModelsLink } from "@/components/kit";
+import { EmptyState, ErrorNote, Modal, ModelsLink, Skeleton } from "@/components/kit";
 import { askName } from "@/components/name-dialog";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -2022,7 +2022,19 @@ function Said({ e }: { e: Entry }) {
   );
 }
 
-/** A memory item's ⋯: Edit and Delete in the shared menu (Menus 1.11; Delete is two taps: ⋯, then Delete). */
+/** A memory item's menu (G8 Row menu): Edit and Delete, on its ⋯ and its right-click (Delete is two taps). */
+const rowItems = (busy: boolean, edit: () => void, remove: () => void): Item[] => [
+  { id: "memory.edit", label: "Edit", icon: Pencil, onPick: edit },
+  "-",
+  {
+    id: "memory.delete",
+    label: "Delete",
+    icon: Trash2,
+    danger: true,
+    off: busy ? "Working" : undefined,
+    onPick: remove,
+  },
+];
 function RowMenu({ busy, edit, remove }: { busy: boolean; edit: () => void; remove: () => void }) {
   return (
     <button
@@ -2033,20 +2045,7 @@ function RowMenu({ busy, edit, remove }: { busy: boolean; edit: () => void; remo
       aria-haspopup="menu"
       aria-expanded={false}
       onClick={(e) =>
-        openMenu(e, {
-          title: "More for this item",
-          items: [
-            { label: "Edit", icon: Pencil, onPick: edit },
-            "-",
-            {
-              label: "Delete",
-              icon: Trash2,
-              danger: true,
-              off: busy ? "Working" : undefined,
-              onPick: remove,
-            },
-          ],
-        })
+        openMenu(e, { title: "More for this item", items: rowItems(busy, edit, remove) })
       }
     >
       <Ellipsis size={15} strokeWidth={2} aria-hidden />
@@ -2230,9 +2229,22 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
     id: (x) => x.id,
   });
   const shown = search.shown;
+  const rowMenu = (x: MemoryItem) => (e: React.MouseEvent) => {
+    if (getSelection()?.toString().trim() || (e.target as Element).closest("input, textarea"))
+      return;
+    openMenu(e, {
+      title: "More for this item",
+      items: rowItems(
+        busy,
+        () => setEditing({ id: x.id, text: x.text }),
+        () => void remove(x.id),
+      ),
+    });
+  };
   return (
     <div className="thr justify-start! overflow-y-auto [mask-image:none]!">
-      <div role="tablist" aria-label="Memory" className="flex gap-1 rounded-xl bg-s3 p-[3px]">
+      {/* G8: the kinds as tabs with their counts */}
+      <div role="tablist" aria-label="Memory" className="seg w-full">
         {MEMORY_TABS.map(([k, label]) => (
           <button
             key={k}
@@ -2240,50 +2252,67 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
             role="tab"
             aria-selected={kind === k}
             onClick={() => setKind(k)}
-            className={`h-[30px] flex-1 rounded-[9px] border-0 text-[11px] font-semibold shadow-none! ${kind === k ? "bg-s5" : "bg-transparent text-t2"}`}
+            className="flex-1 gap-1"
           >
             {label}
+            {items && (
+              <span className="mono text-t2" aria-hidden>
+                {items.filter((x) => x.kind === k).length}
+              </span>
+            )}
           </button>
         ))}
       </div>
       {search.show && <SearchField {...search.field} label="Search memory" />}
       {items === null && !error ? (
-        <p className="note">Reading what it remembers…</p>
+        <Skeleton rows={4} label="Reading memory" />
+      ) : items === null ? (
+        <ErrorNote onRetry={() => void load()}>Memory didn&apos;t load</ErrorNote>
       ) : search.q && !shown.length ? (
         <NoMatch what="items" onClear={() => search.setQ("")} />
       ) : shown.length === 0 ? (
-        <p className="note">Nothing here yet.</p>
+        <EmptyState>Nothing yet</EmptyState>
       ) : (
         <ul className="mem" aria-label={MEMORY_TABS.find(([k]) => k === kind)![1]}>
           {shown.map((x) =>
             editing?.id === x.id ? (
-              <li key={x.id} className="mrow items-center">
+              // G8: edited in place, Cancel and Save under it
+              <li key={x.id} className="mrow flex-col items-stretch! gap-1.5">
                 <label htmlFor={`mem-${x.id}`} className="sr-only">
                   Edit
                 </label>
-                <input
+                <textarea
                   id={`mem-${x.id}`}
-                  className="in h-8 min-w-0 flex-1 text-[13px]"
+                  className="in min-h-14 w-full resize-y text-[13px]"
                   maxLength={500}
+                  rows={2}
                   value={editing.text}
                   autoFocus
                   onChange={(e) => setEditing({ id: x.id, text: e.target.value })}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") void save(x.id, editing.text);
-                    if (e.key === "Escape") setEditing(null);
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      void save(x.id, editing.text);
+                    }
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setEditing(null);
+                    }
                   }}
                 />
-                <button
-                  type="button"
-                  className="un"
-                  disabled={busy || !editing.text.trim()}
-                  onClick={() => void save(x.id, editing.text)}
-                >
-                  Save
-                </button>
-                <button type="button" className="un" onClick={() => setEditing(null)}>
-                  Cancel
-                </button>
+                <span className="flex justify-end gap-1.5">
+                  <button type="button" className="ghost h-chip" onClick={() => setEditing(null)}>
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="key h-chip"
+                    disabled={busy || !editing.text.trim()}
+                    onClick={() => void save(x.id, editing.text)}
+                  >
+                    Save
+                  </button>
+                </span>
               </li>
             ) : x.shots ? (
               <ShotListRow
@@ -2300,7 +2329,7 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
               />
             ) : (
               // the text takes the full width, 3 lines then More; Edit and Delete in ⋯ (item 5, board frame 14a)
-              <li key={x.id} className="mrow">
+              <li key={x.id} className="mrow" onContextMenu={rowMenu(x)}>
                 <div>
                   <Clamp k={x.text}>
                     <Marked text={x.text} q={search.q} />
@@ -2319,27 +2348,24 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
           )}
         </ul>
       )}
-      {error && (
+      {error && items !== null && (
         <p role="alert" className="fine text-bad">
           {error}
         </p>
       )}
-      <p className="fine">
-        Yours only; never sent as orders. Deleting a chat deletes its summary in Chats.
-      </p>
       {clearing ? (
         <Card
           card={{
             kind: "delete",
             title: "Clear all memory?",
             rows: [
-              ["Goes", "every item in Likes, Projects, Worked and Chats"],
-              ["Stays", "your chats"],
+              ["Goes", "Likes, projects, summaries"],
+              ["Stays", "Chats"],
             ],
             tags: [],
             go: "CLEAR ALL",
             danger: true,
-            fine: "This can't be undone.",
+            fine: "Can't be undone",
           }}
           waiting
           busy={busy}
@@ -2353,10 +2379,11 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
           onNo={() => setClearing(false)}
         />
       ) : (
-        <div className="flex justify-end">
+        <div className="flex items-center justify-between">
+          <span className="fine">Only you</span>
           <button
             type="button"
-            className="no h-8 text-xs text-bad"
+            className="danger h-chip"
             disabled={!items?.length}
             onClick={() => setClearing(true)}
           >

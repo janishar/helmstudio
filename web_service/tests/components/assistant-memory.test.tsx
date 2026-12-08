@@ -172,13 +172,15 @@ describe("the Memory list", () => {
     await openDrawer();
     fireEvent.click(screen.getByRole("button", { name: "Memory" }));
     const tabs = screen.getByRole("tablist", { name: "Memory" });
-    expect(Array.from(tabs.querySelectorAll("[role=tab]")).map((t) => t.textContent)).toEqual([
-      "Likes",
-      "Projects",
-      "Worked",
-      "Chats",
-    ]);
     const likes = await screen.findByRole("list", { name: "Likes" });
+    // G8: the tabs with their counts
+    const n = (k: string) => items.filter((x) => x.kind === k).length;
+    expect(Array.from(tabs.querySelectorAll("[role=tab]")).map((t) => t.textContent)).toEqual([
+      `Likes${n("preference")}`,
+      `Projects${n("project")}`,
+      `Worked${n("worked")}`,
+      `Summaries${n("summary")}`,
+    ]);
     expect(likes.textContent).toContain("You like 16:9");
     expect(likes.textContent).toContain("chat · Rain still · today");
     // Edit and Delete live in each item's ⋯ menu (alpha.2 item 5, board frame 14a)
@@ -187,6 +189,7 @@ describe("the Memory list", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Edit"), { target: { value: "You like 21:9 " } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    // (G8: edited in place in a text box, Cancel and Save under it)
     await waitFor(() => expect(patches).toHaveLength(1));
     expect(patches[0]).toMatchObject({
       params: { path: { item_id: items[0].id } },
@@ -205,9 +208,43 @@ describe("the Memory list", () => {
     expect(deletes).toHaveLength(1); // the card first
     fireEvent.click(within(card).getByRole("button", { name: "Clear all" }));
     await waitFor(() => expect(deletes.at(-1)).toBe("/v1/studio/assistant/memory"));
-    expect(await screen.findByText("Nothing here yet.")).toBeTruthy();
+    expect(await screen.findByText("Nothing yet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close Memory" }));
+    expect(screen.queryByText("Memory didn't load")).toBeNull();
     expect(screen.getByRole("textbox", { name: "Message the assistant" })).toBeTruthy();
+  });
+});
+
+describe("Memory's states (G8)", () => {
+  it("a failed read says so with Retry, never a stuck Reading; a row's right-click is Edit and Delete", async () => {
+    serve({ existing: thread() });
+    let fail = true;
+    const get = vi.spyOn(api, "GET");
+    const base = get.getMockImplementation() as unknown as (p: string, init: unknown) => unknown;
+    get.mockImplementation(((p: string, init: unknown) =>
+      p === "/v1/studio/assistant/memory"
+        ? fail
+          ? Promise.resolve({
+              error: { detail: "pipelines did not answer" },
+              response: new Response(null, { status: 503 }),
+            })
+          : Promise.resolve({
+              data: { items: [mem(1, "preference", "You like 16:9")], counts: {} },
+              response: new Response(),
+            })
+        : base(p, init)) as never);
+    await openDrawer();
+    fireEvent.click(screen.getByRole("button", { name: "Memory" }));
+    expect(await screen.findByText("Memory didn't load")).toBeTruthy();
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const row = (await screen.findByText("You like 16:9")).closest("li")!;
+    fireEvent.contextMenu(row);
+    expect(
+      [...document.querySelectorAll('[role="menu"] [role^="menuitem"] .lb')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Edit", "Delete"]);
   });
 });
 

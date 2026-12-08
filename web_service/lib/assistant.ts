@@ -507,7 +507,7 @@ export const MEMORY_TABS = [
   ["preference", "Likes"],
   ["project", "Projects"],
   ["worked", "Worked"],
-  ["summary", "Chats"],
+  ["summary", "Summaries"],
 ] as const;
 
 /** Sent by the Assistant page (and Turn on) after a save, so the drawer follows without a reload. */
