@@ -4011,9 +4011,11 @@
             "enum": [
               "turbo-2b",
               "xl-turbo",
-              "xl-sft"
+              "xl-sft",
+              "base-2b",
+              "xl-base"
             ],
-            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego always the 2B base"
+            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only"
           },
           "track": {
             "type": "string",

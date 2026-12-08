@@ -6361,8 +6361,10 @@ it"; plan 66's "Decided by the owner").
 - **Lego** (API 1.156; plan 66 phase 7, owner 2026-12-08: "Now (download base)"): ACE-Step's lego task on the **2B
   base** (the ace-step variant `base-2b`, `ace-step-lego`: its `lego` stage takes `track`, the `context` rows summed
   from 0 s, `span` and `context_s`; the part comes out alone, as long as the context, silent outside the range, at its
-  own level; never listed, never an offer). `variant` is ignored: Lego always runs on the base (409 `Can't
-  regenerate: ACE-Step 2B base is not on this Mac; …`).
+  own level; never listed, never an offer). **API 1.157** (owner 2026-12-09: "The XL base model for Lego download it"):
+  `variant` `base-2b` (the default, also when absent or another value) or `xl-base` (the XL 4B base, Lego's same stage)
+  picks Lego's model; the bases are for Lego only (422 `variant is turbo-2b, xl-turbo or xl-sft` on a song, stem or
+  cover run). 409 `Can't regenerate: ACE-Step 2B base is not on this Mac; …` when its model is missing.
   - `mode: new_part` with `track` (LegoTrack: ACE-Step's twelve parts) on **one** clip and a 3-90 s range inside it:
     the context is the song the clip plays: for a stem, every track's clip of that song covering the range (its take,
     each in line: else `Clips out of line`), else the clip's own take. The text is the part's character (absent: the

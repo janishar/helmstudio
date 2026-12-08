@@ -35,6 +35,7 @@ const (
 	regenEdge      = 0.05 // a range edge this close to the clip's own is not split
 	regenGone      = "Clip changed · in Gallery"
 	legoPerS       = 0.76 // plan 66 phase 7: the 2B base's Lego, warm, per second heard (66.4 + 3.3 s for 92 s on the M5 Pro)
+	legoXLPerS     = 0.85 // the XL base (alpha.13): 74.3 + 3.6 s for 92 s warm, 23.1 GB peak
 )
 
 // regenModels: the workflows a mode runs, in order of preference (the pack's, then the fake: a cover's fake is a
@@ -44,7 +45,7 @@ var regenModels = map[string][]string{"repaint": {"ace-step-repaint", "echo-repa
 	"lego": {"ace-step-lego", "echo-repaint"}} // API 1.156
 
 var variantTitles = map[string]string{"turbo-2b": "ACE-Step 2B turbo", "xl-turbo": "ACE-Step XL turbo", "xl-sft": "ACE-Step XL sft",
-	"base-2b": "ACE-Step 2B base"}
+	"base-2b": "ACE-Step 2B base", "xl-base": "ACE-Step XL base"}
 
 // legoOf is a stem's part as Lego names it (plan 66: piano is keyboard; `other` has none).
 var legoOf = map[string]string{"vocals": "vocals", "drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "keyboard"}
@@ -96,8 +97,8 @@ type regenPath struct {
 func regenEstimate(mode, variant, split string, songS, rangeS float64) float64 {
 	perS, heardS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0}[variant], songS
 	switch {
-	case variant == "base-2b": // Lego (plan 66 phase 7): measured on the seconds heard, a range's window or the whole
-		perS = legoPerS
+	case variant == "base-2b" || variant == "xl-base": // Lego (plan 66 phase 7): measured on the seconds heard, a range's window or the whole
+		perS = map[string]float64{"base-2b": legoPerS, "xl-base": legoXLPerS}[variant]
 		if rangeS > 0 {
 			heardS = min(songS, rangeS+2*regenWindow)
 		}
@@ -352,6 +353,11 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	variant, model, suffixes := cmp.Or(deref(body.Variant), "xl-turbo"), body.Mode, []string{"/repaint", "/cover"}
 	if plan.Via == "lego" {
 		variant, model, suffixes = "base-2b", "lego", []string{"/lego", "/repaint"}
+		if deref(body.Variant) == "xl-base" { // API 1.157: Lego's other model
+			variant = "xl-base"
+		}
+	} else if strings.HasSuffix(variant, "base") { // a base is Lego's only
+		return refuse("variant is turbo-2b, xl-turbo or xl-sft")
 	}
 	w, node, why := s.pickRun(regenModels[model], suffixes, variant, "regenerate", variantTitles[variant])
 	if why == "" && plan.Split != "" {
@@ -369,7 +375,7 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 		if span == [2]float64{} { // the whole clip (new_take via lego)
 			span = [2]float64{clips[0].In, clips[0].Out}
 		}
-		inputs = legoInputs(w, node, *plan.Track, lego, body, made, span, body.From != nil)
+		inputs = legoInputs(w, node, *plan.Track, variant, lego, body, made, span, body.From != nil)
 		plan.Estimate = regenEstimate("lego", variant, "", songS, rangeOf(body))
 		if body.Mode == "new_part" {
 			plan.Title = strings.TrimSpace(title + " · " + partWord(*plan.Track))
@@ -430,7 +436,7 @@ func legoContext(doc mixer.Doc, takes map[string]dto.MixTake, c *mixer.Clip, hea
 // hears 30 s each side, the whole clip all of it), the text (absent: the part's name), the lyrics only for a sung part
 // (BPM and key never: upstream's Lego sets none), the 2B base. The fake (echo-repaint) repaints the first context
 // take over the span.
-func legoInputs(w registry.Workflow, node, track string, context []string, body *dto.MixRegenerate, made json.RawMessage,
+func legoInputs(w registry.Workflow, node, track, variant string, context []string, body *dto.MixRegenerate, made json.RawMessage,
 	span [2]float64, ranged bool) map[string]any {
 	in := map[string]any{node + ".span": map[string]any{"start": span[0], "end": span[1]}}
 	if strings.HasSuffix(w.Nodes[node].Kind, "/lego") {
@@ -466,7 +472,7 @@ func legoInputs(w registry.Workflow, node, track string, context []string, body 
 		}
 	}
 	if m, ok := w.Nodes["model"]; ok && strings.HasSuffix(m.Kind, "/model") {
-		in["model.variant"] = "base-2b"
+		in["model.variant"] = variant
 	}
 	return in
 }

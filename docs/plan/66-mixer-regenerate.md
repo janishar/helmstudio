@@ -372,3 +372,25 @@ part), MIDI or piano roll, Extend inside the Mixer (Create has it).
 8. Lego: **now**; download the **2B base** (`ACE-Music/acestep-v15-base`, MIT) first, XL base after (owner, 2026-12-08: "Now (download base)"). Lego moves from candidate to a phase of this build.
 9. Snap: **beat** when the mix has a bpm, else 0.1 s (owner, 2026-12-08: "yes beat").
 10. Card: **a run card** with the estimate before regenerate_part runs, in the Assistant (helm mcp runs it as asked) (owner, 2026-12-08: "Run card").
+
+## Lego on the XL base (alpha.13 row 57, 2026-12-09)
+
+Owner: "The XL base model for Lego download it" (downloaded to `ACE-Step-1.5-XL-Base`; the Create variant `xl-base` is
+row 56). API 1.157: `variant` `base-2b` (default) or `xl-base` picks Lego's model; the bases are for Lego only (422
+`variant is turbo-2b, xl-turbo or xl-sft` elsewhere). Same stage and settings (50 steps, APG 7); only the model differs.
+Page: the New part popover's Model chip is "2B base ▾" (2B base ✓ · XL base "richer"); the Assistant card and
+`regenerate_part`/helm mcp take `variant: xl-base`.
+
+**Default decided: 2B base.** The XL base card says "higher quality ... richer audio" in general and names no Lego
+advantage; XL base is about 12 % slower (0.85 vs 0.76 s per second heard) and has the larger peak (23.0 vs 22.1 GB).
+No listen test says it holds for Lego, so the cheaper one stays the default; the chip is one tap. Revisit after the
+open listen test.
+
+Measured (M5 Pro 64 GB, MPS, 92 s heard: 32 s part, 30 s each side, 50 steps, guidance 7, a synthetic context):
+
+| Lego, XL base | Lego s | Decode s | Peak | Resident |
+|---|---|---|---|---|
+| first run, DiT already read once | 91.2 | 3.3 | 21.7 GB | 11.8 GB |
+| **warm** (another seed) | **74.3** | **3.6** | 23.0 GB | 11.8 GB |
+
+Estimate: 0.85 s per second heard (studio `legoXLPerS`, web `LEGO_PER_S`).

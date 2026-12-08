@@ -29,8 +29,8 @@ Inspector's Range, Regenerating and Versions, the crossfade mark and the version
   on New take via Lego). Cover: Keep slider (`rg-sl`,
   `a1`) and its value, default 0.6.
 - Chips (`c` ▾ menus): Via ▾ (stems only: Song, then split ✓ · Stem only · Lego "2B base"; Lego greyed "Repaint or
-  New take" on Cover, "Not for other", "One stem"), Model ▾ (XL turbo ✓ · XL sft "best" · 2B turbo "fast"; Lego: a
-  plain `c` "2B base", no menu), Takes ▾ (1 take · 2 takes). New part: Part ▾ (ACE-Step's twelve: Vocals · Backing
+  New take" on Cover, "Not for other", "One stem"), Model ▾ (XL turbo ✓ · XL sft "best" · 2B turbo "fast"; Lego: `c` "2B base ▾",
+  menu 2B base ✓ · XL base "richer"), Takes ▾ (1 take · 2 takes). New part: Part ▾ (ACE-Step's twelve: Vocals · Backing
   vocals · Drums · Bass · Guitar · Keyboard · Percussion · Strings ✓ · Synth · FX · Brass · Woodwinds) instead of Via
   ▾. Stem only adds the `warn` line "May add
   other instruments".
@@ -55,7 +55,7 @@ Inspector's Range, Regenerating and Versions, the crossfade mark and the version
 
 ## New part (RG6, plan 66 phase 7)
 
-Lego on the 2B base: one part made to fit the song in the range, landing on a new track named by the part, after the
+Lego on the 2B base (or the XL base): one part made to fit the song in the range, landing on a new track named by the part, after the
 clip's (one clip on the range). Opened from Add + › New part (the picked music clip, else the one under the playhead;
 greyed "16 tracks at most", "No music"), the range menu, or Regenerate part › New part. The popover opens on its New
 part tab; the running lane reads "New part 42%".

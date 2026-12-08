@@ -30,6 +30,8 @@ import {
   type Range,
   type Regen,
   type RegenMode,
+  LEGO_MODELS,
+  type LegoModel,
   type Variant,
 } from "@/lib/mixer";
 
@@ -66,6 +68,7 @@ export function RegenPopover({
   const [via, setVia] = useState<"song" | "stem" | "lego">("song");
   const [part, setPart] = useState<LegoTrack>("strings");
   const [variant, setVariant] = useState<Variant>("xl-turbo");
+  const [legoModel, setLegoModel] = useState<LegoModel>("base-2b");
   const [takes, setTakes] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -135,7 +138,7 @@ export function RegenPopover({
   const songS = take?.duration_s ?? len;
   const est =
     (lego
-      ? regenEstimate(mode, "base-2b", "", songS, span ? len : 0)
+      ? regenEstimate(mode, legoModel, "", songS, span ? len : 0)
       : regenEstimate(mode, variant, split, songS, len)) * takes;
   const chip = (label: string, items: Item[], title: string) => (
     <button
@@ -158,7 +161,7 @@ export function RegenPopover({
         ...((mode !== "new_take" || lego) && text.trim() && { text: text.trim() }),
         ...(mode === "cover" && { keep }),
         ...(mode === "new_part" ? { track: part } : stem && { via: v }),
-        ...(!lego && { variant }),
+        ...(lego ? legoModel !== "base-2b" && { variant: legoModel } : { variant }),
         takes,
       });
       onDone(g);
@@ -300,9 +303,17 @@ export function RegenPopover({
             "Via",
           )}
         {lego ? (
-          <span className="c" aria-disabled="true">
-            2B base
-          </span>
+          chip(
+            LEGO_MODELS.find(([x]) => x === legoModel)![1],
+            LEGO_MODELS.map(([x, label, note]) => ({
+              id: `model.${x}`,
+              label,
+              meta: x === legoModel ? undefined : note,
+              checked: x === legoModel,
+              onPick: () => setLegoModel(x),
+            })),
+            "Model",
+          )
         ) : (
           chip(
             VARIANTS.find(([x]) => x === variant)![1],

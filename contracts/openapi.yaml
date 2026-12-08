@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.156.0
+  version: 1.157.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -4493,7 +4493,7 @@ paths:
         202 `MixRegen` (state running); the result is placed at the mix's latest revision as one revision by studio
         (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)`, `Can't regenerate: …` (no runner
         that can, the model not on this Mac; as Split stems). 422 `Music only`, `Range 3-90 s`, `Outside the clip`,
-        `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base): `new_part`
+        `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base; from 1.157 the XL base by `variant`): `new_part`
         makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
         against its song's other stems. 422 `Name the part`, `One clip for a new part`, `16 tracks at most`, `Lego
         can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`.
@@ -11431,7 +11431,7 @@ components:
         text: {type: string, maxLength: 2000, description: 'the style (absent: the source song''s own caption); Lego: the part''s character (absent: the part''s name)'}
         keep: {type: number, minimum: 0, maximum: 1, description: 'cover only: how close to stay (absent: 0.6)'}
         via: {type: string, enum: [song, stem, lego], description: 'a stem: song (its source repainted, split again; the default), stem (the stem itself; may add other instruments) or lego (1.156: the part made anew against the song''s other stems on the mix; repaint and new_take); ignored for a track that is not a stem'}
-        variant: {type: string, enum: [turbo-2b, xl-turbo, xl-sft], description: 'the ACE-Step model (absent: xl-turbo); Lego always runs on the 2B base'}
+        variant: {type: string, enum: [turbo-2b, xl-turbo, xl-sft, base-2b, xl-base], description: 'the ACE-Step model (absent: xl-turbo). Lego (new_part, via lego; from 1.157): base-2b (absent, or any other value) or xl-base; the two bases are for Lego only (422 `variant is turbo-2b, xl-turbo or xl-sft`)'}
         takes: {type: integer, enum: [1, 2], description: 'runs at once (absent: 1): the first done is placed, the other kept as a version'}
         track: {$ref: '#/components/schemas/LegoTrack', description: 'from 1.156: new_part''s part (required there; else not allowed)'}
     MixRegen:

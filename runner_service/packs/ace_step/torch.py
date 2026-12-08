@@ -14,7 +14,7 @@ compose / repaint / cover / extend: the pipeline's __call__ with output_type lat
   XL sft, 2B base and XL base: 50 steps, the pipeline's APG at the Guidance scale, as the authors' sampler runs SFT),
   a cancel point and a progress step per step. Text to music with the plan's codes is the repo's cover task (the
   pipeline switches itself, as the repo's handler does). Extend is a repaint of silence past the song's edge.
-lego (plan 66 phase 7, the 2B base only): one named part against a context, the part alone (silent outside its range).
+lego (plan 66 phase 7, the 2B base or the XL base): one named part against a context, the part alone (silent outside its range).
 decode: the VAE (float16, tiled past 512 latent frames), the pipeline's two-stage levelling (peak > 1 divided out,
   then -1 dBFS peak); a repaint's or extend's outside part is the source's own samples (10 ms crossfades). A repaint
   with context_s (plan 66) runs on the range plus that much each side and goes back into the whole source unlevelled. A song
@@ -530,8 +530,8 @@ def lego(ctx, params: dict, inputs: dict) -> dict:
     "Lego (Base Model Only)": the instruction names the track, the caption its character, no BPM or key). The DiT
     hears the range plus context_s each side; the part comes out alone, as long as the context, silent outside the
     range (10 ms ramps), at its own level."""
-    if inputs["model"].variant != "base-2b":
-        raise RunError(f"{ctx.node}: Lego runs on the 2B base model")
+    if inputs["model"].variant not in ("base-2b", "xl-base"):
+        raise RunError(f"{ctx.node}: Lego runs on the 2B base or XL base model")
     rows = [source_audio(ctx, r["audio"], f"context[{i + 1}].audio") for i, r in enumerate(params["context"])]
     if not rows:
         raise RunError(f"{ctx.node}.context: give the song or its parts")

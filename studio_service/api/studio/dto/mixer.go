@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/helmstudio/helmgo/utility"
@@ -53,7 +54,7 @@ type MixRegenerate struct {
 var (
 	RegenModes    = []string{"repaint", "cover", "new_take", "new_part"}
 	RegenVias     = []string{"song", "stem", "lego"}
-	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft"}
+	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft", "base-2b", "xl-base"}
 	LegoTracks    = []string{"vocals", "backing_vocals", "drums", "bass", "guitar", "keyboard", "percussion", "strings",
 		"synth", "fx", "brass", "woodwinds"}
 )
@@ -82,6 +83,8 @@ func (b *MixRegenerate) Validate() string {
 	case b.Via != nil && !slices.Contains(RegenVias, *b.Via):
 		return "via is song, stem or lego"
 	case b.Variant != nil && !slices.Contains(RegenVariants, *b.Variant):
+		return "variant is turbo-2b, xl-turbo, xl-sft, base-2b or xl-base"
+	case b.Variant != nil && strings.HasSuffix(*b.Variant, "base") && b.Mode != "new_part" && (b.Via == nil || *b.Via != "lego"):
 		return "variant is turbo-2b, xl-turbo or xl-sft"
 	case b.Takes != nil && *b.Takes != 1 && *b.Takes != 2:
 		return "takes is 1 or 2"

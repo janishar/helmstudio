@@ -118,7 +118,7 @@ describe("New part (Lego, board RG6)", () => {
     const f = pop({ from: 48, to: 80 }, "new_part");
     expect(screen.getByText("Strings")).toBeTruthy();
     expect(screen.getByText("Part: Strings ▾")).toBeTruthy();
-    expect(screen.getByText("2B base")).toBeTruthy();
+    expect(screen.getByText("2B base ▾")).toBeTruthy();
     expect(screen.queryByText("Via song ▾")).toBeNull();
     expect(screen.getByText("≈ 1:10")).toBeTruthy(); // 0.76 × 92 s heard, as studio
     fireEvent.change(screen.getByLabelText("Style"), { target: { value: "warm legato strings" } });

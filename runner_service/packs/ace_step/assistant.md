@@ -29,7 +29,7 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - **ACE-Step Repaint** (`ace-step-repaint`): a song and a range (span); only the range changes. [pack]
 - **ACE-Step Cover** (`ace-step-cover`): a song in a new style; Keep the song (0..1) is how close to stay. [pack]
 - **ACE-Step Extend** (`ace-step-extend`): Add seconds at the End or Start; the song may last at most 600 s. [pack]
-- **ACE-Step Lego** (`ace-step-lego`, 2B base): one part to fit a song; not listed, run through the Mixer
+- **ACE-Step Lego** (`ace-step-lego`, 2B base or XL base): one part to fit a song; not listed, run through the Mixer
   (regenerate_part). [pack]
 
 ## Settings
@@ -84,7 +84,7 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
   lego on a stem, the other stems of its song (the stem itself left out, so it is made anew, not copied). [plan 66]
 - BPM and key are not set for Lego (upstream leaves them out); the context carries the time and key. For a vocal
   part give the lyrics; else it is instrumental. [lego]
-- The 2B base model only (50 steps with guidance 7): about 70 s warm for a 32 s part (92 s heard) on a 64 GB Mac.
+- The 2B base (default) or the XL base (`variant: xl-base`, richer, about 12 % slower), 50 steps with guidance 7: about 70 s (XL base 78 s) warm for a 32 s part (92 s heard) on a 64 GB Mac.
   The part comes out alone, silent outside its range, at its own level; it lands as a new track (new_part) or as a version of the stem (via lego). [pack] [plan 66]
 - Range 3-90 s, the model hearing 30 s each side, as Repaint. [plan 66]
 

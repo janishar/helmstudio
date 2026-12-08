@@ -78,6 +78,10 @@
   64 GB, MPS, golden music-xlbase-s42: 30 s instrumental, seed 42): 82.2 s cold from the T9 (plan 28.9, compose
   51.2) / 38.3 s warm (plan 13.6, compose 23.6), 24.5 GB peak, 18.7 GB resident; compose 4.7 GB over resident,
   under decode's (the stage's `peak_gb` holds).
-- Lego (plan 66 phase 7) runs only on the 2B base (base-2b, fp32, 50 steps, APG 7): a 32 s part with 30 s each side
+- Lego (plan 66 phase 7) runs on the two bases: the 2B base (base-2b, fp32, 50 steps, APG 7) and, from alpha.13 row 57,
+  the XL base (xl-base, bf16, same stage and settings): a 32 s part with 30 s each side (92 s heard) on the XL base
+  74.3 s + decode 3.6 s warm (first run in a process 91.2 s, the model still loading; cold with the DiT from the T9
+  101.6 s), peak 23.0 GB, resident 11.8 GB (M5 Pro 64 GB, MPS, a synthetic 92 s context, seed varied; the 2B base in the
+  same bench 80.8 s cold, 22.1 GB). The 2B base: a 32 s part with 30 s each side
   (92 s heard) 66.4 s + decode 3.3 s warm, 77 s cold with the files cached, 140 s on the first read from the T9; peak
   22.6 GB, resident 11.5 GB. Its output is the part alone; no levelling (it sits in a mix).
