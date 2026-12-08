@@ -386,14 +386,14 @@ type RunsCreateError struct {
 // SubjectMemory is pipelines' request/reply subject for a pipeline's memory (API 1.14).
 const SubjectMemory = "pipelines.memory"
 
-// MemoryRequest is the pipelines.memory request (bare JSON): list, create, delete or clear, in the owner's namespace.
+// MemoryRequest is the pipelines.memory request (bare JSON): list, create, edit, delete or clear, in the owner's namespace.
 type MemoryRequest struct {
 	OwnerID    string  `json:"owner_id"`
-	Op         string  `json:"op"` // list | create | delete | clear
+	Op         string  `json:"op"` // list | create | edit | delete | clear
 	PipelineID string  `json:"pipeline_id"`
 	Kind       *string `json:"kind,omitempty"`    // list
-	ItemID     *string `json:"item_id,omitempty"` // delete
-	Text       *string `json:"text,omitempty"`    // create
+	ItemID     *string `json:"item_id,omitempty"` // edit, delete
+	Text       *string `json:"text,omitempty"`    // create, edit
 	Key        *string `json:"key,omitempty"`     // create
 }
 

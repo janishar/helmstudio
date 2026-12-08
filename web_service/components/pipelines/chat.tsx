@@ -2,9 +2,11 @@
 // The director's chat (docs/mock/DirectorChat.dc.html's aside, plan 16.4 Chat): the batch's messages oldest first, the
 // director's state, each director message's tool calls collapsed, notices (a rejected row's reason, a cap) in the
 // warning tone, and the composer. Live from the batch's events (`chat`, and `batch` for the state). Every message is
-// rendered as text: React escapes it, nothing is parsed as HTML.
+// rendered as text: React escapes it, nothing is parsed as HTML. Plan 62 PD6: the header, the thread and the composer.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ErrorNote, Info } from "@/components/kit";
+import { Copy, X } from "lucide-react";
+import { mod, openMenu } from "@/components/context-menu";
+import { EmptyState, ErrorNote } from "@/components/kit";
 import { followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, type S } from "@/lib/api";
 import {
@@ -82,6 +84,9 @@ export function useChat(batchId: string | null) {
   return { view, error, send, load };
 }
 
+/** The director's thread (plan 62 PD6): "Director · Batch 12", its state and wakes (3/100), ×; the messages as a
+ * thread (a notice as a "—" line, tool calls folded under "2 tool calls ›", a message's right-click Copy), "No
+ * messages" when empty, and the composer (⌘↵ sends). */
 export function ChatPanel({
   batch,
   chat,
@@ -108,82 +113,88 @@ export function ChatPanel({
     if (await chat.send(t)) setText("");
     setSending(false);
   }
+  const copy = (m: { text: string }) => ({
+    title: "Message",
+    items: [
+      {
+        id: "chat.copy",
+        label: "Copy",
+        icon: Copy,
+        onPick: () => void navigator.clipboard?.writeText(m.text),
+      },
+    ],
+  });
   return (
     <section aria-label="Chat with director" className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 flex items-center font-display text-base font-bold">
-          Director
-          <Info>
-            It has its own thread for this batch. It never waits on runs: it answers, searches the
-            gallery, reads the library and memory, adds rows and changes rows not yet started, each
-            through Submit&apos;s checks. It wakes on your message or when a row ends.
-          </Info>
-        </h2>
-        <span className="flex items-center gap-2">
-          {v && (
-            <span className={TONE[v.director.state]}>
-              {directorState(v.director).split(" · ")[0]}
-            </span>
-          )}
-          {onClose && (
-            <button type="button" className="chip h-7" onClick={onClose}>
-              Close
-            </button>
-          )}
-        </span>
+      <div className="flex items-center gap-2">
+        <h2 className="m-0 min-w-0 flex-1 truncate text-title">Director · {batch.title}</h2>
+        {v && (
+          <span className={TONE[v.director.state]} title={directorState(v.director)}>
+            {directorState(v.director).split(" · ")[0]}
+          </span>
+        )}
+        {v && (
+          <span className="mono text-micro text-t2" aria-label="Wakes">
+            {v.director.wakes}/{v.director.max_wakes}
+          </span>
+        )}
+        {onClose && (
+          <button
+            type="button"
+            aria-label="Close"
+            className="grid size-8 place-items-center rounded-full text-t2 hover:bg-s3"
+            onClick={onClose}
+          >
+            <X size={16} aria-hidden />
+          </button>
+        )}
       </div>
-      {v && (
-        <span className="text-[12px] text-t2">
-          wake {v.director.wakes} of at most {v.director.max_wakes} · {directorState(v.director)}
-        </span>
-      )}
       {chat.error && <ErrorNote onRetry={chat.load}>{chat.error}</ErrorNote>}
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto" aria-live="polite">
-        {v?.messages.length === 0 && (
-          <p className="m-0 text-[13px] text-t2">
-            No messages yet. Ask it something, or tell it which rows to add or change.
-          </p>
-        )}
-        {v?.messages.map((m) => (
-          <div
-            key={m.id}
-            className={`max-w-[92%] rounded-[18px] px-3 py-2 text-[13px] leading-[19px] break-words whitespace-pre-wrap ${
-              m.role === "user"
-                ? "self-end rounded-br-md bg-s4"
-                : m.role === "notice"
-                  ? "self-start text-[12px] text-warn shadow-[inset_0_0_0_1px_var(--warn)]"
+        {v?.messages.length === 0 && <EmptyState>No messages</EmptyState>}
+        {v?.messages.map((m) =>
+          m.role === "notice" ? (
+            <p key={m.id} className="m-0 self-center text-meta text-t2">
+              — {m.text}
+            </p>
+          ) : (
+            <div
+              key={m.id}
+              onContextMenu={(e) => openMenu(e, copy(m))}
+              className={`max-w-[92%] rounded-[18px] px-3 py-2 text-ui leading-[19px] break-words whitespace-pre-wrap ${
+                m.role === "user"
+                  ? "self-end rounded-br-md bg-s4"
                   : "self-start rounded-bl-md bg-s2"
-            }`}
-          >
-            {m.text}
-            {m.tool_calls.length > 0 && (
-              <details className="mt-1.5 text-[12px] text-t2">
-                <summary className="cursor-pointer">
-                  {m.tool_calls.length} tool call{m.tool_calls.length === 1 ? "" : "s"}
-                </summary>
-                {m.tool_calls.map((c) => (
-                  <div key={c.id} className="mono pt-0.5 pl-3 text-[11px]">
-                    {callLine(c)}
-                  </div>
-                ))}
-              </details>
-            )}
-          </div>
-        ))}
+              }`}
+            >
+              {m.text}
+              {m.tool_calls.length > 0 && (
+                <details className="mt-1.5 text-meta text-t2">
+                  <summary className="cursor-pointer list-none">
+                    {m.tool_calls.length} tool call{m.tool_calls.length === 1 ? "" : "s"} ›
+                  </summary>
+                  {m.tool_calls.map((c) => (
+                    <div key={c.id} className="mono pt-0.5 pl-3 text-micro">
+                      {callLine(c)}
+                    </div>
+                  ))}
+                </details>
+              )}
+            </div>
+          ),
+        )}
         <div ref={end} />
       </div>
-      <form className="flex flex-col gap-2" onSubmit={(e) => void submit(e)}>
-        <label htmlFor="chat-in" className="sr-only">
-          Message the director
-        </label>
+      <form className="flex items-end gap-2" onSubmit={(e) => void submit(e)}>
         <TextArea
           id="chat-in"
+          aria-label="Message the director"
           expand="Message"
-          className="in h-auto py-2"
-          rows={3}
+          className="in h-auto flex-1 py-2"
+          rows={2}
           maxLength={2000}
           disabled={!!closed || !v}
-          placeholder={closed || "Ask, or tell it which rows to add or change"}
+          placeholder={closed || "Message"}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -191,16 +202,13 @@ export function ChatPanel({
               (e.currentTarget.form as HTMLFormElement).requestSubmit();
           }}
         />
-        <div className="flex items-center justify-between gap-2">
-          <small className="text-[11px] text-t2">at most 6 a minute</small>
-          <button
-            type="submit"
-            className="key h-10 px-[18px]"
-            disabled={!!closed || !v || sending || !text.trim()}
-          >
-            Send
-          </button>
-        </div>
+        <button
+          type="submit"
+          className="key h-key px-[18px]"
+          disabled={!!closed || !v || sending || !text.trim()}
+        >
+          Send <kbd className="ml-1 font-mono text-micro opacity-70">{mod("↵")}</kbd>
+        </button>
       </form>
     </section>
   );

@@ -1,11 +1,11 @@
 "use client";
 // Small shared pieces: the logo, the theme select, the info button, error notes, a modal dialog and its footer, the
 // toast, empty and loading states, the page header, the Models link and an upload's state (plan 62 P1).
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { THEMES } from "@/lib/themes";
 import { progressText, type UploadProgress } from "@/lib/takes";
 import { OUTAGE_TEXT, useHealth } from "@/lib/health";
@@ -419,6 +419,31 @@ export function PageHeader({
       <span className="grow" />
       {children}
     </header>
+  );
+}
+
+/** The pipeline pages' breadcrumb (RedesignPipelinesEntry P5): a link per level above, then the page's own name as the
+ * page's h1 (display type); `after` sits on the same line (a version, a row's stepper). */
+export function Crumbs({
+  trail,
+  title,
+  after,
+}: {
+  trail: [ReactNode, string][];
+  title: ReactNode;
+  after?: ReactNode;
+}) {
+  return (
+    <nav aria-label="Breadcrumb" className="crumbs">
+      {trail.map(([label, href], i) => (
+        <Fragment key={i}>
+          <Link href={href}>{label}</Link>
+          <ChevronRight size={14} aria-hidden className="shrink-0" />
+        </Fragment>
+      ))}
+      <h1 className="m-0 min-w-0 truncate font-display text-display text-t1">{title}</h1>
+      {after}
+    </nav>
   );
 }
 

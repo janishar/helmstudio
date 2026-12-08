@@ -117,6 +117,23 @@ const test = {
   created_at: "2026-11-20T10:00:00Z",
 };
 
+describe("plan 62 P3, P4, PD3: the editor's header and inspector", () => {
+  it("the breadcrumb, Saved and Run ⌘↵ in the header; Kind Title ⋯ on a node; the empty inspector's keys", () => {
+    const { panel } = open();
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Pipelines" }).getAttribute("href")).toBe(
+      "/pipelines",
+    );
+    expect(screen.getByText("Saved")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Run / })).toBeTruthy();
+    expect(within(panel).getByText("Judge", { selector: "span" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /^More for / })).toBeTruthy();
+    act(() => canvas.at(-1)!.onSelect(null));
+    expect(within(panel).getByText("Edits change new batches only")).toBeTruthy();
+    expect(panel.textContent).toContain("Add");
+  });
+});
+
 describe("the Judge panel (PipelineGraph board)", () => {
   it("has only the board's controls and the four tiles from the pipeline's data", () => {
     const { panel } = open();
@@ -132,10 +149,13 @@ describe("the Judge panel (PipelineGraph board)", () => {
     expect(p.queryByRole("button", { name: /Remove check/ })).toBeNull();
     const tile = (name: string) => p.getByText(name).closest("label")!.querySelector("select")!;
     expect(tile("Keep").selectedOptions[0].textContent).toBe("Best 1 of 4");
+    // PD3.4: Checks, Outcome and Model are tabs
+    fireEvent.click(p.getByRole("tab", { name: "Model" }));
+    expect(p.getByRole("button", { name: "Open memory" })).toBeTruthy();
+    fireEvent.click(p.getByRole("tab", { name: "Outcome" }));
     expect(tile("If none pass").selectedOptions[0].textContent).toBe("Retry, max 2");
     expect(tile("On retry").value).toBe("rewrite");
     expect(tile("Then").selectedOptions[0].textContent).toBe("Ask me");
-    expect(p.getByRole("button", { name: "Open memory" })).toBeTruthy();
     // Then → a node, and back to Ask me: the branch's then set and dropped
     fireEvent.change(tile("Then"), { target: { value: "clip" } });
     expect(latest().edges.find((e) => e[0] === "judge")?.[1]).toMatchObject({ then: "clip" });
@@ -164,6 +184,7 @@ describe("the Judge panel (PipelineGraph board)", () => {
   it("tests the saved judge on picked takes and shows each verdict and reason", async () => {
     const { panel, posts } = open();
     answer("GET", { "/v1/studio/judge-tests/{test_id}": () => ({ data: test }) });
+    fireEvent.click(within(panel).getByRole("tab", { name: "Model" }));
     fireEvent.click(within(panel).getByRole("button", { name: "Test on takes" }));
     fireEvent.click(screen.getByRole("button", { name: "pick two" }));
     await waitFor(() =>
@@ -173,10 +194,13 @@ describe("the Judge panel (PipelineGraph board)", () => {
       }),
     );
     expect(await within(panel).findByText("queued…")).toBeTruthy();
-    const result = await within(panel).findByText("pass · keeps take 2", {}, { timeout: 4000 });
+    const result = await within(panel).findByText("Test · 2 takes · 1 kept", {}, { timeout: 4000 });
     const list = within(result.closest("section")!);
     expect(list.getByText("the fox has five legs")).toBeTruthy();
-    expect(list.getByText("fails: No extra or missing limbs")).toBeTruthy();
-    expect(list.getByText("kept")).toBeTruthy();
+    expect(list.getByText(/^No extra or missing limbs/)).toBeTruthy();
+    expect(list.getByText("Kept")).toBeTruthy();
+    // PD4: Clear drops the result, Test on takes comes back
+    fireEvent.click(list.getByRole("button", { name: "Clear" }));
+    expect(within(panel).getByRole("button", { name: "Test on takes" })).toBeTruthy();
   });
 });

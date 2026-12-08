@@ -1897,7 +1897,11 @@ export interface paths {
         delete: operations["studioDeleteMemoryItem"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Edit one memory item's text (an example or a note); batches already started keep their snapshot
+         * @description Plan 62 P8 (the Memory dialog's Edit). `text` is trimmed (blank: 422); the item keeps its kind, key, takes and source. Studio asks pipelines_service (`pipelines.memory` `edit`, 5 s: else 503) in each of the caller's pipelines until one has it.
+         */
+        patch: operations["studioEditMemoryItem"];
         trace?: never;
     };
     "/v1/studio/batches/{batch_id}/events": {
@@ -8037,6 +8041,9 @@ export interface components {
             error: string | null;
             /** Format: date-time */
             created_at: string;
+        };
+        MemoryPatch: {
+            text: string;
         };
         MemoryCreate: {
             /** Format: uuid */
@@ -15103,6 +15110,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioEditMemoryItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description memory item UUID (unknown, another user's or malformed = 404) */
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemoryPatch"];
+            };
+        };
+        responses: {
+            /** @description the item */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
     };

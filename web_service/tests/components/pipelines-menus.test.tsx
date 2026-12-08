@@ -10,10 +10,12 @@ import pipelineFixture from "../../../contracts/fixtures/http/Pipeline.valid.1.j
 import { Execution } from "@/components/pipelines/execution";
 import { Pipelines } from "@/components/pipelines/pipelines";
 import type { CanvasProps } from "@/components/pipelines/canvas";
-import { api, type S } from "@/lib/api";
+import type { S } from "@/lib/api";
 import { needsLayout } from "@/lib/pipeline-run";
 import type { PDoc } from "@/lib/pipeline";
 import { answer } from "./helpers";
+import { coverage } from "./coverage";
+import { Registry, ToolsContext } from "@/components/assistant/tools";
 
 const canvas: CanvasProps[] = [];
 vi.mock("next/dynamic", () => ({
@@ -89,23 +91,39 @@ function judged(): S<"RowExecution"> {
 }
 
 describe("Execution", () => {
-  it("opens Rename and All pipelines from the title, and renames the pipeline", async () => {
+  it("P5, P8: the breadcrumb with the row's stepper, attempts as tabs, a step's menu (PD10)", async () => {
     answer("GET", { "/v1/studio/hosts": () => ({ data: { hosts: [] } }) });
-    const patch = vi.spyOn(api, "PATCH").mockResolvedValue({
-      data: { ...pipelineFixture, title: "Night fox" },
-      error: undefined,
-      response: new Response(null, { status: 200 }),
-    } as never);
-    render(<Execution batch={{ ...batch, pipeline_id: pipelineFixture.id }} initial={exec} />);
-    const items = screen.getAllByRole("menuitem", { hidden: true }).map((m) => m.textContent);
-    expect(items[0]).toBe("Rename");
-    expect(items.at(-1)).toBe("All pipelines");
-    fireEvent.click(screen.getByRole("menuitem", { name: "Rename", hidden: true }));
-    const input = screen.getByRole("textbox", { name: "Title", hidden: true });
-    fireEvent.change(input, { target: { value: "Night fox" } });
-    fireEvent.submit(input.closest("form")!);
-    await waitFor(() => expect(screen.getByRole("button", { name: /Night fox/ })).toBeTruthy());
-    expect(patch.mock.calls[0][1]).toMatchObject({ body: { title: "Night fox" } });
+    const b = { ...batch, pipeline_id: pipelineFixture.id };
+    const reg = new Registry();
+    reg.setPath(`/pipelines/batches/${exec.batch_id}/rows/${exec.row}`);
+    render(
+      <ToolsContext value={reg}>
+        <Execution batch={b} initial={{ ...exec, attempts: 2, attempt: 2 }} />
+      </ToolsContext>,
+    );
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(
+      within(crumbs)
+        .getAllByRole("link")
+        .map((l) => l.getAttribute("href")),
+    ).toEqual([
+      "/pipelines?tab=batches",
+      `/pipelines/${pipelineFixture.id}`,
+      `/pipelines/batches/${exec.batch_id}`,
+    ]);
+    expect(within(crumbs).getByRole("heading", { level: 1 }).textContent).toBe(`Row ${exec.row}`);
+    expect(screen.getByRole("tab", { name: "Attempt 2" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    // a step's right-click: Show state, Retry from here, Copy state
+    const first = screen.getByRole("button", { name: /^Step 1: / }).closest("tr")!;
+    fireEvent.contextMenu(first, { button: 2, clientX: 10, clientY: 10 });
+    const labels = within(screen.getByRole("menu"))
+      .getAllByRole("menuitem")
+      .map((m) => m.querySelector(".lb")!.textContent);
+    expect(labels).toEqual(["Show state", "Retry from here", "Copy state"]);
+    const menus = exec.steps.map((t) => reg.current()!.spec.menu!(String(t.step))!.items);
+    expect(coverage("batches", menus).unlisted).toEqual([]);
   });
 
   it("folds a judge's checkpoints under one line that opens on click", () => {
@@ -156,8 +174,8 @@ describe("Execution", () => {
   });
 });
 
-describe("Pipelines panel", () => {
-  it("shows Run, Open graph and Duplicate; Rename and Delete in the ⋯ menu", () => {
+describe("Pipelines panel (PD1)", () => {
+  it("shows Run and Open; Duplicate, Rename and Delete… in the ⋯ menu", () => {
     answer("GET", {});
     render(
       <Pipelines
@@ -169,9 +187,8 @@ describe("Pipelines panel", () => {
     const aside = screen.getByRole("complementary", { name: "Selected pipeline" });
     const shown = within(aside)
       .getAllByRole("button")
-      .concat(within(aside).getAllByRole("link"))
       .map((b) => b.textContent);
-    expect(shown).toEqual(expect.arrayContaining(["Run", "Duplicate", "Open graph"]));
+    expect(shown).toEqual(expect.arrayContaining([expect.stringMatching(/^Run /), "Open"]));
     expect(shown).not.toContain("Rename");
     // plan 46: the ⋯ button opens the shared menu (the right-click's and the Assistant's too)
     fireEvent.click(within(aside).getByRole("button", { name: /^More for / }));
@@ -179,29 +196,30 @@ describe("Pipelines panel", () => {
     expect(
       within(menu)
         .getAllByRole("menuitem")
-        .map((m) => m.textContent),
-    ).toEqual(["Open", "Run…", "Rename", "Delete"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
+        .map((m) => m.querySelector(".lb")!.textContent),
+    ).toEqual(["Open", "Run…", "Duplicate", "Rename", "Delete…"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Rename/ }));
     expect(screen.getByRole("dialog", { name: "Rename pipeline", hidden: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: "New pipeline" })).toBeTruthy();
   });
 });
 
-describe("Menus 1.11: a Recent batches row's menu", () => {
-  it("Open takes, Execution view, Pick…, Retry, Copy inputs; greyed with why", async () => {
-    answer("GET", {
-      "/v1/studio/batches/{batch_id}/rows": () => ({
-        data: { rows: [{ row: 1, inputs: { prompt: "fox" } }], next_cursor: null },
-      }),
-    });
+describe("P2: a batch row's menu", () => {
+  it("Open, Pick, Retry failed, Pause, Run again, Copy id, Stop; greyed with why", async () => {
+    answer("GET", {});
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });
-    const b = { ...batch, counts: { ...batch.counts, waiting: 0, failed: 0 } };
+    const b = {
+      ...batch,
+      status: "done" as const,
+      counts: { ...batch.counts, waiting: 0, failed: 0 },
+    };
     render(
       <Pipelines
         initial={{ batches: [b], next_cursor: null }}
         pipelines={[pipelineFixture as unknown as S<"Pipeline">]}
         workflows={[]}
+        tab="batches"
       />,
     );
     const row = screen.getByText(b.title, { selector: "td *, td" }).closest("tr")!;
@@ -209,15 +227,17 @@ describe("Menus 1.11: a Recent batches row's menu", () => {
     const menu = screen.getByRole("menu");
     const items = within(menu).getAllByRole("menuitem");
     expect(items.map((m) => m.querySelector(".lb")!.textContent)).toEqual([
-      "Open takes",
-      "Execution view",
-      "Pick…",
-      "Retry",
-      "Copy inputs",
+      "Open",
+      "Pick",
+      "Retry failed",
+      "Pause",
+      "Run again",
+      "Copy id",
+      "Stop",
     ]);
-    expect(items[2].getAttribute("aria-disabled")).toBe("true");
-    expect(items[3].getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(items[4]);
-    await waitFor(() => expect(write).toHaveBeenCalledWith('{"prompt":"fox"}'));
+    const off = items.map((m) => m.getAttribute("aria-disabled") === "true");
+    expect(off).toEqual([false, true, true, true, false, false, true]);
+    fireEvent.click(items[5]);
+    await waitFor(() => expect(write).toHaveBeenCalledWith(b.id));
   });
 });

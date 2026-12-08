@@ -1,22 +1,22 @@
 "use client";
-// The review grid (docs/mock/Pipeline.dc.html's pick, plan 16.2 Gate): every row parked on a gate with its
-// candidates; pick 1 to keep of them, or none (try again, move on or fail, as the gate's branch says), per row and in
-// any order. Keyboard: arrows move between candidates, Space picks, Enter sends the pick, R rejects all, F opens the
-// focused take full screen. A row parked on a judge (docs/mock/JudgeReview.dc.html) opens with the judge's pick
-// pre-selected, each take's reason and checks, A agrees, and a note kept with the pick as a judge example; the
-// pipeline's Memory is the aside. Live from the batch's events. The mock's step strip, Add step, the motion prompt and
-// the step-settings panel belong to the pipeline's Studio view of a later milestone and are left out.
+// Pick as a culling screen (plan 62 P8; RedesignPipelinesEntry P5, P7): the breadcrumb (… › Batch 12 › Pick),
+// Memory · N (its dialog) and where you are ("3 of 20"); a strip of the rows waiting (and those picked here, done),
+// then the row picked from the strip: its candidates as a grid that fills the page, each with its judge checks
+// (Hands ✓ Text ✗) and the judge's pick marked; Note (a judge example kept with the pick), Reject R, Agree A,
+// Pick ↵. Keys: arrows move between candidates, Space picks, Enter sends, R rejects, A agrees, F full screen, J / K
+// the next / previous row. A row leaves once picked; the last one ends with "Batch 12 · all picked". Live from the
+// batch's events.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ErrorNote, Info } from "@/components/kit";
+import { Download, NotebookPen } from "lucide-react";
+import { Crumbs, EmptyState, ErrorNote, Toast } from "@/components/kit";
 import { FullScreen } from "@/components/media";
 import { menuGroups, openMenu } from "@/components/context-menu";
 import { takeGroups } from "@/components/take/dialogs";
-import { MemoryPanel } from "@/components/pipelines/memory";
-import { StateChip, followBatch } from "@/components/pipelines/pipelines";
+import { MemoryDialog, useMemory } from "@/components/pipelines/memory";
+import { followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, okOr, type S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
-import { Download } from "lucide-react";
 import { inputSummary } from "@/lib/batches";
 import { safeUrl } from "@/lib/format";
 import { gridMove, initialPick, rejectLabel, togglePick } from "@/lib/pipeline-run";
@@ -36,6 +36,15 @@ export function Review({
   const [items, setItems] = useState<Item[] | null>(initial?.review.items ?? null);
   const [error, setError] = useState("");
   const [full, setFull] = useState<{ item: Item; i: number } | null>(null);
+  // the row shown: the URL's #row-N, else the first waiting
+  const [cur, setCur] = useState<number | null>(() => {
+    const m = typeof location !== "undefined" ? /^#row-(\d+)$/.exec(location.hash) : null;
+    return m ? Number(m[1]) : null;
+  });
+  // rows picked here: they stay in the strip, done
+  const [doneRows, setDoneRows] = useState<{ row: number; thumb?: string | null }[]>([]);
+  const [allPicked, setAllPicked] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -62,8 +71,12 @@ export function Review({
     itemsRef.current = items;
   });
   const reload = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const [picks, setPicks] = useState(0);
+  const memory = useMemory(batch?.pipeline_id ?? null);
   const picked = useRef(new Set<number>()); // rows picked here whose pick pipelines has not taken yet
+  const reloadMemory = useRef(memory.load);
+  useEffect(() => {
+    reloadMemory.current = memory.load;
+  });
   useEffect(
     () =>
       followBatch(id, ["batch", "row"], (e) => {
@@ -72,7 +85,7 @@ export function Review({
         const r = e.data;
         const have = itemsRef.current?.find((x) => x.row === r.row);
         // pipelines took a pick (and wrote its judge example) only now: the memory reads again
-        if (r.status !== "waiting" && picked.current.delete(r.row)) setPicks((n) => n + 1);
+        if (r.status !== "waiting" && picked.current.delete(r.row)) void reloadMemory.current();
         if (r.status !== "waiting") {
           if (have) setItems((l) => l?.filter((x) => x.row !== r.row) ?? l);
         } else if (!have || have.visit !== r.parked?.visit || have.attempt !== r.attempt) {
@@ -83,17 +96,28 @@ export function Review({
     [id, load],
   );
 
-  const done = (row: number) => {
-    picked.current.add(row);
-    setPicks((n) => n + 1);
-    // keyboard review goes on: focus moves to the next waiting row's first take
-    const next =
-      items?.find((x) => x.row !== row && x.row > row) ?? items?.find((x) => x.row !== row);
-    setItems((l) => l?.filter((x) => x.row !== row) ?? l);
-    if (next)
-      requestAnimationFrame(() =>
-        document.querySelector<HTMLElement>(`#row-${next.row} [role=group] button`)?.focus(),
-      );
+  const list = items ?? [];
+  const at = Math.max(
+    0,
+    list.findIndex((x) => x.row === cur),
+  );
+  const item = list[at];
+  const go = (d: number) => {
+    if (!list.length) return;
+    setCur(list[(at + d + list.length) % list.length].row);
+  };
+
+  const done = (it: Item) => {
+    picked.current.add(it.row);
+    setDoneRows((l) => [
+      ...l.filter((x) => x.row !== it.row),
+      { row: it.row, thumb: it.candidates[0]?.thumb_url },
+    ]);
+    const rest = list.filter((x) => x.row !== it.row);
+    // the next waiting row (after this one, else the first)
+    setCur((rest.find((x) => x.row > it.row) ?? rest[0])?.row ?? null);
+    setItems((l) => l?.filter((x) => x.row !== it.row) ?? l);
+    if (!rest.length) setAllPicked(true);
   };
   // the assistant's pick at a gate (plan 18 §22.5): a card whose Yes sends the row's pick
   useScreenTools(
@@ -103,112 +127,190 @@ export function Review({
       items,
       pick: async (it, takeIds) => {
         await sendPick(id, it, takeIds);
-        done(it.row);
+        done(it);
       },
     }),
   );
   const summarise = inputSummary(
-    (items ?? []).map((x) => ({ inputs: x.inputs }) as unknown as S<"BatchRow">),
+    list.map((x) => ({ inputs: x.inputs }) as unknown as S<"BatchRow">),
   );
 
-  // the memory stays once a judge's row was here: the last pick's example shows after its row has gone
-  const judging = !!items?.some((x) => x.kind === "judge");
-  const [judges, setJudges] = useState(judging);
-  if (judging && !judges) setJudges(true);
+  // the strip: the rows waiting and those picked here, by row
+  const strip = [
+    ...list.map((x) => ({
+      row: x.row,
+      thumb: (x.suggested?.length
+        ? x.candidates.find((c) => c.take_id === x.suggested![0])
+        : x.candidates[0]
+      )?.thumb_url,
+      waiting: true,
+    })),
+    ...doneRows
+      .filter((d) => !list.some((x) => x.row === d.row))
+      .map((d) => ({ ...d, waiting: false })),
+  ].sort((a, b) => a.row - b.row);
+  const counts = memory.list?.counts;
+  const batchHref = `/pipelines/batches/${id}`;
+
   return (
-    <>
-      <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-5 pt-4 pb-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="m-0 flex items-center font-display text-[18px] font-bold tracking-[0.02em]">
-            {/* the title leads back to its batch (the board draws no back chevron) */}
-            <Link href={`/pipelines/batches/${id}`} title="The batch">
-              {batch?.title ?? "Review"}
-            </Link>
-            <Info>
-              Parked rows hold nothing in the queue: pick in any order. A judge&apos;s pick is
-              pre-selected: A agrees, a click changes it. Arrows move, Space picks, Enter sends, R
-              rejects all, F shows a take full screen.
-            </Info>
-          </h1>
-          {items && (
-            <span className="rounded-full bg-s2 px-2.5 py-1 text-[12px] font-medium text-t2">
-              {items.length} row{items.length === 1 ? "" : "s"} waiting for a pick
-            </span>
-          )}
-          <div className="grow" />
-          {batch && <StateChip batch={batch} />}
-        </div>
-        {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
-        {items?.length === 0 && (
-          <p className="text-t2">
-            No row is waiting for a pick.{" "}
-            <Link href={`/pipelines/batches/${id}`} className="underline">
-              Back to the batch
-            </Link>
-          </p>
+    <main id="main" className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 px-5 pb-5">
+      <header className="flex h-header shrink-0 items-center gap-2.5">
+        <Crumbs
+          trail={[
+            ["Pipelines", "/pipelines?tab=batches"],
+            ...(batch?.pipeline_id
+              ? [
+                  [
+                    `${batch.pipeline_title ?? "Pipeline"} v${batch.pipeline_version}`,
+                    `/pipelines/${batch.pipeline_id}`,
+                  ] as [string, string],
+                ]
+              : []),
+            [batch?.title ?? "Batch", batchHref],
+          ]}
+          title="Pick"
+        />
+        <span className="grow" />
+        {batch?.pipeline_id && (
+          <button
+            type="button"
+            className="chip h-chip-sm"
+            aria-haspopup="dialog"
+            onClick={() => setMemoryOpen(true)}
+          >
+            Memory · {counts ? counts.judge_example + counts.note : "—"}
+          </button>
         )}
-        {items?.map((it) => (
-          <ReviewRow
-            key={`${it.row}:${it.attempt}:${it.gate}:${it.visit}`}
-            batchId={id}
-            item={it}
-            inputs={summarise({ inputs: it.inputs } as unknown as S<"BatchRow">)}
-            onDone={() => done(it.row)}
-            onError={setError}
-            onFull={(i) => setFull({ item: it, i })}
-          />
-        ))}
-        {full && (
-          <FullScreen
-            take={
-              {
-                id: full.item.candidates[full.i].take_id,
-                kind: full.item.candidates[full.i].kind,
-                title: `Row ${full.item.row}${full.item.candidates[full.i].seed != null ? ` · seed ${full.item.candidates[full.i].seed}` : ""}`,
-                url: full.item.candidates[full.i].url,
-                thumb_url: full.item.candidates[full.i].thumb_url,
-                video: full.item.candidates[full.i].video,
-              } as S<"Take">
-            }
-            onClose={() => setFull(null)}
-            onStep={(d) =>
-              setFull(
-                (f) =>
-                  f && {
-                    ...f,
-                    i: (f.i + d + f.item.candidates.length) % f.item.candidates.length,
-                  },
-              )
-            }
-          />
+        {items && (
+          <span className="mono text-meta text-t2">
+            {list.length ? `${at + 1} of ${list.length}` : "0 left"}
+          </span>
         )}
-      </main>
-      {judges && batch?.pipeline_id && (
-        <aside
-          aria-label="Memory"
-          className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-3.5 px-[18px] pt-4 pb-6 md:ml-0"
+      </header>
+      {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
+      {items?.length === 0 ? (
+        <EmptyState
+          action={
+            <Link href={batchHref} className="chip">
+              Back to batch
+            </Link>
+          }
         >
-          <MemoryPanel
-            key={picks}
-            pipelineId={batch.pipeline_id}
-            title={batch.pipeline_title ?? batch.title}
-          />
-        </aside>
+          Nothing to pick
+        </EmptyState>
+      ) : (
+        <div className="flex min-h-0 flex-1 gap-4">
+          <nav
+            aria-label="Rows"
+            className="flex w-[150px] shrink-0 flex-col gap-1.5 overflow-y-auto"
+          >
+            {strip.map((s) => (
+              <button
+                key={s.row}
+                type="button"
+                aria-current={item?.row === s.row ? "true" : undefined}
+                disabled={!s.waiting}
+                aria-label={`Row ${s.row}${s.waiting ? ", waiting" : ", picked"}`}
+                className={`flex items-center gap-2 rounded-field p-1.5 text-left ${item?.row === s.row ? "bg-s3 shadow-[inset_0_0_0_1px_var(--ln)]" : "hover:bg-s2"} disabled:opacity-60`}
+                onClick={() => setCur(s.row)}
+              >
+                <span className="mono w-[22px] text-micro text-t2">{s.row}</span>
+                <span className="block h-[50px] w-[88px] overflow-hidden rounded-lg bg-s4">
+                  {s.thumb && (
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={safeUrl(s.thumb)}
+                      alt=""
+                      className="size-full object-cover"
+                    />
+                  )}
+                </span>
+                <i
+                  aria-hidden
+                  className={`size-[7px] shrink-0 rounded-full ${s.waiting ? "sb-wait" : "sb-done"}`}
+                />
+              </button>
+            ))}
+          </nav>
+          {item && (
+            <Cull
+              key={`${item.row}:${item.attempt}:${item.gate}:${item.visit}`}
+              batchId={id}
+              item={item}
+              inputs={summarise({ inputs: item.inputs } as unknown as S<"BatchRow">)}
+              onDone={() => done(item)}
+              onError={setError}
+              onFull={(i) => setFull({ item, i })}
+              onRow={go}
+            />
+          )}
+        </div>
       )}
-    </>
+      {allPicked && batch && (
+        <Toast
+          tone="ok"
+          onClose={() => setAllPicked(false)}
+          actions={
+            <Link href={batchHref} className="lk">
+              Open
+            </Link>
+          }
+        >
+          {batch.title} · all picked
+        </Toast>
+      )}
+      {full && (
+        <FullScreen
+          take={
+            {
+              id: full.item.candidates[full.i].take_id,
+              kind: full.item.candidates[full.i].kind,
+              title: `Row ${full.item.row}${full.item.candidates[full.i].seed != null ? ` · seed ${full.item.candidates[full.i].seed}` : ""}`,
+              url: full.item.candidates[full.i].url,
+              thumb_url: full.item.candidates[full.i].thumb_url,
+              video: full.item.candidates[full.i].video,
+            } as S<"Take">
+          }
+          onClose={() => setFull(null)}
+          onStep={(d) =>
+            setFull(
+              (f) =>
+                f && {
+                  ...f,
+                  i: (f.i + d + f.item.candidates.length) % f.item.candidates.length,
+                },
+            )
+          }
+        />
+      )}
+      {batch?.pipeline_id && (
+        <MemoryDialog
+          open={memoryOpen}
+          onClose={() => {
+            setMemoryOpen(false);
+            void memory.load();
+          }}
+          pipelineId={batch.pipeline_id}
+          title={batch.pipeline_title ?? batch.title}
+        />
+      )}
+    </main>
   );
 }
 
 /** "gave up after 2 retries" (docs/mock/JudgeReview): a judge that found none that pass after looping back. */
 const gaveUp = (n: number) => `gave up after ${n} ${n === 1 ? "retry" : "retries"}`;
 
-function ReviewRow({
+/** One row's candidates, culled. */
+function Cull({
   batchId,
   item,
   inputs,
   onDone,
   onError,
   onFull,
+  onRow,
 }: {
   batchId: string;
   item: Item;
@@ -216,17 +318,19 @@ function ReviewRow({
   onDone: () => void;
   onError: (m: string) => void;
   onFull: (i: number) => void;
+  /** J / K: the next (+1) or previous (−1) waiting row */
+  onRow: (d: number) => void;
 }) {
   const [picked, setPicked] = useState<string[]>(() => initialPick(item));
   const [note, setNote] = useState("");
+  const [noting, setNoting] = useState(false);
   const judge = item.kind === "judge";
   const suggested = item.suggested ?? [];
-  const same = (a: string[]) =>
-    a.length === suggested.length && a.every((x) => suggested.includes(x));
   const [focus, setFocus] = useState(0);
   const [busy, setBusy] = useState(false);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const n = item.candidates.length;
+  const cols = n > 4 ? 4 : n > 1 ? 2 : 1;
 
   async function send(body: S<"BatchPick">) {
     if (busy) return;
@@ -251,183 +355,208 @@ function ReviewRow({
   const reject = () => void send({ gate: item.gate, reject: true, ...withNote });
   const agree = () =>
     judge && suggested.length && void send({ gate: item.gate, take_ids: suggested, ...withNote });
-  const idx = (t: string) => item.candidates.findIndex((c) => c.take_id === t) + 1;
+
+  // the keys work anywhere on the page but in a field
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  useEffect(() => {
+    keys.current = (e) => {
+      const t = e.target as HTMLElement;
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        t.closest("input, textarea, dialog, [role=menu]") ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      const k = e.key;
+      if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(k)) {
+        e.preventDefault();
+        const to = gridMove(focus, k, n, cols);
+        setFocus(to);
+        refs.current[to]?.focus();
+      } else if (k === "Enter") {
+        e.preventDefault();
+        pick();
+      } else if (k === " " && t.tagName !== "BUTTON") {
+        e.preventDefault();
+        setPicked((p) => togglePick(p, item.candidates[focus].take_id, item.keep));
+      } else if (k.toLowerCase() === "r") {
+        e.preventDefault();
+        reject();
+      } else if (k.toLowerCase() === "a" && judge) {
+        e.preventDefault();
+        agree();
+      } else if (k.toLowerCase() === "f") {
+        e.preventDefault();
+        onFull(focus);
+      } else if (k.toLowerCase() === "j" || k.toLowerCase() === "k") {
+        e.preventDefault();
+        onRow(k.toLowerCase() === "j" ? 1 : -1);
+      }
+    };
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
 
   return (
     <section
       id={`row-${item.row}`}
       aria-labelledby={`rv-${item.row}`}
-      className="panel flex flex-col gap-3.5 p-5"
-      style={{ background: "var(--in)" }}
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={`rv-${item.row}`} className="m-0 font-display text-[20px] font-bold">
-          Row {item.row} ·{" "}
-          {judge
-            ? `${item.gate_title ?? "Judge"} ${suggested.length ? `suggests ${suggested.length === 1 ? `take ${idx(suggested[0])}` : `${suggested.length} takes`}` : "found none that pass"}`
-            : (item.gate_title ?? `Pick ${item.keep === 1 ? "one" : `up to ${item.keep}`}`)}
+      <div className="flex min-w-0 items-baseline gap-2">
+        <h2 id={`rv-${item.row}`} className="m-0 shrink-0 font-display text-[20px] font-bold">
+          Row {item.row}
         </h2>
-        <span className="max-w-[60%] truncate text-[12px] text-t2" title={inputs}>
-          {inputs}
-          {inputs && " · "}
-          {item.keep === 1 ? "pick 1" : `pick 1 to ${item.keep}`} of {n}
-          {item.visit > 1 && ` · attempt ${item.visit}`}
-          {judge && item.verdict === "fail" && item.visit > 1 && ` · ${gaveUp(item.visit - 1)}`}
-          {item.model && ` · ${item.model}`}
+        <span className="mono min-w-0 truncate text-micro text-t2" title={inputs}>
+          {[
+            inputs,
+            item.keep > 1 && `pick 1 to ${item.keep}`,
+            item.visit > 1 && `attempt ${item.visit}`,
+            judge && item.verdict === "fail" && item.visit > 1 && gaveUp(item.visit - 1),
+            item.model,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
       <div
         role="group"
         aria-label={`Row ${item.row} candidates`}
-        className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-        onKeyDown={(e) => {
-          const k = e.key;
-          if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(k)) {
-            e.preventDefault();
-            // the columns as drawn (2 below lg, 4 from lg)
-            const cols = getComputedStyle(e.currentTarget).gridTemplateColumns.split(" ").length;
-            const to = gridMove(focus, k, n, cols);
-            setFocus(to);
-            refs.current[to]?.focus();
-          } else if (k === "Enter") {
-            e.preventDefault();
-            pick();
-          } else if (k.toLowerCase() === "r" && !e.metaKey && !e.ctrlKey) {
-            e.preventDefault();
-            reject();
-          } else if (k.toLowerCase() === "a" && !e.metaKey && !e.ctrlKey && judge) {
-            e.preventDefault();
-            agree();
-          } else if (k.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey) {
-            e.preventDefault();
-            onFull(focus);
-          }
-        }}
+        className="grid min-h-0 flex-1 gap-3"
+        style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}
       >
         {item.candidates.map((c, i) => {
           const on = picked.includes(c.take_id);
           const theirs = suggested.includes(c.take_id);
           return (
-            <div key={c.take_id} className="flex min-w-0 flex-col gap-1.5">
-              <button
-                ref={(el) => {
-                  refs.current[i] = el;
-                }}
-                type="button"
-                tabIndex={i === focus ? 0 : -1}
-                aria-pressed={on}
-                aria-label={`Take ${i + 1}${c.seed != null ? `, seed ${c.seed}` : ""}${theirs ? ", the judge's pick" : ""}${on ? ", picked" : ""}`}
-                className={`flex min-h-[150px] flex-col overflow-hidden rounded-field p-0 text-[12px] ${on ? "border-2 border-a2 bg-s1 text-t1" : "border border-dashed border-dash bg-panel text-t2"}`}
-                onFocus={() => setFocus(i)}
-                onClick={() => setPicked((p) => togglePick(p, c.take_id, item.keep))}
-                onKeyDown={(e) => {
-                  // Enter sends the pick (the grid handles it): no click, so it does not toggle too
-                  if (e.key === "Enter") e.preventDefault();
-                }}
-                onDoubleClick={() => onFull(i)}
-                // plan 56: the take's menu, the shared take dialogs
-                onContextMenu={(e) =>
-                  openMenu(e, {
-                    title: `Take ${i + 1}`,
-                    // the shared group order (Menus 1.2): Run, Take, then Download under Organise
-                    items: menuGroups({
-                      ...takeGroups({
-                        id: c.take_id,
-                        kind: c.kind,
-                        title: `Row ${item.row} · take ${i + 1}`,
-                      }),
-                      organise: [
-                        c.kind === "audio" &&
-                          audioDownloadItem(
-                            { id: "take.download", label: "Download", icon: Download },
-                            c.take_id,
-                            onError,
-                          ),
-                      ],
+            <button
+              key={c.take_id}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+              type="button"
+              tabIndex={i === focus ? 0 : -1}
+              aria-pressed={on}
+              aria-label={`Take ${i + 1}${c.seed != null ? `, seed ${c.seed}` : ""}${theirs ? ", the judge's pick" : ""}${on ? ", picked" : ""}`}
+              className={`relative flex min-h-[120px] flex-col overflow-hidden rounded-[14px] bg-inset p-0 ${on ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+              onFocus={() => setFocus(i)}
+              onClick={() => setPicked((p) => togglePick(p, c.take_id, item.keep))}
+              onKeyDown={(e) => {
+                // Enter sends the pick (the page's keys handle it): no click, so it does not toggle too
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              onDoubleClick={() => onFull(i)}
+              // plan 56: the take's menu, the shared take dialogs
+              onContextMenu={(e) =>
+                openMenu(e, {
+                  title: `Take ${i + 1}`,
+                  // the shared group order (Menus 1.2): Run, Take, then Download under Organise
+                  items: menuGroups({
+                    ...takeGroups({
+                      id: c.take_id,
+                      kind: c.kind,
+                      title: `Row ${item.row} · take ${i + 1}`,
                     }),
-                  })
-                }
-              >
-                <img
-                  loading="lazy"
-                  decoding="async"
-                  src={safeUrl(c.thumb_url)}
-                  alt=""
-                  className="min-h-0 w-full flex-1 object-contain"
-                  style={{
-                    background: "var(--in)",
-                    aspectRatio: c.width && c.height ? `${c.width} / ${c.height}` : "1",
-                  }}
-                />
-                <span className="mono px-2 py-1.5">
-                  take{c.seed != null && ` · seed ${c.seed}`}
-                  {theirs ? " · judge's pick" : on && " · picked"}
+                    organise: [
+                      c.kind === "audio" &&
+                        audioDownloadItem(
+                          { id: "take.download", label: "Download", icon: Download },
+                          c.take_id,
+                          onError,
+                        ),
+                    ],
+                  }),
+                })
+              }
+            >
+              <img
+                loading="lazy"
+                decoding="async"
+                src={safeUrl(c.thumb_url)}
+                alt=""
+                className="min-h-0 w-full flex-1 object-contain"
+              />
+              {theirs && (
+                <span className="absolute top-2 left-2 rounded-full bg-a1 px-2 text-micro leading-[18px] font-semibold text-on1">
+                  Judge
                 </span>
-              </button>
-              {c.judge && (
-                <>
-                  <span className="text-[12px] text-[var(--t1b)]">{c.judge.reason}</span>
-                  <span className="flex flex-wrap gap-1">
-                    {c.judge.checks.map((k) => (
-                      <span
-                        key={k.criterion}
-                        title={`${k.criterion} (${k.level === "must" ? "must" : "nice to have"}): ${k.pass ? "passed" : "failed"}`}
-                        className={`max-w-full truncate rounded-full px-[7px] py-px text-[11px] ${k.pass ? "bg-s3 text-t2" : "text-warn shadow-[inset_0_0_0_1px_var(--warn)]"}`}
-                      >
-                        {k.criterion}
-                      </span>
-                    ))}
-                  </span>
-                </>
               )}
-            </div>
+              {c.judge && (
+                <span
+                  className="absolute right-2 bottom-2 left-2 flex flex-wrap gap-1.5"
+                  title={c.judge.reason}
+                >
+                  {c.judge.checks.map((k) => (
+                    <span
+                      key={k.criterion}
+                      className={`max-w-full truncate rounded-full px-2 text-micro leading-[18px] ${k.pass ? "bg-s3 text-t1" : "bg-[color-mix(in_srgb,var(--warn)_30%,var(--s3))] text-t1"}`}
+                    >
+                      {k.criterion} {k.pass ? "✓" : "✗"}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </button>
           );
         })}
       </div>
-      {judge && (
-        <>
-          <label htmlFor={`note-${item.row}`} className="text-[12px] text-t2">
-            Why this one? Kept with your pick as an example for the judge (optional)
-          </label>
-          <input
-            id={`note-${item.row}`}
-            className="in"
-            maxLength={2000}
-            placeholder="The softer one keeps the fox's face; sharpness matters less"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                pick();
-              }
-            }}
-          />
-        </>
+      {judge && noting && (
+        <input
+          autoFocus
+          aria-label="Why this one? Kept with your pick as an example for the judge"
+          className="in"
+          maxLength={2000}
+          placeholder="The softer one keeps the fox's face; sharpness matters less"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              pick();
+            }
+          }}
+        />
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-lg bg-s5 px-2.5 py-1 font-mono text-[12px]">
-          {picked.length} of {item.keep} picked
-          {judge && suggested.length > 0 && same(picked) && " · the judge's"}
-        </span>
-        <div className="grow" />
-        <button type="button" className="chip bevel" disabled={busy} title="R" onClick={reject}>
-          {rejectLabel(item)}
+        {judge && (
+          <button
+            type="button"
+            className="chip"
+            aria-pressed={noting}
+            onClick={() => setNoting((v) => !v)}
+          >
+            <NotebookPen size={16} aria-hidden />
+            Note
+          </button>
+        )}
+        <span className="grow" />
+        <button
+          type="button"
+          className="ghost h-key"
+          disabled={busy}
+          title={rejectLabel(item)}
+          onClick={reject}
+        >
+          Reject <kbd className="font-mono text-micro opacity-70">R</kbd>
         </button>
         {judge && suggested.length > 0 && (
-          <button type="button" className="chip bevel" disabled={busy} title="A" onClick={agree}>
-            Agree · A
+          <button type="button" className="chip h-key" disabled={busy} onClick={agree}>
+            Agree <kbd className="font-mono text-micro opacity-70">A</kbd>
           </button>
         )}
         <button
           type="button"
-          className="key h-11 px-6 text-[14px]"
-          style={{ background: "var(--a2)", color: "var(--on2)" }}
+          className="key h-key px-[18px]"
           disabled={busy || !picked.length}
-          title="Enter"
           onClick={pick}
         >
-          Pick {picked.length > 1 ? picked.length : ""}
+          Pick{picked.length > 1 ? ` ${picked.length}` : ""}{" "}
+          <kbd className="font-mono text-micro opacity-70">↵</kbd>
         </button>
       </div>
     </section>

@@ -1,13 +1,16 @@
 "use client";
 // New batch (plan 7.2): a workflow (or a saved pipeline, whose inputs are the columns), its base settings (Create's
 // inspector), the rows as pasted lines, a CSV table or a grid, seeds per row, and Submit. Rows are built and checked
-// here; the server's 422 is shown against its row. A pipeline's Submit shows what leaves the machine and the memory
-// local servers keep reserved (docs/mock/SubmitEgress.dc.html), as POST /pipelines/validate answers for it.
+// here; the server's 422 is shown against its row. A pipeline's footer chip ("Local only ⌄", "Remote ⌄") opens what
+// leaves the machine and the memory local servers keep reserved (docs/mock/SubmitEgress.dc.html; plan 62 PD9), as
+// POST /pipelines/validate answers for it. Plan 62 P8 (RedesignDialogs 4.2): Rows, its source, the value per line and
+// Seeds on one line, the lines growing, the Modal footer (the count, the chip, Cancel, Submit).
 import { isCode } from "@/lib/code";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
-import { ErrorNote, Info, Modal } from "@/components/kit";
+import { EmptyState, ErrorNote, Modal } from "@/components/kit";
+import { ChevronDown } from "lucide-react";
 import { Inspector, TextFields } from "@/components/create/form";
 import { MentionText, PromptArea } from "@/components/create/prompt";
 import { useRefUploads } from "@/components/create/refs";
@@ -372,12 +375,58 @@ export function NewBatch({
   const rowErrors = [...built.errors, ...(serverRow ? [serverRow] : [])];
 
   return (
-    <Modal open={open} onClose={onClose} title="New batch" width="w-[min(94vw,920px)]">
-      <form onSubmit={submit} className="flex max-h-[78dvh] flex-col gap-4 overflow-y-auto">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="New batch"
+      width="w-[min(94vw,920px)]"
+      foot={{
+        status: (
+          <span aria-live="polite">
+            {tooBig && built.count ? (
+              <span className="text-bad">{tooBig}</span>
+            ) : (
+              <>
+                {summary(built.count, seedField ? seedCount : null, !!pipeline)}
+                {pipeline &&
+                  built.count > 0 &&
+                  ` · ${boundsLine(
+                    pipeline.bounds ?? pipelineBounds(pipeline),
+                    built.count * (seedField ? seedCount : 1),
+                  )}`}
+              </>
+            )}
+          </span>
+        ),
+        actions: (
+          <>
+            {pipeline && (
+              <Egress
+                pipeline={pipeline}
+                egress={check?.egress ?? pipeline.egress}
+                reserved={check?.reserved ?? pipeline.reserved}
+                rows={built.count * (seedField ? seedCount : 1)}
+              />
+            )}
+            <button
+              type="submit"
+              form="nb-form"
+              className="key h-key px-[18px]"
+              disabled={busy || !built.rows || !!tooBig || built.errors.length > 0}
+            >
+              Submit
+            </button>
+          </>
+        ),
+      }}
+    >
+      <form
+        id="nb-form"
+        onSubmit={submit}
+        className="flex max-h-[calc(100dvh-220px)] flex-col gap-4 overflow-y-auto"
+      >
         {loadError && <ErrorNote>{loadError}</ErrorNote>}
-        {!pipeline && workflows?.length === 0 && (
-          <ErrorNote>No workflows yet: no runner is on. Start helmstudio on your Mac.</ErrorNote>
-        )}
+        {!pipeline && workflows?.length === 0 && <EmptyState>No runner</EmptyState>}
         <div className="grid gap-3 sm:grid-cols-2">
           {pipeline ? (
             <div className="flex flex-col gap-1.5">
@@ -416,15 +465,50 @@ export function NewBatch({
 
         <div className="grid gap-5 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
           <section aria-labelledby="nb-rows" className="flex min-w-0 flex-col gap-3">
-            <h3 id="nb-rows" className="heading">
-              Rows
-            </h3>
-            <div role="group" aria-label="Rows from" className="grid grid-cols-3 gap-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 id="nb-rows" className="heading">
+                Rows
+              </h3>
+              {mode === "lines" && lineFields(all).length > 1 && (
+                <select
+                  aria-label="One value per line for"
+                  className="in h-chip-sm w-auto"
+                  value={lineField?.key ?? ""}
+                  onChange={(e) => setLineKey(e.target.value)}
+                >
+                  {lineFields(all).map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {label(f)}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {mode === "lines" && lineFields(all).length === 1 && lineField && (
+                <span className="text-ui">{label(lineField)}</span>
+              )}
+              {seedField && (
+                <label className="flex items-center gap-1.5 text-ui text-t2">
+                  Seeds
+                  <select
+                    aria-label="Seeds per row"
+                    className="in h-chip-sm w-auto"
+                    value={seedCount}
+                    onChange={(e) => setSeedCount(Number(e.target.value))}
+                  >
+                    {Array.from({ length: MAX_SEEDS }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            <div role="group" aria-label="Rows from" className="seg self-start">
               {MODES.map(([m, l]) => (
                 <button
                   key={m}
                   type="button"
-                  className="opt bevel"
                   aria-pressed={mode === m}
                   onClick={() => {
                     setMode(m);
@@ -438,20 +522,6 @@ export function NewBatch({
 
             {mode === "lines" && (
               <>
-                <label className="flex flex-col gap-1.5">
-                  <span className="label">One value per line for</span>
-                  <select
-                    className="in"
-                    value={lineField?.key ?? ""}
-                    onChange={(e) => setLineKey(e.target.value)}
-                  >
-                    {lineFields(all).map((f) => (
-                      <option key={f.key} value={f.key}>
-                        {label(f)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 {lineIsImage && (
                   <div className="flex flex-wrap items-center gap-2">
                     <button
@@ -474,17 +544,11 @@ export function NewBatch({
                   </div>
                 )}
                 <label className="flex flex-col gap-1.5">
-                  <span className="label flex justify-between">
-                    <span>Lines</span>
-                    <span className="mono" aria-live="polite">
-                      {built.count} row{built.count === 1 ? "" : "s"}
-                    </span>
-                  </span>
                   {lineField?.param.type === "text" ? (
                     <PromptArea
                       expand="Lines"
                       aria-label="Lines"
-                      className="in h-40 resize-y py-2 leading-5"
+                      className="in h-72 resize-y py-2 leading-5"
                       placeholder={"a fox at dusk\n@fox in @snowfield"}
                       value={lines}
                       onChange={setLines}
@@ -493,7 +557,7 @@ export function NewBatch({
                     <TextArea
                       expand="Lines"
                       aria-label="Lines"
-                      className="in h-40 resize-y py-2 leading-5"
+                      className="in h-72 resize-y py-2 leading-5"
                       placeholder={
                         lineIsImage ? "a take id per line" : "a fox at dusk\na heron in the reeds"
                       }
@@ -697,32 +761,16 @@ export function NewBatch({
             )}
 
             {seedField && (
-              <div className="grid grid-cols-2 gap-3">
-                <label className="flex flex-col gap-1.5">
-                  <span className="label">Seeds per row</span>
-                  <select
-                    className="in"
-                    value={seedCount}
-                    onChange={(e) => setSeedCount(Number(e.target.value))}
-                  >
-                    {Array.from({ length: MAX_SEEDS }, (_, i) => i + 1).map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="label">First seed</span>
-                  <input
-                    className="in mono"
-                    inputMode="numeric"
-                    placeholder="Random"
-                    value={seedStart}
-                    onChange={(e) => setSeedStart(e.target.value)}
-                  />
-                </label>
-              </div>
+              <label className="flex items-center gap-2 text-ui text-t2">
+                First seed
+                <input
+                  className="in mono h-chip-sm w-32"
+                  inputMode="numeric"
+                  placeholder="Random"
+                  value={seedStart}
+                  onChange={(e) => setSeedStart(e.target.value)}
+                />
+              </label>
             )}
           </section>
 
@@ -758,42 +806,7 @@ export function NewBatch({
           </section>
         </div>
 
-        {pipeline && (
-          <Egress
-            pipeline={pipeline}
-            egress={check?.egress ?? pipeline.egress}
-            reserved={check?.reserved ?? pipeline.reserved}
-            rows={built.count * (seedField ? seedCount : 1)}
-          />
-        )}
         {error && <ErrorNote>{error}</ErrorNote>}
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <span className="mono mr-auto text-[12px] text-t2" aria-live="polite">
-            {tooBig && built.count ? (
-              <span className="text-bad">{tooBig}</span>
-            ) : (
-              <>
-                {summary(built.count, seedField ? seedCount : null, !!pipeline)}
-                {pipeline &&
-                  built.count > 0 &&
-                  ` · ${boundsLine(
-                    pipeline.bounds ?? pipelineBounds(pipeline),
-                    built.count * (seedField ? seedCount : 1),
-                  )}`}
-              </>
-            )}
-          </span>
-          <button type="button" className="chip bevel" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="key h-10 px-[18px] text-[14px]"
-            disabled={busy || !built.rows || !!tooBig || built.errors.length > 0}
-          >
-            Submit
-          </button>
-        </div>
       </form>
       {workflow && (
         <LooksPicker
@@ -817,9 +830,10 @@ export function NewBatch({
   );
 }
 
-/** Submit's "What leaves the machine" (docs/mock/SubmitEgress.dc.html): per node where its calls go and exactly what
- * it sends, the remote worst case beside the caps, and the local servers' reserved memory. Shown for a pipeline with
- * a model or custom node; "Nothing leaves the machine" when none of them calls out. */
+/** What leaves the machine (docs/mock/SubmitEgress.dc.html; plan 62 PD9): a footer chip, "Local only ⌄" when no node
+ * calls out, "Remote ⌄" when one does; it opens each node's line (where its calls go and exactly what it sends), the
+ * remote worst case against the caps and the local servers' reserved memory. Shown for a pipeline with a model or
+ * custom node. */
 function Egress({
   pipeline,
   egress,
@@ -831,51 +845,61 @@ function Egress({
   reserved?: S<"PipelineReserved">[];
   rows: number;
 }) {
+  const id = "nb-egress";
   const kinds = Object.values(pipeline.nodes).map((n) => n.kind);
   if (!kinds.some((k) => MODEL_KINDS.includes(k) || k === "custom")) return null;
-  const name = (id: string) => nodeLabel(pipeline, id, pipeline.workflow_titles);
-  const heading = (id: string) => (name(id) === id ? id : `${name(id)} · ${id}`); // the board's "Decide · check"
+  const name = (n: string) => nodeLabel(pipeline, n, pipeline.workflow_titles);
+  const heading = (n: string) => (name(n) === n ? n : `${name(n)} · ${n}`); // the board's "Decide · check"
   const source = (src: string) =>
     src.startsWith("$")
       ? `Input · ${src.slice(1)}`
       : `${name(src.split(".")[0])} · ${src.split(".")[1]}`;
   const lines = egress ? egressLines(egress, Math.max(1, rows), source) : [];
   const remote = egress ? remoteLine(egress, Math.max(1, rows), pipeline.remote) : "";
+  const out = lines.some((l) => l.remote);
   return (
-    <section aria-labelledby="nb-egress" className="flex flex-col gap-2">
-      <h3 id="nb-egress" className="heading flex items-center">
-        What leaves the machine
-        <Info>
-          Exactly what each node sends to a model outside this app. Thumbnails are never sent. The
-          caps, not the estimate, stop the batch.
-        </Info>
-      </h3>
-      {!egress && <p className="m-0 text-[13px] text-t2">Checking…</p>}
-      {egress && !lines.length && (
-        <p className="m-0 text-[13px] text-t2">Nothing leaves the machine.</p>
-      )}
-      {lines.map((l) => (
-        <div key={l.node} className="set flex flex-col gap-1.5 text-[13px]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <b className="font-semibold">{heading(l.node)}</b>
-            <span className={`st ${l.remote ? "st-run" : ""}`}>{l.where}</span>
+    <>
+      <button
+        type="button"
+        popoverTarget={id}
+        aria-label="What leaves the machine"
+        className="chip h-key"
+        style={{ anchorName: "--nb-egress" } as React.CSSProperties}
+      >
+        {!egress ? "Checking…" : out ? "Remote" : "Local only"}
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      <div
+        id={id}
+        popover="auto"
+        aria-label="What leaves the machine"
+        className="pop w-[340px] flex-col gap-2 p-3 text-ui open:flex"
+        style={
+          {
+            positionAnchor: "--nb-egress",
+            positionArea: "top span-left",
+            marginBottom: 6,
+          } as React.CSSProperties
+        }
+      >
+        {egress && !lines.length && <p className="m-0 text-t2">Nothing leaves the machine</p>}
+        {lines.map((l) => (
+          <div key={l.node} className="flex flex-col gap-0.5">
+            <div className="flex items-center justify-between gap-2">
+              <b className="font-semibold">{heading(l.node)}</b>
+              <span className={l.remote ? "text-linked" : "text-t2"}>{l.where}</span>
+            </div>
+            <small className="text-meta text-t2">sends {l.sends}</small>
+            {l.load && <small className="text-meta text-t2">{l.load}</small>}
           </div>
-          <small className="text-[12px] text-t2">sends {l.sends}</small>
-          {l.load && <small className="text-[12px] text-t2">{l.load}</small>}
-        </div>
-      ))}
-      {remote && (
-        <div className="set flex items-center justify-between gap-2 py-2 text-[13px]">
-          {remote}
-          <span className="text-[11px] text-t2">caps</span>
-        </div>
-      )}
-      {reservedLines(reserved ?? []).map((r) => (
-        <div key={r} className="set flex items-center justify-between gap-2 py-2 text-[13px]">
-          {r}
-          <span className="text-[11px] text-t2">reserved memory</span>
-        </div>
-      ))}
-    </section>
+        ))}
+        {remote && <p className="m-0 text-meta">{remote}</p>}
+        {reservedLines(reserved ?? []).map((r) => (
+          <p key={r} className="m-0 text-meta text-t2">
+            Reserved: {r}
+          </p>
+        ))}
+      </div>
+    </>
   );
 }

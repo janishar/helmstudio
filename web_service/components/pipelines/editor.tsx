@@ -1,4 +1,9 @@
 "use client";
+// Plan 62 P8 (RedesignPipelinesEntry P3, P4; PD3): the header is the breadcrumb (Pipelines › the title, its menu Rename
+// and All pipelines), Saved, the facts, the problems as a chip (its menu selects each), Studio | Graph, the memory chip
+// and Run ⌘↵; the canvas fills the page with the last batch as a drawer at its foot; the inspector's empty state is the
+// title, Remote calls and the keys; a node's inspector is "Kind Title ⋯" (the canvas's node menu: Rename, Duplicate,
+// Disconnect, Remove ⌫), its settings, Flow (Next) and its problem count.
 // The pipeline editor (docs/mock/PipelineGraph.dc.html, plan 16.2): the pipeline's graph (components/pipelines/canvas,
 // loaded only here), the selected node's settings in the side panel, and its last batch's run table. Edits are
 // checked by lib/pipeline and POST /pipelines/validate, saved with debounce by PUT with the version (409 reloads),
@@ -14,10 +19,12 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { Activity, Plus, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, MoreHorizontal, Plus, X } from "lucide-react";
 import { ErrorNote, Info } from "@/components/kit";
+import { mod, openMenu } from "@/components/context-menu";
+import { RowsBar, StateDot } from "@/components/pipelines/batch-menu";
 import { FullScreen } from "@/components/media";
-import { Head, Problems } from "@/components/graph/panel";
+import { Problems } from "@/components/graph/panel";
 import { MemoryDialog, useMemory } from "@/components/pipelines/memory";
 import { NewBatch } from "@/components/pipelines/new-batch";
 import { JudgeTest } from "@/components/pipelines/judge-test";
@@ -29,7 +36,7 @@ import { TitleMenu } from "@/components/pipelines/title-menu";
 import { PipelineStudio, ViewSwitch } from "@/components/pipelines/studio";
 import { Memory, useHosts } from "@/components/create/memory-chip";
 import { hostMemory } from "@/lib/hosts";
-import { MEDIA_WORDS, stepProgress } from "@/lib/pipeline-run";
+import { stepProgress } from "@/lib/pipeline-run";
 import type { CanvasMenus, CanvasProps } from "@/components/pipelines/canvas";
 import { api, ApiError, errorText, message, ok, type S } from "@/lib/api";
 import { applyBatchEvent, type BatchView } from "@/lib/batches";
@@ -60,9 +67,9 @@ import {
   order,
   outputCandidates,
   pipelineProblems,
-  removePipelineNodes,
   resolveModels,
   setCap,
+  removePipelineNodes,
   setNode,
   setRoutes,
   setThen,
@@ -218,6 +225,7 @@ export function PipelineEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const [flowKey, setFlowKey] = useState(0);
   const [running, setRunning] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const router = useRouter();
   // the assistant's edits: one "Undo assistant changes"; a hand edit or a reload ends them
   const ai = useAssistantChanges(latest, (d) => dispatch({ type: "edit", doc: d }));
@@ -411,18 +419,6 @@ export function PipelineEditor({
   const director = directorOf(doc);
   const [chatOpen, setChatOpen] = useState(false);
   const chat = useChat(run?.batch.director ? (lastId ?? null) : null);
-  const badge = [
-    "Unattended",
-    run ? plural(run.batch.counts.total, "item") : "",
-    plural(count("step"), "step"),
-    count("gate") ? plural(count("gate"), "gate") : "",
-    count("judge") ? plural(count("judge"), "judge") : "",
-    count("agent") ? plural(count("agent"), "agent") : "",
-    problems.length ? plural(problems.length, "problem") : "",
-    saving === "saving" ? "saving…" : saving === "failed" ? "not saved" : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
   const firstWorkflow = workflows[0]?.id;
   // ponytail: progress counts the rows loaded (the first 100); a bigger batch's bar stops short of its total
   const progress = useMemo(
@@ -499,42 +495,92 @@ export function PipelineEditor({
     }),
   );
 
-  const studioBadge = `Pipeline · ${plural(count("step"), "step")}`;
+  const facts = [
+    run ? plural(run.batch.counts.total, "item") : "",
+    plural(count("step"), "step"),
+    count("gate") ? plural(count("gate"), "gate") : "",
+    count("judge") ? plural(count("judge"), "judge") : "",
+    count("agent") ? plural(count("agent"), "agent") : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const runNow = () => void flush().then(() => setRunning(true));
+  // ⌘↵ (Ctrl+Enter) is Run's key, unless a dialog is open or a problem blocks it
+  const runKey = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    runKey.current = blocked || running ? null : runNow;
+  });
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key !== "Enter" || document.querySelector("dialog[open]"))
+        return;
+      e.preventDefault();
+      runKey.current?.();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, []);
+  /** the problems chip's menu: each problem; one on a node selects it */
+  const problemsMenu = (e: React.MouseEvent) =>
+    openMenu(e, {
+      title: plural(problems.length, "problem"),
+      items: problems.map((p) => ({
+        label: p.node ? `${nodeLabel(doc, p.node, titles)}: ${p.message}` : p.message,
+        onPick: () => {
+          if (p.node) {
+            setView("graph");
+            setSelected(p.node);
+          }
+        },
+      })),
+    });
   const head = (
-    <div className="flex flex-wrap items-center gap-3">
-      <TitleMenu title={doc.title} onRename={(t) => edit((d) => ({ ...d, title: t }))} />
-      <span className="rounded-full bg-s2 px-2.5 py-1 text-[12px] font-medium text-t2">
-        {view === "studio" ? studioBadge : badge}
+    <header className="flex h-header shrink-0 items-center gap-2.5">
+      <nav aria-label="Breadcrumb" className="crumbs">
+        <Link href="/pipelines">Pipelines</Link>
+        <ChevronRight size={14} aria-hidden className="shrink-0" />
+        <TitleMenu title={doc.title} onRename={(t) => edit((d) => ({ ...d, title: t }))} />
+        <span className="mono text-micro text-t2">v{cur.version}</span>
+      </nav>
+      <span className="mono text-micro whitespace-nowrap text-t2" aria-live="polite">
+        {saving === "saving" ? "Saving…" : saving === "failed" ? "Not saved" : "Saved"}
       </span>
+      {view === "graph" && (
+        <span className="mono truncate text-micro text-t2 max-xl:hidden">{facts}</span>
+      )}
+      {problems.length > 0 && (
+        <button type="button" className="danger h-chip-sm px-3" onClick={problemsMenu}>
+          {plural(problems.length, "problem")}
+        </button>
+      )}
       {director && run?.batch.director && (
         <button
           type="button"
-          className="chip"
+          className="chip h-chip-sm"
           aria-pressed={chatOpen}
           onClick={() => setChatOpen((o) => !o)}
         >
-          Chat with director
+          Director
         </button>
-      )}
-      {last && (
-        <Link
-          href={`/pipelines/batches/${last.id}/rows/1`}
-          aria-label="Execution view"
-          title="Execution view (row 1 of the last batch)"
-          className="grid h-9 w-10 place-items-center rounded-field bg-s4 text-t1"
-        >
-          <Activity size={18} aria-hidden />
-        </Link>
       )}
       <div className="grow" />
       {ai.changed && (
-        <button type="button" className="chip bevel" onClick={ai.undo}>
+        <button type="button" className="chip" onClick={ai.undo}>
           Undo assistant changes
         </button>
       )}
       <ViewSwitch view={view} onView={setView} />
       {host && <Memory memory={host} />}
-    </div>
+      <button
+        type="button"
+        className="key h-key px-[18px]"
+        disabled={blocked}
+        title={blocked ? plural(problems.length, "problem") : undefined}
+        onClick={runNow}
+      >
+        Run <kbd className="ml-1.5 font-mono text-micro opacity-70">{mod("↵")}</kbd>
+      </button>
+    </header>
   );
 
   if (view === "studio")
@@ -547,6 +593,12 @@ export function PipelineEditor({
         hosts={hosts}
         head={head}
         onAddStep={() => setView("graph")}
+        onOpenGraph={(id) => {
+          setView("graph");
+          setSelected(id);
+        }}
+        onRename={(id, t) => edit((d) => setNode(d, id, { ...d.nodes[id], title: t } as PNodeOf))}
+        onRemove={(id) => edit((d) => removePipelineNodes(d, [id]))}
       />
     );
 
@@ -564,7 +616,7 @@ export function PipelineEditor({
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div
-          className={`panel relative overflow-hidden ${last && run ? "h-[440px] shrink-0" : "min-h-[440px] flex-1"}`}
+          className="panel relative min-h-[440px] flex-1 overflow-hidden"
           style={{ background: "var(--in)" }}
         >
           <PipelineCanvas
@@ -587,32 +639,57 @@ export function PipelineEditor({
               redo: h.future.length ? () => dispatch({ type: "redo" }) : undefined,
             }}
           />
-        </div>
-        {last && run && (
-          <>
-            <div
-              className="panel shrink-0 overflow-x-auto px-2 py-1.5"
+          {last && run && (
+            <section
               aria-label={`Last batch · ${run.batch.title}`}
-              role="region"
+              className="absolute right-0 bottom-0 left-0 flex flex-col rounded-[16px_16px_16px_8px] bg-s1 shadow-[0_-10px_30px_-12px_color-mix(in_srgb,var(--shd)_80%,transparent)]"
             >
-              <RunTable
-                batch={run.batch}
-                rows={run.rows}
-                doc={doc}
-                titles={titles}
-                busy=""
-                onRetry={(r) => void retryRow(r)}
-                onOpen={(ids) => void openTakes(ids)}
-                marks={chat.view ? rowMarks(chat.view.messages) : undefined}
-                media={media}
-              />
-            </div>
-          </>
-        )}
+              <div className="flex h-12 shrink-0 items-center gap-3 px-4">
+                <b className="text-ui font-semibold">{run.batch.title}</b>
+                <StateDot batch={run.batch} />
+                <span className="w-48">
+                  <RowsBar counts={run.batch.counts} />
+                </span>
+                <span className="grow" />
+                <Link href={`/pipelines/batches/${run.batch.id}`} className="lk text-ui">
+                  Last batch ›
+                </Link>
+                <button
+                  type="button"
+                  aria-expanded={drawer}
+                  aria-label={drawer ? "Hide rows" : "Show rows"}
+                  className="grid size-8 place-items-center rounded-full text-t2 hover:bg-s3"
+                  onClick={() => setDrawer((o) => !o)}
+                >
+                  {drawer ? (
+                    <ChevronDown size={16} aria-hidden />
+                  ) : (
+                    <ChevronUp size={16} aria-hidden />
+                  )}
+                </button>
+              </div>
+              {drawer && (
+                <div className="max-h-[300px] overflow-auto px-2 pb-1.5">
+                  <RunTable
+                    batch={run.batch}
+                    rows={run.rows}
+                    doc={doc}
+                    titles={titles}
+                    busy=""
+                    onRetry={(r) => void retryRow(r)}
+                    onOpen={(ids) => void openTakes(ids)}
+                    marks={chat.view ? rowMarks(chat.view.messages) : undefined}
+                    media={media}
+                  />
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       </main>
       <aside
         aria-label="Inspector"
-        className="aside beside-drawer m-3.5 flex flex-[1_1_320px] flex-col gap-[18px] px-[18px] pt-4 pb-6 md:ml-0"
+        className="aside beside-drawer m-3.5 flex flex-[0_0_340px] flex-col gap-4 px-[18px] pt-4 pb-5 md:ml-0"
       >
         {chatOpen && run?.batch.director ? (
           <ChatPanel batch={run.batch} chat={chat} onClose={() => setChatOpen(false)} />
@@ -636,38 +713,34 @@ export function PipelineEditor({
             custom={custom}
             pipelineId={pipeline.id}
             save={flush}
+            onMenu={(e) => {
+              const m = canvasMenus.current?.node(sel);
+              if (m && openMenu(e, { title: m.title, items: m.items })) m.then();
+            }}
           />
         ) : (
           <>
-            <Head
-              title={doc.title}
-              sub={`Yours · version ${cur.version}. Edits change only new batches.`}
-            />
+            <div className="flex items-baseline gap-2">
+              <h2 className="m-0 min-w-0 truncate text-title">{doc.title}</h2>
+              <span className="mono text-micro text-t2">v{cur.version}</span>
+            </div>
+            <span className="-mt-3 text-micro text-t2">Edits change new batches only</span>
             <div id="pipeline-problems">
               <Problems list={asProblems(problems.filter((p) => !p.node))} />
             </div>
-            {problems.some((p) => p.node) && (
-              <p className="m-0 text-[12px] text-bad">
-                {plural(problems.filter((p) => p.node).length, "problem")} on nodes; they are marked
-                on the cards.
-              </p>
-            )}
             <RemotePanel doc={doc} sources={sources} edit={edit} />
-            <p className="m-0 text-[13px] text-t2">
-              Select a node to edit it. Add one with A, a double-click or a right-click; drag from a
-              port to connect it, or drop the wire on the canvas to add the next node. A gate&apos;s
-              fail port loops back for new seeds, at most the cap&apos;s times. ⌘Z undoes.
-            </p>
             <div className="grow" />
-            <button
-              type="button"
-              className="key h-12 text-[14px]"
-              disabled={blocked}
-              aria-describedby={blocked ? "pipeline-problems" : undefined}
-              onClick={() => void flush().then(() => setRunning(true))}
-            >
-              {blocked ? plural(problems.length, "problem") : "Run"}
-            </button>
+            <p className="m-0 flex flex-wrap gap-x-3 gap-y-1 text-micro text-t2">
+              <span>
+                <kbd className="font-mono">A</kbd> Add
+              </span>
+              <span>
+                <kbd className="font-mono">{mod("Z")}</kbd> Undo
+              </span>
+              <span>
+                <kbd className="font-mono">⌫</kbd> Delete
+              </span>
+            </p>
           </>
         )}
       </aside>
@@ -721,6 +794,8 @@ type PanelProps = {
   /** the pipeline, and its save (a judge test reads the saved judge) */
   pipelineId: string;
   save: () => Promise<void>;
+  /** the node's ⋯: the canvas's node menu (Rename, Duplicate, Disconnect, Remove) */
+  onMenu?: (e: React.MouseEvent) => void;
 };
 
 /** A labelled select, the panel's one control for a choice. */
@@ -768,7 +843,7 @@ function Choice({
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 function NodePanel(props: PanelProps) {
-  const { doc, id, problems, titles, edit, onRemoved } = props;
+  const { doc, id, problems, titles, edit, onMenu } = props;
   const n = doc.nodes[id];
   const kindName = KIND_NAMES[n.kind];
   const nums = stepNumbers(doc);
@@ -780,35 +855,23 @@ function NodePanel(props: PanelProps) {
   const general = problems.filter((p) => !p.port && !p.param);
   return (
     <>
-      {n.kind === "judge" ? (
-        <JudgeHead {...props} />
-      ) : (
-        <Head
-          title={`${n.kind === "step" ? `${nums[id]} · ` : ""}${nodeLabel(doc, id, titles)}`}
-          sub={`${kindName} · ${id}`}
-        />
-      )}
+      <div className="flex items-center gap-2">
+        <span className="text-micro font-semibold tracking-[0.04em] text-t2 uppercase">
+          {kindName}
+        </span>
+        <h2 className="m-0 min-w-0 flex-1 truncate text-title">
+          {`${n.kind === "step" ? `${nums[id]} · ` : ""}${nodeLabel(doc, id, titles)}`}
+        </h2>
+        <button
+          type="button"
+          aria-label={`More for ${nodeLabel(doc, id, titles)}`}
+          className="grid size-8 shrink-0 place-items-center rounded-full text-t2 hover:bg-s3"
+          onClick={onMenu}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </div>
       <Problems list={asProblems(general)} />
-      {n.kind !== "inputs" && n.kind !== "judge" && (
-        <label className="flex flex-col gap-1.5">
-          <span className="label">Title on the card</span>
-          <input
-            className="in"
-            maxLength={60}
-            placeholder={nodeLabel(
-              { ...doc, nodes: { ...doc.nodes, [id]: { ...n, title: undefined } } },
-              id,
-              titles,
-            )}
-            value={n.title ?? ""}
-            onChange={(e) => {
-              const t = e.target.value;
-              const { title: _drop, ...rest } = n; // eslint-disable-line @typescript-eslint/no-unused-vars
-              edit((d) => setNode(d, id, (t.trim() ? { ...rest, title: t } : rest) as typeof n));
-            }}
-          />
-        </label>
-      )}
       {n.kind === "inputs" && <InputsPanel {...props} />}
       {n.kind === "step" && <StepPanel {...props} />}
       {n.kind === "gate" && <GatePanel {...props} targets={targets} />}
@@ -827,7 +890,7 @@ function NodePanel(props: PanelProps) {
         (n.kind === "agent" && !n.routes)) && (
         <Choice
           id="pp-next"
-          label="Then goes to"
+          label="Next"
           value={next}
           options={[["", "Nowhere yet"], ...targets]}
           onChange={(v) =>
@@ -835,17 +898,9 @@ function NodePanel(props: PanelProps) {
           }
         />
       )}
-      {n.kind !== "judge" && (
-        <button
-          type="button"
-          className="h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
-          onClick={() => {
-            edit((d) => removePipelineNodes(d, [id]));
-            onRemoved();
-          }}
-        >
-          Remove this node
-        </button>
+      <div className="grow" />
+      {problems.length > 0 && (
+        <span className="text-micro text-bad">{plural(problems.length, "problem")}</span>
       )}
     </>
   );
@@ -909,7 +964,7 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
             <input
               aria-label={`Input ${i + 1} label`}
               className="in h-[34px]"
-              placeholder="Label (optional)"
+              placeholder="Label"
               maxLength={60}
               value={x.label ?? ""}
               onChange={(e) => {
@@ -935,7 +990,7 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
             set([...n.inputs, { name: `input_${k}`, type: "Text" }]);
           }}
         >
-          <Plus size={14} aria-hidden /> Add input
+          <Plus size={14} aria-hidden /> Column
         </button>
       )}
     </section>
@@ -998,7 +1053,7 @@ function StepPanel({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Seeds per visit</small>
+          <small className="text-[12px] text-t2">Seeds</small>
           <select
             className="bg-transparent font-semibold text-t1"
             value={n.seeds ?? 1}
@@ -1199,7 +1254,7 @@ function GatePanel({
           </select>
         </label>
         <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">If picked</small>
+          <small className="text-[12px] text-t2">Picked</small>
           <select
             className="bg-transparent font-semibold text-t1"
             value={pass}
@@ -1220,7 +1275,7 @@ function GatePanel({
           </select>
         </label>
         <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">If none pass</small>
+          <small className="text-[12px] text-t2">None</small>
           <select
             className="bg-transparent font-semibold text-t1"
             value={branch?.fail ?? ""}
@@ -1244,7 +1299,7 @@ function GatePanel({
         {branch && (
           <>
             <label className="set flex flex-col gap-1">
-              <small className="text-[12px] text-t2">Retry at most</small>
+              <small className="text-[12px] text-t2">Retry</small>
               <select
                 className="bg-transparent font-semibold text-t1"
                 value={branch.max}
@@ -1453,38 +1508,13 @@ function TextSources(props: PanelProps) {
   );
 }
 
-/** The Judge panel's heading (docs/mock/PipelineGraph.dc.html): its name, and in (i) what it looks at, what it
- * decides for and what it runs on. */
-function JudgeHead({ doc, id, titles, models, workflows }: PanelProps) {
-  const n = doc.nodes[id] as S<"PipelineJudgeNode">;
-  const step = doc.nodes[n.takes];
-  const made = step?.kind === "step" ? stepTakes(doc)[n.takes] : 0;
-  const mediaOf = (node?: PNodeOf) =>
-    node?.kind === "step" ? workflows.find((w) => w.id === node.workflow)?.media : undefined;
-  const what = mediaOf(step) === "video" ? "video" : "image";
-  const out = edgeOut(doc, id)?.[1];
-  const pass = typeof out === "string" ? out : out && "pass" in out ? out.pass : "";
-  const next = mediaOf(pass ? doc.nodes[pass] : undefined);
-  const model = models[id] ? (titles[models[id]] ?? models[id]) : "no model yet";
-  return (
-    <h2 className="m-0 flex items-center font-display text-base font-bold">
-      {nodeLabel(doc, id, titles)}
-      <Info>
-        Looks at each row&apos;s {made || "?"} {what}
-        {made === 1 ? "" : "s"} and decides what goes on{next ? ` to ${MEDIA_WORDS[next]}` : ""}.
-        Runs locally on {model}, as a queue item like any step. On Auto it uses the step&apos;s own
-        vision model when its family has one, so no extra model is loaded.
-      </Info>
-    </h2>
-  );
-}
-
 /** The Judge panel (docs/mock/PipelineGraph.dc.html's aside; owner's Q5-Q7): the checklist (emptying a check removes
  * it), the four tiles Keep / If none pass / On retry / Then, Trust, the model, and memory with Open memory and Test on
  * takes. What it judges, where a pick goes and the memory it learns from are wires on the canvas; its title is
  * edited on the card and Backspace removes it. */
 function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
   const { doc, id, problems, edit, titles, memory, onOpenMemory, targets } = props;
+  const [tab, setTab] = useState<"checks" | "outcome" | "model">("checks");
   const n = doc.nodes[id] as S<"PipelineJudgeNode">;
   const set = (v: Partial<S<"PipelineJudgeNode">>) => edit((d) => setNode(d, id, { ...n, ...v }));
   const lines = [
@@ -1517,50 +1547,77 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
   const memoryProblem = problems.find((p) => p.port === "memory")?.message;
   return (
     <>
-      <section aria-labelledby="pp-checks" className="flex flex-col gap-1.5">
-        <h3 id="pp-checks" className="heading">
-          Checklist
-        </h3>
-        {lines.map((l, i) => (
-          <div key={i} className="set flex items-center gap-2 py-1.5">
-            <input
-              aria-label={`Check ${i + 1}`}
-              className="min-w-0 flex-1 bg-transparent text-[13px] text-t1"
-              maxLength={200}
-              value={l.t}
-              onChange={(e) =>
-                setLines(lines.map((x, j) => (j === i ? { ...x, t: e.target.value } : x)))
-              }
-              onBlur={(e) => !e.target.value.trim() && setLines(lines.filter((_, j) => j !== i))}
-            />
-            <button
-              type="button"
-              className="rounded-md px-1.5 py-0.5 text-[11px] whitespace-nowrap text-t2 hover:bg-s3"
-              aria-label={`Check ${i + 1}: ${l.must ? "must" : "nice to have"}; switch`}
-              onClick={() => setLines(lines.map((x, j) => (j === i ? { ...x, must: !x.must } : x)))}
-            >
-              {l.must ? "must" : "nice to have"}
-            </button>
-          </div>
-        ))}
-        {problems
-          .filter((p) => p.code === "judge_criteria")
-          .map((p) => (
-            <span key={p.code} className="text-[12px] text-bad">
-              {p.message}
-            </span>
-          ))}
-        {lines.length < 12 && (
+      <div role="tablist" aria-label="Judge" className="seg self-start">
+        {(
+          [
+            ["checks", "Checks"],
+            ["outcome", "Outcome"],
+            ["model", "Model"],
+          ] as const
+        ).map(([k, l]) => (
           <button
+            key={k}
             type="button"
-            className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
-            onClick={() => setLines([...lines, { t: `Check ${lines.length + 1}`, must: true }])}
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
           >
-            Add a check
+            {l}
           </button>
-        )}
-      </section>
-      <div className="grid grid-cols-2 gap-2">
+        ))}
+      </div>
+      {tab === "checks" && (
+        <>
+          <section aria-labelledby="pp-checks" className="flex flex-col gap-1.5">
+            <h3 id="pp-checks" className="heading">
+              Checklist
+            </h3>
+            {lines.map((l, i) => (
+              <div key={i} className="set flex items-center gap-2 py-1.5">
+                <input
+                  aria-label={`Check ${i + 1}`}
+                  className="min-w-0 flex-1 bg-transparent text-[13px] text-t1"
+                  maxLength={200}
+                  value={l.t}
+                  onChange={(e) =>
+                    setLines(lines.map((x, j) => (j === i ? { ...x, t: e.target.value } : x)))
+                  }
+                  onBlur={(e) =>
+                    !e.target.value.trim() && setLines(lines.filter((_, j) => j !== i))
+                  }
+                />
+                <button
+                  type="button"
+                  className="rounded-md px-1.5 py-0.5 text-[11px] whitespace-nowrap text-t2 hover:bg-s3"
+                  aria-label={`Check ${i + 1}: ${l.must ? "must" : "nice to have"}; switch`}
+                  onClick={() =>
+                    setLines(lines.map((x, j) => (j === i ? { ...x, must: !x.must } : x)))
+                  }
+                >
+                  {l.must ? "must" : "nice to have"}
+                </button>
+              </div>
+            ))}
+            {problems
+              .filter((p) => p.code === "judge_criteria")
+              .map((p) => (
+                <span key={p.code} className="text-[12px] text-bad">
+                  {p.message}
+                </span>
+              ))}
+            {lines.length < 12 && (
+              <button
+                type="button"
+                className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
+                onClick={() => setLines([...lines, { t: `Check ${lines.length + 1}`, must: true }])}
+              >
+                + Check
+              </button>
+            )}
+          </section>
+        </>
+      )}
+      {tab === "checks" && (
         <label className="set flex flex-col gap-1">
           <small className="text-[12px] text-t2">Keep</small>
           <select
@@ -1575,153 +1632,166 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
             ))}
           </select>
         </label>
-        <label
-          className="set flex flex-col gap-1"
-          title={out ? undefined : "Wire its picked port to the next node first"}
-        >
-          <small className="text-[12px] text-t2">If none pass</small>
-          <select
-            className="bg-transparent font-semibold text-t1"
-            value={branch ? String(branch.max) : ""}
-            disabled={!out}
-            onChange={(e) => {
-              const max = Number(e.target.value);
-              edit((d) => {
-                if (!max) return disconnectNodes(d, id, "fail");
-                if (branch) return setCap(d, id, max);
-                const first = retry[0]?.[0];
-                const wired =
-                  first === "new:rewrite" || !first
-                    ? addRewrite(d, id).doc
-                    : connectNodes(d, id, "fail", first);
-                return setCap(wired, id, max);
-              });
-            }}
-          >
-            <option value="">{suggest ? "Ask me" : "Fail the row"}</option>
-            {range(10).map((i) => (
-              <option key={i} value={i}>
-                Retry, max {i}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">On retry</small>
-          <select
-            className="bg-transparent font-semibold text-t1"
-            value={branch?.fail ?? ""}
-            disabled={!branch}
-            onChange={(e) => {
-              const v = e.target.value;
-              edit((d) =>
-                v === "new:rewrite" ? addRewrite(d, id).doc : connectNodes(d, id, "fail", v),
-              );
-            }}
-          >
-            {!branch && <option value="">—</option>}
-            {retry.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Then</small>
-          <select
-            className="bg-transparent font-semibold text-t1"
-            value={branch?.then ?? ""}
-            disabled={!branch}
-            onChange={(e) =>
-              edit((d) =>
-                e.target.value
-                  ? connectNodes(d, id, "then", e.target.value)
-                  : disconnectNodes(d, id, "then"),
-              )
-            }
-          >
-            <option value="">{branch ? "Ask me" : "—"}</option>
-            {targets.map(([v, l]) => (
-              <option key={v} value={v}>
-                {l}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <section aria-labelledby="pp-trust" className="flex flex-col gap-2">
-        <h3 id="pp-trust" className="heading flex items-center">
-          Trust
-          <Info>
-            Suggest: the judge pre-selects and says why; you confirm each pick. Switch to Auto once
-            it agrees with you often enough.
-          </Info>
-        </h3>
-        <div
-          role="group"
-          aria-label="Judge mode"
-          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
-        >
-          {(["suggest", "auto"] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={(n.mode ?? "suggest") === m}
-              className="h-[34px] flex-1 rounded-lg border-0 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
-              onClick={() => set({ mode: m })}
-            >
-              {m === "suggest" ? "Suggest" : "Auto"}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section aria-labelledby="pp-model" className="flex flex-col gap-2">
-        <h3 id="pp-model" className="heading">
-          Model
-        </h3>
+      )}
+      {tab === "outcome" && (
         <div className="grid grid-cols-2 gap-2">
-          <ModelChoice {...props} label="Judge runs on" />
-          <div className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Remote agents</small>
-            <b className="font-semibold">{doc.remote?.enabled ? "On" : "Off"}</b>
-          </div>
+          <label
+            className="set flex flex-col gap-1"
+            title={out ? undefined : "Wire its picked port to the next node first"}
+          >
+            <small className="text-[12px] text-t2">If none pass</small>
+            <select
+              className="bg-transparent font-semibold text-t1"
+              value={branch ? String(branch.max) : ""}
+              disabled={!out}
+              onChange={(e) => {
+                const max = Number(e.target.value);
+                edit((d) => {
+                  if (!max) return disconnectNodes(d, id, "fail");
+                  if (branch) return setCap(d, id, max);
+                  const first = retry[0]?.[0];
+                  const wired =
+                    first === "new:rewrite" || !first
+                      ? addRewrite(d, id).doc
+                      : connectNodes(d, id, "fail", first);
+                  return setCap(wired, id, max);
+                });
+              }}
+            >
+              <option value="">{suggest ? "Ask me" : "Fail the row"}</option>
+              {range(10).map((i) => (
+                <option key={i} value={i}>
+                  Retry, max {i}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="set flex flex-col gap-1">
+            <small className="text-[12px] text-t2">On retry</small>
+            <select
+              className="bg-transparent font-semibold text-t1"
+              value={branch?.fail ?? ""}
+              disabled={!branch}
+              onChange={(e) => {
+                const v = e.target.value;
+                edit((d) =>
+                  v === "new:rewrite" ? addRewrite(d, id).doc : connectNodes(d, id, "fail", v),
+                );
+              }}
+            >
+              {!branch && <option value="">—</option>}
+              {retry.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="set flex flex-col gap-1">
+            <small className="text-[12px] text-t2">Then</small>
+            <select
+              className="bg-transparent font-semibold text-t1"
+              value={branch?.then ?? ""}
+              disabled={!branch}
+              onChange={(e) =>
+                edit((d) =>
+                  e.target.value
+                    ? connectNodes(d, id, "then", e.target.value)
+                    : disconnectNodes(d, id, "then"),
+                )
+              }
+            >
+              <option value="">{branch ? "Ask me" : "—"}</option>
+              {targets.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        {problems
-          .filter((p) => p.code === "unknown_model")
-          .map((p) => (
-            <span key={p.code} className="text-[12px] text-bad">
-              {p.message}
-            </span>
-          ))}
-      </section>
-      <section aria-labelledby="pp-memory" className="flex flex-col gap-2">
-        <h3 id="pp-memory" className="heading flex items-center">
-          Memory
-          <Info>
-            Read once when the batch starts, so every row is judged the same way. What it learns
-            tonight is used next time. Wire a Memory node&apos;s examples into the judge to use it.
-          </Info>
-        </h3>
-        {memoryProblem && <span className="text-[12px] text-bad">{memoryProblem}</span>}
-        <div className="set flex items-center justify-between text-[13px]">
-          Examples from your picks
-          <span className="text-[11px] text-t2">
-            {n.memory ? (memory ? `${memory.judge_example} takes` : "—") : "off"}
-          </span>
-        </div>
-        <div className="set flex items-center justify-between text-[13px]">
-          Notes
-          <span className="text-[11px] text-t2">
-            {n.memory ? (memory ? `${memory.note} notes` : "—") : "off"}
-          </span>
-        </div>
-        <JudgeTest pipelineId={props.pipelineId} node={id} save={props.save}>
-          <button type="button" className="chip bevel" onClick={onOpenMemory}>
-            Open memory
-          </button>
-        </JudgeTest>
-      </section>
+      )}
+      {tab === "outcome" && (
+        <>
+          <section aria-labelledby="pp-trust" className="flex flex-col gap-2">
+            <h3 id="pp-trust" className="heading flex items-center">
+              Trust
+              <Info>
+                Suggest: the judge pre-selects and says why; you confirm each pick. Switch to Auto
+                once it agrees with you often enough.
+              </Info>
+            </h3>
+            <div
+              role="group"
+              aria-label="Judge mode"
+              className="flex rounded-field border border-s3 bg-s1 p-[3px]"
+            >
+              {(["suggest", "auto"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={(n.mode ?? "suggest") === m}
+                  className="h-[34px] flex-1 rounded-lg border-0 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
+                  onClick={() => set({ mode: m })}
+                >
+                  {m === "suggest" ? "Suggest" : "Auto"}
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+      {tab === "model" && (
+        <>
+          <section aria-labelledby="pp-model" className="flex flex-col gap-2">
+            <h3 id="pp-model" className="heading">
+              Model
+            </h3>
+            <div className="grid grid-cols-2 gap-2">
+              <ModelChoice {...props} label="Judge runs on" />
+              <div className="set flex flex-col gap-1">
+                <small className="text-[12px] text-t2">Remote agents</small>
+                <b className="font-semibold">{doc.remote?.enabled ? "On" : "Off"}</b>
+              </div>
+            </div>
+            {problems
+              .filter((p) => p.code === "unknown_model")
+              .map((p) => (
+                <span key={p.code} className="text-[12px] text-bad">
+                  {p.message}
+                </span>
+              ))}
+          </section>
+          <section aria-labelledby="pp-memory" className="flex flex-col gap-2">
+            <h3 id="pp-memory" className="heading flex items-center">
+              Memory
+              <Info>
+                Read once when the batch starts, so every row is judged the same way. What it learns
+                tonight is used next time. Wire a Memory node&apos;s examples into the judge to use
+                it.
+              </Info>
+            </h3>
+            {memoryProblem && <span className="text-[12px] text-bad">{memoryProblem}</span>}
+            <div className="set flex items-center justify-between text-[13px]">
+              Examples from your picks
+              <span className="text-[11px] text-t2">
+                {n.memory ? (memory ? `${memory.judge_example} takes` : "—") : "off"}
+              </span>
+            </div>
+            <div className="set flex items-center justify-between text-[13px]">
+              Notes
+              <span className="text-[11px] text-t2">
+                {n.memory ? (memory ? `${memory.note} notes` : "—") : "off"}
+              </span>
+            </div>
+            <JudgeTest pipelineId={props.pipelineId} node={id} save={props.save}>
+              <button type="button" className="chip bevel" onClick={onOpenMemory}>
+                Open memory
+              </button>
+            </JudgeTest>
+          </section>
+        </>
+      )}
     </>
   );
 }
@@ -1909,14 +1979,14 @@ function RoutesEditor({
               edit((d) => setRoutes(d, id, { ...n.routes, [`route_${k}`]: "" }));
             }}
           >
-            Add a route
+            + Route
           </button>
         )}
       </section>
       {edge && (
         <div className="grid grid-cols-2 gap-2">
           <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Routes at most</small>
+            <small className="text-[12px] text-t2">Max</small>
             <select
               className="bg-transparent font-semibold text-t1"
               value={edge.max}
@@ -1957,6 +2027,7 @@ type AgentEnd = "next" | "routes" | "list" | "both";
  * next node, a route, a list for a fan-out), its caps per visit, the model, and whether it is the director. */
 function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
   const { doc, id, edit, problems } = props;
+  const [tab, setTab] = useState<"task" | "tools" | "limits">("task");
   const n = doc.nodes[id] as S<"PipelineAgentNode">;
   const set = (v: Partial<S<"PipelineAgentNode">>) => edit((d) => setNode(d, id, { ...n, ...v }));
   const caps = agentCaps(n);
@@ -1981,203 +2052,231 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
   const setCaps = (v: Partial<typeof caps>) => set({ caps: { ...caps, ...v } });
   return (
     <>
-      <p className="m-0 flex items-center text-[12px] text-t2">
-        An LLM with tools, in a loop of turns.
-        <Info>
-          Each turn is a queue item like any step. A visit ends with no tool call, with a route, or
-          with its list; reaching a cap fails the row.
-        </Info>
-      </p>
-      <label className="flex flex-col gap-1.5">
-        <span className="heading">Instruction</span>
-        <TextArea
-          expand="Instruction"
-          aria-label="Instruction"
-          className="in h-auto py-2"
-          rows={3}
-          maxLength={4000}
-          value={n.instruction}
-          onChange={(e) => set({ instruction: e.target.value })}
-        />
-      </label>
-      <TextSources {...props} />
-      <section aria-labelledby={`pp-tools-${id}`} className="flex flex-col gap-1">
-        <h3 id={`pp-tools-${id}`} className="heading">
-          Tools
-        </h3>
-        {AGENT_TOOLS.map(([t, label]) => {
-          const off = t === "rows.edit" && !n.director && !tools.includes(t);
-          return (
-            <label key={t} className="flex min-h-[30px] items-center gap-2.5 text-[13px]">
-              <input
-                type="checkbox"
-                className="accent-[var(--a2)]"
-                checked={tools.includes(t)}
-                disabled={off}
-                onChange={(e) =>
-                  set({
-                    tools: e.target.checked
-                      ? AGENT_TOOLS.map(([x]) => x).filter((x) => x === t || tools.includes(x))
-                      : tools.filter((x) => x !== t),
-                  })
-                }
-              />
-              {label}
-            </label>
-          );
-        })}
-        {problems
-          .filter((p) => p.code === "agent_tools")
-          .map((p) => (
-            <span key={p.code} className="text-[12px] text-bad">
-              {p.message}
-            </span>
-          ))}
-      </section>
-      <Choice
-        id="pp-end"
-        label="Ends with"
-        value={end}
-        options={[
-          ["next", "one next node"],
-          ["routes", "a route"],
-          ["list", `a list · at most ${n.list?.max ?? 12}`],
-          ...(end === "both" ? ([["both", "a list, then a route"]] as [string, string][]) : []),
-        ]}
-        onChange={(v) => setEnd(v as AgentEnd)}
-      />
-      {n.list && (
-        <Choice
-          id="pp-list"
-          label="Items at most"
-          value={String(n.list.max)}
-          options={range(24).map((i) => [String(i), String(i)])}
-          onChange={(v) => set({ list: { max: Number(v) } })}
-        />
+      <div role="tablist" aria-label="Agent" className="seg self-start">
+        {(
+          [
+            ["task", "Task"],
+            ["tools", "Tools"],
+            ["limits", "Limits"],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            onClick={() => setTab(k)}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      {tab === "task" && (
+        <>
+          <label className="flex flex-col gap-1.5">
+            <span className="heading">Instruction</span>
+            <TextArea
+              expand="Instruction"
+              aria-label="Instruction"
+              className="in h-auto py-2"
+              rows={3}
+              maxLength={4000}
+              value={n.instruction}
+              onChange={(e) => set({ instruction: e.target.value })}
+            />
+          </label>
+          <TextSources {...props} />
+        </>
       )}
-      {n.routes && <RoutesEditor {...props} />}
-      <section aria-labelledby={`pp-caps-${id}`} className="flex flex-col gap-2">
-        <h3 id={`pp-caps-${id}`} className="heading flex items-center">
-          Caps per visit
-          <Info>
-            Hard limits; reaching one ends the visit and fails the row. Submit&apos;s worst case
-            counts them.
-          </Info>
-        </h3>
-        <div className="grid grid-cols-3 gap-2">
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Turns</small>
-            <select
-              className="bg-transparent font-semibold text-t1"
-              value={caps.max_turns}
-              onChange={(e) => setCaps({ max_turns: Number(e.target.value) })}
-            >
-              {range(16).map((i) => (
-                <option key={i}>{i}</option>
+      {tab === "tools" && (
+        <>
+          <section aria-labelledby={`pp-tools-${id}`} className="flex flex-col gap-1">
+            <h3 id={`pp-tools-${id}`} className="heading">
+              Tools
+            </h3>
+            {AGENT_TOOLS.map(([t, label]) => {
+              const off = t === "rows.edit" && !n.director && !tools.includes(t);
+              return (
+                <label key={t} className="flex min-h-[30px] items-center gap-2.5 text-[13px]">
+                  <input
+                    type="checkbox"
+                    className="accent-[var(--a2)]"
+                    checked={tools.includes(t)}
+                    disabled={off}
+                    onChange={(e) =>
+                      set({
+                        tools: e.target.checked
+                          ? AGENT_TOOLS.map(([x]) => x).filter((x) => x === t || tools.includes(x))
+                          : tools.filter((x) => x !== t),
+                      })
+                    }
+                  />
+                  {label}
+                </label>
+              );
+            })}
+            {problems
+              .filter((p) => p.code === "agent_tools")
+              .map((p) => (
+                <span key={p.code} className="text-[12px] text-bad">
+                  {p.message}
+                </span>
               ))}
-            </select>
+          </section>
+        </>
+      )}
+      {tab === "task" && (
+        <>
+          <Choice
+            id="pp-end"
+            label="Ends with"
+            value={end}
+            options={[
+              ["next", "one next node"],
+              ["routes", "a route"],
+              ["list", `a list · at most ${n.list?.max ?? 12}`],
+              ...(end === "both" ? ([["both", "a list, then a route"]] as [string, string][]) : []),
+            ]}
+            onChange={(v) => setEnd(v as AgentEnd)}
+          />
+          {n.list && (
+            <Choice
+              id="pp-list"
+              label="Items at most"
+              value={String(n.list.max)}
+              options={range(24).map((i) => [String(i), String(i)])}
+              onChange={(v) => set({ list: { max: Number(v) } })}
+            />
+          )}
+          {n.routes && <RoutesEditor {...props} />}
+        </>
+      )}
+      {tab === "limits" && (
+        <>
+          <section aria-labelledby={`pp-caps-${id}`} className="flex flex-col gap-2">
+            <h3 id={`pp-caps-${id}`} className="heading flex items-center">
+              Caps per visit
+              <Info>
+                Hard limits; reaching one ends the visit and fails the row. Submit&apos;s worst case
+                counts them.
+              </Info>
+            </h3>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="set flex flex-col gap-1">
+                <small className="text-[12px] text-t2">Turns</small>
+                <select
+                  className="bg-transparent font-semibold text-t1"
+                  value={caps.max_turns}
+                  onChange={(e) => setCaps({ max_turns: Number(e.target.value) })}
+                >
+                  {range(16).map((i) => (
+                    <option key={i}>{i}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="set flex flex-col gap-1">
+                <small className="text-[12px] text-t2">Tool calls</small>
+                <select
+                  className="bg-transparent font-semibold text-t1"
+                  value={caps.max_tool_calls}
+                  onChange={(e) => setCaps({ max_tool_calls: Number(e.target.value) })}
+                >
+                  {[0, ...range(32)].map((i) => (
+                    <option key={i}>{i}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="set flex flex-col gap-1">
+                <small className="text-[12px] text-t2">Tokens</small>
+                <select
+                  className="bg-transparent font-semibold text-t1"
+                  value={caps.max_tokens}
+                  onChange={(e) => setCaps({ max_tokens: Number(e.target.value) })}
+                >
+                  {[...new Set([...TOKEN_CAPS, caps.max_tokens])]
+                    .sort((a, b) => a - b)
+                    .map((i) => (
+                      <option key={i} value={i}>
+                        {i.toLocaleString("en-US")}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+          </section>
+          <ModelChoice {...props} label="Runs on" />
+          {problems
+            .filter((p) => p.code === "unknown_model" || p.code.startsWith("remote_"))
+            .map((p) => (
+              <span key={p.code} className="text-[12px] text-bad">
+                {p.message}
+              </span>
+            ))}
+          <label className="flex min-h-[30px] items-center gap-2.5 text-[13px] font-semibold">
+            <input
+              type="checkbox"
+              className="accent-[var(--a2)]"
+              checked={!!n.director}
+              onChange={(e) => {
+                const {
+                  director: _d, // eslint-disable-line @typescript-eslint/no-unused-vars
+                  wake_on_rows: _w, // eslint-disable-line @typescript-eslint/no-unused-vars
+                  max_wakes: _m, // eslint-disable-line @typescript-eslint/no-unused-vars
+                  ...rest
+                } = n;
+                edit((d) =>
+                  setNode(
+                    d,
+                    id,
+                    e.target.checked
+                      ? { ...rest, director: true }
+                      : { ...rest, tools: tools.filter((t) => t !== "rows.edit") },
+                  ),
+                );
+              }}
+            />
+            Director: its batches get a chat
           </label>
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Tool calls</small>
-            <select
-              className="bg-transparent font-semibold text-t1"
-              value={caps.max_tool_calls}
-              onChange={(e) => setCaps({ max_tool_calls: Number(e.target.value) })}
-            >
-              {[0, ...range(32)].map((i) => (
-                <option key={i}>{i}</option>
-              ))}
-            </select>
-          </label>
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Tokens</small>
-            <select
-              className="bg-transparent font-semibold text-t1"
-              value={caps.max_tokens}
-              onChange={(e) => setCaps({ max_tokens: Number(e.target.value) })}
-            >
-              {[...new Set([...TOKEN_CAPS, caps.max_tokens])]
-                .sort((a, b) => a - b)
-                .map((i) => (
-                  <option key={i} value={i}>
-                    {i.toLocaleString("en-US")}
-                  </option>
-                ))}
-            </select>
-          </label>
-        </div>
-      </section>
-      <ModelChoice {...props} label="Runs on" />
-      {problems
-        .filter((p) => p.code === "unknown_model" || p.code.startsWith("remote_"))
-        .map((p) => (
-          <span key={p.code} className="text-[12px] text-bad">
-            {p.message}
-          </span>
-        ))}
-      <label className="flex min-h-[30px] items-center gap-2.5 text-[13px] font-semibold">
-        <input
-          type="checkbox"
-          className="accent-[var(--a2)]"
-          checked={!!n.director}
-          onChange={(e) => {
-            const {
-              director: _d, // eslint-disable-line @typescript-eslint/no-unused-vars
-              wake_on_rows: _w, // eslint-disable-line @typescript-eslint/no-unused-vars
-              max_wakes: _m, // eslint-disable-line @typescript-eslint/no-unused-vars
-              ...rest
-            } = n;
-            edit((d) =>
-              setNode(
-                d,
-                id,
-                e.target.checked
-                  ? { ...rest, director: true }
-                  : { ...rest, tools: tools.filter((t) => t !== "rows.edit") },
-              ),
-            );
-          }}
-        />
-        Director: its batches get a chat
-      </label>
-      {problems
-        .filter((p) => p.code === "director_count")
-        .map((p) => (
-          <span key={p.code} className="text-[12px] text-bad">
-            {p.message}
-          </span>
-        ))}
-      {n.director && (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Rows that wake it</small>
-            <select
-              className="bg-transparent font-semibold text-t1"
-              value={n.wake_on_rows ?? "all"}
-              onChange={(e) =>
-                set({ wake_on_rows: e.target.value as S<"PipelineAgentNode">["wake_on_rows"] })
-              }
-            >
-              <option value="all">Every row</option>
-              <option value="failed">Failed rows</option>
-              <option value="none">None (messages only)</option>
-            </select>
-          </label>
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Wakes at most</small>
-            <select
-              className="bg-transparent font-semibold text-t1"
-              value={n.max_wakes ?? 100}
-              onChange={(e) => set({ max_wakes: Number(e.target.value) })}
-            >
-              {[...new Set([...WAKES, n.max_wakes ?? 100])]
-                .sort((a, b) => a - b)
-                .map((i) => (
-                  <option key={i}>{i}</option>
-                ))}
-            </select>
-          </label>
-        </div>
+          {problems
+            .filter((p) => p.code === "director_count")
+            .map((p) => (
+              <span key={p.code} className="text-[12px] text-bad">
+                {p.message}
+              </span>
+            ))}
+          {n.director && (
+            <div className="grid grid-cols-2 gap-2">
+              <label className="set flex flex-col gap-1">
+                <small className="text-[12px] text-t2">Rows that wake it</small>
+                <select
+                  className="bg-transparent font-semibold text-t1"
+                  value={n.wake_on_rows ?? "all"}
+                  onChange={(e) =>
+                    set({ wake_on_rows: e.target.value as S<"PipelineAgentNode">["wake_on_rows"] })
+                  }
+                >
+                  <option value="all">Every row</option>
+                  <option value="failed">Failed rows</option>
+                  <option value="none">None (messages only)</option>
+                </select>
+              </label>
+              <label className="set flex flex-col gap-1">
+                <small className="text-[12px] text-t2">Wakes at most</small>
+                <select
+                  className="bg-transparent font-semibold text-t1"
+                  value={n.max_wakes ?? 100}
+                  onChange={(e) => set({ max_wakes: Number(e.target.value) })}
+                >
+                  {[...new Set([...WAKES, n.max_wakes ?? 100])]
+                    .sort((a, b) => a - b)
+                    .map((i) => (
+                      <option key={i}>{i}</option>
+                    ))}
+                </select>
+              </label>
+            </div>
+          )}
+        </>
       )}
     </>
   );

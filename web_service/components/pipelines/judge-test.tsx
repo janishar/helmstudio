@@ -1,7 +1,8 @@
 "use client";
 // The Judge panel's "Test on takes" (docs/mock/PipelineGraph.dc.html; owner's Q7, API 1.28): pick 1 to 8 takes, the
 // saved judge checks them once (POST /pipelines/{id}/judge-tests, a run outside any batch), and each take's verdict
-// and reason show under the buttons. The editor saves first, so the test is of the judge as it is on screen.
+// and reason show under the buttons. The editor saves first, so the test is of the judge as it is on screen. Plan 62
+// PD4: inline as "Test · 4 takes · 1 kept" with Test again and Clear, a line per take (Kept 1 · its reason).
 import { useEffect, useRef, useState } from "react";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { api, message, ok, type S } from "@/lib/api";
@@ -81,22 +82,48 @@ export function JudgeTest({
   };
 
   const byId = new Map(takes.map((t) => [t.id, t]));
+  const kept = test?.takes.filter((v) => v.picked).length ?? 0;
   return (
     <>
       <div className="flex flex-wrap gap-2">
         {children}
-        <button type="button" className="chip bevel" onClick={() => setPicking(true)}>
-          Test on takes
-        </button>
+        {!test && (
+          <button type="button" className="chip" onClick={() => setPicking(true)}>
+            Test on takes
+          </button>
+        )}
       </div>
-      {error && <p className="m-0 text-[12px] text-bad">{error}</p>}
+      {error && <p className="m-0 text-meta text-bad">{error}</p>}
       {test && (
         <section aria-label="Test on takes" className="flex flex-col gap-1.5" aria-live="polite">
-          <p
-            className={`m-0 text-[12px] ${test.status === "succeeded" ? "text-t1" : test.status === "failed" ? "text-bad" : "text-t2"}`}
-          >
-            {testSummary(test)}
-          </p>
+          <div className="flex items-center gap-2">
+            <span
+              className={`min-w-0 flex-1 truncate text-meta ${test.status === "failed" ? "text-bad" : "text-t2"}`}
+              title={testSummary(test)}
+            >
+              {test.status === "succeeded"
+                ? `Test · ${test.takes.length} takes · ${kept} kept`
+                : testSummary(test)}
+            </span>
+            <button
+              type="button"
+              className="chip h-chip-sm"
+              disabled={OPEN.has(test.status)}
+              onClick={() => void start(takes)}
+            >
+              Test again
+            </button>
+            <button
+              type="button"
+              className="ghost h-chip-sm"
+              onClick={() => {
+                clearTimeout(timer.current);
+                setTest(null);
+              }}
+            >
+              Clear
+            </button>
+          </div>
           {test.takes.map((v, i) => {
             const t = byId.get(v.take_id);
             const thumb = t?.video?.poster_url ?? t?.thumb_url;
@@ -104,29 +131,29 @@ export function JudgeTest({
               .filter((c) => !c.pass && c.level === "must")
               .map((c) => c.criterion);
             return (
-              <div key={v.take_id} className="set flex items-start gap-2 py-1.5">
-                {thumb && (
-                  <img
-                    loading="lazy"
-                    decoding="async"
-                    src={thumb}
-                    alt=""
-                    className="size-10 shrink-0 rounded-md object-cover"
-                  />
-                )}
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-[13px]">
-                    take {i + 1}{" "}
-                    <b className={v.picked ? "text-a1" : v.passes ? "text-t1" : "text-bad"}>
-                      {v.picked ? "kept" : v.passes ? "passes" : "fails"}
-                    </b>
-                    <span className="text-[11px] text-t2"> · rank {v.rank}</span>
-                  </span>
-                  {failed.length > 0 && (
-                    <span className="text-[11px] text-bad">fails: {failed.join(", ")}</span>
+              <div
+                key={v.take_id}
+                className="grid grid-cols-[40px_44px_16px_minmax(0,1fr)] items-center gap-2 text-meta"
+              >
+                <span className="block size-10 overflow-hidden rounded-md bg-s4">
+                  {thumb && (
+                    <img
+                      loading="lazy"
+                      decoding="async"
+                      src={thumb}
+                      alt=""
+                      className="size-full object-cover"
+                    />
                   )}
-                  <span className="text-[12px] text-t2">{v.reason}</span>
-                </div>
+                </span>
+                <b className={v.picked ? "text-a1" : v.passes ? "text-t1" : "text-bad"}>
+                  {v.picked ? "Kept" : v.passes ? "Pass" : "Fail"}
+                </b>
+                <span className="mono text-t2">{i + 1}</span>
+                <span className="min-w-0 truncate" title={v.reason}>
+                  {failed.length > 0 && <span className="text-bad">{failed.join(", ")} · </span>}
+                  <span className="text-t2">{v.reason}</span>
+                </span>
               </div>
             );
           })}
@@ -138,7 +165,6 @@ export function JudgeTest({
         max={8}
         kind={null}
         title="Test on takes"
-        help="The judge as saved checks them in the order you pick, once; nothing is kept in memory."
         onPick={(picked) => void start(picked)}
       />
     </>

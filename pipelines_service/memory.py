@@ -106,6 +106,14 @@ async def handle(store, req: dict) -> dict:
         if err := await put(store, owner, pid, iid, value):
             return err
         return {"item": _item(await store.aget(space, iid), pid)}
+    if op == "edit":
+        # the text only: kind, key, takes and source stay (plan 62 P8, the Memory dialog's Edit)
+        it = await store.aget(space, req["item_id"])
+        if not it:
+            return NOT_FOUND
+        if err := await put(store, owner, pid, it.key, it.value | {"text": req["text"]}):
+            return err
+        return {"item": _item(await store.aget(space, it.key), pid)}
     if op == "delete":
         if not await store.aget(space, req["item_id"]):
             return NOT_FOUND

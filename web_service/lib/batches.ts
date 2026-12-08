@@ -187,7 +187,8 @@ export function appendRows(rows: Row[], page: Row[]): Row[] {
 /** Rows that ran to an end (succeeded or failed); cancelled rows are not done, so a stopped batch reads 1 / 4. */
 export const doneRows = (c: S<"BatchCounts">) => c.succeeded + c.failed;
 
-/** The batch's state chip: its words and tone (the mock's .st classes: run, ok, bad, or plain). */
+/** The batch's state: one word and its tone, shown as a dot (RedesignPipelinesEntry P1: Waiting warn, Running linked,
+ * Failed bad, the rest t2); the counts live in the bar and the primary button ("Pick · 4"). */
 export function batchState(b: Batch): { label: string; tone: "" | "run" | "ok" | "bad" | "wait" } {
   if (b.control === "stop" && !["done", "failed", "stopped"].includes(b.status))
     return { label: "Stopping", tone: "" };
@@ -199,14 +200,11 @@ export function batchState(b: Batch): { label: string; tone: "" | "run" | "ok" |
     case "running":
       return { label: "Running", tone: "run" };
     case "waiting":
-      return { label: `Waiting for your pick · ${b.counts.waiting ?? 0}`, tone: "wait" };
+      return { label: "Waiting", tone: "wait" };
     case "paused":
       return { label: "Paused", tone: "" };
     case "done":
-      return {
-        label: b.counts.failed ? `Done · ${b.counts.failed} failed` : "Done",
-        tone: "ok",
-      };
+      return { label: "Done", tone: "ok" };
     case "failed":
       return { label: "Failed", tone: "bad" };
     case "stopped":
@@ -214,6 +212,26 @@ export function batchState(b: Batch): { label: string; tone: "" | "run" | "ok" |
     default:
       return { label: String(b.status), tone: "" };
   }
+}
+
+/** A length as the batch screens show it: "42s", "18 min", "1 h 20 min". */
+export function span(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s`;
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`;
+}
+
+/** "~4 min" left of an unfinished batch, from the pace of its rows done so far (estimated in the browser: the
+ * contract has no ETA; plan 62); null before a row is done or once it has ended. */
+export function minLeft(b: Batch, now = Date.now()): string | null {
+  const c = b.counts;
+  const done = c.succeeded + c.failed;
+  const left = c.queued + c.running;
+  if (ended(b) || !b.started_at || !done || !left) return null;
+  const ms = ((now - Date.parse(b.started_at)) / done) * left;
+  if (!Number.isFinite(ms)) return null;
+  return `~${ms < 60_000 ? "1 min" : span(ms)}`;
 }
 
 const ended = (b: Batch) => ["done", "failed", "stopped"].includes(b.status);

@@ -7,7 +7,7 @@
 // and Retry. The row's number opens its execution view. Rows the director added or changed are marked
 // (docs/mock/DirectorChat.dc.html).
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Modal } from "@/components/kit";
 import { api, ok, type S } from "@/lib/api";
 import { canRetry, inputSummary } from "@/lib/batches";
@@ -46,6 +46,7 @@ export function RunTable({
   onOpen,
   marks = {},
   media,
+  onMenu,
 }: {
   batch: S<"Batch">;
   rows: Row[];
@@ -59,6 +60,8 @@ export function RunTable({
   marks?: Record<number, { how: "added" | "changed" }>;
   /** workflow id → what it makes, to name a step's column by it */
   media?: Record<string, string | undefined>;
+  /** a row's right-click: its menu (PD10) */
+  onMenu?: (e: React.MouseEvent, r: Row) => void;
 }) {
   const cols = runColumns(doc, rows, titles, media);
   const summarise = inputSummary(rows);
@@ -88,7 +91,7 @@ export function RunTable({
             const inputs = summarise(r);
             const out = rowTakes(r);
             return (
-              <tr key={r.row}>
+              <tr key={r.row} onContextMenu={onMenu && ((e) => onMenu(e, r))}>
                 <td className="m">
                   <Link
                     href={`/pipelines/batches/${b.id}/rows/${r.row}`}
@@ -213,8 +216,9 @@ export function RunTable({
   );
 }
 
-/** A judge cell opened: every attempt side by side, each take with its thumbnail, reason and each criterion's
- * check (from the row's decisions; without them, the take's first failed must). */
+/** A judge cell opened (PD7): one tab per attempt ("Try 2 · pass"), and a grid of the takes it saw: each check's
+ * ✓ / ✕ per take (from the row's decisions; without them, the take's first failed must) and each take's reason; the
+ * kept take ringed. */
 function JudgeAttempts({
   batchId,
   row,
@@ -247,80 +251,98 @@ function JudgeAttempts({
   }, [batchId, row.row, row.attempt]);
   const ids = cell.attempts.flatMap((a) => a.judged?.takes.map((t) => t.take_id) ?? []);
   const take = useTakes(ids);
-  const n = cell.attempts.length;
+  const [on, setOn] = useState(cell.attempts.length - 1);
+  const a = cell.attempts[on] ?? cell.attempts[0];
+  const takes = a.judged?.takes ?? [];
+  const d = decisions.find((x) => x.id === a.decision_id)?.judge;
+  const kept = a.take_ids.length ? a.take_ids : (a.judged?.suggested ?? []);
+  const checks = (t: (typeof takes)[number]) =>
+    d?.takes.find((x) => x.take_id === t.take_id)?.checks ??
+    (t.first_failed ? [{ criterion: t.first_failed, pass: false }] : []);
+  const criteria = [...new Set(takes.flatMap((t) => checks(t).map((c) => c.criterion)))];
+  const cols = { gridTemplateColumns: `140px repeat(${takes.length}, minmax(0, 1fr))` };
   return (
     <Modal
       open
       onClose={onClose}
-      title={`Row ${row.row} · ${title} · ${n} attempt${n === 1 ? "" : "s"}`}
+      title={`Row ${row.row} · ${title}`}
       width="w-[min(96vw,1000px)]"
+      tools={
+        cell.attempts.length > 1 && (
+          <div role="tablist" aria-label="Attempts" className="seg">
+            {cell.attempts.map((x, i) => {
+              const line = judgeLine(x);
+              const pass = x.judged?.verdict === "pass";
+              return (
+                <button
+                  key={x.visit}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === on}
+                  title={line.text}
+                  onClick={() => setOn(i)}
+                >
+                  Try {x.visit}
+                  {pass && " · pass"}
+                </button>
+              );
+            })}
+          </div>
+        )
+      }
+      foot={{ cancel: "Close" }}
     >
-      <div className="flex max-h-[70dvh] gap-2.5 overflow-auto">
-        {cell.attempts.map((a) => {
-          const line = judgeLine(a);
-          const d = decisions.find((x) => x.id === a.decision_id)?.judge;
-          return (
-            <section key={a.visit} className="set flex min-w-[240px] flex-1 flex-col gap-2">
-              <h3 className="m-0 text-[13px] font-semibold">
-                Try {a.visit} · <span className={TONE[line.tone]}>{line.text}</span>
-              </h3>
-              {(a.judged?.takes ?? []).map((t, i) => {
-                const tk = take(t.take_id);
-                const checks = d?.takes.find((x) => x.take_id === t.take_id)?.checks;
-                const kept = (a.take_ids.length ? a.take_ids : a.judged!.suggested).includes(
-                  t.take_id,
-                );
+      {takes.length ? (
+        <div className="grid items-center gap-x-3 gap-y-2 text-ui" style={cols}>
+          <span />
+          {takes.map((t, i) => {
+            const tk = take(t.take_id);
+            return (
+              <span
+                key={t.take_id}
+                className={`block aspect-video overflow-hidden rounded-lg bg-s4 ${kept.includes(t.take_id) ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+                aria-label={`Take ${i + 1}${kept.includes(t.take_id) ? ", kept" : ""}`}
+              >
+                {tk?.thumb_url && (
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={safeUrl(tk.thumb_url)}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                )}
+              </span>
+            );
+          })}
+          {criteria.map((k) => (
+            <Fragment key={k}>
+              <span className="truncate text-t2">{k}</span>
+              {takes.map((t) => {
+                const c = checks(t).find((x) => x.criterion === k);
                 return (
-                  <div
+                  <span
                     key={t.take_id}
-                    className="grid grid-cols-[52px_minmax(0,1fr)] items-start gap-2"
+                    className={c ? (c.pass ? "text-t2" : "text-bad") : "text-t2"}
+                    aria-label={c ? `${k}: ${c.pass ? "passed" : "failed"}` : `${k}: not checked`}
                   >
-                    <span
-                      className="block h-[34px] w-[52px] overflow-hidden rounded-md bg-s4"
-                      style={kept ? { outline: "2px solid var(--a1)" } : undefined}
-                    >
-                      {tk?.thumb_url && (
-                        <img
-                          loading="lazy"
-                          decoding="async"
-                          src={safeUrl(tk.thumb_url)}
-                          alt=""
-                          className="size-full object-cover"
-                        />
-                      )}
-                    </span>
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <span className="text-[12px] text-[var(--t1b)]">
-                        take {i + 1} · {t.reason}
-                        {kept && (a.take_ids.length ? " · picked" : " · suggested")}
-                      </span>
-                      <span className="flex flex-wrap gap-1">
-                        {(
-                          checks ??
-                          (t.first_failed ? [{ criterion: t.first_failed, pass: false }] : [])
-                        ).map((c) => (
-                          <span
-                            key={c.criterion}
-                            className={`rounded-full px-[7px] py-px text-[11px] ${c.pass ? "bg-s3 text-t2" : "text-warn shadow-[inset_0_0_0_1px_var(--warn)]"}`}
-                            title={`${c.criterion}: ${c.pass ? "passed" : "failed"}`}
-                          >
-                            {c.criterion}
-                          </span>
-                        ))}
-                      </span>
-                    </div>
-                  </div>
+                    {c ? (c.pass ? "✓" : "✕") : "—"}
+                  </span>
                 );
               })}
-            </section>
-          );
-        })}
-      </div>
-      <div className="mt-3 flex justify-end">
-        <button type="button" className="chip bevel" onClick={onClose}>
-          Close
-        </button>
-      </div>
+            </Fragment>
+          ))}
+          <span className="text-t2">Reason</span>
+          {takes.map((t) => (
+            <span key={t.take_id} className="line-clamp-2 text-meta" title={t.reason}>
+              {kept.includes(t.take_id) && <b className="font-semibold">Kept · </b>}
+              {t.reason}
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p className="m-0 text-ui text-t2">{judgeLine(a).text}</p>
+      )}
     </Modal>
   );
 }

@@ -3,7 +3,7 @@
 // JudgeReview.dc.html): the title as a menu (no back chevron), "Step 1 · submit" lines, a passing judge in green,
 // the judge's words and tiles, the graph laid out afresh; the review's note placeholder and "gave up after" line.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import execFixture from "../../../contracts/fixtures/http/RowExecution.valid.2.json";
 import reviewFixture from "../../../contracts/fixtures/http/BatchReview.valid.2.json";
 import batchFixture from "../../../contracts/fixtures/http/Batch.valid.3.json";
@@ -32,7 +32,10 @@ vi.mock("@/components/pipelines/pipelines", () => ({
   followBatch: () => () => undefined,
   StateChip: () => <span>state</span>,
 }));
-vi.mock("@/components/pipelines/memory", () => ({ MemoryPanel: () => null }));
+vi.mock("@/components/pipelines/memory", () => ({
+  useMemory: () => ({ list: null, error: "", load: () => undefined }),
+  MemoryDialog: () => null,
+}));
 
 afterEach(() => {
   cleanup();
@@ -47,11 +50,8 @@ describe("Execution", () => {
   it("draws the board's header, step lines and judge details", () => {
     answer("GET", { "/v1/studio/hosts": () => ({ data: { hosts: [] } }) });
     const { container } = render(<Execution batch={batch} initial={exec} />);
-    // the title is a menu button; no back chevron
+    // plan 62 P5: no back chevron; the breadcrumb leads to the batch
     expect(screen.queryByLabelText("Back to the batch")).toBeNull();
-    expect(screen.getByRole("button", { name: exec.pipeline.title }).tagName).toBe("BUTTON");
-    // the menu is Rename and All pipelines (Q4); the batch is a link in the row's line
-    expect(screen.queryByRole("menuitem", { name: /batch/i, hidden: true })).toBeNull();
     expect(screen.getByRole("link", { name: batch.title }).getAttribute("href")).toBe(
       `/pipelines/batches/${exec.batch_id}`,
     );
@@ -100,10 +100,19 @@ describe("Review", () => {
       />,
     );
     expect(screen.queryByLabelText("Back to the batch")).toBeNull();
-    expect(screen.getByText("2 rows waiting for a pick")).toBeTruthy();
-    const note = screen.getAllByLabelText(/Why this one\?/)[0] as HTMLInputElement;
+    // P7: the breadcrumb ends in Pick, where you are is "1 of 2", the rows are a strip
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toMatch(/Pick$/);
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(
+      within(screen.getByRole("navigation", { name: "Rows" })).getAllByRole("button"),
+    ).toHaveLength(2);
+    // the note opens from Note
+    fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    const note = screen.getByLabelText(/Why this one\?/) as HTMLInputElement;
     expect(note.placeholder).toBe("The softer one keeps the fox's face; sharpness matters less");
-    expect(screen.getByText(/· attempt 3 · gave up after 2 retries/)).toBeTruthy();
     fireEvent.change(note, { target: { value: "x" } });
+    // J goes to the next row: the judge that gave up
+    fireEvent.keyDown(document.body, { key: "j" });
+    expect(screen.getByText(/attempt 3 · gave up after 2 retries/)).toBeTruthy();
   });
 });

@@ -3,11 +3,14 @@
 // runs in a session of the pipeline's own; the take picked from a step's results goes into the next step's input
 // (lib/pipeline-studio). The composer and the step's settings are Create's form parts; the aside's Memory card shows
 // the step's host with what Admin › Hosts has (pin, unload, after the queue, unload all), for admins only: others
-// see it read-only.
+// see it read-only. Plan 62 PD5: the steps as chips, each with its right-click menu (Rename, Run, Open in graph,
+// Remove ⌫), "+ Step", "No takes" for an empty grid.
 import { plural } from "@/lib/format";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { ArrowRight, Check, Pencil, Play, Plus, Trash2 } from "lucide-react";
+import { key, menuGroups, openMenu } from "@/components/context-menu";
+import { askName } from "@/components/name-dialog";
 import { ErrorNote, Info } from "@/components/kit";
 import { FullScreen, Thumb } from "@/components/media";
 import { Chips, Inspector, TextFields, idOf } from "@/components/create/form";
@@ -67,6 +70,9 @@ export function PipelineStudio({
   hosts,
   head,
   onAddStep,
+  onOpenGraph,
+  onRename,
+  onRemove,
 }: {
   pipelineId: string;
   doc: PDoc;
@@ -78,6 +84,10 @@ export function PipelineStudio({
   head: React.ReactNode;
   /** Add step: steps are added in the graph */
   onAddStep: () => void;
+  /** a step's menu (PD5): the graph with it selected, its card title, its removal */
+  onOpenGraph?: (id: string) => void;
+  onRename?: (id: string, title: string) => void;
+  onRemove?: (id: string) => void;
 }) {
   // read after mount: the server render has no browser store
   const [st, setSt] = useState<StudioState>({ session: null, steps: {} });
@@ -108,6 +118,8 @@ export function PipelineStudio({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [full, setFull] = useState<{ list: Take[]; i: number } | null>(null);
+  // a step's menu Run: it is chosen first, then run once it is the step shown
+  const [runFor, setRunFor] = useState<string | null>(null);
 
   // the session's runs and takes; a session deleted since starts afresh
   const session = st.session;
@@ -278,6 +290,60 @@ export function PipelineStudio({
     };
   };
 
+  useEffect(() => {
+    if (!runFor || runFor !== step) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- once: the step chosen by its menu's Run
+    setRunFor(null);
+    void run();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run reads the step's form as it is now
+  }, [runFor, step]);
+  /** A step's menu (PD5): Rename, Run, Open in graph, Remove ⌫. */
+  const stepMenu = (id: string) => ({
+    title: `${nums[id]} · ${nodeLabel(doc, id, titles)}`,
+    items: menuGroups({
+      open: [
+        onOpenGraph && {
+          id: "step.open_graph",
+          label: "Open in graph",
+          icon: ArrowRight,
+          onPick: () => onOpenGraph(id),
+        },
+      ],
+      run: [
+        {
+          id: "step.run",
+          label: "Run",
+          icon: Play,
+          off: busy ? "Working" : undefined,
+          onPick: () => {
+            setChosen(id);
+            setRunFor(id);
+          },
+        },
+      ],
+      organise: [
+        onRename && {
+          id: "step.rename",
+          label: "Rename",
+          icon: Pencil,
+          onPick: () =>
+            void askName("Rename step", nodeLabel(doc, id, titles)).then(
+              (t) => t && onRename(id, t),
+            ),
+        },
+      ],
+      end: [
+        onRemove && {
+          id: "step.remove",
+          label: "Remove",
+          icon: Trash2,
+          keys: key("Delete"),
+          danger: true,
+          onPick: () => onRemove(id),
+        },
+      ],
+    }),
+  });
   // the assistant's Studio actions (plan 18 §22.5): Run step is a card whose Yes is Run step; a pick has Undo
   const now: StudioLive = {
     title: doc.title,
@@ -304,8 +370,12 @@ export function PipelineStudio({
   useEffect(() => {
     liveRef.current = now;
   });
-  // eslint-disable-next-line react-hooks/refs -- the ref is read when an action runs, after render
-  useScreenTools(studioTools(now, () => liveRef.current));
+  useScreenTools({
+    // eslint-disable-next-line react-hooks/refs -- the ref is read when an action runs, after render
+    ...studioTools(now, () => liveRef.current),
+    // plan 62 PD5: a step's menu, pressed by the Assistant (on: the step's node id)
+    menu: (on: string) => (steps.includes(on) ? stepMenu(on) : null),
+  });
 
   const upstream = from ? takesOf(from) : [];
   const own = step ? takesOf(step) : [];
@@ -325,7 +395,7 @@ export function PipelineStudio({
     <>
       <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-5 pt-4 pb-5">
         {head}
-        <div aria-label="Pipeline steps" className="flex flex-wrap items-stretch gap-2.5">
+        <div aria-label="Pipeline steps" className="flex flex-wrap items-center gap-2">
           {steps.map((id) => {
             const s = status(id);
             return (
@@ -333,18 +403,17 @@ export function PipelineStudio({
                 key={id}
                 type="button"
                 aria-current={id === step ? "step" : undefined}
+                onContextMenu={(e) => openMenu(e, stepMenu(id))}
                 onClick={() => {
                   setChosen(id);
                   setOpenKey(null);
                   setErrors({});
                 }}
-                className={`bevel flex flex-[1_1_220px] flex-col gap-1 rounded-xl border px-3.5 py-3 text-left ${id === step ? "border-a2 bg-s2" : "border-s5 bg-s1"}`}
+                title={s.text}
+                className={`chip h-chip ${id === step ? "on" : ""}`}
               >
-                <span className="flex items-center gap-2 font-semibold">
-                  {s.done && <Check size={16} strokeWidth={2.5} className="text-a1" aria-hidden />}
-                  {nums[id]} · {nodeLabel(doc, id, titles)}
-                </span>
-                <span className="text-[12px] text-t2">{s.text}</span>
+                {s.done && <Check size={14} strokeWidth={2.5} className="text-a1" aria-hidden />}
+                {nums[id]} · {nodeLabel(doc, id, titles)}
               </button>
             );
           })}
@@ -352,10 +421,10 @@ export function PipelineStudio({
             type="button"
             onClick={onAddStep}
             title="Steps are added in the graph"
-            className="flex min-h-11 flex-none items-center gap-1.5 rounded-xl border border-dashed border-dash bg-transparent px-4 text-[13px]"
+            className="dashed h-chip"
           >
-            <Plus size={16} strokeWidth={2} aria-hidden />
-            Add step
+            <Plus size={14} strokeWidth={2} aria-hidden />
+            Step
           </button>
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -380,7 +449,7 @@ export function PipelineStudio({
                   takes={upstream}
                   picked={st.steps[from]?.picked}
                   onPick={(t) => pick(from, t.id)}
-                  empty={`Run step ${nums[from]} first: its takes show here.`}
+                  empty="No takes"
                 />
               ) : (
                 <TakeGrid
@@ -391,7 +460,7 @@ export function PipelineStudio({
                   picked={st.steps[step!]?.picked}
                   onPick={(t) => pick(step!, t.id)}
                   onOpen={(i) => setFull({ list: own, i })}
-                  empty={`Run step ${n}: its takes show here.`}
+                  empty="No takes"
                 />
               )}
               {from && own.length > 0 && (

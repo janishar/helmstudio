@@ -1189,6 +1189,19 @@ func (b *MemoryCreate) Validate() string {
 	return ""
 }
 
+// MemoryPatch is PATCH /memory/{item_id}'s body (plan 62 P8).
+type MemoryPatch struct {
+	Text string `json:"text"`
+}
+
+// Validate trims text and wants 1-2000 characters.
+func (b *MemoryPatch) Validate() string {
+	if b.Text = strings.TrimSpace(b.Text); !between(b.Text, 1, 2000) {
+		return "text must be 1-2000 characters"
+	}
+	return ""
+}
+
 // MemorySource is where a memory item came from.
 type MemorySource struct {
 	Kind    string  `json:"kind"` // pick | node | user
