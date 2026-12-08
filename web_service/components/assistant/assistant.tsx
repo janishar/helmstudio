@@ -17,11 +17,8 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUp,
-  Blocks,
   Bot,
-  Clapperboard,
   Power,
-  SlidersHorizontal,
   Brain,
   Check,
   ChevronDown,
@@ -2363,44 +2360,12 @@ export function AssistantDrawer({ a }: { a: AssistantApi }) {
   );
 }
 
-/** The header's Hub button (plan 33 37.9: the Blocks icon), admins only: opens Hub. */
-function HubButton({ a }: { a: AssistantApi }) {
-  const router = useRouter();
-  if (!a.status?.can_set_up) return null;
-  return (
-    <button
-      type="button"
-      className="ib"
-      aria-label="Hub"
-      title="Hub"
-      onClick={() => {
-        a.close();
-        router.push("/hub");
-      }}
-    >
-      <Blocks size={15} strokeWidth={1.75} aria-hidden />
-    </button>
-  );
-}
-
-/** What the Assistant helps with (frame 21's rows). */
-const HELPS: [typeof Bot, string][] = [
-  [Clapperboard, "Plan shots and a shot list"],
-  [SlidersHorizontal, "Pick workflows and settings"],
-  [Eye, "Run, look at and fix takes"],
+/** What an admin sees it can do before setting it up (G2). */
+const SETUP_EXAMPLES = [
+  "Make a portrait at golden hour",
+  "Turn my last take into a clip",
+  "Why did my last run fail?",
 ];
-const Helps = () => (
-  <ul className="sl">
-    {HELPS.map(([Icon, text]) => (
-      <li key={text}>
-        <i>
-          <Icon size={15} strokeWidth={1.75} aria-hidden />
-        </i>
-        {text}
-      </li>
-    ))}
-  </ul>
-);
 
 /** The drawer while the Assistant is not set up or off (board frame 21, redesigned; plan 33 37.9): a message, not a
  * chat. An admin gets Set up (Hub's setup form) or Turn on (for everyone, the saved settings as they are); anyone else
@@ -2434,10 +2399,9 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
     >
       <div className="dh">
         <h2>
-          <Bot aria-hidden strokeWidth={2} />
           <span className="truncate">Assistant</span>
         </h2>
-        <HubButton a={a} />
+        <span className="flex-1" />
         <button
           type="button"
           className="x"
@@ -2448,60 +2412,63 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
           <X size={16} strokeWidth={1.75} aria-hidden />
         </button>
       </div>
+      {/* G2: the mark, one word, one action; an admin's first sight shows what it does and where it runs */}
       <div className="su">
         <span className={`sk ${off ? "off" : ""}`} aria-hidden>
-          <Sparkles size={34} strokeWidth={1.75} />
+          <Sparkles size={30} strokeWidth={1.75} />
         </span>
         {off ? (
           <>
-            <p className="sut">The Assistant is off</p>
-            <p className="sd">
-              {admin ? "Turn it on for everyone in Hub." : "Your admin turned it off."}
-            </p>
-            {admin && (
-              <button type="button" className="sb" disabled={busy} onClick={() => void turnOn()}>
+            <p className="sut">Off</p>
+            {admin ? (
+              <button type="button" className="key" disabled={busy} onClick={() => void turnOn()}>
+                <Power size={15} strokeWidth={2.25} aria-hidden />
                 Turn on
-                <Power size={16} strokeWidth={2.25} aria-hidden />
               </button>
+            ) : (
+              <p className="sd">Ask your admin</p>
             )}
           </>
         ) : admin ? (
           <>
-            <p className="sut">Set up the Assistant</p>
-            <p className="sd">Ask in plain words. It does the steps in the app for you.</p>
-            <Helps />
-            <div className="sc">
-              <small>Runs on</small>
-              <span>Your Claude subscription</span>
+            <p className="sut">Assistant</p>
+            <ul className="sl">
+              {SETUP_EXAMPLES.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+            <div className="sc" aria-label="Runs on">
+              <span>Claude</span>
               <span>DeepSeek</span>
-              <span>A local server</span>
+              <span>Local</span>
             </div>
+            {error && (
+              <p role="alert" className="err">
+                {error}
+              </p>
+            )}
             <button
               type="button"
-              className="sb"
+              className="key"
               onClick={() => {
                 a.close();
                 router.push("/hub?setup=1");
               }}
             >
               Set up
-              <ArrowRight size={16} strokeWidth={2.25} aria-hidden />
             </button>
             <p className="fine">
-              {a.first
-                ? `Close it now and set up the Assistant later from Assistant or ${shortcut()}.`
-                : "Opens Hub."}
+              Later: <span className="kbd">{shortcut()}</span>
             </p>
           </>
         ) : (
           <>
-            <p className="sut">The Assistant isn&apos;t set up yet</p>
-            <p className="sd">Ask your admin to set it up.</p>
-            <Helps />
+            <p className="sut">Not set up</p>
+            <p className="sd">Ask your admin</p>
           </>
         )}
-        {error && (
-          <p role="alert" className="fine text-bad">
+        {error && off && (
+          <p role="alert" className="err">
             {error}
           </p>
         )}

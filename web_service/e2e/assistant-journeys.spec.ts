@@ -825,8 +825,8 @@ test("J12 the admin turns the assistant off and on in Hub: the drawer follows", 
     // plan 32: the Assistant stays in the dock; the drawer says the admin turned it off
     await page.reload();
     await open();
-    await expect(drawer()).toContainText("The Assistant is off");
-    await expect(drawer()).toContainText("Your admin turned it off.");
+    await expect(drawer().getByText("Off", { exact: true })).toBeVisible(); // G2
+    await expect(drawer()).toContainText("Ask your admin");
     await expect(box()).toBeHidden();
     await shot("j12-user-off");
 

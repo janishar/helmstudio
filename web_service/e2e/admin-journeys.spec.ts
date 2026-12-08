@@ -266,8 +266,8 @@ test("a04 make it the assistant in Hub, ask it something, then turn it off", asy
   await expect(admin.getByText("Off", { exact: true })).toBeVisible();
   // the Assistant stays in the dock; its drawer says it is off, with Turn on
   await dock(admin).getByRole("button", { name: "Assistant" }).click();
-  await expect(drawer).toContainText("The Assistant is off");
-  await expect(drawer).toContainText("Turn it on for everyone in Hub.");
+  await expect(drawer.getByText("Off", { exact: true })).toBeVisible(); // G2
+  await expect(drawer.getByRole("button", { name: "Turn on" })).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Turn on" })).toBeVisible();
   await drawer.getByRole("button", { name: /^Close \(/ }).click();
 });

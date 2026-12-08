@@ -289,8 +289,9 @@ describe("the drawer", () => {
     render(<AppShell user={user}>x</AppShell>);
     await screen.findByRole("button", { name: "Assistant" });
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(within(drawer()).getByText("The Assistant is off")).toBeTruthy();
-    expect(within(drawer()).getByText("Your admin turned it off.")).toBeTruthy();
+    // G2: one word, who can
+    expect(within(drawer()).getByText("Off")).toBeTruthy();
+    expect(within(drawer()).getByText("Ask your admin")).toBeTruthy();
     expect(within(drawer()).queryByRole("button", { name: "Turn on" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
     expect(within(drawer()).queryByRole("button", { name: "Hub" })).toBeNull();
@@ -300,18 +301,17 @@ describe("the drawer", () => {
     off({ set_up: false });
     const r = render(<AppShell user={user}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("The Assistant isn't set up yet")).toBeTruthy();
-    expect(within(drawer()).getByText("Ask your admin to set it up.")).toBeTruthy();
-    expect(within(drawer()).getByText("Plan shots and a shot list")).toBeTruthy();
+    expect(within(drawer()).getByText("Not set up")).toBeTruthy();
+    expect(within(drawer()).getByText("Ask your admin")).toBeTruthy();
     expect(within(drawer()).queryByRole("button", { name: "Set up" })).toBeNull();
     r.unmount();
     sessionStorage.clear();
     off({ set_up: false, can_set_up: true });
     render(<AppShell user={admin}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("Set up the Assistant")).toBeTruthy();
-    expect(within(drawer()).getByText("Opens Hub.")).toBeTruthy();
-    expect(within(drawer()).getByText("Your Claude subscription")).toBeTruthy();
+    expect(within(drawer()).getByText("Make a portrait at golden hour")).toBeTruthy();
+    expect(within(drawer()).getByText("Claude")).toBeTruthy();
+    expect(within(drawer()).getByText(/^Later:/)).toBeTruthy();
     fireEvent.click(within(drawer()).getByRole("button", { name: "Set up" }));
     expect(push).toHaveBeenCalledWith("/hub?setup=1");
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
@@ -348,7 +348,7 @@ describe("the drawer", () => {
     });
     render(<AppShell user={admin}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("Turn it on for everyone in Hub.")).toBeTruthy();
+    expect(within(drawer()).getByText("Off")).toBeTruthy();
     fireEvent.click(within(drawer()).getByRole("button", { name: "Turn on" }));
     await waitFor(() => expect(put).toHaveBeenCalled());
     expect(put.mock.calls[0][1]).toEqual({
@@ -367,8 +367,8 @@ describe("the drawer", () => {
     off({ set_up: false, can_set_up: true, first_launch: true });
     const mark = answer("POST", { "/v1/studio/assistant/first-launch": () => ({ status: 204 }) });
     render(<AppShell user={admin}>x</AppShell>);
-    expect(await screen.findByText("Set up the Assistant")).toBeTruthy();
-    expect(screen.getByText(/^Close it now and set up the Assistant later/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Set up" })).toBeTruthy();
+    expect(screen.getByText(/^Later:/)).toBeTruthy();
     expect(mark).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "Assistant" }).getAttribute("aria-expanded")).toBe(
       "true",
@@ -376,9 +376,8 @@ describe("the drawer", () => {
     fireEvent.click(within(drawer()).getByRole("button", { name: /^Close/ }));
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(within(drawer()).getByText("Opens Hub.")).toBeTruthy(); // reopened by you
-    fireEvent.click(within(drawer()).getByRole("button", { name: "Hub" }));
-    expect(push).toHaveBeenCalledWith("/hub");
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Set up" })); // reopened by you
+    expect(push).toHaveBeenCalledWith("/hub?setup=1");
   });
 
   it("the rail: anyone has the Assistant with ⌘J; Hub and System only for an admin, in the Settings menu", async () => {
