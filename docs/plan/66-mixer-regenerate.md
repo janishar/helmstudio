@@ -213,6 +213,34 @@ downbeats), the source's own caption and lyrics, seed 7. Script and outputs: scr
   (open question to the owner: hide it).
 - Memory: repaint then split one after the other, as planned; ACE-Step resident 23 GB plus a Roformer child 6.5 GB fits.
 
+## Phases 2-4 as built (2026-12-08, branch feat/mixer-regenerate)
+
+Owner: "Approve, build it". API 1.153 (contracts/README.md "Mixer: regenerate"). Calls made while building:
+
+- **Split the whole new song, not the 92 s window** (spike design change 2 not taken). A window split gives a stem as
+  long as the window, so its take would need an offset in the clip mapping and Versions could no longer require one
+  length; the whole song keeps every version full length and aligned. Cost: +3 s with htdemucs, +47 s with
+  BS-Roformer-SW on a 3:30 song. Revisit if the Roformer time matters (an `offset_s` on a stem take).
+- **The window goes back unlevelled** (spike design change 1): `context_s` > 0 skips the pack's -1 dBFS levelling
+  and puts the decoded window into the whole source; a peak over 1 is still divided out of the generated part first.
+  `context_s` defaults to 0 (Create's Repaint unchanged); studio sends 30.
+- **Versions**: the clip take's stack, filtered to the same `audio.stem` and a length within **10 ms** (the plan said
+  1 ms; a 44.1 kHz split of a 48 kHz song can round past it). A split's stems share one stack, hence the stem filter.
+- **The filed stem** joins the old stem's stack with its `stem`, `stem_of` (the original song, so the page still
+  groups it) and title; the old stem is added as a parent. The split's other stems are soft-deleted.
+- **Placing**: an edge within 50 ms of the clip's own is not split; the 30 ms crossfades are centred on the cuts
+  (each side plays 15 ms past). A changed clip fails the regenerate with `Clip changed · in Gallery`.
+- **The fake**: no echo cover; echo-repaint of the whole take stands in for Cover and New take.
+- **Tool arg**: regenerate_part's take count is `count` (create_mix already has a `takes` list in the same args).
+- **Card**: the generate card (Part, Mode, Route, Model, Takes, Time); Stem only notes "may add other instruments".
+- **Estimate**: plan 66's measured rates, linear in the seconds heard; the 2B turbo is a guess (0.7x XL turbo).
+- **Stop** deletes the row after cancelling its runs; a failed one is cleared the same way. No message kinds added.
+- **A failed run** shows the regenerate failed when read (no projector hook on failure).
+- Migration `00091_mix_regens.sql` (00090 is taken by plan 65's branch).
+
+Left for later phases: the page (phase 5: range, popover, running lane, Versions with A/B, menus, design system),
+the ace_step GOTCHAS numbers, Lego (phase 7), a contract test from range to undo (phase 6).
+
 ## Open points
 
 1. **Default route for a stem.** **A Via song** (mix, split, swap; ≈ 1:10) · B Stem only (≈ 30 s, may drift) · C hide
