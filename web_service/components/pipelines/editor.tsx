@@ -964,7 +964,7 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
             <input
               aria-label={`Input ${i + 1} label`}
               className="in h-[34px]"
-              placeholder="Label (optional)"
+              placeholder="Label"
               maxLength={60}
               value={x.label ?? ""}
               onChange={(e) => {
@@ -990,7 +990,7 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
             set([...n.inputs, { name: `input_${k}`, type: "Text" }]);
           }}
         >
-          <Plus size={14} aria-hidden /> Add input
+          <Plus size={14} aria-hidden /> Column
         </button>
       )}
     </section>
@@ -1053,7 +1053,7 @@ function StepPanel({
       </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Seeds per visit</small>
+          <small className="text-[12px] text-t2">Seeds</small>
           <select
             className="bg-transparent font-semibold text-t1"
             value={n.seeds ?? 1}
@@ -1254,7 +1254,7 @@ function GatePanel({
           </select>
         </label>
         <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">If picked</small>
+          <small className="text-[12px] text-t2">Picked</small>
           <select
             className="bg-transparent font-semibold text-t1"
             value={pass}
@@ -1275,7 +1275,7 @@ function GatePanel({
           </select>
         </label>
         <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">If none pass</small>
+          <small className="text-[12px] text-t2">None</small>
           <select
             className="bg-transparent font-semibold text-t1"
             value={branch?.fail ?? ""}
@@ -1299,7 +1299,7 @@ function GatePanel({
         {branch && (
           <>
             <label className="set flex flex-col gap-1">
-              <small className="text-[12px] text-t2">Retry at most</small>
+              <small className="text-[12px] text-t2">Retry</small>
               <select
                 className="bg-transparent font-semibold text-t1"
                 value={branch.max}
@@ -1611,7 +1611,7 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
                 className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
                 onClick={() => setLines([...lines, { t: `Check ${lines.length + 1}`, must: true }])}
               >
-                Add a check
+                + Check
               </button>
             )}
           </section>
@@ -1979,14 +1979,14 @@ function RoutesEditor({
               edit((d) => setRoutes(d, id, { ...n.routes, [`route_${k}`]: "" }));
             }}
           >
-            Add a route
+            + Route
           </button>
         )}
       </section>
       {edge && (
         <div className="grid grid-cols-2 gap-2">
           <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Routes at most</small>
+            <small className="text-[12px] text-t2">Max</small>
             <select
               className="bg-transparent font-semibold text-t1"
               value={edge.max}
