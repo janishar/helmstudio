@@ -92,6 +92,10 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Image → SVG and Vector follow-ups** (owner, 2026-12-09: "svg in backlog"; found in the user test): drop a full-size
+  white background rectangle when cleaning an SVG (the cat sat in a white box on Vector's paper); the take's read-only
+  SVG code view with Copy and an SVG download (Download gives the PNG today); Vector's "Writing 0.0 s" step time.
+
 - **Mixer, beyond plans 64-68** (owner, 2026-12-09: "add to backlog"): record from a mic (a take from the browser's
   input), MIDI and virtual instruments, time-stretch and pitch-shift a clip on its own, sidechain (the kick ducks the
   bass), third-party effect plugins.
