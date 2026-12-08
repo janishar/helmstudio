@@ -152,7 +152,7 @@ func newMCPServer(c *client) *mcp.Server {
 	c.app = "mcp" // its timeline edits are labelled via mcp
 	s := &mcpServer{c: c, runs: map[string]bool{}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "helmstudio", Version: "1"}, &mcp.ServerOptions{
-		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill; set {clip, off: true} turns a clip off (kept in place, black and silence; null turns it on); detach {clip} puts a V1 clip's own sound on an audio track as a linked clip (to fade or move it). Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence; a block op's set {off: true} (or a lane op's) turns it off, skipped in Play, Send and runs; set {mute, gain_db} on a shot is its own sound; detach {id} puts a shot's sound on a Sound block tied to it; a frame's request.panels are its beats (action, line, camera; ids keep takes), run_blocks panels draws or redraws them, a shot from a frame is built from them (show_board's reads); the script lane (the first) holds scenes (request heading, text and refs: its cast, props and places), never run: break one down with asset_add (notes say who or what), its refs, then frames under it (a new frame starts with its scene's refs). Work like a film, each stage before the next and looked at before moving on: script, breakdown, the look_book op (the board's Look), make_views with no views (each asset's sheet, in boxes: a spec drafted from its note and its scenes, one box per pose, state or angle they need, or a layout; get_take to look at it; a freeform asset has no sheet or voice: make_views prompts draw its pictures), frames and panels (run_blocks panels, board_frame to look), the Animatic (the user plays it), then shots from frames; a block's or scene's own Look (request.look_book a Look) only for a style change the story asks for. A Code shot is a video block on the Code model (request.code.style a style from the code styles): run_blocks writes then renders it (with stills_first it waits at its stills for code_shot_go); edit_code_shot with board_id and block changes or re-renders it (a re-render is 0 tokens).",
+		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image or sound into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill; set {clip, off: true} turns a clip off (kept in place, black and silence; null turns it on); detach {clip} puts a V1 clip's own sound on an audio track as a linked clip (to fade or move it). Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence; a block op's set {off: true} (or a lane op's) turns it off, skipped in Play, Send and runs; set {mute, gain_db} on a shot is its own sound; detach {id} puts a shot's sound on a Sound block tied to it; a frame's request.panels are its beats (action, line, camera; ids keep takes), run_blocks panels draws or redraws them, a shot from a frame is built from them (show_board's reads); the script lane (the first) holds scenes (request heading, text and refs: its cast, props and places), never run: break one down with asset_add (notes say who or what), its refs, then frames under it (a new frame starts with its scene's refs). Work like a film, each stage before the next and looked at before moving on: script, breakdown, the look_book op (the board's Look), make_views with no views (each asset's sheet, in boxes: a spec drafted from its note and its scenes, one box per pose, state or angle they need, or a layout; get_take to look at it; a freeform asset has no sheet or voice: make_views prompts draw its pictures), frames and panels (run_blocks panels, board_frame to look), the Animatic (the user plays it), then shots from frames; a block's or scene's own Look (request.look_book a Look) only for a style change the story asks for. A Code shot is a video block on the Code model (request.code.style a style from the code styles): run_blocks writes then renders it (with stills_first it waits at its stills for code_shot_go); edit_code_shot with board_id and block changes or re-renders it (a re-render is 0 tokens).",
 	})
 	handlers := s.handlers()
 	for name, t := range mcpCatalog() {
@@ -362,7 +362,8 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 			if err != nil {
 				return nil, err
 			}
-			return s.c.upload(ctx, p)
+			d, _ := in["duration_s"].(float64)
+			return s.c.upload(ctx, p, d, in.str("sound"))
 		}),
 		"start_batch": plain(func(ctx context.Context, in args) (any, error) {
 			return s.send(ctx, http.MethodPost, "/batches", map[string]any(in), http.StatusAccepted)
@@ -374,6 +375,43 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 		"batch_chat": plain(func(ctx context.Context, in args) (any, error) {
 			return s.send(ctx, http.MethodPost, "/batches/"+in.esc("batch_id")+"/chat", in.pick("text"), http.StatusAccepted)
 		}),
+		"batch_control": plain(func(ctx context.Context, in args) (any, error) { // alpha.12 row 36: the Batches menus
+			base := "/batches/" + in.esc("batch_id")
+			switch in.str("action") {
+			case "again":
+				body := in.pick("decisions", "title")
+				if body["decisions"] == nil {
+					body["decisions"] = "same"
+				}
+				return s.send(ctx, http.MethodPost, base+"/again", body, http.StatusCreated)
+			case "retry":
+				row, ok := in["row"].(float64)
+				if !ok {
+					return nil, errors.New("retry: which row")
+				}
+				var body any
+				if _, ok := in["from_step"]; ok {
+					body = in.pick("from_step")
+				}
+				return s.send(ctx, http.MethodPost, fmt.Sprintf("%s/rows/%d/retry", base, int(row)), body, http.StatusAccepted)
+			}
+			return s.send(ctx, http.MethodPost, base+"/"+in.str("action"), nil, http.StatusAccepted) // pause, resume
+		}),
+		"stop_batch": plain(func(ctx context.Context, in args) (any, error) {
+			return s.send(ctx, http.MethodPost, "/batches/"+in.esc("batch_id")+"/stop", nil, http.StatusAccepted)
+		}),
+		"manage_timeline": plain(func(ctx context.Context, in args) (any, error) { // alpha.12 row 36: the Sequences menu
+			if in.str("action") == "duplicate" {
+				body := in.pick("name")
+				body["from_timeline_id"] = in.str("timeline_id")
+				return s.send(ctx, http.MethodPost, "/timelines", body, http.StatusCreated)
+			}
+			if in.str("name") == "" {
+				return nil, errors.New("rename: the new name")
+			}
+			return s.send(ctx, http.MethodPatch, "/timelines/"+in.esc("timeline_id"), in.pick("name"), http.StatusOK)
+		}),
+		"delete_timeline": del("/timelines/", "timeline_id"),
 		"add_to_timeline": plain(func(ctx context.Context, in args) (any, error) {
 			if in.str("timeline_id") == "" {
 				if in.str("track") != "" && in.str("track") != "V1" {

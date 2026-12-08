@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/binary"
 	"flag"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -94,16 +96,20 @@ func takesCmd(args []string, stdout, stderr io.Writer) error {
 	return nil
 }
 
-// upload sends an image to the gallery.
+// upload sends an image or a sound to the gallery.
 func uploadCmd(args []string, stdout io.Writer) error {
-	if len(args) != 1 {
-		return fmt.Errorf("usage: helm upload <file>")
+	fs := flag.NewFlagSet("upload", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	sound := fs.String("sound", "", "audio: music, sound or voice (default voice)")
+	duration := fs.Float64("duration", 0, "audio: its length in seconds, when helm cannot read it")
+	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
+		return fmt.Errorf("usage: helm upload [--sound music|sound|voice] [--duration s] <file>")
 	}
 	c, err := loggedIn()
 	if err != nil {
 		return err
 	}
-	t, err := c.upload(context.Background(), args[0])
+	t, err := c.upload(context.Background(), fs.Arg(0), *duration, *sound)
 	if err != nil {
 		return err
 	}
@@ -111,8 +117,14 @@ func uploadCmd(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// upload stores a png, jpeg or webp file as a take: start the upload, PUT the bytes to the signed link, complete it.
-func (c *client) upload(ctx context.Context, file string) (take, error) {
+// audioTypes are the sounds studio takes (API 1.19, m4a 1.38), by extension: sniffing cannot tell an mp3 without
+// a tag or an m4a from a video.
+var audioTypes = map[string]string{".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4"}
+
+// upload stores a png, jpeg or webp image, or a wav, mp3 or m4a sound, as a take: start the upload, PUT the bytes
+// to the signed link, complete it. A sound needs its length: durationS if given, else the WAV header, else ffprobe.
+// sound is its class (absent: voice).
+func (c *client) upload(ctx context.Context, file string, durationS float64, sound string) (take, error) {
 	var t take
 	f, err := os.Open(file)
 	if err != nil {
@@ -126,9 +138,22 @@ func (c *client) upload(ctx context.Context, file string) (take, error) {
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
 	ct := http.DetectContentType(head[:n])
-	if ct != "image/png" && ct != "image/jpeg" && ct != "image/webp" {
-		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images can be uploaded", file, ct)
+	body := map[string]any{"filename": filepath.Base(file), "bytes": st.Size()}
+	if a, ok := audioTypes[strings.ToLower(filepath.Ext(file))]; ok {
+		ct = a
+		if durationS <= 0 {
+			if durationS, err = audioLength(f, file); err != nil {
+				return t, err
+			}
+		}
+		body["duration_s"] = durationS
+		if sound != "" {
+			body["sound"] = sound
+		}
+	} else if ct != "image/png" && ct != "image/jpeg" && ct != "image/webp" {
+		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images and wav, mp3 and m4a sounds can be uploaded", file, ct)
 	}
+	body["content_type"] = ct
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return t, err
 	}
@@ -136,7 +161,6 @@ func (c *client) upload(ctx context.Context, file string) (take, error) {
 		TakeID    string `json:"take_id"`
 		UploadURL string `json:"upload_url"`
 	}
-	body := map[string]any{"filename": filepath.Base(file), "content_type": ct, "bytes": st.Size()}
 	if err := c.callCtx(ctx, http.MethodPost, "/v1/studio/uploads", body, http.StatusCreated, &up); err != nil {
 		return t, err
 	}
@@ -145,6 +169,66 @@ func (c *client) upload(ctx context.Context, file string) (take, error) {
 	}
 	err = c.callCtx(ctx, http.MethodPost, "/v1/studio/uploads/"+url.PathEscape(up.TakeID)+"/complete", nil, http.StatusOK, &t)
 	return t, err
+}
+
+// audioLength is a sound's length in seconds: a PCM WAV's from its header, anything else by ffprobe.
+func audioLength(f io.ReadSeeker, file string) (float64, error) {
+	if d, ok := wavLength(f); ok {
+		return d, nil
+	}
+	d, err := probeLength(file)
+	if err != nil {
+		return 0, fmt.Errorf("%s: cannot read its length (%v): give its duration", file, err)
+	}
+	return d, nil
+}
+
+// wavLength reads a RIFF WAVE's chunks: the data chunk's bytes over fmt's byte rate.
+func wavLength(f io.ReadSeeker) (float64, bool) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return 0, false
+	}
+	var riff [12]byte
+	if _, err := io.ReadFull(f, riff[:]); err != nil || string(riff[:4]) != "RIFF" || string(riff[8:]) != "WAVE" {
+		return 0, false
+	}
+	var byteRate uint32
+	for {
+		var h [8]byte
+		if _, err := io.ReadFull(f, h[:]); err != nil {
+			return 0, false
+		}
+		size := int64(binary.LittleEndian.Uint32(h[4:]))
+		switch string(h[:4]) {
+		case "fmt ":
+			var fm [16]byte
+			if size < 16 {
+				return 0, false
+			}
+			if _, err := io.ReadFull(f, fm[:]); err != nil {
+				return 0, false
+			}
+			byteRate = binary.LittleEndian.Uint32(fm[8:])
+			size -= 16
+		case "data":
+			if byteRate == 0 || size == 0 || size == 0xFFFFFFFF { // no fmt yet, or a streamed or RF64 file: ffprobe
+				return 0, false
+			}
+			return float64(size) / float64(byteRate), true
+		}
+		if _, err := f.Seek(size+size%2, io.SeekCurrent); err != nil {
+			return 0, false
+		}
+	}
+}
+
+// probeLength reads a file's length with ffprobe (a variable so tests need no ffmpeg).
+var probeLength = func(path string) (float64, error) {
+	b, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "file:"+path).Output()
+	if err != nil {
+		return 0, fmt.Errorf("ffprobe: %v", err)
+	}
+	return strconv.ParseFloat(strings.TrimSpace(string(b)), 64)
 }
 
 // put sends a file's bytes to a signed files_service link (the signature is the auth: no key, no token).
