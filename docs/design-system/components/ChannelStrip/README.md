@@ -10,11 +10,27 @@ One stem's strip in the console (`mx-st` in the `mx-con` well; board docs/mock/M
 - **Card** `mx-st`: 104px wide, `s2`, 1px `t1` 7% border, 20/20/20/8 corners, 10px 8px padding, 6px gap, two soft `shd` shadows.
 - **Colour bar** `mx-bar`: 30 × 5 pill in the stem gradient (`--c1`, `--c2`).
 - **Name** `nm`: 12px 700, ellipsis at 86px. **Source** `mx-src`: mono 10px `t2` ("♪ vocals", or the take's short name).
-- **Effect chips** `mx-fx`: EQ, Comp, Rev; 18px rows, 7px corners, 10px 700; off `t1` 5% and `t2`; on `a1` 18% on `s3`, `t1`; the amount on the right in mono 9px ("3:1", "−18"); `hot` (its popup open) a 1.5px `a1` ring. A click opens the effect popup; right-click Bypass, Copy, Paste, Reset.
+- **Effect chips** `mx-fx`: EQ, Comp, Rev, Dly, Lim; 15px rows, 2px gap, 7px corners, 10px 700; off `t1` 5% and `t2`; on `a1` 18% on `s3`, `t1`; the amount on the right in mono 9px ("3:1", "−18", "1/8", "−1"); `hot` (its popup open) a 1.5px `a1` ring. A click opens the effect popup; right-click Bypass, Copy, Paste, Reset.
 - **Pan** RotaryKnob (40px) and its readout.
 - **S M A** `mx-bt`: 24px squares, 8px corners, 11px 800, `t1` 7% and `t2` off. On: Solo `#f59e0b` on `#1c1206`, Mute `#f43f5e` on white, Automation `a2` on `on2`, each with a 2px 8px glow of its colour.
-- **Fader** `mx-fd` (`--fh`, 120px): the dB scale `mx-sc` (mono 8px `t2`, "0" in `t1b` 700; +6, 0, −6, −12, −24, −∞), the 6px track `mx-ft` (`t1` 10%) with the 0 dB tick `un` and the fill `fl` (`a1` 40%) up to the cap, the 18px round cap `mx-th` (`a1`, a 3px `s2` ring, a 12px `a1` glow, a 2px grip line), then the LevelMeter.
+- **Fader** `mx-fd` (`--fh`, 100px): the dB scale `mx-sc` (mono 8px `t2`, "0" in `t1b` 700; +6, 0, −6, −12, −24, −∞), the 6px track `mx-ft` (`t1` 10%) with the 0 dB tick `un` and the fill `fl` (`a1` 40%) up to the cap, the 18px round cap `mx-th` (`a1`, a 3px `s2` ring, a 12px `a1` glow, a 2px grip line), then the LevelMeter.
 - **dB** `mx-db`: mono 700 11px `t1b`, tabular ("−3.0"; "0.0" in `a1` with `u`; over 0 in `#f43f5e` with `bad`).
+
+## Effect popups (MX4)
+
+`mx-pop`: 300px, `s2`, 20/20/20/8 corners; header name, track (`zdim`), on/off `mx-tgl`; knobs `mx-kc` (RotaryKnob 44px); fits one popup.
+
+- **EQ**: curve, Low, Mid, High (dB) and their Hz.
+- **Comp**: Thresh, Ratio, Makeup; GR meter `mx-gr`; Gentle, Vocal, Punch.
+- **Reverb**: Send; Room | Hall | Plate; bus.
+- **Delay**: ms | Sync (seg); Time ("1/8" synced to the BPM, or ms), Feedback, Mix; note chips 1/4, 1/8, 1/8., 1/16; Ping-pong switch; Tempo (BPM).
+- **Limiter**: Ceiling (dB), Release (ms); GR meter `mx-gr`.
+
+Each maps to an ffmpeg filter for the export (plan 64).
+
+## Automation lane (MX5)
+
+`mx-al` under its track: lane tabs Vol | Pan | Rev | Dly (seg, 24px, 5px padding, 11px); the sends' lanes automate the Reverb and Delay sends. Lane menu: Volume, Pan, Reverb send, Delay send, Clear lane, Hide lane.
 
 ## States (MX3)
 

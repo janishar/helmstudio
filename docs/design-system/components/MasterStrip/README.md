@@ -2,7 +2,7 @@
 
 # MasterStrip
 
-The console's last strip (`mx-ms`; board docs/mock/MixerBoard.dc.html, MX1, MX6 Export, MX7): the mix bus with loudness, compare, spectrum, true peak and limiter.
+The console's last strip (`mx-ms`; board docs/mock/MixerBoard.dc.html, MX1, MX6 Export, MX7): the mix bus with loudness, compare, spectrum, true peak, limiter, reference and target.
 
 ## Anatomy
 
@@ -14,12 +14,13 @@ The console's last strip (`mx-ms`; board docs/mock/MixerBoard.dc.html, MX1, MX6 
   - **Spectrum** `mx-spc`: 52px `in` well; 19 bars 3.6px every 5.8px, 1.5 corners, filled by the `#mxspg` gradient (teal `#0d9488` → `#2dd4bf` → sky `#38bdf8` → amber `#f59e0b` at the top), each with a 1.5px `#f87171` peak line.
   - **True peak** `mx-kv2`: "TP" `t2` and the value `t1b` 700 ("−1.1").
   - **Limiter** `mx-kv2` with a 28 × 16 switch `mx-tgl` (`a1` on, `s4` off).
+  - **Reference** chip "Reference ▾" above the target: opens the Reference popup (MX4): Take | Upload (seg), the picked take (name, its LUFS), Amount knob, Match switch. Matches the master's tone and loudness to that track (non-GPL library, plan 64).
   - **Target** chip at the foot: "−14 ▾" (LUFS targets −14, −16, −9; plan 64).
 - **dB** under it, "0.0" in `a1`.
 
 ## Behaviour
 
-Export (MX6) with a target runs two-pass loudnorm and the limiter; the render is a new music take. Right-click: Reset, Target ›, Limiter off, Compare Mix · Master.
+Export (MX6) with a target runs two-pass loudnorm and the limiter; the render is a new music take. Right-click: Reset, Target ›, Limiter off, Compare Mix · Master. A/B stays Mix | Master.
 
 ## Themes
 

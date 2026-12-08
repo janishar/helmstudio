@@ -889,5 +889,5 @@
  "docs": {
   "sections": []
  },
- "lastChange": {"by": "Claude", "at": "2026-12-08T20:00:00Z", "via": "Claude Code", "note": "Mixer board approved (alpha.13 row 7, plan 64): new StemWaveform, SectionMarkers, MixerPlayhead, ChannelStrip, RotaryKnob, LevelMeter, MasterStrip; mx- classes in bundle.css; Mixer in the README index"}
+ "lastChange": {"by": "Claude", "at": "2026-12-08T22:00:00Z", "via": "Claude Code", "note": "Mixer open points (plan 64): ChannelStrip effect chips gain Dly and Lim (15px rows), Delay and Limiter popups, automation lanes Vol | Pan | Rev | Dly; MasterStrip Reference chip and popup"}
 }

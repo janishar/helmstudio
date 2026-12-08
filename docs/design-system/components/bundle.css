@@ -5257,8 +5257,8 @@ select.in, .dd { border-radius: var(--radius-field); }
 .mx-bar{width:30px;height:5px;border-radius:999px;background:linear-gradient(90deg,var(--c1),var(--c2));flex:0 0 auto}
 .mx-st .nm{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:86px;margin-top:-2px}
 .mx-src{font:10px var(--font-mono);color:var(--t2);white-space:nowrap;max-width:86px;overflow:hidden;text-overflow:ellipsis;margin-top:-6px}
-.mx-fx{display:flex;flex-direction:column;gap:3px;width:100%}
-.mx-fx span{display:flex;align-items:center;justify-content:space-between;height:18px;padding:0 7px;border-radius:7px;background:color-mix(in srgb,var(--t1) 5%,transparent);font-size:10px;font-weight:700;color:var(--t2)}
+.mx-fx{display:flex;flex-direction:column;gap:2px;width:100%}
+.mx-fx span{display:flex;align-items:center;justify-content:space-between;height:15px;padding:0 7px;border-radius:7px;background:color-mix(in srgb,var(--t1) 5%,transparent);font-size:10px;font-weight:700;color:var(--t2)}
 .mx-fx span.on{background:color-mix(in srgb,var(--a1) 18%,var(--s3));color:var(--t1)}
 .mx-fx span em{font:normal 9px var(--font-mono);opacity:.8}
 .mx-fx span.hot{box-shadow:0 0 0 1.5px var(--a1)}
