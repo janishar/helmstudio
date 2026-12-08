@@ -49,7 +49,7 @@ a{color:inherit;text-decoration:none}
 .dock{position:relative;width:58px;height:60px;flex:0 0 auto;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:10px;font-weight:500;color:var(--t2)}
 .dock[aria-current],.dock[aria-expanded="true"]{color:var(--t1)}
 .dock.cur{background:var(--s3);font-weight:600}
-.dock.open{box-shadow:inset 0 0 0 1.5px var(--ln)}
+.dock.open{box-shadow:none}.dock.open .tile{filter:drop-shadow(0 0 8px color-mix(in srgb,var(--a1) 55%,transparent))}
 .tile{position:relative;width:32px;height:32px;flex:0 0 32px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;background:var(--tile);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -4px 6px color-mix(in srgb,var(--shd) 35%,transparent),0 8px 14px -4px color-mix(in srgb,var(--shd) 70%,transparent);filter:saturate(.55) brightness(.8)}
 .tile.lit{filter:none;outline:2px solid rgba(255,255,255,.85);outline-offset:2px}
 .tile.on{filter:none}
