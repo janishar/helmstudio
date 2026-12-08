@@ -12,6 +12,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import {
   BookOpen,
   Bot,
+  ChevronRight,
   Code2,
   Copy,
   Wrench,
@@ -49,13 +50,16 @@ import {
 type Plugin = S<"Plugin">;
 /** Tools and skills are switched on and off only in Settings › Assistant (plan 33 37.9). */
 const turnedOnElsewhere = (p: Plugin) => p.kind === "assistant-tools" || p.kind === "skill";
+/** Where it is switched: a small chip, not an underlined line (owner, 2026-12-08: "no underline design but better"). */
 const TurnedOnIn = () => (
   <Link
     href={settingsHref("assistant")}
-    className="text-[12px] text-t2 underline underline-offset-2"
+    className="chip h-chip-sm gap-1.5 self-start text-[12px]"
     onClick={(e) => e.stopPropagation()}
   >
+    <Bot size={13} aria-hidden className="text-t2" />
     Turned on in Settings › Assistant
+    <ChevronRight size={13} aria-hidden className="text-t2" />
   </Link>
 );
 const path = (plugin: string) => ({ params: { path: { plugin } } });
