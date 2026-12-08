@@ -86,7 +86,7 @@ shakes or cuts inside a window.
 The music is a slow folk ballad (hurdy-gurdy drone, recorder, lute, frame drum, about 72 bpm), made apart from the
 page: never time a piece to its beat. Effects: a soft glass shimmer swelling at the `light` cue (the window starts to
 light) and a soft glass chime at each `card` cue (the title and every chapter line), from `window.EV`. Keep those
-types; a new kind of moment gets no sound.
+types; a new kind of moment gets no sound unless the brief lists it.
 
 ## Avoid (look rules: break one only where the prompt asks)
 

@@ -1710,6 +1710,15 @@ run until the bundle is packed, then releases it to a `code` env (Code shots, ab
   last `Sound:` to the line's end) else the style's line, its length a quarter longer than the shot's, at least 30 s and
   at most 600 s (the model's own ending falls after the cut), BPM from `bpm_option`, the shot's seed) unless the style's `music` input names a take (that take is the
   music, whatever the chip), and with `music_effects` one effect per cue type (`sa3-sound`, else `echo-sound`; 2 s).
+  **The prompt's Effects line** (plan 63, alpha.12 row 2): the text after the prompt's last `Effects:` to the line's
+  end, items `type: prompt` separated by commas (`Effects: gull: a seagull cry, waves: waves on sand`); a type is
+  lowercased, spaces to `_`, other characters outside `[a-z0-9_-]` dropped, kept when it matches
+  `^[a-z][a-z0-9_-]{0,31}$` with a prompt (cut at 200 characters). Honoured only with `music_effects`: the style's
+  effects first, then the line's (a type the style has takes the line's prompt), at most 6 in all; a style with no
+  effects passes `music_effects` when the line names some (a style with no `sound` still refuses). The `Sound:` line
+  stays the music only and never reads past an `Effects:` on its line. cmd.code.write carries the merged `effects` with
+  `cues`, and the writer's brief lists each type and its prompt, so the page places `window.EV` cues of those types
+  (each style's GUIDE.md: a new kind of moment gets no sound unless the brief lists it).
   When the last ends, its takes fill the render node's `music` and `effects` (a run that failed or could not be made
   leaves its part out: `Run.code.note` `No music: <reason>`, the shot still renders) and the run is released. An Edit
   at the take's length and sound reuses the takes still there and makes only the rest. Stop stops the chained runs

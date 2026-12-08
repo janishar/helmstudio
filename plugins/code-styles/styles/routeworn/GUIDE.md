@@ -82,7 +82,7 @@ map's edge. No shakes, no whip pans.
 Ask for: a travelling score (acoustic guitar, accordion, upright bass, brushed snare, light strings, about 100 bpm),
 made apart from the page: never time a pin to its beat. Effects: a push pin going into cork at each `pin` cue and a
 rubber stamp hitting thick paper at each `stamp` cue (`window.EV`). Keep those types; a new kind of moment gets no
-sound.
+sound unless the brief lists it.
 
 ## Avoid (look rules: break one only where the prompt asks)
 

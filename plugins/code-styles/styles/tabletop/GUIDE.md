@@ -102,4 +102,4 @@ Text: `place` (the place name on the banner).
 
 The music is cheerful steel drums, nylon guitar, shaker and a light synth arpeggio (about 118 bpm), made apart from
 the page: never time a step or the lights to its beat. Effects: a wind-up toy's ratchet at each `ratchet` cue and a
-small light switch's click at each `lights` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+small light switch's click at each `lights` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

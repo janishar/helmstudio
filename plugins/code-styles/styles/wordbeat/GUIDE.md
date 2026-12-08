@@ -114,4 +114,4 @@ when its word timestamps are known, write them into the lines as `word@t`).
 The music is a modern minimal pop instrumental at Tempo (punchy kick, finger snaps, warm synth bass, soft electric
 piano), or the user's `music` take. Effects: a short air whoosh at each `move` cue (the camera leaving a block, and
 the pull-back) and a soft muted thump at each `land` cue (a stressed word). Keep those types; a new kind of moment
-gets no sound.
+gets no sound unless the brief lists it.

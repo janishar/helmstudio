@@ -26,7 +26,7 @@ film, game, character, artwork or a named artist's look.
   (the starter awaits the Under frame).
 - Load fonts and pictures and make everything random in `setup()`, from `seed` (the starter's `rng`). `render(t)`
   only reads what `setup()` made. Set `window.READY = true` last.
-- `window.TEXTS(t)` lists the texts on screen at `t`; `window.EV` lists cues `{t, type}` (type `hit`) for sound.
+- `window.TEXTS(t)` lists the texts on screen at `t`; `window.EV` lists cues `{t, type}` (type `hit`, and any type the brief lists) for sound.
 - Keep your own globals inside the `helm` object.
 - Draw the user's text as text, exactly as typed. Never invent a name, a brand, a logo, a credit or a quote.
 

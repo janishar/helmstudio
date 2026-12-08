@@ -118,4 +118,4 @@ Texts: `title` (the shot's title), `places` (place names, shown one after anothe
 
 The music is wide and calm: warm synth pads, soft piano, a slow low drum pulse and an airy choir, made apart from
 the page: never time a place name to its beat. Effects: wind over open land at the `wind` cue and a single soft
-chime at each `place` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+chime at each `place` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

@@ -79,7 +79,7 @@ press. The subject stands on the ground line, the title above it, the lines at t
 
 The music is made apart from the page: a folk ensemble (frame drum, fiddle, low brass, hand claps), steady and
 marching; never time a cut to its beat. Effects: a heavy wooden press thud at each `press` cue and a gouge biting
-into wood at each `carve` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+into wood at each `carve` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.
 
 ## Avoid (look rules: break one only where the prompt asks)
 

@@ -108,4 +108,4 @@ Texts: `title` (shown near the start), `lines` (the monologue, one line each, sh
 
 The music is slow night jazz (muted trumpet, upright bass, brushed drums, a low piano, about 70 bpm), made apart from
 the page: never time a moment to its beat. Effects: a distant thunder roll at each `thunder` cue and a short burst of
-typewriter keys at each `keys` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+typewriter keys at each `keys` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

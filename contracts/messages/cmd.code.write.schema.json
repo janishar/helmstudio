@@ -176,6 +176,19 @@
           "type": "boolean",
           "description": "plan 59 phase 6: the shot has effects, so pack reads the page's cues (absent: false)"
         },
+        "effects": {
+          "type": "object",
+          "maxProperties": 6,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_-]{0,31}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": "plan 63 (alpha.12 row 2): with cues, the shot's effects (cue type → its prompt): the style's merged with the prompt's Effects line; the writer's brief lists the types so the page places window.EV cues for them (absent: none named)"
+        },
         "writer": {
           "type": "object",
           "additionalProperties": false,

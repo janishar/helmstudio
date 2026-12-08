@@ -100,4 +100,4 @@ beam from its lamp. Never paint a second copy of what it shows; painted forms go
 
 The music is a slow erhu and pipa duet over a low string drone and distant temple bells, made apart from the page:
 never time a stroke to its beat. Effects: a brush sweeping on rice paper at each `brush` cue and one far temple bell at
-each `seal` cue (`window.EV`). Keep those types; a new kind of moment gets no sound.
+each `seal` cue (`window.EV`). Keep those types; a new kind of moment gets no sound unless the brief lists it.

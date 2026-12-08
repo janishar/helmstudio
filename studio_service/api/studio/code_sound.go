@@ -9,6 +9,7 @@ import (
 	"log"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -42,14 +43,61 @@ func musicSeconds(shot float64) float64 {
 	return min(codeMusicMax, max(codeMusicMin, math.Ceil(shot*1.25)))
 }
 
-// soundLine is the prompt's own sound, the text after its last "Sound:" to the line's end ("": none).
+// soundLine is the prompt's own sound, the text after its last "Sound:" to the line's end ("": none): the music only,
+// never the Effects line (effectsLine), even on the same line.
 func soundLine(prompt string) string {
+	if i := effectsAt(prompt); i >= 0 {
+		_, rest, _ := strings.Cut(prompt[i:], "\n")
+		prompt = prompt[:i] + "\n" + rest
+	}
 	i := max(strings.LastIndex(prompt, "Sound:"), strings.LastIndex(prompt, "sound:"), strings.LastIndex(prompt, "SOUND:"))
 	if i < 0 {
 		return ""
 	}
 	line, _, _ := strings.Cut(prompt[i+len("sound:"):], "\n")
 	return strings.Trim(line, " \t.")
+}
+
+// codeEffectsMax is the most effects a shot makes, the style's and the prompt's together.
+const codeEffectsMax = 6
+
+// effectType is a cue type (the style manifest's and cmd.code.write's).
+var effectType = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+
+// effectsAt is where the prompt's last "Effects:" starts (-1: none).
+func effectsAt(prompt string) int {
+	return max(strings.LastIndex(prompt, "Effects:"), strings.LastIndex(prompt, "effects:"), strings.LastIndex(prompt, "EFFECTS:"))
+}
+
+// promptEffects is the prompt's own Effects line (plan 63, alpha.12 row 2), the text after its last "Effects:" to the
+// line's end: items "type: prompt" separated by commas, in order. A type is lowercased, spaces to _, other characters
+// outside [a-z0-9_-] dropped; an item whose type still fails effectType or has no prompt is skipped. A prompt is cut
+// at 200 characters (the manifest's limit).
+func promptEffects(prompt string) [][2]string {
+	i := effectsAt(prompt)
+	if i < 0 {
+		return nil
+	}
+	line, _, _ := strings.Cut(prompt[i+len("effects:"):], "\n")
+	var out [][2]string
+	for item := range strings.SplitSeq(line, ",") {
+		typ, what, ok := strings.Cut(item, ":")
+		typ = strings.Map(func(r rune) rune {
+			switch {
+			case r == ' ' || r == '\t':
+				return '_'
+			case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '_', r == '-':
+				return r
+			}
+			return -1
+		}, strings.ToLower(strings.TrimSpace(typ)))
+		what = strings.Trim(what, " \t.")
+		if what = string([]rune(what)[:min(200, len([]rune(what)))]); !ok || what == "" || !effectType.MatchString(typ) {
+			continue
+		}
+		out = append(out, [2]string{typ, what})
+	}
+	return out
 }
 
 // codeSoundWorkflows make a shot's sound: the real models, else the fake host's.
@@ -63,6 +111,14 @@ type codeSoundPlan struct {
 	Seconds   float64           `json:"seconds"`
 	Seed      int64             `json:"seed"`
 	MusicTake *string           `json:"music_take,omitempty"` // the style's music input: it is the music, none made
+}
+
+// cueEffects is cmd.code.write's effects: the cue types the page places (nil: none).
+func (p *codeSoundPlan) cueEffects() map[string]string {
+	if p == nil || len(p.Effects) == 0 {
+		return nil
+	}
+	return p.Effects
 }
 
 // musicFor is what made a music take: an Edit reuses it only for the same.
@@ -100,8 +156,10 @@ func soundKinds(st codeStyle) []string {
 }
 
 // planSound is a shot's sound plan: nil with sound off and no music input; 422 when the style can't make it. line is
-// the prompt's own sound (soundLine): the music's prompt in place of the style's line.
-func planSound(st *codeStyle, title, mode, line string, opts map[string]any, seconds float64, musicTake *string) (*codeSoundPlan, error) {
+// the prompt's own sound (soundLine): the music's prompt in place of the style's line. fx is the prompt's Effects line
+// (promptEffects): with music_effects, after the style's effects (a type the style has takes fx's prompt), at most
+// codeEffectsMax in all; a style without effects makes music_effects when fx names some.
+func planSound(st *codeStyle, title, mode, line string, fx [][2]string, opts map[string]any, seconds float64, musicTake *string) (*codeSoundPlan, error) {
 	if mode == "" || mode == "off" {
 		if musicTake == nil {
 			return nil, nil
@@ -111,7 +169,7 @@ func planSound(st *codeStyle, title, mode, line string, opts map[string]any, sec
 	if st == nil || st.Sound == nil {
 		return nil, network.NewUnprocessableError("Sound: "+title+" has no music", nil)
 	}
-	if mode == "music_effects" && len(st.Sound.Effects) == 0 {
+	if mode == "music_effects" && len(st.Sound.Effects) == 0 && len(fx) == 0 {
 		return nil, network.NewUnprocessableError("Sound: "+title+" has no effects", nil)
 	}
 	out := &codeSoundPlan{Music: cmp.Or(line, st.Sound.Music), Seconds: seconds, MusicTake: musicTake}
@@ -120,6 +178,14 @@ func planSound(st *codeStyle, title, mode, line string, opts map[string]any, sec
 	}
 	if mode == "music_effects" {
 		out.Effects = maps.Clone(st.Sound.Effects)
+		if out.Effects == nil {
+			out.Effects = map[string]string{}
+		}
+		for _, e := range fx {
+			if _, has := out.Effects[e[0]]; has || len(out.Effects) < codeEffectsMax {
+				out.Effects[e[0]] = e[1]
+			}
+		}
 	}
 	if name := st.Sound.BPMOption; name != "" {
 		v, given := opts[name]

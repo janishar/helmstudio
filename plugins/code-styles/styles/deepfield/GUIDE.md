@@ -83,7 +83,7 @@ put it to the side or behind for a crescent and a lit rim, never flat from the c
 The music is a slow ambient space score (soft analogue synth pads, a deep sub drone, a glassy arpeggio, a distant
 choir pad, around 70 bpm), made apart from the page: never time a move to its beat. Effects: a soft glassy shimmer at
 each `chime` cue (a line appears) and a deep sub swell at each `swell` cue (the title's reveal), from `window.EV`. Keep
-those types; a new kind of moment gets no sound.
+those types; a new kind of moment gets no sound unless the brief lists it.
 
 ## Avoid (look rules: break one only where the prompt asks)
 
