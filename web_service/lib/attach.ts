@@ -9,6 +9,10 @@ export const MAX_FILES = 4; // text files and PDFs (AssistantPost.files)
 export const FILE_CHARS = 60000; // the files' text in all
 export const PDF_PICS = 4; // a scanned PDF's first pages, sent as pictures (alpha.13 row 50)
 const PIC_SIDE = 1600; // a page picture's long side, px
+const SCAN_AFTER = 20; // pages in a row with no text, from the first: a scan
+export const PDF_BYTES = 100 * 1024 * 1024; // the biggest PDF read in the browser
+/** pdfjs's image decoders (JBIG2, CCITT fax, JPX scans) and colour profiles, copied into public/ by `npm run wasm`. */
+export const PDF_WASM = "/pdfjs/wasm/";
 
 export type AttachKind = "image" | "audio" | "text" | "pdf" | "video";
 
@@ -57,26 +61,32 @@ export async function readAttached(
   f: File,
   kind: "text" | "pdf",
 ): Promise<{ text: string; error?: string } & Partial<PdfRead>> {
-  if (kind === "pdf") return pdfText(new Uint8Array(await f.arrayBuffer()));
+  if (kind === "pdf") {
+    if (f.size > PDF_BYTES) return { text: "", error: "Over 100 MB" };
+    return pdfText(new Uint8Array(await f.arrayBuffer()));
+  }
   const text = (await f.text()).replace(/\0/g, "");
   return text.trim() ? { text } : { text, error: "No text in this file" };
 }
 
 /** Every page's text, pages apart by a blank line, cut at FILE_CHARS with a note (alpha.13 row 50); a PDF with no text
- * (a scan) has its first PDF_PICS pages drawn by `draw` as `pics` and a note naming them instead. */
+ * on its first SCAN_AFTER pages (a scan) has its first PDF_PICS pages drawn by `draw` as `pics` (a blank one, null,
+ * left out) and a note naming them instead; throws when none drew. */
 export async function pdfText(
   data: Uint8Array,
-  draw: (page: PDFPageProxy) => Promise<Blob> = drawPage,
+  draw: (page: PDFPageProxy) => Promise<Blob | null> = drawPage,
+  wasmUrl = PDF_WASM,
 ): Promise<PdfRead> {
   // @ts-expect-error the worker build has no types; importing it sets globalThis.pdfjsWorker (pdf.js's main-thread mode)
   await import("pdfjs-dist/build/pdf.worker.min.mjs");
   const { getDocument } = await import("pdfjs-dist");
-  const task = getDocument({ data });
+  const task = getDocument({ data, wasmUrl });
   const doc = await task.promise;
   try {
     const pages: string[] = [];
     let size = 0;
-    for (let n = 1; n <= doc.numPages && size <= FILE_CHARS; n++) {
+    let any = false; // any text yet
+    for (let n = 1; n <= doc.numPages && size <= FILE_CHARS && (any || n <= SCAN_AFTER); n++) {
       const page = await doc.getPage(n);
       const { items } = await page.getTextContent();
       const t = items
@@ -86,15 +96,21 @@ export async function pdfText(
         .trim();
       pages.push(t);
       size += t.length + 2;
+      any ||= !!t;
     }
-    if (pages.some(Boolean)) return fitPages(pages, doc.numPages);
+    if (any) return fitPages(pages, doc.numPages);
     // ponytail: only a PDF with no text at all is drawn; a mixed one's picture-only pages go unseen
     const pics: Blob[] = [];
-    for (let n = 1; n <= Math.min(doc.numPages, PDF_PICS); n++)
-      pics.push(await draw(await doc.getPage(n)));
+    const drawn: number[] = [];
+    for (let n = 1; n <= Math.min(doc.numPages, PDF_PICS); n++) {
+      const pic = await draw(await doc.getPage(n));
+      if (pic) (pics.push(pic), drawn.push(n));
+    }
+    if (!pics.length) throw new Error("No page drew");
     const read = pics.length;
+    const which = drawn[read - 1] === read ? `1-${read}` : drawn.join(", ");
     return {
-      text: `[Scanned PDF, no text: pages 1-${read} of ${doc.numPages} are the attached pictures]`,
+      text: `[Scanned PDF, no text: pages ${which} of ${doc.numPages} are the attached pictures]`,
       pages: doc.numPages,
       ...(read < doc.numPages && { read }),
       pics,
@@ -119,14 +135,25 @@ export function fitPages(pages: string[], total: number): PdfRead {
   };
 }
 
-/** A page as a JPEG, its long side PIC_SIDE px. */
-async function drawPage(page: PDFPageProxy): Promise<Blob> {
+/** True when every pixel (RGBA) is white or near it: a page pdfjs could not draw. */
+export const blank = (px: Uint8ClampedArray) => {
+  for (let i = 0; i < px.length; i += 4)
+    if (px[i] < 250 || px[i + 1] < 250 || px[i + 2] < 250) return false;
+  return true;
+};
+
+/** A page as a JPEG, its long side PIC_SIDE px; null for a blank or zero-size page. */
+async function drawPage(page: PDFPageProxy): Promise<Blob | null> {
   const one = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: PIC_SIDE / Math.max(one.width, one.height) });
+  const long = Math.max(one.width, one.height);
+  if (!(long > 0)) return null;
+  const viewport = page.getViewport({ scale: PIC_SIDE / long });
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(viewport.width);
-  canvas.height = Math.round(viewport.height);
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
   await page.render({ canvas, viewport }).promise;
+  const px = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+  if (blank(px)) return null;
   return new Promise((ok, no) =>
     canvas.toBlob((b) => (b ? ok(b) : no(new Error("Can't draw this page"))), "image/jpeg", 0.85),
   );

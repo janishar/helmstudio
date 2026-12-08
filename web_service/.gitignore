@@ -22,6 +22,9 @@
 # production
 /build
 
+# pdfjs's wasm decoders, copied from node_modules by npm run wasm
+/public/pdfjs/
+
 # misc
 .DS_Store
 *.pem

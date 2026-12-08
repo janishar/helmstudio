@@ -2991,8 +2991,10 @@ function Drawer({ a }: { a: AssistantApi }) {
         nDocs++;
         // the server takes names of 1-200 characters; macOS allows 255
         const name = [...(f.name || "Pasted text")].slice(0, 200).join("");
-        setAtts((l) => [...l, { key, name, kind: "file" }]);
-        // a scanned PDF's first pages upload as pictures (to Uploads) before it can go (alpha.13 row 50)
+        const stop = new AbortController();
+        setAtts((l) => [...l, { key, name, kind: "file", stop }]);
+        // a scanned PDF's first pages upload as pictures (to Uploads) before it can go (alpha.13 row 50); removing the
+        // chip or one failed upload stops the rest
         readAttached(f, kind)
           .then(async ({ pics, read, ...got }) => {
             const sub = fileSub(got.text.length || f.size, got.pages, read);
@@ -3004,12 +3006,20 @@ function Drawer({ a }: { a: AssistantApi }) {
                 uploadFile(
                   new File([b], `${base} p${i + 1}.jpg`, { type: "image/jpeg" }),
                   () => undefined,
+                  undefined,
+                  { signal: stop.signal },
                 ),
               ),
-            );
+            ).catch((err) => {
+              stop.abort();
+              throw Object.assign(err, { upload: true });
+            });
             set({ ...got, sub, ids: takes.map((t) => t.id) });
           })
-          .catch(() => set({ text: "", error: "Can't read this file" }));
+          // a removed chip's key is gone, so this sets nothing
+          .catch((err) =>
+            set({ text: "", error: err?.upload ? "Can't upload" : "Can't read this file" }),
+          );
         continue;
       }
       media++;
