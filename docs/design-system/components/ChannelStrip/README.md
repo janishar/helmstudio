@@ -41,3 +41,11 @@ Right-click (shared ContextMenu, MX3): Rename, Colour ›, Duplicate, Split stem
 ## Themes
 
 Every surface is a token; the stem colours, S and M colours and LED colours are fixed. Parchment (MX7): white cards on the `in` well, `a1` brick red.
+
+## As built (alpha.13 row 7)
+
+- Chips, S M A and the knob are buttons and sliders (keys: ↑ ↓, Shift fine; double-click resets the knob to its centre and the fader to 0 dB).
+- Delay popup: Tempo is a number field (20-300 BPM); the knob's Time steps through 1/4, 1/8, 1/8., 1/16 when synced.
+- The Inspector (Track) lists Volume, Pan, EQ, Comp, Reverb, **Delay, Limiter**, Automation; a row opens its popup. Clip: Start, Length, Level, Fade in, Fade out, Clip ›.
+- A clip pill names its track on the track's first clip only (as the board draws it).
+- Split stems (Add, strip menu) and Regenerate part are greyed with "Not ready yet" until their phases land.
