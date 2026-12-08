@@ -28,6 +28,8 @@ A redesigned studio, stars on any take, and files for the Assistant.
 - **`helm mcp`:** upload takes audio (wav, mp3, m4a), `batch_control`, `stop_batch`, `manage_timeline`,
   `delete_timeline`, `star_take`. The Assistant and `helm mcp` can do all of the above.
 
+- Fixed before publish: Create's music stage no longer overlaps on short windows, the Timeline's Export button is never clipped, Gallery's full screen plays audio with its cover and waveform, and no browser focus outline shows anywhere (keyboard focus keeps the app's own ring).
+
 ### Known limits
 
 Same as 0.1.0-alpha.11, and:

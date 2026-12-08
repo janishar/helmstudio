@@ -43,6 +43,8 @@ Download models on the **Models** screen; each keeps its own licence.
 - **Mac app:** its stack serves the studio over https with HTTP/2; **Connect Claude Code** in Settings adds the helmstudio MCP server to Claude Code, signed in from the app.
 - **`helm mcp`:** upload takes audio (wav, mp3, m4a), `batch_control`, `stop_batch`, `manage_timeline`, `delete_timeline`, `star_take`. The Assistant and `helm mcp` can do all of the above.
 
+- Fixed before publish: Create's music stage no longer overlaps on short windows, the Timeline's Export button is never clipped, Gallery's full screen plays audio with its cover and waveform, and no browser focus outline shows anywhere (keyboard focus keeps the app's own ring).
+
 ## Known limits
 
 Same as 0.1.0-alpha.11 (see its [notes](https://github.com/janishar/helmstudio/releases/tag/v0.1.0-alpha.11)), and:
