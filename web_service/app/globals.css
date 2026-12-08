@@ -1906,6 +1906,15 @@
       inset 0 -2px 0 color-mix(in srgb, var(--shd) 28%, transparent),
       0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent);
   }
+  /* tabs in the drawer stay flat (the bevel above is for its buttons); the memory tabs a step from the rows below
+     (owner, 2026-12-08: "better margin") */
+  .ast .seg button:not(.x, .un) {
+    box-shadow: none;
+  }
+  .ast .seg {
+    flex: 0 0 auto;
+    margin-bottom: 6px;
+  }
   .ast .dh {
     display: flex;
     align-items: center;

@@ -2262,7 +2262,7 @@ export function MemoryList({ onItems }: { onItems?: (items: MemoryItem[]) => voi
             role="tab"
             aria-selected={kind === k}
             onClick={() => setKind(k)}
-            className="flex-1 gap-1"
+            className="flex-1 justify-center gap-1.5"
           >
             {label}
             {items && (
