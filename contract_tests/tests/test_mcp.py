@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from conftest import API_KEY, BASE_URL
-from helpers import NO_SUCH_ID, QUICK, STUDIO, ok, png_bytes, wait_for
+from helpers import NO_SUCH_ID, QUICK, STUDIO, ok, png_bytes, upload, wait_for
 
 CLI = Path(__file__).resolve().parents[2] / "cli"
 
@@ -100,7 +100,9 @@ def structured(res: dict) -> dict:
 def test_mcp_runs_echo_waits_and_gets_the_take(mcp, api, echo_done):
     tools = {t["name"]: t for t in mcp.rpc("tools/list", {})["tools"]}
     assert {"run_workflow", "wait_run", "get_take", "delete_take"} <= set(tools)
-    assert "sessions" not in tools  # the assistant's
+    assert {"sessions", "hosts", "models", "get_run", "read_model_guide"} <= set(
+        tools
+    )  # alpha.13 row 18
     assert tools["delete_take"]["annotations"]["destructiveHint"] is True
 
     run = structured(mcp.tool("run_workflow", {"workflow_id": "echo", "inputs": QUICK}))
@@ -119,15 +121,18 @@ def test_mcp_runs_echo_waits_and_gets_the_take(mcp, api, echo_done):
     res = mcp.tool("get_take", {"take_id": a_run["outputs"][0]["take_id"]})
     assert res.get("isError") and "404" in res["content"][0]["text"], res
 
-    # alpha.12 row 5: star_take stars and unstars B's own take; A's take is the API's 404
-    assert not (tools["star_take"].get("annotations") or {}).get("destructiveHint")
-    assert structured(mcp.tool("star_take", {"take_id": take_id, "on": True})) == {
-        "take_id": take_id,
-        "starred": True,
-    }
+    # alpha.12 row 5 (alpha.13 row 19: edit_take): B's own take starred, unstarred and renamed; A's is the API's 404
+    assert "star_take" not in tools
+    assert not (tools["edit_take"].get("annotations") or {}).get("destructiveHint")
+    got = structured(mcp.tool("edit_take", {"take_id": take_id, "starred": True}))
+    assert got["take_id"] == take_id and got["starred"] is True
     assert structured(mcp.tool("get_take", {"take_id": take_id}))["take"]["starred"] is True
-    assert structured(mcp.tool("star_take", {"take_id": take_id, "on": False}))["starred"] is False
-    res = mcp.tool("star_take", {"take_id": a_run["outputs"][0]["take_id"], "on": True})
+    assert (
+        structured(mcp.tool("edit_take", {"take_id": take_id, "starred": False}))["starred"]
+        is False
+    )
+    assert structured(mcp.tool("edit_take", {"take_id": take_id, "title": "Fox"}))["title"] == "Fox"
+    res = mcp.tool("edit_take", {"take_id": a_run["outputs"][0]["take_id"], "starred": True})
     assert res.get("isError") and "404" in res["content"][0]["text"], res
 
 
@@ -363,3 +368,174 @@ def test_mcp_alpha12_coverage(mcp, api_b, tmp_path):
             res = mcp.tool(name, {"timeline_id": tid} | args)
             assert res.get("isError") and "404" in res["content"][0]["text"], res
     assert ok(api_b.get(f"{STUDIO}/timelines/{theirs}"))["name"] != "Mine"
+
+
+def is_404(res: dict) -> bool:
+    return bool(res.get("isError")) and "404" in res["content"][0]["text"]
+
+
+def test_mcp_create_tools(mcp, api_b, anon, tmp_path):
+    """alpha.13 rows 11-22 (owner, 2026-12-08: "and also see if we are missing other create mcp"): Create over helm
+    mcp — a voice designed and kept without a board, the library (an element, its voice, a delete), a run with
+    use, again, preset and count, a video's last frame, Save with the video, names, a workflow variant and a LoRA;
+    the reads the Assistant had alone; another user's ids are the API's 404."""
+    from test_loras import fixture_file
+    from test_timeline import VIDEO, video_inputs
+
+    tools = {t["name"]: t for t in mcp.rpc("tools/list", {})["tools"]}
+    new = {"add_to_library", "edit_library_item", "frame_take", "mux_take", "edit_take", "rename_session",
+           "save_workflow", "upload_lora", "edit_lora", "hosts", "models", "sessions", "get_run",
+           "read_model_guide"}  # fmt: skip
+    assert new <= set(tools), new - set(tools)
+    for name in ("edit_library_item", "save_workflow", "edit_lora"):
+        assert tools[name]["annotations"]["destructiveHint"] is True, name
+    for name in ("add_to_library", "frame_take", "mux_take", "rename_session", "upload_lora"):
+        assert tools[name]["annotations"]["destructiveHint"] is False, name
+    for name in ("hosts", "models", "sessions", "get_run", "read_model_guide"):
+        assert tools[name]["annotations"]["readOnlyHint"] is True, name
+    assert {"use", "again", "preset", "count"} <= set(
+        tools["run_workflow"]["inputSchema"]["properties"]
+    )
+
+    # row 18: the reads
+    hosts = structured(mcp.tool("hosts", {}))
+    assert hosts["hosts"]["hosts"] and all("admin" not in h for h in hosts["hosts"]["hosts"]), hosts
+    assert structured(mcp.tool("models", {}))["models"] is not None
+
+    # row 11: a library voice, no board: designed, its run waited for, kept only with consent
+    made = structured(mcp.tool("design_voice", {"name": "Narrator", "design": "Male, about 50, calm and low",
+                                                "line": "Welcome back. The rain has not stopped since the early hours of this morning."}))  # fmt: skip
+    assert made["voice_id"] and made["session_id"] and len(made["started"]) == 1, made
+    done = structured(
+        mcp.tool("wait_run", {"run_id": made["started"][0]["run_id"], "timeout_s": 120})
+    )
+    assert done["run"]["status"] == "succeeded", done
+    voice_take = done["run"]["outputs"][0]["take_id"]
+    refused = mcp.tool("save_voice", {"take_id": voice_take})
+    assert refused.get("isError") and "consent" in refused["content"][0]["text"], refused
+    kept = structured(mcp.tool("save_voice", {"take_id": voice_take, "consent": True}))
+    assert kept == {"voice_id": made["voice_id"], "name": "Narrator"}, kept
+    res = mcp.tool(
+        "design_voice", {"name": "N", "design": "x", "line": "Hello there.", "revision": 2}
+    )
+    assert res.get("isError") and "board_id" in res["content"][0]["text"], res
+    sessions = structured(mcp.tool("sessions", {"session_id": made["session_id"]}))
+    assert sessions["runs"]["runs"][0]["id"] == made["started"][0]["run_id"], sessions
+
+    # rows 12, 13: an element from an upload, its voice set, renamed, then deleted
+    pic = tmp_path / "mara.png"
+    pic.write_bytes(png_bytes(64, 64))
+    image = structured(mcp.tool("upload", {"path": str(pic)}))
+    el = structured(mcp.tool("add_to_library", {"kind": "element", "group": "character", "name": "Mara",
+                                                "handle": "mara-mcp", "take_ids": [image["id"]], "notes": "red coat"}))  # fmt: skip
+    assert (el["kind"], el["handle"], el["text"]) == ("element", "mara-mcp", "red coat"), el
+    changed = structured(mcp.tool("edit_library_item", {"item_id": el["id"], "name": "Mara B",
+                                                        "voice_id": made["voice_id"]}))  # fmt: skip
+    assert (changed["name"], changed["voice_id"], changed["handle"]) == (
+        "Mara B",
+        made["voice_id"],
+        "mara-mcp",
+    )
+    clone = {"kind": "voice", "name": "Nia", "clip": {"take_id": voice_take}}
+    res = mcp.tool("add_to_library", clone)
+    assert res.get("isError") and "consent" in res["content"][0]["text"], res
+    nia = structured(mcp.tool("add_to_library", clone | {"consent": True}))
+    assert (nia["kind"], nia["group"]) == ("voice", "cloned"), nia
+    assert structured(mcp.tool("edit_library_item", {"item_id": el["id"], "delete": True})) == {
+        "deleted": el["id"]
+    }
+    theirs = ok(api_b.post(f"{STUDIO}/library", json={"kind": "voice", "group": "designed", "name": "B",
+                                                       "voice": {"design": "low"}}), 201)["id"]  # fmt: skip
+    for args in ({"name": "Mine"}, {"delete": True}):
+        assert is_404(mcp.tool("edit_library_item", {"item_id": theirs} | args))
+    assert ok(api_b.get(f"{STUDIO}/library/{theirs}"))["name"] == "B"
+
+    # rows 17, 19: two runs (count; consecutive seeds where the workflow has one: cli and studio unit tests), then again (the take's settings); the take renamed and starred
+    two = structured(mcp.tool("run_workflow", {"workflow_id": "echo", "inputs": QUICK, "count": 2}))
+    assert len(two["runs"]) == 2 and two["runs"][0]["session_id"] == two["runs"][1]["session_id"], (
+        two
+    )  # echo has no seed
+    first = structured(mcp.tool("wait_run", {"run_id": two["runs"][0]["id"], "timeout_s": 120}))[
+        "run"
+    ]
+    structured(mcp.tool("wait_run", {"run_id": two["runs"][1]["id"], "timeout_s": 120}))
+    take = first["outputs"][0]["take_id"]
+    again = structured(mcp.tool("run_workflow", {"again": take, "session_id": first["session_id"]}))
+    assert (
+        again["workflow_id"] == "echo" and again["inputs"]["prompt.text"] == QUICK["prompt.text"]
+    ), again
+    structured(mcp.tool("wait_run", {"run_id": again["id"], "timeout_s": 120}))
+    assert structured(mcp.tool("get_run", {"run_id": again["id"]}))["status"] == "succeeded"
+    named = structured(
+        mcp.tool("edit_take", {"take_id": take, "title": "Fox one", "starred": True})
+    )
+    assert (named["title"], named["starred"]) == ("Fox one", True), named
+    renamed = structured(
+        mcp.tool("rename_session", {"session_id": first["session_id"], "title": "Foxes"})
+    )
+    assert renamed["title"] == "Foxes"
+    theirs_session = ok(api_b.post(f"{STUDIO}/sessions", json={}), 201)["id"]
+    assert is_404(mcp.tool("rename_session", {"session_id": theirs_session, "title": "Mine"}))
+    assert is_404(
+        mcp.tool(
+            "run_workflow", {"workflow_id": "echo", "inputs": QUICK, "session_id": theirs_session}
+        )
+    )
+
+    # rows 15, 16: a video's last frame as an image take; the voice saved with the video
+    vid = structured(mcp.tool("run_workflow", {"workflow_id": VIDEO, "inputs": video_inputs()}))
+    vdone = structured(mcp.tool("wait_run", {"run_id": vid["id"], "timeout_s": 120}))["run"]
+    video = vdone["outputs"][0]["take_id"]
+    frame = structured(mcp.tool("frame_take", {"take_id": video, "at": "last"}))
+    assert frame["take_id"], frame
+    assert (
+        structured(mcp.tool("get_take", {"take_id": frame["take_id"]}))["take"]["kind"] == "image"
+    )
+    muxed = structured(mcp.tool("mux_take", {"take_id": voice_take, "video_take_id": video}))
+    assert muxed["take_id"] and muxed["job"]["kind"] == "mux", muxed
+    assert (
+        structured(mcp.tool("get_take", {"take_id": muxed["take_id"]}))["take"]["video"][
+            "has_audio"
+        ]
+        is True
+    )
+    b_take = upload(api_b, anon, png_bytes(64, 64), "b.png")[
+        "id"
+    ]  # B's take: A's tools get the 404
+    for name, args in (("frame_take", {"at": "first"}), ("mux_take", {"video_take_id": video}),
+                       ("edit_take", {"starred": True})):  # fmt: skip
+        assert is_404(mcp.tool(name, {"take_id": b_take} | args)), name
+
+    # row 21: a variant of echo, renamed, its graph saved back (checked first), then deleted
+    wf = structured(mcp.tool("save_workflow", {"from": "echo", "title": "Echo mine"}))
+    assert (wf["title"], wf["source"]) == ("Echo mine", "mine"), wf
+    assert (
+        structured(mcp.tool("save_workflow", {"workflow_id": wf["id"], "title": "Echo 2"}))["title"]
+        == "Echo 2"
+    )
+    saved = structured(
+        mcp.tool("save_workflow", {"workflow_id": wf["id"], "graph": {"nodes": wf["nodes"]}})
+    )
+    assert saved["version"] >= 3, saved
+    bad = mcp.tool(
+        "save_workflow",
+        {"workflow_id": wf["id"], "graph": {"nodes": {"Bad Id!": {"kind": "prompt"}}}},
+    )
+    assert bad.get("isError"), bad
+    assert structured(mcp.tool("save_workflow", {"workflow_id": wf["id"], "delete": True})) == {
+        "deleted": wf["id"]
+    }
+
+    # row 22: a LoRA uploaded, renamed and deleted
+    st = tmp_path / "style.safetensors"
+    st.write_bytes(fixture_file("peft", 7))
+    lora = structured(mcp.tool("upload_lora", {"path": str(st), "name": "My style"}))
+    assert (lora["name"], lora["state"]) == ("My style", "ready"), lora
+    assert (
+        structured(mcp.tool("edit_lora", {"lora_id": lora["id"], "name": "Style 2"}))["name"]
+        == "Style 2"
+    )
+    assert structured(mcp.tool("edit_lora", {"lora_id": lora["id"], "delete": True})) == {
+        "deleted": lora["id"]
+    }
+    assert is_404(mcp.tool("edit_lora", {"lora_id": lora["id"], "name": "Gone"}))
