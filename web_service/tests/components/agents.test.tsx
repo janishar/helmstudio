@@ -4,7 +4,7 @@
 // Only-you one), Same as Assistant (greyed while it is not set up); Save's PUT. Session names: Local greyed while
 // Qwen3.8 is not downloaded, Provider model greyed while remote models are off and no server is on this network, a
 // remote provider's "sends the prompt to …", and Save's PUT.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { InPipelines } from "@/components/admin/agents";
 import { pickable, searchable } from "@/lib/providers";
@@ -26,6 +26,15 @@ vi.mock("@/components/shell", () => ({
   useAssistantApi: () => null,
 }));
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -306,15 +315,15 @@ describe("InPipelines", () => {
     expect(document.activeElement).toBe(radio(/^Provider model/));
   });
 
-  it("one editor at a time: Edit opens it in the side panel, the other closes; Cancel and Esc close it", async () => {
+  it("one editor at a time: Edit opens it in a dialog, the other closes; Cancel and Esc close it", async () => {
     serve(names(), [server]);
     await screen.findAllByText("Session names");
     expect(screen.queryByRole("region", { name: "Default model" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Session names" })).toBeNull();
     edit("Pipeline steps");
     const dm = section("Default model");
-    // in the side panel (H6)
-    expect(screen.getByRole("complementary", { name: "Job editor" }).contains(dm)).toBe(true);
+    // in a dialog, not a side panel (owner, 2026-12-08)
+    expect(screen.getByRole("dialog", { name: "Job editor" }).contains(dm)).toBe(true);
     expect(row("Pipeline steps").getAttribute("aria-current")).toBe("true");
     edit("Session names");
     expect(screen.queryByRole("region", { name: "Default model" })).toBeNull();

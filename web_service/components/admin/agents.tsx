@@ -1,6 +1,6 @@
 "use client";
 // Settings › In pipelines (plan 33 37.9; docs/mock/Assistant.dc.html frame 24): the silent assistant, AI work done without a
-// chat. A table of each job and the model that does it; Edit opens that job's editor right under its row, one at a time
+// chat. A table of each job and the model that does it; Edit opens that job's editor as a dialog, one at a time
 // (opening one closes the other; Cancel, Save or Esc closes it, dropping what was not saved):
 // - Default model: what a pipeline write, decide or agent step's Runs on · Auto runs on (API 1.74): Local LLM (as
 //   before; a judge always keeps its family's vision model), a shared provider model, or Same as Assistant. An
@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { ErrorNote, Info, ModelsLink, PageHeader } from "@/components/kit";
+import { ErrorNote, Info, Modal, ModelsLink, PageHeader } from "@/components/kit";
 import { Switch, settingsHref } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { pickable, sendsTo, titleOf, withThinking } from "@/lib/providers";
@@ -64,11 +64,10 @@ export function InPipelines() {
   const offNote = (title: string) => (
     <span className="text-warn">{title} is off · Edit to pick another</span>
   );
-  // the editor opens after Edit's render: then focus moves into it
+  // the editor dialog opens after Edit's render: then focus moves into it
   useEffect(() => {
     const panel = (editing === "steps" ? stepsPanel : editing === "names" ? namesPanel : null)
       ?.current;
-    panel?.scrollIntoView?.({ block: "nearest" });
     // a selector list matches in page order, so the checked option is asked first
     (
       panel?.querySelector<HTMLElement>("input[type=radio]:checked") ??
@@ -273,11 +272,29 @@ export function InPipelines() {
           </div>
         </div>
       </div>
-      {editing && (
-        <aside
-          aria-label="Job editor"
-          className="aside apage flex flex-col gap-3.5 px-[18px] pt-4 pb-6"
-        >
+      {/* a dialog, not a side panel: the page never shifts (owner, 2026-12-08: "make setting righ pannel ... as
+          dialogs, the ui shifts a lot other wise") */}
+      <Modal
+        open={!!editing}
+        onClose={close}
+        title="Job editor"
+        heading={
+          editing === "names" ? (
+            <span className="flex items-center">
+              Session names
+              <Info>
+                When a session nobody titled finishes its first run, this model writes a 2-5 word
+                title from that run&apos;s prompt. A title you typed is never replaced. Off until
+                you turn it on.
+              </Info>
+            </span>
+          ) : (
+            "Default model"
+          )
+        }
+        width="w-[min(94vw,560px)]"
+      >
+        <div className="apage flex flex-col gap-3.5">
           {pick && editing === "steps" && (
             <DefaultPanel
               ref={stepsPanel}
@@ -315,8 +332,8 @@ export function InPipelines() {
               onClose={close}
             />
           )}
-        </aside>
-      )}
+        </div>
+      </Modal>
     </>
   );
 }
@@ -527,13 +544,10 @@ function DefaultPanel({
       ref={ref}
       id="default-model"
       aria-label="Default model"
-      className="panel sec"
+      className="sec p-0!"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <div className="pgh">
-          <h2>Default model</h2>
-        </div>
         <span className="line">
           What Runs on · Auto means for write, decide and agent steps; a judge keeps its
           family&apos;s vision model.
@@ -646,20 +660,10 @@ function NamesPanel({
       ref={ref}
       id="session-names"
       aria-label="Session names"
-      className="panel sec"
+      className="sec p-0!"
       onKeyDown={(e) => e.key === "Escape" && onClose()}
     >
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <div className="pgh">
-          <h2 className="flex items-center">
-            Session names
-            <Info>
-              When a session nobody titled finishes its first run, this model writes a 2-5 word
-              title from that run&apos;s prompt. A title you typed is never replaced. Off until you
-              turn it on.
-            </Info>
-          </h2>
-        </div>
         <span className="line">Names an untitled session from its first prompt.</span>
         <div role="radiogroup" aria-label="Session names" className="flex flex-col gap-2">
           <Option

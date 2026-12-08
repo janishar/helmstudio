@@ -33,6 +33,13 @@ const { AssistantScreen } = await import("@/components/assistant/page");
 
 beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => undefined;
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+    this.dispatchEvent(new Event("close"));
+  };
 });
 afterEach(() => {
   cleanup();
@@ -223,8 +230,8 @@ describe("the admin's page", () => {
     const shown = await screen.findByRole("region", { name: "Auto mode" });
     expect(within(shown).getByText("40 takes · 120 GPU min")).toBeTruthy();
     fireEvent.click(within(shown).getByRole("button", { name: "Edit Auto mode" }));
-    // plan 62 P5 (H4): the editor in the side panel
-    const auto = within(screen.getByRole("complementary", { name: "Auto mode editor" })).getByRole(
+    // the editor in a dialog (owner, 2026-12-08): the page never shifts
+    const auto = within(screen.getByRole("dialog", { name: "Auto mode editor" })).getByRole(
       "form",
       { name: "Auto mode" },
     );
@@ -279,11 +286,9 @@ describe("the admin's page", () => {
     ]);
     expect(cards[0].getAttribute("aria-disabled")).toBe("true");
     expect(cards[1].getAttribute("aria-checked")).toBe("true"); // the usable one
-    expect(
-      within(form).getByText("Remote off on this deployment"),
-    ).toBeTruthy();
-    // plan 62 P5 (H5): the cards stay beside the panel
-    expect(screen.getByRole("complementary", { name: "Model setup" }).contains(form)).toBe(true);
+    expect(within(form).getByText("Remote off on this deployment")).toBeTruthy();
+    // a dialog over the cards (owner, 2026-12-08)
+    expect(screen.getByRole("dialog", { name: "Model setup" }).contains(form)).toBe(true);
     expect(screen.getByRole("region", { name: "Tools" })).toBeTruthy();
   });
 
@@ -452,7 +457,7 @@ describe("the admin's page", () => {
     render(<AssistantScreen setup={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit Auto mode" }));
     const auto = screen.getByRole("form", { name: "Auto mode" });
-    expect(document.activeElement).toBe(within(auto).getByLabelText("Takes"));
+    await waitFor(() => expect(document.activeElement).toBe(within(auto).getByLabelText("Takes")));
     fireEvent.change(within(auto).getByLabelText("Messages a minute"), { target: { value: "3" } });
     // Context opens: Auto mode closes, its edit dropped
     fireEvent.click(screen.getByRole("button", { name: "Edit Context" }));
@@ -460,7 +465,7 @@ describe("the admin's page", () => {
     expect(screen.getAllByRole("form").map((f) => f.getAttribute("aria-label"))).toEqual([
       "Context",
     ]);
-    // Change opens Model's editor in the side panel: Context closes, the cards stay
+    // Change opens Model's editor dialog: Context closes, the cards stay
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(screen.queryByRole("form", { name: "Context" })).toBeNull();
     const form = screen.getByRole("region", { name: "Set up the Model" });
