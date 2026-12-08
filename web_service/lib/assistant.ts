@@ -5,6 +5,13 @@ import { stored } from "@/lib/hydrated";
 import actionsJson from "@/gen/actions.json";
 import { api, ok, type S } from "@/lib/api";
 import { refText, splitOptions } from "@/lib/answer-refs";
+import {
+  ADMIN_TABS,
+  SETTINGS_TABS,
+  settingsHref,
+  tabLabel,
+  type SettingsTab,
+} from "@/lib/settings-tabs";
 
 export type Entry = S<"AssistantEntry">;
 export type Thread = S<"AssistantThread">;
@@ -288,6 +295,8 @@ const QUERY: Record<string, Record<string, string[] | null>> = {
   "/pipelines/batches/{id}/rows/{row}": { attempt: null },
   "/models": { tab: ["loras"] },
   "/admin": { tab: ["hosts", "keys", "providers"] },
+  // plan 63 F: any Settings section by its id (lib/settings-tabs.ts)
+  "/settings": { tab: SETTINGS_TABS },
 };
 const LABEL: [string, string][] = [
   ["/pipelines/batches/{id}/review", "Review"],
@@ -316,6 +325,9 @@ export function routeUrl(
   if (!allowed) return { error: `${a.to} is not a screen` };
   if (a.to === "/admin" && !roles.includes("admin"))
     return { error: "Settings › Studio is for admins only" };
+  const tab = a.query?.tab as SettingsTab | undefined;
+  if (a.to === "/settings" && tab && ADMIN_TABS.has(tab) && !roles.includes("admin"))
+    return { error: `Settings › ${tabLabel(tab)} is for admins only` };
   if (a.to.includes("{id}") && !a.id) return { error: "id is required" };
   if (a.to.includes("{row}") && !a.row) return { error: "row is required" };
   const path = a.to
@@ -335,6 +347,7 @@ export function routeUrl(
   // plan 62 P5: /admin (the tools catalog's name) is Settings; no tab is its Users
   if (a.to === "/admin")
     return { url: `/settings?tab=${q.get("tab") ?? "users"}`, path: "/settings" };
+  if (a.to === "/settings") return { url: settingsHref(tab ?? "account"), path: "/settings" };
   return { url: qs ? `${path}?${qs}` : path, path };
 }
 
