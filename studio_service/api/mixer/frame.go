@@ -98,6 +98,9 @@ func FrameAt(d Doc, t float64, lufs map[string]float64) Frame {
 				level = LaneAt(lane, t)
 			}
 			level += ptr(c.GainDB)
+			for _, g := range d.Chain(tr.Out) { // the groups it goes through
+				level += busLevel(g, t)
+			}
 			fade := 1.0
 			if fi := ptr(c.FadeIn); fi > 0 && into < fi {
 				fade = into / fi
@@ -117,11 +120,8 @@ func FrameAt(d Doc, t float64, lufs map[string]float64) Frame {
 		f.Tracks = append(f.Tracks, ft)
 	}
 	for _, b := range d.Buses {
-		fb := FrameBus{ID: b.ID, Name: b.Name, Kind: b.Kind, Audible: d.BusAudible(b), LevelDB: b.GainDB, Out: b.Out}
-		if lane := b.Automation["volume"]; len(lane) > 0 {
-			fb.LevelDB = LaneAt(lane, t)
-		}
-		fb.LevelDB = *rounded(fb.LevelDB)
+		fb := FrameBus{ID: b.ID, Name: b.Name, Kind: b.Kind, Audible: d.BusAudible(b), Out: b.Out}
+		fb.LevelDB = *rounded(busLevel(b, t))
 		if b.Kind == "group" {
 			pan := b.Pan
 			if lane := b.Automation["pan"]; len(lane) > 0 {
@@ -135,6 +135,14 @@ func FrameAt(d Doc, t float64, lufs map[string]float64) Frame {
 		f.Master.LUFS = rounded(10*math.Log10(power) + d.Master.GainDB)
 	}
 	return f
+}
+
+// busLevel is bus b's fader at t: its volume lane, else its gain.
+func busLevel(b *Bus, t float64) float64 {
+	if lane := b.Automation["volume"]; len(lane) > 0 {
+		return LaneAt(lane, t)
+	}
+	return b.GainDB
 }
 
 func rounded(v float64) *float64 {

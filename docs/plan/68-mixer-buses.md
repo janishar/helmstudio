@@ -337,3 +337,9 @@ Calls made while building (owner: "Your own decisions are accepted"):
     tracks; the picker is a chip with the shared menu (lane, Clear, Hide); A opens the strip's first lane with
     points, else Volume. A group's picker has no Delay lane (the board's), though studio takes one.
 29. **Old shape**: a studio before API 1.156 answers no `buses`; the page reads none rather than failing.
+30. **Review fixes**: a delay bus's Time lane holds at most 16 points (`MaxTimePoints`: one echo line per point, live
+    and in the render); post sends after the first are `<p>rs1`, `<p>rs2` … (a 3rd was `<p>r2`, pan's own label; the first stays `<p>r`, so old mixes render the same bytes); Upgrade renames an
+    old track, clip or section id `master` (the master strip's id from 1.156) to a fresh one; a solo under a muted or
+    off group no longer counts as soloing (studio and page); mix_frame's track level adds its groups' faders.
+31. **Left as is** (review nits): turning an EQ band on or off, or changing its type, rebuilds the live graph (a
+    glitch mid-play; later: 8 bands always built, bypassed by gain); Parse runs Upgrade's map decode on every load.

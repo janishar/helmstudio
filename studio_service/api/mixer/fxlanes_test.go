@@ -2,9 +2,11 @@ package mixer
 
 import (
 	"encoding/binary"
+	"fmt"
 	"math"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -139,5 +141,49 @@ func TestBusLanesNull(t *testing.T) {
 		if r := 20 * math.Log10(diff/peak+1e-12); peak < 0.01 || r > -60 {
 			t.Errorf("%s: off by %.1f dB of its peak %.3f", c.name, r, peak)
 		}
+	}
+}
+
+// TestReviewFixes (plan 68 review): a Time lane holds at most 16 points; a strip with a pan lane and 4 post sends has
+// no label twice in its graph; an old mix's "master" id is renamed; a solo under a muted group silences nothing else;
+// mix_frame's track level counts its groups' faders.
+func TestReviewFixes(t *testing.T) {
+	d := busLanes(t)
+	var pts []string
+	for k := range 17 {
+		pts = append(pts, fmt.Sprintf(`{"t":%d,"v":%d}`, k, 100+k))
+	}
+	refusedWith(t, d, "buses[1]: automation fx:time has at most 16 points",
+		`{"op":"automation","track":"b2","lane":"fx:time","points":[`+strings.Join(pts, ",")+`]}`)
+
+	d = run(t, d, `{"op":"bus_add","bus":{"kind":"fx","name":"Room"}}`,
+		`{"op":"send","from":"b5","bus":"b2","set":{}}`, `{"op":"send","from":"b5","bus":"b3","set":{}}`,
+		`{"op":"send","from":"b5","bus":"b6","set":{}}`)
+	r, err := BuildRender(d, RenderOptions{Mode: "mix", Inputs: inputs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	count := map[string]int{} // a pad links one output to one input: a label at most twice
+	for _, l := range regexp.MustCompile(`\[([^\]:]+)\]`).FindAllStringSubmatch(graphOf(r.Outputs[0]), -1) {
+		if count[l[1]]++; count[l[1]] == 3 {
+			t.Errorf("label %s used twice", l[1])
+		}
+	}
+
+	old := []byte(`{"tracks":[{"id":"master","name":"A","gain_db":0,"pan":0,"mute":false,"solo":false,"clips":[{"id":"master","take_id":"` + take2 + `","at":0,"in":0,"out":1}]}],"sections":[{"id":"master","name":"S","at":0}],"master":{"gain_db":0}}`)
+	up, changed, err := Upgrade(old)
+	if err != nil || !changed || strings.Contains(string(up), `"id":"master"`) {
+		t.Fatalf("%v %s", err, up)
+	}
+
+	d = run(t, buses(t), `{"op":"bus","id":"b5","set":{"mute":true}}`, `{"op":"track","id":"t2","set":{"solo":true}}`)
+	if d.soloing() || !d.Audible(d.Tracks[0]) {
+		t.Fatal("a solo under a muted group silenced the mix")
+	}
+
+	d = buses(t)
+	f := FrameAt(d, 0.1, map[string]float64{take2: -20})
+	if f.Tracks[1].LevelDB == nil || *f.Tracks[1].LevelDB != -3 { // t2 at 0 dB through Drums (0) and Band (-3)
+		t.Fatalf("%+v", f.Tracks[1])
 	}
 }

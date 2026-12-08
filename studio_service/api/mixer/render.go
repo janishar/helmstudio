@@ -471,10 +471,15 @@ func (g *graph) strip(d Doc, p string, ins, steps []string, c chainOf, live map[
 		g.add("[%s]%s[%so]", cur, strings.Join(steps, ","), p)
 		return p + "o", sends
 	}
-	// post sends after the pan, as the one reverb send before API 1.156: the first [<p>r] → [<p>v], then r1 → v1 …
+	// post sends after the pan, as the one reverb send before API 1.156: the first [<p>r] → [<p>v], then rs1 → v1 …
+	// (not r1, r2: pan's own [<p>r2])
 	labels := []string{p + "o"}
 	for k := range post {
-		labels = append(labels, p+"r"+suffix(k))
+		l := p + "r"
+		if k > 0 {
+			l += "s" + strconv.Itoa(k)
+		}
+		labels = append(labels, l)
 	}
 	g.add("[%s]%s,asplit=%d[%s]", cur, strings.Join(steps, ","), len(labels), strings.Join(labels, "]["))
 	for k, id := range post {

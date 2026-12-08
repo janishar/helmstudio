@@ -416,6 +416,9 @@ describe("engine graph", () => {
     const solo = doc(d.tracks, [hall, g("b2", "b3"), g("b3", undefined, { solo: true }), g("b4")]);
     expect(planOf(solo).tracks.map((t) => t.on)).toEqual([true, false]);
     expect(planOf(solo).fx[0].on).toBe(true);
+    // a solo under a muted group silences nothing else
+    const both = doc([track({ out: "b2", solo: true }), track({ id: "t2", out: "b4" })], muted.buses);
+    expect(planOf(both).tracks.map((t) => t.on)).toEqual([false, true]);
   });
 
   it("plans each FX effect as built: a Size lane two impulses, a Time lane a line a time, a Feedback lane taps", () => {

@@ -205,10 +205,15 @@ func (d *Doc) feeds(a, b *Bus) bool {
 	return slices.ContainsFunc(d.Chain(a.Out), func(x *Bus) bool { return x.ID == b.ID })
 }
 
-// soloing is whether any track or group is soloed (and plays: not muted or off).
+// soloing is whether any track or group is soloed and plays: not muted or off, nor any group it goes through.
 func (d Doc) soloing() bool {
-	return slices.ContainsFunc(d.Tracks, func(o *Track) bool { return o.Solo && !o.Mute && !o.Off }) ||
-		slices.ContainsFunc(d.Buses, func(b *Bus) bool { return b.Kind == "group" && b.Solo && !b.Mute && !b.Off })
+	plays := func(out *string) bool {
+		return !slices.ContainsFunc(d.Chain(out), func(g *Bus) bool { return g.Mute || g.Off })
+	}
+	return slices.ContainsFunc(d.Tracks, func(o *Track) bool { return o.Solo && !o.Mute && !o.Off && plays(o.Out) }) ||
+		slices.ContainsFunc(d.Buses, func(b *Bus) bool {
+			return b.Kind == "group" && b.Solo && !b.Mute && !b.Off && plays(b.Out)
+		})
 }
 
 // Audible is whether track t plays in a mix or master: not off or muted, nor any group it goes through; soloed

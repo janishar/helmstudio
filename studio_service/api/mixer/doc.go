@@ -17,14 +17,15 @@ import (
 
 // Limits of one mix.
 const (
-	MaxTracks   = 16
-	MaxClips    = 1000
-	MaxSections = 64
-	MaxPoints   = 500
-	MaxSeconds  = 3600.0   // every time on a mix
-	MaxFX       = 4        // FX buses (API 1.156)
-	MaxGroups   = 4        // groups
-	MasterID    = "master" // the master's strip in an eq op
+	MaxTracks     = 16
+	MaxClips      = 1000
+	MaxSections   = 64
+	MaxPoints     = 500
+	MaxTimePoints = 16       // a delay bus's Time lane
+	MaxSeconds    = 3600.0   // every time on a mix
+	MaxFX         = 4        // FX buses (API 1.156)
+	MaxGroups     = 4        // groups
+	MasterID      = "master" // the master's strip in an eq op
 )
 
 // Values the document takes.
@@ -432,6 +433,8 @@ func (d *Doc) checkLanes(owner string, auto map[string][]Point) string {
 			return "automation: " + why
 		case len(points) > MaxPoints:
 			return fmt.Sprintf("automation %s has at most %d points", lane, MaxPoints)
+		case lane == "fx:time" && len(points) > MaxTimePoints: // one echo line per point, live and in the render
+			return fmt.Sprintf("automation fx:time has at most %d points", MaxTimePoints)
 		}
 		for k, p := range points {
 			switch {

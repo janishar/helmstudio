@@ -211,10 +211,12 @@ export function chainOf(d: MixDoc, out: string | undefined): Bus[] {
   }
   return chain;
 }
-/** Any track or group soloed (and playing). */
-const soloing = (d: MixDoc) =>
-  d.tracks.some((x) => x.solo && !x.mute && !x.off) ||
-  d.buses.some((b) => b.kind === "group" && b.solo && !b.mute && !b.off);
+/** Any track or group soloed and playing: not muted or off, nor a group it goes through (studio's soloing). */
+const soloing = (d: MixDoc) => {
+  const plays = (out: string | undefined) => !chainOf(d, out).some((g) => g.mute || g.off);
+  return d.tracks.some((x) => x.solo && !x.mute && !x.off && plays(x.out)) ||
+    d.buses.some((b) => b.kind === "group" && b.solo && !b.mute && !b.off && plays(b.out));
+};
 /** A track plays: not off or muted, nor a group it goes through; soloed (itself or a group it goes through) when any
  * track or group is (studio's Doc.Audible). */
 export function audible(d: MixDoc, t: Track): boolean {

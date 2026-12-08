@@ -50,12 +50,34 @@ func Upgrade(data []byte) ([]byte, bool, error) {
 		sm, _ := s.(map[string]any)
 		used = append(used, str(sm["id"]))
 	}
-	id := ""
-	for n := 1; ; n++ {
-		if id = fmt.Sprintf("b%d", n); !slices.Contains(used, id) {
-			break
+	fresh := func(prefix string) string {
+		for n := 1; ; n++ {
+			if id := fmt.Sprintf("%s%d", prefix, n); !slices.Contains(used, id) {
+				used = append(used, id)
+				return id
+			}
 		}
 	}
+	// "master" is the master strip's id from API 1.156: a track, clip or section that had it gets a fresh one
+	rename := func(m map[string]any, prefix string) {
+		if m != nil && str(m["id"]) == MasterID {
+			m["id"] = fresh(prefix)
+		}
+	}
+	for _, x := range tracks {
+		t, _ := x.(map[string]any)
+		rename(t, "t")
+		clips, _ := t["clips"].([]any)
+		for _, c := range clips {
+			cm, _ := c.(map[string]any)
+			rename(cm, "c")
+		}
+	}
+	for _, s := range sections {
+		sm, _ := s.(map[string]any)
+		rename(sm, "s")
+	}
+	id := fresh("b")
 	doc["buses"] = []any{map[string]any{"id": id, "kind": "fx", "name": "Reverb", "gain_db": 0, "mute": false,
 		"effect": map[string]any{"type": "reverb", "room": room, "size": 100, "mix": 100}}}
 	for _, x := range tracks {
