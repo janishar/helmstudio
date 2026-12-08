@@ -6491,7 +6491,7 @@ li:is(:hover, :focus-within) > .tmore,
 .snav {
   flex: 0 0 232px;
   align-self: flex-start;
-  margin: 16px 16px 24px 0;
+  margin: 16px 16px 24px 14px; /* clear of the rail (owner, 2026-12-08: "setting left pannel colides the menus") */
   display: flex;
   flex-direction: column;
   gap: 2px;
