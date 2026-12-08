@@ -1,5 +1,33 @@
 # ExportDialog
 
+## As built (alpha.12 row 42) — wins over everything below
+
+docs/mock/RedesignTimelinePipelinesDeep.dc.html #t1b-a (owner, 2026-12-08: "this dialog looks very basic", "Option
+A"). web_service `components/timeline/dialogs.tsx` (Export, Hero, Orb, Chip, ExportBody); classes `.fname` and `.xset`
+(`orb`, `xhero`, `xth`, `xhc`, `xstats`, `prs`, `pt`, `sets`, `sc`, `xnotes`, `xn`, `xct`, popups `cpop`, `vr`, `sep2`,
+`prow`) in `app/globals.css`. Modal 760 wide; fits 1440 × 900, nothing scrolls.
+
+- **Title row**: "Export" and ×, nothing else.
+- **Preview strip** (in every state, Magic's send too): the first V1 shot's take thumbnail (208 × 117, `TimelineTake.thumb_url`;
+  `s2` when none) with its length (`shortTime` of the plan's duration) in a dark pill bottom right; beside it the file
+  name Field (`s4`, 36px, a `file` glyph, the extension in `mono` `t2`), under it three `s1` tiles, each a 13px glyph over
+  a `mono` value: size "1280×720" (`scan`), rate "24 fps" (`gauge`), ≈ file size "≈ 39 MB" (`file`, the wide one,
+  `a1` 14% tint, 20px). Before the plan: "—". Each tile's name is its title.
+- **Presets**: five equal tiles (`s3`, `bevel`, radius 16 with a 6 tail): a 30px orb (radial gradient of its `--k`,
+  ring and glow), the name 12px 600, what it makes in `mono` 10px `t2`. Match sequence `link-2` `--kind-image`;
+  YouTube 1080p `monitor-play`, YouTube 4K `tv` (`--kind-video`); Reel 9:16 `smartphone` `--kind-music`; ProRes master
+  `clapperboard` `--warn`. Picked: `s5` with a 1.5px `a1` ring; others' orbs at 0.55. Reel off a 9:16 sequence: 0.4,
+  title "Needs a 9:16 sequence".
+- **Settings**: a two-column grid of 52px `s1` cards (radius 14): a 26px orb, the name 11px `t2` over the value `mono`
+  13px 500, › at the right; Runs on spans both columns. Orbs: Video `film`, Size `scan`, Frame rate `gauge`, Quality
+  `gem` (`--kind-video`); Audio `audio-lines` (`--kind-sound`); Range `scissors`, Runs on `cpu` (`--ok`). Popups and
+  `off` as before.
+- **Notes**: one wrapping row of 26px chips: "Re-encode" / "Stream copy" (`s5`, `a1` ring); "Settings" with its values;
+  each plan reason as a warning chip (`--warn` 14% tint, a `--warn` triangle); a counted one opens its shot numbers
+  (CountPopup), as does the below-canvas chip, then the Upscale them first switch; a blocking reason in `bad`.
+- **Foot**: at the left `cpu` + host (`clock` + the upscale time · host when upscaling), "Plan changed · Replan" after;
+  Cancel and Export. Job, done, failed and Magic's "Sending the board" states keep the strip above them.
+
 alpha.11 row 10, plan 61; docs/mock/ExportSettings.dc.html frames 1 to 4. Built: web_service
 `components/timeline/dialogs.tsx` (Export, ExportBody, keyLine), `lib/export-settings.ts` (presets, sizes, Mb/s, last
 preset in `helm.export.preset`); classes `fname` and `.xset` (`prs`, `pt`, `sets`, `sc`, `cpop`, `vr`, `sep2`, `prow`,

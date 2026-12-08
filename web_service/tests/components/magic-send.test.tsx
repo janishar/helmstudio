@@ -270,6 +270,8 @@ describe("Export from Magic (plan 62 MD15)", () => {
     expect(
       (within(dlg).getByRole("textbox", { name: "File name" }) as HTMLInputElement).value,
     ).toBe("Rainy bus");
+    // alpha.12 row 42: the preview strip's tiles wait for the plan
+    expect(within(dlg).getByTitle("File size").textContent).toBe("—");
     await act(async () => fail({ id: "s1", status: "failed", failure: "Shot 2 has no take" }));
     expect(await within(dlg).findByText("Not sent: Shot 2 has no take")).toBeTruthy();
     expect(within(dlg).getByRole("button", { name: "Retry" })).toBeTruthy();

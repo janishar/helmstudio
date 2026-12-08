@@ -6,15 +6,26 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   ArrowRight,
+  AudioLines,
   ChevronDown,
   ChevronRight,
+  Clapperboard,
+  Clock,
   Copy,
+  Cpu,
+  File as FileIcon,
   Film,
+  Gauge,
+  Gem,
+  Link2,
   MonitorPlay,
   Pencil,
   Scan,
+  Scissors,
   Smartphone,
   Trash2,
+  TriangleAlert,
+  Tv,
   MoreHorizontal,
   Plus,
   Upload,
@@ -607,16 +618,90 @@ const ended = (j: Job) => j.status !== "queued" && j.status !== "running";
 const BOX = "flex min-h-[440px] flex-col gap-3.5";
 type ExportReq = S<"TimelineExportCreate">;
 
-const PRESET_ICON: Record<Preset, typeof Scan> = {
-  match: Scan,
-  youtube_1080p: MonitorPlay,
-  youtube_4k: MonitorPlay,
-  reel: Smartphone,
-  prores_master: Film,
+const VID = "var(--kind-video)";
+const PRESET_ICON: Record<Preset, [typeof Scan, string]> = {
+  match: [Link2, "var(--kind-image)"],
+  youtube_1080p: [MonitorPlay, "var(--kind-video)"],
+  youtube_4k: [Tv, "var(--kind-video)"],
+  reel: [Smartphone, "var(--kind-music)"],
+  prores_master: [Clapperboard, "var(--warn)"],
 };
 
-/** The Export dialog (alpha.11 row 10, docs/mock/ExportSettings.dc.html; design system ExportDialog): the file name, a
- * preset, seven setting chips, the plan's facts; then the job. `range`: the editor's In–out marks. */
+/** A glowing orb with its glyph (RedesignTimelinePipelinesDeep T1b A; design system ExportDialog). */
+function Orb({ Icon, k, size }: { Icon: typeof Scan; k: string; size: number }) {
+  return (
+    <span
+      className="orb"
+      aria-hidden
+      style={{ ["--k" as string]: k, width: size, height: size } as React.CSSProperties}
+    >
+      <Icon size={15} strokeWidth={2.1} />
+    </span>
+  );
+}
+
+/** T1b A's preview strip: the sequence's first frame with its length, the file name, then size, rate and ≈ file
+ * size as tiles ("—" until the plan comes). */
+function Hero({
+  thumb,
+  plan,
+  name,
+  setName,
+  ext,
+  locked,
+}: {
+  thumb?: string;
+  plan: S<"ExportPlan"> | null;
+  name: string;
+  setName: (n: string) => void;
+  ext: string;
+  /** a job is running: its name is fixed and the current plan's tiles may not be its settings */
+  locked?: boolean;
+}) {
+  const o = plan?.output;
+  return (
+    <div className="xhero">
+      <span
+        className="xth"
+        style={thumb ? { backgroundImage: `url(${JSON.stringify(thumb)})` } : undefined}
+      >
+        {plan && <span className="dur mono">{shortTime(plan.duration_s)}</span>}
+      </span>
+      <div className="xhc">
+        <label className="fname">
+          <FileIcon size={15} aria-hidden />
+          <input
+            aria-label="File name"
+            value={name}
+            readOnly={locked}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <span className="ext">{ext}</span>
+        </label>
+        {!locked && (
+          <div className="xstats">
+            <span title="Size">
+              <Scan size={13} aria-hidden />
+              <b className="mono">{o ? `${o.width}×${o.height}` : "—"}</b>
+            </span>
+            <span title="Frame rate">
+              <Gauge size={13} aria-hidden />
+              <b className="mono">{o ? `${fpsText(o.fps)} fps` : "—"}</b>
+            </span>
+            <span title="File size" className="big">
+              <FileIcon size={13} aria-hidden />
+              <b className="mono">{plan ? `≈ ${bytes(plan.estimated_bytes)}` : "—"}</b>
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The Export dialog (alpha.12 row 42, docs/mock/RedesignTimelinePipelinesDeep.dc.html #t1b-a; design system
+ * ExportDialog): the preview strip with the file name, the presets as tiles, seven setting cards, the re-encode notes
+ * as chips; then the job. `range`: the editor's In–out marks. */
 export function Export({
   open,
   onClose,
@@ -635,22 +720,20 @@ export function Export({
   const [name, setName] = useState(tl?.name ?? sending?.name ?? "");
   const [ext, setExt] = useState(".mp4");
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Export"
-      width="w-[min(92vw,760px)]"
-      tools={
-        <label className="fname">
-          <input aria-label="File name" value={name} onChange={(e) => setName(e.target.value)} />
-          <span className="ext">{ext}</span>
-        </label>
-      }
-    >
+    <Modal open={open} onClose={onClose} title="Export" width="w-[min(92vw,760px)]">
       {tl ? (
-        <ExportBody tl={tl} onClose={onClose} range={range} name={name} setExt={setExt} />
+        <ExportBody
+          tl={tl}
+          onClose={onClose}
+          range={range}
+          name={name}
+          setName={setName}
+          ext={ext}
+          setExt={setExt}
+        />
       ) : (
-        <div className={BOX}>
+        <div className={`xset ${BOX}`}>
+          <Hero plan={null} name={name} setName={setName} ext={ext} />
           {/* MD15: the board's send first, said in the dialog, Cancel stops waiting; a failure inline with Retry */}
           {sending?.error ? (
             <div className="flex items-center gap-2.5 rounded-field bg-s2 px-3 py-2 text-meta">
@@ -734,16 +817,22 @@ function Row({
   );
 }
 
-/** A setting chip (ChipPopup's setting chip): its name over its value, the popup under it. */
+/** A setting card (T1b A): its orb, its name over its value, the popup under it. */
 function Chip({
   label,
   value,
   off,
+  Icon,
+  k,
+  wide,
   children,
 }: {
   label: string;
   value: string;
   off?: string;
+  Icon: typeof Scan;
+  k: string;
+  wide?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -754,11 +843,13 @@ function Chip({
       width={230}
       below
       chip={{
-        className: "sc",
+        className: wide ? "sc wide" : "sc",
         body: (
           <>
-            {/* plan 63 TD1: label left, value right */}
-            <span className="l shrink-0">{label}</span> <b>{value}</b>
+            <Orb Icon={Icon} k={k} size={26} />
+            <span className="sv">
+              <small className="l">{label}</small> <b>{value}</b>
+            </span>
             <ChevronRight size={14} aria-hidden />
           </>
         ),
@@ -778,15 +869,23 @@ function ExportBody({
   onClose,
   range,
   name,
+  setName,
+  ext,
   setExt,
 }: {
   tl: Timeline;
   onClose: () => void;
   range: [number, number] | null;
   name: string;
+  setName: (n: string) => void;
+  ext: string;
   setExt: (e: string) => void;
 }) {
   const t = tl.target;
+  // the preview strip's picture: the first V1 shot that plays (on, online) with a take's thumbnail
+  // ponytail: ignores the In–out range (needs clip start times); pick from the range start if that matters
+  const first = tl.tracks[0]?.clips.find((c) => c.take_id && !c.off && !c.offline);
+  const thumb = safeUrl(first?.take_id ? tl.takes[first.take_id]?.thumb_url : null);
   const [req, setReq] = useState<Settings>(() => ({ preset: lastPreset(t) }));
   const [host, setHost] = useState<string | null>(null);
   const [plan, setPlan] = useState<S<"ExportPlan"> | null>(null);
@@ -877,10 +976,14 @@ function ExportBody({
       })
       .catch((e) => setError(message(e)));
   };
+  const hero = (
+    <Hero thumb={thumb} plan={plan} name={name} setName={setName} ext={ext} locked={!!job} />
+  );
   if (job) {
     const pr = job.progress;
     return (
-      <div className={BOX} aria-live="polite">
+      <div className={`xset ${BOX}`} aria-live="polite">
+        {hero}
         {!done && (
           <>
             <span className="flex items-center gap-2">
@@ -991,8 +1094,9 @@ function ExportBody({
 
   if (!plan)
     return (
-      <div className={BOX}>
-        {error ? <ErrorNote>{error}</ErrorNote> : <Skeleton rows={6} />}
+      <div className={`xset ${BOX}`}>
+        {hero}
+        {error ? <ErrorNote>{error}</ErrorNote> : <Skeleton rows={5} />}
         {foot(
           null,
           <>
@@ -1058,9 +1162,10 @@ function ExportBody({
   const stale = plan.revision !== tl.revision;
   return (
     <div className={`xset ${BOX}`}>
+      {hero}
       <div className="prs" role="radiogroup" aria-label="Presets">
         {PRESETS.map(([p, label]) => {
-          const Icon = PRESET_ICON[p];
+          const [Icon, k] = PRESET_ICON[p];
           const off = p === "reel" && !is916(t);
           return (
             <button
@@ -1071,13 +1176,13 @@ function ExportBody({
               aria-disabled={off || undefined}
               aria-label={label}
               title={off ? "Needs a 9:16 sequence" : undefined}
-              className={`pt ${s.preset === p ? "on" : ""} ${off ? "dis" : ""}`}
+              className={`pt bevel ${s.preset === p ? "on" : ""} ${off ? "dis" : ""}`}
               onClick={() => !off && setReq({ preset: p, range: s.range })}
             >
-              <Icon size={16} aria-hidden />
-              <span className="min-w-0 grow truncate">{label}</span>
-              {/* TD1: what it makes, beside the row */}
-              <small className="mono shrink-0 text-[11px] text-t2">{presetMeta(p, t)}</small>
+              <Orb Icon={Icon} k={k} size={30} />
+              <b>{label}</b>
+              {/* TD1: what it makes, under its name */}
+              <span className="mono">{presetMeta(p, t)}</span>
             </button>
           );
         })}
@@ -1085,6 +1190,8 @@ function ExportBody({
       <div className="sets">
         <Chip
           label="Video"
+          Icon={Film}
+          k={VID}
           value={`${CODECS[s.video].label}${s.video !== "prores" && s.container === "mov" ? " · .mov" : ""}`}
         >
           {(["h264", "hevc", "prores"] as const).map((v) => [
@@ -1113,7 +1220,7 @@ function ExportBody({
             </Row>,
           ])}
         </Chip>
-        <Chip label="Size" value={`${o.width} × ${o.height}`}>
+        <Chip label="Size" Icon={Scan} k={VID} value={`${o.width} × ${o.height}`}>
           <Row
             on={s.size === "sequence"}
             mono={`${sw} × ${sh}`}
@@ -1128,7 +1235,12 @@ function ExportBody({
             </Row>
           ))}
         </Chip>
-        <Chip label="Frame rate" value={s.fps ? String(s.fps) : `Sequence · ${fpsText(t.fps)}`}>
+        <Chip
+          label="Frame rate"
+          Icon={Gauge}
+          k={VID}
+          value={s.fps ? String(s.fps) : `Sequence · ${fpsText(t.fps)}`}
+        >
           <Row on={s.fps === null} mono={fpsText(t.fps)} onPick={() => set({ fps: null })}>
             Sequence
           </Row>
@@ -1143,6 +1255,8 @@ function ExportBody({
         </Chip>
         <Chip
           label="Quality"
+          Icon={Gem}
+          k={VID}
           value={q ? `${q[0].toUpperCase()}${q.slice(1)} · ${rate(q)}` : "—"}
           off={q ? undefined : "ProRes sets its own rate"}
         >
@@ -1152,7 +1266,12 @@ function ExportBody({
             </Row>
           ))}
         </Chip>
-        <Chip label="Audio" value={`AAC ${s.audio.kbps}k · ${kHz(s.audio.sample_rate)} kHz`}>
+        <Chip
+          label="Audio"
+          Icon={AudioLines}
+          k="var(--kind-sound)"
+          value={`AAC ${s.audio.kbps}k · ${kHz(s.audio.sample_rate)} kHz`}
+        >
           <div className="prow">
             <span>Rate</span>
             <Seg
@@ -1177,6 +1296,8 @@ function ExportBody({
         </Chip>
         <Chip
           label="Range"
+          Icon={Scissors}
+          k="var(--ok)"
           value={`${s.range ? "In–out" : "Whole"} · ${timecode(plan.duration_s)}`}
         >
           <div className="prow">
@@ -1202,7 +1323,13 @@ function ExportBody({
             !range && <div className="why">No in–out marks (I, O)</div>
           )}
         </Chip>
-        <Chip label="Runs on" value={host ?? `Auto · ${plan.host ?? "none"}`}>
+        <Chip
+          label="Runs on"
+          Icon={Cpu}
+          k="var(--ok)"
+          wide
+          value={host ?? `Auto · ${plan.host ?? "none"}`}
+        >
           <Row
             on={!host}
             mono={host ? undefined : (plan.host ?? undefined)}
@@ -1224,26 +1351,24 @@ function ExportBody({
           ))}
         </Chip>
       </div>
-      <div className="facts">
-        <div className="fl">
-          <b>{plan.stream_copy ? "Stream copy" : "Re-encode"}</b>
-          <span className="m r">
-            {timecode(plan.duration_s)} · about {bytes(plan.estimated_bytes)}
-          </span>
-        </div>
+      {/* T1b A: the plan's notes as chips; a counted one opens its shot numbers (CountPopup) */}
+      <div className="xnotes">
+        <span className="xn on">{plan.stream_copy ? "Stream copy" : "Re-encode"}</span>
         {settingsLine && (
-          <div className="xline flat">
-            Settings<span className="m">{settingsLine}</span>
-          </div>
+          <span className="xn">
+            Settings<span className="mono">{settingsLine}</span>
+          </span>
         )}
         {lines.map((l, i) =>
           l.kind === "line" ? (
-            <p key={i} className="m-0 text-[13px]">
+            <span key={i} className="xn w">
+              <TriangleAlert size={13} aria-hidden />
               {l.message}
-            </p>
+            </span>
           ) : (
             <CountLine
               key={i}
+              warn
               text={reasonWord(l.code, l.count)}
               mono={l.detail || undefined}
               numbers={l.numbers}
@@ -1251,9 +1376,9 @@ function ExportBody({
           ),
         )}
         {plan.blocked.map((r, i) => (
-          <div key={i} role="alert" className="fl bad">
+          <span key={i} role="alert" className="xn bad">
             {r.message}
-          </div>
+          </span>
         ))}
         {below && (
           <>
@@ -1271,17 +1396,20 @@ function ExportBody({
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {foot(
-        <>
-          {upscale && about(below.seconds)}
+        <span className="xct">
+          {upscale ? <Clock size={13} aria-hidden /> : <Cpu size={13} aria-hidden />}
+          {upscale && <span>{about(below.seconds)}</span>}
+          {upscale && " · "}
+          {plan.host ?? "no host"}
           {stale && (
             <>
-              {upscale && " · "}Plan changed ·{" "}
+              {" · "}Plan changed ·{" "}
               <button type="button" className="lk" onClick={() => setNonce((n) => n + 1)}>
                 Replan
               </button>
             </>
           )}
-        </>,
+        </span>,
         <>
           <button type="button" className="ghost h-key" onClick={onClose}>
             Cancel
@@ -1459,6 +1587,7 @@ function CountLine({
         aria-controls={open ? pop : undefined}
         onClick={() => setOpen((v) => !v)}
       >
+        {warn && <TriangleAlert size={13} aria-hidden />}
         {text}
         {mono && <span className="mono text-[12px] font-normal text-t2">{mono}</span>}
         <svg

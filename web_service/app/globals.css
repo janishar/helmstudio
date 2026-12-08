@@ -5733,7 +5733,7 @@ li:is(:hover, :focus-within) > .tmore,
   color: var(--t2);
   flex: 0 0 auto;
 }
-.countline[aria-expanded="true"] svg {
+.countline[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
 .countline.upwarn {
@@ -5761,20 +5761,24 @@ li:is(:hover, :focus-within) > .tmore,
   line-height: 20px;
   color: var(--t2);
 }
-/* alpha.11 row 10 (plan 61; docs/mock/ExportSettings.dc.html; design system ExportDialog): the file name on the title
-   row, the preset tiles, the setting chips (ChipPopup's setting chip) and their popups, the facts card */
+/* alpha.12 row 42 (docs/mock/RedesignTimelinePipelinesDeep.dc.html #t1b-a; design system ExportDialog): the Export
+   dialog's preview strip (first frame, file name, stat tiles), the presets as orb tiles, the settings as two-column
+   cards with orbs (ChipPopup's setting chip) and their popups, the re-encode notes as chips */
 .fname {
-  width: 580px;
-  max-width: 100%;
   height: 36px;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
   box-sizing: border-box;
   padding: 0 12px;
   border-radius: 10px;
   background: var(--s4);
   font-size: 13px;
+  font-weight: 600;
+}
+.fname svg {
+  flex: 0 0 auto;
+  color: var(--t2);
 }
 .fname input {
   flex: 1 1 auto;
@@ -5791,104 +5795,243 @@ li:is(:hover, :focus-within) > .tmore,
 .fname .ext {
   font-family: "JetBrains Mono", monospace;
   font-size: 12px;
+  font-weight: 400;
   color: var(--t2);
 }
-/* plan 62 TD1: the presets as a column of rows on the left, the settings and the plan on the right, the foot across */
 .xset {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  grid-auto-rows: min-content;
-  column-gap: 16px;
+  gap: 16px;
 }
-.xset > * {
-  grid-column: 2;
+.xset .orb {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  color: #14201a;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--k) 30%, #fff) 0,
+    var(--k) 42%,
+    color-mix(in srgb, var(--k) 45%, #000) 100%
+  );
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--k) 16%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--k) 34%, transparent);
 }
-.xset > .prs {
-  grid-column: 1;
-  grid-row: 1 / span 4;
+.xset .xhero {
+  display: flex;
+  gap: 16px;
+  align-items: stretch;
 }
-.xset > .mfoot {
-  grid-column: 1 / -1;
-  align-self: end;
+.xset .xth {
+  position: relative;
+  display: block;
+  width: 208px;
+  height: 117px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  background: var(--s2) center / cover;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 12px 22px -10px color-mix(in srgb, var(--shd) 80%, transparent);
 }
-.xset .prs {
+.xset .xth .dur {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 11px;
+}
+.xset .xhc {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.xset .xstats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 8px;
+  flex: 1;
+}
+.xset .xstats > span {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   gap: 4px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: var(--s1);
+}
+.xset .xstats svg {
+  color: var(--t2);
+}
+.xset .xstats b {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.xset .xstats .big {
+  background: color-mix(in srgb, var(--a1) 14%, var(--s1));
+}
+.xset .xstats .big b {
+  font-size: 20px;
+}
+.xset .prs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
 }
 .xset .pt {
-  height: 36px;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 0 10px;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 6px 10px;
   border: 0;
-  border-radius: 10px;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--t2);
-  text-align: left;
-}
-.xset .pt:not(.dis):hover {
+  border-radius: 16px 16px 16px 6px;
   background: var(--s3);
   color: var(--t1);
+  text-align: center;
 }
-.xset .pt svg {
-  color: var(--t1);
+.xset .pt b {
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.xset .pt .mono {
+  font-size: 10px;
+  color: var(--t2);
+}
+.xset .pt:not(.dis):not(.on):hover {
+  background: var(--s4);
 }
 .xset .pt.on {
   background: var(--s5);
-  color: var(--t1);
-  box-shadow: inset 0 0 0 1.5px var(--a1);
+  box-shadow:
+    inset 0 0 0 1.5px var(--a1),
+    0 3px 6px color-mix(in srgb, var(--shd) 35%, transparent);
+}
+.xset .pt:not(.on) .orb {
+  opacity: 0.55;
+  filter: saturate(0.6);
 }
 .xset .pt.dis {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
 }
 .xset .sets {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
-/* plan 63 TD1: one row each, the label left and its value right (TimelinePipelinesDeep T1 After .lv) */
 .xset .sc {
-  min-height: 40px;
-  width: 100%;
+  height: 52px;
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px;
+  gap: 12px;
+  padding: 0 14px 0 12px;
   border: 0;
-  border-radius: 12px;
-  background: var(--s2);
-  font-size: 13px;
+  border-radius: 14px;
+  background: var(--s1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: var(--t1);
   text-align: left;
 }
+.xset .sc.wide {
+  grid-column: span 2;
+}
 .xset .sc:hover {
-  background: var(--s3);
+  background: var(--s2);
+}
+.xset .sc .sv {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.xset .sc small {
+  font-size: 11px;
+  line-height: 13px;
+  color: var(--t2);
 }
 .xset .sc b {
-  margin-left: auto;
   font:
-    400 12px/16px "JetBrains Mono",
+    500 13px/18px "JetBrains Mono",
     monospace;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.xset .sc svg {
+.xset .sc > svg {
   flex: 0 0 auto;
+  margin-left: auto;
   color: var(--t2);
 }
 .xset .sc[aria-expanded="true"] {
-  background: var(--s5);
+  background: var(--s3);
   box-shadow: inset 0 0 0 1px var(--a2);
 }
 .xset .sc.off {
   opacity: 0.5;
+}
+.xset .xnotes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.xset .xnotes > .relative {
+  max-width: 100%;
+}
+.xset .xn,
+.xset .xnotes .countline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  min-height: 26px;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 10px;
+  border-radius: 13px;
+  background: var(--s3);
+  font-size: 12px;
+}
+.xset .xn.on {
+  background: var(--s5);
+  box-shadow: inset 0 0 0 1.5px var(--a1);
+  font-weight: 600;
+}
+.xset .xn .mono {
+  font-size: 11px;
+  color: var(--t2);
+}
+.xset .xn.w,
+.xset .xnotes .countline.upwarn {
+  background: color-mix(in srgb, var(--warn) 14%, var(--s2));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent);
+}
+.xset .xn.w svg,
+.xset .xnotes .countline.upwarn > svg:first-child {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--warn);
+}
+.xset .xnotes .countline > svg:last-child {
+  margin-left: 0;
+}
+.xset .xn.bad {
+  color: var(--bad);
+}
+.xset .xct {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .xset .cpop {
   flex-direction: column;
@@ -5994,44 +6137,6 @@ li:is(:hover, :focus-within) > .tmore,
 }
 .xset .cpop .why {
   padding: 4px 6px;
-  color: var(--t2);
-}
-.xset .facts {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--s1);
-}
-.xset .fl {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-}
-.xset .fl .m {
-  margin-left: auto;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
-  color: var(--t2);
-  white-space: nowrap;
-}
-.xset .fl.bad {
-  color: var(--bad);
-}
-.xset .xline {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  background: var(--s3);
-  font-size: 13px;
-}
-.xset .xline .m {
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
   color: var(--t2);
 }
 /* plan 59 · code shots (docs/mock/CodeShots.dc.html; design system CodeShot): StyleTile cs-st, StillsStrip cs-ss,

@@ -147,6 +147,12 @@ The components here are static renditions of the app's own classes in `component
 - Mac Settings' Claude Code row (RedesignPipelinesEntry P13): heading, dot, one status line, one button; five states;
   the foreign-server dialog "Replace helmstudio server?" Cancel / Replace. See DesktopScreens.
 
+## alpha.12 row 42 as built
+
+- ExportDialog redrawn as RedesignTimelinePipelinesDeep T1b A (owner, 2026-12-08: "Option A"): a preview strip (first
+  frame with its length, the file name, size · fps · ≈ file size tiles), presets as orb tiles, settings as two-column
+  orb cards, re-encode notes as warning chips. Replaces the TD1 rows. See ExportDialog.
+
 ## Plan 63 as built (phases C and F)
 
 - Magic Play shows each join as Send bakes it: a dissolve; a wipe with the incoming revealed from the right edge
