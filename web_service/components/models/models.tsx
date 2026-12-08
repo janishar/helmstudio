@@ -1498,26 +1498,30 @@ function DeleteDialog({
               />
             </div>
           </div>
-          <p className="m-0 text-[12px] text-t2">{after}</p>
-          <span className="text-[11px] text-t2">
-            Space back counts only the files that go: shared parts another variant loads stay.
-          </span>
+          <p className="m-0 flex items-center text-meta text-t2">
+            {after}
+            <Info>
+              Space back counts only the files that go: shared parts another variant loads stay.
+            </Info>
+          </p>
         </div>
       ) : (
-        <p className="mb-4 text-[13px] text-t2">
+        // M7: one line; the folder on hover
+        <p className="m-0 text-ui text-t2" title={folder || undefined}>
           {"component" in v
-            ? `The files of this add-on under ${folder || "its folder"} on ${host} are removed. Every variant keeps working without it. A download can fetch it again.`
-            : `The files of this variant under ${folder || "its folder"} on ${host} are removed. Shared components another variant on the host loads are kept. A download can fetch it again.`}
+            ? `Frees it on ${host}. Every variant keeps working without it.`
+            : `Frees it on ${host}. Shared parts stay.`}
         </p>
       )}
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="mt-3 flex justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onClose}>
-          {many ? "Cancel" : "Keep it"}
+      <div className="mfoot">
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
+          Cancel
         </button>
         <button
           type="button"
-          className="chip danger font-semibold"
+          className="danger h-key px-[18px]"
           disabled={busy || (many && !picked.length)}
           onClick={() => void remove()}
         >
