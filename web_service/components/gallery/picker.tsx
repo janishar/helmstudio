@@ -258,7 +258,7 @@ export function Picker({
           aria-busy={loading}
           ref={grid}
           style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}
-          className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5"
+          className="grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-2.5"
         >
           {takes?.slice(win.start, win.end).map((t) => {
             const on = picked.some((x) => x.id === t.id);
@@ -279,7 +279,7 @@ export function Picker({
         {takes === null && !error && (
           <div
             aria-label="Loading"
-            className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5"
+            className="grid grid-cols-[repeat(auto-fill,minmax(156px,1fr))] gap-2.5"
           >
             {[0, 1, 2, 3].map((i) => (
               <span key={i} className="flex flex-col gap-1.5" aria-hidden>

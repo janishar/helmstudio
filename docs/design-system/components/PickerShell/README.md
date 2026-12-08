@@ -5,7 +5,7 @@ One shell for every picker: Looks, Elements, Voices, LoRAs, the Gallery picker, 
 - A Modal of at most 880 × 760 that fits 1440 × 900; only the tile grid scrolls.
 - Header: the title, a Seg All / Starter / Mine (Voices: tabs per engine with counts, open point 8 (a)), + New, the search field.
 - Group chips under it (28px) when the set has groups.
-- The grid of PickerTiles; each tile's ⋯ opens its menu (Use, Edit…, Duplicate, Delete ⌫). A tile that can't be used is greyed with its reason inline under it.
+- The grid of PickerTiles, at most 5 per row (tiles ≥ 156 px; owner, 2026-12-08: "5 items per row its cluttered other wise"); each tile's ⋯ opens its menu (Use, Edit…, Duplicate, Delete ⌫). A tile that can't be used is greyed with its reason inline under it.
 - Footer (Modal `foot`): "0 / 8" picked on the left, ghost Cancel, the 40px Use key.
 - New look, New element and New voice open as step 2 inside the same shell, with Back.
 - Delete is Delete with Undo (Toast, 10 s); no confirm.
