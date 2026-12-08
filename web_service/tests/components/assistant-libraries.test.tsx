@@ -107,7 +107,7 @@ describe("Create's libraries as actions", () => {
     expect(c.noId).toEqual([]);
     expect(c.unlisted).toEqual([]);
     const renamed = out(await act(() => r.press(MINE, "lora.rename", "pencil")));
-    expect(renamed.text).toBe("my-sketch-style › Rename · pencil");
+    expect(renamed.text).toBe("my-sketch-style › Rename… · pencil");
     expect(patches).toEqual([{ name: "pencil" }]);
     // review of plan 46: never done when nothing was saved: 80 characters at most, a refused save says why
     const long = await act(() => r.press(MINE, "lora.rename", "x".repeat(81)));
@@ -119,7 +119,7 @@ describe("Create's libraries as actions", () => {
       response: new Response(null, { status: 409 }),
     } as never);
     const no = await act(() => r.press(MINE, "lora.rename", "taken"));
-    expect(no).toMatchObject({ status: "failed", text: "pencil › Rename · Name taken" });
+    expect(no).toMatchObject({ status: "failed", text: "pencil › Rename… · Name taken" });
     // the picker over Create: Create keeps its selection's items, the picker's own menu is in the summary
     const s = r.summary();
     expect(s.items).toMatchObject({ on: "t1", title: "Take" });

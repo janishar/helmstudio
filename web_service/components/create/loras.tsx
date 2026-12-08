@@ -87,7 +87,7 @@ export function LoraRows({
         <ol
           ref={list}
           aria-label="LoRAs, in order"
-          className="m-0 flex list-none flex-col gap-2 p-0"
+          className="m-0 grid list-none grid-cols-2 gap-2 p-0"
         >
           {rows.map((r, i) => {
             const l = library?.find((x) => x.id === ids[i]);
@@ -134,64 +134,89 @@ export function LoraRows({
                     focusRow(Math.min(i, rows.length - 2));
                   }
                 }}
-                className={`flex flex-col gap-2 rounded-field border bg-s1 px-3 py-2.5 ${issue ? "border-bad" : "border-s3"}`}
+                // RedesignCards 2.7, open point 3: a picker tile (picture, name); its line is the strength, which
+                // opens a small slider popover (the mode in it)
+                className={`relative flex min-w-0 flex-col gap-1 rounded-field p-1 ${issue ? "outline-1 outline-bad" : ""}`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate" title={name}>
-                    {name}
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
-                    {s !== null && <span className="mono text-[12px] text-t2">{s.toFixed(2)}</span>}
-                    <button
-                      type="button"
-                      aria-label={`Remove ${name}`}
-                      onClick={() => remove(i)}
-                      className="grid size-[22px] place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
-                    >
-                      <X size={12} aria-hidden />
-                    </button>
-                  </span>
-                </div>
+                <Pic thumb={l?.thumb_url ?? null} empty="no take yet" />
+                <span className="truncate text-[12px] font-semibold" title={name}>
+                  {name}
+                </span>
                 {strength && s !== null && (
                   <>
-                    <span className="text-[12px] text-t2">
-                      <label htmlFor={sid}>
-                        {mode ? strengthCaption(l) : strengthCaption(l).replace(/ · $/, "")}
-                      </label>
-                      {mode && m && (
-                        <button
-                          type="button"
-                          title={`Mode: ${m}. ${mode[1].help ?? ""}`}
-                          aria-label={`Mode ${m}, change`}
-                          onClick={() => {
-                            const opts = mode[1].enum ?? [];
-                            setRow(i, { [mode[0]]: opts[(opts.indexOf(m) + 1) % opts.length] });
-                          }}
-                          className="text-t1 underline decoration-dotted underline-offset-2"
-                        >
-                          {m}
-                        </button>
-                      )}
-                    </span>
-                    <Range
-                      id={sid}
-
-                      min={strength[1].min}
-                      max={strength[1].max}
-                      step={strength[1].step ?? "any"}
-                      value={s}
-                      aria-valuetext={s.toFixed(2)}
-                      onChange={(e) =>
-                        setRow(i, {
-                          [strength[0]]: clampStrength(Number(e.target.value), strength[1]),
-                        })
+                    <button
+                      type="button"
+                      popoverTarget={`${sid}-pop`}
+                      aria-label={`Strength ${s.toFixed(2)}${m ? ` · ${m}` : ""}, change`}
+                      className="mono self-start text-[11px] text-t2 underline decoration-dotted underline-offset-2 hover:text-t1"
+                      style={{ anchorName: `--${sid}` } as React.CSSProperties}
+                    >
+                      {s.toFixed(2)}
+                      {m ? ` · ${m}` : ""}
+                    </button>
+                    <div
+                      id={`${sid}-pop`}
+                      popover="auto"
+                      role="dialog"
+                      aria-label={`${name} strength`}
+                      className="pop w-60"
+                      style={
+                        {
+                          positionAnchor: `--${sid}`,
+                          positionArea: "bottom span-right",
+                          marginTop: 6,
+                        } as React.CSSProperties
                       }
-                      className="w-full accent-a1"
-                    />
+                    >
+                      <div className="flex flex-col gap-2">
+                        <span className="flex justify-between text-[12px] text-t2">
+                          <label htmlFor={sid}>
+                            {strengthCaption(l).replace(/ · $/, "")}
+                          </label>
+                          <span className="mono text-t1">{s.toFixed(2)}</span>
+                        </span>
+                        <Range
+                          id={sid}
+                          min={strength[1].min}
+                          max={strength[1].max}
+                          step={strength[1].step ?? "any"}
+                          value={s}
+                          aria-valuetext={s.toFixed(2)}
+                          onChange={(e) =>
+                            setRow(i, {
+                              [strength[0]]: clampStrength(Number(e.target.value), strength[1]),
+                            })
+                          }
+                          className="w-full accent-a1"
+                        />
+                        {mode && m && (
+                          <div role="group" aria-label="Mode" className="seg self-start" title={mode[1].help}>
+                            {(mode[1].enum ?? []).map((o) => (
+                              <button
+                                key={o}
+                                type="button"
+                                aria-pressed={o === m}
+                                onClick={() => setRow(i, { [mode[0]]: o })}
+                              >
+                                {o}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </>
                 )}
+                <button
+                  type="button"
+                  aria-label={`Remove ${name}`}
+                  onClick={() => remove(i)}
+                  className="tmore absolute top-2 right-2 grid size-6 place-items-center rounded-lg bg-s2/90 text-t1"
+                >
+                  <X size={12} aria-hidden />
+                </button>
                 {issue && (
-                  <span role="alert" className="text-[12px] text-bad">
+                  <span role="alert" className="text-[11px] text-bad">
                     {issue}
                   </span>
                 )}
@@ -235,13 +260,13 @@ export function LoraPicker(props: {
   onPick: (ids: string[]) => void;
 }) {
   return (
-    <Modal open={props.open} onClose={props.onClose} title="Add LoRA" width="w-[min(94vw,880px)]">
+    <Modal open={props.open} onClose={props.onClose} title="LoRAs" width="w-[min(94vw,880px)]">
       <Picker {...props} />
     </Modal>
   );
 }
 
-type Upload = { key: number; state: UploadState };
+type Upload = { key: number; state: UploadState; file: File };
 
 /** The dialog's content, mounted while it is open (each opening starts with nothing picked). */
 function Picker({
@@ -285,10 +310,13 @@ function Picker({
   const toggle = (id: string) =>
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id].slice(0, max)));
 
-  function upload(files: File[]) {
+  function upload(files: File[], again?: number) {
     for (const file of files) {
-      const key = ++seq.current;
-      setUploads((u) => [...u, { key, state: { phase: "sending", name: file.name, progress: 0 } }]);
+      const key = again ?? ++seq.current;
+      const first = { key, file, state: { phase: "sending", name: file.name, progress: 0 } as const };
+      setUploads((u) =>
+        again ? u.map((x) => (x.key === key ? first : x)) : [...u, first],
+      );
       void uploadLora(file, (state) => {
         if (state.phase === "done") {
           setUploads((u) => u.filter((x) => x.key !== key));
@@ -299,7 +327,7 @@ function Picker({
           // it was created: the library lists it, rejected with the reason (or still pending)
           setUploads((u) => u.filter((x) => x.key !== key));
           void reloadLoras();
-        } else setUploads((u) => u.map((x) => (x.key === key ? { key, state } : x)));
+        } else setUploads((u) => u.map((x) => (x.key === key ? { ...x, state } : x)));
       });
     }
   }
@@ -320,7 +348,7 @@ function Picker({
       items: [
         {
           id: "lora.add",
-          label: "Add",
+          label: "Use",
           icon: Plus,
           off: why ?? undefined,
           onPick: () => {
@@ -331,7 +359,7 @@ function Picker({
         l.source === "mine" && "-",
         l.source === "mine" && {
           id: "lora.rename",
-          label: "Rename",
+          label: "Rename…",
           icon: Pencil,
           onPick: () => setRenaming({ id: l.id, name: l.name }),
         },
@@ -375,8 +403,8 @@ function Picker({
       action={
         <>
           <button type="button" className="ghost" onClick={() => fileInput.current?.click()}>
-            <UploadIcon size={14} aria-hidden />
-            Upload .safetensors
+            <Plus size={14} aria-hidden />
+            New
           </button>
           <input
             ref={fileInput}
@@ -421,12 +449,24 @@ function Picker({
             ) : (
               <Skeleton />
             ))}
+          {/* RedesignCreateDeep CD11: an empty list says so with ↑ Upload; a search with no match, No match */}
           {library && !shown.length && !uploads.length && (
-            <p className="py-8 text-center text-t2">
-              {library.length > taken.length
-                ? "No LoRA matches."
-                : "No LoRAs yet: upload a .safetensors file, or ask an admin to put shared ones on a host."}
-            </p>
+            <div
+              className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2"
+              title="Upload a .safetensors file, or ask an admin to put shared ones on a host"
+            >
+              {q.trim() ? (
+                "No match"
+              ) : (
+                <>
+                  No LoRAs
+                  <button type="button" className="chip" onClick={() => fileInput.current?.click()}>
+                    <UploadIcon size={14} aria-hidden />
+                    Upload
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </>
       }
@@ -452,17 +492,34 @@ function Picker({
                 onClose();
               }}
             >
-              Add {picked.length || ""}
+              Use
             </button>
           </div>
           {del.toast}
         </>
       }
     >
-      {uploads.map(({ key, state: u }) => (
+      {library && (shown.length > 0 || uploads.length > 0) && (
+        <li className="flex min-w-0 flex-col gap-1.5">
+          <button
+            type="button"
+            data-pick
+            onClick={() => fileInput.current?.click()}
+            className="flex w-full flex-col gap-1.5 text-left"
+          >
+            <i className="flex aspect-[16/10] items-center justify-center rounded-field border border-dashed border-dash bg-s1 text-t2 not-italic">
+              <UploadIcon size={18} aria-hidden />
+            </i>
+            <b className="text-[12px] font-semibold">Upload</b>
+            <small className="mono text-[11px] text-t2">.safetensors</small>
+          </button>
+        </li>
+      )}
+      {uploads.map(({ key, state: u, file }) => (
         <UploadTile
           key={`u${key}`}
           u={u}
+          onRetry={() => upload([file], key)}
           onDismiss={() => setUploads((x) => x.filter((y) => y.key !== key))}
         />
       ))}
@@ -546,40 +603,63 @@ function Picker({
   );
 }
 
-/** An upload in flight in a LoRA grid: its progress, "checking…", or why it failed with Dismiss. */
-export function UploadTile({ u, onDismiss }: { u: UploadState; onDismiss: () => void }) {
+/** An upload in flight in a LoRA grid (RedesignCreateDeep CD11): its percent in the picture and on its line,
+ * "checking…", or failed with Retry in the picture (why on hover) and its ×. */
+export function UploadTile({
+  u,
+  onRetry,
+  onDismiss,
+}: {
+  u: UploadState;
+  onRetry?: () => void;
+  onDismiss: () => void;
+}) {
+  const pct = u.phase === "sending" ? `${Math.round(u.progress * 100)}%` : "";
   return (
-    <li className="flex min-w-0 flex-col gap-1.5">
-      <i
-        className={`flex aspect-[16/10] flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-dash bg-s1 px-2 text-center text-[11px] not-italic ${u.phase === "failed" ? "text-bad" : "text-t2"}`}
-      >
+    <li className="relative flex min-w-0 flex-col gap-1.5" title={u.phase === "failed" ? u.error : u.name}>
+      <i className="flex aspect-[16/10] flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-dash bg-s1 px-2 text-center text-[12px] text-t2 not-italic">
         {u.phase === "sending" ? (
           <>
-            <span aria-live="polite">Uploading {Math.round(u.progress * 100)}%</span>
+            <span className="mono">{pct}</span>
             <span
               role="progressbar"
               aria-label={`Uploading ${u.name}`}
               aria-valuenow={Math.round(u.progress * 100)}
               aria-valuemin={0}
               aria-valuemax={100}
-              className="block h-1 w-full overflow-hidden rounded-[2px] bg-in"
+              className="block h-1 w-3/4 overflow-hidden rounded-[2px] bg-in"
             >
               <span className="block h-full bg-a2" style={{ width: `${u.progress * 100}%` }} />
             </span>
           </>
         ) : u.phase === "failed" ? (
-          <span role="alert">{u.error}</span>
+          onRetry && (
+            <button type="button" className="chip h-chip-sm" onClick={onRetry}>
+              Retry
+            </button>
+          )
         ) : (
           <span aria-live="polite">checking…</span>
         )}
       </i>
       <b className="truncate text-[12px] font-semibold">{u.name.replace(/\.safetensors$/i, "")}</b>
+      <small
+        role={u.phase === "failed" ? "alert" : undefined}
+        aria-live="polite"
+        className={`mono text-[11px] ${u.phase === "failed" ? "text-bad" : "text-t2"}`}
+      >
+        {u.phase === "sending" ? pct : u.phase === "failed" ? "failed" : "checking"}
+        {u.phase === "failed" && <span className="sr-only"> · {u.error}</span>}
+      </small>
       {u.phase === "failed" && (
-        <small>
-          <button type="button" className="chip h-6 px-2 text-[11px]" onClick={onDismiss}>
-            Dismiss
-          </button>
-        </small>
+        <button
+          type="button"
+          aria-label={`Dismiss ${u.name}`}
+          onClick={onDismiss}
+          className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-lg bg-s2/90 text-t1"
+        >
+          <X size={12} aria-hidden />
+        </button>
       )}
     </li>
   );

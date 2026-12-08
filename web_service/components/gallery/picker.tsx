@@ -4,9 +4,9 @@
 // docs/mock/VideoSource.dc.html) narrows it further (`only`: audio takes and videos with sound), says each tile's
 // facts and may upload wav, mp3 or m4a (a wav becomes m4a: lib/optimise.ts).
 import { useRef, useState } from "react";
-import { Star, X } from "lucide-react";
-import { Skeleton, ErrorNote, Modal, UploadStatus } from "@/components/kit";
-import { Chip, TakeCard, useTakePages } from "@/components/gallery/gallery";
+import { X } from "lucide-react";
+import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
+import { TakeCard, useTakePages } from "@/components/gallery/gallery";
 import { useGridWindow } from "@/components/gallery/window";
 import { message, type S } from "@/lib/api";
 import { SearchField } from "@/components/search";
@@ -221,13 +221,12 @@ export function Picker({
           autoFocus
           className="flex-[1_1_220px]"
         />
-        {/* as the Gallery's: From is one choice, Starred on or off */}
-        <span className="text-[12px] text-t2">From</span>
+        {/* RedesignCreateDeep CD11: one seg, Any · Create · Pipelines · Uploads · Starred */}
         <div className="seg" role="group" aria-label="From">
           <button
             type="button"
-            aria-pressed={!filter.source}
-            onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
+            aria-pressed={!filter.source && !filter.starred}
+            onClick={() => setFilter((f) => ({ ...f, source: undefined, starred: undefined }))}
           >
             Any
           </button>
@@ -236,24 +235,23 @@ export function Picker({
               key={v}
               type="button"
               aria-pressed={filter.source === v}
-              onClick={() => setFilter((f) => ({ ...f, source: v }))}
+              onClick={() => setFilter((f) => ({ ...f, source: v, starred: undefined }))}
             >
               {label}
             </button>
           ))}
-        </div>
-        <div role="group" aria-label="Filters" className="flex flex-wrap gap-1.5">
-          <Chip
-            pressed={!!filter.starred}
-            onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
+          <button
+            type="button"
+            aria-pressed={!!filter.starred}
+            onClick={() => setFilter((f) => ({ ...f, source: undefined, starred: true }))}
           >
-            <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
             Starred
-          </Chip>
+          </button>
         </div>
       </div>
-      {error && (
-        <ErrorNote onRetry={() => fetchPage(takes?.length ? next : null)}>{error}</ErrorNote>
+      {/* a later page that failed keeps the takes and says so; a first read that failed is the empty state's */}
+      {error && !!takes?.length && (
+        <ErrorNote onRetry={() => fetchPage(next)}>{error}</ErrorNote>
       )}
       <div className="min-h-40 flex-1 overflow-y-auto p-0.5">
         <div
@@ -280,12 +278,30 @@ export function Picker({
             );
           })}
         </div>
-        {takes === null && !error && <Skeleton />}
+        {takes === null && !error && (
+          <div
+            aria-label="Loading"
+            className="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5"
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="flex flex-col gap-1.5" aria-hidden>
+                <i className="block aspect-[16/10] animate-pulse rounded-field bg-s3" />
+                <i className="block h-3 w-2/3 animate-pulse rounded bg-s3" />
+              </span>
+            ))}
+          </div>
+        )}
+        {error && !takes?.length && (
+          <div className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2" title={error}>
+            Didn&apos;t load
+            <button type="button" className="chip" onClick={() => fetchPage(null)}>
+              Retry
+            </button>
+          </div>
+        )}
         {takes?.length === 0 && !error && (
           <p className="py-8 text-center text-t2">
-            {q.trim() || filter.starred || filter.source
-              ? `No ${kind === "image" ? "images" : "takes"} match.`
-              : `No ${kind === "image" ? "images" : "takes"} yet: upload some, or make some in Create.`}
+            {q.trim() || filter.starred || filter.source ? "No match" : "Nothing yet"}
           </p>
         )}
         <div ref={sentinel} aria-hidden className="h-px" />
@@ -298,11 +314,14 @@ export function Picker({
           }}
         />
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="mono mr-auto text-[12px] text-t2" aria-live="polite">
-          {picked.length} picked · up to {max}
+      {/* PickerShell's footer (RedesignCreateDeep CD11): picked / limit, Cancel, Add */}
+      <div className="mfoot">
+        <span className="mfoot-st" aria-live="polite">
+          {picked.length} / {max}
         </span>
-        <button type="button" className="chip bevel" onClick={onClose}>
+        {help && <Info>{help}</Info>}
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
         {video ? (
@@ -310,7 +329,7 @@ export function Picker({
             <button
               key={at}
               type="button"
-              className={`chip bevel ${at === "last" ? "bg-a1 font-semibold text-on1" : ""}`}
+              className={at === "last" ? "key" : "ghost h-key"}
               disabled={!picked.length || making}
               onClick={() => {
                 setMaking(true);
@@ -327,14 +346,14 @@ export function Picker({
         ) : (
           <button
             type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
+            className="key"
             disabled={!picked.length}
             onClick={() => {
               onPick(picked);
               onClose();
             }}
           >
-            {action} {picked.length || ""}
+            {action}
           </button>
         )}
       </div>
@@ -343,7 +362,6 @@ export function Picker({
           {frameError}
         </p>
       )}
-      {help && <p className="m-0 text-[12px] text-t2">{help}</p>}
     </div>
   );
 }
