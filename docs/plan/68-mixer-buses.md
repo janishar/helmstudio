@@ -180,3 +180,4 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 5. Nesting: **allowed**, a group can feed another group; loops refused (+8 h) (owner, 2026-12-09: "Allow nesting").
 6. Group mute: **silences its tracks and their sends** (owner, 2026-12-09: "Yes, sends too").
 7. Solo: **FX returns stay audible when a track is soloed; a group's solo solos its tracks; FX buses have no solo** (owner, 2026-12-09: "Yes").
+8. Track delay insert: **kept** beside the Delay bus (owner, 2026-12-09: "Keep it").
