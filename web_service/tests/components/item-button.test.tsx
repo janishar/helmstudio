@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Undo2 } from "lucide-react";
 import { ItemButton, ariaKeys, useItemKeys } from "@/components/item-button";
-import { sheetOf } from "@/components/timeline/tools";
+import { keysOf, sheetOf, timelineGroups } from "@/components/timeline/tools";
 import type { MenuItem } from "@/components/context-menu";
 
 afterEach(cleanup);
@@ -77,5 +77,23 @@ describe("the ? sheet from the tool row's items", () => {
       expect(rows.map(([, d]) => d)).not.toContain("Zoom in");
       expect(rows.map(([, d]) => d)).not.toContain("Zoom out");
     }
+  });
+});
+
+describe("the Timeline on the shared sheet (plan 62 TD11)", () => {
+  it("each key as the shared sheet's caps", () => {
+    expect(keysOf("⇧⌘Z")).toEqual(["Shift", "Mod", "Z"]);
+    expect(keysOf("⌥[ ⌥]")).toEqual(["Option", "[", "Option", "]"]);
+    expect(keysOf("Ctrl+B")).toEqual(["Mod", "B"]);
+    expect(keysOf("Space")).toEqual(["Space"]);
+    expect(keysOf("Esc")).toEqual(["Escape"]);
+    expect(keysOf("J K L")).toEqual(["J", "K", "L"]);
+    expect(keysOf("⌃ wheel")).toEqual(["Control", "wheel"]);
+  });
+
+  it("the groups in the sheet's order, the word then its keys", () => {
+    const groups = timelineGroups();
+    expect(groups.map(([h]) => h)).toEqual(["Play", "Edit", "Mark", "Tools", "View", "Sequence"]);
+    expect(groups[1][1]).toContainEqual(["Split", ["S"]]);
   });
 });

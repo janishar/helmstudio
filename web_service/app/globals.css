@@ -1554,8 +1554,7 @@
   .tl-tb[aria-checked="true"] svg {
     color: var(--a2);
   }
-  .tl-bar kbd,
-  .tl-ks kbd {
+  .tl-bar kbd {
     font-family: var(--font-mono);
     font-size: 11px;
     line-height: 14px;
@@ -1730,38 +1729,6 @@
     border: 2px solid var(--a2);
     border-radius: 6px;
     background: color-mix(in srgb, var(--a2) 18%, transparent);
-  }
-  .tl-ks {
-    display: grid;
-    /* plan 62 TD11: the groups side by side, the word left and its key right */
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 20px;
-  }
-  .tl-ks dl {
-    margin: 8px 0 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-  .tl-ks dl div {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .tl-ks dt {
-    flex: none;
-  }
-  .tl-ks dd {
-    margin: 0;
-    font-size: 13px;
-  }
-  .tl-ks kbd {
-    font-size: 11px;
-    line-height: 18px;
-    padding: 0 6px;
-    background: var(--s3);
-    color: var(--t1);
   }
   /* plan 62 (RedesignDialogs 4.7): the shortcuts sheet: three columns of groups, a label then its key caps */
   .sks {
@@ -5632,7 +5599,7 @@ li:is(:hover, :focus-within) > .tmore,
 /* plan 62 TD1: the presets as a column of rows on the left, the settings and the plan on the right, the foot across */
 .xset {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr);
   grid-auto-rows: min-content;
   column-gap: 16px;
 }

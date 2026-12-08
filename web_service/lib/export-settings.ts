@@ -43,6 +43,14 @@ export function sizeOf(
   return [2 * Math.round((t.width * k) / 2), 2 * Math.round((t.height * k) / 2)];
 }
 
+/** plan 62 TD1: what each preset makes, beside its row ("1280×720 · 24", "1920×1080", "9:16 only", ".mov"). */
+export function presetMeta(p: Preset, t: { width: number; height: number; fps: number }): string {
+  if (p === "reel") return "9:16 only";
+  if (p === "prores_master") return ".mov";
+  const [w, h] = sizeOf(p === "match" ? "sequence" : p === "youtube_4k" ? "4k" : "1080p", t);
+  return p === "match" ? `${w}×${h} · ${+t.fps.toFixed(2)}` : `${w}×${h}`;
+}
+
 const MBPS = {
   "720p": [2.5, 5, 7.5, 10],
   "1080p": [4, 8, 12, 16],
