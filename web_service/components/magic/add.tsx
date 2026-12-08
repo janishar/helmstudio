@@ -160,11 +160,7 @@ function Step2({
       <div className="flex items-center gap-2">
         <EstimateLine model={model} block={block} doc={doc} />
         <span className="grow" />
-        <button
-          type="button"
-          className="ghost"
-          onClick={onBack}
-        >
+        <button type="button" className="ghost" onClick={onBack}>
           Back
         </button>
         <button
