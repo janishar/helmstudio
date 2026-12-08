@@ -1,4 +1,4 @@
---- /Users/janisharali/GenAI/models/Unlimited-SVG/modeling_deepseekv2.py	2026-12-08 20:37:58
+--- a/modeling_deepseekv2.py	2026-12-08 20:37:58
 +++ model/modeling_deepseekv2.py	2026-12-08 21:58:36
 @@ -34,16 +34,13 @@
  from transformers.activations import ACT2FN
@@ -153,7 +153,7 @@
              else:
                  cache_length = past_length = past_key_values[0][0].shape[2]
                  max_cache_length = None
---- /Users/janisharali/GenAI/models/Unlimited-SVG/modeling_unlimitedsvg.py	2026-12-08 20:37:55
+--- a/modeling_unlimitedsvg.py	2026-12-08 20:37:55
 +++ model/modeling_unlimitedsvg.py	2026-12-08 21:58:36
 @@ -502,7 +502,7 @@
                      images_in_this_batch = torch.cat(images_in_this_batch, dim=0)
@@ -185,7 +185,7 @@
          cache_position = torch.arange(past_length, past_length + position_ids.shape[-1], device=position_ids.device)
  
          # if `inputs_embeds` are passed, we only want to use them in the 1st generation step
---- /Users/janisharali/GenAI/models/Unlimited-SVG/deepencoder.py	2026-12-08 20:37:56
+--- a/deepencoder.py	2026-12-08 20:37:56
 +++ model/deepencoder.py	2026-12-08 21:58:36
 @@ -287,7 +287,7 @@
          embeddings = torch.cat([class_embeds, patch_embeds], dim=1)
@@ -196,7 +196,7 @@
          # embeddings = embeddings + self.position_embedding(self.position_ids)
          return embeddings
  
---- /Users/janisharali/GenAI/models/Unlimited-SVG/configuration_deepseek_v2.py	2026-12-08 20:37:52
+--- a/configuration_deepseek_v2.py	2026-12-08 20:37:52
 +++ model/configuration_deepseek_v2.py	2026-12-08 21:58:36
 @@ -113,6 +113,11 @@
  
