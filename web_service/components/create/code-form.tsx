@@ -15,9 +15,14 @@ import {
   optionValues,
   pickOption,
   sizeWhy,
+  formText,
   type CodeForm,
   type Credit,
 } from "@/lib/code";
+
+/** A rows field's credits; one stored as a string (older boards) read a credit per line. */
+const rowsOf = (v: string | Credit[] | undefined): Credit[] =>
+  Array.isArray(v) ? v : (formText(v ?? "", true) as Credit[]);
 
 type Style = S<"CodeStyle">;
 type Param = S<"ParamSchema">;
@@ -149,7 +154,7 @@ export function CodeTexts({
             key={t.name}
             t={t}
             height={height}
-            rows={(form.texts[t.name] as Credit[] | undefined) ?? []}
+            rows={rowsOf(form.texts[t.name])}
             set={(rows) => setForm({ ...form, texts: { ...form.texts, [t.name]: rows } })}
           />
         ) : (

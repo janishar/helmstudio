@@ -1,6 +1,6 @@
 "use server";
 import { cookies, headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
 import { safeNext } from "@/lib/jwt";
 import {
   ACCESS_COOKIE,
@@ -40,7 +40,7 @@ export async function signin(_: AuthState, fd: FormData): Promise<AuthState> {
     return { error: "Wrong email or password", wrong: true, email };
   if (r.status !== 200) return { error: detail, email };
   await startSession(r.body as Session);
-  redirect(safeNext(String(fd.get("next") ?? "")));
+  redirect(safeNext(String(fd.get("next") ?? "")), RedirectType.replace); // Back never returns to the sign-in page
 }
 
 /** Signs out at auth_service (ignoring a failure), clears the cookies and redirects to /signin. */

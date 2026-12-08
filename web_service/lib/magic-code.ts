@@ -4,7 +4,7 @@
 import type { S } from "@/lib/api";
 import {
   CODE_WORKFLOWS,
-  creditOf,
+  formText,
   durText,
   textsOf,
   tokensText,
@@ -75,7 +75,7 @@ export function formOf(style: Style | undefined, c: MagicCode | undefined, promp
     if (c?.options && p.name in c.options) options[p.name] = toRaw(c.options[p.name], p);
   const texts: CodeForm["texts"] = {};
   for (const [k, v] of Object.entries(c?.texts ?? {}))
-    texts[k] = Array.isArray(v) ? v.map(creditOf) : v;
+    texts[k] = formText(v, style?.texts.find((t) => t.name === k)?.rows);
   return { ...NEW_FORM, style: c?.style ?? "", options, texts, prompt, stills: !!c?.stills_first };
 }
 

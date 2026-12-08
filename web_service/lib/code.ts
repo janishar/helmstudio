@@ -203,6 +203,12 @@ export function creditOf(line: string): Credit {
   return i < 0 ? ["", line] : [line.slice(0, i), line.slice(i + 2)];
 }
 
+/** A stored text as the form keeps it: rows as credits (a rows field stored as one string: a credit per line). */
+export function formText(v: string | string[], rows?: number | boolean): string | Credit[] {
+  if (Array.isArray(v)) return v.map(creditOf);
+  return rows ? v.split("\n").filter((l) => l.trim()).map(creditOf) : v;
+}
+
 /** The texts as sent: a line trimmed (left out when empty), rows as their filled lines. */
 export function textsOf(s: Style, f: CodeForm): Record<string, string | string[]> {
   const out: Record<string, string | string[]> = {};
@@ -353,7 +359,7 @@ export function editForm(m: CodeManifest, s: Style): CodeForm {
     if (m.options && p.name in m.options) options[p.name] = toRaw(m.options[p.name], p);
   const texts: CodeForm["texts"] = {};
   for (const [k, v] of Object.entries(m.texts ?? {}))
-    texts[k] = Array.isArray(v) ? v.map(creditOf) : v;
+    texts[k] = formText(v, s.texts.find((t) => t.name === k)?.rows);
   return {
     ...NEW_FORM,
     style: `${m.style.pack}/${m.style.name}`,

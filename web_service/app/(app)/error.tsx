@@ -34,7 +34,7 @@ export default function PageError({
         <EmptyState
           action={
             <span className="flex gap-2">
-              <button type="button" className="key" onClick={retry}>
+              <button type="button" className="key h-key px-[18px]" onClick={retry}>
                 Retry
               </button>
               <button
