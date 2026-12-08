@@ -62,3 +62,13 @@
   18.7 GB (XL). XL sft (50 steps, APG): 20 s 55.4 s cold / 26.3 s warm (compose 15.7 s), 22.5 GB; 30 s 36.0 s
   warm (compose 23.1 s), 24.6 GB; 2 min 129 s (compose 94 s), 26.9 GB: about 1.2 s of work per second of song, 2.3
   to 2.5 times XL turbo's; Repaint, Cover and Extend of the 6 s song 9.6-10.8 s warm, 15.6 GB. A seed repeats bit for bit (every golden twice in one process).
+- **2B base** (`base-2b`, alpha.13 row 48) is the 2B turbo's layout (one `model.safetensors`, float32 here) in
+  `ACE-Step-1.5/acestep-v15-base/`, its own component `transformer_base`; `is_turbo: false`, so it runs as XL sft
+  does (50 steps Auto, APG at Guidance 7, shift 3; the model card's 50, the UI's 32 for a pure base). One folder,
+  two variants (LTX's way): the base `shares` the LM, text encoder and VAE, and its download takes the base repo's
+  root files into `acestep-v15-base/` through `sources[].dir` (its `source`, the 2B repo, has no base files). A
+  component another variant's `variants` scopes out counts 0 GB even when its file sits in the folder
+  (`ModelRef.files`). The base's small files (config, silence latent) count as the turbo's: deleting the 2B turbo
+  removes them (download the base again). Measured (M5 Pro 64 GB, MPS, golden music-base-s42: 30 s instrumental,
+  seed 42): 60.8 s cold (plan 28.5, compose 30.2) / 35.5 s warm (plan 12.6, compose 21.8), 24.5 GB peak, 18.4 GB
+  resident; the compose stage 5.1 GB over resident (CFG's batch of 2), under decode's.

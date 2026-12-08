@@ -5637,7 +5637,7 @@ creature, a vehicle, a crowd, a sign, an effect, or your own pictures of a perso
   from, prompt, length, seed. A field a model can't fill is greyed as before (`Stable Audio 3 Small-SFX can't take a shot's video`);
   a music model with no key or BPM setting (MiniMax Music 3) still offers both: they go into its style (`quiet piano BPM: 72.
   Key: D minor.`, as its maker writes them). Standard blocks: MiniMax Music 3 (`minimax-music3`,
-  `default: true`: the owner's default), ACE-Step 1.5 (`ace-step-music`; 2B, XL turbo or XL sft under Advanced, its variant),
+  `default: true`: the owner's default), ACE-Step 1.5 (`ace-step-music`; 2B turbo or base, XL turbo or sft under Advanced, its variant),
   Stable Audio 3 Small-SFX (`sa3-sound`), MMAudio (`mmaudio-sound` and `mmaudio-video`); the fake host's Echo music,
   Echo sound and Echo sound from a video. A kind's models are listed default first, then the fastest declared.
 - **One model, two workflows.** Workflows of one kind with the same `standard.model` are one model in GET
