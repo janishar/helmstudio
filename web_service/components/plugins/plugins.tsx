@@ -60,12 +60,13 @@ const TurnedOnIn = () => (
 );
 const path = (plugin: string) => ({ params: { path: { plugin } } });
 const ME_TAG = "tag bg-[color-mix(in_srgb,var(--warn)_22%,transparent)] text-warn";
-/** A row's kind tile (owner, 2026-12-08: "looks very basic now"): the shared .tile, a glyph and gradient per kind. */
+/** A row's kind glyph alone, in its kind's colour (owner, 2026-12-08: "looks very basic now", then "only icon it
+ * other wise collide wiht menu button design": no tile, so it never looks like the rail). */
 const KIND_TILE: Record<Plugin["kind"], [typeof Bot, string]> = {
-  skill: [BookOpen, "linear-gradient(155deg,#d9c6ff,#7a5bd6)"],
-  "model-provider": [Bot, "linear-gradient(155deg,#ffb98a,#c8553d)"],
-  "assistant-tools": [Wrench, "linear-gradient(155deg,#b9f0d0,#2f8f6a)"],
-  "code-styles": [Code2, "linear-gradient(155deg,#9fd3ff,#3a6fc4)"],
+  skill: [BookOpen, "#b9a3ff"],
+  "model-provider": [Bot, "#ff9a6e"],
+  "assistant-tools": [Wrench, "#7fd8a8"],
+  "code-styles": [Code2, "#8cc4ff"],
 };
 
 const KIND_TAG = "tag whitespace-nowrap bg-[color-mix(in_srgb,var(--a2)_22%,transparent)] text-t1";
@@ -253,13 +254,7 @@ export function PluginsScreen() {
                   {(() => {
                     const [Glyph, bg] = KIND_TILE[p.kind];
                     return (
-                      <span
-                        className="tile size-8! shrink-0 rounded-[10px]!"
-                        style={{ ["--tile" as string]: bg }}
-                        aria-hidden
-                      >
-                        <Glyph size={16} />
-                      </span>
+                      <Glyph size={18} aria-hidden className="shrink-0" style={{ color: bg }} />
                     );
                   })()}
                   <div className="flex min-w-0 flex-auto flex-col gap-0.5">
