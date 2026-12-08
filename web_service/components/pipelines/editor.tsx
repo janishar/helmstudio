@@ -33,7 +33,7 @@ import { ChatPanel, useChat } from "@/components/pipelines/chat";
 import { rowMarks } from "@/lib/chat";
 import { RunTable } from "@/components/pipelines/run-table";
 import { TitleMenu } from "@/components/pipelines/title-menu";
-import { PipelineStudio, ViewSwitch } from "@/components/pipelines/studio";
+import { HostControls, PipelineStudio, ViewSwitch } from "@/components/pipelines/studio";
 import { Memory, useHosts } from "@/components/create/memory-chip";
 import { hostMemory } from "@/lib/hosts";
 import { stepProgress } from "@/lib/pipeline-run";
@@ -570,7 +570,11 @@ export function PipelineEditor({
         </button>
       )}
       <ViewSwitch view={view} onView={setView} />
-      {host && <Memory memory={host} />}
+      {host && (
+        <Memory memory={host}>
+          <HostControls hosts={hosts} env={firstEnv ?? ""} />
+        </Memory>
+      )}
       <button
         type="button"
         className="key h-key px-[18px]"
@@ -807,6 +811,7 @@ function Choice({
   onChange,
   error,
   disabled,
+  bad,
 }: {
   id: string;
   label: string;
@@ -815,18 +820,20 @@ function Choice({
   onChange: (v: string) => void;
   error?: string;
   disabled?: boolean;
+  /** the value in red ("Needed") */
+  bad?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id}>{label}</label>
+      <label className="prow">
+        <span>{label}</span>
         <select
           id={id}
           value={value}
           disabled={disabled}
           aria-invalid={!!error || undefined}
           onChange={(e) => onChange(e.target.value)}
-          className="h-[34px] max-w-[62%] rounded-lg border border-line bg-s1 px-2 text-[13px] text-t1"
+          className={bad ? "bad" : undefined}
         >
           {options.map(([v, l]) => (
             <option key={v} value={v}>
@@ -834,11 +841,18 @@ function Choice({
             </option>
           ))}
         </select>
-      </div>
+      </label>
       {error && <span className="text-[12px] text-bad">{error}</span>}
     </div>
   );
 }
+
+/** A section's heading in the inspector (PD3: Columns, Inputs, Flow). */
+const Heading = ({ id, children }: { id?: string; children: React.ReactNode }) => (
+  <h3 id={id} className="heading pt-1 uppercase">
+    {children}
+  </h3>
+);
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -888,15 +902,24 @@ function NodePanel(props: PanelProps) {
         n.kind === "memory" ||
         n.kind === "custom" ||
         (n.kind === "agent" && !n.routes)) && (
-        <Choice
-          id="pp-next"
-          label="Next"
-          value={next}
-          options={[["", "Nowhere yet"], ...targets]}
-          onChange={(v) =>
-            edit((d) => (v ? connectNodes(d, id, "next", v) : disconnectNodes(d, id, "next")))
-          }
-        />
+        <>
+          <Heading>Flow</Heading>
+          <Choice
+            id="pp-next"
+            label="Next"
+            value={next}
+            options={[["", "Nowhere yet"], ...targets]}
+            onChange={(v) =>
+              edit((d) => (v ? connectNodes(d, id, "next", v) : disconnectNodes(d, id, "next")))
+            }
+          />
+        </>
+      )}
+      {n.kind === "output" && (
+        <div className="prow">
+          <span>Next</span>
+          <span className="v text-t2">none</span>
+        </div>
       )}
       <div className="grow" />
       {problems.length > 0 && (
@@ -906,28 +929,25 @@ function NodePanel(props: PanelProps) {
   );
 }
 
+const INPUT_TYPES = ["Text", "Image", "Int", "Float", "Seed"] as const;
+
+/** PD3.1: each column on one line (its name, its Type ⌄ opening a picker with ✓, its label), + Column. */
 function InputsPanel({ doc, id, problems, edit }: PanelProps) {
   const n = doc.nodes[id] as S<"PipelineInputsNode">;
   const set = (inputs: S<"PipelineInput">[]) => edit((d) => setNode(d, id, { ...n, inputs }));
   const at = (i: number, v: Partial<S<"PipelineInput">>) =>
     set(n.inputs.map((x, j) => (j === i ? { ...x, ...v } : x)));
   return (
-    <section aria-labelledby="pp-inputs" className="flex flex-col gap-2.5">
-      <h3 id="pp-inputs" className="heading flex items-center">
-        Columns
-        <Info>
-          Each input is a column of the batch (lines, a CSV table or a grid). Steps bind it as
-          $name.
-        </Info>
-      </h3>
+    <section aria-labelledby="pp-inputs" className="flex flex-col gap-2">
+      <Heading id="pp-inputs">Columns</Heading>
       {n.inputs.map((x, i) => {
         const bad = problems.find((p) => p.param === x.name);
         return (
-          <div key={i} className="flex flex-col gap-1 rounded-xl bg-s1 p-2.5">
-            <div className="flex items-center gap-2">
+          <div key={i} className="flex flex-col gap-1">
+            <div className="prow">
               <input
                 aria-label={`Input ${i + 1} name`}
-                className="in mono h-[34px] flex-1"
+                className="mono !max-w-none !text-left [text-align-last:left]"
                 value={x.name}
                 pattern="[a-z][a-z0-9_]*"
                 onChange={(e) =>
@@ -940,42 +960,50 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
                   })
                 }
               />
-              <select
-                aria-label={`Input ${i + 1} type`}
-                className="h-[34px] rounded-lg border border-line bg-s1 px-2 text-[13px] text-t1"
-                value={x.type}
-                onChange={(e) => at(i, { type: e.target.value as S<"PipelineInputType"> })}
+              <button
+                type="button"
+                aria-label={`Input ${i + 1} type: ${x.type}`}
+                className="chip h-[26px] gap-1 px-2 text-[12px]"
+                onClick={(e) =>
+                  openMenu(e, {
+                    title: "Type",
+                    items: INPUT_TYPES.map((t) => ({
+                      label: t,
+                      checked: x.type === t,
+                      onPick: () => at(i, { type: t }),
+                    })),
+                  })
+                }
               >
-                {["Text", "Image", "Int", "Float", "Seed"].map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
+                {x.type}
+                <ChevronDown size={12} aria-hidden />
+              </button>
+              <input
+                aria-label={`Input ${i + 1} label`}
+                className="w-20"
+                placeholder="Label"
+                maxLength={60}
+                value={x.label ?? ""}
+                onChange={(e) => {
+                  const { label: _drop, ...rest } = x; // eslint-disable-line @typescript-eslint/no-unused-vars
+                  set(
+                    n.inputs.map((y, j) =>
+                      j === i ? (e.target.value ? { ...rest, label: e.target.value } : rest) : y,
+                    ),
+                  );
+                }}
+              />
               {n.inputs.length > 1 && (
                 <button
                   type="button"
                   aria-label={`Remove input ${x.name}`}
-                  className="grid size-[34px] shrink-0 place-items-center rounded-lg bg-s3"
+                  className="grid size-6 shrink-0 place-items-center rounded-full text-t2 hover:bg-s4"
                   onClick={() => set(n.inputs.filter((_, j) => j !== i))}
                 >
-                  <X size={14} aria-hidden />
+                  <X size={12} aria-hidden />
                 </button>
               )}
             </div>
-            <input
-              aria-label={`Input ${i + 1} label`}
-              className="in h-[34px]"
-              placeholder="Label"
-              maxLength={60}
-              value={x.label ?? ""}
-              onChange={(e) => {
-                const { label: _drop, ...rest } = x; // eslint-disable-line @typescript-eslint/no-unused-vars
-                set(
-                  n.inputs.map((y, j) =>
-                    j === i ? (e.target.value ? { ...rest, label: e.target.value } : rest) : y,
-                  ),
-                );
-              }}
-            />
             {bad && <span className="text-[12px] text-bad">{bad.message}</span>}
           </div>
         );
@@ -983,7 +1011,7 @@ function InputsPanel({ doc, id, problems, edit }: PanelProps) {
       {n.inputs.length < 16 && (
         <button
           type="button"
-          className="flex h-10 items-center justify-center gap-1.5 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
+          className="ghost h-chip-sm self-start"
           onClick={() => {
             let k = n.inputs.length + 1;
             while (n.inputs.some((x) => x.name === `input_${k}`)) k++;
@@ -1021,15 +1049,15 @@ function StepPanel({
   const nodeTitle = (k: string) =>
     palette[wd?.nodes[k.split(".")[0]]?.kind ?? ""]?.title ?? k.split(".")[0];
   const unknown = !wf && n.workflow;
+  // a setting's name shown twice (two nodes' Prompt) gets its node's title
+  const names = rows.map((r) => r.p.label ?? r.p.name);
+  const twice = new Set(names.filter((x, i) => names.indexOf(x) !== i));
   return (
     <>
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="pp-wf" className="label">
-          Workflow
-        </label>
+      <label className="prow">
+        <span>Workflow</span>
         <select
           id="pp-wf"
-          className="in"
           value={wf ? n.workflow : ""}
           onChange={(e) =>
             edit((d) => chooseWorkflow(d, id, e.target.value, wfDocs[e.target.value], palette))
@@ -1050,15 +1078,11 @@ function StepPanel({
             </optgroup>
           ))}
         </select>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Seeds</small>
-          <select
-            className="bg-transparent font-semibold text-t1"
-            value={n.seeds ?? 1}
-            onChange={(e) => set({ seeds: Number(e.target.value) })}
-          >
+      </label>
+      <div className="flex flex-col gap-2">
+        <label className="prow">
+          <small>Seeds</small>
+          <select value={n.seeds ?? 1} onChange={(e) => set({ seeds: Number(e.target.value) })}>
             {range(8).map((i) => (
               <option key={i} value={i}>
                 {i}
@@ -1067,10 +1091,9 @@ function StepPanel({
           </select>
         </label>
         {presets.length > 0 && (
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Preset</small>
+          <label className="prow">
+            <small>Preset</small>
             <select
-              className="bg-transparent font-semibold text-t1"
               value={n.preset ?? ""}
               onChange={(e) => {
                 const { preset: _drop, ...rest } = n; // eslint-disable-line @typescript-eslint/no-unused-vars
@@ -1105,17 +1128,8 @@ function StepPanel({
         ))}
       {wd && (
         <section aria-labelledby="pp-bind" className="flex flex-col gap-3">
-          <h3 id="pp-bind" className="heading flex items-center">
-            Inputs of {wf?.title}
-            <Info>
-              Bind a setting to a column of the batch or to an earlier step&apos;s takes (or a
-              gate&apos;s pick); only sources of its type are offered. Unbound, it keeps the
-              workflow&apos;s value.
-            </Info>
-          </h3>
-          {rows.length === 0 && (
-            <p className="m-0 text-[12px] text-t2">Nothing here takes a column or a take.</p>
-          )}
+          <Heading id="pp-bind">Inputs</Heading>
+          {rows.length === 0 && <p className="m-0 text-[12px] text-t2">None</p>}
           {rows.map(({ k, p, c }) => {
             const now = bind[k] ?? "";
             const opts = now && !c.includes(now) ? [now, ...c] : c;
@@ -1124,11 +1138,12 @@ function StepPanel({
               <Choice
                 key={k}
                 id={`pp-b-${k}`}
-                label={`${nodeTitle(k)} · ${p.label ?? p.name}`}
+                label={`${twice.has(p.label ?? p.name) ? `${nodeTitle(k)} · ` : ""}${p.label ?? p.name} ←`}
                 value={now}
+                bad={needed && !now}
                 error={problems.find((x) => x.port === k)?.message}
                 options={[
-                  ["", needed ? "Not bound (needed)" : "Workflow's value"],
+                  ["", needed ? "Needed" : "Workflow's value"],
                   ...opts.map((s) => [s, sourceLabel(doc, s, titles)] as [string, string]),
                 ]}
                 onChange={(v) => {
@@ -1238,11 +1253,10 @@ function GatePanel({
         ]}
         onChange={(v) => edit((d) => setNode(d, id, { ...n, takes: v }))}
       />
-      <div className="grid grid-cols-2 gap-2">
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Keep</small>
+      <div className="flex flex-col gap-2">
+        <label className="prow">
+          <small>Keep</small>
           <select
-            className="bg-transparent font-semibold text-t1"
             value={n.keep ?? 1}
             onChange={(e) => edit((d) => setNode(d, id, { ...n, keep: Number(e.target.value) }))}
           >
@@ -1253,10 +1267,12 @@ function GatePanel({
             ))}
           </select>
         </label>
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Picked</small>
+      </div>
+      <Heading>Flow</Heading>
+      <div className="flex flex-col gap-2">
+        <label className="prow">
+          <small>Picked →</small>
           <select
-            className="bg-transparent font-semibold text-t1"
             value={pass}
             onChange={(e) =>
               edit((d) =>
@@ -1274,10 +1290,9 @@ function GatePanel({
             ))}
           </select>
         </label>
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">None</small>
+        <label className="prow">
+          <small>None →</small>
           <select
-            className="bg-transparent font-semibold text-t1"
             value={branch?.fail ?? ""}
             disabled={!pass}
             onChange={(e) =>
@@ -1291,31 +1306,29 @@ function GatePanel({
             <option value="">Fail the row</option>
             {targets.map(([v, l]) => (
               <option key={v} value={v}>
-                {`Retry at ${l}`}
+                {`Retry ×${branch?.max ?? 1} → ${l}`}
               </option>
             ))}
           </select>
         </label>
         {branch && (
           <>
-            <label className="set flex flex-col gap-1">
-              <small className="text-[12px] text-t2">Retry</small>
+            <label className="prow">
+              <small>Retries</small>
               <select
-                className="bg-transparent font-semibold text-t1"
                 value={branch.max}
                 onChange={(e) => edit((d) => setCap(d, id, Number(e.target.value)))}
               >
                 {range(10).map((i) => (
                   <option key={i} value={i}>
-                    {i} time{i === 1 ? "" : "s"}
+                    ×{i}
                   </option>
                 ))}
               </select>
             </label>
-            <label className="set flex flex-col gap-1">
-              <small className="text-[12px] text-t2">Then</small>
+            <label className="prow">
+              <small>Then →</small>
               <select
-                className="bg-transparent font-semibold text-t1"
                 value={branch.then}
                 onChange={(e) => edit((d) => connectNodes(d, id, "then", e.target.value))}
               >
@@ -1329,9 +1342,6 @@ function GatePanel({
           </>
         )}
       </div>
-      <p className="m-0 text-[12px] text-t2">
-        The row parks here until you pick from the review grid; parked rows never hold up the queue.
-      </p>
     </>
   );
 }
@@ -1361,29 +1371,41 @@ function ModelChoice({
   const admin = !!useUser()?.roles.includes("admin");
   // Auto on the pipelines default (null: the local LLM); a judge keeps its family's vision model
   const auto = n.kind === "judge" ? null : (sources?.auto ?? null);
-  const autoLabel = auto
-    ? `Auto · ${auto.title} · ${auto.model}`
-    : now && m === "auto"
-      ? `Auto · ${title(now)}`
-      : "Auto";
   const others = n.kind === "judge" ? [] : (sources?.sources ?? []);
   const group = (kind: "server" | "remote") =>
     others
       .filter((p) => p.kind === kind)
       .flatMap((p) =>
-        p.models.map(
-          (x) =>
-            [
-              `${kind}:${p.name}/${x}`,
-              `${p.title || p.name} · ${withThinking(x, p.thinking?.[x])}`,
-            ] as const,
-        ),
+        p.models.map((x) => ({
+          v: `${kind}:${p.name}/${x}`,
+          label: withThinking(x, p.thinking?.[x]),
+          meta: p.title || p.name,
+        })),
       );
   const servers = group("server");
   const remotes = group("remote");
-  const known = [...asks.map((w) => w.id), ...servers, ...remotes].map((x) =>
-    typeof x === "string" ? x : x[0],
-  );
+  // PD3.12: each choice with its second line at the right (where it runs)
+  const choices = [
+    {
+      v: "auto",
+      label: "Auto",
+      meta: auto ? `${auto.title} · ${auto.model}` : now ? title(now) : "",
+    },
+    ...asks.map((w) => ({ v: w.id, label: w.title, meta: "local" })),
+  ];
+  const all = [...choices, ...servers, ...remotes];
+  const cur = all.find((c) => c.v === m) ?? { v: m, label: title(m), meta: "" };
+  const choose = (v: string) => {
+    const { model: _drop, ...rest } = n; // eslint-disable-line @typescript-eslint/no-unused-vars
+    edit((d) => setNode(d, id, (v === "auto" ? rest : { ...rest, model: v }) as PNodeOf));
+  };
+  const items = (xs: typeof all) =>
+    xs.map((c) => ({
+      label: c.label,
+      meta: c.meta,
+      checked: c.v === m,
+      onPick: () => choose(c.v),
+    }));
   const where = admin ? (
     <Link href="/settings?tab=pipelines">Settings › In pipelines</Link>
   ) : (
@@ -1391,66 +1413,40 @@ function ModelChoice({
   );
   return (
     <div className="flex flex-col gap-1">
-      <label className="set flex flex-col gap-1">
-        <small className="text-[12px] text-t2">{label}</small>
-        <select
-          className="bg-transparent font-semibold text-t1"
-          value={m}
-          onChange={(e) => {
-            const { model: _drop, ...rest } = n; // eslint-disable-line @typescript-eslint/no-unused-vars
-            edit((d) =>
-              setNode(
-                d,
-                id,
-                (e.target.value === "auto" ? rest : { ...rest, model: e.target.value }) as PNodeOf,
-              ),
-            );
-          }}
-        >
-          <optgroup label="Local">
-            <option value="auto">{autoLabel}</option>
-            {asks.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.title}
-              </option>
-            ))}
-          </optgroup>
-          {servers.length > 0 && (
-            <optgroup label="Local server">
-              {servers.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {remotes.length > 0 && (
-            <optgroup label="Remote">
-              {remotes.map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {m !== "auto" && !known.includes(m) && <option value={m}>{title(m)}</option>}
-        </select>
-      </label>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-label={`${label}: ${cur.label}`}
+        className="prow w-full text-left"
+        onClick={(e) =>
+          openMenu(e, {
+            title: label,
+            items: [
+              { label: "Local", heading: true },
+              ...items(choices),
+              ...(servers.length
+                ? ["-" as const, { label: "Local server", heading: true }, ...items(servers)]
+                : []),
+              ...(remotes.length
+                ? ["-" as const, { label: "Remote", heading: true }, ...items(remotes)]
+                : []),
+            ],
+          })
+        }
+      >
+        <span>{label}</span>
+        <span className="v truncate">
+          {cur.meta && cur.v === "auto" ? `Auto · ${cur.meta}` : cur.label}
+        </span>
+        <ChevronRight size={14} aria-hidden />
+      </button>
       {m === "auto" && n.kind !== "judge" && (
         <>
           <span className="self-end text-[11px] text-t2 [&_a]:underline [&_a]:underline-offset-2">
             Auto · set in {where}
           </span>
-          {auto?.kind === "remote" ? (
-            <span className="text-[12px] text-warn">
-              Sends the step&apos;s prompt and text to {auto.title}; never images. Submit lists it.
-            </span>
-          ) : (
-            <span className="text-[12px] text-t2">
-              {auto
-                ? `Sends the step's prompt and text to ${auto.title}, on this network.`
-                : "Sends nothing out."}
-            </span>
+          {auto?.kind === "remote" && (
+            <span className="text-[12px] text-warn">Sends text to {auto.title} · no images</span>
           )}
         </>
       )}
@@ -1618,13 +1614,9 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
         </>
       )}
       {tab === "checks" && (
-        <label className="set flex flex-col gap-1">
-          <small className="text-[12px] text-t2">Keep</small>
-          <select
-            className="bg-transparent font-semibold text-t1"
-            value={n.keep ?? 1}
-            onChange={(e) => set({ keep: Number(e.target.value) })}
-          >
+        <label className="prow">
+          <small>Keep</small>
+          <select value={n.keep ?? 1} onChange={(e) => set({ keep: Number(e.target.value) })}>
             {range(Math.max(made, n.keep ?? 1)).map((i) => (
               <option key={i} value={i}>
                 Best {i} of {made}
@@ -1634,14 +1626,13 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
         </label>
       )}
       {tab === "outcome" && (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-col gap-2">
           <label
-            className="set flex flex-col gap-1"
+            className="prow"
             title={out ? undefined : "Wire its picked port to the next node first"}
           >
-            <small className="text-[12px] text-t2">If none pass</small>
+            <small>If none pass</small>
             <select
-              className="bg-transparent font-semibold text-t1"
               value={branch ? String(branch.max) : ""}
               disabled={!out}
               onChange={(e) => {
@@ -1666,10 +1657,9 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
               ))}
             </select>
           </label>
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">On retry</small>
+          <label className="prow">
+            <small>On retry</small>
             <select
-              className="bg-transparent font-semibold text-t1"
               value={branch?.fail ?? ""}
               disabled={!branch}
               onChange={(e) => {
@@ -1687,10 +1677,9 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
               ))}
             </select>
           </label>
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Then</small>
+          <label className="prow">
+            <small>Then</small>
             <select
-              className="bg-transparent font-semibold text-t1"
               value={branch?.then ?? ""}
               disabled={!branch}
               onChange={(e) =>
@@ -1747,10 +1736,10 @@ function JudgePanel(props: PanelProps & { targets: [string, string][] }) {
             <h3 id="pp-model" className="heading">
               Model
             </h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-col gap-2">
               <ModelChoice {...props} label="Judge runs on" />
-              <div className="set flex flex-col gap-1">
-                <small className="text-[12px] text-t2">Remote agents</small>
+              <div className="prow">
+                <small>Remote agents</small>
                 <b className="font-semibold">{doc.remote?.enabled ? "On" : "Off"}</b>
               </div>
             </div>
@@ -1984,11 +1973,10 @@ function RoutesEditor({
         )}
       </section>
       {edge && (
-        <div className="grid grid-cols-2 gap-2">
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Max</small>
+        <div className="flex flex-col gap-2">
+          <label className="prow">
+            <small>Max</small>
             <select
-              className="bg-transparent font-semibold text-t1"
               value={edge.max}
               onChange={(e) => edit((d) => setCap(d, id, Number(e.target.value)))}
             >
@@ -1999,13 +1987,9 @@ function RoutesEditor({
               ))}
             </select>
           </label>
-          <label className="set flex flex-col gap-1">
-            <small className="text-[12px] text-t2">Then</small>
-            <select
-              className="bg-transparent font-semibold text-t1"
-              value={edge.then}
-              onChange={(e) => edit((d) => setThen(d, id, e.target.value))}
-            >
+          <label className="prow">
+            <small>Then</small>
+            <select value={edge.then} onChange={(e) => edit((d) => setThen(d, id, e.target.value))}>
               {routes.map(([l]) => (
                 <option key={l} value={l}>
                   {l}
@@ -2162,10 +2146,9 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
               </Info>
             </h3>
             <div className="grid grid-cols-3 gap-2">
-              <label className="set flex flex-col gap-1">
-                <small className="text-[12px] text-t2">Turns</small>
+              <label className="prow">
+                <small>Turns</small>
                 <select
-                  className="bg-transparent font-semibold text-t1"
                   value={caps.max_turns}
                   onChange={(e) => setCaps({ max_turns: Number(e.target.value) })}
                 >
@@ -2174,10 +2157,9 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
                   ))}
                 </select>
               </label>
-              <label className="set flex flex-col gap-1">
-                <small className="text-[12px] text-t2">Tool calls</small>
+              <label className="prow">
+                <small>Tool calls</small>
                 <select
-                  className="bg-transparent font-semibold text-t1"
                   value={caps.max_tool_calls}
                   onChange={(e) => setCaps({ max_tool_calls: Number(e.target.value) })}
                 >
@@ -2186,10 +2168,9 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
                   ))}
                 </select>
               </label>
-              <label className="set flex flex-col gap-1">
-                <small className="text-[12px] text-t2">Tokens</small>
+              <label className="prow">
+                <small>Tokens</small>
                 <select
-                  className="bg-transparent font-semibold text-t1"
                   value={caps.max_tokens}
                   onChange={(e) => setCaps({ max_tokens: Number(e.target.value) })}
                 >
@@ -2245,11 +2226,10 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
               </span>
             ))}
           {n.director && (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="set flex flex-col gap-1">
-                <small className="text-[12px] text-t2">Rows that wake it</small>
+            <div className="flex flex-col gap-2">
+              <label className="prow">
+                <small>Rows that wake it</small>
                 <select
-                  className="bg-transparent font-semibold text-t1"
                   value={n.wake_on_rows ?? "all"}
                   onChange={(e) =>
                     set({ wake_on_rows: e.target.value as S<"PipelineAgentNode">["wake_on_rows"] })
@@ -2260,10 +2240,9 @@ function AgentPanel(props: PanelProps & { targets: [string, string][] }) {
                   <option value="none">None (messages only)</option>
                 </select>
               </label>
-              <label className="set flex flex-col gap-1">
-                <small className="text-[12px] text-t2">Wakes at most</small>
+              <label className="prow">
+                <small>Wakes at most</small>
                 <select
-                  className="bg-transparent font-semibold text-t1"
                   value={n.max_wakes ?? 100}
                   onChange={(e) => set({ max_wakes: Number(e.target.value) })}
                 >
@@ -2306,28 +2285,11 @@ function CustomPanel({ doc, id, problems, titles, edit, custom }: PanelProps) {
       if (v && "value" in v) inputs[f] = v.value;
       return setNode(d, id, { ...n, bind, inputs } as S<"PipelineCustomNode">);
     });
-  if (!reg)
-    return (
-      <p className="m-0 text-[13px] text-t2">
-        {n.node} is not registered on this server now, so it can&apos;t run.
-      </p>
-    );
+  if (!reg) return <p className="m-0 text-[13px] text-t2">{n.node} · not on this server</p>;
   return (
     <>
-      <p className="m-0 flex items-center text-[12px] text-t2">
-        Custom · {reg.name} · {reg.version}
-        <Info>
-          {reg.help ||
-            "A custom node from a pack on this server: plain code on the row's state, no model."}{" "}
-          {reg.network
-            ? "It calls the network, so it needs the pipeline's remote calls."
-            : "It makes no network call."}
-        </Info>
-      </p>
       <section aria-labelledby={`pp-fields-${id}`} className="flex flex-col gap-2">
-        <h3 id={`pp-fields-${id}`} className="heading">
-          Fields
-        </h3>
+        <Heading id={`pp-fields-${id}`}>Fields</Heading>
         {fields.map(([f, schema]) => {
           const k = fieldKind(schema as Parameters<typeof fieldKind>[0]);
           const bound = n.bind?.[f];
@@ -2345,35 +2307,38 @@ function CustomPanel({ doc, id, problems, titles, edit, custom }: PanelProps) {
               : [];
           const opts = k === "text" ? text : takes;
           return (
-            <div key={f} className="set flex flex-col gap-1.5">
-              <small className="text-[12px] text-t2">
-                {f}
-                {required.has(f) ? "" : " · optional"}
-              </small>
-              <select
-                aria-label={`${f} comes from`}
-                className="h-[34px] rounded-lg border border-line bg-s1 px-2 text-[13px] text-t1"
-                value={bound ?? (fixed !== undefined ? "=" : "")}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setField(
-                    f,
-                    v === ""
-                      ? null
-                      : v === "="
-                        ? { value: schema.type === "string" ? "" : 0 }
-                        : { bind: v },
-                  );
-                }}
-              >
-                <option value="">{required.has(f) ? "Choose" : "Not set"}</option>
-                {k !== "takes" && <option value="=">A fixed value</option>}
-                {[...new Set([...opts, ...(bound ? [bound] : [])])].map((s) => (
-                  <option key={s} value={s}>
-                    {sourceLabel(doc, s, titles)}
-                  </option>
-                ))}
-              </select>
+            <div key={f} className="flex flex-col gap-1">
+              <label className="prow">
+                <span>{f} ←</span>
+                <select
+                  aria-label={`${f} comes from`}
+                  className={
+                    required.has(f) && bound === undefined && fixed === undefined
+                      ? "bad"
+                      : undefined
+                  }
+                  value={bound ?? (fixed !== undefined ? "=" : "")}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setField(
+                      f,
+                      v === ""
+                        ? null
+                        : v === "="
+                          ? { value: schema.type === "string" ? "" : 0 }
+                          : { bind: v },
+                    );
+                  }}
+                >
+                  <option value="">{required.has(f) ? "Needed" : "Not set"}</option>
+                  {k !== "takes" && <option value="=">A fixed value</option>}
+                  {[...new Set([...opts, ...(bound ? [bound] : [])])].map((s) => (
+                    <option key={s} value={s}>
+                      {sourceLabel(doc, s, titles)}
+                    </option>
+                  ))}
+                </select>
+              </label>
               {fixed !== undefined && bound === undefined && (
                 <input
                   aria-label={f}
@@ -2398,14 +2363,17 @@ function CustomPanel({ doc, id, problems, titles, edit, custom }: PanelProps) {
           );
         })}
       </section>
+      {reg.network && (
+        <span className="tag self-start" title="Needs the pipeline's remote calls">
+          Network
+        </span>
+      )}
       <section aria-labelledby={`pp-gives-${id}`} className="flex flex-col gap-1.5">
-        <h3 id={`pp-gives-${id}`} className="heading">
-          Gives
-        </h3>
+        <Heading id={`pp-gives-${id}`}>Gives</Heading>
         {customOutputs(reg).map((f) => (
-          <div key={f} className="set flex items-center justify-between gap-2 py-2 text-[13px]">
-            {f}
-            <span className="text-[11px] text-t2">
+          <div key={f} className="prow">
+            <span>{f}</span>
+            <span className="v text-t2">
               {fieldKind(
                 (
                   reg.output as unknown as {
@@ -2424,6 +2392,9 @@ function CustomPanel({ doc, id, problems, titles, edit, custom }: PanelProps) {
 }
 
 const CALL_CAPS = [50, 100, 200, 500, 1000, 5000, 10000];
+/** 400000 → "400k", 1000000 → "1M" */
+const compact = (i: number) =>
+  i >= 1e6 ? `${+(i / 1e6).toFixed(1)}M` : i >= 1e4 ? `${+(i / 1e3).toFixed(1)}k` : String(i);
 const BATCH_TOKENS = [100000, 200000, 400000, 1000000, 4000000, 10000000];
 
 /** The pipeline's Remote calls (docs/mock/AgentSettings.dc.html): off by default; on, its nodes may call the remote
@@ -2445,32 +2416,19 @@ function RemotePanel({
     edit((d) => ({ ...d, remote: { ...(d.remote ?? {}), ...v } }));
   const calls = r.max_calls ?? 200;
   const tokens = r.max_tokens ?? 400000;
+  const admin = !!useUser()?.roles.includes("admin");
   if (!allowed && !on) return null;
   return (
     <section aria-labelledby="pp-remote" className="flex flex-col gap-2.5">
-      <h3 id="pp-remote" className="heading flex items-center">
-        Remote calls
-        <Info>
-          Off by default. On, nodes may call the remote providers you allow here; Submit shows
-          exactly what leaves the machine. The caps stop the batch. Remote answers are never reused
-          by Run again.
-        </Info>
-      </h3>
-      {!allowed && (
-        <p className="m-0 text-[12px] text-bad">Remote models are off on this deployment.</p>
-      )}
-      <div
-        role="group"
-        aria-label="Remote calls"
-        className="flex rounded-field border border-s3 bg-s1 p-[3px]"
-      >
+      <Heading id="pp-remote">Remote calls</Heading>
+      {!allowed && <p className="m-0 text-[12px] text-bad">Remote off on this deployment</p>}
+      <div role="group" aria-label="Remote calls" className="seg self-start">
         {[false, true].map((v) => (
           <button
             key={String(v)}
             type="button"
             aria-pressed={on === v}
             disabled={!allowed && v}
-            className="h-[34px] flex-1 rounded-lg border-0 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
             onClick={() => on !== v && set({ enabled: v })}
           >
             {v ? "On" : "Off"}
@@ -2479,15 +2437,21 @@ function RemotePanel({
       </div>
       {on && (
         <>
-          <span className="label">Allowed providers</span>
           {remotes.length === 0 && (
-            <p className="m-0 text-[12px] text-t2">The admin has set up no remote provider.</p>
+            <p className="m-0 text-[12px] text-t2">
+              No providers ·{" "}
+              {admin ? (
+                <Link href="/settings?tab=providers">Settings › Providers</Link>
+              ) : (
+                "Settings › Providers"
+              )}
+            </p>
           )}
           {remotes.map((p) => (
-            <label key={p.name} className="flex min-h-[30px] items-center gap-2.5 text-[13px]">
+            <label key={p.name} className="prow justify-start">
               <input
                 type="checkbox"
-                className="accent-[var(--a2)]"
+                className="!flex-none accent-[var(--a2)]"
                 checked={(r.providers ?? []).includes(p.name)}
                 onChange={(e) =>
                   set({
@@ -2497,17 +2461,13 @@ function RemotePanel({
                   })
                 }
               />
-              {p.name} · {p.title}
+              <span>{p.title || p.name}</span>
             </label>
           ))}
-          <div className="grid grid-cols-2 gap-2">
-            <label className="set flex flex-col gap-1">
-              <small className="text-[12px] text-t2">Calls a batch</small>
-              <select
-                className="bg-transparent font-semibold text-t1"
-                value={calls}
-                onChange={(e) => set({ max_calls: Number(e.target.value) })}
-              >
+          <div className="flex flex-col gap-2">
+            <label className="prow">
+              <small>Calls</small>
+              <select value={calls} onChange={(e) => set({ max_calls: Number(e.target.value) })}>
                 {[...new Set([...CALL_CAPS, calls])]
                   .sort((a, b) => a - b)
                   .map((i) => (
@@ -2517,18 +2477,14 @@ function RemotePanel({
                   ))}
               </select>
             </label>
-            <label className="set flex flex-col gap-1">
-              <small className="text-[12px] text-t2">Tokens a batch</small>
-              <select
-                className="bg-transparent font-semibold text-t1"
-                value={tokens}
-                onChange={(e) => set({ max_tokens: Number(e.target.value) })}
-              >
+            <label className="prow">
+              <small>Tokens</small>
+              <select value={tokens} onChange={(e) => set({ max_tokens: Number(e.target.value) })}>
                 {[...new Set([...BATCH_TOKENS, tokens])]
                   .sort((a, b) => a - b)
                   .map((i) => (
                     <option key={i} value={i}>
-                      {i.toLocaleString("en-US")}
+                      {compact(i)}
                     </option>
                   ))}
               </select>
@@ -2543,7 +2499,7 @@ function RemotePanel({
 /** A Memory node: read (the batch's snapshot: notes by key, the newest few) or write (a note for the next batches),
  * the same controls as the Write panel's. */
 function MemoryNodePanel(props: PanelProps) {
-  const { doc, id, edit } = props;
+  const { doc, id, edit, onOpenMemory } = props;
   const n = doc.nodes[id] as S<"PipelineMemoryNode">;
   const base = {
     kind: "memory" as const,
@@ -2552,17 +2508,12 @@ function MemoryNodePanel(props: PanelProps) {
   };
   return (
     <>
-      <div
-        role="group"
-        aria-label="Memory node"
-        className="flex rounded-field border border-s3 bg-s1 p-[3px]"
-      >
+      <div role="group" aria-label="Memory node" className="seg self-start">
         {(["read", "write"] as const).map((op) => (
           <button
             key={op}
             type="button"
             aria-pressed={n.op === op}
-            className="h-[34px] flex-1 rounded-lg border-0 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
             onClick={() =>
               op !== n.op &&
               edit((d) =>
@@ -2580,12 +2531,12 @@ function MemoryNodePanel(props: PanelProps) {
           </button>
         ))}
       </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="heading">{n.op === "read" ? "Only notes with the key" : "Key"}</span>
+      <label className="prow">
+        <span>Key</span>
         <input
-          className="in mono"
+          className="w-28"
           maxLength={40}
-          placeholder={n.op === "read" ? "every note" : "notes"}
+          placeholder={n.op === "read" ? "any" : "notes"}
           value={n.key ?? ""}
           onChange={(e) => {
             const key = e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
@@ -2600,7 +2551,7 @@ function MemoryNodePanel(props: PanelProps) {
       {n.op === "read" ? (
         <Choice
           id="pp-limit"
-          label="Reads the newest"
+          label="Newest"
           value={String(n.limit ?? 8)}
           options={range(16).map((i) => [String(i), `${i}`])}
           onChange={(v) => edit((d) => setNode(d, id, { ...n, limit: Number(v) }))}
@@ -2608,11 +2559,9 @@ function MemoryNodePanel(props: PanelProps) {
       ) : (
         <TextSources {...props} />
       )}
-      <p className="m-0 text-[12px] text-t2">
-        {n.op === "read"
-          ? "Reads the snapshot taken when the batch starts; a judge set to learn from it adds your past picks there."
-          : "Kept for the next batches, one note per row; see them in Memory."}
-      </p>
+      <button type="button" className="chip h-chip-sm self-start" onClick={onOpenMemory}>
+        Open memory
+      </button>
     </>
   );
 }
@@ -2621,20 +2570,25 @@ function OutputPanel({ doc, id, problems, titles, edit }: PanelProps) {
   const n = doc.nodes[id] as S<"PipelineOutputNode">;
   const c = outputCandidates(doc, id);
   const opts = c.includes(n.from) ? c : [n.from, ...c];
+  const err = problems.find((p) => p.port === "from")?.message;
   return (
     <>
-      <Choice
-        id="pp-from"
-        label="Ends with"
-        value={n.from}
-        error={problems.find((p) => p.port === "from")?.message}
-        options={opts.map((s) => [s, sourceLabel(doc, s, titles)])}
-        onChange={(v) => edit((d) => setNode(d, id, { ...n, from: v }))}
-      />
-      <label className="flex flex-col gap-1.5">
-        <span className="label">Collection</span>
+      {/* PD3.11: the collection; what it ends with only when there is a choice (or a problem) */}
+      {(opts.length > 1 || err) && (
+        <Choice
+          id="pp-from"
+          label="Ends with"
+          value={n.from}
+          error={err}
+          options={opts.map((s) => [s, sourceLabel(doc, s, titles)])}
+          onChange={(v) => edit((d) => setNode(d, id, { ...n, from: v }))}
+        />
+      )}
+      <Heading id="pp-coll">Collection</Heading>
+      <label className="prow">
         <input
-          className="in"
+          aria-labelledby="pp-coll"
+          className="!max-w-none !text-left [text-align-last:left] !font-sans !text-[13px]"
           maxLength={80}
           value={n.collection}
           onChange={(e) =>
