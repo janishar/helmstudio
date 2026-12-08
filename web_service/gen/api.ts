@@ -8919,10 +8919,10 @@ export interface components {
         AssistantCard: {
             id: components["schemas"]["AssistantCallId"];
             /**
-             * @description from 1.61 plugin: a plugin tool with a risk flag (contracts/README.md, Plugins); from 1.87 board_edit, magic_run and send (contracts/README.md, Magic: the Assistant)
+             * @description from 1.61 plugin: a plugin tool with a risk flag (contracts/README.md, Plugins); from 1.87 board_edit, magic_run and send (contracts/README.md, Magic: the Assistant); from 1.148 mix_edit (contracts/README.md, Mixer)
              * @enum {string}
              */
-            kind: "look" | "web_search" | "delete" | "plugin" | "board_edit" | "magic_run" | "send";
+            kind: "look" | "web_search" | "delete" | "plugin" | "board_edit" | "magic_run" | "send" | "mix_edit";
             title: string;
             rows: {
                 label: string;
@@ -8939,6 +8939,15 @@ export interface components {
                 board_id: string;
                 base_revision: number;
                 ops?: components["schemas"]["MagicOp"][];
+                /** @description a restore: the revision it brings back */
+                to?: number;
+            };
+            /** @description from 1.148, mix_edit: the mix the change is set on (the Mixer page with it open reads the mix again once it is answered; Apply is Yes, Discard is Not now); a restore carries `to` and no ops */
+            mix?: {
+                /** Format: uuid */
+                mix_id: string;
+                base_revision: number;
+                ops?: components["schemas"]["MixOp"][];
                 /** @description a restore: the revision it brings back */
                 to?: number;
             };
