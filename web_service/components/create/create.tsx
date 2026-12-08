@@ -2723,7 +2723,7 @@ export function Create({
             />
           )
         ) : inGrid ? (
-          <div className="panel relative flex min-h-[400px] grow flex-col bg-inset px-6 pt-[68px] pb-6">
+          <div className="panel relative flex min-h-[180px] grow flex-col bg-inset px-6 pt-[68px] pb-6">
             <div className="absolute inset-x-4 top-4 flex flex-wrap items-center justify-between gap-2">
               <span className="mono rounded-lg bg-s2/90 px-2.5 py-1.5 text-[12px]">
                 {[
@@ -3953,7 +3953,7 @@ function Stage({
   return (
     <div
       // a code shot's stage is 300 px at least (docs/mock/CodeShots.dc.html frame 4: its strips and composer fit 900)
-      className={`panel relative ${run?.code || take?.code ? "min-h-[300px]" : "min-h-[400px]"} grow bg-inset ${over ? "outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
+      className={`panel relative min-h-[180px] grow bg-inset ${over ? "outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
       onContextMenu={onMenu}
       onDragOver={(e) => {
         if (!onDrop || !carriesImage(e.dataTransfer)) return;
