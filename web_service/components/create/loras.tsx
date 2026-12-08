@@ -148,7 +148,7 @@ export function LoraRows({
                       type="button"
                       popoverTarget={`${sid}-pop`}
                       aria-label={`Strength ${s.toFixed(2)}${m ? ` · ${m}` : ""}, change`}
-                      className="mono self-start text-[11px] text-t2 underline decoration-dotted underline-offset-2 hover:text-t1"
+                      className="mono self-start rounded-md bg-s4 px-1.5 text-[11px] text-t2 hover:bg-s5 hover:text-t1"
                       style={{ anchorName: `--${sid}` } as React.CSSProperties}
                     >
                       {s.toFixed(2)}

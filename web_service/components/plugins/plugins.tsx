@@ -12,7 +12,6 @@ import { useCallback, useEffect, useId, useState } from "react";
 import {
   BookOpen,
   Bot,
-  ChevronRight,
   Code2,
   Copy,
   Wrench,
@@ -25,7 +24,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
+import { EmptyState, ErrorNote, Info, LinkChip, Modal, PageHeader } from "@/components/kit";
 import { settingsHref } from "@/components/hub";
 import { ApiError, api, message, ok, type S } from "@/lib/api";
 import {
@@ -52,15 +51,9 @@ type Plugin = S<"Plugin">;
 const turnedOnElsewhere = (p: Plugin) => p.kind === "assistant-tools" || p.kind === "skill";
 /** Where it is switched: a small chip, not an underlined line (owner, 2026-12-08: "no underline design but better"). */
 const TurnedOnIn = () => (
-  <Link
-    href={settingsHref("assistant")}
-    className="chip h-chip-sm gap-1.5 self-start text-[12px]"
-    onClick={(e) => e.stopPropagation()}
-  >
-    <Bot size={13} aria-hidden className="text-t2" />
+  <LinkChip className="self-start" href={settingsHref("assistant")} icon={Bot} onClick={(e) => e.stopPropagation()}>
     Turned on in Settings › Assistant
-    <ChevronRight size={13} aria-hidden className="text-t2" />
-  </Link>
+  </LinkChip>
 );
 const path = (plugin: string) => ({ params: { path: { plugin } } });
 const ME_TAG = "tag bg-[color-mix(in_srgb,var(--warn)_22%,transparent)] text-warn";
@@ -258,7 +251,12 @@ export function PluginsScreen() {
                   {(() => {
                     const [Glyph, bg] = KIND_TILE[p.kind];
                     return (
-                      <Glyph size={18} aria-hidden className="mt-0.5 shrink-0 self-start" style={{ color: bg }} />
+                      <Glyph
+                        size={18}
+                        aria-hidden
+                        className="mt-0.5 shrink-0 self-start"
+                        style={{ color: bg }}
+                      />
                     );
                   })()}
                   <div className="flex min-w-0 flex-auto flex-col gap-0.5">
@@ -589,9 +587,9 @@ function PluginPanel({
             {link && (
               <>
                 {" "}
-                <a href={link} target="_blank" rel="noreferrer" className="underline">
+                <LinkChip href={link} external inline>
                   Terms
-                </a>
+                </LinkChip>
               </>
             )}
           </Info>

@@ -15,6 +15,7 @@
 
 /* alpha.12 row 26: each kind tab its orb alone (22px), the name as its tooltip; Music a note on its colour */
 .ktab{gap:0!important}.ktab .ki{width:22px!important;height:22px!important}.ktab .ki svg{width:12px;height:12px}.ktab .k-music{background:radial-gradient(circle at 34% 30%,color-mix(in srgb,#d59bf6 30%,#fff) 0,#d59bf6 42%,color-mix(in srgb,#d59bf6 45%,#000) 100%)!important;box-shadow:0 0 0 3px color-mix(in srgb,#d59bf6 16%,transparent),0 0 14px 2px color-mix(in srgb,#d59bf6 40%,transparent)!important}.ktab .k-music svg{display:block!important}
+.lkc{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:999px;background:var(--s3);box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 color-mix(in srgb,var(--shd) 28%,transparent);font-size:12px;font-weight:500;color:var(--t2);text-decoration:none;white-space:nowrap;align-self:flex-start}.lkc:hover{color:var(--t1);background:var(--s4)}.lki{color:var(--a2);font-weight:500;text-decoration:none}
 </style>
 </head>
 <body>
@@ -1732,17 +1733,17 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <section aria-label="Model" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Model</h2><button class="chip" style="height: 30px">Change</button></div>
 <div class="who"><i class="lg" style="background: linear-gradient(155deg,#7aa8ff,#2f4fd0)">D</i><div><b>DeepSeek</b><small>deepseek-chat · thinking off</small></div><span class="tag adm">remote</span></div>
-<span style="font-size: 12px; color: var(--t2)">Thinking is set per model in <a href="#">Model providers</a>.</span>
+<span style="font-size: 12px; color: var(--t2)">Thinking is set per model in <a href="#" class="lki">Model providers</a>.</span>
 <span class="warn">Sends your messages, the screen summary and tool results to DeepSeek; never images.</span>
 </section>
 <section aria-label="Tools" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Tools</h2><a href="#" style="font-size: 12px">Plugins</a></div>
+<div class="pgh"><h2>Tools</h2><a href="#" class="lkc">Plugins ›</a></div>
 <div class="trow"><div><b>Web search</b><small>Free, no key. It asks before each search.</small><div class="fl" style="margin: 8px 0 0"><label for="t-s">Search with</label><select id="t-s" class="in"><option>DuckDuckGo, then Bing, Google or Yahoo</option><option>Brave (key in Model providers)</option></select></div></div><button role="switch" aria-checked="true" aria-label="Web search on" class="sw" style="background: var(--a1); justify-content: flex-end"><span style="background: var(--on1)"></span></button></div>
 <div class="trow"><div><b>Media tools</b><small>Crop, resize, trim, join, pull frames. Each edit is a new take.</small></div><button role="switch" aria-checked="true" aria-label="Media tools on" class="sw" style="background: var(--a1); justify-content: flex-end"><span style="background: var(--on1)"></span></button></div>
 <p class="fine">Turned on and off only here.</p>
 </section>
 <section aria-label="Skills" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Skills</h2><a href="#" style="font-size: 12px">Plugins</a></div>
+<div class="pgh"><h2>Skills</h2><a href="#" class="lkc">Plugins ›</a></div>
 <div class="trow"><div><b>Cinematic filmmaker</b><small>A short live-action film, script to MP4.</small></div><button role="switch" aria-checked="true" aria-label="Cinematic filmmaker on" class="sw" style="background: var(--a1); justify-content: flex-end"><span style="background: var(--on1)"></span></button></div>
 <div class="trow"><div><b>Animator</b><small>A cartoon film in one style, script to MP4.</small></div><button role="switch" aria-checked="false" aria-label="Animator on" class="sw" style="background: var(--s1); justify-content: flex-start; box-shadow: inset 0 0 0 1px var(--ln)!important"><span style="background: var(--t2)"></span></button></div>
 <p class="fine">It reads a skill when an ask fits, or when you type @ and pick one.</p>
@@ -1850,7 +1851,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 </div>
 <div class="bar2" style="align-items: flex-start; background: var(--s2)"><span class="dt" style="background: var(--warn); margin-top: 5px"></span><span class="cap"><b style="font-size: 13px">Not running</b><span style="color: var(--t1b)">Install Claude Code and sign in, then Try again.</span></span><button class="chip" style="height: 30px; font-size: 12px; flex: 0 0 auto">Try again</button></div>
 <span style="font-size: 12px; color: var(--t2)">No key: it uses your own Claude login. Save turns the plugin on.</span>
-<span class="warn">Personal use only. Runs your own Claude login and plan, for you only. Never shared with other accounts. <a href="#" style="color: inherit">Terms</a></span>
+<span class="warn">Personal use only. Runs your own Claude login and plan, for you only. Never shared with other accounts. <a href="#" class="lki">Terms ↗</a></span>
 <span class="stp2"><b>2</b>Model</span>
 <div class="g2"><div class="fl"><label for="f-cm">Model</label><select id="f-cm" class="in" disabled><option>claude-sonnet (default)</option></select></div><span></span></div>
 <div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 38px">Cancel</button><button class="key" style="height: 38px; opacity: 0.55" disabled>Save</button></div>
@@ -2046,7 +2047,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <section aria-label="Model" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
 <div class="pgh"><h2>Model</h2><button class="chip" style="height: 30px">Change</button></div>
 <div class="who"><i class="lg" style="background: linear-gradient(155deg,#7aa8ff,#2f4fd0)">D</i><div><b>DeepSeek</b><small>deepseek-chat · thinking off</small></div><span class="tag adm">remote</span></div>
-<span style="font-size: 12px; color: var(--t2)">Thinking is set per model in <a href="#">Providers</a>.</span>
+<span style="font-size: 12px; color: var(--t2)">Thinking is set per model in <a href="#" class="lki">Providers</a>.</span>
 <span class="warn">Sends your messages, the screen summary and tool results to DeepSeek; never images.</span>
 <span class="sub">With your Claude subscription</span>
 <div class="trow"><div><b>Name my sessions</b><small>Your new sessions, from their first prompt</small></div><button role="switch" aria-checked="false" aria-label="Name my sessions on" disabled class="sw" style="opacity: .55; background: var(--s1); justify-content: flex-start; box-shadow: inset 0 0 0 1px var(--ln)!important"><span style="background: var(--t2)"></span></button></div>
@@ -2054,13 +2055,13 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <p class="fine">Pick Your Claude subscription as the Model to use these.</p>
 </section>
 <section aria-label="Tools" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Tools</h2><a href="#" style="font-size: 12px">Plugins</a></div>
+<div class="pgh"><h2>Tools</h2><a href="#" class="lkc">Plugins ›</a></div>
 <div class="trow"><div><b>Web search</b><small>Free, no key. It asks before each search.</small><div class="fl" style="margin: 8px 0 0"><label for="t-s">Search with</label><select id="t-s" class="in"><option>DuckDuckGo, then Bing, Google or Yahoo</option><option>Brave (key in Providers)</option></select></div></div><button role="switch" aria-checked="true" aria-label="Web search on" class="sw" style="background: var(--a1); justify-content: flex-end"><span style="background: var(--on1)"></span></button></div>
 <div class="trow"><div><b>Media tools</b><small>Crop, resize, trim, join, pull frames. Each edit is a new take.</small></div><button role="switch" aria-checked="true" aria-label="Media tools on" class="sw" style="background: var(--a1); justify-content: flex-end"><span style="background: var(--on1)"></span></button></div>
 <p class="fine">Turned on and off only here.</p>
 </section>
 <section aria-label="Skills" style="border-radius: 16px; background: var(--s1); border: 1px solid var(--s3); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
-<div class="pgh"><h2>Skills</h2><a href="#" style="font-size: 12px">Plugins</a></div>
+<div class="pgh"><h2>Skills</h2><a href="#" class="lkc">Plugins ›</a></div>
 <div class="trow"><div><b>Cinematic filmmaker</b><small>A short live-action film, script to MP4.</small></div><button role="switch" aria-checked="true" aria-label="Cinematic filmmaker on" class="sw" style="background: var(--a1); justify-content: flex-end"><span style="background: var(--on1)"></span></button></div>
 <div class="trow"><div><b>Animator</b><small>A cartoon film in one style, script to MP4.</small></div><button role="switch" aria-checked="false" aria-label="Animator on" class="sw" style="background: var(--s1); justify-content: flex-start; box-shadow: inset 0 0 0 1px var(--ln)!important"><span style="background: var(--t2)"></span></button></div>
 <p class="fine">It reads a skill when an ask fits, or when you type @ and pick one.</p>
@@ -2144,7 +2145,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 </div>
 <div class="g2"><div class="fl"><label for="pd-prov">Provider</label><select id="pd-prov" class="in" disabled><option>DeepSeek</option><option>Ollama on the Mac</option></select></div><div class="fl"><label for="pd-model">Model</label><select id="pd-model" class="in" disabled><option>deepseek-chat</option></select></div></div>
 <span style="font-size: 12px; color: var(--t2)">Sends nothing out.</span>
-<p class="fine">Your Claude subscription can run your own pipeline steps: turn it on in <a href="#">Assistant</a>.</p>
+<p class="fine">Your Claude subscription can run your own pipeline steps: turn it on in <a href="#" class="lki">Assistant</a>.</p>
 <div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
 </td></tr>
@@ -2160,13 +2161,13 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <span style="font-size: 12px; color: var(--t2)">Names an untitled session from its first prompt.</span>
 <div role="radiogroup" aria-label="Session names" style="display: flex; flex-direction: column; gap: 8px">
 <label style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: var(--s2)"><input type="radio" name="sn" style="accent-color: var(--a1); margin-top: 3px"><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><b style="font-weight: 600">Off</b><span style="font-size: 12px; color: var(--t2)">Titles stay as they are</span></span></label>
-<label aria-disabled="true" style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: var(--s2); color: var(--t2)"><input type="radio" name="sn" disabled style="accent-color: var(--a1); margin-top: 3px"><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><b style="font-weight: 600; opacity: 0.55">Local LLM</b><span style="font-size: 12px; color: var(--t2)">Qwen3.8 27B not downloaded · <a href="#">Models</a></span><span style="font-size: 12px; color: var(--t2)">Uses the GPU queue · sends nothing out</span></span></label>
+<label aria-disabled="true" style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: var(--s2); color: var(--t2)"><input type="radio" name="sn" disabled style="accent-color: var(--a1); margin-top: 3px"><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><b style="font-weight: 600; opacity: 0.55">Local LLM</b><span style="font-size: 12px; color: var(--t2)">Qwen3.8 27B not downloaded · <a href="#" class="lki">Models</a></span><span style="font-size: 12px; color: var(--t2)">Uses the GPU queue · sends nothing out</span></span></label>
 <label style="display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; background: var(--s2); box-shadow: inset 0 0 0 2px var(--a1)"><input type="radio" name="sn" checked style="accent-color: var(--a1); margin-top: 3px"><span style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><b style="font-weight: 600">Provider model</b><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--t2)">DeepSeek · deepseek-chat</span></span></label>
 </div>
 <div class="g2"><div class="fl"><label for="sn-prov">Provider</label><select id="sn-prov" class="in"><option>DeepSeek</option></select></div><div class="fl"><label for="sn-model">Model</label><select id="sn-model" class="in"><option>deepseek-chat</option></select></div></div>
 <span style="padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-size: 12px">Sends the prompt to DeepSeek. Never images or references.</span>
 <span style="font-size: 12px; color: var(--t2)">Users see "named by DeepSeek" once, and a line in the session menu.</span>
-<p class="fine">Your Claude subscription can name your own sessions: turn it on in <a href="#">Assistant</a>.</p>
+<p class="fine">Your Claude subscription can name your own sessions: turn it on in <a href="#" class="lki">Assistant</a>.</p>
 <div class="sv"><span style="flex: 1 1 auto"></span><button class="chip" style="height: 34px">Cancel</button><button class="key">Save</button></div>
 </section>
 <section aria-label="Remote models off" style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 12px; background: var(--p0); border: 1px solid var(--s3)">
@@ -2325,14 +2326,14 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <td style="font-weight: 600; white-space: normal">Media tools<br><span class="m" style="font-weight: 400">0.1.0 · helmstudio · plugins/media-tools</span></td>
 <td><span class="tag kind">Assistant tools</span></td>
 <td style="white-space: normal; font-size: 12px; color: var(--t1b); max-width: 260px">Adds crop, resize, trim and frames · reads your takes, saves new ones · runs in its own container</td>
-<td><span class="dot okb"></span> <span class="ok" style="font-weight: 600">Running</span><br><span class="m" style="font-size: 11px">media-tools:8422</span><br><a href="#" style="font-size: 11px">Turned on in Hub › Assistant</a></td>
+<td><span class="dot okb"></span> <span class="ok" style="font-weight: 600">Running</span><br><span class="m" style="font-size: 11px">media-tools:8422</span><br><a href="#" class="lkc">Turned on in Settings › Assistant ›</a></td>
 <td><button class="chip" style="height: 30px">Remove</button></td>
 </tr>
 <tr>
 <td style="font-weight: 600; white-space: normal">Web search<br><span class="m" style="font-weight: 400">0.1.0 · helmstudio · plugins/web-search</span></td>
 <td><span class="tag kind">Assistant tools</span></td>
 <td style="white-space: normal; font-size: 12px; color: var(--t1b); max-width: 260px">Adds web search for the Assistant · sends searches off the machine (DuckDuckGo, free, no key), asks first</td>
-<td><span class="dot offb"></span> <span class="off" style="font-weight: 600">Off</span><br><a href="#" style="font-size: 11px">Turned on in Hub › Assistant</a></td>
+<td><span class="dot offb"></span> <span class="off" style="font-weight: 600">Off</span><br><a href="#" class="lkc">Turned on in Settings › Assistant ›</a></td>
 <td><button class="chip" style="height: 30px">Remove</button></td>
 </tr>
 </tbody>
@@ -2348,21 +2349,21 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <td style="font-weight: 600; white-space: normal">Animator<br><span class="m" style="font-weight: 400">0.1.0 · built in · plugins/animator</span></td>
 <td><span class="tag kind">Skill</span></td>
 <td style="white-space: normal; font-size: 12px; color: var(--t1b); max-width: 260px">Teaches the Assistant shot planning, timing, motion and camera moves · text only</td>
-<td><span class="dot offb"></span> <span class="off" style="font-weight: 600">Off</span><br><a href="#" style="font-size: 11px">Turned on in Hub › Assistant</a></td>
+<td><span class="dot offb"></span> <span class="off" style="font-weight: 600">Off</span><br><a href="#" class="lkc">Turned on in Settings › Assistant ›</a></td>
 <td><span class="m">built in</span></td>
 </tr>
 <tr>
 <td style="font-weight: 600; white-space: normal">Cinematographer<br><span class="m" style="font-weight: 400">0.2.0 · yours · ~/.helm/plugins/cinematographer.zip</span></td>
 <td><span class="tag kind">Skill</span></td>
 <td style="white-space: normal; font-size: 12px; color: var(--t1b); max-width: 260px">Teaches lighting, lenses and framing · text only</td>
-<td><span class="dot okb"></span> <span class="ok" style="font-weight: 600">On</span><br><a href="#" style="font-size: 11px">Turned on in Hub › Assistant</a></td>
+<td><span class="dot okb"></span> <span class="ok" style="font-weight: 600">On</span><br><a href="#" class="lkc">Turned on in Settings › Assistant ›</a></td>
 <td><button class="chip" style="height: 30px">Remove</button></td>
 </tr>
 <tr>
 <td style="font-weight: 600; white-space: normal">Voice director<br><span class="m" style="font-weight: 400">0.3.0 · yours · ~/.helm/plugins/voice-director</span><br><span class="tag me" style="display: inline-block; margin-top: 4px">Replaces built-in 0.2.0</span></td>
 <td><span class="tag kind">Skill</span></td>
 <td style="white-space: normal; font-size: 12px; color: var(--t1b); max-width: 260px">Your copy of the same name wins; remove it to get the built-in back</td>
-<td><span class="dot offb"></span> <span class="off" style="font-weight: 600">Off</span><br><a href="#" style="font-size: 11px">Turned on in Hub › Assistant</a></td>
+<td><span class="dot offb"></span> <span class="off" style="font-weight: 600">Off</span><br><a href="#" class="lkc">Turned on in Settings › Assistant ›</a></td>
 <td><button class="chip" style="height: 30px">Remove</button></td>
 </tr>
 <tr class="ex">
@@ -2395,14 +2396,14 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <span class="h">MAY DO</span>
 <ul class="perm"><li>Add a model provider</li><li>Reach host.docker.internal:8420</li><li>Read your prompts (sent to your Claude plan)</li></ul>
 </div>
-<div class="amb"><span><b>Personal use only.</b> Runs your own Claude login and plan, for you only. Never shared with other accounts. <a href="https://code.claude.com/docs/en/legal-and-compliance.md">Anthropic's terms</a></span></div>
+<div class="amb"><span><b>Personal use only.</b> Runs your own Claude login and plan, for you only. Never shared with other accounts. <a href="https://code.claude.com/docs/en/legal-and-compliance.md" class="lki">Anthropic's terms ↗</a></span></div>
 <div style="height: 1px; background: var(--s3)"></div>
 <h3 style="margin: 0; display: flex; align-items: center; font-size: 14px; font-weight: 700">Add as provider</h3>
 <div style="display: flex; flex-direction: column; gap: 6px"><label for="pl-name5" style="font-size: 12px; color: var(--t2)">Name</label><input id="pl-name5" class="in" value="Your Claude subscription"></div>
 <div style="display: flex; flex-direction: column; gap: 6px"><label for="pl-model5" style="font-size: 12px; color: var(--t2)">Default model</label><select id="pl-model5" class="in"><option>claude-sonnet</option><option>claude-opus</option><option>claude-haiku</option></select></div>
 <span style="font-size: 12px; color: var(--t2)">No key to paste: the plugin hands it over.</span>
 <button style="height: 48px; border-radius: 14px; border: 0; background: var(--a1); color: var(--on1); background-image: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0) 55%); font-family: 'Bricolage Grotesque', Inter, sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.04em">Add</button>
-<span style="font-size: 12px; color: var(--t2)">Added, it shows in <a href="#">Providers</a>.</span>
+<span style="font-size: 12px; color: var(--t2)">Added, it shows in <a href="#" class="lki">Providers</a>.</span>
 </aside>
 <span class="lbl" style="top: auto; bottom: -1px; border-radius: 10px 10px 0 0">26 · Plugins · add, remove, rescan; no on/off on rows: tools and skills turn on in Hub › Assistant · model-provider, Assistant tools and skill plugins · Add as provider needs no key and opens in Providers</span>
 </section>
@@ -2431,7 +2432,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <h2 style="margin: 0; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 16px; font-weight: 700">Agent</h2>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><label for="r-src">Runs on</label><select id="r-src" class="sel"><optgroup label="Auto"><option>Auto · Local LLM</option></optgroup><optgroup label="Local server"><option>ollama · qwen2.5:7b</option></optgroup><optgroup label="Remote"><option>DeepSeek · deepseek-chat</option></optgroup></select></div>
-<span style="font-size: 12px; color: var(--t2); text-align: right">Auto · set in <a href="#">Hub › In pipelines</a></span>
+<span style="font-size: 12px; color: var(--t2); text-align: right">Auto · set in <a href="#" class="lki">Hub › In pipelines</a></span>
 </div>
 <div role="listbox" aria-label="Runs on" style="display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 12px; background: var(--s2); font-size: 13px">
 <div role="option" aria-selected="true" style="display: flex; gap: 8px; padding: 5px 8px; border-radius: 8px; background: var(--s4)"><span style="flex: 1 1 auto">Auto</span><span class="m">Local LLM · Qwen3.8 27B</span></div>
@@ -2449,7 +2450,7 @@ nav button[aria-label="Assistant"][aria-expanded="true"] svg{filter:none;outline
 <h2 style="margin: 0; font-family: 'Bricolage Grotesque', Inter, sans-serif; font-size: 16px; font-weight: 700">Judge</h2>
 <div style="display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><label for="r-src2">Runs on</label><select id="r-src2" class="sel"><option>Auto · DeepSeek · deepseek-chat</option></select></div>
-<span style="font-size: 12px; color: var(--t2); text-align: right">Auto · set in <a href="#">Hub › In pipelines</a></span>
+<span style="font-size: 12px; color: var(--t2); text-align: right">Auto · set in <a href="#" class="lki">Hub › In pipelines</a></span>
 </div>
 <span class="warn">Sends the step's prompt and text to DeepSeek; never images. Submit lists it.</span>
 </div>

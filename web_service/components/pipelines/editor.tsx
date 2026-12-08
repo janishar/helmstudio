@@ -1413,7 +1413,7 @@ function ModelChoice({
       onPick: () => choose(c.v),
     }));
   const where = admin ? (
-    <Link href="/settings?tab=pipelines">Settings › In pipelines</Link>
+    <Link href="/settings?tab=pipelines" className="lk">Settings › In pipelines</Link>
   ) : (
     "Settings › In pipelines"
   );
@@ -1448,7 +1448,7 @@ function ModelChoice({
       </button>
       {m === "auto" && n.kind !== "judge" && (
         <>
-          <span className="self-end text-[11px] text-t2 [&_a]:underline [&_a]:underline-offset-2">
+          <span className="self-end text-[11px] text-t2">
             Auto · set in {where}
           </span>
           {auto?.kind === "remote" && (
@@ -2447,7 +2447,7 @@ function RemotePanel({
             <p className="m-0 text-[12px] text-t2">
               No providers ·{" "}
               {admin ? (
-                <Link href="/settings?tab=providers">Settings › Providers</Link>
+                <Link href="/settings?tab=providers" className="lk">Settings › Providers</Link>
               ) : (
                 "Settings › Providers"
               )}

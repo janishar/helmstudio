@@ -263,7 +263,7 @@ export function InPipelines() {
                   ) : (
                     <>
                       Pick Your Claude subscription in{" "}
-                      <Link href={settingsHref("assistant")}>Assistant</Link> to use these.
+                      <Link href={settingsHref("assistant")} className="lk">Assistant</Link> to use these.
                     </>
                   )}
                 </p>
@@ -722,7 +722,11 @@ function NamesPanel({
             />
             {p.thinking_levels && (
               <span className="line">
-                Set per model in <Link href={settingsHref("providers")}>Providers</Link>.
+                Set per model in{" "}
+                <Link href={settingsHref("providers")} className="lk">
+                  Providers
+                </Link>
+                .
               </span>
             )}
             <span className={p.kind === "remote" ? WARN : "line"}>

@@ -12,9 +12,10 @@
 import { sleep } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Puzzle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { openMenu, type Item } from "@/components/context-menu";
-import { ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
+import { ErrorNote, Info, LinkChip, Modal, PageHeader } from "@/components/kit";
 import { StateChip, Switch, settingsHref } from "@/components/hub";
 import { KeyArea, ReadFailed } from "@/components/admin/providers";
 import { useAssistantApi, useUser } from "@/components/shell";
@@ -391,9 +392,7 @@ function AdminPage({ setup }: { setup: boolean }) {
                   </div>
                   <div className="sr">
                     <span>Thinking</span>
-                    <Link href={settingsHref("providers")} className="line">
-                      Set in Providers
-                    </Link>
+                    <LinkChip href={settingsHref("providers")}>Set in Providers</LinkChip>
                   </div>
                   <span className={live.kind === "remote" ? "warn" : "line"}>
                     {sendsLine(titleOf(live))}
@@ -406,7 +405,9 @@ function AdminPage({ setup }: { setup: boolean }) {
             <section aria-label="Tools" className="panel sec">
               <div className="pgh">
                 <h2>Tools</h2>
-                <Link href={settingsHref("plugins")}>Plugins</Link>
+                <LinkChip href={settingsHref("plugins")} icon={Puzzle}>
+                  Plugins
+                </LinkChip>
               </div>
               {plugins && !tools.length && <span className="line">None in Plugins</span>}
               {tools.map((p) => (
@@ -427,7 +428,9 @@ function AdminPage({ setup }: { setup: boolean }) {
             <section aria-label="Skills" className="panel sec">
               <div className="pgh">
                 <h2>Skills</h2>
-                <Link href={settingsHref("plugins")}>Plugins</Link>
+                <LinkChip href={settingsHref("plugins")} icon={Puzzle}>
+                  Plugins
+                </LinkChip>
               </div>
               {plugins && !skills.length && <span className="line">None in Plugins</span>}
               {skills.map((p) => (
@@ -887,7 +890,9 @@ function SetupForm({
   const radios = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // the checked Who pick takes focus after the dialog's showModal (as EditorForm's first field)
-    queueMicrotask(() => radios.current?.querySelector<HTMLElement>('[role=radio][tabindex="0"]')?.focus());
+    queueMicrotask(() =>
+      radios.current?.querySelector<HTMLElement>('[role=radio][tabindex="0"]')?.focus(),
+    );
   }, []);
 
   /** Save's last step: the Assistant on with this provider and model (web search kept while the switch is on). */
@@ -1240,7 +1245,10 @@ function SavedStep({ saved, settings, onCancel, saveWith }: Step & { saved: Prov
   return (
     <>
       <span className="line">
-        Found in <Link href={settingsHref("providers")}>Providers</Link>
+        Found in{" "}
+        <Link href={settingsHref("providers")} className="lk">
+          Providers
+        </Link>
       </span>
       <ModelPick
         id="f-saved"
@@ -1366,9 +1374,9 @@ function PluginStep({
             rest
           )}{" "}
           {link && (
-            <a href={link} target="_blank" rel="noreferrer" className="text-inherit underline">
+            <LinkChip href={link} external inline>
               Terms
-            </a>
+            </LinkChip>
           )}
         </span>
       )}
@@ -1479,7 +1487,10 @@ function LocalStep({
   if (!c)
     return (
       <span className="line">
-        No local server · <Link href={settingsHref("providers")}>Add provider</Link>
+        No local server ·{" "}
+        <Link href={settingsHref("providers")} className="lk">
+          Add provider ›
+        </Link>
       </span>
     );
   const title = "saved" in c ? titleOf(c.saved) : c.preset.title;

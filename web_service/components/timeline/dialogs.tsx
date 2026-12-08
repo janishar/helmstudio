@@ -1486,7 +1486,7 @@ function CountLine({
 
 /** A link to a re-render's batch. */
 export const BatchLink = ({ id }: { id: string }) => (
-  <Link href={`/pipelines/batches/${encodeURIComponent(id)}`} className="underline">
+  <Link href={`/pipelines/batches/${encodeURIComponent(id)}`} className="lk">
     Open the batch
   </Link>
 );

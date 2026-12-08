@@ -7,10 +7,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronDown, X } from "lucide-react";
+import { ChevronDown, Puzzle, X } from "lucide-react";
 import { useUser } from "@/components/shell";
 import { settingsHref } from "@/lib/settings-tabs";
-import { ErrorNote, Modal } from "@/components/kit";
+import { ErrorNote, LinkChip, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField } from "@/components/search";
 import { openMenu, type Item } from "@/components/context-menu";
 import { api, message, ok, type S } from "@/lib/api";
@@ -247,9 +247,9 @@ export function StylePicker({
         <ErrorNote>
           Style is off
           {menu.admin && (
-            <Link className="ml-auto text-t1 underline" href={settingsHref("plugins")}>
+            <LinkChip className="ml-auto" href={settingsHref("plugins")} icon={Puzzle}>
               Plugins
-            </Link>
+            </LinkChip>
           )}
         </ErrorNote>
       )}
