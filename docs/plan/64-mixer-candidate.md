@@ -145,7 +145,7 @@ Apache-2.0 repo.
 
 | Name | What | Licence (copy?) | Stack | Stars · last commit | Mixer features | Mixdown | Fit |
 |---|---|---|---|---|---|---|---|
-| [milimomusic](https://github.com/mainza-ai/milimomusic) (reference) | AI music + 6-mode web DAW | Apache-2.0 badge, no LICENSE file; Matchering GPL inside (no) | React 19, Vite, Tailwind, Python | 26 · 2026-12-01 | Gain, pan, mute/solo, peak meters, reference master | Stems; mix unclear | Baseline, thin mixer |
+| [milimomusic](https://github.com/mainza-ai/milimomusic) (reference) | AI music + 6-mode web DAW | Apache-2.0 (LICENSE file, with credit); its Matchering use is GPL (do not take) | React 19, Vite, Tailwind, Python | 26 · 2026-12-01 | Gain, pan, mute/solo, peak meters, reference master | Stems; mix unclear | Baseline, thin mixer |
 | [waveform-playlist](https://github.com/naomiaro/waveform-playlist) | Multitrack web editor, React components | MIT (with credit) | TS, React 19, Tone.js | 1702 · 2026-12-08 | Volume, pan, mute/solo, 20+ effects per track and master, VU, spectrum | Yes: offline WAV, mix or per track | Best base; add EQ/comp UI, send bus, LUFS, vol/pan lanes; load client-only in Next |
 | [Tone.js](https://github.com/Tonejs/Tone.js) | Web Audio engine | MIT (with credit) | TS, Web Audio | 15030 · 2026-12-05 | Channel, solo, EQ3, compressor, reverb, sends, meter, automation | Yes: Tone.Offline | Engine for our own strips |
 | [openDAW](https://github.com/andremichelle/openDAW) | Full browser DAW + SDK | AGPL-3.0, commercial on request (no) | TS, own UI, AudioWorklet | 2531 · 2026-12-08 | Most complete: strips, aux sends, EQ, comp, reverb, limiter, automation | Yes: mix and stems | UX checklist only |
