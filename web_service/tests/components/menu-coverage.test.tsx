@@ -10,6 +10,8 @@ import type { Item } from "@/components/context-menu";
 import {
   assetMenu,
   boxMenu,
+  colourMenu,
+  stageMenu,
   lookMenu,
   moodMenu,
   blockMenu,
@@ -174,6 +176,19 @@ function magicMenus(): Item[][] {
     // API 1.127: the Look chip and a mood picture
     lookMenu(looked),
     moodMenu(looked, LOOK_PIC),
+    // plan 62 (MD1, MD6): a stage, a colour of the Look
+    ...(["script", "breakdown", "look", "sheets", "storyboard", "animatic", "shots"] as const).map(
+      (s) => stageMenu(a, s),
+    ),
+    colourMenu(
+      actOn({
+        doc: {
+          ...d,
+          look_book: { words: "", palette: [{ hex: "#808080", name: "grey" }], pictures: [] },
+        },
+      }),
+      0,
+    ),
     ...d.lanes.flatMap((l) => joins(d, l.id).map((j) => joinMenu(a, j))),
     ...d.links.map((l) => tieMenu(a, l)),
     turnMenu(0, 2, { up: vi.fn(), down: vi.fn(), remove: vi.fn() }),

@@ -19,6 +19,7 @@ import {
   turnMenu,
   effectMenu,
   viewMenu,
+  stageMenu,
   type Act,
 } from "@/components/magic/menus";
 import { joins, type Block, type Doc, type Lane } from "@/lib/magic";
@@ -807,5 +808,24 @@ describe("the script (API 1.127, plan 51 phase 4, Preproduction frame 8)", () =>
     expect(a.add).toHaveBeenCalledWith("script", 48, "scene");
     item(e.items, "Import script…").onPick!();
     expect(importScript).toHaveBeenCalled();
+  });
+});
+
+describe("a stage's menu (plan 62 MD1)", () => {
+  it("Open goes to its page; Run this stage makes the sheets left, and says why when there is nothing", () => {
+    const a = actOn({ stage: vi.fn(), views: vi.fn() });
+    a.doc.assets = a.doc.assets.map((x, i) => (i ? x : { ...x, sheet: [], views: {} }));
+    const m = stageMenu(a, "sheets");
+    expect(m.title).toBe("Sheets");
+    item(m.items, "Open").onPick!();
+    expect(a.stage).toHaveBeenCalledWith("sheets");
+    const run = item(m.items, "Run this stage");
+    expect(run.off).toBeUndefined();
+    run.onPick!();
+    expect(a.views).toHaveBeenCalledWith(a.doc.assets[0].id, []);
+    expect(item(stageMenu(a, "look").items, "Run this stage").off).toBe("Nothing to run");
+    expect(
+      item(stageMenu(actOn({ views: null }), "sheets").items, "Run this stage").off,
+    ).toBeTruthy();
   });
 });

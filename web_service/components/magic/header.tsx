@@ -7,12 +7,12 @@ import { ChevronDown, Layers } from "lucide-react";
 import { openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
 import { ErrorNote } from "@/components/kit";
-import { historyMenu, sendMenu, snapshotMenu, type Act } from "@/components/magic/menus";
+import { historyMenu, sendMenu, snapshotMenu, stageMenu, type Act } from "@/components/magic/menus";
 import { byOf, opWords } from "@/components/magic/assistant";
 import { timelineHref, type Send, type SendApi } from "@/components/magic/send";
 import type { Snapshot } from "@/components/magic/use-board";
-import { clock, type Block } from "@/lib/magic";
-import { stages, type Stage } from "@/lib/magic-script";
+import { clock, type Block, type Doc } from "@/lib/magic";
+import { scenesOf, stages, type Stage } from "@/lib/magic-script";
 import { duration } from "@/lib/hosts";
 import { message, type S } from "@/lib/api";
 
@@ -27,8 +27,24 @@ export const stageCount = (s: Stage) =>
     .replace(/ \/ /, "/")
     .replace(/ [a-z]+$/, "");
 
-/** The stage chip (S1, MD1): a dot per stage, the first not done (else the last) by name and count; its menu lists
- * every stage, ticked when done, and goes there. */
+/** Why a stage can't start yet (MD1: the stage list's second line): the stage before it has nothing to give. */
+export function stageWhy(d: Doc, s: Stage): string | undefined {
+  if (s.done) return undefined;
+  const scenes = scenesOf(d);
+  const frames = d.blocks.some((b) => b.kind === "frame");
+  if (s.id === "breakdown" && !scenes.length) return "No scenes";
+  if (s.id === "sheets" && !d.assets.length) return "No assets";
+  if (s.id === "storyboard" && !frames)
+    return scenes.length && scenes.every((x) => !x.request.refs?.length)
+      ? "No scenes broken down"
+      : undefined;
+  if (s.id === "animatic" && !frames) return "No frames";
+  return undefined;
+}
+
+/** The stage chip (S1, MD1): a dot per stage, the first not done (else the last) by name and count. Its list: every
+ * stage, ticked when done, why it can't start yet under its name; a click opens its page, a right-click its menu
+ * (Open, Run this stage). */
 export function StageChip({
   act: a,
   shotDone,
@@ -41,34 +57,72 @@ export function StageChip({
   const fps = a.doc.target.fps;
   const list = stages(a.doc, shotDone, (f) => clock(f, fps));
   const now = list.find((s) => !s.done) ?? list.at(-1)!;
-  const menu = (e: React.MouseEvent) =>
-    openMenu(e, {
-      title: "Stages",
-      items: list.map((s): MenuItem => ({
-        label: s.name,
-        checked: s.done,
-        meta: stageCount(s),
-        onPick: () => onStage(s.id),
-      })),
-    });
+  const pop = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
   return (
-    <button
-      type="button"
-      className="stgc"
-      aria-haspopup="menu"
-      aria-label={`Stage: ${now.name} ${stageCount(now)}`}
-      onClick={menu}
-      onContextMenu={menu}
-    >
-      <span className="dots" aria-hidden>
-        {list.map((s) => (
-          <i key={s.id} className={s === now ? "cur" : s.done ? "on" : ""} />
-        ))}
-      </span>
-      <b>{now.name}</b>
-      <span className="text-t2">{stageCount(now)}</span>
-      <ChevronDown size={14} aria-hidden />
-    </button>
+    <>
+      <button
+        type="button"
+        className="stgc"
+        popoverTarget="magic-stages"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Stage: ${now.name} ${stageCount(now)}`}
+        style={{ anchorName: "--magic-stages" } as React.CSSProperties}
+        onContextMenu={(e) => openMenu(e, stageMenu(a, now.id))}
+      >
+        <span className="dots" aria-hidden>
+          {list.map((s) => (
+            <i key={s.id} className={s === now ? "cur" : s.done ? "on" : ""} />
+          ))}
+        </span>
+        <b>{now.name}</b>
+        <span className="text-t2">{stageCount(now)}</span>
+        <ChevronDown size={14} aria-hidden />
+      </button>
+      <div
+        ref={pop}
+        id="magic-stages"
+        popover="auto"
+        role="dialog"
+        aria-label="Stages"
+        className="pop vrs flex w-[260px] flex-col gap-0.5 p-1.5"
+        onToggle={(e) => setOpen((e as unknown as { newState: string }).newState === "open")}
+        style={
+          {
+            positionAnchor: "--magic-stages",
+            positionArea: "bottom",
+            marginTop: 6,
+          } as React.CSSProperties
+        }
+      >
+        {list.map((s) => {
+          const why = stageWhy(a.doc, s);
+          return (
+            <button
+              key={s.id}
+              type="button"
+              className={`vr stg ${s === now ? "on" : ""}`}
+              aria-current={s === now ? "step" : undefined}
+              onClick={() => {
+                pop.current?.hidePopover?.();
+                onStage(s.id);
+              }}
+              onContextMenu={(e) => openMenu(e, stageMenu(a, s.id))}
+            >
+              <span className="w-3.5 shrink-0 text-a1" aria-label={s.done ? "done" : undefined}>
+                {s.done ? "✓" : ""}
+              </span>
+              <span className={`flex min-w-0 grow flex-col ${why ? "text-t2" : ""}`}>
+                <b className="font-medium">{s.name}</b>
+                {why && <small className="text-micro">{why}</small>}
+              </span>
+              <em>{stageCount(s)}</em>
+            </button>
+          );
+        })}
+      </div>
+    </>
   );
 }
 

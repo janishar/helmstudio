@@ -50,7 +50,7 @@ describe("the header's words", () => {
 });
 
 describe("the stage chip (S1, MD1)", () => {
-  it("names the first stage not done; its menu ticks the done ones and goes there", () => {
+  it("names the first stage not done; its list ticks the done ones and opens one's page", () => {
     const a = { doc: sampleBoard().doc } as unknown as Act; // the chip reads only the board
     const onStage = vi.fn();
     render(<StageChip act={a} shotDone={() => false} onStage={onStage} />);
@@ -61,10 +61,13 @@ describe("the stage chip (S1, MD1)", () => {
     );
     const now = list.find((s) => !s.done)!;
     const chip = screen.getByRole("button", { name: `Stage: ${now.name} ${stageCount(now)}` });
-    fireEvent.click(chip);
-    const menu = screen.getByRole("menu", { hidden: true });
-    const rows = within(menu).getAllByRole("menuitemcheckbox", { hidden: true });
+    expect(chip.getAttribute("popovertarget")).toBe("magic-stages");
+    const pop = document.getElementById("magic-stages")!;
+    const rows = within(pop).getAllByRole("button", { hidden: true });
     expect(rows.map((r, i) => r.textContent!.includes(list[i].name))).toEqual(list.map(() => true));
+    expect(rows.filter((r) => r.textContent!.startsWith("✓")).length).toBe(
+      list.filter((s) => s.done).length,
+    );
     fireEvent.click(rows[list.indexOf(now)]);
     expect(onStage).toHaveBeenCalledWith(now.id);
   });

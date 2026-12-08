@@ -305,11 +305,14 @@ describe("the storyboard", () => {
         name: "Animatic",
       }),
     );
-    const cut = screen.getByRole("dialog", { name: /Animatic/ });
+    // MD8: in the player dock while the side panel is open
+    const cut = screen.getByRole("group", { name: "Animatic" });
     expect(within(cut).getAllByRole("listitem")).toHaveLength(18);
-    expect(within(cut).getByText("Frame 1 · panel 1")).toBeTruthy();
-    fireEvent.click(within(cut).getByRole("button", { name: "Next panel" }));
-    expect(await within(cut).findByText("Frame 1 · panel 2")).toBeTruthy();
+    expect(screen.getByText(/^panel 1 · /)).toBeTruthy();
+    fireEvent.keyDown(cut, { key: "ArrowRight" });
+    expect(await screen.findByText(/^panel 2 · /)).toBeTruthy();
+    fireEvent.click(within(cut).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("group", { name: "Animatic" })).toBeNull();
   });
 
   it("@ in a prompt offers the board's assets; a pick writes the handle and joins the refs", async () => {

@@ -66,14 +66,13 @@ afterEach(() => {
 const doc = () => studio.boards[0].docs[studio.boards[0].at];
 
 describe("the Look book", () => {
-  it("the chip opens the Look; words and a colour are saved; the chip shows its colours", async () => {
+  it("the chip opens the Look page (MD6); words and a colour are saved; a colour's right-click removes it", async () => {
     await board();
     fireEvent.click(screen.getByRole("button", { name: "Look" }));
-    const dlg = screen.getByRole("dialog", { name: /Look/ });
-    expect(within(dlg).getByText("Mood · 0 of 6")).toBeTruthy();
+    const dlg = screen.getByRole("region", { name: "Look stage" });
+    expect(within(dlg).getByRole("region", { name: "Mood" })).toBeTruthy();
     const words = within(dlg).getByRole("textbox", { name: "Style words" });
     fireEvent.change(words, { target: { value: "35 mm film, soft grain" } });
-    expect(within(dlg).getByText("22 / 400")).toBeTruthy();
     // the Style box opens full screen like the asset Note
     expect(within(dlg).getByRole("button", { name: "Expand" })).toBeTruthy();
     fireEvent.blur(words);
@@ -85,6 +84,16 @@ describe("the Look book", () => {
     expect(
       studio.calls.some((c) => JSON.stringify(c.body ?? "").includes('"op":"look_book"')),
     ).toBe(true);
+    fireEvent.contextMenu(await within(dlg).findByLabelText("grey"), {
+      button: 2,
+      clientX: 40,
+      clientY: 40,
+    });
+    const remove = [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].find((b) =>
+      b.textContent?.startsWith("Remove"),
+    )!;
+    fireEvent.click(remove);
+    await waitFor(() => expect(doc().look_book?.palette).toEqual([]));
   });
 
   it("a shot's Look switch: Board, Off (request.look_book false), Own (a copy of the board's, Edit opens its panel)", async () => {

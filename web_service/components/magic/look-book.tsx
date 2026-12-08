@@ -4,12 +4,12 @@
 // Gallery), 5 colours (filled from the pictures, each editable), the style words, From Looks, and the blocks a change
 // put out of date with Run them.
 import { useEffect, useRef, useState } from "react";
-import { Download, Palette, Plus, X } from "lucide-react";
+import { Download, Palette, Plus } from "lucide-react";
 import { Skeleton, EmptyState, Modal } from "@/components/kit";
 import { TextArea } from "@/components/expand-text";
 import { openMenu, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
-import { lookMenu, lookTarget, moodMenu, type Act } from "@/components/magic/menus";
+import { colourMenu, lookMenu, lookTarget, moodMenu, type Act } from "@/components/magic/menus";
 import { lookKey, lookParts, statusOf, type LookBook } from "@/lib/magic";
 import { colourName, lookFromLibrary, picturePalette } from "@/lib/magic-look";
 import { reloadLibrary, useLibrary } from "@/lib/library";
@@ -69,9 +69,51 @@ export function LookPanel({
   onClose: () => void;
 }) {
   const target = lookTarget(a, block);
+  const board = a.doc.look_book;
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={
+        importing ? "From Looks" : target.b ? `${target.b.name.split(" · ")[0]} · own look` : "Look"
+      }
+      back={importing ? () => onImporting(false) : undefined}
+      width="w-[min(94vw,400px)]"
+    >
+      {!importing && (
+        <div className="mb-3 flex justify-end gap-1.5">
+          {target.b && board && (
+            <button type="button" className="chip sm bevel" onClick={() => target.put(board)}>
+              Copy board&apos;s
+            </button>
+          )}
+          <button type="button" className="chip sm bevel" onClick={() => onImporting(true)}>
+            <Download size={13} aria-hidden />
+            From Looks
+          </button>
+        </div>
+      )}
+      {open && <LookEditor act={a} block={block} importing={importing} onImporting={onImporting} />}
+    </Modal>
+  );
+}
+
+/** The Look's mood pictures, colours and style words (MD6: the Look page; a block's own Look in its dialog), or From
+ * Looks while importing. A picture's and a colour's right-click is its menu. */
+export function LookEditor({
+  act: a,
+  block,
+  importing,
+  onImporting,
+}: {
+  act: Act;
+  block?: string;
+  importing: boolean;
+  onImporting: (on: boolean) => void;
+}) {
+  const target = lookTarget(a, block);
   const l = target.l ?? EMPTY;
   const put = target.put;
-  const board = a.doc.look_book;
   // the words being typed, kept until blur; a Look changed elsewhere (undo, the Assistant) shows its own
   const [words, setWords] = useState(l.words);
   const [was, setWas] = useState(l.words);
@@ -84,11 +126,11 @@ export function LookPanel({
   useEffect(() => {
     const urls = l.pictures.map((t) => a.takes[t]?.url).filter((u): u is string => !!u);
     const sig = l.pictures.join();
-    if (!open || l.palette.length || !urls.length || tried.current === sig) return;
+    if (l.palette.length || !urls.length || tried.current === sig) return;
     tried.current = sig;
     void picturePalette(urls).then((palette) => palette.length && put({ ...l, palette }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, l.pictures, l.palette.length, a.takes]);
+  }, [l.pictures, l.palette.length, a.takes]);
   const stale = target.b ? [] : lookStale(a);
   const key = lookKey(l);
   const addPictures = () =>
@@ -99,164 +141,116 @@ export function LookPanel({
       onPick: (ts) =>
         put({ ...l, pictures: [...new Set([...l.pictures, ...ts.map((t) => t.id)])].slice(0, 6) }),
     });
+  if (importing)
+    return (
+      <FromLooks
+        onPick={(item) => {
+          put(lookFromLibrary(item, target.l));
+          onImporting(false);
+        }}
+      />
+    );
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={
-        importing ? "From Looks" : target.b ? `${target.b.name.split(" · ")[0]} · own look` : "Look"
-      }
-      back={importing ? () => onImporting(false) : undefined}
-      width="w-[min(94vw,400px)]"
-    >
-      {importing ? (
-        <FromLooks
-          onPick={(item) => {
-            put(lookFromLibrary(item, target.l));
-            onImporting(false);
-          }}
-        />
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="flex justify-end gap-1.5">
-            {target.b && board && (
-              <button type="button" className="chip sm bevel" onClick={() => put(board)}>
-                Copy board&apos;s
-              </button>
-            )}
-            <button type="button" className="chip sm bevel" onClick={() => onImporting(true)}>
-              <Download size={13} aria-hidden />
-              From Looks
+    <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-1.5" aria-label="Mood">
+        <h3 className="m-0 text-meta font-semibold text-t2">Mood</h3>
+        <div className="grid grid-cols-3 gap-1.5">
+          {l.pictures.map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-label={t === key ? "Key picture" : "Mood picture"}
+              title={t === key ? "Key" : "Click: make it the key"}
+              className={`relative aspect-[16/10] rounded-[9px] bg-s3 bg-cover bg-center ${t === key ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+              style={a.takes[t]?.art ? { backgroundImage: a.takes[t]!.art } : undefined}
+              onClick={() => t !== key && put({ ...l, key: t })}
+              onContextMenu={(e) => openMenu(e, moodMenu(a, t, block))}
+            >
+              {t === key && (
+                <i className="absolute top-1 left-1 grid size-4 place-items-center rounded-full bg-a1 text-[11px] not-italic leading-none text-on1">
+                  ★
+                </i>
+              )}
             </button>
-          </div>
-          <section className="flex flex-col gap-1.5" aria-label="Mood">
-            <h3 className="m-0 text-[12px] font-semibold text-t2">
-              Mood · {l.pictures.length} of 6
-            </h3>
-            <div className="grid grid-cols-3 gap-1.5">
-              {l.pictures.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  aria-label={t === key ? "Key picture" : "Mood picture"}
-                  title={t === key ? "Key: the one sent to models" : "Click: make it the key"}
-                  className={`relative aspect-[16/10] rounded-[9px] bg-s3 bg-cover bg-center ${t === key ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
-                  style={a.takes[t]?.art ? { backgroundImage: a.takes[t]!.art } : undefined}
-                  onClick={() => t !== key && put({ ...l, key: t })}
-                  onContextMenu={(e) => openMenu(e, moodMenu(a, t, block))}
-                >
-                  {t === key && (
-                    <i className="absolute left-1 top-1 rounded bg-a1 px-1.5 text-[11px] font-semibold not-italic leading-[14px] text-on1">
-                      Key
-                    </i>
-                  )}
-                </button>
-              ))}
-              {l.pictures.length < 6 && (
-                <button
-                  type="button"
-                  aria-label="Add mood pictures"
-                  disabled={!a.gallery}
-                  className="grid aspect-[16/10] place-items-center rounded-[9px] bg-s3 text-t2 shadow-[inset_0_0_0_1.5px_var(--dash)]"
-                  onClick={addPictures}
-                >
-                  <Plus size={18} aria-hidden />
-                </button>
-              )}
-            </div>
-          </section>
-          <section className="flex flex-col gap-1.5" aria-label="Colours">
-            <h3 className="m-0 text-[12px] font-semibold text-t2">Colours</h3>
-            <div className="flex gap-1.5">
-              {l.palette.map((c, i) => (
-                <span key={i} className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="relative">
-                    <input
-                      type="color"
-                      aria-label={`Colour ${i + 1}`}
-                      className="h-[34px] w-full cursor-pointer rounded-lg border-0 bg-transparent p-0"
-                      value={c.hex}
-                      onChange={(e) =>
-                        put({
-                          ...l,
-                          palette: l.palette.map((x, j) =>
-                            j === i ? { hex: e.target.value, name: colourName(e.target.value) } : x,
-                          ),
-                        })
-                      }
-                    />
-                    <button
-                      type="button"
-                      aria-label={`Remove ${c.name}`}
-                      className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-s5 text-t2"
-                      onClick={() => put({ ...l, palette: l.palette.filter((_, j) => j !== i) })}
-                    >
-                      <X size={10} aria-hidden />
-                    </button>
-                  </span>
-                  <input
-                    aria-label={`Colour ${i + 1} name`}
-                    className="mono min-w-0 bg-transparent text-[11px] text-t2"
-                    defaultValue={c.name}
-                    key={c.name}
-                    maxLength={24}
-                    onBlur={(e) => {
-                      const name = e.target.value.trim();
-                      if (name && name !== c.name)
-                        put({
-                          ...l,
-                          palette: l.palette.map((x, j) => (j === i ? { ...x, name } : x)),
-                        });
-                    }}
-                  />
-                </span>
-              ))}
-              {l.palette.length < 5 && (
-                <button
-                  type="button"
-                  aria-label="Add a colour"
-                  className="grid h-[34px] flex-1 place-items-center rounded-lg bg-s3 text-t2"
-                  onClick={() =>
-                    put({ ...l, palette: [...l.palette, { hex: "#808080", name: "grey" }] })
-                  }
-                >
-                  <Plus size={14} aria-hidden />
-                </button>
-              )}
-            </div>
-          </section>
-          <section className="flex flex-col gap-1.5" aria-label="Style">
-            <h3 className="m-0 text-[12px] font-semibold text-t2">Style</h3>
-            <TextArea
-              expand="Style"
-              aria-label="Style words"
-              className="in min-h-[77px] rounded-xl px-3 py-2 text-[13px] leading-[19px]"
-              maxLength={400}
-              placeholder="35 mm film, low-key light, soft grain"
-              value={words}
-              onChange={(e) => setWords(e.target.value)}
-              onBlur={() => words !== l.words && put({ ...l, words })}
-            />
-            <span className="mono self-end text-[11px] text-t2">{[...words].length} / 400</span>
-          </section>
-          {stale.length > 0 && (
-            <div role="status" className="warnrow flex items-center gap-2.5 text-[12px]">
-              Look changed · {stale.length} out of date
-              <span className="grow" />
-              <button
-                type="button"
-                className="chip sm"
-                disabled={!!a.runOff}
-                title={a.runOff}
-                onClick={() => a.run(stale)}
-              >
-                Run them
-              </button>
-            </div>
+          ))}
+          {l.pictures.length < 6 && (
+            <button
+              type="button"
+              aria-label="Add mood pictures"
+              disabled={!a.gallery}
+              className="grid aspect-[16/10] place-items-center rounded-[9px] bg-s3 text-t2 shadow-[inset_0_0_0_1.5px_var(--dash)]"
+              onClick={addPictures}
+            >
+              <Plus size={18} aria-hidden />
+            </button>
           )}
         </div>
+      </section>
+      <section className="flex flex-col gap-1.5" aria-label="Colours">
+        <h3 className="m-0 text-meta font-semibold text-t2">Colours</h3>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {l.palette.map((c, i) => (
+            <input
+              key={i}
+              type="color"
+              aria-label={c.name}
+              title={c.name}
+              className="h-[34px] w-[34px] cursor-pointer rounded-lg border-0 bg-transparent p-0"
+              value={c.hex}
+              onChange={(e) =>
+                put({
+                  ...l,
+                  palette: l.palette.map((x, j) =>
+                    j === i ? { hex: e.target.value, name: colourName(e.target.value) } : x,
+                  ),
+                })
+              }
+              onContextMenu={(e) => openMenu(e, colourMenu(a, i, block))}
+            />
+          ))}
+          {l.palette.length < 5 && (
+            <button
+              type="button"
+              aria-label="Add a colour"
+              className="grid size-7 place-items-center rounded-full bg-s3 text-t2"
+              onClick={() =>
+                put({ ...l, palette: [...l.palette, { hex: "#808080", name: "grey" }] })
+              }
+            >
+              <Plus size={14} aria-hidden />
+            </button>
+          )}
+        </div>
+      </section>
+      <section className="flex flex-col gap-1.5" aria-label="Style">
+        <h3 className="m-0 text-meta font-semibold text-t2">Style</h3>
+        <TextArea
+          expand="Style"
+          aria-label="Style words"
+          className="in min-h-[77px] rounded-xl px-3 py-2 text-[13px] leading-[19px]"
+          maxLength={400}
+          placeholder="35 mm film, low-key light, soft grain"
+          value={words}
+          onChange={(e) => setWords(e.target.value)}
+          onBlur={() => words !== l.words && put({ ...l, words })}
+        />
+      </section>
+      {stale.length > 0 && (
+        <div role="status" className="flex items-center gap-2.5 text-meta text-warn">
+          {stale.length} block{stale.length === 1 ? " uses" : "s use"} an older look
+          <span className="grow" />
+          <button
+            type="button"
+            className="chip sm"
+            disabled={!!a.runOff}
+            title={a.runOff}
+            onClick={() => a.run(stale)}
+          >
+            Run them
+          </button>
+        </div>
       )}
-    </Modal>
+    </div>
   );
 }
 
