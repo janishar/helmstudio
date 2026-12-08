@@ -9,7 +9,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
-import { Bot, Copy, MoreHorizontal, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
+import {
+  Bot,
+  Copy,
+  MoreHorizontal,
+  Plus,
+  Power,
+  PowerOff,
+  Server,
+  Trash2,
+  Wand2,
+} from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { settingsHref } from "@/components/hub";
@@ -582,8 +592,28 @@ function PluginPanel({
   );
 }
 
-/** A style pack's styles in its aside: thumb, title, 2D or 3D (CodeShots board frame 6). */
+/** A style pack's styles in its aside: thumb, title, 2D or 3D (CodeShots board frame 6); a row's ⋯ and right-click:
+ * Use in Create (Code with that style), Copy name (RedesignHubFull H11). */
 function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
+  const router = useRouter();
+  const menu = (e: React.MouseEvent, st: NonNullable<Plugin["styles"]>[number]) =>
+    openMenu(e, {
+      title: st.title,
+      items: [
+        {
+          id: "code_style.use_in_create",
+          label: "Use in Create",
+          icon: Wand2,
+          onPick: () => router.push(`/?style=${encodeURIComponent(st.name)}`),
+        },
+        {
+          id: "code_style.copy_name",
+          label: "Copy name",
+          icon: Copy,
+          onPick: () => void navigator.clipboard?.writeText(st.name),
+        },
+      ],
+    });
   return (
     <div className="flex flex-col gap-2" aria-label="Styles">
       <h3 className="heading">Styles</h3>
@@ -591,19 +621,7 @@ function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
         <div
           key={st.name}
           className="flex items-center gap-2.5 rounded-field pr-2 hover:bg-s3"
-          onContextMenu={(e) =>
-            openMenu(e, {
-              title: st.title,
-              items: [
-                {
-                  id: "code_style.copy_name",
-                  label: "Copy name",
-                  icon: Copy,
-                  onPick: () => void navigator.clipboard?.writeText(st.name),
-                },
-              ],
-            })
-          }
+          onContextMenu={(e) => menu(e, st)}
         >
           {st.thumb_url ? (
             <img
@@ -618,6 +636,15 @@ function PackStyles({ styles }: { styles: NonNullable<Plugin["styles"]> }) {
           <span className={`tag ${st.dim === "3d" ? "bg-a2 text-on2" : ""}`}>
             {st.dim === "3d" ? "3D" : "2D"}
           </span>
+          <button
+            type="button"
+            aria-label={`More for ${st.title}`}
+            aria-haspopup="menu"
+            className="mo"
+            onClick={(e) => menu(e, st)}
+          >
+            <MoreHorizontal size={16} aria-hidden />
+          </button>
         </div>
       ))}
     </div>

@@ -4396,6 +4396,51 @@ li:is(:hover, :focus-within) > .tmore,
   --k: var(--kind-voice);
 }
 
+/* a pipeline node's kind tag (RedesignTimelinePipelinesDeep PD3.13: Add node) */
+.kc {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--t1);
+  background: color-mix(in srgb, var(--k) 28%, var(--s3));
+}
+.kc.n-inputs {
+  --k: #9fb0c6;
+}
+.kc.n-step {
+  --k: #6cc4ff;
+}
+.kc.n-gate {
+  --k: #f2b84b;
+}
+.kc.n-judge {
+  --k: #d59bf6;
+}
+.kc.n-write {
+  --k: #b9e37a;
+}
+.kc.n-decide {
+  --k: #ff8552;
+}
+.kc.n-memory {
+  --k: #7af5d6;
+}
+.kc.n-agent {
+  --k: #ff7fa8;
+}
+.kc.n-output {
+  --k: #c9ced9;
+}
+.kc.n-custom {
+  --k: #a7b0c2;
+}
+
 /* ---- error states (docs/mock/ErrorStates.dc.html) */
 /* a1, a2: the page-level banner; .ok is Back online */
 .ban {

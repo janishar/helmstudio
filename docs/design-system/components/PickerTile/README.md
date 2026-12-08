@@ -16,3 +16,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - `.ptile`; Elements as tiles too (@handle, its group). A tile that can't be used is greyed with its reason inline.
 - The Inspector's LoRAs are picker tiles (open point 3): the picture, the name, the strength as its line; a click opens a small slider popover with the mode as a seg; × on hover.
+
+### As built (plan 62, round 3: pickers)
+
+- A voice tile (VoicePicker, Presets and Mine, three to a row): its picture is the voice orb (`ki k-voice`, 44px) on a 16:10 `s2` box; with a sample the orb plays it (▶ / ❚❚ in `#14201a`), then the name and its line; Mine keeps its ⋯ at the top right.

@@ -106,6 +106,21 @@ const SEED: Param = {
   default: null,
 } as unknown as Param;
 
+// Options' first tiles in Create (CD14): Sound and Stills first as enums of their words
+const SOUND_TILE = {
+  name: "sound",
+  type: "enum",
+  label: "Sound",
+  enum: SOUNDS.map(([, w]) => w),
+} as unknown as Param;
+const STILLS_TILE = {
+  name: "stills",
+  type: "enum",
+  label: "Stills first",
+  enum: ["On", "Off"],
+} as unknown as Param;
+const soundWords = (v: Sound) => SOUNDS.find(([x]) => x === v)![1];
+
 /** The Code mark (cs-cm): a code take, on the stage tag, in Made with and on a strip tile. */
 export function CodeMark({ children = "Code" }: { children?: React.ReactNode }) {
   return (
@@ -163,6 +178,28 @@ export function CodeInspector({
           prefix="opt"
           open={open}
           setOpen={setOpen}
+          // the composer's Sound and Stills first chips as the first tiles (RedesignCreateDeep CD14)
+          lead={
+            <>
+              <Tile
+                f={fieldOf(SOUND_TILE, "code.sound")}
+                raw={soundWords(soundOf(form.sound, style))}
+                choices={SOUNDS.filter(([v]) => soundFits(v, style)).map(([, w]) => w)}
+                open={open === "code.sound"}
+                setOpen={setOpen}
+                onChange={(_, r) =>
+                  setForm({ ...form, sound: SOUNDS.find(([, w]) => w === r)?.[0] ?? "off" })
+                }
+              />
+              <Tile
+                f={fieldOf(STILLS_TILE, "code.stills")}
+                raw={stillsOn(form, style) ? "On" : "Off"}
+                open={open === "code.stills"}
+                setOpen={setOpen}
+                onChange={(_, r) => setForm({ ...form, stills: r === "On" })}
+              />
+            </>
+          }
         />
       )}
       {style && <CodeTexts style={style} form={form} setForm={setForm} />}

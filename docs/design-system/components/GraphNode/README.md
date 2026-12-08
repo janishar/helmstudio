@@ -19,6 +19,10 @@ Approved 2026-12-08; wins over the lines above where they differ. Pipelines' nod
 
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
-- **Create's Graph** (CD16): header workflow ▾, "N nodes", "N problems" (opens them), Saved / Saving… / Not saved; the toolbar pill + Node, Tidy, Undo, Redo, the zoom (a click: 100%), Fit, the wire colours in its (i); the preview card with Generate or "N problems ›". Nothing selected: the workflow (Template · Mac), Problems with count and !, "Select a node". A node's head: group tag, the rest in (i), Bypass a switch. Selected nodes ring `a1`. Loading: node shimmers, after 10s "Graph didn't load" with Retry. Graph params still use the old controls.
+- **Create's Graph** (CD16): header workflow ▾, "N nodes", "N problems" (opens them), Saved / Saving… / Not saved; the toolbar pill + Node, Tidy, Undo, Redo, the zoom (a click: 100%), Fit, the wire colours in its (i); the preview card with Generate or "N problems ›". Nothing selected: the workflow (Template · Mac), Problems with count and !, "Select a node". A node's head: group tag, the rest in (i), Bypass a switch. Selected nodes ring `a1`. Loading: node shimmers, after 10s "Graph didn't load" with Retry.
 - Compare: Wipe or Grid, "A · take N ▾" and "B · take N ▾", "One take only". Explain run: title, What went in and × on one line, Workflow with host, `helm run` with copy (none for a code shot), option objects as JSON.
 - Pipelines' graph is PipelineGraph.
+
+### As built (plan 62, round 3: Graph params)
+
+- Graph's panel params are Create's `set` tiles (form.tsx `Tile`): "Steps 4 ›", "Seed Random ›", a choice's values in its inline editor; a bool stays a switch, a text or line a box. A wired value reads "← Sample.latent", its value on hover.

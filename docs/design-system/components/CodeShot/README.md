@@ -76,3 +76,9 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - Create (CD14, CD15): the header names its workflow ("Code (fake) ▾"); Studio | Graph with Graph greyed "Code has no graph"; Stills first a toggle chip; Generate's line "≈ 1 min · 30k"; Made with one line (style · tokens · render · host) with ⋯; no styles: "No styles" and Plugins › for admins.
 - The wait bar 36px: Change, Fix ≈ 2k, Stop as ghosts; Render with "≈ 30 s · 0 tokens"; after three rounds "3 / 3 fixes used"; a failed shot's Fix shows its guess.
+
+### As built (plan 62, round 3)
+
+- Create's Inspector (CD14): Options starts with **Sound** ("Off", "Music", "Music + effects"; only what the style makes) and **Stills first** (On / Off) as `set` tiles, the style's own options after them; the composer keeps its chips.
+- A code style's row in Settings › Plugins (the pack aside) has a ⋯ and right-click: **Use in Create** (opens `/?style=<name>`: Code with that style) and Copy name (RedesignHubFull H11).
+- Explain run still has no `helm run` line for a code shot: the CLI has no code-shot path, so the drawn line would not make it again.

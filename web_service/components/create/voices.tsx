@@ -244,8 +244,9 @@ const cancelRun = (id: string) =>
     .POST("/v1/studio/runs/{run_id}/cancel", { params: { path: { run_id: id } } })
     .catch(() => undefined);
 
+// a picker tile (RedesignCards 2.7): the orb, then the name and its line
 const card = (on: boolean, reason: string | null) =>
-  `relative flex items-start gap-2.5 rounded-[14px] border p-2.5 ${on ? "border-a1 bg-s2" : "border-s5 bg-s1"} ${reason ? "opacity-50" : ""}`;
+  `relative flex flex-col gap-1.5 rounded-[14px] border p-2 ${on ? "border-a1 bg-s2" : "border-s5 bg-s1"} ${reason ? "opacity-50" : ""}`;
 
 /** The voice picker (docs/mock/VoicePicker.dc.html, VoicePickerZonos3.dc.html): Presets and Mine, Design a voice,
  * or Clone from a clip (`take`: opened on it with that take, the take action Save as voice). */
@@ -627,11 +628,31 @@ function VoiceList({
   const voiceMenu = (e: React.MouseEvent, x: Item) => {
     if (renaming !== x.id && openMenu(e, voiceMenuOf(x)) && !reason(x)) setPicked(x.id);
   };
+  // the tile's picture is its voice orb (RedesignCards 2.7); with a sample the orb plays it
   const preview = (x: Item, label: string) => {
     const url = urlOf(x);
-    return url ? (
-      <PlayButton label={label} on={playing === x.id} onClick={() => toggle(x.id, url)} />
-    ) : null;
+    const on = playing === x.id;
+    return (
+      <span className="grid aspect-[16/10] w-full place-items-center rounded-field bg-s2">
+        {url ? (
+          <button
+            type="button"
+            aria-label={label}
+            aria-pressed={on}
+            onClick={() => toggle(x.id, url)}
+            className="ki k-voice size-11! text-[#14201a]"
+          >
+            {on ? (
+              <Pause size={16} aria-hidden className="fill-current" />
+            ) : (
+              <Play size={16} aria-hidden className="fill-current" />
+            )}
+          </button>
+        ) : (
+          <i aria-hidden className="ki k-voice size-11!" />
+        )}
+      </span>
+    );
   };
   const pickButton = (x: Item, line: string, badge?: string, ok?: string) => {
     const r = reason(x);
@@ -735,7 +756,7 @@ function VoiceList({
       error={items ? error : undefined}
       status={status}
       listLabel="Voices"
-      grid={tab !== "mine" ? "gap-3.5" : "grid-cols-2 gap-2.5"}
+      grid={tab !== "mine" ? "gap-3.5" : "grid-cols-3 gap-2.5"}
       footer={
         <>
           {/* PickerShell's footer (RedesignCreateDeep CD10): picked / 1, Cancel, Use */}
@@ -870,7 +891,7 @@ function VoiceList({
                       aria-label={`More for ${x.name}`}
                       aria-haspopup="menu"
                       onClick={(e) => voiceMenu(e, x)}
-                      className="grid size-7 shrink-0 place-items-center rounded-lg bg-s3 text-t2"
+                      className="absolute top-3 right-3 grid size-7 place-items-center rounded-lg bg-s3 text-t2"
                     >
                       <Ellipsis size={14} aria-hidden />
                     </button>

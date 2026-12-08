@@ -3,7 +3,7 @@
 // composer: add, remove, trim by keyboard, Sound, the total and the errors (docs/mock/CreateMediaRefs.dc.html).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { MediaRows } from "@/components/create/source";
+import { MediaRows, mediaMenus } from "@/components/create/source";
 import { remember } from "@/lib/take-cache";
 import type { S } from "@/lib/api";
 import type { Raw } from "@/lib/workflow";
@@ -252,6 +252,22 @@ describe("MediaRows: the composer's chips", () => {
     fireEvent.click(within(chip).getByRole("button", { name: "Remove <Video 1>" }));
     expect(seen.at(-1)).toEqual([]);
     expect(screen.getByRole("button", { name: "Video" })).toBeTruthy();
+  });
+
+  it("gives the Assistant each chip's menu by id; Show in Gallery selects the take", () => {
+    const a = video(3);
+    remember([a]);
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    mount(videos, rowsOf({ take_id: a.id, in: 0, out: 3 }), true);
+    const id = `media:${videos.key}:1`;
+    const m = mediaMenus.get(id)!();
+    expect(m.title).toBe("<Video 1>");
+    const show = m.items.find((x) => typeof x === "object" && x.id === "media.show_in_gallery");
+    (show as { onPick: () => void }).onPick();
+    expect(open).toHaveBeenCalledWith(`/gallery?take=${a.id}`, "_self");
+    cleanup();
+    expect(mediaMenus.has(id)).toBe(false);
+    open.mockRestore();
   });
 });
 
