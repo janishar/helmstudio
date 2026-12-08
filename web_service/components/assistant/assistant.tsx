@@ -18,7 +18,6 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
   ArrowUp,
-  Bot,
   Power,
   Brain,
   Check,
@@ -2411,9 +2410,9 @@ const overlayOpen = () =>
     }
   });
 
-/** The minimized bar (item 4, board frame 9): bottom right, 44 px; Working with Stop, Waiting for you and what, a
- * new answer, else idle. A click opens the drawer as it was left. It moves up rather than cover a Generate button
- * (the screens' primary `.key` buttons). */
+/** The minimized pill (G9): bottom right, 44 px; Working · 2 of 5 · Stop, Waiting · what · Review, New answer ·
+ * its first line; idle, none. A click opens the drawer as it was left; its right-click Open, Stop, Close. It moves up
+ * rather than cover a Generate button (the screens' primary `.key` buttons). */
 function MinBar({ a }: { a: AssistantApi }) {
   const ref = useRef<HTMLDivElement>(null);
   const [lift, setLift] = useState(0);
@@ -2454,37 +2453,55 @@ function MinBar({ a }: { a: AssistantApi }) {
     a.asking?.card.title ??
     a.view?.entries.findLast((e) => e.kind === "card" && e.card?.state === "waiting")?.card?.title;
   const working = !a.readOnly && (!!a.running || t?.state === "working" || t?.state === "waiting");
-  const [state, text, sub, dot] = a.cardWaits
-    ? ["Waiting for you", "Waiting for you", card && `${card.replace(/\?$/, "")}?`, "ask"]
+  // G9: the pill says the state in a word, what in a few, and its one action; idle, no pill
+  const [state, word, sub, dot] = a.cardWaits
+    ? ["Waiting for you", "Waiting", card ? `${card.replace(/\?$/, "")}?` : "", "ask"]
     : working && a.stopping
       ? ["Stopping", "Stopping…", "", ""]
       : working
         ? [
             "Working",
-            a.running?.text ?? (a.status?.thinks ? "Thinking…" : "Working…"),
-            a.running ? `Working · ${a.running.n} of ${a.running.of}` : "Working",
-            "",
+            "Working",
+            a.running ? `${a.running.n} of ${a.running.of}` : a.status?.thinks ? "Thinking…" : "",
+            "go",
           ]
         : a.newAnswer !== null
           ? ["new answer", "New answer", plainAnswer(a.newAnswer).split("\n")[0], "new"]
-          : ["", "Assistant", "", ""];
+          : ["", "", "", ""];
+  const stop = working && a.steering && !a.cardWaits;
+  if (!state) return null;
   return (
-    <div ref={ref} className="ast-min" style={lift ? { marginBottom: lift } : undefined}>
+    <div
+      ref={ref}
+      className="ast-min"
+      style={lift ? { marginBottom: lift } : undefined}
+      onContextMenu={(e) =>
+        openMenu(e, {
+          title: "Assistant",
+          items: [
+            { label: "Open", keys: shortcut(), onPick: () => a.setOpen(true) },
+            stop && { label: "Stop", off: a.stopping ? "Stopping" : undefined, onPick: a.stopAll },
+            "-",
+            { label: "Close", icon: X, onPick: a.close },
+          ],
+        })
+      }
+    >
       <button
         type="button"
-        aria-label={`Open the Assistant${state ? ` · ${state}` : ""}`}
+        aria-label={`Open the Assistant · ${state}`}
         onClick={() => a.setOpen(true)}
       >
-        <span className="lg">
-          <Bot size={18} strokeWidth={2} aria-hidden />
-          {dot && <span className={`dot ${dot}`} />}
-        </span>
-        <span className="tx">
-          <span className="truncate">{text}</span>
-          {sub && <small>{sub}</small>}
-        </span>
+        <span className={`dot ${dot}`} aria-hidden />
+        <b>{word}</b>
+        {sub && <span className="truncate text-t2">{sub}</span>}
       </button>
-      {working && a.steering && (
+      {a.cardWaits && (
+        <button type="button" className="chip" onClick={() => a.setOpen(true)}>
+          Review
+        </button>
+      )}
+      {stop && (
         <button type="button" className="no" disabled={a.stopping} onClick={a.stopAll}>
           {a.stopping ? "Stopping…" : "Stop"}
         </button>

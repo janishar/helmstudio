@@ -1810,13 +1810,8 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     expect(drawer()!.className).not.toContain("full");
     headPick("Minimize");
     expect(drawer()).toBeNull();
-    // the focus moves to the bar, not lost on the page
-    expect(document.activeElement).toBe(bar("Open the Assistant"));
-    fireEvent.click(bar("Open the Assistant"));
-    expect(drawer()).toBeTruthy();
-    // opened from the bar, Esc and ⌘J go back to it
-    fireEvent.keyDown(drawer()!, { key: "Escape" });
-    expect(bar("Open the Assistant")).toBeTruthy();
+    // G9: idle, no pill; ⌘J opens it as left
+    expect(screen.queryByRole("button", { name: /^Open the Assistant/ })).toBeNull();
     fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     expect(drawer()).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Close \(/ }));
@@ -1836,7 +1831,6 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     side.className = "aside";
     document.body.append(side);
     await waitFor(() => expect(drawer()).toBeNull());
-    expect(bar("Open the Assistant")).toBeTruthy();
     beside.remove();
     side.remove();
   });
@@ -1874,7 +1868,7 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     // while it works, the chip takes the title's place
     expect(screen.getByText("Working")).toBeTruthy();
     headPick("Minimize");
-    expect(bar("Open the Assistant · Working").textContent).toContain("Working…");
+    expect(bar("Open the Assistant · Working").textContent).toBe("Working"); // G9
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(posts).toContainEqual(expect.objectContaining({ kind: "stop" })));
     const card = (state: S<"AssistantCard">["state"]): S<"AssistantCard"> => ({
@@ -1899,7 +1893,8 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
         thread: thread({ state: "waiting", client_id: ME, updated_at: "2026-11-22T00:01:00Z" }),
       }),
     );
-    expect(bar("Open the Assistant · Waiting for you").textContent).toContain("Delete the take?");
+    expect(bar("Open the Assistant · Waiting for you").textContent).toBe("WaitingDelete the take?");
+    expect(screen.getByRole("button", { name: "Review" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Assistant.*1 card waits for you/ })).toBeTruthy();
     act(() =>
       onEvent!({
@@ -1922,10 +1917,12 @@ describe("alpha.2: size, answers that read well, polish (board frames 9, 10, 14)
     expect(bar("Open the Assistant · new answer").textContent).toContain("Done: 4 takes.");
     // the rail's Assistant item carries it too: an accent dot for an answer not read yet
     expect(screen.getByRole("button", { name: /^Assistant.*A new answer/ })).toBeTruthy();
+    expect(bar("Open the Assistant · new answer").textContent).toContain("New answer");
     fireEvent.click(bar("Open the Assistant · new answer"));
     expect(screen.queryByRole("button", { name: /A new answer/ })).toBeNull();
     headPick("Minimize");
-    expect(bar("Open the Assistant").textContent).toBe("Assistant");
+    // G9: idle, no pill
+    expect(screen.queryByRole("button", { name: /^Open the Assistant/ })).toBeNull();
   });
 
   it("formats answers as plain elements: bold, italic, lists, code with Copy; links and headings as text", async () => {

@@ -2599,59 +2599,54 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.08),
       0 18px 34px -10px color-mix(in srgb, var(--shd) 90%, transparent);
   }
+  /* G9: a pill, the state's dot, its word, what, and its one action */
+  .ast-min {
+    border-radius: 22px;
+    max-width: min(420px, calc(100vw - 28px));
+  }
   .ast-min > button:first-child {
     display: flex;
     align-items: center;
-    gap: 9px;
+    gap: 8px;
+    min-width: 0;
     height: 100%;
-    padding: 0 6px 0 8px;
+    padding: 0 6px 0 16px;
     border: 0;
     border-radius: inherit;
     background: transparent;
     color: inherit;
     font-size: 13px;
-    font-weight: 500;
     text-align: left;
   }
-  .ast-min .lg {
-    position: relative;
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    border-radius: 9px;
-    color: #fff;
-    background: linear-gradient(155deg, #d8f58c, #3c9a2e);
+  .ast-min > button:first-child b {
+    flex: none;
+    font-weight: 600;
   }
   .ast-min .dot {
-    position: absolute;
-    right: -3px;
-    top: -3px;
-    width: 10px;
-    height: 10px;
+    flex: none;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
-    box-shadow: 0 0 0 2px var(--s2);
+    background: var(--a1);
+  }
+  .ast-min .dot.go {
+    animation: ast-pulse 1.2s ease-in-out infinite;
   }
   .ast-min .dot.ask {
     background: var(--warn);
   }
-  .ast-min .dot.new {
-    background: var(--a1);
+  @keyframes ast-pulse {
+    50% {
+      opacity: 0.35;
+    }
   }
-  .ast-min .tx {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    max-width: 170px;
-    line-height: 16px;
+  @media (prefers-reduced-motion: reduce) {
+    .ast-min .dot.go {
+      animation: none;
+    }
   }
-  .ast-min .tx small {
-    font-size: 11px;
-    color: var(--t2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .ast-min .chip {
+    height: 32px;
   }
   .ast-min .no {
     height: 32px;
