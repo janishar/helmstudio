@@ -17,3 +17,4 @@ Built: Image, Video, Voice, Music and Sound (Voice was Audio; Music and Sound jo
 Approved 2026-12-08; wins over the lines above where they differ.
 
 - Kind tabs sit on the PageHeader line with the workflow ▾ (RedesignCreate S2), as a Seg with each kind's dot (`kind-*`).
+- 2026-12-08 (owner: "use icons and tool tip for name the icons we had before"): each tab is its kind's orb alone at 22px (`.ks .ki`), the name as its tooltip and accessible name; the others' orbs dimmed (opacity 0.4, saturate 0.45), full on the picked tab, hover and focus. The dot is gone.

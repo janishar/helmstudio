@@ -148,19 +148,19 @@ describe("Create on an audio workflow", () => {
     expect(
       within(tabs)
         .getAllByRole("tab")
-        .map((t) => t.textContent),
-    ).toEqual(["Image", "Voice"]);
-    // each tab shows its kind's dot before the label, hidden from screen readers (RedesignCreate S1)
+        .map((t) => [t.getAttribute("aria-label"), t.title]),
+    ).toEqual([
+      ["Image", "Image"],
+      ["Voice", "Voice"],
+    ]);
+    // each tab is its kind's orb alone, hidden from screen readers; the name its tooltip (owner, 2026-12-08)
     expect(
       within(tabs)
         .getAllByRole("tab")
-        .map((t) => {
-          const dot = t.querySelector<HTMLElement>(".kdot")!;
-          return [dot.style.background, dot.getAttribute("aria-hidden")];
-        }),
+        .map((t) => [t.textContent, t.querySelector(".ki")?.getAttribute("aria-hidden")]),
     ).toEqual([
-      ["var(--kind-image)", "true"],
-      ["var(--kind-voice)", "true"],
+      ["", "true"],
+      ["", "true"],
     ]);
     fireEvent.click(within(tabs).getByRole("tab", { name: "Voice" }));
     const composer = screen.getByRole("form", { name: "Composer" });
@@ -683,13 +683,13 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     expect(
       within(tabs)
         .getAllByRole("tab")
-        .map((t) => t.textContent),
+        .map((t) => t.getAttribute("aria-label")),
     ).toEqual(["Image", "Voice", "Music", "Sound"]);
-    // each kind's dot in its colour
-    const dot = (name: string) =>
-      within(tabs).getByRole("tab", { name }).querySelector<HTMLElement>(".kdot")!;
-    expect(dot("Music").style.background).toBe("var(--kind-music)");
-    expect(dot("Sound").style.background).toBe("var(--kind-sound)");
+    // each kind's orb: Music a record, Sound wave bars in its colour
+    const orb = (name: string) =>
+      within(tabs).getByRole("tab", { name }).querySelector<HTMLElement>(".ki")!;
+    expect(orb("Music").style.background).toContain("radial-gradient");
+    expect(orb("Sound").style.getPropertyValue("--k")).toBe("var(--kind-sound)");
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const composer = screen.getByRole("form", { name: "Composer" });
     // RedesignCreateDeep CD3: the style as tags; a comma ends one, × takes it off
@@ -788,7 +788,7 @@ describe("Create's Music and Sound (frames 1-5)", () => {
           expect(c.className, kind).toContain("empty:hidden");
       // the picked tab: the .seg look is CSS on aria-selected (RedesignCreate S1)
       for (const t of within(tabs).getAllByRole("tab"))
-        expect(t.getAttribute("aria-selected")).toBe(String(t.textContent === kind));
+        expect(t.getAttribute("aria-selected")).toBe(String(t.getAttribute("aria-label") === kind));
     }
     // Music: the style is one line of tags (RedesignCreateDeep CD3), the lyrics take the free height
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));

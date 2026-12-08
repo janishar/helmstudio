@@ -9,6 +9,8 @@ import {
   ArrowRight,
   AtSign,
   AudioLines,
+  Clapperboard,
+  Image as ImageIcon,
   Check,
   Clock3,
   Download,
@@ -4578,9 +4580,38 @@ function RunTile({
   );
 }
 
+/** A kind's glowing orb (docs/mock/Magic.dc.html Add dialog, CSS .ki in globals.css; KindTabs in the Design
+ * System): Image a picture, Video a clapperboard, Voice a mic, Music a small black record, Sound wave bars. */
+const KIND_ORB: Record<Kind, [string, typeof Mic | null]> = {
+  image: ["k-image", ImageIcon],
+  video: ["k-video", Clapperboard],
+  voice: ["k-voice", Mic],
+  music: ["", null],
+  sound: ["", AudioLines],
+};
+// the classes' orbs are not in globals.css (P0 put only their tokens in tokens.css): their colours inline
+const ORB_STYLE: Partial<Record<Kind, React.CSSProperties>> = {
+  music: {
+    background:
+      "radial-gradient(circle, #e9e2f0 0 3px, #0d0b10 3px 4px, transparent 4px), repeating-radial-gradient(circle, #141018 0 1.5px, #2a2236 1.5px 2.5px)",
+    boxShadow:
+      "0 0 0 3px color-mix(in srgb, var(--kind-music) 20%, transparent), 0 0 14px 2px color-mix(in srgb, var(--kind-music) 40%, transparent)",
+  },
+  sound: { ["--k" as string]: "var(--kind-sound)" },
+};
+
+function KindOrb({ kind }: { kind: Kind }) {
+  const [cls, Icon] = KIND_ORB[kind];
+  return (
+    <i className={`ki ${cls}`} aria-hidden="true" style={ORB_STYLE[kind]}>
+      {Icon && <Icon size={12} stroke="#14201a" strokeWidth={2} />}
+    </i>
+  );
+}
+
 /** The kind tabs (Image, Video, Voice, Music, Sound): which kind's workflows the workflow chip offers. A `.seg` on
- * the header line, each with its kind's dot (RedesignCreate S1, KindTabs in the design system; `.ks` in
- * globals.css). */
+ * the header line, each tab its kind's orb alone, the name as its tooltip (owner, 2026-12-08: "use icons and tool tip
+ * for name the icons we had before"; `.ks` in globals.css). */
 function MediaSwitch({
   kinds,
   kind,
@@ -4598,10 +4629,11 @@ function MediaSwitch({
           type="button"
           role="tab"
           aria-selected={m === kind}
+          aria-label={KIND_LABEL[m]}
+          title={KIND_LABEL[m]}
           onClick={() => m !== kind && onPick(m)}
         >
-          <i className="kdot" aria-hidden="true" style={{ background: `var(--kind-${m})` }} />
-          {KIND_LABEL[m]}
+          <KindOrb kind={m} />
         </button>
       ))}
     </div>
