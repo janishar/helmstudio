@@ -2,11 +2,17 @@
 // The Mixer's dialogs (board docs/mock/MixerBoard.dc.html MX6; design system ExportDialog, option A): Export with its
 // four presets and setting cards, Send to Timeline (Mix | Stems), Split stems (MX2) and Versions. Export and Send
 // render through `renderMix` (plan 64 phase 5), Split through `splitStems` (phase 6).
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   AudioLines,
   Clock3,
+  Drum,
+  Guitar,
+  MicVocal,
+  Piano,
+  Waves,
+  AudioWaveform,
   Cpu,
   Disc3,
   FileArchive,
@@ -23,6 +29,16 @@ import { byOf } from "@/components/magic/assistant";
 import { api, message, ok, type S } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { LUFS, STEM_MODELS, dbText, mixRevisions, type Mix, type Stem } from "@/lib/mixer";
+
+/** A stem chip's icon (owner, 2026-12-08: "icon for vocal etc"). */
+const STEM_ICON: Record<Stem, typeof Drum> = {
+  vocals: MicVocal,
+  drums: Drum,
+  bass: AudioWaveform,
+  guitar: Guitar,
+  piano: Piano,
+  other: Waves,
+};
 
 export type RenderRequest = {
   kind: "mix" | "stems";
@@ -496,10 +512,11 @@ export function SplitDialog({
             <button
               key={p}
               type="button"
-              className="flex-1"
+              className="flex-1 inline-flex items-center justify-center gap-1.5"
               aria-pressed={!drop.includes(p)}
               onClick={() => setDrop((d) => (d.includes(p) ? d.filter((x) => x !== p) : [...d, p]))}
             >
+              {createElement(STEM_ICON[p], { size: 14, "aria-hidden": true })}
               {p[0].toUpperCase() + p.slice(1)}
             </button>
           ))}
