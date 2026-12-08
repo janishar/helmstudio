@@ -1,7 +1,8 @@
 "use client";
-// Hub › Providers (was Admin › Model providers; docs/mock/Providers.dc.html, Assistant.dc.html frame 25): local
+// Settings › Providers (was Admin › Model providers; docs/mock/Providers.dc.html, Assistant.dc.html frame 25): local
 // servers (any OpenAI-compatible endpoint on a loopback or private address, with the memory their GPU host keeps
-// reserved) and remote providers (https, only while the deployment's remote switch is on). Test, Edit, Enable/Disable, Delete… in each row's ⋯ menu; the form adds or replaces one. A
+// reserved) and remote providers (https, only while the deployment's remote switch is on). Plan 62 P5 (S4, H10): one row
+// each, Test, Edit…, Enable/Disable, Copy URL, Delete… in its ⋯ and right-click menu; the form adds or replaces one. A
 // provider names the key file pipelines_service reads. API 1.51 (plan 25): a Preset fills the form, Fetch lists the
 // provider's models (asked by pipelines, from the preset's or the saved URL only) as a tick list, and the key file's
 // status line says Found or Missing with Recheck. API 1.52 (plan 27): the key area takes a key (a password field, its
@@ -9,11 +10,11 @@
 // never shown again; Replace key and Remove key once Found.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MoreHorizontal, Pencil, Power, Trash2, Zap } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Power, Trash2, Zap } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { matches, SearchField } from "@/components/search";
-import { ErrorNote, Info, Modal } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
+import { settingsHref } from "@/components/hub";
 import { useUser } from "@/components/shell";
 import { api, message, ok, type S } from "@/lib/api";
 import {
@@ -97,21 +98,34 @@ export function ProvidersAdmin() {
       setError(message(e));
     }
   }
-  /** A row's menu (ContextMenus frame 12), its ⋯ and a right-click: Test, Edit, Enable or Disable, Delete…; the shared
-   * menu (Menus 1.11), so the ⋯ owns it. */
+  /** A row's menu (HubFull H10), its ⋯ and a right-click: Test, Edit…, Enable or Disable, Copy URL, Delete…; the
+   * shared menu (Menus 1.11), so the ⋯ owns it. */
   const menuOf = (p: Provider) => ({
     title: p.title || p.name,
     items: [
-      { label: "Test", icon: Zap, onPick: () => void test(p) },
-      { label: "Edit", icon: Pencil, onPick: () => setForm(formOf(p)) },
+      { id: "provider.test", label: "Test", icon: Zap, onPick: () => void test(p) },
+      { id: "provider.edit", label: "Edit…", icon: Pencil, onPick: () => setForm(formOf(p)) },
       "-" as const,
       {
+        id: "provider.toggle",
         label: p.enabled ? "Disable" : "Enable",
         icon: Power,
-        danger: p.enabled,
         onPick: () => void toggle(p),
       },
-      { label: "Delete…", icon: Trash2, danger: true, onPick: () => setDeleting(p) },
+      {
+        id: "provider.copy_url",
+        label: "Copy URL",
+        icon: Copy,
+        onPick: () => void navigator.clipboard?.writeText(p.base_url),
+      },
+      "-" as const,
+      {
+        id: "provider.delete",
+        label: "Delete…",
+        icon: Trash2,
+        danger: true,
+        onPick: () => setDeleting(p),
+      },
     ],
   });
   async function remove(p: Provider) {
@@ -125,153 +139,95 @@ export function ProvidersAdmin() {
     }
   }
 
-  if (me && !me.roles.includes("admin"))
-    return (
-      <main id="main" className="flex flex-1 items-center justify-center p-6 text-t2">
-        Admins only.
-      </main>
-    );
-  const cell = "border-b border-s3 p-2.5 align-top"; // cells wrap as the board's do
+  if (me && !me.roles.includes("admin")) return <p className="m-0 p-6 text-t2">Admins only.</p>;
   return (
     <>
-      <main
-        id="main"
-        className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6"
-      >
-        <HubHead
-          tab="providers"
-          line={
-            <span className="flex items-center">
-              Every AI job picks from here: the Assistant, pipeline steps and session names.
-              <Info>
-                A local server runs on your own network; a remote provider gets what each job sends,
-                and only while the deployment&apos;s remote switch (REMOTE_MODELS) is on.
-              </Info>
-            </span>
-          }
-        />
-        <div className="-mb-2 flex justify-end">
+      <div className="apage flex min-w-0 flex-col gap-4">
+        <PageHeader title="Providers">
           <button
             type="button"
-            className="chip h-[34px] bg-a1 font-semibold text-on1"
+            className="key h-chip px-4 text-ui"
             onClick={() => setForm(blankForm())}
           >
             Add provider
           </button>
-        </div>
-        {list && !list.remote_enabled && (
-          <p className="m-0 text-[13px] text-t2">
-            Remote models are off on this deployment (REMOTE_MODELS in deploy/.env). Local servers
-            still work.
-          </p>
-        )}
+          <Info>
+            Every AI job picks from here: the Assistant, pipeline steps and session names. A local
+            server runs on your own network; a remote provider gets what each job sends, and only
+            while the deployment&apos;s remote switch (REMOTE_MODELS) is on.
+          </Info>
+        </PageHeader>
         {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
-        <div className="panel min-h-0 overflow-auto px-2 py-1.5" aria-busy={!list && !error}>
-          <table className="w-full min-w-[640px] border-collapse text-[13px]">
-            <thead>
-              <tr className="text-left text-[11px] tracking-[0.04em] text-t2">
-                {["Name", "Kind", "Address", "Models", "Limits", "Status", "Actions"].map((h) => (
-                  <th
-                    key={h}
-                    scope="col"
-                    className="sticky -top-1.5 z-[1] border-b border-s3 bg-s1 p-2.5 font-semibold"
-                  >
-                    {h === "Actions" ? <span className="sr-only">{h}</span> : h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {list?.providers.map((p) => (
-                <tr
-                  key={p.name}
-                  // docs/mock/ContextMenus.dc.html frame 12: the ⋯ menu's items
-                  onContextMenu={(e) => openMenu(e, menuOf(p))}
-                >
-                  <td className={cell}>
-                    <b className="font-semibold">{p.title || p.name}</b>
-                    <br />
-                    <span className="mono text-[12px] text-t2">
-                      {p.plugin ? `plugin · ${p.plugin}` : p.name}
-                    </span>
-                    {p.name === used && (
-                      <>
-                        <br />
-                        <Link
-                          href={hubHref("assistant")}
-                          className="text-[12px] text-a1 underline underline-offset-2"
-                        >
-                          used by the Assistant
+        {list?.providers.length === 0 ? (
+          <EmptyState
+            action={
+              <button type="button" className="chip" onClick={() => setForm(blankForm())}>
+                Add provider
+              </button>
+            }
+          >
+            No providers
+          </EmptyState>
+        ) : (
+          <ul aria-label="Providers" aria-busy={!list && !error} className="rows">
+            {list?.providers.map((p) => {
+              const offRemote = p.kind === "remote" && !list.remote_enabled;
+              const t = tests[p.name];
+              return (
+                <li key={p.name} onContextMenu={(e) => openMenu(e, menuOf(p))}>
+                  <div className="flex min-w-0 flex-auto flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <b className="font-semibold">{p.title || p.name}</b>
+                      <span className={`tag ${p.kind === "remote" ? "tag-accent" : ""}`}>
+                        {p.kind === "server" ? "local server" : "remote"}
+                      </span>
+                      {p.name === used && (
+                        <Link href={settingsHref("assistant")} className="tag tag-accent">
+                          Assistant
                         </Link>
-                      </>
-                    )}
-                  </td>
-                  <td className={cell}>
-                    <span className={`tag ${p.kind === "remote" ? "tag-accent" : ""}`}>
-                      {p.kind === "server" ? "local server" : "remote"}
+                      )}
+                      {!p.enabled && <span className="tag">disabled</span>}
+                      {offRemote && (
+                        <span className="tag inline-flex items-center text-warn">
+                          off
+                          <Info>
+                            Remote models are off on this deployment (REMOTE_MODELS in deploy/.env).
+                            Local servers still work.
+                          </Info>
+                        </span>
+                      )}
                     </span>
-                  </td>
-                  <td
-                    className={`${cell} mono max-w-[150px] truncate text-[12px] text-t2`}
-                    title={p.base_url}
-                  >
-                    {p.base_url}
-                  </td>
-                  <td className={`${cell} mono text-[12px] text-t2`}>
-                    {p.models.map((m) => (
-                      <div key={m}>
-                        {m}
-                        {m === p.default_model && " (default)"}
-                      </div>
-                    ))}
-                  </td>
-                  <td className={`${cell} mono text-[12px] text-t2`}>
-                    {p.kind === "server"
-                      ? `${p.host} · ${p.memory_gb} GB reserved`
-                      : `key file ${p.key_secret}`}
-                    <br />
-                    {p.kind === "server" ? "" : `${p.max_in_flight ?? 2} in flight · `}timeout{" "}
-                    {p.timeout_s} s
-                  </td>
-                  <td className={cell}>
-                    {p.enabled ? "Enabled" : <span className="text-t2">Disabled</span>}
-                    {p.kind === "remote" && !list.remote_enabled && (
-                      <div className="text-[12px] text-warn">off · remote models are off</div>
-                    )}
-                    {tests[p.name] && (
-                      <div
-                        className="max-w-[220px] truncate text-[12px] text-t2"
-                        title={tests[p.name]}
-                      >
-                        {tests[p.name]}
-                      </div>
-                    )}
-                  </td>
-                  <td className={`${cell} w-[34px] text-right`}>
-                    <button
-                      type="button"
-                      aria-label="Actions for this provider"
-                      aria-haspopup="menu"
-                      aria-expanded={false}
-                      className="chip bevel ml-auto grid h-[30px] w-[34px] place-items-center p-0 aria-expanded:bg-s5"
-                      onClick={(e) => openMenu(e, menuOf(p))}
+                    <span className="mono truncate text-meta text-t2" title={p.base_url}>
+                      {p.base_url} · {p.models.length} model{p.models.length === 1 ? "" : "s"}
+                      {p.kind === "server"
+                        ? ` · ${p.host} · ${p.memory_gb} GB`
+                        : ` · key file ${p.key_secret} · ${p.max_in_flight ?? 2} in flight`}
+                      {` · ${p.timeout_s} s`}
+                    </span>
+                  </div>
+                  {t && (
+                    <span
+                      className="mono max-w-[200px] shrink-0 truncate text-meta text-t2"
+                      title={t}
                     >
-                      <MoreHorizontal size={16} aria-hidden />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {list?.providers.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="p-2.5 text-t2">
-                    No providers yet. Pipelines run only on the local models of the hosts.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </main>
+                      {t}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Actions for this provider"
+                    aria-haspopup="menu"
+                    className="mo"
+                    onClick={(e) => openMenu(e, menuOf(p))}
+                  >
+                    <MoreHorizontal size={16} aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
       <ProviderPanel
         form={form}
         setForm={setForm}
@@ -284,23 +240,23 @@ export function ProvidersAdmin() {
           setForm(blankForm());
         }}
       />
-      <Modal open={!!deleting} onClose={() => setDeleting(null)} title="Delete this provider?">
-        <p className="mb-4 text-[13px] text-t2">
-          “{deleting?.title || deleting?.name}” is deleted; pipelines that name it can&apos;t run
-          until it is back. A batch still running with it keeps it.
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setDeleting(null)}>
-            Keep it
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => deleting && void remove(deleting)}
-          >
-            Delete
-          </button>
-        </div>
+      <Modal
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        title={`Delete ${deleting?.title || deleting?.name || ""}?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key px-[18px]"
+              onClick={() => deleting && void remove(deleting)}
+            >
+              Delete
+            </button>
+          ),
+        }}
+      >
+        <p className="m-0 text-ui text-t2">Pipelines that use it stop.</p>
       </Modal>
     </>
   );

@@ -81,15 +81,19 @@ const shot = (p: Page, name: string) =>
 const panel = () => admin.getByRole("complementary", { name: "Add a model provider" });
 const field = (label: string | RegExp) => panel().getByLabel(label, { exact: true });
 const row = (name: string) => admin.getByRole("row").filter({ hasText: name });
+/** A provider's row (plan 62 P5 S4: a list, not a table). */
+const prow = (name: string) =>
+  admin.getByRole("list", { name: "Providers" }).getByRole("listitem").filter({ hasText: name });
 const dock = (p: Page) => p.getByRole("navigation", { name: "Sections" });
+const snav = (p: Page = admin) => p.getByRole("navigation", { name: "Settings" });
 
 test("a01 add DeepSeek from the preset, with my own model name and less thinking", async () => {
-  // plan 33: the old link opens Hub › Providers
+  // plan 62 P5: the old link opens Settings › Providers
   await admin.goto("/admin?tab=providers");
-  await expect(admin).toHaveURL(/\/hub\?tab=providers/);
-  await expect(admin.getByRole("tab", { name: "Providers" })).toHaveAttribute(
-    "aria-selected",
-    "true",
+  await expect(admin).toHaveURL(/\/settings\?tab=providers/);
+  await expect(snav().getByRole("link", { name: /^Providers/ })).toHaveAttribute(
+    "aria-current",
+    "page",
   );
   await expect(panel().getByRole("heading", { name: /Add a model provider/ })).toBeVisible();
   await field("Preset").selectOption({ label: "DeepSeek" });
@@ -135,24 +139,22 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
   await shot(admin, "a01-before-save");
   await panel().getByRole("button", { name: "Save provider" }).click();
 
-  const r = row(PROV);
+  const r = prow(PROV);
   await expect(r).toHaveCount(1);
   await expect(r).toContainText(TITLE);
   await expect(r).toContainText("remote");
   await expect(r).toContainText(FAKE_REMOTE);
-  await expect(r).toContainText("deepseek-flash (default)");
-  await expect(r).toContainText("deepseek-v4-pro");
-  await expect(r).toContainText(CUSTOM);
+  await expect(r).toContainText(/\d+ models/);
   await expect(r).toContainText(`key file ${KEYFILE}`);
-  await expect(r).toContainText("Enabled");
+  await expect(r).not.toContainText("disabled");
   // the form is clear for the next one
   await expect(field("Name")).toHaveValue("");
   await shot(admin, "a01-saved");
 });
 
 test("a02 a wrong key gets a plain error, then the right key is saved and the models load", async () => {
-  await row(PROV).getByRole("button", { name: "Actions for this provider" }).click();
-  await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit" }).click();
+  await prow(PROV).getByRole("button", { name: "Actions for this provider" }).click();
+  await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit…" }).click();
   await expect(panel().getByRole("heading", { name: `Edit ${PROV}` })).toBeVisible();
   await expect(field("Name")).toHaveAttribute("readonly", "");
   await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
@@ -190,14 +192,14 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
 });
 
 test("a03 test the provider from the list, switch it off and on", async () => {
-  const r = row(PROV);
+  const r = prow(PROV);
   // the row's ⋯ menu (docs/mock/Providers.dc.html "Row menu · 1280 px"): a real menu, keys and all
   const more = r.getByRole("button", { name: "Actions for this provider" });
   await more.click();
   const menu = admin.getByRole("menu", { name: TITLE });
   await expect(menu.getByRole("menuitem", { name: "Test" })).toBeFocused();
   await admin.keyboard.press("ArrowDown");
-  await expect(menu.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Edit…" })).toBeFocused();
   await admin.keyboard.press("End");
   await expect(menu.getByRole("menuitem", { name: "Delete…" })).toBeFocused();
   await shot(admin, "a03-row-menu");
@@ -212,7 +214,7 @@ test("a03 test the provider from the list, switch it off and on", async () => {
   await shot(admin, "a03-tested");
   await more.click();
   await menu.getByRole("menuitem", { name: "Disable" }).click();
-  await expect(r).toContainText("Disabled");
+  await expect(r).toContainText("disabled");
   await more.click();
   await menu.getByRole("menuitem", { name: "Enable" }).click();
   await more.click();
@@ -220,22 +222,24 @@ test("a03 test the provider from the list, switch it off and on", async () => {
   await admin.keyboard.press("Escape");
 });
 
-test("a04 make it the assistant in Hub, ask it something, then turn it off", async () => {
+test("a04 make it the assistant in Settings, ask it something, then turn it off", async () => {
   // plan 33: In pipelines holds the silent assistant's jobs; the Assistant tab holds the chat's settings
-  await admin.getByRole("tab", { name: "In pipelines" }).click();
+  await snav()
+    .getByRole("link", { name: /^In pipelines/ })
+    .click();
   await expect(admin).toHaveURL(/tab=pipelines/);
-  await expect(admin.getByRole("row").filter({ hasText: "Pipeline steps" })).toHaveCount(1);
-  await admin.getByRole("tab", { name: "Assistant" }).click();
-  await expect(admin).toHaveURL(/\/hub$/);
+  await expect(admin.getByRole("region", { name: /^Pipeline steps / })).toHaveCount(1);
+  await snav()
+    .getByRole("link", { name: /^Assistant/ })
+    .click();
+  await expect(admin).toHaveURL(/\/settings\?tab=assistant$/);
   const change = admin.getByRole("button", { name: "Change" });
   const form = admin.getByRole("region", { name: "Set up the Model" });
   await expect(change.or(form)).toBeVisible();
   if (await change.isVisible()) await change.click(); // set up before: Change opens the form
   await form.getByRole("radio", { name: new RegExp(TITLE) }).click();
   await expect(form.getByLabel("Model", { exact: true })).toContainText("deepseek-flash");
-  await expect(form).toContainText(
-    `Sends your messages, the screen summary and tool results to ${TITLE}; never images.`,
-  );
+  await expect(form).toContainText(`Sends to ${TITLE} · no images`);
   await shot(admin, "a04-assistant-form");
   await form.getByRole("button", { name: "Save" }).click();
   // Save turns it on and opens the drawer
@@ -267,14 +271,16 @@ test("a04 make it the assistant in Hub, ask it something, then turn it off", asy
   // the Assistant stays in the dock; its drawer says it is off, with Turn on
   await dock(admin).getByRole("button", { name: "Assistant" }).click();
   await expect(drawer).toContainText("The Assistant is off");
-  await expect(drawer).toContainText("Turn it on for everyone in Hub.");
+  await expect(drawer).toContainText("Turn it on for everyone in Settings.");
   await expect(drawer.getByRole("button", { name: "Turn on" })).toBeVisible();
   await drawer.getByRole("button", { name: /^Close \(/ }).click();
 });
 
 test("a05 delete a provider, after changing my mind once", async () => {
-  await admin.getByRole("tab", { name: "Providers" }).click();
-  const r = row(PROV);
+  await snav()
+    .getByRole("link", { name: /^Providers/ })
+    .click();
+  const r = prow(PROV);
   const del = async () => {
     await r.getByRole("button", { name: "Actions for this provider" }).click();
     await admin
@@ -283,10 +289,10 @@ test("a05 delete a provider, after changing my mind once", async () => {
       .click();
   };
   await del();
-  const dlg = admin.getByRole("dialog", { name: "Delete this provider?" });
-  await expect(dlg).toContainText(`“${TITLE}” is deleted`);
+  const dlg = admin.getByRole("dialog", { name: `Delete ${TITLE}?` });
+  await expect(dlg).toContainText("Pipelines that use it stop.");
   await shot(admin, "a05-delete-asked");
-  await dlg.getByRole("button", { name: "Keep it" }).click();
+  await dlg.getByRole("button", { name: "Cancel" }).click();
   await expect(r).toHaveCount(1);
   await del();
   await dlg.getByRole("button", { name: "Delete" }).click();
@@ -320,11 +326,14 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
     .toBe("succeeded");
   await op.context().close();
 
-  // plan 62 P1: Hub and System are off the rail; an admin's Settings gear opens a menu with them
-  await dock(admin).getByRole("button", { name: "Settings" }).click();
-  await admin.getByRole("menuitemcheckbox", { name: "System" }).click();
-  await expect(admin).toHaveURL(/\/system$/);
-  const add = admin.getByRole("complementary", { name: "Add a user" });
+  // plan 62 P5: Hub and System live in Settings; Studio › Users
+  await dock(admin).getByRole("link", { name: "Settings" }).click();
+  await snav()
+    .getByRole("link", { name: /^Users/ })
+    .click();
+  await expect(admin).toHaveURL(/\/settings\?tab=users$/);
+  await admin.getByRole("button", { name: "New user" }).click();
+  const add = admin.getByRole("dialog", { name: "New user" });
   person = { name: `Rita ${t}`, email: `rita-${t}@example.com`, password: "" };
   await add.getByLabel("Name").fill(person.name);
   await add.getByLabel("Email").fill(person.email);
@@ -333,7 +342,7 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
   expect(person.password.length).toBeGreaterThanOrEqual(10);
   await expect(add.getByRole("checkbox", { name: /^User/ })).toBeChecked();
   await add.getByRole("button", { name: "Create user" }).click();
-  await expect(add.getByRole("status")).toHaveText(
+  await expect(admin.getByRole("status")).toHaveText(
     `Added ${person.email}. Share the email and password with them.`,
   );
   const r = row(person.email);
@@ -343,7 +352,7 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
   await shot(admin, "a06-user-added");
 
   personPage = await signedIn(browser, person);
-  // plan 33: no Hub or System for a user; the Assistant is there in every state
+  // plan 62 P5: a user's Settings is You only; the Assistant is there in every state
   await expect(dock(personPage).getByRole("link", { name: "System" })).toHaveCount(0);
   await expect(dock(personPage).getByRole("link", { name: "Hub" })).toHaveCount(0);
   await expect(dock(personPage).getByRole("button", { name: "Assistant" })).toBeVisible();
@@ -359,16 +368,28 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
 
 test("a07 reset a user's password, then disable and enable the account", async ({ browser }) => {
   const r = row(person.email);
-  await r.getByRole("button", { name: "Reset password" }).click();
+  // plan 62 P5 (M12): the row's ⋯ menu
+  const more = (item: string) =>
+    r
+      .getByRole("button", { name: /^More for / })
+      .click()
+      .then(() => admin.getByRole("menuitem", { name: item }).click());
+  await more("Reset password…");
   const dlg = admin.getByRole("dialog", { name: `New password for ${person.name}` });
   const fresh = `Fresh-pass-${t}`;
   await dlg.getByLabel("Temporary password").fill(fresh);
-  await dlg.getByRole("button", { name: "Set password" }).click();
+  await dlg.getByRole("button", { name: "Set", exact: true }).click();
+  await expect(dlg.getByRole("status")).toContainText(fresh);
+  await dlg.getByRole("button", { name: "Done" }).click();
   await expect(dlg).toBeHidden();
   person.password = fresh;
   await shot(admin, "a07-password-reset");
 
-  await r.getByRole("button", { name: "Disable" }).click();
+  await more("Disable…");
+  await admin
+    .getByRole("dialog", { name: `Disable ${person.name}?` })
+    .getByRole("button", { name: "Disable" })
+    .click();
   await expect(r).toContainText("Disabled");
   const p = await (await browser.newContext()).newPage();
   await p.goto("/signin");
@@ -380,7 +401,7 @@ test("a07 reset a user's password, then disable and enable the account", async (
   await expect(p.locator("#form-error")).toHaveText("This account is off. Ask your admin.");
   await shot(p, "a07-disabled-signin");
 
-  await r.getByRole("button", { name: "Enable" }).click();
+  await more("Enable");
   await expect(r).toContainText("Active");
   await signIn(p, person);
   await p.context().close();
@@ -403,10 +424,9 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
     });
   expect((await me()).status()).toBe(200);
 
-  await admin.goto("/system?tab=keys");
+  await admin.goto("/settings?tab=keys");
   const r = row(`e2e-${t}`);
   await expect(r).toContainText(key!.slice(0, 12) + "…");
-  await expect(r).toContainText("Active");
   expect(await admin.content()).not.toContain(key!);
   await shot(admin, "a08-key-listed");
   apiKeyId =
@@ -414,15 +434,18 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
       (k: { client: string }) => k.client === `e2e-${t}`,
     )?.id ?? "";
 
-  await r.getByRole("button", { name: "Revoke" }).click();
-  const dlg = admin.getByRole("dialog", { name: "Revoke this key?" });
-  await expect(dlg).toContainText(`e2e-${t} key (${key!.slice(0, 12)}…)`);
+  await r.getByRole("button", { name: /^More for / }).click();
+  await admin.getByRole("menuitem", { name: "Revoke…" }).click();
+  const dlg = admin.getByRole("dialog", { name: `Revoke e2e-${t}?` });
+  await expect(dlg).toContainText(`${key!.slice(0, 12)}… stops within a minute`);
   await dlg.getByRole("button", { name: "Revoke" }).click();
-  // a revoked key hides until Show revoked (Search.dc.html frame 7)
+  // plan 62 P5 (S10): a revoked key moves under Revoked
   await expect(r).toHaveCount(0);
-  await admin.getByRole("switch", { name: "Show revoked" }).click();
-  await expect(r).toContainText(/Revoked/);
-  await expect(r.getByRole("button", { name: "Revoke" })).toHaveCount(0);
+  await admin.getByRole("tab", { name: /^Revoked/ }).click();
+  await expect(r).toHaveCount(1);
+  await r.getByRole("button", { name: /^More for / }).click();
+  await expect(admin.getByRole("menuitem", { name: "Revoke…" })).toHaveCount(0);
+  await admin.keyboard.press("Escape");
   await shot(admin, "a08-key-revoked");
   await expect
     .poll(async () => (await me()).status(), { timeout: 75_000, intervals: [5_000] })
@@ -430,15 +453,15 @@ test("a08 an API key made on the server shows up, and revoking it shuts it out",
 });
 
 test("a09 check the hosts", async () => {
-  await admin.goto("/system?tab=hosts");
+  await admin.goto("/settings?tab=hosts");
   const card = admin.getByRole("region", { name: /^fake / });
   await expect(card).toBeVisible();
   await expect(card.getByRole("meter", { name: "Memory used" })).toBeVisible();
-  await expect(card).toContainText(/Heartbeat \d+ s ago|Heartbeat/);
-  const side = admin.getByRole("complementary", { name: "Host settings" });
-  await expect(side.getByRole("heading", { name: /fake/ })).toBeVisible();
-  await expect(side.getByRole("radio", { name: "Keep warm" })).toBeVisible();
-  await expect(side.getByText("Memory reserve, GB")).toBeVisible();
+  // plan 62 P5 (S8, M14): no side panel; Settings… opens the host's dialog
+  await card.getByRole("button", { name: "Settings…" }).click();
+  const side = admin.getByRole("dialog", { name: "fake · Settings" });
+  await expect(side.getByRole("button", { name: "Keep warm" })).toBeVisible();
+  await expect(side.getByRole("group", { name: "Memory budget" })).toBeVisible();
   await shot(admin, "a09-hosts");
 });
 
@@ -451,7 +474,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   await expect(side.getByRole("heading", { name: "Echo (fake) · Plus" })).toBeVisible();
   const before = await side.textContent();
   expect(before, "Plus starts missing on the fake host").toMatch(/fake\s*missing/);
-  await side.getByRole("button", { name: "Download to host" }).click();
+  await side.getByRole("button", { name: "Download", exact: true }).click();
   const dlg = admin.getByRole("dialog", { name: "Download Echo (fake) · Plus" });
   await expect(dlg).toBeVisible();
   await shot(admin, "a10-download-dialog");
@@ -460,7 +483,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   await expect(side.getByRole("status")).toContainText("Download queued on fake.");
   await expect(side).toContainText(/fake\s*present/, { timeout: 180_000 });
   await shot(admin, "a10-downloaded");
-  await side.getByRole("button", { name: "Delete from host" }).click();
+  await side.getByRole("button", { name: "Delete…" }).click();
   const del = admin.getByRole("dialog", { name: "Delete Echo (fake) · Plus from fake?" });
   await del.getByRole("button", { name: /^Delete/ }).click();
   await expect(side).toContainText(/fake\s*missing/, { timeout: 120_000 });
@@ -501,29 +524,28 @@ test("a11 a user changes their password, signs out and back in", async () => {
   await expect(acct).toContainText(person.name);
   await expect(acct).toContainText(person.email);
   await expect(acct).toContainText("user");
-  const pw = p.getByRole("region", { name: "Password" });
-  await pw.getByLabel("Current password").fill("not my password 1");
-  await pw.getByLabel("New password").fill("short");
+  // plan 62 P5 (S11, M17): the password is a dialog
+  await acct.getByRole("button", { name: "Change…" }).click();
+  const pw = p.getByRole("dialog", { name: "Change password" });
+  await pw.getByLabel("Current").fill("not my password 1");
+  await pw.getByLabel("New").fill("short");
   await pw.getByLabel("Confirm").fill("short");
-  await pw.getByRole("button", { name: "Change password" }).click();
+  await pw.getByRole("button", { name: "Change", exact: true }).click();
   await expect(pw).toContainText("At least 10 characters");
   const next = `Brand-new-${t}-pass`;
-  await pw.getByLabel("New password").fill(next);
+  await pw.getByLabel("New").fill(next);
   await pw.getByLabel("Confirm").fill(next);
-  await pw.getByRole("button", { name: "Change password" }).click();
+  await pw.getByRole("button", { name: "Change", exact: true }).click();
   await expect(pw).toContainText("Current password is incorrect.");
   await shot(p, "a11-wrong-current");
-  await pw.getByLabel("Current password").fill(person.password);
-  await pw.getByLabel("New password").fill(next);
+  await pw.getByLabel("Current").fill(person.password);
+  await pw.getByLabel("New").fill(next);
   await pw.getByLabel("Confirm").fill(next);
-  await pw.getByRole("button", { name: "Change password" }).click();
-  await expect(pw.getByRole("status")).toContainText("Password changed.");
+  await pw.getByRole("button", { name: "Change", exact: true }).click();
+  await expect(acct.getByRole("status")).toContainText("Changed · other sessions signed out");
   await shot(p, "a11-changed");
 
-  await p
-    .getByRole("region", { name: "Sign out" })
-    .getByRole("button", { name: "Sign out" })
-    .click();
+  await p.getByRole("button", { name: "Sign out" }).click();
   await expect(p).toHaveURL(/\/signin|\/welcome|\/$/);
   await p.goto("/signin");
   await p.getByLabel("Email").fill(person.email);

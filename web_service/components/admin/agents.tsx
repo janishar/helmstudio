@@ -1,5 +1,5 @@
 "use client";
-// Hub › In pipelines (plan 33 37.9; docs/mock/Assistant.dc.html frame 24): the silent assistant, AI work done without a
+// Settings › In pipelines (plan 33 37.9; docs/mock/Assistant.dc.html frame 24): the silent assistant, AI work done without a
 // chat. A table of each job and the model that does it; Edit opens that job's editor right under its row, one at a time
 // (opening one closes the other; Cancel, Save or Esc closes it, dropping what was not saved):
 // - Default model: what a pipeline write, decide or agent step's Runs on · Auto runs on (API 1.74): Local LLM (as
@@ -7,11 +7,14 @@
 //   Only-you provider (Your Claude subscription) is never offered: pipelines run for every account.
 // - Session names (was Admin › AI agents): Off · Local LLM (greyed while no host has it) · a provider model.
 // Edit marks its row and moves focus to its editor. Under each, a note: each user may name their own sessions, or run
-// their own pipeline steps, with their own subscription (Hub › Assistant; API 1.119).
+// their own pipeline steps, with their own subscription (Settings › Assistant; API 1.119).
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ErrorNote, Info, ModelsLink } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { MoreHorizontal } from "lucide-react";
+import { openMenu, type Item } from "@/components/context-menu";
+import { ErrorNote, Info, ModelsLink, PageHeader } from "@/components/kit";
+import { Switch, settingsHref } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { pickable, sendsTo, titleOf, withThinking } from "@/lib/providers";
 
@@ -31,6 +34,7 @@ export function InPipelines() {
   const [assistant, setAssistant] = useState<S<"AssistantSettings"> | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<"steps" | "names" | null>(null);
+  const router = useRouter();
   const stepsPanel = useRef<HTMLElement>(null);
   const namesPanel = useRef<HTMLElement>(null);
   const load = useCallback(() => {
@@ -72,14 +76,6 @@ export function InPipelines() {
     )?.focus();
   }, [editing]);
   const close = () => setEditing(null);
-  /** The open editor, right under its row. */
-  const under = (panel: React.ReactNode) => (
-    <tr>
-      <td colSpan={5} className="border-b border-s3 p-2.5">
-        {panel}
-      </td>
-    </tr>
-  );
   // the Assistant's provider as Same as Assistant follows it (the deployment's, never an admin's Only-you one)
   const asst = assistant && !assistant.personal ? live(assistant.provider) : undefined;
   const asstModel = asst && (assistant?.model ?? asst.default_model);
@@ -87,189 +83,266 @@ export function InPipelines() {
     pick?.mode === "remote" ? live(pick.provider) : pick?.mode === "assistant" ? asst : undefined;
   const dModel = pick?.mode === "remote" ? pick.model : asstModel;
   const np = names?.mode === "remote" ? live(names.provider) : undefined;
-  const cell = "border-b border-s3 p-2.5 align-top";
-  const sends = (p: Provider | undefined, local: boolean) =>
+  // what a job's model sends, as a tag: remote, on this network or local
+  const where = (p: Provider | undefined, local: boolean) =>
     p ? (
-      <>
-        <span className={`tag ${p.kind === "remote" ? "tag-accent" : ""}`}>
-          {p.kind === "remote" ? "remote" : "on this network"}
-        </span>
-        <br />
-        <span className={`text-[12px] ${p.kind === "remote" ? "text-warn" : "text-t2"}`}>
-          {sendsTo(p)}
-        </span>
-      </>
+      <span className={`tag ${p.kind === "remote" ? "tag-accent" : ""}`}>
+        {p.kind === "remote" ? "remote" : "on this network"}
+      </span>
     ) : local ? (
-      <>
-        <span className="tag">local</span>
-        <br />
-        <span className="text-[12px] text-t2">nothing out</span>
-      </>
+      <span className="tag">local</span>
+    ) : null;
+  const sendsLine = (p: Provider | undefined) =>
+    p ? (
+      <span className={`text-meta ${p.kind === "remote" ? "text-warn" : "text-t2"}`}>
+        Sends {sendsTo(p)}
+      </span>
     ) : (
-      <span className="text-[12px] text-t2">—</span>
+      <span className="text-meta text-t2">Sends nothing out</span>
     );
-  return (
-    <main
-      id="main"
-      className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-16"
+  const menu = (job: "steps" | "names"): Item[] => [
+    { id: "pipelines.job.edit", label: "Edit…", onPick: () => setEditing(job) },
+    job === "names" &&
+      names?.mode !== "off" && {
+        id: "pipelines.job.turn_off",
+        label: "Turn off",
+        onPick: () =>
+          void ok(api.PUT("/v1/studio/admin/session-names", { body: { mode: "off" } })).then(
+            setNames,
+            (e) => setError(message(e)),
+          ),
+      },
+    "-",
+    {
+      id: "pipelines.job.providers",
+      label: "Open in Providers",
+      onPick: () => router.push(settingsHref("providers")),
+    },
+  ];
+  /** A job's card (S3): its name and what it is for, the model, Edit, and the shared menu (⋯ and right-click). */
+  const job = (
+    id: "steps" | "names",
+    title: string,
+    sub: string,
+    model: React.ReactNode,
+    tag: React.ReactNode,
+    line: React.ReactNode,
+  ) => (
+    <section
+      aria-labelledby={`job-${id}`}
+      className="panel sec"
+      aria-current={editing === id || undefined}
+      onContextMenu={(e) => openMenu(e, { title, items: menu(id) })}
     >
-      <HubHead
-        tab="pipelines"
-        line={
-          <span className="flex items-center">
-            The silent assistant: AI work done without a chat, in pipelines and on sessions.
-            <Info>
-              Local runs on your own GPU hosts in the shared queue and sends nothing out. A provider
-              model sends what the row says to that provider, and only while the deployment&apos;s
-              remote switch (REMOTE_MODELS) is on.
-            </Info>
-          </span>
-        }
-      />
-      {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
-      <div className="panel min-h-0 overflow-auto px-2 py-1.5" aria-busy={!names && !error}>
-        <table className="w-full min-w-[620px] border-collapse text-[13px]">
-          <thead>
-            <tr className="text-left text-[11px] tracking-[0.04em] text-t2">
-              {["Job", "Model", "Sends", "Status", "Actions"].map((h) => (
-                <th key={h} scope="col" className="border-b border-s3 p-2.5 font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {pick && (
-              <tr
-                aria-selected={editing === "steps"}
-                className={editing === "steps" ? "bg-s3" : undefined}
-              >
-                <td className={`${cell} font-semibold`}>
-                  Pipeline steps
-                  <br />
-                  <span className={`${MONO} font-normal`}>
-                    write, decide and agent, on Runs on · Auto
-                  </span>
-                </td>
-                <td className={`${cell} ${MONO}`}>
-                  {pick.mode === "local"
-                    ? `Local LLM · ${LOCAL}`
-                    : dp
-                      ? `${pick.mode === "assistant" ? "Same as Assistant · " : ""}${titleOf(dp)} · ${dModel}`
-                      : offNote(
-                          pick.mode === "assistant"
-                            ? "The Assistant's model"
-                            : (pick.provider ?? "Provider"),
-                        )}
-                  <br />
-                  judge: its family&apos;s vision model
-                </td>
-                <td className={cell}>{sends(dp, pick.mode === "local" || !dp)}</td>
-                <td className={cell}>
-                  On
-                  <br />
-                  <span className="text-[12px] text-t2">a step that names a model keeps it</span>
-                </td>
-                <td className={cell}>
-                  <button
-                    type="button"
-                    className="chip bevel h-[30px]"
-                    aria-controls="default-model"
-                    aria-expanded={editing === "steps"}
-                    onClick={() => setEditing("steps")}
-                  >
-                    Edit
-                  </button>
-                </td>
-              </tr>
-            )}
-            {pick &&
-              editing === "steps" &&
-              under(
-                <DefaultPanel
-                  ref={stepsPanel}
-                  key={pick.updated_at ?? "unset"}
-                  saved={pick}
-                  providers={shared}
-                  assistant={asst && { p: asst, model: asstModel! }}
-                  assistantWhy={
-                    !assistant?.provider
-                      ? "the Assistant is not set up"
-                      : assistant.personal
-                        ? "the Assistant answers only for you"
-                        : !asst
-                          ? "the Assistant is remote; remote models are off"
-                          : ""
-                  }
-                  remoteOn={remoteOn}
-                  onSaved={(d) => {
-                    setPick(d);
-                    setEditing(null);
-                  }}
-                  onClose={close}
-                />,
-              )}
-            {names && (
-              <tr
-                aria-selected={editing === "names"}
-                className={editing === "names" ? "bg-s3" : undefined}
-              >
-                <td className={`${cell} font-semibold`}>
-                  Session names
-                  <br />
-                  <span className={`${MONO} font-normal`}>
-                    names an untitled session after its first run
-                  </span>
-                </td>
-                <td className={`${cell} ${MONO}`}>
-                  {names.mode === "off"
-                    ? "Off"
-                    : names.mode === "local"
-                      ? `Local LLM · ${LOCAL}`
-                      : np
-                        ? `${titleOf(np)} · ${names.model}`
-                        : offNote(names.provider ?? "Provider")}
-                </td>
-                <td className={cell}>{sends(np, names.mode === "local")}</td>
-                <td className={cell}>
-                  {names.mode === "off" ? "Off" : "On"}
-                  <br />
-                  <span className="text-[12px] text-t2">
-                    {names.mode === "off" ? "titles stay as they are" : "never over your titles"}
-                  </span>
-                </td>
-                <td className={cell}>
-                  <button
-                    type="button"
-                    className="chip bevel h-[30px]"
-                    aria-controls="session-names"
-                    aria-expanded={editing === "names"}
-                    onClick={() => setEditing("names")}
-                  >
-                    Edit
-                  </button>
-                </td>
-              </tr>
-            )}
-            {names &&
-              editing === "names" &&
-              under(
-                <NamesPanel
-                  ref={namesPanel}
-                  key={names.updated_at ?? "unset"}
-                  names={names}
-                  providers={shared}
-                  onSaved={(n) => {
-                    setNames(n);
-                    setEditing(null);
-                  }}
-                  onClose={close}
-                />,
-              )}
-          </tbody>
-        </table>
+      <div className="pgh">
+        <h2 id={`job-${id}`}>
+          {title} <span className="line font-normal">{sub}</span>
+        </h2>
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          aria-controls={id === "steps" ? "default-model" : "session-names"}
+          aria-expanded={editing === id}
+          onClick={() => setEditing(id)}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          className="mo"
+          aria-label={`More for ${title}`}
+          onClick={(e) => openMenu(e, { title, items: menu(id) })}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
       </div>
-    </main>
+      <div className="sr">
+        <span className="mono">{model}</span>
+        {tag}
+      </div>
+      {line}
+    </section>
+  );
+  const mine = !!assistant?.personal; // the caller's own Only-you provider answers the Assistant
+  /** PUT /admin/assistant with the saved settings and one of the caller's own switches. */
+  const putMine = (over: { name_sessions?: boolean; run_pipelines?: boolean }) => {
+    const a = assistant!;
+    const web = a.web_search && a.remote_enabled;
+    void ok(
+      api.PUT("/v1/studio/admin/assistant", {
+        body: {
+          enabled: a.enabled,
+          provider: a.provider,
+          model: a.model,
+          web_search: web,
+          search_provider: web ? a.search_provider : null,
+          ...over,
+        },
+      }),
+    ).then(setAssistant, (e) => setError(message(e)));
+  };
+  return (
+    <>
+      <div className="apage flex min-w-0 flex-col gap-4 pb-16">
+        <PageHeader title="In pipelines">
+          <Info>
+            AI work done without a chat. Local runs on your own GPU hosts in the shared queue and
+            sends nothing out. A provider model sends what the card says to that provider, and only
+            while the deployment&apos;s remote switch (REMOTE_MODELS) is on.
+          </Info>
+        </PageHeader>
+        {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
+        <div className="pgg" aria-busy={!names && !error}>
+          <div className="pgc">
+            {pick &&
+              job(
+                "steps",
+                "Pipeline steps",
+                "write, decide, agent",
+                pick.mode === "local"
+                  ? `Local LLM · ${LOCAL}`
+                  : dp
+                    ? `${pick.mode === "assistant" ? "Same as Assistant · " : ""}${titleOf(dp)} · ${dModel}`
+                    : offNote(
+                        pick.mode === "assistant"
+                          ? "The Assistant's model"
+                          : (pick.provider ?? "Provider"),
+                      ),
+                where(dp, pick.mode === "local" || !dp),
+                <>
+                  {sendsLine(dp)}
+                  <span className="fine">
+                    Judge: its family&apos;s vision model. A step that names a model keeps it.
+                  </span>
+                </>,
+              )}
+            {names &&
+              job(
+                "names",
+                "Session names",
+                "untitled sessions",
+                names.mode === "off"
+                  ? "Off"
+                  : names.mode === "local"
+                    ? `Local LLM · ${LOCAL}`
+                    : np
+                      ? `${titleOf(np)} · ${names.model}`
+                      : offNote(names.provider ?? "Provider"),
+                where(np, names.mode === "local"),
+                <>
+                  {names.mode !== "off" && sendsLine(np)}
+                  <span className="fine">
+                    {names.mode === "off" ? "Titles stay as they are." : "Never over your titles."}
+                  </span>
+                </>,
+              )}
+          </div>
+          <div className="pgc">
+            {assistant && (
+              <section aria-label="With your Claude subscription" className="panel sec">
+                <div className="pgh">
+                  <h2>With your Claude subscription</h2>
+                  <span className="tag">Yours</span>
+                </div>
+                <Mine
+                  title="Name my sessions"
+                  sub="Your new sessions, from their first prompt"
+                  on={mine && !!assistant.name_sessions}
+                  readOnly={!mine}
+                  onToggle={() => putMine({ name_sessions: !assistant.name_sessions })}
+                />
+                <Mine
+                  title="Run my pipeline steps"
+                  sub="Write, decide and agent steps on Auto"
+                  on={mine && !!assistant.run_pipelines}
+                  readOnly={!mine}
+                  onToggle={() => putMine({ run_pipelines: !assistant.run_pipelines })}
+                />
+                <p className="fine">
+                  {mine ? (
+                    "Only yours. Off by default."
+                  ) : (
+                    <>
+                      Pick Your Claude subscription in{" "}
+                      <Link href={settingsHref("assistant")}>Assistant</Link> to use these.
+                    </>
+                  )}
+                </p>
+              </section>
+            )}
+          </div>
+        </div>
+      </div>
+      {editing && (
+        <aside
+          aria-label="Job editor"
+          className="aside apage flex flex-col gap-3.5 px-[18px] pt-4 pb-6"
+        >
+          {pick && editing === "steps" && (
+            <DefaultPanel
+              ref={stepsPanel}
+              key={pick.updated_at ?? "unset"}
+              saved={pick}
+              providers={shared}
+              assistant={asst && { p: asst, model: asstModel! }}
+              assistantWhy={
+                !assistant?.provider
+                  ? "the Assistant is not set up"
+                  : assistant.personal
+                    ? "the Assistant answers only for you"
+                    : !asst
+                      ? "the Assistant is remote; remote models are off"
+                      : ""
+              }
+              remoteOn={remoteOn}
+              onSaved={(d) => {
+                setPick(d);
+                setEditing(null);
+              }}
+              onClose={close}
+            />
+          )}
+          {names && editing === "names" && (
+            <NamesPanel
+              ref={namesPanel}
+              key={names.updated_at ?? "unset"}
+              names={names}
+              providers={shared}
+              onSaved={(n) => {
+                setNames(n);
+                setEditing(null);
+              }}
+              onClose={close}
+            />
+          )}
+        </aside>
+      )}
+    </>
+  );
+}
+
+/** One of the caller's own switches (S3): a title, its line and the switch. */
+function Mine({
+  title,
+  sub,
+  on,
+  readOnly,
+  onToggle,
+}: {
+  title: string;
+  sub: string;
+  on: boolean;
+  readOnly: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <div className="trow">
+      <div>
+        <b>{title}</b>
+        <small>{sub}</small>
+      </div>
+      <Switch on={on} label={`${title} on`} disabled={readOnly} onClick={onToggle} />
+    </div>
   );
 }
 
@@ -528,7 +601,6 @@ function DefaultPanel({
         ) : (
           <span className="line">{goes ? `Sends ${sendsTo(goes)}.` : "Sends nothing out."}</span>
         )}
-        <MySubscription which="run_pipelines" />
         {error && <ErrorNote>{error}</ErrorNote>}
         <Foot busy={busy} onCancel={onClose} />
       </form>
@@ -646,7 +718,7 @@ function NamesPanel({
             />
             {p.thinking_levels && (
               <span className="line">
-                Set per model in <Link href={hubHref("providers")}>Providers</Link>.
+                Set per model in <Link href={settingsHref("providers")}>Providers</Link>.
               </span>
             )}
             <span className={p.kind === "remote" ? WARN : "line"}>
@@ -658,37 +730,9 @@ function NamesPanel({
             </span>
           </>
         )}
-        <MySubscription which="name_sessions" />
         {error && <ErrorNote>{error}</ErrorNote>}
         <Foot busy={busy} onCancel={onClose} />
       </form>
     </section>
-  );
-}
-
-/** Your own Claude subscription for your own jobs, as a line in this panel: the switch lives in Hub › Assistant (owner
- * 2026-11-29: "remove the subsription switch from here and show onlny a message that your claude is used when i toggle
- * from the assistant"); the shared choice above still covers everyone else. */
-function MySubscription({ which }: { which: "name_sessions" | "run_pipelines" }) {
-  const [s, setS] = useState<S<"AssistantSettings"> | null>(null);
-  useEffect(() => {
-    ok(api.GET("/v1/studio/admin/assistant")).then(setS, () => setS(null));
-  }, []);
-  const [does, can] =
-    which === "name_sessions"
-      ? ["names your own sessions", "name your own sessions"]
-      : ["runs your own pipeline steps", "run your own pipeline steps"];
-  if (s?.personal && s[which])
-    return (
-      <p className="fine">
-        Your Claude subscription {does}; everyone else keeps the choice above. Change it in{" "}
-        <Link href={hubHref("assistant")}>Assistant</Link>.
-      </p>
-    );
-  return (
-    <p className="fine">
-      Your Claude subscription can {can}: turn it on in{" "}
-      <Link href={hubHref("assistant")}>Assistant</Link>.
-    </p>
   );
 }

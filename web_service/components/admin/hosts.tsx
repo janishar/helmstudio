@@ -1,13 +1,12 @@
 "use client";
-// Admin › Hosts (docs/mock/Hosts.dc.html): each GPU host with its envs, the shared memory budget and what fills it,
-// the current run, its resident components with Pin and Unload, Unload all; the selected host's settings (what stays
-// loaded after a run, the idle timeout, the memory reserve), applied by its runners live, and Evict all. Refreshed
-// every 3 s while the tab is visible.
+// Settings › Hosts (plan 62 P5; RedesignHubSystem S8, ModelsSystem M13, M14): each GPU host's card with its envs,
+// the shared memory budget and what fills it, the current run, its resident components (Pin, Unload… from each row's
+// ⋯), Settings… (a dialog: the memory budget, what stays loaded after a run, the idle timeout), Unload all… and
+// Evict all…. No side panel. Refreshed every 3 s while the tab is visible.
 import { useCallback, useEffect, useState } from "react";
-import { Monitor, Pin, PinOff, Server, X } from "lucide-react";
+import { Monitor, MoreHorizontal, Pin, PinOff, Server, Settings2, X } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
-import { SystemTabs } from "@/components/admin/users";
+import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { api, message, ok, type S } from "@/lib/api";
 import { MAC_RUNTIMES } from "@/lib/models";
 import {
@@ -30,20 +29,27 @@ import {
 } from "@/lib/hosts";
 import { Range } from "@/components/range";
 
-type Confirm = { host: string; title: string; text: string; body: S<"HostUnload"> };
-const ALL =
-  "Unloads every component on this host, pinned ones included, and its cached handles. A running run finishes first. Pins stay set.";
+type Confirm = {
+  host: string;
+  title: string;
+  text: string;
+  body: S<"HostUnload">;
+  /** the confirming button ("Unload all") */
+  verb: string;
+};
 const unloadAll = (host: string): Confirm => ({
   host,
   title: `Unload all on ${host}?`,
-  text: ALL,
+  text: "Pinned too. A running run finishes first.",
   body: { all: true },
+  verb: "Unload all",
 });
 const evictAll = (host: string): Confirm => ({
   host,
   title: `Evict all on ${host}?`,
-  text: ALL,
+  text: "Pinned too, and its cached handles. A running run finishes first. Pins stay set.",
   body: { all: true },
+  verb: "Evict all",
 });
 
 /** The hosts, polled every 3 s while visible; `reload` reads them at once (after a change). */
@@ -82,7 +88,8 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
   const { hosts, queued, now, error, reload } = useAdminHosts();
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [names, setNames] = useState<Record<string, string>>({});
-  const [picked, setPicked] = useState(host);
+  // the host whose Settings dialog is open (?host= opens it: Upscale's "Memory budget" link)
+  const [editing, setEditing] = useState(host);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [notice, setNotice] = useState("");
   const [actionError, setActionError] = useState("");
@@ -96,7 +103,7 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
       .catch(() => undefined);
   }, []);
   const cards = hostCards(hosts ?? []);
-  const card = cards.find((c) => c.host === picked) ?? cards[0];
+  const card = cards.find((c) => c.host === editing);
 
   async function unload(c: Confirm) {
     setConfirm(null);
@@ -138,93 +145,103 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
     `${titles[e.r.model] ?? e.r.model} · ${componentText(e.r.component)}`;
 
   return (
-    <>
-      <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-display text-[22px] font-bold tracking-[0.01em]">System</h1>
-          <div className="grow" />
-          <span className="tag tag-accent">Signed in as root admin</span>
-        </div>
-        <SystemTabs current="hosts" />
-        <div className="flex items-center gap-2 text-[13px] text-t2">
-          <span className="mono text-[12px]">
-            {cards.length} host{cards.length === 1 ? "" : "s"} ·{" "}
-            {cards.filter((c) => c.state === "running").length} running
-            {queued !== null && ` · ${queued} queued`}
-          </span>
-          <Info>
-            One run at a time per host, across its envs, because they share its memory. The
-            dispatcher prefers a host that already has the run&apos;s components loaded, then the
-            one idle longest. Only admins can pin or unload.
-          </Info>
-          {notice && (
-            <span role="status" className="mono text-[12px]">
-              {notice}
-            </span>
-          )}
-        </div>
-        {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
-        {actionError && <ErrorNote>{actionError}</ErrorNote>}
-        {hosts && !cards.length && <p className="text-t2">No runner has reported a host yet.</p>}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] items-start gap-[18px]">
-          {cards.map((c) => (
-            <HostSection
-              key={c.host}
-              c={c}
-              selected={c.host === card?.host}
-              onSelect={() => setPicked(c.host)}
-              now={now}
-              owner={c.run ? (names[c.run.owner_id] ?? "a user") : ""}
-              entryName={entryName}
-              onPin={(e) => void pin(c, e)}
-              onConfirm={setConfirm}
-            />
-          ))}
-        </div>
-      </main>
-      {card && (
-        <SettingsPanel
-          key={card.host}
-          c={card}
-          onSaved={reload}
-          onEvict={() => setConfirm(evictAll(card.host))}
-        />
+    <div className="flex min-w-0 flex-col gap-4">
+      <PageHeader title="Hosts">
+        <span className="chip h-chip-sm">
+          Running {cards.filter((c) => c.state === "running").length}
+        </span>
+        {queued !== null && <span className="chip h-chip-sm">Queued {queued}</span>}
+        <Info>
+          One run at a time per host, across its envs, because they share its memory. The dispatcher
+          prefers a host that already has the run&apos;s components loaded, then the one idle
+          longest. Only admins can pin or unload.
+        </Info>
+      </PageHeader>
+      {notice && (
+        <p role="status" className="mono m-0 text-meta text-t2">
+          {notice}
+        </p>
       )}
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title ?? ""}>
-        <p className="mb-4 text-[13px] text-t2">{confirm?.text}</p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setConfirm(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => confirm && void unload(confirm)}
-          >
-            Unload
-          </button>
-        </div>
+      {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
+      {actionError && <ErrorNote>{actionError}</ErrorNote>}
+      {hosts && !cards.length && <EmptyState>No runner has reported a host yet.</EmptyState>}
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(380px,100%),1fr))] items-start gap-[18px]">
+        {cards.map((c) => (
+          <HostSection
+            key={c.host}
+            c={c}
+            now={now}
+            owner={c.run ? (names[c.run.owner_id] ?? "a user") : ""}
+            entryName={entryName}
+            onPin={(e) => void pin(c, e)}
+            onConfirm={setConfirm}
+            onSettings={() => setEditing(c.host)}
+          />
+        ))}
+      </div>
+      <Modal
+        open={!!card}
+        onClose={() => setEditing("")}
+        title={card ? `${card.host} · Settings` : "Settings"}
+        aside={card?.state === "offline" ? "Offline" : undefined}
+        width="w-[min(92vw,460px)]"
+        foot={{
+          actions: (
+            <button type="submit" form="host-settings" className="key h-key px-[18px]">
+              Save
+            </button>
+          ),
+        }}
+      >
+        {card && (
+          <SettingsForm
+            key={card.host}
+            c={card}
+            onSaved={() => {
+              setEditing("");
+              reload();
+            }}
+          />
+        )}
       </Modal>
-    </>
+      <Modal
+        open={!!confirm}
+        onClose={() => setConfirm(null)}
+        title={confirm?.title ?? ""}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key px-[18px]"
+              onClick={() => confirm && void unload(confirm)}
+            >
+              {confirm?.verb}
+            </button>
+          ),
+        }}
+      >
+        <p className="m-0 text-ui text-t2">{confirm?.text}</p>
+      </Modal>
+    </div>
   );
 }
 
 const ROW = "flex justify-between gap-2.5 text-[13px]";
 const VAL = "mono text-right text-[12px] text-t2";
 
+/** A host's card (S8, M13): no side panel; Settings…, Unload all… and Evict all… from its ⋯ and right-click, each
+ * resident component's Pin and Unload… from its own ⋯. */
 function HostSection({
   c,
-  selected,
-  onSelect,
   now,
   owner,
   entryName,
   onPin,
   onConfirm,
+  onSettings,
 }: {
   c: HostCard;
-  selected: boolean;
-  onSelect: () => void;
+  onSettings: () => void;
   now: number;
   owner: string;
   entryName: (e: HostEntry) => string;
@@ -238,34 +255,35 @@ function HostSection({
   const cachedEnvs = c.envs.filter((e) => (e.cached_gb ?? 0) > 0);
   const pending = c.envs.some((e) => e.admin?.unload_pending);
   const off = c.state === "offline" ? "Offline" : undefined;
+  const menu = (ev: React.MouseEvent) =>
+    openMenu(ev, {
+      title: c.host,
+      items: [
+        { id: "host.settings", label: "Settings…", icon: Settings2, onPick: onSettings },
+        "-",
+        {
+          id: "host.unload_all",
+          label: "Unload all…",
+          icon: X,
+          danger: true,
+          off,
+          onPick: () => onConfirm(unloadAll(c.host)),
+        },
+        {
+          id: "host.evict_all",
+          label: "Evict all…",
+          icon: X,
+          danger: true,
+          off,
+          onPick: () => onConfirm(evictAll(c.host)),
+        },
+      ],
+    });
   return (
     <section
       aria-label={`${c.host} ${machineText(c.machine)}`}
-      // a click anywhere on the card picks its host (the name's button stays for the keyboard)
-      onClick={onSelect}
-      // docs/mock/ContextMenus.dc.html frame 12: the card's Unload all and the settings' Evict all, with their cards
-      onContextMenu={(ev) =>
-        openMenu(ev, {
-          title: c.host,
-          items: [
-            {
-              label: "Unload all…",
-              icon: X,
-              danger: true,
-              off,
-              onPick: () => onConfirm(unloadAll(c.host)),
-            },
-            {
-              label: "Evict all…",
-              icon: X,
-              danger: true,
-              off,
-              onPick: () => onConfirm(evictAll(c.host)),
-            },
-          ],
-        })
-      }
-      className={`panel flex min-w-0 cursor-pointer flex-col gap-3.5 p-4 ${selected ? "outline-2 outline-offset-3 outline-a1" : ""}`}
+      onContextMenu={menu}
+      className="panel flex min-w-0 flex-col gap-3.5 p-4"
     >
       <div className="flex items-center gap-3">
         <span
@@ -282,16 +300,7 @@ function HostSection({
           <Icon size={20} strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-auto flex-col gap-0.5">
-          <h2 className="m-0 font-display text-base font-bold">
-            <button
-              type="button"
-              aria-pressed={selected}
-              className="border-0 bg-transparent p-0 text-left"
-              onClick={onSelect}
-            >
-              {c.host}
-            </button>
-          </h2>
+          <h2 className="m-0 font-display text-title">{c.host}</h2>
           <span className="mono text-[12px] text-t2">{machineText(c.machine)}</span>
         </div>
         {c.state === "running" ? (
@@ -305,6 +314,9 @@ function HostSection({
             {c.state === "idle" ? "Idle" : "Offline"}
           </span>
         )}
+        <button type="button" className="mo" aria-label={`More for ${c.host}`} onClick={menu}>
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
       </div>
       <div className="flex flex-wrap gap-1.5">
         {c.envs.map((e) => (
@@ -402,17 +414,7 @@ function HostSection({
         </div>
       )}
       <div className="flex flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="heading flex-auto">Resident components</h3>
-          <button
-            type="button"
-            className="chip bevel h-[30px]"
-            disabled={c.state === "offline"}
-            onClick={() => onConfirm(unloadAll(c.host))}
-          >
-            Unload all
-          </button>
-        </div>
+        <h3 className="heading">Resident components</h3>
         {c.entries.map((e, i) => {
           const name = entryName(e);
           const pinned = isPinned(c, e);
@@ -426,26 +428,36 @@ function HostSection({
               title: `Unload ${name}?`,
               text: `${e.env} unloads it${pinned ? " even though it is pinned; the pin stays set" : ""}. A running run finishes first.`,
               body: { entries: [ref] },
+              verb: "Unload",
             });
+          const rowMenu = (ev: React.MouseEvent) => {
+            ev.stopPropagation(); // not the card's menu
+            openMenu(ev, {
+              title: name,
+              items: [
+                {
+                  id: "host.component.pin",
+                  label: pinned ? "Unpin" : "Pin",
+                  icon: pinned ? PinOff : Pin,
+                  off: why,
+                  onPick: () => onPin(e),
+                },
+                "-",
+                {
+                  id: "host.component.unload",
+                  label: "Unload…",
+                  icon: X,
+                  danger: true,
+                  off: why,
+                  onPick: unload,
+                },
+              ],
+            });
+          };
           return (
             <div
               key={i}
-              onContextMenu={(ev) => {
-                ev.stopPropagation(); // not the card's menu
-                openMenu(ev, {
-                  title: name,
-                  items: [
-                    {
-                      label: pinned ? "Unpin" : "Pin",
-                      icon: pinned ? PinOff : Pin,
-                      off: why,
-                      onPick: () => onPin(e),
-                    },
-                    "-",
-                    { label: "Unload…", icon: X, danger: true, off: why, onPick: unload },
-                  ],
-                });
-              }}
+              onContextMenu={rowMenu}
               className="flex min-h-11 items-center gap-2.5 rounded-[14px_14px_14px_6px] bg-s2 py-1.5 pr-2 pl-3"
             >
               <div className="flex min-w-0 flex-auto flex-col">
@@ -459,29 +471,17 @@ function HostSection({
                   {e.r.last_used ? ` · used ${ago(e.r.last_used, now)}` : ""}
                 </small>
               </div>
-              <span className="mono w-16 shrink-0 text-right text-[12px] text-t2">
+              {pinned && <span className="tag">pinned</span>}
+              <span className="mono w-16 shrink-0 text-right text-meta text-t2">
                 {e.r.gb.toFixed(1)} GB
               </span>
               <button
                 type="button"
-                role="switch"
-                aria-checked={pinned}
-                aria-label={`Pin ${name}`}
-                disabled={!ref}
-                title={ref ? undefined : "This baked set cannot be named, so it cannot be pinned"}
-                onClick={() => onPin(e)}
-                className={`flex h-[26px] w-11 shrink-0 rounded-full border bg-s1 p-0.5 disabled:opacity-50 ${pinned ? "justify-end border-a1" : "border-line"}`}
+                className="mo"
+                aria-label={`More for ${name}`}
+                onClick={rowMenu}
               >
-                <span className={`block size-5 rounded-full ${pinned ? "bg-a1" : "bg-t2"}`} />
-              </button>
-              <button
-                type="button"
-                aria-label={`Unload ${name}`}
-                disabled={!ref}
-                className="grid size-[30px] shrink-0 place-items-center rounded-field border-0 bg-s4 p-0 text-t2"
-                onClick={unload}
-              >
-                <X size={14} aria-hidden />
+                <MoreHorizontal size={16} aria-hidden />
               </button>
             </div>
           );
@@ -495,20 +495,20 @@ function HostSection({
               <b className="truncate text-[13px] font-semibold">Cached handles</b>
               <small className="mono truncate text-[11px] text-t2">{e.env} · evicted first</small>
             </div>
-            <span className="mono w-16 shrink-0 text-right text-[12px] text-t2">
+            <span className="mono w-16 shrink-0 text-right text-meta text-t2">
               {e.cached_gb!.toFixed(1)} GB
             </span>
-            <span className="w-11 shrink-0" />
             <button
               type="button"
+              className="mo"
               aria-label={`Unload cached handles of ${e.env}`}
-              className="grid size-[30px] shrink-0 place-items-center rounded-field border-0 bg-s4 p-0 text-t2"
               onClick={() =>
                 onConfirm({
                   host: c.host,
                   title: `Unload cached handles of ${e.env}?`,
-                  text: "Drops its cached node results, idle adapters and the device cache. Components stay loaded.",
+                  text: "Components stay.",
                   body: { cached_env: e.env },
+                  verb: "Unload",
                 })
               }
             >
@@ -520,105 +520,56 @@ function HostSection({
           <p className="m-0 text-[13px] text-t2">Nothing loaded.</p>
         )}
       </div>
-      <div className={`${ROW} text-t2`}>
-        <span>Heartbeat</span>
-        <span className={VAL}>{ago(c.heartbeat, now)}</span>
+      <div className="flex items-center gap-2">
+        <button type="button" className="chip h-chip-sm" onClick={onSettings}>
+          Settings…
+        </button>
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          disabled={c.state === "offline"}
+          onClick={() => onConfirm(unloadAll(c.host))}
+        >
+          Unload all…
+        </button>
+        <span className="grow" />
+        <span className={VAL} title="Heartbeat">
+          {ago(c.heartbeat, now)}
+        </span>
       </div>
     </section>
   );
 }
 
-/** The selected host's settings: saved shortly after each change and applied by its runners between runs. */
-function SettingsPanel({
-  c,
-  onSaved,
-  onEvict,
-}: {
-  c: HostCard;
-  onSaved: () => void;
-  onEvict: () => void;
-}) {
+/** A host's settings (M14): the memory budget, what stays loaded after a run, the idle timeout and its envs;
+ * Save applies them, its runners pick them up between runs. */
+function SettingsForm({ c, onSaved }: { c: HostCard; onSaved: () => void }) {
   const [draft, setDraft] = useState(() => settingsOf(c));
-  const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
-  const change = (p: Partial<S<"HostSettingsPut">>) => {
-    setDraft((d) => ({ ...d, ...p }));
-    setDirty(true);
-  };
-  useEffect(() => {
-    if (!dirty) return;
-    const t = setTimeout(() => {
-      ok(
+  const [busy, setBusy] = useState(false);
+  const change = (p: Partial<S<"HostSettingsPut">>) => setDraft((d) => ({ ...d, ...p }));
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await ok(
         api.PUT("/v1/studio/admin/hosts/{host}/settings", {
           params: { path: { host: c.host } },
           body: draft,
         }),
-      )
-        .then(() => {
-          setError("");
-          setDirty(false);
-          onSaved();
-        })
-        .catch((e) => {
-          setError(message(e));
-          setDirty(false);
-        });
-    }, 600);
-    return () => clearTimeout(t);
-  }, [draft, dirty, c.host, onSaved]);
+      );
+      setError("");
+      onSaved();
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setBusy(false);
+    }
+  }
   const reserveMax = Math.max(32, draft.reserve_gb);
   return (
-    <aside
-      aria-label="Host settings"
-      className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-3.5 px-[18px] pt-4 pb-6 md:ml-0"
-    >
-      <div className="flex flex-col gap-0.5">
-        <h2 className="flex items-center font-display text-base leading-5 font-bold">
-          {c.host}
-          <Info>Settings for the selected host. They apply to every env on it.</Info>
-        </h2>
-        <span className="mono text-[12px] text-t2">{deviceLine(c)}</span>
-      </div>
-      <fieldset className="m-0 flex flex-col gap-1 rounded-[18px_18px_18px_8px] border-0 bg-s2 p-3">
-        <legend className="float-left flex items-center pb-1.5 text-[12px] font-semibold text-t2">
-          After the queue drains
-          <Info>
-            Unload everything stops the worker processes, the only way to guarantee memory goes back
-            to the system. Keep warm leaves components loaded until memory is needed or the idle
-            timeout passes. Keep pinned only keeps pinned components and unloads the rest.
-          </Info>
-        </legend>
-        {AFTER_RUN.map(([v, label]) => (
-          <label key={v} className="flex min-h-8 items-center gap-2.5 text-[13px]">
-            <input
-              type="radio"
-              name="after"
-              className="accent-[var(--a1)]"
-              checked={draft.after_run === v}
-              onChange={() => change({ after_run: v })}
-            />
-            {label}
-          </label>
-        ))}
-        <div className="flex flex-col gap-1.5 pt-1.5 pl-7">
-          <label htmlFor="h-idle" className="label">
-            Idle timeout, minutes (0 = never)
-          </label>
-          <input
-            id="h-idle"
-            className="in mono w-[120px]"
-            type="number"
-            min={0}
-            max={1440}
-            value={draft.idle_unload_min}
-            onChange={(e) =>
-              change({
-                idle_unload_min: Math.min(1440, Math.max(0, Math.round(+e.target.value || 0))),
-              })
-            }
-          />
-        </div>
-      </fieldset>
+    <form id="host-settings" onSubmit={save} className="flex flex-col gap-4" aria-busy={busy}>
+      <span className="mono -mt-2 text-meta text-t2">{deviceLine(c)}</span>
       <div className="flex flex-col gap-1.5">
         <span className="label flex items-center">
           Memory budget
@@ -629,7 +580,7 @@ function SettingsPanel({
             pressure.
           </Info>
         </span>
-        <div className="seg" role="group" aria-label="Memory budget">
+        <div className="seg self-start" role="group" aria-label="Memory budget">
           {(["auto", "custom"] as const).map((m) => (
             <button
               key={m}
@@ -648,17 +599,12 @@ function SettingsPanel({
           </div>
         ) : (
           <>
-            <label htmlFor="h-reserve" className="label flex items-center pt-1.5">
+            <label htmlFor="h-reserve" className="label pt-1.5">
               Memory reserve, GB
-              <Info>
-                Budget is physical memory (the GPU&apos;s memory on a CUDA host) minus this reserve,
-                also checked against live system memory pressure.
-              </Info>
             </label>
             <div className="flex items-center gap-2.5">
               <Range
                 id="h-reserve"
-
                 min={0}
                 max={reserveMax}
                 step={0.5}
@@ -666,7 +612,7 @@ function SettingsPanel({
                 onChange={(e) => change({ reserve_gb: +e.target.value })}
                 className="min-w-0 flex-auto accent-[var(--a1)]"
               />
-              <span className="mono shrink-0 text-[12px]">{draft.reserve_gb} GB</span>
+              <span className="mono shrink-0 text-meta">{draft.reserve_gb} GB</span>
             </div>
             <div className={ROW}>
               <span className="text-t2">Budget</span>
@@ -675,9 +621,49 @@ function SettingsPanel({
           </>
         )}
       </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex flex-col gap-2 rounded-[18px_18px_18px_8px] bg-s2 p-3">
-        <h3 className="heading">Envs</h3>
+      <div className="flex flex-col gap-1.5">
+        <span className="label flex items-center">
+          After run
+          <Info>
+            Unload stops the worker processes, the only way to guarantee memory goes back to the
+            system. Keep warm leaves components loaded until memory is needed or the idle timeout
+            passes. Pinned only keeps pinned components and unloads the rest.
+          </Info>
+        </span>
+        <div className="seg self-start" role="group" aria-label="After run">
+          {AFTER_RUN.map(([v]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={draft.after_run === v}
+              onClick={() => change({ after_run: v })}
+            >
+              {AFTER_SHORT[v]}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2 pt-1">
+          <label htmlFor="h-idle" className="label">
+            Idle
+          </label>
+          <input
+            id="h-idle"
+            className="in mono w-[90px]"
+            type="number"
+            min={0}
+            max={1440}
+            value={draft.idle_unload_min}
+            onChange={(e) =>
+              change({
+                idle_unload_min: Math.min(1440, Math.max(0, Math.round(+e.target.value || 0))),
+              })
+            }
+          />
+          <span className="text-ui text-t2">min (0 = never)</span>
+        </div>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <span className="label">Envs</span>
         {c.envs.map((e) => (
           <div key={e.env} className={ROW}>
             <span>{e.env}</span>
@@ -688,15 +674,13 @@ function SettingsPanel({
           </div>
         ))}
       </div>
-      <div className="grow" />
-      <button
-        type="button"
-        className="key flex h-12 items-center justify-center bg-a2 text-sm text-[var(--on2)]"
-        disabled={c.state === "offline"}
-        onClick={onEvict}
-      >
-        Evict all
-      </button>
-    </aside>
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </form>
   );
 }
+
+const AFTER_SHORT: Record<string, string> = {
+  unload: "Unload",
+  keep_warm: "Keep warm",
+  keep_pinned: "Pinned only",
+};

@@ -1,7 +1,7 @@
 "use client";
-// Hub › Plugins (docs/mock/Plugins.dc.html, Assistant.dc.html frame 26; API 1.61; plan 33): admins only. The table
+// Settings › Plugins (docs/mock/Plugins.dc.html, Assistant.dc.html frame 26; API 1.61; plan 33): admins only. The table
 // lists what studio found in plugins/ (Rescan reads it again); rows have no on/off: tools and skills are turned on in
-// Hub › Assistant (their only home). A row opens its aside: a model-provider plugin's switch, its rows, MAY DO, the disclaimer and, for a
+// Settings › Assistant (their only home). A row opens its aside: a model-provider plugin's switch, its rows, MAY DO, the disclaimer and, for a
 // model-provider plugin that is on, Add as provider (a personal plugin's provider is its admin's own). From API 1.64
 // skills (board SKILLS): built in or yours (~/.helm/plugins), a faded row with only Remove when it can't be used.
 // From API 1.137 (plan 59 phase 5; docs/mock/CodeShots.dc.html frame 6) style packs: Enable or Disable on the row and in
@@ -9,10 +9,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useState } from "react";
-import { Bot, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
+import { Bot, MoreHorizontal, Plus, Power, PowerOff, Server, Trash2 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { ErrorNote, Info, Modal } from "@/components/kit";
-import { HubHead, hubHref } from "@/components/hub";
+import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
+import { settingsHref } from "@/components/hub";
 import { ApiError, api, message, ok, type S } from "@/lib/api";
 import {
   KEY_REFUSED,
@@ -37,15 +37,15 @@ import {
 } from "@/lib/plugins";
 
 type Plugin = S<"Plugin">;
-/** Tools and skills are switched on and off only in Hub › Assistant (plan 33 37.9). */
+/** Tools and skills are switched on and off only in Settings › Assistant (plan 33 37.9). */
 const turnedOnElsewhere = (p: Plugin) => p.kind === "assistant-tools" || p.kind === "skill";
 const TurnedOnIn = () => (
   <Link
-    href={hubHref("assistant")}
+    href={settingsHref("assistant")}
     className="text-[12px] text-t2 underline underline-offset-2"
     onClick={(e) => e.stopPropagation()}
   >
-    Turned on in Hub › Assistant
+    Turned on in Settings › Assistant
   </Link>
 );
 const path = (plugin: string) => ({ params: { path: { plugin } } });
@@ -66,7 +66,13 @@ export function PluginsScreen() {
   const router = useRouter();
   // docs/mock/ContextMenus.dc.html frame 12: the row's buttons and the aside's links; a faded row has Remove only
   const rowMenu = (e: React.MouseEvent, p: Plugin) => {
-    const remove = { label: "Remove…", icon: Trash2, danger: true, onPick: () => setRemoving(p) };
+    const remove = {
+      id: "plugin.remove",
+      label: "Remove…",
+      icon: Trash2,
+      danger: true,
+      onPick: () => setRemoving(p),
+    };
     const h = openMenu(e, {
       title: p.title,
       items: unusable(p)
@@ -74,18 +80,30 @@ export function PluginsScreen() {
         : pack(p)
           ? [
               p.enabled
-                ? { label: "Disable", icon: PowerOff, onPick: () => void toggle(p) }
-                : { label: "Enable", icon: Power, onPick: () => void toggle(p) },
+                ? {
+                    id: "plugin.toggle",
+                    label: "Disable",
+                    icon: PowerOff,
+                    onPick: () => void toggle(p),
+                  }
+                : {
+                    id: "plugin.toggle",
+                    label: "Enable",
+                    icon: Power,
+                    onPick: () => void toggle(p),
+                  },
               ...(removable(p) ? ["-" as const, remove] : []),
             ]
           : [
               p.provider
                 ? {
+                    id: "plugin.providers",
                     label: "Open in Providers",
                     icon: Server,
-                    onPick: () => router.push(hubHref("providers")),
+                    onPick: () => router.push(settingsHref("providers")),
                   }
                 : {
+                    id: "plugin.add_provider",
                     label: "Add as provider",
                     icon: Plus,
                     off:
@@ -97,9 +115,10 @@ export function PluginsScreen() {
                     onPick: () => setSel(p.name),
                   },
               {
+                id: "plugin.assistant",
                 label: "Open Assistant",
                 icon: Bot,
-                onPick: () => router.push(hubHref("assistant")),
+                onPick: () => router.push(settingsHref("assistant")),
               },
               "-",
               remove,
@@ -157,34 +176,22 @@ export function PluginsScreen() {
   }
 
   const shown = list?.find((p) => p.name === sel) ?? list?.[0];
-  const cell = "border-b border-s3 p-2.5 align-top";
   return (
     <>
-      <main
-        id="main"
-        className="apage flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6"
-      >
-        <HubHead
-          tab="plugins"
-          line={
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="flex flex-auto items-center">
-                Add-ons that plug new features in. Found in plugins/ on start. Tools and skills turn
-                on in Hub › Assistant.
-                <Info>
-                  A plugin is a folder in plugins/ with a manifest: name, kind, version, source,
-                  what it may do. The studio lists it on start and never runs it until an admin
-                  turns it on. Kinds: Model provider, Assistant tools, Media tools, Skill, Code
-                  styles.
-                </Info>
-              </span>
-              <button type="button" className="chip bevel" onClick={() => void rescan()}>
-                Rescan
-              </button>
-              <AddMenu onRescan={() => void rescan()} />
-            </div>
-          }
-        />
+      <div className="apage flex min-w-0 flex-col gap-4">
+        <PageHeader title="Plugins">
+          <button type="button" className="chip" onClick={() => void rescan()}>
+            Rescan
+          </button>
+          <AddMenu onRescan={() => void rescan()} />
+          <Info>
+            Add-ons that plug new features in, found in plugins/ on start. A plugin is a folder in
+            plugins/ with a manifest: name, kind, version, source, what it may do. The studio lists
+            it on start and never runs it until an admin turns it on. Kinds: Model provider,
+            Assistant tools, Media tools, Skill, Code styles. Tools and skills turn on in Settings ›
+            Assistant.
+          </Info>
+        </PageHeader>
         {error && <ErrorNote onRetry={load}>{error}</ErrorNote>}
         {note.text && (
           <p role="status" className="flex flex-wrap items-center gap-2.5 text-[13px]">
@@ -202,145 +209,75 @@ export function PluginsScreen() {
           </p>
         )}
         {list?.length === 0 ? (
-          <div className="panel flex flex-col items-center gap-2 px-5 py-6 text-center">
-            <span className="font-semibold">No plugins found</span>
-            <span className="text-[13px] text-t2">
-              Plugins are add-ons you copy into plugins/. They stay off until you turn them on.
-            </span>
-            <button type="button" className={CHIP} onClick={() => void rescan()}>
-              Rescan
-            </button>
-          </div>
+          <EmptyState
+            action={
+              <button type="button" className="chip" onClick={() => void rescan()}>
+                Rescan
+              </button>
+            }
+          >
+            No plugins
+          </EmptyState>
         ) : (
-          <div className="panel min-h-0 overflow-auto px-2 py-1.5" aria-busy={!list && !error}>
-            <table className="w-full min-w-[760px] border-collapse text-[13px]">
-              <thead>
-                <tr className="text-left text-[11px] tracking-[0.04em] text-t2">
-                  {["Plugin", "Kind", "May do", "Status", "Actions"].map((h) => (
-                    <th
-                      key={h}
-                      scope="col"
-                      className="sticky -top-1.5 z-[1] border-b border-s3 bg-s1 p-2.5 font-semibold"
-                    >
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {list?.map((p) => {
-                  const st = statusOf(p);
-                  const on = p.name === shown?.name;
-                  const dead = unusable(p);
-                  return (
-                    <tr
-                      key={p.name}
-                      aria-selected={on}
-                      className={`${on ? "bg-s3" : ""} ${dead ? "opacity-[0.62]" : ""}`}
-                      onClick={() => setSel(p.name)}
-                      onContextMenu={(e) => rowMenu(e, p)}
-                    >
-                      <td className={cell}>
-                        <button
-                          type="button"
-                          className="text-left font-semibold"
-                          onClick={() => setSel(p.name)}
-                        >
-                          {p.title}
-                        </button>
-                        <br />
-                        <span className="mono text-[12px] text-t2">{subline(p)}</span>
-                        {p.personal && (
-                          <>
-                            <br />
-                            <span className={`${ME_TAG} mt-1 inline-block`}>Personal use only</span>
-                          </>
-                        )}
-                        {!dead && p.problem && p.status !== "failed" && (
-                          <>
-                            <br />
-                            <span className={`${ME_TAG} mt-1 inline-block`}>{p.problem}</span>
-                          </>
-                        )}
-                        {p.replaces && (
-                          <>
-                            <br />
-                            <span className={`${ME_TAG} mt-1 inline-block`}>
-                              Replaces built-in {p.replaces}
-                            </span>
-                          </>
-                        )}
-                      </td>
-                      <td className={cell}>
-                        <span className={KIND_TAG}>{KIND[p.kind]}</span>
-                      </td>
-                      <td className={`${cell} max-w-[260px] text-[12px] text-t1b`}>
-                        {dead ? problemCell(p) : pack(p) ? stylesCell(p) : p.may_do.join(" · ")}
-                      </td>
-                      <td className={cell}>
-                        <Dot ok={st.ok} tone={st.tone} />{" "}
-                        <span className={`font-semibold ${toneText(st)}`}>{st.text}</span>
-                        {st.sub && (
-                          <>
-                            <br />
-                            <span className="mono text-[11px] text-t2">{st.sub}</span>
-                          </>
-                        )}
-                        {st.note && (
-                          <>
-                            <br />
-                            <span className="text-[12px] text-t2">{st.note}</span>
-                          </>
-                        )}
-                        {turnedOnElsewhere(p) && !dead && (
-                          <>
-                            <br />
-                            <TurnedOnIn />
-                          </>
-                        )}
-                      </td>
-                      <td className={cell} onClick={(e) => e.stopPropagation()}>
-                        <div className="flex flex-wrap items-center gap-1.5 min-[1400px]:flex-nowrap">
-                          {p.provider ? (
-                            <>
-                              {/* one line at 1440 px: the aside has Open in Providers and Open Assistant */}
-                              <Link
-                                href={hubHref("providers")}
-                                title="Open in Providers"
-                                className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-[#7fd88f]"
-                              >
-                                <Dot ok />
-                                Added
-                              </Link>
-                            </>
-                          ) : (
-                            p.kind === "model-provider" &&
-                            p.status === "running" && (
-                              <button type="button" className={CHIP} onClick={() => setSel(p.name)}>
-                                Add as provider
-                              </button>
-                            )
-                          )}
-                          {pack(p) && !dead && (
-                            <button type="button" className={CHIP} onClick={() => void toggle(p)}>
-                              {p.enabled ? "Disable" : "Enable"}
-                            </button>
-                          )}
-                          {removable(p) && (
-                            <button type="button" className={CHIP} onClick={() => setRemoving(p)}>
-                              Remove
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul aria-label="Plugins" aria-busy={!list && !error} className="rows">
+            {list?.map((p) => {
+              const st = statusOf(p);
+              const on = p.name === shown?.name;
+              const dead = unusable(p);
+              return (
+                <li
+                  key={p.name}
+                  aria-current={on || undefined}
+                  className={dead ? "opacity-[0.62]" : undefined}
+                  onClick={() => setSel(p.name)}
+                  onContextMenu={(e) => rowMenu(e, p)}
+                >
+                  <div className="flex min-w-0 flex-auto flex-col gap-0.5">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        className="text-left font-semibold"
+                        onClick={() => setSel(p.name)}
+                      >
+                        {p.title}
+                      </button>
+                      <span className={KIND_TAG}>{KIND[p.kind]}</span>
+                      {p.personal && <span className={ME_TAG}>Personal</span>}
+                      {!dead && p.problem && p.status !== "failed" && (
+                        <span className={ME_TAG}>{p.problem}</span>
+                      )}
+                      {p.replaces && <span className={ME_TAG}>Replaces built-in {p.replaces}</span>}
+                    </span>
+                    <span className="mono truncate text-meta text-t2">
+                      {subline(p)}
+                      {pack(p) && !dead && ` · ${stylesCell(p)}`}
+                    </span>
+                    {dead && <span className="text-meta text-t2">{problemCell(p)}</span>}
+                  </div>
+                  <span className="flex shrink-0 flex-col items-end gap-0.5">
+                    <span className={`flex items-center gap-1.5 font-semibold ${toneText(st)}`}>
+                      <Dot ok={st.ok} tone={st.tone} />
+                      {p.provider ? "Added" : st.text}
+                    </span>
+                    {st.sub && <span className="mono text-micro text-t2">{st.sub}</span>}
+                  </span>
+                  <button
+                    type="button"
+                    className="mo"
+                    aria-label={`More for ${p.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      rowMenu(e, p);
+                    }}
+                  >
+                    <MoreHorizontal size={16} aria-hidden />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
-      </main>
+      </div>
       {shown && (
         <PluginPanel
           key={shown.name}
@@ -359,23 +296,22 @@ export function PluginsScreen() {
         open={!!removing}
         onClose={() => setRemoving(null)}
         title={`Remove ${removing?.title}?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key px-[18px]"
+              onClick={() => removing && void remove(removing)}
+            >
+              Remove
+            </button>
+          ),
+        }}
       >
-        <p className="mb-4 text-[13px] text-t2">
+        <p className="m-0 text-ui text-t2">
           {removing?.provider && "Its provider goes too. "}The folder stays in{" "}
           {removing?.origin === "yours" ? "~/.helm/plugins/" : "plugins/"}.
         </p>
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            className="chip danger font-semibold"
-            onClick={() => removing && void remove(removing)}
-          >
-            Remove
-          </button>
-          <button type="button" className="chip bevel" onClick={() => setRemoving(null)}>
-            Cancel
-          </button>
-        </div>
       </Modal>
     </>
   );
@@ -731,7 +667,7 @@ function Added({ title, onDone }: { title: string; onDone: () => void }) {
       </div>
       <span className="text-[12px] text-t2">Next: use it for the Assistant.</span>
       <div className="flex gap-1.5">
-        <Link href={hubHref("assistant")} className={`${CHIP} bg-a1 font-semibold text-on1`}>
+        <Link href={settingsHref("assistant")} className={`${CHIP} bg-a1 font-semibold text-on1`}>
           Open Assistant
         </Link>
         <button type="button" className={CHIP} onClick={onDone}>
@@ -752,10 +688,10 @@ function AlreadyAdded({ title }: { title: string }) {
         {title} added
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Link href={hubHref("providers")} className={CHIP}>
+        <Link href={settingsHref("providers")} className={CHIP}>
           Open in Providers
         </Link>
-        <Link href={hubHref("assistant")} className={CHIP}>
+        <Link href={settingsHref("assistant")} className={CHIP}>
           Open Assistant
         </Link>
       </div>

@@ -1,71 +1,124 @@
 "use client";
-// Settings (docs/mock/Settings.dc.html): Account, Appearance, Password and Sign out; one column on a phone.
+// Settings › You (plan 62 P5; RedesignHubSystem S1, S11; ModelsSystem M17): Account (name, email, roles, the password
+// as a dialog, Sign out), Appearance (the themes) and Memory (the Assistant's memory, yours only).
 import { useActionState, useEffect, useState } from "react";
 import { useTheme } from "next-themes";
-import { Check, CircleAlert, LogOut } from "lucide-react";
+import { Check, LogOut, X } from "lucide-react";
 import { changePassword, signout, type PasswordState } from "@/app/(auth)/actions";
+import { MemoryList } from "@/components/assistant/assistant";
+import { countLine } from "@/components/assistant/page";
+import { ErrorNote, Modal, PageHeader } from "@/components/kit";
 import { useUser } from "@/components/shell";
+import type { S } from "@/lib/api";
 import { THEMES } from "@/lib/themes";
 
-const PANEL =
-  "panel flex min-w-0 flex-col gap-3.5 px-[18px] pt-4 pb-[18px] max-sm:gap-3 max-sm:rounded-[22px_22px_22px_10px] max-sm:p-3.5";
-const H2 = "m-0 font-display text-base font-bold";
+type MemoryItem = S<"AssistantMemoryItem">;
 
-export function SettingsScreen() {
+const PANEL = "panel flex min-w-0 flex-col gap-3.5 px-[18px] pt-4 pb-[18px] max-sm:p-3.5";
+
+/** Account: who you are, the password (Change… opens its dialog) and Sign out. */
+export function AccountSection() {
+  const user = useUser();
+  const [pw, setPw] = useState(false);
+  const [done, setDone] = useState(false);
   return (
-    <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6">
-      <h1 className="font-display text-[22px] font-bold tracking-[0.01em] max-sm:text-xl">
-        Settings
-      </h1>
-      <div className="grid max-w-[1240px] items-start gap-4 lg:grid-cols-[420px_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:[grid-template-areas:'acct_look'_'pass_look'_'pass_out']">
-        <Account />
-        <Appearance />
-        <Password />
-        <section aria-labelledby="set-out" className={`${PANEL} lg:[grid-area:out]`}>
-          <h2 id="set-out" className={H2}>
-            Sign out
-          </h2>
-          <form action={signout}>
-            <button
-              type="submit"
-              className="bevel inline-flex h-10 items-center gap-2 rounded-xl border-0 bg-s4 px-4 text-[13px] font-medium"
-            >
-              <LogOut size={16} strokeWidth={1.75} aria-hidden /> Sign out
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Account" />
+      <section aria-label="Account" className={`${PANEL} max-w-[560px]`}>
+        {user ? (
+          <dl className="m-0 grid grid-cols-[88px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 text-ui">
+            <dt className="label">Name</dt>
+            <dd className="m-0 truncate font-semibold">{user.name}</dd>
+            <dt className="label">Email</dt>
+            <dd className="mono m-0 truncate text-meta">{user.email}</dd>
+            <dt className="label">Roles</dt>
+            <dd className="m-0 flex flex-wrap gap-1.5">
+              {user.roles.map((r) => (
+                <span key={r} className={r === "admin" ? "tag tag-accent" : "tag"}>
+                  {r}
+                </span>
+              ))}
+            </dd>
+            <dt className="label">Password</dt>
+            <dd className="m-0 flex items-center gap-3">
+              <span aria-hidden className="mono text-t2">
+                ••••••••
+              </span>
+              <button
+                type="button"
+                className="chip h-7"
+                onClick={() => {
+                  setDone(false);
+                  setPw(true);
+                }}
+              >
+                Change…
+              </button>
+            </dd>
+          </dl>
+        ) : (
+          <p className="m-0 text-ui text-t2">Your account can&apos;t be loaded right now.</p>
+        )}
+        {done && (
+          <p role="status" className="m-0 flex items-center gap-2 text-meta text-[var(--t1b)]">
+            <Check size={14} strokeWidth={2.5} aria-hidden className="shrink-0 text-a1" />
+            Changed · other sessions signed out
+          </p>
+        )}
+      </section>
+      <form action={signout} className="self-start">
+        <button type="submit" className="chip h-9 gap-2">
+          <LogOut size={16} strokeWidth={1.75} aria-hidden /> Sign out
+        </button>
+      </form>
+      <Modal
+        open={pw}
+        onClose={() => setPw(false)}
+        title="Change password"
+        width="w-[min(92vw,420px)]"
+        foot={{
+          actions: (
+            <button type="submit" form="pw-form" className="key h-key px-[18px]">
+              Change
             </button>
-          </form>
-        </section>
-      </div>
-    </main>
+          ),
+        }}
+      >
+        <Password
+          onDone={() => {
+            setPw(false);
+            setDone(true);
+          }}
+        />
+      </Modal>
+    </div>
   );
 }
 
-/** Name, email and roles from /auth/me (the shell's user). */
-function Account() {
-  const user = useUser();
+/** Appearance: the themes, applied at once on this device. */
+export function AppearanceSection() {
   return (
-    <section aria-labelledby="set-acct" className={`${PANEL} lg:[grid-area:acct]`}>
-      <h2 id="set-acct" className={H2}>
-        Account
-      </h2>
-      {user ? (
-        <dl className="m-0 grid grid-cols-[72px_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5 text-[13px]">
-          <dt className="label">Name</dt>
-          <dd className="m-0 truncate font-semibold">{user.name}</dd>
-          <dt className="label">Email</dt>
-          <dd className="mono m-0 truncate text-[12px]">{user.email}</dd>
-          <dt className="label">Roles</dt>
-          <dd className="m-0 flex flex-wrap gap-1.5">
-            {user.roles.map((r) => (
-              <span key={r} className={r === "admin" ? "tag tag-accent" : "tag"}>
-                {r}
-              </span>
-            ))}
-          </dd>
-        </dl>
-      ) : (
-        <p className="m-0 text-[13px] text-t2">Your account can&apos;t be loaded right now.</p>
-      )}
-    </section>
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Appearance" />
+      <Appearance />
+    </div>
+  );
+}
+
+/** Memory: what the Assistant keeps about you (yours only; also in its drawer). */
+export function MemorySection() {
+  const [items, setItems] = useState<MemoryItem[] | null>(null);
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Memory">
+        {items && <span className="text-meta text-t2">{countLine(items)}</span>}
+      </PageHeader>
+      <section aria-label="Memory" className={`${PANEL} max-w-[860px]`}>
+        <div className="ast inline">
+          <MemoryList onItems={setItems} />
+        </div>
+      </section>
+    </div>
   );
 }
 
@@ -80,12 +133,9 @@ function Appearance() {
   }, []);
   const current = mounted ? theme : "forest";
   return (
-    <section aria-labelledby="set-look" className={`${PANEL} lg:[grid-area:look]`}>
-      <h2 id="set-look" className={H2}>
-        Appearance
-      </h2>
+    <section aria-label="Appearance" className={`${PANEL} max-w-[860px]`}>
       <fieldset className="m-0 min-w-0 border-0 p-0">
-        <legend className="label pb-2.5">Theme · applies at once, saved on this device</legend>
+        <legend className="label pb-2.5">Theme · this device</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
           {THEMES.map((t) => {
             const name = t.label.replace(/ \(light\)$/, "");
@@ -139,165 +189,135 @@ function Appearance() {
   );
 }
 
-/** Rule bullet: grey, met (accent) or broken (red). */
+/** Rule line: ✓ met (accent), ✗ broken (red), else grey. */
 function Rule({ state, children }: { state?: "ok" | "bad"; children: React.ReactNode }) {
   const tone = state === "ok" ? "text-[var(--t1b)]" : state === "bad" ? "text-bad" : "";
-  const dot = state === "ok" ? "bg-a1" : state === "bad" ? "bg-bad" : "bg-line";
   return (
     <li className={`flex items-center gap-1.5 ${tone}`}>
-      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />
+      {state === "ok" ? (
+        <Check size={12} strokeWidth={2.5} aria-hidden className="text-a1" />
+      ) : state === "bad" ? (
+        <X size={12} strokeWidth={2.5} aria-hidden />
+      ) : (
+        <span aria-hidden className="size-1.5 rounded-full bg-line" />
+      )}
       {children}
     </li>
   );
 }
 
 const Err = ({ id, children }: { id: string; children: React.ReactNode }) => (
-  <p id={id} className="m-0 text-[12px] leading-[17px] text-bad">
+  <p id={id} className="m-0 text-meta text-bad">
     {children}
   </p>
 );
 
-/** Current / new / confirm; the rules are checked here first, then by auth_service. */
-function Password() {
-  const [state, action, pending] = useActionState<PasswordState, FormData>(
-    changePassword,
-    undefined,
-  );
+/** The Change password dialog's form (M17): current / new / confirm, checked here first, then by auth_service; its
+ * errors under each field, the server's own above the footer. `onDone` once changed. */
+function Password({ onDone }: { onDone: () => void }) {
+  const [state, action] = useActionState<PasswordState, FormData>(changePassword, undefined);
   const [cur, setCur] = useState("");
   const [next, setNext] = useState("");
   const [cfm, setCfm] = useState("");
   const [tried, setTried] = useState(false);
   // what the server answered, and for which values (typing again clears its marks)
   const [seen, setSeen] = useState<{ s: PasswordState; cur: string; next: string }>();
-  if (state !== seen?.s) {
-    setSeen({ s: state, cur, next });
-    if (state?.done) {
-      setCur("");
-      setNext("");
-      setCfm("");
-      setTried(false);
-    }
-  }
+  if (state !== seen?.s) setSeen({ s: state, cur, next });
+  useEffect(() => {
+    if (state?.done) onDone();
+  }, [state, onDone]);
   const server = seen?.s;
   const wrong = server?.wrong && seen?.cur === cur;
   const common = server?.rule === "common" && seen?.next === next;
   const short = next.length < 10;
   const lengthBad = (tried && short) || (server?.rule === "length" && seen?.next === next);
   const mismatch = tried && cfm !== next;
-  const ruleBad = lengthBad || common;
-  // under Confirm; right under New once one fails (as the board)
-  const rules = (
-    <ul id="pw-rules" className="m-0 flex list-none flex-col gap-1 p-0 text-[12px] text-t2">
-      <Rule state={lengthBad ? "bad" : next && !short ? "ok" : undefined}>
-        At least 10 characters
-      </Rule>
-      <Rule state={common ? "bad" : tried ? "ok" : undefined}>Not a common password</Rule>
-    </ul>
-  );
-  const failed = tried && (!cur || short || mismatch || wrong || common || !!server?.error);
+  const other = tried && !!server?.error && !wrong && !common;
   return (
-    <section aria-labelledby="set-pass" className={`${PANEL} lg:[grid-area:pass]`}>
-      <h2 id="set-pass" className={H2}>
-        Password
-      </h2>
-      <form
-        action={action}
-        className="flex flex-col gap-3.5"
-        onSubmit={(e) => {
-          setTried(true);
-          if (!cur || short || cfm !== next) e.preventDefault();
-        }}
-      >
-        {failed && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-[12px_12px_12px_6px] bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-3 py-2.5 text-[13px] leading-[18px] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--bad)_45%,transparent)]"
-          >
-            <CircleAlert size={14} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
-            <span>
-              {server?.error && !wrong && !common ? server.error : "Password not changed."}
-            </span>
-          </div>
+    <form
+      id="pw-form"
+      action={action}
+      className="flex flex-col gap-3.5"
+      onSubmit={(e) => {
+        setTried(true);
+        if (!cur || short || cfm !== next) e.preventDefault();
+      }}
+    >
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="pw-cur" className="label">
+          Current
+        </label>
+        <input
+          id="pw-cur"
+          name="current"
+          className="in aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)]"
+          type="password"
+          autoComplete="current-password"
+          value={cur}
+          onChange={(e) => setCur(e.target.value)}
+          aria-invalid={(tried && !cur) || wrong || undefined}
+          aria-describedby={wrong ? "pw-cur-e" : tried && !cur ? "pw-cur-m" : undefined}
+        />
+        {tried && !cur && <Err id="pw-cur-m">Enter your current password.</Err>}
+        {wrong && (
+          <>
+            <Err id="pw-cur-e">Current password is incorrect.</Err>
+            <p className="m-0 text-meta text-t2">
+              5 wrong tries in 15 minutes sign you out here too.
+            </p>
+          </>
         )}
-        {server?.done && !tried && (
-          <p role="status" className="m-0 flex items-start gap-2 text-[13px] text-[var(--t1b)]">
-            <Check size={14} strokeWidth={2.5} aria-hidden className="mt-0.5 shrink-0 text-a1" />
-            Password changed. Your other sessions are signed out.
-          </p>
-        )}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pw-cur" className="label">
-            Current password
-          </label>
-          <input
-            id="pw-cur"
-            name="current"
-            className="in aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)]"
-            type="password"
-            autoComplete="current-password"
-            value={cur}
-            onChange={(e) => setCur(e.target.value)}
-            aria-invalid={(tried && !cur) || wrong || undefined}
-            aria-describedby={wrong ? "pw-cur-e" : tried && !cur ? "pw-cur-m" : undefined}
-          />
-          {tried && !cur && <Err id="pw-cur-m">Enter your current password.</Err>}
-          {wrong && (
-            <>
-              <Err id="pw-cur-e">Current password is incorrect.</Err>
-              <p className="m-0 text-[12px] leading-[17px] text-t2">
-                5 wrong tries in 15 minutes sign you out here too.
-              </p>
-            </>
-          )}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pw-new" className="label">
-            New password
-          </label>
-          <input
-            id="pw-new"
-            name="new"
-            className="in aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)]"
-            type="password"
-            autoComplete="new-password"
-            maxLength={256}
-            value={next}
-            onChange={(e) => setNext(e.target.value)}
-            aria-invalid={lengthBad || common || undefined}
-            aria-describedby="pw-rules"
-          />
-        </div>
-        {ruleBad && rules}
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="pw-cfm" className="label">
-            Confirm
-          </label>
-          <input
-            id="pw-cfm"
-            name="confirm"
-            className="in aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)]"
-            type="password"
-            autoComplete="new-password"
-            value={cfm}
-            onChange={(e) => setCfm(e.target.value)}
-            aria-invalid={mismatch || undefined}
-            aria-describedby={mismatch ? "pw-cfm-e" : undefined}
-          />
-          {mismatch && <Err id="pw-cfm-e">Does not match.</Err>}
-        </div>
-        {!ruleBad && rules}
-        <p className="m-0 flex items-start gap-2 rounded-[12px_12px_12px_6px] bg-s2 px-3 py-2.5 text-[12px] leading-[17px] text-[var(--t1b)]">
-          <CircleAlert size={14} strokeWidth={2} aria-hidden className="mt-0.5 shrink-0" />
-          <span>Changing it signs you out everywhere else.</span>
-        </p>
-        <button
-          type="submit"
-          className="key h-11 self-start rounded-[14px] px-[18px] text-sm"
-          disabled={pending}
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="pw-new" className="label">
+          New
+        </label>
+        <input
+          id="pw-new"
+          name="new"
+          className="in aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)]"
+          type="password"
+          autoComplete="new-password"
+          maxLength={256}
+          value={next}
+          onChange={(e) => setNext(e.target.value)}
+          aria-invalid={lengthBad || common || undefined}
+          aria-describedby="pw-rules"
+        />
+        <ul
+          id="pw-rules"
+          className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-meta text-t2"
         >
-          Change password
-        </button>
-      </form>
-    </section>
+          <Rule state={lengthBad ? "bad" : next && !short ? "ok" : undefined}>
+            At least 10 characters
+          </Rule>
+          <Rule state={common ? "bad" : tried && next && !short ? "ok" : undefined}>
+            Not a common password
+          </Rule>
+        </ul>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="pw-cfm" className="label">
+          Confirm
+        </label>
+        <input
+          id="pw-cfm"
+          name="confirm"
+          className="in aria-invalid:shadow-[inset_0_0_0_2px_var(--bad)]"
+          type="password"
+          autoComplete="new-password"
+          value={cfm}
+          onChange={(e) => setCfm(e.target.value)}
+          aria-invalid={mismatch || undefined}
+          aria-describedby={mismatch ? "pw-cfm-e" : undefined}
+        />
+        {mismatch && <Err id="pw-cfm-e">Does not match.</Err>}
+      </div>
+      {other ? (
+        <ErrorNote>Password not changed. {server!.error}</ErrorNote>
+      ) : (
+        <p className="m-0 text-meta text-t2">Signs you out everywhere else.</p>
+      )}
+    </form>
   );
 }

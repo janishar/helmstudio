@@ -271,7 +271,7 @@ describe("the drawer", () => {
   const admin = { ...user, roles: ["user", "admin"] } as S<"User">;
   const drawer = () => screen.getByRole("complementary", { name: "Assistant" });
 
-  it("off: Assistant stays in the dock and ⌘J opens the message; anyone else is told their admin did it, with no Hub", async () => {
+  it("off: Assistant stays in the dock and ⌘J opens the message; anyone else is told their admin did it, with no Settings button", async () => {
     off({ set_up: true });
     render(<AppShell user={user}>x</AppShell>);
     await screen.findByRole("button", { name: "Assistant" });
@@ -280,10 +280,10 @@ describe("the drawer", () => {
     expect(within(drawer()).getByText("Your admin turned it off.")).toBeTruthy();
     expect(within(drawer()).queryByRole("button", { name: "Turn on" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Message the assistant" })).toBeNull();
-    expect(within(drawer()).queryByRole("button", { name: "Hub" })).toBeNull();
+    expect(within(drawer()).queryByRole("button", { name: "Settings" })).toBeNull();
   });
 
-  it("not set up: anyone else asks their admin, no button; an admin gets Set up, which opens Hub's form", async () => {
+  it("not set up: anyone else asks their admin, no button; an admin gets Set up, which opens Settings › Assistant's form", async () => {
     off({ set_up: false });
     const r = render(<AppShell user={user}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
@@ -297,10 +297,10 @@ describe("the drawer", () => {
     render(<AppShell user={admin}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
     expect(within(drawer()).getByText("Set up the Assistant")).toBeTruthy();
-    expect(within(drawer()).getByText("Opens Hub.")).toBeTruthy();
+    expect(within(drawer()).getByText("Opens Settings.")).toBeTruthy();
     expect(within(drawer()).getByText("Your Claude subscription")).toBeTruthy();
     fireEvent.click(within(drawer()).getByRole("button", { name: "Set up" }));
-    expect(push).toHaveBeenCalledWith("/hub?setup=1");
+    expect(push).toHaveBeenCalledWith("/settings?tab=assistant&setup=1");
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
   });
 
@@ -335,7 +335,7 @@ describe("the drawer", () => {
     });
     render(<AppShell user={admin}>x</AppShell>);
     fireEvent.click(await screen.findByRole("button", { name: "Assistant" }));
-    expect(within(drawer()).getByText("Turn it on for everyone in Hub.")).toBeTruthy();
+    expect(within(drawer()).getByText("Turn it on for everyone in Settings.")).toBeTruthy();
     fireEvent.click(within(drawer()).getByRole("button", { name: "Turn on" }));
     await waitFor(() => expect(put).toHaveBeenCalled());
     expect(put.mock.calls[0][1]).toEqual({
@@ -363,12 +363,12 @@ describe("the drawer", () => {
     fireEvent.click(within(drawer()).getByRole("button", { name: /^Close/ }));
     expect(screen.queryByRole("complementary", { name: "Assistant" })).toBeNull();
     fireEvent.keyDown(window, { key: "j", metaKey: true });
-    expect(within(drawer()).getByText("Opens Hub.")).toBeTruthy(); // reopened by you
-    fireEvent.click(within(drawer()).getByRole("button", { name: "Hub" }));
-    expect(push).toHaveBeenCalledWith("/hub");
+    expect(within(drawer()).getByText("Opens Settings.")).toBeTruthy(); // reopened by you
+    fireEvent.click(within(drawer()).getByRole("button", { name: "Settings" }));
+    expect(push).toHaveBeenCalledWith("/settings?tab=assistant");
   });
 
-  it("the rail: anyone has the Assistant with ⌘J; Hub and System only for an admin, in the Settings menu", async () => {
+  it("the rail: anyone has the Assistant with ⌘J; Hub and System live in Settings (plan 62 P5)", async () => {
     serve();
     const r = render(<AppShell user={user}>x</AppShell>);
     const chat = await screen.findByRole("button", { name: "Assistant" });
@@ -378,10 +378,9 @@ describe("the drawer", () => {
     expect(screen.queryByRole("link", { name: "Plugins" })).toBeNull();
     r.unmount();
     render(<AppShell user={{ ...user, roles: ["user", "admin"] }}>x</AppShell>);
-    fireEvent.click(await screen.findByRole("button", { name: "Settings" }));
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getByText("Hub")).toBeTruthy();
-    expect(within(menu).getByText("System")).toBeTruthy();
+    expect((await screen.findByRole("link", { name: "Settings" })).getAttribute("href")).toBe(
+      "/settings",
+    );
   });
 
   it("says a hidden tab's summary is hidden", async () => {
@@ -638,7 +637,12 @@ describe("a turn's actions in this tab", () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(push).not.toHaveBeenCalled();
     expect(posts[0]).toMatchObject({
-      results: [{ status: "failed", line: { text: "Can't go there · System is for admins only" } }],
+      results: [
+        {
+          status: "failed",
+          line: { text: "Can't go there · Settings › Studio is for admins only" },
+        },
+      ],
     });
   });
 });

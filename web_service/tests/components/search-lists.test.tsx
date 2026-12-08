@@ -279,7 +279,7 @@ describe("the pickers", () => {
 });
 
 describe("API keys", () => {
-  it("revoked keys hide behind Show revoked, the foot counts them", async () => {
+  it("revoked keys sit under Revoked, each tab with its count (plan 62 P5 S10)", async () => {
     const key = (id: string, client: string, revoked_at: string | null) => ({
       id,
       client,
@@ -298,8 +298,11 @@ describe("API keys", () => {
     render(<ApiKeysAdmin />);
     await screen.findByText("web");
     expect(screen.queryByText("old")).toBeNull();
-    expect(await screen.findByText(/1 active.*1 revoked hidden/)).toBeTruthy(); // the foot may render a beat later
-    fireEvent.click(screen.getByRole("switch", { name: "Show revoked" }));
+    expect(screen.getByRole("tab", { name: "Active 1" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "Revoked 1" }));
     await waitFor(() => expect(screen.getByText("old")).toBeTruthy());
+    expect(within(screen.getByRole("table")).queryByText("web")).toBeNull();
   });
 });

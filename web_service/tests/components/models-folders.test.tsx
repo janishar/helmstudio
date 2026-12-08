@@ -300,7 +300,7 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     fireEvent.click((await screen.findAllByRole("button", { name: "Base" }))[0]);
     const panel = screen.getByRole("complementary", { name: "Selected model" });
     fireEvent.change(within(panel).getByLabelText("Target host"), { target: { value: "mac" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Download to host" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Download" }));
     const dlg = await screen.findByRole("dialog", { name: /^Download Qwen Image 2.1 · Base/ });
     const pick = within(dlg).getByRole("radiogroup", { name: "Folder" });
     const radios = within(pick).getAllByRole("radio");
@@ -324,7 +324,7 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     fireEvent.click((await screen.findAllByRole("button", { name: "Base" }))[0]);
     const panel = screen.getByRole("complementary", { name: "Selected model" });
     fireEvent.change(within(panel).getByLabelText("Target host"), { target: { value: "mac" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Download to host" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Download" }));
     const dlg = await screen.findByRole("dialog", { name: /^Download Qwen Image 2.1 · Base/ });
     const radios = within(within(dlg).getByRole("radiogroup", { name: "Folder" })).getAllByRole(
       "radio",
@@ -338,7 +338,7 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     fireEvent.click((await screen.findAllByRole("button", { name: "Turbo" }))[0]);
     const panel = screen.getByRole("complementary", { name: "Selected model" });
     fireEvent.change(within(panel).getByLabelText("Target host"), { target: { value: "mac" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Delete from host" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Delete…" }));
     const dlg = await screen.findByRole("dialog", {
       name: "Delete Qwen Image 2.1 · Turbo from mac?",
     });
@@ -362,7 +362,7 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     fireEvent.click((await screen.findAllByRole("button", { name: "Turbo" }))[0]);
     const panel = screen.getByRole("complementary", { name: "Selected model" });
     fireEvent.change(within(panel).getByLabelText("Target host"), { target: { value: "mac" } });
-    fireEvent.click(within(panel).getByRole("button", { name: "Delete from host" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Delete…" }));
     const dlg = await screen.findByRole("dialog", {
       name: "Delete Qwen Image 2.1 · Turbo from mac?",
     });
@@ -390,8 +390,8 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
       "Show in Finder",
       "Mac",
       "T9",
-      "Download to host…",
-      "Delete from host…",
+      "Download…",
+      "Delete…",
     ]);
     expect([...document.querySelectorAll(".cm .hd")].map((h) => h.textContent)).toContain(
       "Copies on mac",

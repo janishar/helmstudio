@@ -77,7 +77,7 @@ const pick = (name: string) => act(() => fireEvent.click(item(name)));
 const list = models as unknown as S<"ModelList">;
 
 describe("Models", () => {
-  it("a model card: Open, Licence, Download to host… (greyed with its reason), Delete from host…", async () => {
+  it("a model row: Open, Licence, Download… (greyed with its reason), Delete…", async () => {
     answer("GET", {
       "/v1/studio/models": () => ({ data: list }),
       "/v1/studio/admin/model-jobs": () => ({ data: { jobs: [] } }),
@@ -87,22 +87,16 @@ describe("Models", () => {
     const base = (await screen.findAllByRole("button", { name: "Base" }))[0];
     rightClick(base);
     expect(header()).toBe("Qwen Image 2.1 · Base");
-    expect(labels()).toEqual([
-      "Open",
-      "Licence",
-      "Show in Finder",
-      "Download to host…",
-      "Delete from host…",
-    ]);
+    expect(labels()).toEqual(["Open", "Licence", "Show in Finder", "Download…", "Delete…"]);
     expect(why(item("Show in Finder"))).toBe("Not on gpu1"); // ModelFolders 5c: greyed, saying why
-    expect(item("Delete from host…").className).toContain("danger");
+    expect(item("Delete…").className).toContain("danger");
     pick("Licence");
     expect(await screen.findByRole("dialog", { name: /^Licence · / })).toBeTruthy();
     // LTX-2.5 · Distilled names no licence: Licence and Download are greyed with why
     rightClick(screen.getByRole("button", { name: "Distilled" }));
     expect(item("Licence").getAttribute("aria-disabled")).toBe("true");
-    expect(item("Download to host…").getAttribute("aria-disabled")).toBe("true");
-    pick("Delete from host…");
+    expect(item("Download…").getAttribute("aria-disabled")).toBe("true");
+    pick("Delete…");
     expect(
       await screen.findByRole("dialog", { name: "Delete LTX-2.5 · Distilled from mac?" }),
     ).toBeTruthy();
@@ -144,9 +138,9 @@ describe("Libraries", () => {
     render(<ModelsScreen tab="loras" />);
     const tile = (await screen.findAllByText("my-sketch-style"))[0].closest("li")!;
     rightClick(tile);
-    expect(labels()).toEqual(["Rename", "Delete"]);
-    pick("Delete");
-    expect(await screen.findByRole("dialog", { name: "Delete this LoRA?" })).toBeTruthy();
+    expect(labels()).toEqual(["Rename", "Delete…"]);
+    pick("Delete…");
+    expect(await screen.findByRole("dialog", { name: "Delete my-sketch-style?" })).toBeTruthy();
   });
 
   it("Create's Add LoRA: Add puts it on the stack; a LoRA that does not fit is greyed", async () => {
@@ -248,7 +242,7 @@ describe("Libraries", () => {
 });
 
 describe("Hub and System", () => {
-  it("a provider: Test, Edit, Disable, Delete… (its card)", async () => {
+  it("a provider: Test, Edit…, Disable, Copy URL, Delete… (its card)", async () => {
     const tests: unknown[] = [];
     answer("GET", {
       "/v1/studio/admin/providers": () => ({ data: providers }),
@@ -264,21 +258,23 @@ describe("Hub and System", () => {
       },
     });
     render(<ProvidersAdmin />);
-    const row = (await screen.findByText(providers.providers[0].title!)).closest("tr")!;
+    const row = (await screen.findByText(providers.providers[0].title!)).closest("li")!;
     rightClick(row);
-    expect(labels()).toEqual(["Test", "Edit", "Disable", "Delete…"]);
-    expect(item("Disable").className).toContain("danger");
+    expect(labels()).toEqual(["Test", "Edit…", "Disable", "Copy URL", "Delete…"]);
+    expect(item("Delete…").className).toContain("danger");
     pick("Test");
     await waitFor(() => expect(tests).toHaveLength(1));
     rightClick(row);
     pick("Delete…");
-    expect(await screen.findByRole("dialog", { name: "Delete this provider?" })).toBeTruthy();
+    expect(
+      await screen.findByRole("dialog", { name: `Delete ${providers.providers[0].title}?` }),
+    ).toBeTruthy();
   });
 
   it("a plugin: Open in Providers or Add as provider, Open Assistant, Remove…; a faded row Remove only", async () => {
     answer("GET", { "/v1/studio/admin/plugins": () => ({ data: plugins }) });
     render(<PluginsScreen />);
-    const row = (name: string) => screen.getAllByText(name)[0].closest("tr")!;
+    const row = (name: string) => screen.getAllByText(name)[0].closest("li")!;
     await screen.findAllByText("Your Claude subscription");
     rightClick(row("Your Claude subscription"));
     expect(labels()).toEqual(["Open in Providers", "Open Assistant", "Remove…"]);
@@ -302,16 +298,17 @@ describe("Hub and System", () => {
       },
     });
     render(<PluginsScreen />);
-    const row = (await screen.findByText("Code styles", { selector: "button" })).closest("tr")!;
+    const row = (await screen.findByText("Code styles", { selector: "button" })).closest("li")!;
     rightClick(row);
     expect(labels()).toEqual(["Disable"]); // built in: no Remove
     pick("Disable");
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(within(row).queryByRole("button", { name: "Remove" })).toBeNull();
-    expect(await within(row).findByRole("button", { name: "Enable" })).toBeTruthy();
+    // plan 62 P5 (S4): no buttons in the row, its ⋯ holds them
+    fireEvent.click(within(row).getByRole("button", { name: "More for Code styles" }));
+    expect(labels()).toEqual(["Enable"]);
   });
 
-  it("a user: Roles…, Reset password…, Disable; the root admin's row has none", async () => {
+  it("a user: Copy email, Roles…, Reset password…, Disable… (a dialog); the root admin's greyed", async () => {
     const user = (id: string, name: string, roles: string[]) =>
       ({
         id,
@@ -332,16 +329,24 @@ describe("Hub and System", () => {
     render(
       <UsersAdmin initialUsers={[user("1", "root", ["admin"]), user("2", "asha", ["user"])]} />,
     );
+    // plan 62 P5 (M12): the root admin's row has Copy email, the rest greyed Locked · .env
     rightClick(screen.getByText("root").closest("tr")!);
-    expect(document.querySelector(".cm")).toBeNull();
-    rightClick(screen.getByText("asha").closest("tr")!);
+    expect(labels()).toEqual(["Copy email", "Roles…", "Reset password…"]);
+    expect(
+      [...document.querySelectorAll(".cm [aria-disabled=true]")].map((b) => b.textContent),
+    ).toEqual(["Roles…", "Reset password…"]);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    // the ⋯ opens the same menu
+    fireEvent.click(screen.getByRole("button", { name: "More for asha" }));
     expect(header()).toBe("asha · asha@studio.test");
-    expect(labels()).toEqual(["Roles…", "Reset password…", "Disable"]);
-    pick("Disable");
+    expect(labels()).toEqual(["Copy email", "Roles…", "Reset password…", "Disable…"]);
+    pick("Disable…");
+    const dlg = await screen.findByRole("dialog", { name: "Disable asha?" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Disable" }));
     await waitFor(() => expect(puts).toEqual([{ disabled: true }]));
   });
 
-  it("a host: Unload all…, Evict all…; a resident component: Pin, Unload… with their cards", async () => {
+  it("a host: Settings…, Unload all…, Evict all…; a resident component: Pin, Unload… with their cards", async () => {
     answer("GET", {
       "/v1/studio/hosts": () => ({ data: hostList }),
       "/v1/studio/queue": () => ({ data: { runs: [] } }),
@@ -353,15 +358,18 @@ describe("Hub and System", () => {
       r.getAttribute("aria-label")!.startsWith("mac"),
     )!;
     rightClick(section);
-    expect(labels()).toEqual(["Unload all…", "Evict all…"]);
+    expect(labels()).toEqual(["Settings…", "Unload all…", "Evict all…"]);
     pick("Evict all…");
     expect(await screen.findByRole("dialog", { name: "Evict all on mac?" })).toBeTruthy();
-    const unload = within(section).getAllByRole("button", { name: /^Unload (?!all)/ })[0];
-    rightClick(unload.parentElement!);
+    // a resident component's own ⋯ (M13)
+    const more = within(section)
+      .getAllByRole("button", { name: /^More for / })
+      .find((b) => b.getAttribute("aria-label") !== "More for mac")!;
+    fireEvent.click(more);
     expect(labels()).toEqual(["Pin", "Unload…"]);
   });
 
-  it("a host card: a click anywhere picks its host; ?host= opens with it picked", async () => {
+  it("a host's Settings… opens its dialog (no side panel); ?host= opens it (M14)", async () => {
     const two = {
       ...hostList,
       hosts: [...hostList.hosts, { ...hostList.hosts[0], host: "gpu1" }],
@@ -372,24 +380,20 @@ describe("Hub and System", () => {
       "/v1/studio/models": () => ({ data: list }),
       "/auth/admin/users": () => ({ data: { users: [] } }),
     });
-    const picked = () =>
-      screen
-        .getAllByRole("button", { pressed: true })
-        .map((b) => b.textContent)
-        .filter((t) => t === "mac" || t === "gpu1");
     const card = async (host: string) =>
       (await screen.findAllByRole("region")).find((r) =>
         r.getAttribute("aria-label")!.startsWith(`${host} `),
       )!;
     const { unmount } = render(<HostsAdmin />);
     const mac = await card("mac");
-    expect(picked()).toEqual(["gpu1"]); // the first card by default
-    fireEvent.click(mac.querySelector("span")!); // not the name: anywhere on the card
-    expect(picked()).toEqual(["mac"]);
+    expect(screen.queryByRole("complementary")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(within(mac).getByRole("button", { name: "Settings…" }));
+    const dlg = await screen.findByRole("dialog", { name: "mac · Settings" });
+    expect(within(dlg).getByRole("group", { name: "After run" })).toBeTruthy();
     unmount();
-    render(<HostsAdmin host="mac" />);
-    await card("mac");
-    expect(picked()).toEqual(["mac"]);
+    render(<HostsAdmin host="gpu1" />);
+    expect(await screen.findByRole("dialog", { name: "gpu1 · Settings" })).toBeTruthy();
   });
 
   it("an API key: Copy prefix, Revoke…; a revoked key has none", async () => {
@@ -411,17 +415,19 @@ describe("Hub and System", () => {
     const writeText = vi.fn(() => Promise.resolve());
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     render(<ApiKeysAdmin />);
-    // revoked keys hide until Show revoked (Search.dc.html frame 7)
-    fireEvent.click(await screen.findByRole("switch", { name: "Show revoked" }));
+    // plan 62 P5 (S10, M16): a revoked key, under Revoked, has Copy prefix only
+    fireEvent.click(await screen.findByRole("tab", { name: /^Revoked/ }));
     rightClick((await screen.findByText("old")).closest("tr")!);
-    expect(document.querySelector(".cm")).toBeNull();
-    rightClick(screen.getByText("ci-runner").closest("tr")!);
+    expect(labels()).toEqual(["Copy prefix"]);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: /^Active/ }));
+    rightClick((await screen.findByText("ci-runner")).closest("tr")!);
     expect(header()).toBe("ci-runner · hs_4f2a…");
     expect(labels()).toEqual(["Copy prefix", "Revoke…"]);
     pick("Copy prefix");
     expect(writeText).toHaveBeenCalledWith("hs_4f2a");
     rightClick(screen.getByText("ci-runner").closest("tr")!);
     pick("Revoke…");
-    expect(await screen.findByRole("dialog", { name: "Revoke this key?" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Revoke ci-runner?" })).toBeTruthy();
   });
 });

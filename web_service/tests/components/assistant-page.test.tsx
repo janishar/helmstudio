@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-// Hub › Assistant (components/assistant/page.tsx; plans 32, 33; docs/mock/Assistant.dc.html frames 19, 20, 23):
+// Settings › Assistant (components/assistant/page.tsx; plans 32, 33; docs/mock/Assistant.dc.html frames 19, 20, 23):
 // the admin's sections in the board's order and what each saves (the on/off switch, a plugin's switch, web search's
 // Search with, Auto mode's caps, Context's chat window and the prompt cache table), the setup form (cards greyed
 // while remote models are off, a remote preset's key checked before Save, the models fetched by themselves, Save
-// creating the provider, saving the Assistant on and opening the drawer). Hub is admin only (no read-only page).
+// creating the provider, saving the Assistant on and opening the drawer). Settings › Assistant is admin only (no read-only page).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import assistantOn from "../../../contracts/fixtures/http/AssistantSettings.valid.1.json";
@@ -160,31 +160,17 @@ describe("the admin's page", () => {
         .getAllByRole("region")
         .map((r) => r.getAttribute("aria-label"))
         .filter(Boolean),
-    ).toEqual(["Model", "Tools", "Skills", "Auto mode", "Context", "Memory"]);
+    ).toEqual(["Model", "Tools", "Skills", "Auto mode", "Context"]); // Memory: Settings › You
     expect(screen.queryAllByRole("form")).toEqual([]); // every editor closed until Edit
     expect(screen.getByText("On")).toBeTruthy();
     expect(within(model).getByText("deepseek-chat · thinking off")).toBeTruthy();
     expect(within(model).getByText("remote")).toBeTruthy();
-    expect(
-      within(model).getByText(
-        "Sends your messages, the screen summary and tool results to DeepSeek; never images.",
-      ),
-    ).toBeTruthy();
-    expect(within(model).getByRole("link", { name: "Providers" }).getAttribute("href")).toBe(
-      "/hub?tab=providers",
+    expect(within(model).getByText("Sends to DeepSeek · no images")).toBeTruthy();
+    expect(within(model).getByRole("link", { name: "Set in Providers" }).getAttribute("href")).toBe(
+      "/settings?tab=providers",
     );
-    // plan 33: Hub's header and tabs above the Assistant tab
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hub");
-    expect(
-      within(screen.getByRole("tablist", { name: "Hub sections" }))
-        .getAllByRole("tab")
-        .map((t) => [t.textContent, t.getAttribute("aria-selected")]),
-    ).toEqual([
-      ["Assistant", "true"],
-      ["In pipelines", "false"],
-      ["Providers", "false"],
-      ["Plugins", "false"],
-    ]);
+    // plan 62 P5: its own header with the switch (Settings' nav is the page's)
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Assistant");
     const put = echo();
     fireEvent.click(screen.getByRole("switch", { name: "Assistant on" }));
     await waitFor(() => expect(put).toHaveBeenCalled());
@@ -205,7 +191,7 @@ describe("the admin's page", () => {
     render(<AssistantScreen setup={false} />);
     const tools = await screen.findByRole("region", { name: "Tools" });
     await within(tools).findByText("Media tools");
-    expect(within(tools).getByText("Free, no key. It asks before each search.")).toBeTruthy();
+    expect(within(tools).getByText("Free · asks first")).toBeTruthy();
     expect(
       within(section("Skills"))
         .getByRole("switch", { name: "Animator on" })
@@ -235,12 +221,14 @@ describe("the admin's page", () => {
     serve(settings(), [deepseek, brave]);
     render(<AssistantScreen setup={false} />);
     const shown = await screen.findByRole("region", { name: "Auto mode" });
-    expect(within(shown).getByText("40 takes · 120 GPU minutes an hour")).toBeTruthy();
+    expect(within(shown).getByText("40 takes · 120 GPU min")).toBeTruthy();
     fireEvent.click(within(shown).getByRole("button", { name: "Edit Auto mode" }));
-    const auto = screen.getByRole("form", { name: "Auto mode" });
-    expect((within(auto).getByLabelText("Auto takes, an hour") as HTMLInputElement).value).toBe(
-      "40",
+    // plan 62 P5 (H4): the editor in the side panel
+    const auto = within(screen.getByRole("complementary", { name: "Auto mode editor" })).getByRole(
+      "form",
+      { name: "Auto mode" },
     );
+    expect((within(auto).getByLabelText("Takes") as HTMLInputElement).value).toBe("40");
     fireEvent.change(within(auto).getByLabelText("Messages a minute"), { target: { value: "3" } });
     const put = echo();
     fireEvent.click(within(auto).getByRole("button", { name: "Save" }));
@@ -258,12 +246,12 @@ describe("the admin's page", () => {
         },
       },
     });
+    const rows = within(section("Context")).getAllByRole("row").slice(1); // qwen3-8b: no prompt tokens
+    expect(rows.map((r) => r.textContent)).toEqual(["deepseek-chat4285%"]);
     fireEvent.click(screen.getByRole("button", { name: "Edit Context" }));
     const ctx = screen.getByRole("form", { name: "Context" });
-    expect(within(ctx).getByText("for deepseek-chat")).toBeTruthy();
-    const rows = within(ctx).getAllByRole("row").slice(1); // qwen3-8b has no prompt tokens: not listed
-    expect(rows.map((r) => r.textContent)).toEqual(["DeepSeek · deepseek-chat4285%"]);
-    fireEvent.change(within(ctx).getByRole("spinbutton", { name: /Chat window, tokens/ }), {
+    expect(within(ctx).getByText("tokens · deepseek-chat")).toBeTruthy();
+    fireEvent.change(within(ctx).getByRole("spinbutton", { name: /Chat window/ }), {
       target: { value: "128000" },
     });
     fireEvent.click(within(ctx).getByRole("button", { name: "Save" }));
@@ -273,7 +261,7 @@ describe("the admin's page", () => {
     });
   });
 
-  it("not set up: the form in place of Model; remote cards greyed while remote models are off", async () => {
+  it("not set up: the Model panel opens; remote cards greyed while remote models are off", async () => {
     serve(
       settings({ enabled: false, provider: null, remote_enabled: false, updated_at: null }),
       [],
@@ -294,9 +282,9 @@ describe("the admin's page", () => {
     expect(
       within(form).getByText("Remote ones: remote models are off on this deployment."),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("region", { name: "Tools, Skills, Auto mode, Context, Memory" }),
-    ).toBeTruthy();
+    // plan 62 P5 (H5): the cards stay beside the panel
+    expect(screen.getByRole("complementary", { name: "Model setup" }).contains(form)).toBe(true);
+    expect(screen.getByRole("region", { name: "Tools" })).toBeTruthy();
   });
 
   it("remote models turned off after setup: saves drop web search; a saved remote opens the form on a usable card", async () => {
@@ -442,7 +430,7 @@ describe("the admin's page", () => {
         },
       },
     ]);
-    expect(replace).toHaveBeenCalledWith("/hub");
+    expect(replace).toHaveBeenCalledWith("/settings?tab=assistant");
   });
 
   it("Change opens the form; Cancel goes back", async () => {
@@ -464,7 +452,7 @@ describe("the admin's page", () => {
     render(<AssistantScreen setup={false} />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit Auto mode" }));
     const auto = screen.getByRole("form", { name: "Auto mode" });
-    expect(document.activeElement).toBe(within(auto).getByLabelText("Auto takes, an hour"));
+    expect(document.activeElement).toBe(within(auto).getByLabelText("Takes"));
     fireEvent.change(within(auto).getByLabelText("Messages a minute"), { target: { value: "3" } });
     // Context opens: Auto mode closes, its edit dropped
     fireEvent.click(screen.getByRole("button", { name: "Edit Context" }));
@@ -472,7 +460,7 @@ describe("the admin's page", () => {
     expect(screen.getAllByRole("form").map((f) => f.getAttribute("aria-label"))).toEqual([
       "Context",
     ]);
-    // Change opens Model's editor in its place: Context closes, the rest stays
+    // Change opens Model's editor in the side panel: Context closes, the cards stay
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
     expect(screen.queryByRole("form", { name: "Context" })).toBeNull();
     const form = screen.getByRole("region", { name: "Set up the Model" });
@@ -493,56 +481,5 @@ describe("the admin's page", () => {
     );
     expect(screen.queryAllByRole("form")).toEqual([]);
   });
-
-  it("your own switches: greyed unless your Claude subscription answers; on it, each PUTs its field", async () => {
-    serve(settings(), [deepseek]);
-    render(<AssistantScreen setup={false} />);
-    const model = await screen.findByRole("region", { name: "Model" });
-    for (const name of ["Name my sessions on", "Run my pipeline steps on"]) {
-      const sw = within(model).getByRole("switch", { name }) as HTMLButtonElement;
-      expect([sw.disabled, sw.getAttribute("aria-checked")]).toEqual([true, "false"]);
-    }
-    expect(
-      within(model).getByText("Pick Your Claude subscription as the Model to use these."),
-    ).toBeTruthy();
-    cleanup();
-
-    const bridge = {
-      ...remote,
-      name: "claude-code-bridge",
-      title: "Your Claude subscription",
-      plugin: "claude-code-bridge",
-      owner_id: "u1",
-      models: ["sonnet"],
-      default_model: "sonnet",
-    } as S<"Provider">;
-    serve(settings({ provider: "claude-code-bridge", personal: true }), [bridge], {
-      "/v1/studio/admin/plugins": () => ({
-        plugins: [
-          plugin({
-            name: "claude-code-bridge",
-            title: "Your Claude subscription",
-            kind: "model-provider",
-          }),
-        ],
-      }),
-    });
-    render(<AssistantScreen setup={false} />);
-    const mine = await screen.findByRole("region", { name: "Model" });
-    expect(within(mine).getByText("Only yours. Off by default.")).toBeTruthy();
-    // the server keeps the caller's own choice
-    const put = answer("PUT", {
-      "/v1/studio/admin/assistant": (init) => ({
-        data: (saved = { ...saved, ...(init.body as object), updated_at: "2026-11-29T11:00:00Z" }),
-      }),
-    });
-    fireEvent.click(within(mine).getByRole("switch", { name: "Name my sessions on" }));
-    await waitFor(() => expect(put).toHaveBeenCalled());
-    expect(put.mock.calls[0][1]).toMatchObject({
-      body: { provider: "claude-code-bridge", name_sessions: true },
-    });
-    fireEvent.click(within(mine).getByRole("switch", { name: "Run my pipeline steps on" }));
-    await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
-    expect(put.mock.calls[1][1]).toMatchObject({ body: { run_pipelines: true } });
-  });
+  // your own switches: Settings › In pipelines (agents.test.tsx, plan 62 P5 S3)
 });

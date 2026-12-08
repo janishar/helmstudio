@@ -167,7 +167,7 @@ describe("UpscaleDialog", () => {
     me = { roles: ["admin"] };
     render(<UpscaleDialog take={src} onClose={() => {}} onMade={() => {}} />);
     const link = await screen.findByRole("link", { name: "Memory budget" });
-    expect(link.getAttribute("href")).toBe("/system?tab=hosts&host=mac-studio");
+    expect(link.getAttribute("href")).toBe("/settings?tab=hosts&host=mac-studio");
     me = null;
   });
 });

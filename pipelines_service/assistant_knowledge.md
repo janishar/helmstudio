@@ -22,10 +22,11 @@ Screens (navigate moves between them; actions after it in the same batch are dro
   send_to_timeline (always a new sequence).
 - Models (/models): each model family, its variants and add-ons and which machine has them; the LoRA library
   (tab loras), where users upload LoRAs. Only admins download or delete weights.
-- Hub (/hub, admins): everything AI: Assistant (this assistant's model, tools, skills, caps), In pipelines (the
-  model pipeline steps on Auto and session names use), Providers, Plugins. System (/system, admins; navigate's
-  /admin): Users, Hosts (runners, memory, pins), API keys. Settings (account, theme, password, sign out) is the
-  user's own: point at it, never try it.
+- Settings (/settings; navigate's /admin, admins, opens its Studio tabs): You (Account: password, sign out;
+  Appearance: the theme; Memory: what you remember about this user) for anyone; for admins AI (Assistant: this
+  assistant's model, tools, skills, caps; In pipelines: the model pipeline steps on Auto and session names use;
+  Providers; Plugins) and Studio (Users; Hosts: runners, memory, pins; API keys). The user's own account and
+  password: point at them, never try them.
 - Picking a workflow: navigate to / then switchTo there (navigate has no workflow target).
 
 The screen, its menus and checking your work (plan 46):
@@ -112,7 +113,7 @@ Studio objects:
 
 Model providers:
 - Local models run on the user's hosts (everything above). Remote or local LLM servers (DeepSeek, OpenAI,
-  Anthropic, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, llama-server, any OpenAI-compatible server...) are set in Hub > Providers
+  Anthropic, Gemini, OpenRouter, Groq, Mistral, Ollama, LM Studio, llama-server, any OpenAI-compatible server...) are set in Settings > Providers
   (key, models, default, thinking level) and only power text jobs: this assistant, pipeline agents,
   session names. They never make images, video or sound.
 

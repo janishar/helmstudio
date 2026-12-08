@@ -6164,3 +6164,142 @@ li:is(:hover, :focus-within) > .tmore,
     color: var(--t2);
   }
 }
+
+/* One Settings (plan 62 P5, RedesignHubSystem S1): the section nav, 232 px; a scrolling row on a phone */
+.snav {
+  flex: 0 0 232px;
+  align-self: flex-start;
+  margin: 16px 16px 24px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 10px 16px;
+  border-radius: 24px 24px 24px 10px;
+  background: var(--s1);
+}
+.snav h2 {
+  margin: 0;
+  padding: 4px 10px 0;
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  line-height: var(--text-display--line-height);
+  font-weight: 700;
+}
+.snav .gl {
+  padding: 12px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--t2);
+}
+.snav .si {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--t1b);
+  white-space: nowrap;
+}
+.snav .si:hover {
+  background: var(--s3);
+}
+.snav .si[aria-current="page"] {
+  background: var(--s4);
+  color: var(--t1);
+  font-weight: 600;
+}
+.snav .cn {
+  font: 11px var(--font-mono);
+  color: var(--t2);
+}
+.snav .sdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ln);
+}
+.snav .sdot[data-on] {
+  background: var(--ok);
+}
+@media (max-width: 767px) {
+  .snav {
+    flex: 1 1 100%;
+    margin: 12px 14px 0;
+    align-self: stretch;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    padding: 6px;
+    border-radius: 18px;
+  }
+  .snav .gl {
+    padding: 0 4px 0 10px;
+  }
+  .snav .si .grow {
+    width: 6px;
+  }
+}
+/* Settings › Assistant (HubFull H1–H5): a card's value rows; an editor in the side panel, the pick list in two
+   columns and no second panel inside it */
+.apage .sr {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+.aside.apage .pks {
+  grid-template-columns: 1fr 1fr;
+}
+.aside.apage .pk {
+  min-height: 52px;
+  padding: 8px 10px;
+}
+.aside.apage .sec.panel {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+}
+/* a row's or card's ⋯ (RedesignHubSystem): 28 px round, t2; s4 on hover and while its menu is open */
+.mo {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  color: var(--t2);
+}
+.mo:hover,
+.mo[aria-expanded="true"] {
+  background: var(--s4);
+  color: var(--t1);
+}
+/* Settings' row lists (RedesignHubSystem S4, ModelsSystem): one panel, a row per item (name, tags, a mono line), its
+   ⋯ at the end; a row lifts to s3 on hover, its ⋯ shows */
+.rows {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 24px 24px 24px 10px;
+  background: var(--s1);
+}
+.rows > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 10px 8px 14px;
+  border-radius: 14px 14px 14px 6px;
+  font-size: 13px;
+}
+.rows > li:hover,
+.rows > li[aria-current="true"] {
+  background: var(--s3);
+}

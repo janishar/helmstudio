@@ -2329,7 +2329,7 @@ export function AssistantDrawer({ a }: { a: AssistantApi }) {
   );
 }
 
-/** The header's Hub button (plan 33 37.9: the Blocks icon), admins only: opens Hub. */
+/** The header's Settings button (plan 33 37.9: the Blocks icon), admins only: opens Settings › Assistant (plan 62 P5). */
 function HubButton({ a }: { a: AssistantApi }) {
   const router = useRouter();
   if (!a.status?.can_set_up) return null;
@@ -2337,11 +2337,11 @@ function HubButton({ a }: { a: AssistantApi }) {
     <button
       type="button"
       className="ib"
-      aria-label="Hub"
-      title="Hub"
+      aria-label="Settings"
+      title="Settings"
       onClick={() => {
         a.close();
-        router.push("/hub");
+        router.push("/settings?tab=assistant");
       }}
     >
       <Blocks size={15} strokeWidth={1.75} aria-hidden />
@@ -2422,7 +2422,7 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
           <>
             <p className="sut">The Assistant is off</p>
             <p className="sd">
-              {admin ? "Turn it on for everyone in Hub." : "Your admin turned it off."}
+              {admin ? "Turn it on for everyone in Settings." : "Your admin turned it off."}
             </p>
             {admin && (
               <button type="button" className="sb" disabled={busy} onClick={() => void turnOn()}>
@@ -2447,7 +2447,7 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
               className="sb"
               onClick={() => {
                 a.close();
-                router.push("/hub?setup=1");
+                router.push("/settings?tab=assistant&setup=1");
               }}
             >
               Set up
@@ -2456,7 +2456,7 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
             <p className="fine">
               {a.first
                 ? `Close it now and set up the Assistant later from Assistant or ${shortcut()}.`
-                : "Opens Hub."}
+                : "Opens Settings."}
             </p>
           </>
         ) : (

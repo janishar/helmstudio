@@ -293,7 +293,7 @@ export function UpscaleDialog({
                       <>
                         {" · "}
                         <Link
-                          href={`/system?tab=hosts&host=${encodeURIComponent(plan.host)}`}
+                          href={`/settings?tab=hosts&host=${encodeURIComponent(plan.host)}`}
                           className="lk"
                         >
                           Memory budget
