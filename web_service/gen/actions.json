@@ -5776,6 +5776,16 @@
       "mix"
      ]
     },
+    "mix.inspector": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.console": {
+     "on": [
+      "mix"
+     ]
+    },
     "point.clear_lane": {
      "on": [
       "point"

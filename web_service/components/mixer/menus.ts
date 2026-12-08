@@ -8,6 +8,8 @@ import {
   FolderOpen,
   Library,
   Palette,
+  PanelBottom,
+  PanelRight,
   Pencil,
   Plus,
   Power,
@@ -73,7 +75,35 @@ export type Act = {
   copy: (fx: Effect, value: unknown) => void;
   /** opens Split stems (MX2) on a take, or with none picked */
   split: (take?: string) => void;
+  panels: Panels;
 };
+
+/** The Inspector (right) and the console (bottom), shown or hidden (board MX9, like Timeline's side panel). */
+export type Panels = {
+  inspector: boolean;
+  console: boolean;
+  toggle: (p: "inspector" | "console") => void;
+};
+
+/** The two panel toggles: the header's buttons, their keys and the mix menu's items. */
+export const panelItems = (p: Panels): Item[] => [
+  {
+    id: "mix.inspector",
+    label: "Inspector",
+    icon: PanelRight,
+    keys: "I",
+    checked: p.inspector,
+    onPick: () => p.toggle("inspector"),
+  },
+  {
+    id: "mix.console",
+    label: "Console",
+    icon: PanelBottom,
+    keys: "C",
+    checked: p.console,
+    onPick: () => p.toggle("console"),
+  },
+];
 
 const trackOf = (a: Act, id: string) => a.doc.tracks.find((t) => t.id === id);
 
@@ -139,6 +169,8 @@ export function mixMenu(a: Act): Item[] {
     "-",
     { id: "mix.rename", label: "Rename", icon: Pencil, onPick: () => a.askRename("mix", a.mix.id) },
     { id: "mix.versions", label: "Versions", onPick: a.versions },
+    "-",
+    ...panelItems(a.panels),
     "-",
     { id: "mix.delete", label: "Delete mix", icon: Trash2, danger: true, onPick: () => a.remove() },
   ];
