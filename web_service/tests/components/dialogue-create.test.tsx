@@ -124,6 +124,13 @@ describe("Create on a dialogue template", () => {
       within(modes).getByRole("button", { name: "Dialogue" }).getAttribute("aria-pressed"),
     ).toBe("true");
     const composer = screen.getByRole("form", { name: "Composer" });
+    // one composer row of same-size cells (owner, 2026-12-08): the switch two cells wide, its tiles beside it in the
+    // same row, the empty screen too
+    const row = modes.parentElement!;
+    expect(row.className).toContain("grid-cols-[repeat(auto-fill,minmax(150px,200px))]");
+    expect(modes.className).toContain("col-span-2");
+    expect(row.className).not.toContain("col-span-full");
+    expect(row.children.length).toBeGreaterThan(1);
     const ta = within(composer).getByLabelText("Script");
     fireEvent.change(ta, { target: { value: "@mara (quiet): Noon.\n\n@kai: Hm." } });
     fireEvent.blur(ta);

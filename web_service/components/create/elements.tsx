@@ -36,6 +36,12 @@ import { TextArea } from "@/components/expand-text";
 type Item = S<"LibraryItem">;
 type Img = { take_id: string; thumb_url: string };
 
+/** The one rule for a card composer's options, every kind (owner, 2026-12-08: "these options are contained and same
+ * size"): one wrapping row of same-size cells, 150-200 px each, never stretched across the composer. */
+export const composerRow = "grid grid-cols-[repeat(auto-fill,minmax(150px,200px))] gap-2 [&>*]:min-w-0";
+/** A seg in that row (Voice-over | Dialogue): two cells wide, its buttons the tile's height. */
+export const composerSeg = "seg col-span-2 [&>button]:h-auto [&>button]:flex-1 [&>button]:justify-center";
+
 /** A composer tile: compact (h-8; the empty Create screen too, RedesignCreate S1) or a
  * card (a video workflow, docs/mock/TextToVideo.dc.html: the label over the value, no picture). */
 export type TileSize = false | "card";
