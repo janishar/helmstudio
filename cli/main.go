@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
+	"path/filepath"
 	"strings"
 )
 
@@ -92,7 +93,8 @@ A prompt may mention your elements as @handle (@@ is a literal @): helm sends it
   helm keys list | new <client> | revoke <id>   (admin) application API keys; a new key is shown once
   helm import <path> --user <email> [--dry-run] [--limit n]   (admin) an old helmstudio gallery (~/.helmstudio,
              read only) into the user's gallery; idempotent; --dry-run only counts
-  helm mcp                            an MCP server over stdio (Claude Code, Claude Desktop): the studio as tools
+  helm mcp                            an MCP server over stdio (Claude Code, Claude Desktop): the studio as tools;
+                                      with no helm login it uses the Mac app's (HelmStudio → Connect Claude Code)
   helm whoami
   helm logout
 
@@ -228,6 +230,13 @@ func login(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 		fs.Usage()
 		return flag.ErrHelp
 	}
+	if *keyFile != "" { // saved absolute: helm runs from any folder (Claude Code starts helm mcp in its own)
+		abs, err := filepath.Abs(*keyFile)
+		if err != nil {
+			return err
+		}
+		*keyFile = abs
+	}
 	cfg := config{URL: strings.TrimRight(*url, "/"), APIKeyFile: *keyFile, Email: *email}
 	c, err := newClient(cfg)
 	if err != nil {
@@ -278,13 +287,14 @@ func stty(tty *os.File, arg string) error {
 	return cmd.Run()
 }
 
+// loggedIn is a client on helm login's config.json, else on the Mac app's app.json (loadLogin).
 func loggedIn() (*client, error) {
-	cfg, err := loadConfig()
+	cfg, err := loadLogin()
+	if errors.Is(err, errNotSignedIn) {
+		return nil, errors.New("not logged in: run helm login, or open HelmStudio → Connect Claude Code")
+	}
 	if err != nil {
 		return nil, err
-	}
-	if cfg.AccessToken == "" {
-		return nil, errors.New("not logged in: run helm login")
 	}
 	return newClient(cfg)
 }

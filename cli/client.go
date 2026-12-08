@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -20,42 +23,89 @@ import (
 // run under their caller's ctx (helm mcp: the tool call, which the client's cancel ends).
 var apiTimeout = 2 * time.Minute
 
-// config is ~/.config/helm/config.json (0600). The API key itself is never stored: it comes from HELM_API_KEY or
-// the file at APIKeyFile.
+// config is ~/.config/helm/config.json (0600), or app.json, which the Mac app's Connect Claude Code writes (plan 63
+// phase H). The API key itself is never stored: it comes from HELM_API_KEY or the file at APIKeyFile. CAFile, when set,
+// is trusted besides the system's roots (the app's stack signs its own https cert).
 type config struct {
 	URL          string `json:"url"`
 	APIKeyFile   string `json:"api_key_file,omitempty"`
+	CAFile       string `json:"ca_file,omitempty"`
 	Email        string `json:"email,omitempty"`
 	AccessToken  string `json:"access_token,omitempty"`
 	RefreshToken string `json:"refresh_token,omitempty"`
+	fromApp      bool   // read from app.json: tokens are saved back there, and errors name the app
 }
 
-func configPath() (string, error) {
+// The one-line answers when helm can't use the Mac app's login (helm mcp's tools answer them).
+var (
+	errNotSignedIn = errors.New("Not signed in: open HelmStudio → Connect Claude Code")
+	errAppDown     = errors.New("HelmStudio app not running")
+	errNoKey       = errors.New("API key missing")
+)
+
+func helmDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".config", "helm", "config.json"), nil
+	return filepath.Join(home, ".config", "helm"), nil
 }
 
-func loadConfig() (config, error) {
+func configPath() (string, error) {
+	d, err := helmDir()
+	return filepath.Join(d, "config.json"), err
+}
+
+func appConfigPath() (string, error) {
+	d, err := helmDir()
+	return filepath.Join(d, "app.json"), err
+}
+
+func readConfig(p string) (config, error) {
 	var c config
-	p, err := configPath()
-	if err != nil {
-		return c, err
-	}
 	b, err := os.ReadFile(p)
-	if errors.Is(err, os.ErrNotExist) {
-		return c, errors.New("not logged in: run helm login")
-	}
 	if err != nil {
 		return c, err
 	}
 	return c, json.Unmarshal(b, &c)
 }
 
+func loadConfig() (config, error) {
+	p, err := configPath()
+	if err != nil {
+		return config{}, err
+	}
+	c, err := readConfig(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return c, errors.New("not logged in: run helm login")
+	}
+	return c, err
+}
+
+// loadLogin is the login helm uses: config.json with tokens (helm login; the dev stack keeps working), else the Mac
+// app's app.json, else errNotSignedIn.
+func loadLogin() (config, error) {
+	c, err := loadConfig()
+	if err == nil && c.AccessToken != "" {
+		return c, nil
+	}
+	p, err := appConfigPath()
+	if err != nil {
+		return config{}, err
+	}
+	a, err := readConfig(p)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && a.AccessToken == "") {
+		return config{}, errNotSignedIn
+	}
+	a.fromApp = true
+	return a, err
+}
+
 func saveConfig(c config) error {
 	p, err := configPath()
+	if c.fromApp {
+		p, err = appConfigPath()
+	}
 	if err != nil {
 		return err
 	}
@@ -78,13 +128,40 @@ func apiKey(c config) (string, error) {
 		return k, nil
 	}
 	if c.APIKeyFile == "" {
+		if c.fromApp {
+			return "", errNoKey
+		}
 		return "", errors.New("no API key: set HELM_API_KEY or pass --api-key-file to helm login")
 	}
 	b, err := os.ReadFile(c.APIKeyFile)
 	if err != nil {
+		if c.fromApp {
+			return "", errNoKey
+		}
 		return "", fmt.Errorf("read API key: %w", err)
 	}
 	return strings.TrimSpace(string(b)), nil
+}
+
+// httpClient trusts caFile's certificates besides the system's.
+func httpClient(caFile string) (*http.Client, error) {
+	if caFile == "" {
+		return &http.Client{}, nil
+	}
+	pem, err := os.ReadFile(caFile)
+	if err != nil {
+		return nil, fmt.Errorf("read ca_file: %w", err)
+	}
+	roots, err := x509.SystemCertPool()
+	if err != nil {
+		roots = x509.NewCertPool()
+	}
+	if !roots.AppendCertsFromPEM(pem) {
+		return nil, fmt.Errorf("ca_file %s: no certificate", caFile)
+	}
+	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.TLSClientConfig = &tls.Config{RootCAs: roots}
+	return &http.Client{Transport: t}, nil
 }
 
 // client calls the API with the client's key and the user's token; a 401 refreshes the tokens once and retries.
@@ -96,6 +173,7 @@ type client struct {
 	http *http.Client
 	mu   sync.Mutex
 	rmu  sync.Mutex
+	down error // helm mcp with no usable login: every call answers this
 }
 
 func (c *client) token() string {
@@ -109,7 +187,11 @@ func newClient(c config) (*client, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &client{cfg: c, key: key, app: "helm", http: &http.Client{}}, nil
+	hc, err := httpClient(c.CAFile)
+	if err != nil {
+		return nil, err
+	}
+	return &client{cfg: c, key: key, app: "helm", http: hc}, nil
 }
 
 // apiError is a non-2xx answer; detail is the server's {"detail"} when it sent one.
@@ -134,6 +216,9 @@ func readError(resp *http.Response) error {
 }
 
 func (c *client) send(ctx context.Context, method, path string, body []byte, hdr http.Header) (*http.Response, error) {
+	if c.down != nil {
+		return nil, c.down
+	}
 	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(c.cfg.URL, "/")+path, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -151,7 +236,11 @@ func (c *client) send(ctx context.Context, method, path string, body []byte, hdr
 	if tok := c.token(); tok != "" {
 		req.Header.Set("Authorization", "Bearer "+tok)
 	}
-	return c.http.Do(req)
+	resp, err := c.http.Do(req)
+	if err != nil && c.cfg.fromApp && errors.Is(err, syscall.ECONNREFUSED) {
+		return nil, errAppDown
+	}
+	return resp, err
 }
 
 // do sends the request; on a 401 it refreshes the tokens (saving them) and sends it once more.
@@ -191,6 +280,9 @@ func (c *client) refresh(ctx context.Context, stale string) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		if c.cfg.fromApp {
+			return errNotSignedIn
+		}
 		return fmt.Errorf("session expired, run helm login (%w)", readError(resp))
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&s); err != nil {
@@ -200,6 +292,17 @@ func (c *client) refresh(ctx context.Context, stale string) error {
 	c.cfg.AccessToken, c.cfg.RefreshToken = s.AccessToken, s.RefreshToken
 	cfg := c.cfg
 	c.mu.Unlock()
+	if cfg.fromApp { // keep the url the app may have rewritten; Disconnect deleted the file: never made again here
+		p, err := appConfigPath()
+		if err != nil {
+			return err
+		}
+		cur, err := readConfig(p)
+		if err != nil {
+			return errNotSignedIn
+		}
+		cfg.URL = cur.URL
+	}
 	return saveConfig(cfg)
 }
 
