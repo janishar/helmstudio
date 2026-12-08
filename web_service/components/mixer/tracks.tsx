@@ -184,7 +184,10 @@ export function Tracks({
 
 function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
   return (
-    <div className={`mx-ln${audible(a.doc, t) ? "" : " mx-dim"}${t.off ? " is-off" : ""}`} style={stemVars(colourOf(t, i))}>
+    <div
+      className={`mx-ln${audible(a.doc, t) ? "" : " mx-dim"}${t.off ? " is-off" : ""}`}
+      style={stemVars(colourOf(t, i))}
+    >
       <span
         className="mx-lh"
         onPointerDown={() => a.select([t.id])}
@@ -227,16 +230,16 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
         }
       >
         {t.clips.map((c) => (
-          <ClipPill key={c.id} c={c} t={t} a={a} first={c === t.clips[0]} />
+          <ClipPill key={c.id} c={c} t={t} a={a} />
         ))}
       </div>
     </div>
   );
 }
 
-/** StemWaveform: the pill, its mirrored bars from the take's peaks (the played part brighter), name, length, fades,
+/** StemWaveform: the pill, its mirrored bars from the take's peaks (the played part brighter), no text, fades,
  * and when picked its trim handles. Drag moves it (onto another track too), the ends trim it. */
-function ClipPill({ c, t, a, first }: { c: Clip; t: Track; a: TracksAct; first: boolean }) {
+function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
   const take = a.mix.takes[c.take_id];
   const [off, setOff] = useState<{ dx: number; dy: number; head: number; tail: number } | null>(
     null,
@@ -306,6 +309,7 @@ function ClipPill({ c, t, a, first }: { c: Clip; t: Track; a: TracksAct; first: 
       role="button"
       tabIndex={0}
       aria-label={`${name}, ${clock(c.at)} to ${clock(clipEnd(c))}`}
+      title={`${name} · ${clock(len)}`}
       aria-pressed={sel}
       style={
         {
@@ -336,8 +340,7 @@ function ClipPill({ c, t, a, first }: { c: Clip; t: Track; a: TracksAct; first: 
       )}
       {c.fade_in ? <span className="mx-fi in" style={{ width: c.fade_in * pps }} /> : null}
       {c.fade_out ? <span className="mx-fi out" style={{ width: c.fade_out * pps }} /> : null}
-      {first && w > 40 && <b>{t.name}</b>}
-      {w > 90 && <em>{clock(len)}</em>}
+      {/* no text over the waveform: the lane head names the track (owner, 2026-12-08) */}
       {sel && (
         <>
           <span

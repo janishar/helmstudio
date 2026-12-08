@@ -8,7 +8,7 @@ A stem's clip on the Mixer's tracks: a pill in the stem's colour with its real w
 
 - **Pill** `mx-cl`: absolutely placed in its lane (`mx-lt`) by time, `top:4px; bottom:4px` (38px in the 46px lane `mx-ln`), 10px corners, `linear-gradient(90deg, --c1, --c2)` (the stem's two colours, set on the lane), `0 1px 3px rgba(0,0,0,.22)` shadow, opacity .94.
 - **Bars**: one SVG the pill's width by 38, vertical lines centred on the mid line (mirrored up and down): 2px wide (`stroke-width 2`), 1.5px gap (a bar every 3.5px, the first at x 1.5), round caps (`stroke-linecap round`), at least 3px tall (a 1px line plus its two caps, so silence still shows a dot row). White: bars left of the playhead `rgba(255,255,255,.8)` (played), the rest `.42`.
-- **Name** `b`: 11px 700 white at left 11px, `text-shadow 0 1px 2px rgba(0,0,0,.4)`. **Length** `em`: mono 600 9px white at 75%, right 8px.
+- **No text** on the pill (owner, 2026-12-08: "remove text for the spectrogram"): the lane head names the track; the clip's name and times are its tooltip and aria-label.
 - **Fades** `mx-fi in` / `mx-fi out`: a black 32% triangle over the head or tail, as wide as the fade.
 
 ## Peaks
@@ -17,7 +17,7 @@ The bars are the take's real peaks from `lib/timeline-detail.ts` (`peaksOf`, the
 
 ## Sizes
 
-Lane 46px, pill 38px, bar pitch 3.5px. Narrower than 40px: name hidden, bars kept.
+Lane 46px, pill 38px, bar pitch 3.5px. Any width: bars only.
 
 ## States
 
@@ -27,4 +27,4 @@ Lane 46px, pill 38px, bar pitch 3.5px. Narrower than 40px: name hidden, bars kep
 
 ## Themes
 
-The pill keeps the stem's colours and white bars in every theme; parchment (MX7) changes only the track behind it (`s1`, lines `s3`). White on the stem gradients is 3:1 or more at the bar's 2px; the name is 700 with its shadow.
+The pill keeps the stem's colours and white bars in every theme; parchment (MX7) changes only the track behind it (`s1`, lines `s3`). White on the stem gradients is 3:1 or more at the bar's 2px; no text on the pill.
