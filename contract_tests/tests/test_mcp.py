@@ -118,6 +118,17 @@ def test_mcp_runs_echo_waits_and_gets_the_take(mcp, api, echo_done):
     res = mcp.tool("get_take", {"take_id": a_run["outputs"][0]["take_id"]})
     assert res.get("isError") and "404" in res["content"][0]["text"], res
 
+    # alpha.12 row 5: star_take stars and unstars B's own take; A's take is the API's 404
+    assert not (tools["star_take"].get("annotations") or {}).get("destructiveHint")
+    assert structured(mcp.tool("star_take", {"take_id": take_id, "on": True})) == {
+        "take_id": take_id,
+        "starred": True,
+    }
+    assert structured(mcp.tool("get_take", {"take_id": take_id}))["take"]["starred"] is True
+    assert structured(mcp.tool("star_take", {"take_id": take_id, "on": False}))["starred"] is False
+    res = mcp.tool("star_take", {"take_id": a_run["outputs"][0]["take_id"], "on": True})
+    assert res.get("isError") and "404" in res["content"][0]["text"], res
+
 
 def test_mcp_magic_board_from_empty_to_a_sequence(mcp):
     """plan 16 §20.8: a board made, edited, run on the echo model, looked at and sent, all through helm mcp. No card
