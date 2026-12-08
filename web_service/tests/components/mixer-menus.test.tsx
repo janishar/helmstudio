@@ -164,6 +164,18 @@ describe("Mixer menus", () => {
     expect(a.edit).toHaveBeenCalledWith([{ op: "track_duplicate", id: "t1" }]);
   });
 
+  it("press holds a bus op (send pre) for the mix_edit card, its row the item (plan 68)", async () => {
+    const a = actOn();
+    const r = mixerPress(a, `send:t1:${a.doc.buses[0].id}`, "send.pre") as Asked;
+    expect(r.card.kind).toBe("mix_edit");
+    expect(r.card.rows[0][0]).toBe("Change");
+    expect(r.card.rows[0][1]).toMatch(/Pre-fader$/);
+    await r.yes();
+    expect(a.edit).toHaveBeenCalledWith([
+      { op: "send", from: "t1", bus: a.doc.buses[0].id, set: { pre: true } },
+    ]);
+  });
+
   it("press asks with the delete card before a delete", async () => {
     const a = actOn();
     const r = mixerPress(a, "c1", "clip.delete") as Asked;

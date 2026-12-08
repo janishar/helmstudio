@@ -110,6 +110,58 @@ def code_rows(plan: dict, blocks: list | None) -> list[dict]:
     return rows
 
 
+_BUS_WORDS = {"gain_db": "level", "pan": "pan", "mute": "mute", "solo": "solo", "off": "off", "colour": "colour"}
+_FX_WORDS = {"type": "type", "room": "room", "size": "size", "mix": "mix", "time_ms": "time", "note": "time",
+             "feedback": "feedback", "ping_pong": "ping-pong", "rate_hz": "rate", "depth": "depth"}  # fmt: skip
+
+
+def _db(v: float) -> str:
+    return f"{v:g} dB".replace("-", "−")
+
+
+def bus_rows(ops: list) -> list[dict]:
+    """API 1.158 (plan 68): the mix_edit card's rows for bus ops (bus_add, bus_delete, bus, bus_move, route, send,
+    eq bands), one row per kind, beside the Change line that names them."""
+    rows: dict[str, list[str]] = {}
+
+    def add(label: str, value: str):
+        rows.setdefault(label, []).append(value)
+
+    for o in ops:
+        k, s = o.get("op"), o.get("set") or {}
+        if k == "bus_add":
+            b = o.get("bus") or {}
+            add("New bus", b.get("name") or ("Group" if b.get("kind") == "group" else
+                                             str((b.get("effect") or {}).get("type") or "reverb").capitalize()))  # fmt: skip
+        elif k == "bus_delete":
+            add("Remove bus", "1")
+        elif k == "bus_move":
+            add("Move bus", "1")
+        elif k == "bus":
+            if s.get("name"):
+                add("Rename", s["name"])
+            if s.get("effect"):
+                add("Effect", ", ".join(dict.fromkeys(_FX_WORDS.get(f, f) for f in s["effect"])))
+            if words := [w for f, w in _BUS_WORDS.items() if f in s]:
+                add("Bus", ", ".join(words))
+        elif k == "route":
+            add("Route", f"{len(o.get('tracks') or [])} → {'Master' if o.get('to') is None else 'group'}")
+        elif k == "send":
+            parts = [_db(s["send_db"])] if "send_db" in s else []
+            if "pre" in s:
+                parts.append("pre" if s["pre"] else "post")
+            if "on" in s:
+                parts.append("on" if s["on"] else "off")
+            add("Send", "off" if o.get("set") is None else " ".join(parts) or "on")
+        elif k == "eq" and o.get("band"):
+            add("EQ band", str(o["band"]))
+    out = []
+    for label, values in rows.items():
+        counts = values if label not in ("Remove bus", "Move bus") else [str(len(values))]
+        out.append({"label": label, "value": _short(" · ".join(counts), 120)})
+    return out
+
+
 def mix_card(c: dict, p: dict, base: dict) -> dict:
     """API 1.148 (plan 64, MixerBoard MX8): the Mixer's cards: a change or a restore (mix_edit), a delete."""
     a = c["args"]
@@ -124,7 +176,8 @@ def mix_card(c: dict, p: dict, base: dict) -> dict:
                        "rows": [{"label": "Revision", "value": _short(what)}],
                        "note": "Restore makes a new revision; nothing is lost.", "tags": ["changes the mix"],
                        "mix": {"mix_id": a["mix_id"], "base_revision": a["revision"], "to": to["revision"]}}  # fmt: skip
-    card = base | {"kind": "mix_edit", "title": "Assistant's change", "rows": [{"label": "Change", "value": _short(p["summary"])}],
+    rows = [{"label": "Change", "value": _short(p["summary"])}, *bus_rows(a["ops"])]
+    card = base | {"kind": "mix_edit", "title": "Assistant's change", "rows": rows,
                    "tags": ["changes the mix"],
                    "mix": {"mix_id": a["mix_id"], "base_revision": a["base_revision"], "ops": a["ops"]}}  # fmt: skip
     if p.get("warnings"):
