@@ -48,6 +48,11 @@ def _loud(path: Path, tail: bool) -> tuple[float | None, float | None]:
     return (_num(i.group(1)) if i else None), (_num(p.group(1)) if p else None)
 
 
+def loudness(path: Path) -> float | None:
+    """A file's integrated loudness (LUFS; None for silence): a mix's reference (API 1.149)."""
+    return _loud(path, False)[0]
+
+
 def facts(path: Path, info: dict) -> dict:
     """The facts of a probed file (core.media.probe's `info`)."""
     seconds = round(info["seconds"], 2)

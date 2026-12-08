@@ -6152,6 +6152,55 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   tools/actions.json screen `mixer` (`mix.*`, `strip.*`, `clip.*`, `section.*`, `master.*`, `chip.*`, `point.*`,
   `lane.*`), pressed through the shell's `press` like every screen's.
 
+### Mixer: render (API 1.149; plan 64 phase 5 and its "Render mapping"; normative)
+
+The mix rendered offline by ffmpeg: studio builds one filter graph per output file (`api/mixer` BuildRender, each
+effect's filter in plan 64's Render mapping, the web engine's twin), the runner runs it as a media job of kind `mix`.
+
+- **The route**: `POST /v1/studio/mixer/mixes/{mix_id}/render {revision, mode, lufs?, name?}` renders the current
+  revision (409 `mix changed since you opened it (now revision <n>)` otherwise). `mode`: `mix` (the audible tracks,
+  the reverb bus and the master fader: what plays without the master's chain), `master` (then the reference match,
+  the loudness target, the master's limiter and a last limiter at −1 dB), `stems` (each unmuted track with clips
+  alone through its strip, its own reverb return in it, no master: one WAV each in `stems.zip`), `send` (the stems as
+  audio takes, then a new sequence: V1 a hold of the mix's length, each stem on its own audio track named as its
+  track, at 0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target; `name` (send only) the
+  sequence's (absent: the mix's name). 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
+  `Nothing plays: add a clip, or unmute a track.`, `The reference take is gone.`, `A take this mix plays is gone or not
+  ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is for a
+  send`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job).
+- **Mute, solo and length**: a mix or master plays the audible tracks (not muted; soloed when any is); stems and send
+  every unmuted one. Every output is the mix's length (its last clip's end) plus the longest ring-out of what plays
+  (a reverb send's room decay and pre-delay; a delay's last echo), at most 10 s; 48 kHz, stereo, 16-bit WAV.
+- **The job** (`cmd.media.job` kind `mix`, `inputs` each take once, kind audio, the reference too; output prefix
+  `u/<owner_id>/mixes/<job_id>/`; `mix {mix_id, revision, mode, seconds, sample_rate, outputs[{name, args}],
+  loudness?, match?}`): each output's args as a bake's (same placeholders and checks; `-f wav {out}`). A master's
+  graph holds `{match}` and `{loudness}`: with `match {reference, strength}` the runner renders the graph with both
+  as `anull`, measures that and the reference (each file's mid through 30 1/3-octave band-passes, 25 Hz-20 kHz, and
+  its side/mid RMS) and fills `{match}` with `firequalizer=gain_entry='entry(<Hz>,<dB>);…',stereotools=slev=<s>`
+  (per band reference − mix, their 100 Hz-10 kHz mean taken off, smoothed over three bands, clamped to ±9 dB, × the
+  strength; the side level moves the side/mid ratio towards the reference's by the strength, 0.5-2); with
+  `loudness {lufs}` it runs a measuring pass (`{loudness}` = `loudnorm=I=<t>:TP=-1:LRA=50:print_format=json` at
+  -loglevel info, `input_i` read) then fills `{loudness}` with `volume=<t − input_i>dB` (lufs null: t is the
+  reference's integrated loudness), and the limiters after it hold the peaks (the gain loudnorm's linear mode would
+  apply, never its dynamic fallback). Each output must be a 48 kHz stereo WAV within 0.05 s of `seconds`
+  (`verify`). Result: mix and master `{key: <prefix>mix.wav, bytes, etag, seconds}`; stems `{key:
+  <prefix>stems.zip, bytes, etag}` (members `<name>.wav`, names `<n> <track name>` with `/ \ : * ? " < > |` as `-`);
+  send `{stems: [{index, key: <prefix><i>.wav, bytes, etag, seconds}]}`.
+- **What it makes**: a mix or master: an audio take (source `mix`, sound `music`, title `<mix> · Mix` or `<mix> ·
+  Master`, `audio {duration_s, sample_rate 48000, channels 2, sections}` from the mix's sections, `parents` the takes
+  it read); stems: no take, `MediaJob.url` the ZIP signed once it succeeded; send: an audio take per stem (source
+  `mix`, `<mix> · <track>`) and the sequence (the Timeline's rules and its 100 cap: when either refuses, the job fails
+  with it and the stems stay in the Gallery), `MediaJob.timeline_id` its id.
+- **A mix at a time**: `GET …/mixes/{mix_id}/frame?at=<s>` (`MixFrame`): the section playing; per track its clip
+  there and the second into its take, `level_db` (the volume lane or fader, clip gain, fades; −60 floor), `pan`,
+  `reverb_db` and `delay_mix` (their lanes when drawn), `audible`, and `lufs`: the take's measured integrated loudness
+  (Take facts; not measured here) plus `level_db`; the master's `lufs` the audible tracks' summed in power plus its
+  fader, and its `target`. An estimate: no effects or pan law.
+- **Tools**: `render_mix {mix_id, mode: mix|master|stems, revision?, lufs?}` (no card: ffmpeg only, nothing lost, as
+  export_timeline; answers the job; over helm mcp `out` waits and saves the WAV or ZIP), `send_mix_to_timeline
+  {mix_id, revision?, name?}` (no card; answers the job), `mix_frame {mix_id, at}` (read only). Absent `revision`:
+  the current one. Offered on the Mixer screen (tools/actions.json `mixer.tools`).
+
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 
 - `DELETE /v1/studio/runs/{run_id}` removes a **finished** run (`failed`, `cancelled` or `succeeded`) from its

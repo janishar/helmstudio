@@ -38,6 +38,10 @@ type mixArgs struct {
 	Q            *string         `json:"q"`
 	Before       *int            `json:"before"`
 	Limit        *int            `json:"limit"`
+	Mode         string          `json:"mode"` // API 1.149: render_mix
+	LUFS         *float64        `json:"lufs"`
+	Out          *string         `json:"out"` // helm mcp's own (a path there): ignored here
+	At           float64         `json:"at"`  // mix_frame
 }
 
 // mixTool answers one Mixer tool call.
@@ -119,6 +123,28 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 		var mix dto.Mix
 		return orRefused(call(http.MethodPost, base+"/restore", map[string]any{"revision": a.Revision, "to": a.To}, &mix),
 			map[string]any{"revision": mix.Revision})
+	case "render_mix", "send_mix_to_timeline": // API 1.149: no card (ffmpeg only, nothing lost); absent revision: the current
+		body := map[string]any{"revision": a.Revision, "mode": a.Mode}
+		if req.Tool == "send_mix_to_timeline" {
+			body["mode"] = "send"
+			if a.Name != nil {
+				body["name"] = *a.Name
+			}
+		} else if a.LUFS != nil {
+			body["lufs"] = *a.LUFS
+		}
+		if a.Revision == 0 {
+			var mix dto.Mix
+			if refused := call(http.MethodGet, base, nil, &mix); refused != nil {
+				return *refused
+			}
+			body["revision"] = mix.Revision
+		}
+		var job json.RawMessage
+		return orRefused(call(http.MethodPost, base+"/render", body, &job), map[string]any{"job": job})
+	case "mix_frame":
+		var out json.RawMessage
+		return orRefused(call(http.MethodGet, fmt.Sprintf("%s/frame?at=%g", base, a.At), nil, &out), out)
 	case "delete_mix":
 		if !req.Confirmed { // the delete card's preview: its name and size
 			var mix dto.Mix

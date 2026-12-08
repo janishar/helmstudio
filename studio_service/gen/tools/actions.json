@@ -5456,8 +5456,11 @@
     "delete_mix",
     "edit_mix",
     "list_mixes",
+    "mix_frame",
     "mix_revisions",
+    "render_mix",
     "restore_mix",
+    "send_mix_to_timeline",
     "show_mix",
     "try_mix_edit"
    ],

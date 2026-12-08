@@ -165,6 +165,7 @@ const PLACE: Record<S<"TakeSource">, string> = {
   frame: "Frame",
   tool: "Tools",
   bake: "Magic",
+  mix: "Mixer",
 };
 export const placeOf = (t: Take) => t.place?.title || (PLACE[t.source] ?? "");
 

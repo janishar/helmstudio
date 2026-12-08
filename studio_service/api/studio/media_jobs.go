@@ -69,11 +69,12 @@ type mediaRow struct {
 	Upscale                              json.RawMessage // export (API 1.124): Upscale them first (exportUpscale)
 	Format                               *string         // audio (API 1.131): mp3 or wav
 	Settings                             json.RawMessage // export (API 1.140): its settings as resolved
+	MixID                                *string         // mix (API 1.149): the mix it renders
 }
 
 const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_id::text, timeline_name, revision, parents,
 	source_take_id::text, at, mode, reason, frames, progress, take_id::text, failure, created_at, heard_at, started_at,
-	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings`
+	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings, mix_id::text`
 
 func (r mediaRow) dto() dto.MediaJob {
 	settings := r.Settings
@@ -83,7 +84,7 @@ func (r mediaRow) dto() dto.MediaJob {
 	return dto.MediaJob{Settings: settings, ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
 		Revision: r.Revision, SourceTakeID: r.SourceTakeID, Mode: r.Mode, Reason: r.Reason, Progress: nullable(r.Progress),
 		TakeID: r.TakeID, Failure: nullable(r.Failure), CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
-		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale), Format: r.Format}
+		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale), Format: r.Format, MixID: r.MixID}
 }
 
 // mediaCommand is cmd.media.job's data.
@@ -95,6 +96,7 @@ type mediaCommand struct {
 	Frame        *mediaFrame           `json:"frame,omitempty"`
 	Bake         *timeline.BakeJob     `json:"bake,omitempty"`  // API 1.82
 	Audio        *mediaAudio           `json:"audio,omitempty"` // API 1.131
+	Mix          *mediaMix             `json:"mix,omitempty"`   // API 1.149
 	host, env    string
 }
 
@@ -208,10 +210,10 @@ func insertMediaJob(ctx context.Context, tx pgx.Tx, j mediaRow, command mediaCom
 			MaxOpenMediaJobs), nil)
 	}
 	row, err := one[mediaRow](ctx, tx, `INSERT INTO media_jobs (id, owner_id, kind, host, env, timeline_id, timeline_name,
-		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) RETURNING `+mediaCols,
+		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings, mix_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) RETURNING `+mediaCols,
 		j.ID, j.OwnerID, j.Kind, j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode,
-		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings)
+		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings, j.MixID)
 	if err != nil || command.Kind == "" { // API 1.124: an export waiting for its upscales is sent when they end
 		return row, err
 	}
@@ -549,7 +551,7 @@ func (s *Service) GetMediaJob(ctx context.Context, caller common.Caller, id stri
 		out, err = one[mediaRow](ctx, tx, `SELECT `+mediaCols+` FROM media_jobs WHERE id = $1 AND kind NOT IN ('thumbs', 'facts')`, id)
 		return err
 	})
-	return out.dto(), err
+	return s.mediaDTO(out), err
 }
 
 // CancelMediaJob asks the runner to stop the job (KV cancels); one whose env went silent is ended here with its
@@ -938,6 +940,9 @@ type mediaResult struct {
 	Thumb  *gallerydto.Poster `json:"thumb"`
 	Thumbs []thumbResult      `json:"thumbs"`
 	Facts  []factsResult      `json:"facts"` // API 1.104: a facts job's results by input index
+	// API 1.149: a mix or master's length; a send's stems by output index
+	Seconds float64      `json:"seconds"`
+	Stems   []stemResult `json:"stems"`
 }
 
 type thumbResult struct {
@@ -1133,6 +1138,9 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	}
 	if job.Kind == "bake" {
 		return storeBakeTake(ctx, tx, job, id, r)
+	}
+	if job.Kind == "mix" { // API 1.149
+		return storeMixTake(ctx, tx, job, id, r)
 	}
 	prefix := common.OwnerPrefix(job.OwnerID) + "exports/" + job.ID + "/"
 	v := r.Video

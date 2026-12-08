@@ -8,6 +8,7 @@ import (
 
 	"github.com/helmstudio/helmgo/network"
 
+	"github.com/helmstudio/studio_service/api/mixer"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/common"
 )
@@ -59,4 +60,14 @@ func (c *controller) mountMixer(group *gin.RouterGroup) {
 	group.POST("/mixer/mixes/:id/restore", idBody(c.service.RestoreMix, http.StatusOK))
 	group.POST("/mixer/mixes/:id/undo", idBody(c.service.UndoMix, http.StatusOK))
 	group.POST("/mixer/mixes/:id/redo", idBody(c.service.RedoMix, http.StatusOK))
+	group.POST("/mixer/mixes/:id/render", idBody(c.service.RenderMix, http.StatusAccepted)) // API 1.149
+	group.GET("/mixer/mixes/:id/frame", func(ctx *gin.Context) {
+		at, err := strconv.ParseFloat(ctx.Query("at"), 64)
+		if err != nil || at < 0 || at > mixer.MaxSeconds {
+			network.SendMixedError(ctx, network.NewUnprocessableError("at is mix seconds, 0 to 3600", nil))
+			return
+		}
+		out, err := c.service.MixFrame(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), at)
+		reply(ctx, http.StatusOK, out, err)
+	})
 }

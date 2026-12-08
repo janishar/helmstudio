@@ -672,6 +672,8 @@ type MediaJob struct {
 	Upscale      any             `json:"upscale,omitempty"`       // API 1.124: an export's Upscale them first
 	Format       *string         `json:"format,omitempty"`        // API 1.131, audio only
 	Settings     json.RawMessage `json:"settings,omitempty"`      // API 1.140, export only: null for one without settings
+	MixID        *string         `json:"mix_id,omitempty"`        // API 1.149, mix only
+	URL          *string         `json:"url,omitempty"`           // API 1.149, a mix's stems: stems.zip signed once made
 }
 
 // MediaJobList is GET …/exports.

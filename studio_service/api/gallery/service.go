@@ -191,8 +191,8 @@ var takeOrders = []string{"newest", "oldest", "starred", "name", "longest"}
 var takeKinds = []string{"", "image", "video", "audio", "music", "sound", "voice"}
 
 // takeSources are GET /takes's `source` values: TakeSource's (import from 1.16, export and frame from 1.17, tool from
-// 1.70, bake from 1.82) and magic, a filter only (API 1.126; contracts/README.md, Places).
-var takeSources = []string{"create", "upload", "pipeline", "import", "export", "frame", "tool", "bake", "magic"}
+// 1.70, bake from 1.82, mix from 1.149) and magic, a filter only (API 1.126; contracts/README.md, Places).
+var takeSources = []string{"create", "upload", "pipeline", "import", "export", "frame", "tool", "bake", "mix", "magic"}
 
 // boardSession is whether takes aliased t ran in a Magic board's session (API 1.126).
 const boardSession = `EXISTS (SELECT 1 FROM magic_boards m WHERE m.session_id = t.session_id)`
