@@ -12,7 +12,7 @@ The Mixer's playhead (`mx-ph`; board docs/mock/MixerBoard.dc.html, MX1, MX5, MX7
 
 ## Behaviour
 
-Playback moves it; the transport shows the time (`mx-tm`, "0:48 / 3:12").
+Playback moves it; the transport shows the time (`mx-tm`, "0:48 / 3:12"). Zoom (TimelineTools' `tl-zf` in the player bar, ⌘ + wheel or pinch at the pointer, ⌘− ⌘= ⇧Z) keeps it still on screen; playing past the view's edge pages the view.
 
 ## Themes
 

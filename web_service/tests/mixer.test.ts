@@ -15,6 +15,9 @@ import {
   faderTop,
   freshId,
   lengthOf,
+  mixZoom,
+  rulerLabel,
+  rulerStep,
   panText,
   preview,
   resetOp,
@@ -117,6 +120,17 @@ describe("readouts", () => {
     ]);
     expect(audible(d, d.tracks[0])).toBe(false);
     expect(audible(d, d.tracks[1])).toBe(true);
+  });
+
+  it("zooms from fit to a second in view, the ruler finer when zoomed", () => {
+    expect(mixZoom(1000, 30)).toEqual([1000 / 30, 1000]);
+    expect(mixZoom(1000, 4)).toEqual([100, 1000]); // at least 10 s
+    expect(mixZoom(1000, 600)[1]).toBeCloseTo(50000 / 600); // lanes at most 50 000 px
+    expect(rulerStep(33)).toBe(5);
+    expect(rulerStep(1000)).toBe(0.1);
+    expect(rulerLabel(65, 5)).toBe("1:05");
+    expect(rulerLabel(0.1 * 15, 0.1)).toBe("0:01.5");
+    expect(rulerLabel(59.95, 0.1)).toBe("1:00.0");
   });
 
   it("plays no off track, and an off track's solo is no solo", () => {

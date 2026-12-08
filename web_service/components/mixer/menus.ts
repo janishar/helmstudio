@@ -77,6 +77,8 @@ export type Act = {
   /** opens Split stems (MX2) on a take, or with none picked */
   split: (take?: string) => void;
   panels: Panels;
+  /** the tracks' zoom: Zoom out, Zoom in, Fit (the Timeline's items) */
+  zoom: Item[];
 };
 
 /** The Inspector (right) and the console (bottom), shown or hidden (board MX9, like Timeline's side panel). */
@@ -172,6 +174,7 @@ export function mixMenu(a: Act): Item[] {
     { id: "mix.versions", label: "Versions", onPick: a.versions },
     "-",
     ...panelItems(a.panels),
+    ...a.zoom,
     "-",
     { id: "mix.delete", label: "Delete mix", icon: Trash2, danger: true, onPick: () => a.remove() },
   ];

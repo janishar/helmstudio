@@ -3,12 +3,12 @@
 // (icon, short name, key; a radio group with one tab stop, arrows move inside), the snap and hover-scrub toggles, the
 // zoom field with −, + and Fit on the right, and the ? button; the shortcut sheet (the board's dialog); Slip's source
 // window (the shared state "Slip with the source window").
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ChevronDown, Clapperboard, Mic, Plus, Scissors, SlidersHorizontal } from "lucide-react";
 import { ShortcutsSheet, type ShortcutGroup } from "@/components/shortcuts";
 import { mod, openMenu, type Item, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
-import { TOOLS, type Tool } from "@/lib/timeline-tools";
+import { TOOLS, wheelZoom, type Tool } from "@/lib/timeline-tools";
 import { timecode } from "@/lib/timeline";
 
 const Svg = ({ size = 16, children }: { size?: number; children: React.ReactNode }) => (
@@ -125,12 +125,105 @@ export function toolItems(p: RowProps): MenuItem[] {
     ...(p.onPanel
       ? [{ id: "tool.panel", label: "Side panel", checked: !!p.panel, onPick: p.onPanel }]
       : []),
-    { id: "zoom.out", label: "Zoom out", keys: mod("−"), onPick: p.onZoomOut },
-    { id: "zoom.in", label: "Zoom in", keys: mod("="), onPick: p.onZoomIn },
-    { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: p.fitted, onPick: p.onFit },
+    ...zoomItems(p),
     { id: "tool.shortcuts", label: "Shortcuts", keys: "?", onPick: p.onSheet },
   ];
   return items.filter((x): x is MenuItem => !!x && x !== "-");
+}
+
+/** The zoom's items (plan 23 §27.4): Zoom out (⌘−), Zoom in (⌘=), Fit (⇧Z). The Timeline's tool row and the
+ * Mixer's player bar (alpha.13: "zoom option like the timeline") share them, their keys and their Assistant ids. */
+export const zoomItems = (p: {
+  onZoomOut: () => void;
+  onZoomIn: () => void;
+  onFit: () => void;
+  fitted?: boolean;
+}): MenuItem[] => [
+  { id: "zoom.out", label: "Zoom out", keys: mod("−"), onPick: p.onZoomOut },
+  { id: "zoom.in", label: "Zoom in", keys: mod("="), onPick: p.onZoomIn },
+  { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: p.fitted, onPick: p.onFit },
+];
+
+/** The zoom group: −, the span in view ("22 s", "Fit · 3:45"), + and Fit, drawn from `items`' zoom ones. */
+export function ZoomGroup({ items, text }: { items: MenuItem[]; text: string }) {
+  const it = (id: string) => items.find((x) => x.id === id)!;
+  return (
+    <div role="group" aria-label="Zoom" className="tl-zf">
+      <ItemButton
+        item={it("zoom.out")}
+        iconOnly
+        glyph={
+          <Svg>
+            <path d="M5 12h14" />
+          </Svg>
+        }
+      />
+      <span className="tl-zv" aria-live="polite">
+        {text}
+      </span>
+      <ItemButton
+        item={it("zoom.in")}
+        iconOnly
+        glyph={
+          <Svg>
+            <path d="M5 12h14M12 5v14" />
+          </Svg>
+        }
+      />
+      <ItemButton
+        item={it("zoom.fit")}
+        iconOnly
+        toggle="none"
+        name="Zoom to fit"
+        className="fit"
+        glyph={
+          <Svg size={14}>
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+          </Svg>
+        }
+        after={<span>Fit</span>}
+      />
+    </div>
+  );
+}
+
+/** ⌘ / Ctrl / ⌥ + wheel and a pinch (a wheel with ctrlKey; Safari's gesture events) on `ref` zoom at the pointer:
+ * `onZoom` gets the zoom's factor and the pointer's x from the element's left edge. React's wheel listener is
+ * passive, so this one is the element's own. */
+export function useWheelZoom(
+  ref: React.RefObject<HTMLElement | null>,
+  onZoom: (factor: number, x: number) => void,
+) {
+  const cb = useRef(onZoom);
+  useEffect(() => {
+    cb.current = onZoom;
+  });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const x = (clientX: number) => clientX - el.getBoundingClientRect().left;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey) return;
+      e.preventDefault();
+      cb.current(wheelZoom(e.deltaY, e.deltaMode), x(e.clientX));
+    };
+    let scale = 1;
+    const gesture = (e: Event) => {
+      const ge = e as Event & { scale: number; clientX: number };
+      e.preventDefault();
+      if (e.type === "gesturestart") scale = 1;
+      else cb.current(ge.scale / scale, x(ge.clientX));
+      scale = ge.scale;
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    el.addEventListener("gesturestart", gesture);
+    el.addEventListener("gesturechange", gesture);
+    return () => {
+      el.removeEventListener("wheel", wheel);
+      el.removeEventListener("gesturestart", gesture);
+      el.removeEventListener("gesturechange", gesture);
+    };
+  }, [ref]);
 }
 
 export function ToolRow(p: RowProps) {
@@ -217,42 +310,7 @@ export function ToolRow(p: RowProps) {
           <ChevronDown size={14} aria-hidden />
         </button>
       )}
-      <div role="group" aria-label="Zoom" className="tl-zf">
-        <ItemButton
-          item={it("zoom.out")}
-          iconOnly
-          glyph={
-            <Svg>
-              <path d="M5 12h14" />
-            </Svg>
-          }
-        />
-        <span className="tl-zv" aria-live="polite">
-          {p.zoom}
-        </span>
-        <ItemButton
-          item={it("zoom.in")}
-          iconOnly
-          glyph={
-            <Svg>
-              <path d="M5 12h14M12 5v14" />
-            </Svg>
-          }
-        />
-        <ItemButton
-          item={it("zoom.fit")}
-          iconOnly
-          toggle="none"
-          name="Zoom to fit"
-          className="fit"
-          glyph={
-            <Svg size={14}>
-              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-            </Svg>
-          }
-          after={<span>Fit</span>}
-        />
-      </div>
+      <ZoomGroup items={items} text={p.zoom} />
       <ItemButton
         item={it("tool.shortcuts")}
         iconOnly

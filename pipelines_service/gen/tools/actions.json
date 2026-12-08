@@ -5786,6 +5786,21 @@
       "mix"
      ]
     },
+    "zoom.in": {
+     "on": [
+      "mix"
+     ]
+    },
+    "zoom.out": {
+     "on": [
+      "mix"
+     ]
+    },
+    "zoom.fit": {
+     "on": [
+      "mix"
+     ]
+    },
     "point.clear_lane": {
      "on": [
       "point"

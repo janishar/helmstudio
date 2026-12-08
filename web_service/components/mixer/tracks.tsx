@@ -3,7 +3,8 @@
 // MixerPlayhead): the ruler, the section pills, a lane per track with its stem-coloured clips drawn from the take's
 // real peaks, the automation lane under an open track, and the playhead. The playhead's place is one CSS variable
 // (`--ph`, px) the page's frame loop sets, so playing redraws nothing.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
 import { clock } from "@/lib/format";
 import {
@@ -14,6 +15,8 @@ import {
   colourOf,
   dbText,
   laneText,
+  rulerLabel,
+  rulerStep,
   ms,
   sectionHue,
   sectionSpans,
@@ -27,6 +30,7 @@ import {
   type Track,
 } from "@/lib/mixer";
 import { followDetail, peakAt, peaksOf } from "@/lib/timeline-detail";
+import { zoomAbout } from "@/lib/timeline-tools";
 
 export const HEAD = 132;
 const LANE_H = 46;
@@ -47,10 +51,11 @@ export type TracksAct = {
   onSet: (ops: Op[]) => void;
   onDrag: (ops: Op[]) => void;
   menu: (on: string) => Item[];
+  /** sets the zoom (px a second; kept in its bounds) */
+  zoom: (pps: number) => void;
+  /** the playhead now (s): a zoom with no pointer keeps it still */
+  time: () => number;
 };
-
-/** Nice ruler steps: the first that leaves 80 px or more between labels. */
-const STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
 
 export function Tracks({
   a,
@@ -61,7 +66,27 @@ export function Tracks({
 }) {
   const { doc, pps } = a;
   const width = HEAD + Math.max(a.length, 1) * pps + 40;
-  const step = STEPS.find((s) => s * pps >= 80) ?? 600;
+  const step = rulerStep(pps);
+  // zoom about a point (the Timeline's): the pointer's x for a wheel or pinch, else the playhead on screen, else the
+  // centre; scrollLeft as last scrolled (a zoom out may clamp it before this runs)
+  const scroller = useRef<HTMLDivElement>(null);
+  const left = useRef(0);
+  const anchor = useRef<number | null>(null);
+  const seen = useRef(pps);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const was = seen.current;
+    seen.current = pps;
+    if (!el || was === pps) return;
+    const ph = HEAD + a.time() * was - left.current;
+    const x = anchor.current ?? (ph >= HEAD && ph <= el.clientWidth ? ph : el.clientWidth / 2);
+    anchor.current = null;
+    el.scrollLeft = left.current = zoomAbout(left.current, x, was, pps, HEAD);
+  });
+  useWheelZoom(scroller, (k, x) => {
+    anchor.current = x;
+    a.zoom(pps * k);
+  });
   const [, setTick] = useState(0);
   // peaks arrive on their own time: draw again when any lands
   useEffect(() => followDetail(() => setTick((n) => n + 1)), []);
@@ -82,7 +107,11 @@ export function Tracks({
   };
   return (
     <div className="mx-tr">
-      <div className="mx-scroll">
+      <div
+        ref={scroller}
+        className="mx-scroll"
+        onScroll={(e) => (left.current = e.currentTarget.scrollLeft)}
+      >
         <div ref={phRef} className="mx-in" style={{ width, "--ph": "0px" } as React.CSSProperties}>
           <div
             className="mx-rul"
@@ -91,7 +120,7 @@ export function Tracks({
           >
             {Array.from({ length: Math.ceil(a.length / step) + 1 }, (_, i) => (
               <span key={i} style={{ left: i * step * pps }}>
-                {clock(i * step)}
+                {rulerLabel(i * step, step)}
               </span>
             ))}
           </div>
