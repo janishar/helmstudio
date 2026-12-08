@@ -1504,12 +1504,19 @@ func withTakes(text string, takes []string) string {
 	return text + "\n\n(attached: " + strings.Join(refs, " ") + ")"
 }
 
-// turnFiles is the files one turn carries (API 1.146): its steers' and its own in order, the newest 16; nil when none.
+// turnFiles is the files one turn carries (API 1.146): its steers' and its own in order, the newest 16 whose text in
+// all stays within maxFileText (the newest win, as maxTurnText); nil when none.
 func turnFiles(files []message.AssistantFile) []message.AssistantFile {
-	if len(files) == 0 {
+	i, chars := len(files), 0
+	for ; i > 0 && len(files)-i < 16; i-- {
+		if chars += utf8.RuneCountInString(files[i-1].Text); chars > maxFileText {
+			break
+		}
+	}
+	if i == len(files) {
 		return nil
 	}
-	return files[max(0, len(files)-16):]
+	return files[i:]
 }
 
 // filesJSON is a message's files as stored (NULL for none).

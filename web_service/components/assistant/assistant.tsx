@@ -2971,7 +2971,9 @@ function Drawer({ a }: { a: AssistantApi }) {
         setAtts((l) => l.map((x) => (x.key === key ? { ...x, ...p } : x)));
       if (kind === "text" || kind === "pdf") {
         nDocs++;
-        setAtts((l) => [...l, { key, name: f.name || "Pasted text", kind: "file" }]);
+        // the server takes names of 1-200 characters; macOS allows 255
+        const name = [...(f.name || "Pasted text")].slice(0, 200).join("");
+        setAtts((l) => [...l, { key, name, kind: "file" }]);
         readAttached(f, kind)
           .then((got) => set({ ...got, sub: fileSub(got.text.length || f.size, got.pages) }))
           .catch(() => set({ text: "", error: "Can't read this file" }));
