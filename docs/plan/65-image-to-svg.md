@@ -193,3 +193,5 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
    clash). Porting upstream's remote code wholesale not picked.
 3. vtracer trace mode: **only if needed**, when phase 0 shows Unlimited-SVG fails on the Mac or takes over 5 min a
    logo (owner, 2026-12-08: "Only if needed").
+4. Where an SVG lives: **an image take with `format: svg` and a PNG poster** (owner, 2026-12-08: "Image take + svg").
+   A new take kind not picked.
