@@ -507,7 +507,11 @@ export function SplitDialog({
             Change
           </button>
         </div>
-        <div className="seg w-full" role="group" aria-label="Stems">
+        <div
+          className={`seg w-full ${parts.length > 4 ? "grid grid-cols-3" : ""}`}
+          role="group"
+          aria-label="Stems"
+        >
           {parts.map((p) => (
             <button
               key={p}

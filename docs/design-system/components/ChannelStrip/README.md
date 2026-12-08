@@ -57,6 +57,6 @@ Every surface is a token; the stem colours, S and M colours, effect colours, gla
 - A clip pill names its track on the track's first clip only (as the board draws it).
 - Regenerate part is greyed with "Not ready yet" (the music pack). Split stems (the empty state's tile, Add, the strip
   menu) opens the Split stems dialog (MX2, a Modal 460 wide in ExportDialog's option-A parts): the source take with
-  Change, the parts as a Segmented of toggles, each with its 14px icon (Vocals MicVocal, Drums Drum, Bass AudioWaveform, Other Waves, plus Guitar Guitar and Piano Piano for BS-Roformer-SW), a Model
+  Change, the parts as a Segmented of toggles, each with its 14px icon (Vocals MicVocal, Drums Drum, Bass AudioWaveform, Other Waves, plus Guitar Guitar and Piano Piano for BS-Roformer-SW; six sit 3 × 2, never scrolling), a Model
   setting card; foot "4 stems", then "Splitting 40%", errors inline (a model not on this Mac links to Models). Its
   stems land as tracks named by part. A strip already a stem greys Split stems "Already a stem".
