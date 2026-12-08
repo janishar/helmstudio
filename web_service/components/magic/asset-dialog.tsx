@@ -404,7 +404,11 @@ function Body({
   ) : undefined;
 
   const thumbs = (
-    <div className="flex flex-wrap gap-1.5" role="list" aria-label={free ? "Pictures" : "Views"}>
+    <div
+      className="flex shrink-0 gap-1.5 overflow-x-auto p-0.5"
+      role="list"
+      aria-label={free ? "Pictures" : "Views"}
+    >
       {x.sheet.map((t, i) => (
         <button
           key={t}
@@ -412,7 +416,7 @@ function Body({
           role="listitem"
           aria-label={viewName(x, t)}
           aria-current={t === big || undefined}
-          className={`relative aspect-[4/3] w-24 rounded-field bg-s3 bg-cover bg-center ${t === big ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+          className={`relative aspect-[4/3] w-24 shrink-0 rounded-field bg-s3 bg-cover bg-center ${t === big ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
           style={{ backgroundImage: a.takes[t]?.art }}
           title={i === 0 ? "First" : undefined}
           onClick={() => setPicked(t)}
@@ -432,7 +436,7 @@ function Body({
       {running.map((r) => (
         <div
           key={r.run_id}
-          className="relative grid aspect-[4/3] w-24 place-items-center rounded-field bg-s3"
+          className="relative grid aspect-[4/3] w-24 shrink-0 place-items-center rounded-field bg-s3"
           role="listitem"
         >
           <span className="mst run">{r.progress ?? 0}%</span>
@@ -443,7 +447,7 @@ function Body({
       ))}
       {upload && (
         <div
-          className="grid aspect-[4/3] w-24 place-items-center rounded-field bg-s2 text-micro text-t2"
+          className="grid aspect-[4/3] w-24 shrink-0 place-items-center rounded-field bg-s2 text-micro text-t2"
           role="status"
         >
           {upload}
@@ -452,7 +456,7 @@ function Body({
       <button
         type="button"
         aria-label={free ? "Add picture" : "Add a view"}
-        className="grid aspect-[4/3] w-24 place-items-center rounded-field text-t2 shadow-[inset_0_0_0_1.5px_var(--dash)]"
+        className="grid aspect-[4/3] w-24 shrink-0 place-items-center rounded-field text-t2 shadow-[inset_0_0_0_1.5px_var(--dash)]"
         onClick={() => {
           if (!free) setTab("views");
           setTimeout(() => nameIn.current?.focus());
@@ -556,7 +560,7 @@ function Body({
               <button
                 type="button"
                 aria-label={`${viewName(x, big)} full screen`}
-                className={`w-full rounded-xl bg-black bg-contain bg-center bg-no-repeat md:max-h-[calc(100dvh-22rem)] ${box}`}
+                className={`w-full rounded-xl bg-black bg-contain bg-center bg-no-repeat md:max-h-[calc(100dvh-24rem)] ${box}`}
                 style={{ ...shape, backgroundImage: a.takes[big]?.art }}
                 title={`${viewName(x, big)} · ${a.takes[big]?.width || w} × ${a.takes[big]?.height || h}`}
                 onClick={() => setFull(x.sheet.indexOf(big))}
@@ -594,7 +598,7 @@ function Body({
             </div>
           ) : (
             <div
-              className={`grid w-full place-items-center rounded-xl bg-s3 text-meta text-t2 md:max-h-[calc(100dvh-22rem)] ${box}`}
+              className={`grid w-full place-items-center rounded-xl bg-s3 text-meta text-t2 md:max-h-[calc(100dvh-24rem)] ${box}`}
               style={shape}
             >
               {making || (free && running.length) ? "Making…" : free ? "No picture" : "No sheet"}
