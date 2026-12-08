@@ -812,3 +812,37 @@ func TestAccounts(t *testing.T) {
 		t.Fatalf("changed admin password %d", c)
 	}
 }
+
+// TestNewSession: POST /auth/session gives the caller a second session of its own (plan 63 phase H, the Mac app's
+// helm): its refresh rotates apart from the first, and signing it out leaves the first signed in.
+func TestNewSession(t *testing.T) {
+	e := setup(t)
+	var s1 session
+	if c := e.signup(map[string]string{"email": "cc@example.com", "password": "a long passphrase", "name": "Cc"}, &s1); c != 201 {
+		t.Fatalf("signup %d", c)
+	}
+	if c := e.do("POST", "/auth/session", "", nil, nil); c != 401 {
+		t.Fatalf("no token %d", c)
+	}
+	var s2 session
+	if c := e.do("POST", "/auth/session", s1.AccessToken, nil, &s2); c != 201 || s2.User.Email != "cc@example.com" ||
+		s2.AccessToken == "" || s2.RefreshToken == "" || s2.RefreshToken == s1.RefreshToken {
+		t.Fatalf("session %d %+v", c, s2)
+	}
+	var s3 session
+	if c := e.do("POST", "/auth/refresh", "", map[string]string{"refresh_token": s2.RefreshToken}, &s3); c != 200 {
+		t.Fatalf("refresh the new one %d", c)
+	}
+	if c := e.do("DELETE", "/auth/signout", s3.AccessToken, nil, nil); c != 204 {
+		t.Fatalf("signout %d", c)
+	}
+	if c := e.do("GET", "/auth/me", s1.AccessToken, nil, nil); c != 200 {
+		t.Fatalf("first session after the second signed out %d", c)
+	}
+	if c := e.do("POST", "/auth/refresh", "", map[string]string{"refresh_token": s1.RefreshToken}, nil); c != 200 {
+		t.Fatalf("first refresh %d", c)
+	}
+	if c := e.do("POST", "/auth/session", s3.AccessToken, nil, nil); c != 401 {
+		t.Fatalf("signed-out token %d", c)
+	}
+}

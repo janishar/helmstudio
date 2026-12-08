@@ -4205,6 +4205,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description API 1.146 (plan 63 phase H): a new session (its own refresh-token family) for the caller of a valid access token, so a second client (the Mac app's helm, sent with the helm key) never spends the first one's refresh token. Signing either out leaves the other. */
+        post: operations["authNewSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/signout": {
         parameters: {
             query?: never;
@@ -18804,6 +18821,27 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["AuthUnprocessable"];
             429: components["responses"]["GatewayRateLimited"];
+        };
+    };
+    authNewSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description a new session for the same user */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     authSignout: {

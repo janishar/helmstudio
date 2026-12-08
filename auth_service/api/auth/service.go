@@ -260,6 +260,19 @@ func (s *Service) rejectReuse(ctx context.Context, userID, family string) error 
 	return ErrUnauthorized
 }
 
+// NewSession starts a new session (refresh-token family) for the caller of a valid access token, so a second client
+// (the Mac app's helm) never spends the first one's refresh token. Validate has checked the user is enabled.
+func (s *Service) NewSession(ctx context.Context, claims *model.Claims) (dto.Session, error) {
+	user, err := s.GetUser(ctx, claims.Subject)
+	if errors.Is(err, ErrNotFound) || (err == nil && user.Disabled) {
+		return dto.Session{}, ErrUnauthorized
+	}
+	if err != nil {
+		return dto.Session{}, err
+	}
+	return s.issue(ctx, s.DB, user, "")
+}
+
 // Signout revokes the session (refresh-token family) the access token belongs to.
 func (s *Service) Signout(ctx context.Context, claims *model.Claims) error {
 	return s.revokeFamily(ctx, claims.Subject, claims.FamilyID, claims.ID, "signout")
