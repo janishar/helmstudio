@@ -310,7 +310,8 @@ func (s *Service) CodeStyles(ctx context.Context, caller common.Caller) (dto.Cod
 			name, _ := t["name"].(string)
 			label, _ := t["label"].(string)
 			most, _ := t["max"].(float64)
-			text := dto.CodeStyleText{Name: name, Label: label, Max: int(most)}
+			credits, _ := t["credits"].(bool)
+			text := dto.CodeStyleText{Name: name, Label: label, Max: int(most), Credits: credits}
 			if rows, ok := t["rows"].(float64); ok {
 				n := int(rows)
 				text.Rows = &n

@@ -19,6 +19,7 @@ import {
   creditOf,
   durText,
   fixGuess,
+  formText,
   formWhy,
   isCode,
   lengthText,
@@ -69,7 +70,7 @@ const style = (over: Partial<S<"CodeStyle">> = {}): S<"CodeStyle"> => ({
   inputs: [{ name: "logo", label: "Logo", accepts: "image", optional: true }],
   texts: [
     { name: "title", label: "Title", max: 80 },
-    { name: "credits", label: "Credits", max: 120, rows: 60 },
+    { name: "credits", label: "Credits", max: 120, rows: 60, credits: true },
   ],
   ...over,
 });
@@ -195,6 +196,19 @@ describe("the body", () => {
     expect(b.session_id).toBe("s1");
     expect(creditLine(creditOf("Music: Ade Bello"))).toBe("Music: Ade Bello");
     expect(creditOf("Lin Hart")).toEqual(["", "Lin Hart"]);
+  });
+  it("a plain rows text (narration) keeps each line whole, \": \" and all; credits split (API 1.151)", () => {
+    const narr = { name: "narration", label: "Narration", max: 120, rows: 6 };
+    const s = style({ texts: [narr] });
+    const line = "Night came: the river slept.";
+    expect(formText([line, "Dawn."], narr)).toEqual([["", line], ["", "Dawn."]]);
+    expect(formText(`${line}\n\nDawn.`, narr)).toEqual([["", line], ["", "Dawn."]]);
+    expect(formText(["Music: Ines"], style().texts[1])).toEqual([["Music", "Ines"]]);
+    const f = form({ texts: { narration: formText([line, " "], narr) } });
+    expect(shotBody(s, f, null).texts).toEqual({ narration: [line] });
+    expect(editBody(s, f, "").texts).toEqual({ narration: [line] });
+    const m = { style: s, options: {}, texts: { narration: [line] } } as unknown as CodeManifest;
+    expect(editForm(m, s).texts.narration).toEqual([["", line]]);
   });
   it("names the style with its version; a plan asks the cost only; no writer is the Assistant's", () => {
     const b = shotBody(

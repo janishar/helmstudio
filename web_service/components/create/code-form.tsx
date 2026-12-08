@@ -20,9 +20,9 @@ import {
   type Credit,
 } from "@/lib/code";
 
-/** A rows field's credits; one stored as a string (older boards) read a credit per line. */
-const rowsOf = (v: string | Credit[] | undefined): Credit[] =>
-  Array.isArray(v) ? v : (formText(v ?? "", true) as Credit[]);
+/** A rows field's lines; one stored as a string (older boards) read a line per line. */
+const rowsOf = (v: string | Credit[] | undefined, t: Style["texts"][number]): Credit[] =>
+  Array.isArray(v) ? v : (formText(v ?? "", t) as Credit[]);
 
 type Style = S<"CodeStyle">;
 type Param = S<"ParamSchema">;
@@ -127,7 +127,7 @@ export function CodeOptions({
   );
 }
 
-/** The style's text fields under their heading: a line each, a rows text (Credits) as its rows. */
+/** The style's text fields under their heading: a line each, a rows text as its rows. */
 export function CodeTexts({
   style,
   form,
@@ -154,7 +154,7 @@ export function CodeTexts({
             key={t.name}
             t={t}
             height={height}
-            rows={rowsOf(form.texts[t.name])}
+            rows={rowsOf(form.texts[t.name], t)}
             set={(rows) => setForm({ ...form, texts: { ...form.texts, [t.name]: rows } })}
           />
         ) : (
@@ -175,7 +175,8 @@ export function CodeTexts({
   );
 }
 
-/** A rows text (Credits): a role and a name per line, × to remove, "Add credit"; only this list scrolls. */
+/** A rows text: a box per line, "Add line"; credits (API 1.151) a role and a name per line, "Add credit"; × to
+ * remove; only this list scrolls. */
 export function Rows({
   t,
   rows,
@@ -188,7 +189,7 @@ export function Rows({
   /** the list's most height before it scrolls */
   height?: string;
 }) {
-  const one = t.label.toLowerCase().replace(/s$/, "");
+  const one = t.credits ? "credit" : "line";
   const edit = (i: number, j: 0 | 1, v: string) =>
     set(rows.map((r, k) => (k === i ? ((j ? [r[0], v] : [v, r[1]]) as Credit) : r)));
   return (
@@ -198,18 +199,20 @@ export function Rows({
       className={`flex ${height} flex-col gap-2 overflow-y-auto`}
     >
       {rows.map((r, i) => (
-        <div key={i} className="cs-crow">
+        <div key={i} className={t.credits ? "cs-crow" : "cs-lrow"}>
+          {t.credits && (
+            <input
+              aria-label={`${t.label} ${i + 1}, role`}
+              placeholder="Role"
+              maxLength={t.max}
+              value={r[0]}
+              onChange={(e) => edit(i, 0, e.target.value)}
+              className="cs-fld"
+            />
+          )}
           <input
-            aria-label={`${t.label} ${i + 1}, role`}
-            placeholder="Role"
-            maxLength={t.max}
-            value={r[0]}
-            onChange={(e) => edit(i, 0, e.target.value)}
-            className="cs-fld"
-          />
-          <input
-            aria-label={`${t.label} ${i + 1}, name`}
-            placeholder="Name"
+            aria-label={t.credits ? `${t.label} ${i + 1}, name` : `${t.label} ${i + 1}`}
+            placeholder={t.credits ? "Name" : "Line"}
             maxLength={t.max}
             value={r[1]}
             onChange={(e) => edit(i, 1, e.target.value)}

@@ -72,7 +72,7 @@ const CUT: S<"CodeStyle"> = {
   inputs: [{ name: "logo", label: "Logo", accepts: "image", optional: true }],
   texts: [
     { name: "title", label: "Title", max: 80 },
-    { name: "credits", label: "Credits", max: 200, rows: 20 },
+    { name: "credits", label: "Credits", max: 200, rows: 20, credits: true },
   ],
 };
 const ROUTE: S<"CodeStyle"> = {

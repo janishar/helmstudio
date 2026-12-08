@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.150.0
+  version: 1.151.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -6737,7 +6737,7 @@ components:
             type: object
             required: [name, label, max]
             additionalProperties: false
-            properties: {name: {type: string}, label: {type: string, maxLength: 40}, max: {type: integer, minimum: 1, maximum: 2000}, rows: {type: integer, minimum: 1, maximum: 200, description: 'a list of lines (credits): at most this many'}}
+            properties: {name: {type: string}, label: {type: string, maxLength: 40}, max: {type: integer, minimum: 1, maximum: 2000}, rows: {type: integer, minimum: 1, maximum: 200, description: 'a list of lines: at most this many'}, credits: {type: boolean, description: 'from 1.151 (alpha.13 row 1), rows only: each line is a role and a name, sent "Role: Name" (the form: Role and Name boxes); absent: a line of text (one box per line)'}}
         stills_first: {type: boolean, description: 'plan 59 phase 5: the style''s own Stills first default (its manifest''s); absent: on for 3d and shots over 20 s'}
         sound: {type: array, maxItems: 2, items: {type: string, enum: [music, effects]}, description: 'plan 59 phase 6: what its Sound chip can make (absent or empty: Off only)'}
     CodeStyleList:

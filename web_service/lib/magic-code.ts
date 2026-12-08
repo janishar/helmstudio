@@ -68,14 +68,14 @@ export function offStyleOf(id?: string): Style | undefined {
 }
 
 /** The shared form (lib/code CodeForm) of a block's request.code: only the options it sets, its texts (rows as
- * credits), the prompt. */
+ * lines), the prompt. */
 export function formOf(style: Style | undefined, c: MagicCode | undefined, prompt = ""): CodeForm {
   const options: Record<string, Raw> = {};
   for (const p of style?.options ?? [])
     if (c?.options && p.name in c.options) options[p.name] = toRaw(c.options[p.name], p);
   const texts: CodeForm["texts"] = {};
   for (const [k, v] of Object.entries(c?.texts ?? {}))
-    texts[k] = formText(v, style?.texts.find((t) => t.name === k)?.rows);
+    texts[k] = formText(v, style?.texts.find((t) => t.name === k));
   return { ...NEW_FORM, style: c?.style ?? "", options, texts, prompt, stills: !!c?.stills_first };
 }
 
