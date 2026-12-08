@@ -178,6 +178,21 @@ free space. Save asks Restart now (runners, `compose down`, `colima stop`, `coli
 start and grows the disk to `--disk` (`resizing disk to …`); a smaller `--disk` is ignored ("disk size cannot be
 reduced"), and the field never allows one. Nothing deletes the profile or its data.
 
+**Connect Claude Code in Settings (plan 63 phase H, alpha.12 row 7; board RedesignPipelinesEntry P13):** a Claude
+Code row under the VM: Not connected · Connect, Connecting…, Connected · Disconnect, Claude Code not found · Get it, a
+failed step's reason · Retry (Stack not running, Sign-in failed, Couldn’t add server); window 420 × 470. Connect
+(`src/claude.ts`): finds `claude` (PATH, `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`,
+a login shell); gets helm its own session with `POST /auth/session` (the studio window's `helm_at`, the helm key, Kong's
+http port; a 401 reloads the studio window once); writes `~/.config/helm/app.json` (0600, folder 0700: the studio URL,
+absolute `helm_api_key` and `tls_ca`, email, tokens); then `claude mcp add-json helmstudio
+{"type":"stdio","command":"<app>/Contents/Resources/bin/helm","args":["mcp"],"env":{}} --scope user` (an existing
+`helmstudio` from any HelmStudio app, a moved one too, is removed first without asking; another asks Replace /
+Cancel). A failed step undoes the earlier ones. Disconnect signs that session out (refreshing an expired token
+first), deletes app.json and removes the server only when it is a HelmStudio app's; each part best effort, so it
+always ends Not connected. Connected = Claude Code runs this app's helm and app.json exists; each start rewrites
+app.json's URL while connected. helm reads config.json with tokens (helm login) first, then app.json; `helm mcp`
+always starts and its tools answer one line without a login. `~/.claude.json` and config.json are never written.
+
 ### Decided by the owner, 2026-11-25 (asked one by one)
 
 1. **Shell: Electron** (Chromium, the engine the e2e suite uses).

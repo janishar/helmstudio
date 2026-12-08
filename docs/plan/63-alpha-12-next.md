@@ -147,3 +147,8 @@ Open points (recommended first):
 a foreign `helmstudio` server asks Replace / Cancel (the app's own entry, even from a moved app, is replaced
 silently); helm uses the app's https URL with `ca_file`; the usual 30-day refresh renewed by use. The check's five
 fixes go in with the build.
+
+Built (feat/connect-claude-code): the board note says "from the studio window's cookie", the dialog lost its
+`~/.claude.json` line; "ours" is any command ending `<name>helmstudio<name>.app/Contents/Resources/bin/helm` (case
+ignored: the bundle is `helmstudio.app` today); Disconnect is best effort at each part and always ends Not connected;
+the name stays `helmstudio`. A write of app.json that fails shows "Sign-in failed". API 1.146. Plan 31 has the build.
