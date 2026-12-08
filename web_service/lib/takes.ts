@@ -567,6 +567,8 @@ export async function uploadFile(
   const posterUrl = v && safeUrl(up.poster_upload_url);
   if (!url || (v && !posterUrl)) throw new Error("The server gave an unusable upload link.");
   onProgress({ step: "uploading", f: 0, line: out.line });
+  // The poster first: it is small, and its link expires 15 minutes after the upload is created.
+  if (v && posterUrl) await io.put(posterUrl, v.poster, v.poster.type, () => undefined, signal);
   await io.put(
     url,
     out.blob,
@@ -574,6 +576,5 @@ export async function uploadFile(
     (f) => onProgress({ step: "uploading", f, line: out.line }),
     signal,
   );
-  if (v && posterUrl) await io.put(posterUrl, v.poster, v.poster.type, () => undefined, signal);
   return io.complete(up.take_id);
 }

@@ -1457,7 +1457,9 @@ export interface paths {
          *     "image is larger than 50 MP"; from 1.19 audio: the header must be RIFF/WAVE, or an ID3v2 tag or MPEG audio frame
          *     sync, from 1.38 an `ftyp` box whose major or a compatible brand is `M4A `, else "not a valid wav file" / "not
          *     a valid mp3 file" / "not a valid m4a file"; the take is `kind: audio`, `width` / `height` null,
-         *     `audio.duration_s` as declared): the
+         *     `audio.duration_s` as declared; from 1.151 a video: its poster as an image, then the MP4's `moov` box must
+         *     hold an H.264 video track of at most 600 s, else "not an MP4 file" / "not an H.264 MP4" / "video is longer
+         *     than 600 s", and the take gets the file's size, duration, fps, frames and sound, not the declared ones): the
          *     upload is discarded and its take_id is 404 from then on. Calling it again after success answers the same take.
          */
         post: operations["studioCompleteUpload"];
@@ -7409,7 +7411,7 @@ export interface components {
             width?: number;
             /** @description from 1.151, a video only (required then) */
             height?: number;
-            /** @description from 1.151, a video only (required then): its facts as the browser (or helm, with ffprobe) read them and its poster (frame 0); studio records them, the runner reads the file itself */
+            /** @description from 1.151, a video only (required then): its facts as the browser (or helm, with ffprobe) read them and its poster (frame 0); complete stores the facts read from the file's moov box instead */
             video?: {
                 duration_s: number;
                 fps: number;

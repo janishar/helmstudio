@@ -104,6 +104,9 @@ func (s *Service) CompleteUpload(ctx context.Context, caller common.Caller, id s
 	var etag, detail string
 	if row.Kind == "video" && wait.Video != nil && wait.Video.Poster != nil { // the MP4's ftyp box and its poster, as an import's
 		width, height, etag, detail, err = s.inspectImport(ctx, row, wait)
+		if err == nil && detail == "" { // then its facts, from the file's moov box (the client's are not trusted)
+			width, height, detail, err = s.videoFacts(ctx, row.Key, wait.Video)
+		}
 	} else {
 		width, height, etag, detail, err = s.inspect(ctx, row)
 	}
@@ -284,4 +287,29 @@ func exifOrientation(tiff []byte) int {
 		}
 	}
 	return 1
+}
+
+// videoFacts reads an uploaded MP4's moov box into v (duration, fps, frames, sound) and its display size; the 422
+// detail when it is not an H.264 MP4 of at most 600 s.
+func (s *Service) videoFacts(ctx context.Context, key string, v *dto.ImportVideo) (int, int, string, error) {
+	body, err := s.store.Get(ctx, key)
+	if err != nil {
+		return 0, 0, "", network.NewServiceUnavailableError("could not reach the object store; try again", err)
+	}
+	defer body.Close()
+	f, err := readMP4(body)
+	switch {
+	case errors.Is(err, errMP4):
+		return 0, 0, err.Error(), nil
+	case err != nil:
+		return 0, 0, "", network.NewServiceUnavailableError("could not reach the object store; try again", err)
+	case f.Codec != "avc1" && f.Codec != "avc3":
+		return 0, 0, "not an H.264 MP4", nil
+	case f.DurationS > dto.MaxAudioS:
+		return 0, 0, "video is longer than 600 s", nil
+	case f.Width < 1 || f.Height < 1:
+		return 0, 0, errMP4.Error(), nil
+	}
+	v.DurationS, v.FPS, v.Frames, v.HasAudio = f.DurationS, f.FPS, f.Frames, f.HasAudio
+	return f.Width, f.Height, "", nil
 }

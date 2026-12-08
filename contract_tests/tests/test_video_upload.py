@@ -1,13 +1,69 @@
 """Video uploads (API 1.151, alpha.13 row 3): an MP4 and its poster to two signed links, complete checks both and
-stores the declared facts; the refusals."""
+stores the file's own facts (its moov box, not the declared ones); the refusals."""
 
+import struct
 from urllib.parse import parse_qs, urlsplit
 
 from helpers import STUDIO, ok, png_bytes
 
-MP4 = (
-    b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2" + b"\x00" * 64
-)  # the ftyp box is what complete reads
+
+def box(typ: str, *parts: bytes) -> bytes:
+    body = b"".join(parts)
+    return struct.pack(">I", 8 + len(body)) + typ.encode() + body
+
+
+def be(*vs: int) -> bytes:
+    return struct.pack(f">{len(vs)}I", *vs)
+
+
+def mp4(codec: str = "avc1") -> bytes:
+    """An MP4's boxes, no real samples: a 64 x 48 video track (48 frames over 2 s) and a sound track; complete reads
+    its facts from moov."""
+
+    def track(handler: str, codec: str, frames: int) -> bytes:
+        tkhd = be(
+            0,
+            0,
+            0,
+            1,
+            0,
+            2000,
+            0,
+            0,
+            0,
+            0,
+            0x10000,
+            0,
+            0,
+            0,
+            0x10000,
+            0,
+            0,
+            0,
+            0x40000000,
+            64 << 16,
+            48 << 16,
+        )
+        stbl = box(
+            "stbl", box("stsd", be(0, 1), box(codec, bytes(78))), box("stsz", be(0, 0, frames))
+        )
+        hdlr = box("hdlr", be(0, 0), handler.encode(), be(0, 0, 0), b"\x00")
+        return box(
+            "trak",
+            box("tkhd", tkhd),
+            box("mdia", box("mdhd", be(0, 0, 0, 12800, 25600, 0)), hdlr, box("minf", stbl)),
+        )
+
+    moov = box(
+        "moov",
+        box("mvhd", be(0, 0, 0, 1000, 2000), bytes(80)),
+        track("vide", codec, 48),
+        track("soun", "mp4a", 94),
+    )
+    return box("ftyp", b"isom", be(0x200), b"isomavc1") + moov + box("mdat", bytes(100))
+
+
+MP4 = mp4()
 
 
 def body(data: bytes, poster: bytes, **change) -> dict:
@@ -18,10 +74,10 @@ def body(data: bytes, poster: bytes, **change) -> dict:
         "width": 64,
         "height": 48,
         "video": {
-            "duration_s": 2.0,
+            "duration_s": 1.0,
             "fps": 24,
-            "frames": 48,
-            "has_audio": True,
+            "frames": 24,
+            "has_audio": False,
             "poster": {
                 "content_type": "image/png",
                 "bytes": len(poster),
@@ -67,13 +123,18 @@ def test_a_video_upload_becomes_a_video_take(api, anon, user_a):
 
 
 def test_a_video_that_is_not_an_mp4_is_discarded(api, anon):
-    poster, data = png_bytes(64, 48), b"plain text, not an mp4 at all"
-    up = ok(api.post(f"{STUDIO}/uploads", json=body(data, poster)), 201)
-    assert put(anon, up["upload_url"], data, "video/mp4").status_code == 204
-    assert put(anon, up["poster_upload_url"], poster, "image/png").status_code == 204
-    r = api.post(f"{STUDIO}/uploads/{up['take_id']}/complete")
-    assert r.status_code == 422 and r.json()["detail"] == "not an MP4 file", r.text
-    assert api.post(f"{STUDIO}/uploads/{up['take_id']}/complete").status_code == 404
+    poster = png_bytes(64, 48)
+    for data, detail in (
+        (b"plain text, not an mp4 at all", "not an MP4 file"),
+        (b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2" + b"\x00" * 64, "not an MP4 file"),
+        (mp4("hvc1"), "not an H.264 MP4"),
+    ):
+        up = ok(api.post(f"{STUDIO}/uploads", json=body(data, poster)), 201)
+        assert put(anon, up["upload_url"], data, "video/mp4").status_code == 204
+        assert put(anon, up["poster_upload_url"], poster, "image/png").status_code == 204
+        r = api.post(f"{STUDIO}/uploads/{up['take_id']}/complete")
+        assert r.status_code == 422 and r.json()["detail"] == detail, r.text
+        assert api.post(f"{STUDIO}/uploads/{up['take_id']}/complete").status_code == 404
 
 
 def test_video_upload_refusals(api, anon):

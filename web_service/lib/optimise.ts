@@ -419,8 +419,11 @@ async function video(
         audio: { codec: "aac" },
         showWarnings: false,
       });
-      if (!conv.isValid || conv.discardedTracks.length) throw new Error(CANT_CONVERT);
+      // A sound this browser can't encode (no AAC) is dropped: the video goes silent (has_audio false).
+      if (!conv.isValid || conv.discardedTracks.some((d) => !d.track.isAudioTrack()))
+        throw new Error(CANT_CONVERT);
       line = p.size ? `${width} × ${height} → ${p.size.width} × ${p.size.height}` : "MP4";
+      if (conv.discardedTracks.length) line += " · no sound";
       conv.onProgress = (f) => onStep({ f, line });
       const stop = () => void conv.cancel();
       signal?.addEventListener("abort", stop, { once: true });

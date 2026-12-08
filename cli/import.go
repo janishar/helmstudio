@@ -31,6 +31,7 @@ import (
 	_ "image/jpeg" // DecodeConfig of jpeg files and posters
 	_ "image/png"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -453,7 +454,7 @@ func (c *client) importItem(root, tmp, owner string, it oldItem, parents []strin
 	if t.UploadURL == nil {
 		return false, 0, errors.New("no upload link")
 	}
-	if err := c.putFile(*t.UploadURL, f); err != nil {
+	if err := c.putFile(context.Background(), *t.UploadURL, f); err != nil {
 		return false, 0, err
 	}
 	sent = f.size
@@ -461,7 +462,7 @@ func (c *client) importItem(root, tmp, owner string, it oldItem, parents []strin
 		if t.PosterUploadURL == nil {
 			return false, 0, errors.New("no poster upload link")
 		}
-		if err := c.putFile(*t.PosterUploadURL, poster); err != nil {
+		if err := c.putFile(context.Background(), *t.PosterUploadURL, poster); err != nil {
 			return false, 0, err
 		}
 		sent += poster.size
@@ -477,13 +478,13 @@ func nonNil(ss []string) []string {
 	return ss
 }
 
-func (c *client) putFile(link string, f fileRef) error {
+func (c *client) putFile(ctx context.Context, link string, f fileRef) error {
 	r, err := os.Open(f.path)
 	if err != nil {
 		return err
 	}
 	defer r.Close()
-	return c.put(context.Background(), link, r, f.size, f.ct)
+	return c.put(ctx, link, r, f.size, f.ct)
 }
 
 // readSize sets width and height from a png or jpeg header (the old db's values stay for webp or on error).
@@ -548,6 +549,12 @@ var probeVideo = func(path string) (videoInfo, error) {
 	if err != nil {
 		return v, fmt.Errorf("ffprobe: %v", err)
 	}
+	return parseProbe(b)
+}
+
+// parseProbe reads ffprobe's JSON (streams and format) into a videoInfo.
+func parseProbe(b []byte) (videoInfo, error) {
+	var v videoInfo
 	var p struct {
 		Streams []struct {
 			Type     string `json:"codec_type"`
@@ -557,6 +564,12 @@ var probeVideo = func(path string) (videoInfo, error) {
 			Rate     string `json:"avg_frame_rate"`
 			Frames   string `json:"nb_frames"`
 			Duration string `json:"duration"`
+			Tags     struct {
+				Rotate string `json:"rotate"`
+			} `json:"tags"`
+			SideData []struct {
+				Rotation float64 `json:"rotation"`
+			} `json:"side_data_list"`
 		} `json:"streams"`
 		Format struct {
 			Duration string `json:"duration"`
@@ -574,6 +587,16 @@ var probeVideo = func(path string) (videoInfo, error) {
 				continue
 			}
 			v.Width, v.Height, v.Codec = s.Width, s.Height, s.Codec
+			// The display size: ffmpeg turns the frame (and so the poster) upright, so swap at ±90.
+			rot, _ := strconv.ParseFloat(s.Tags.Rotate, 64)
+			for _, d := range s.SideData {
+				if d.Rotation != 0 {
+					rot = d.Rotation
+				}
+			}
+			if r := math.Mod(math.Abs(rot), 180); r == 90 {
+				v.Width, v.Height = v.Height, v.Width
+			}
 			if n, d, ok := strings.Cut(s.Rate, "/"); ok {
 				num, _ := strconv.ParseFloat(n, 64)
 				den, _ := strconv.ParseFloat(d, 64)

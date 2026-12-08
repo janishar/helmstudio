@@ -603,7 +603,10 @@ Built from 24.5 and 24.6 Part B's video lines, with these decisions (owner: "Dec
   (ponytail: serve them when a family's differ). No crop to `video_grid`: a run fits its input as for imports.
 - **Shape**: `UploadCreate` takes `width`, `height` and `video {duration_s, fps, frames, has_audio, poster}` (the
   plugin take's shape); `Upload.poster_upload_url`. Studio keeps the facts in `import_wait` until complete and checks
-  the MP4 and poster as an import's (`inspectImport`). Key `u/<owner>/uploads/<id>.mp4` (files_service's video rule now
+  the MP4 and poster as an import's (`inspectImport`), then reads the MP4's `moov` box in Go (`gallery/mp4.go`; the
+  whole object streams by to find a moov at the end): H.264 only, 600 s, and the file's facts replace the declared
+  ones (review fix; ponytail: ranged reads if complete gets slow on 2 GB). Both clients PUT the poster first (its link
+  expires 15 minutes after create); helm reads a phone clip's rotation (display size). Key `u/<owner>/uploads/<id>.mp4` (files_service's video rule now
   takes `uploads/` too); the poster `<id>.poster.<ext>`.
 - **Browser**: Mediabunny, loaded on use. As is: an MP4 with H.264 and AAC or no sound within the caps; else
   converted (H.264 copied where it can be, `QUALITY_HIGH`, the converted file in memory: ponytail, a StreamTarget if a

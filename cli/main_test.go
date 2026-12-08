@@ -41,6 +41,7 @@ type fakeAPI struct {
 	positions   []int                       // queue positions GET /runs/r1 answers before the run starts
 	query       string                      // the last GET /v1/studio/takes query
 	uploaded    []byte                      // the body PUT to the upload link
+	puts        [][]byte                    // every body PUT, in order
 	batchBody   map[string]any              // the last POST /v1/studio/batches body
 	batchEvents []string                    // the BatchEvents GET /v1/studio/batches/b1/events serves, seq = index + 1
 	useBody     map[string]any              // the last POST /v1/studio/takes/t1/use body
@@ -99,6 +100,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.uploaded, _ = io.ReadAll(r.Body)
+		f.puts = append(f.puts, f.uploaded)
 		w.WriteHeader(204)
 		return
 	}

@@ -51,12 +51,30 @@ func TestMCPUploadVideo(t *testing.T) {
 	if fmt.Sprint(bodies) != want {
 		t.Fatalf("bodies %v\nwant %v", bodies, want)
 	}
-	if !bytes.Equal(f.uploaded, poster.Bytes()) { // the poster went last, to its own link
-		t.Fatalf("poster not PUT: %q", f.uploaded)
+	if len(f.puts) != 2 || !bytes.Equal(f.puts[0], poster.Bytes()) { // the poster first (its link expires sooner), to its own link
+		t.Fatalf("poster not PUT first: %q", f.puts)
 	}
 	codec = "hevc"
 	res, _ := call(t, cs, "upload", map[string]any{"path": clip})
 	if !res.IsError || !strings.Contains(text(res), "is hevc: convert it to MP4 (H.264)") || len(bodies) != 1 {
 		t.Fatalf("hevc: %s", text(res))
+	}
+}
+
+// A portrait phone mp4 (rotation -90 or rotate 90) is its display size, as ffmpeg's upright poster.
+func TestParseProbeRotation(t *testing.T) {
+	for _, extra := range []string{`"side_data_list":[{"rotation":-90}]`, `"tags":{"rotate":"90"}`, `"tags":{"rotate":"180"}`} {
+		b := `{"streams":[{"codec_type":"video","codec_name":"h264","width":1920,"height":1080,"avg_frame_rate":"30/1","nb_frames":"60","duration":"2",` + extra + `}],"format":{}}`
+		v, err := parseProbe([]byte(b))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := [2]int{1080, 1920}
+		if strings.Contains(extra, "180") {
+			want = [2]int{1920, 1080}
+		}
+		if [2]int{v.Width, v.Height} != want {
+			t.Fatalf("%s: %dx%d", extra, v.Width, v.Height)
+		}
 	}
 }

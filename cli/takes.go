@@ -185,13 +185,14 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 	if err := c.callCtx(ctx, http.MethodPost, "/v1/studio/uploads", body, http.StatusCreated, &up); err != nil {
 		return t, err
 	}
-	if err := c.put(ctx, up.UploadURL, f, st.Size(), ct); err != nil {
-		return t, err
-	}
+	// The poster goes first: it is small, and its link expires 15 minutes after the upload is created.
 	if poster.path != "" {
-		if err := c.putFile(up.PosterUploadURL, poster); err != nil {
+		if err := c.putFile(ctx, up.PosterUploadURL, poster); err != nil {
 			return t, err
 		}
+	}
+	if err := c.put(ctx, up.UploadURL, f, st.Size(), ct); err != nil {
+		return t, err
 	}
 	err = c.callCtx(ctx, http.MethodPost, "/v1/studio/uploads/"+url.PathEscape(up.TakeID)+"/complete", nil, http.StatusOK, &t)
 	return t, err

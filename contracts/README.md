@@ -952,8 +952,10 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   height}}`, at most 2 GB. The key is `u/<owner>/uploads/<take_id>.mp4` (files_service takes `video/mp4` there and on
   an import's key, ≤ 2 GB; Kong passes 2048 MB on `/files`), the poster's `u/<owner>/uploads/<take_id>.poster.<ext>`
   (`Upload.poster_upload_url`). Complete checks both sizes, the MP4's `ftyp` box and the poster's header and size
-  (as an import's), then stores `kind: video` with the declared facts (studio has no ffmpeg; the runner reads the file
-  itself and a lie fails the run). The thumbs job makes its thumbnail from the poster, a frame job its last frame, a
+  (as an import's), then reads the MP4's `moov` box: an H.264 (`avc1`/`avc3`) video track, at most 600 s, else 422
+  "not an MP4 file" / "not an H.264 MP4" / "video is longer than 600 s"; it stores `kind: video` with the file's own
+  size (upright: tkhd turned by its matrix), duration (mvhd), frames (stsz), fps (frames / track length) and sound (a
+  `soun` track), not the declared ones. The thumbs job makes its thumbnail from the poster, a frame job its last frame, a
   facts job its facts and frame grid on demand, as for any video take. A pending video's objects are swept with it.
 - **Optimised uploads** (API 1.38; plan 20-h3-options-and-uploads 24.5, board UploadOptimise; images and audio;
   video from 1.151). The web optimises every media upload before `POST /v1/studio/uploads`, in

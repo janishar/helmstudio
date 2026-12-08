@@ -6,6 +6,7 @@ package tests
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"fmt"
 	"strings"
 	"testing"
@@ -194,14 +195,37 @@ func TestAudioUpload(t *testing.T) {
 	}
 }
 
+// mp4Boxes: an MP4's boxes (no real samples): ftyp, moov with a w × h video track of codec, 48 frames over 2 s, and
+// a sound track, then mdat.
+func mp4Boxes(codec string, w, h uint32) []byte {
+	box := func(typ string, parts ...[]byte) []byte {
+		body := bytes.Join(parts, nil)
+		return append(append(binary.BigEndian.AppendUint32(nil, uint32(8+len(body))), typ...), body...)
+	}
+	be := func(vs ...uint32) (b []byte) {
+		for _, v := range vs {
+			b = binary.BigEndian.AppendUint32(b, v)
+		}
+		return b
+	}
+	track := func(handler, codec string, frames uint32) []byte {
+		return box("trak", box("tkhd", be(0, 0, 0, 1, 0, 2000, 0, 0, 0, 0, 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000, w<<16, h<<16)),
+			box("mdia", box("mdhd", be(0, 0, 0, 12800, 25600, 0)), box("hdlr", be(0, 0), []byte(handler), be(0, 0, 0), []byte{0}),
+				box("minf", box("stbl", box("stsd", be(0, 1), box(codec, make([]byte, 78))), box("stsz", be(0, 0, frames))))))
+	}
+	return bytes.Join([][]byte{box("ftyp", []byte("isom"), be(0x200), []byte("isomavc1")),
+		box("moov", box("mvhd", be(0, 0, 0, 1000, 2000), make([]byte, 80)), track("vide", codec, 48), track("soun", "mp4a", 94)),
+		box("mdat", make([]byte, 100))}, nil)
+}
+
 // TestVideoUpload: API 1.151 (alpha.13 row 3): a video upload is an MP4 and its poster, both signed; complete checks
-// the ftyp box and the poster, then stores the declared facts; a bad MP4 is discarded.
+// the ftyp box and the poster, then stores the file's own facts (its moov box); a bad MP4 is discarded.
 func TestVideoUpload(t *testing.T) {
 	e := setup(t)
-	poster, mp4 := pngBytes(64, 36), []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2\x00\x00\x00\x08free")
+	poster, mp4 := pngBytes(64, 36), mp4Boxes("avc1", 64, 36)
 	body := func(data []byte) map[string]any {
 		return map[string]any{"filename": "street.mov", "content_type": "video/mp4", "bytes": len(data), "width": 64,
-			"height": 36, "video": map[string]any{"duration_s": 2, "fps": 24, "frames": 48, "has_audio": true,
+			"height": 36, "video": map[string]any{"duration_s": 1, "fps": 24, "frames": 24, "has_audio": false,
 				"poster": map[string]any{"content_type": "image/png", "bytes": len(poster), "width": 64, "height": 36}}}
 	}
 	for want, change := range map[string]map[string]any{
@@ -240,8 +264,8 @@ func TestVideoUpload(t *testing.T) {
 	put(key+".poster.png", poster, "image/png")
 	take := e.call(userA, "POST", "/v1/studio/uploads/"+id+"/complete", nil, 200)
 	v, _ := take["video"].(map[string]any)
-	if take["kind"] != "video" || take["source"] != "upload" || take["width"] != float64(64) || v == nil ||
-		v["fps"] != float64(24) || v["frames"] != float64(48) || v["has_audio"] != true || v["poster_url"] == nil {
+	if take["kind"] != "video" || take["source"] != "upload" || take["width"] != float64(64) || v == nil || // the file's facts, not the declared
+		v["duration_s"] != float64(2) || v["fps"] != float64(24) || v["frames"] != float64(48) || v["has_audio"] != true || v["poster_url"] == nil {
 		t.Fatal(take)
 	}
 	if again := e.call(userA, "POST", "/v1/studio/uploads/"+id+"/complete", nil, 200); again["id"] != id {
@@ -257,6 +281,19 @@ func TestVideoUpload(t *testing.T) {
 		t.Fatal(got)
 	}
 	e.call(userA, "POST", "/v1/studio/uploads/"+bad+"/complete", nil, 404)
+
+	// an ftyp box and junk, or HEVC: discarded
+	for want, data := range map[string][]byte{
+		"not an MP4 file":  []byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2\x00\x00\x00\x08free"),
+		"not an H.264 MP4": mp4Boxes("hvc1", 64, 36),
+	} {
+		id := e.call(userA, "POST", "/v1/studio/uploads", body(data), 201)["take_id"].(string)
+		put("u/"+userA+"/uploads/"+id+".mp4", data, "video/mp4")
+		put("u/"+userA+"/uploads/"+id+".poster.png", poster, "image/png")
+		if got := e.call(userA, "POST", "/v1/studio/uploads/"+id+"/complete", nil, 422); got["detail"] != want {
+			t.Errorf("%s: %v", want, got)
+		}
+	}
 }
 
 func TestClipActions(t *testing.T) {

@@ -359,7 +359,7 @@ describe("uploadFile", () => {
     expect(long.create).not.toHaveBeenCalled();
   });
 
-  it("sends a video's facts and poster and PUTs the poster to its own link (API 1.151)", async () => {
+  it("sends a video's facts and poster and PUTs the poster first to its own link (API 1.151)", async () => {
     const poster = new Blob(["poster"], { type: "image/webp" });
     const mp4 = new Blob(["mp4 bytes"], { type: "video/mp4" });
     const x = io({
@@ -406,8 +406,8 @@ describe("uploadFile", () => {
       },
     });
     expect(vi.mocked(x.put).mock.calls.map((c) => [c[0], c[2]])).toEqual([
-      ["/files/u/o/uploads/u1.mp4?exp=1&bytes=9&ct=video%2Fmp4&sig=s", "video/mp4"],
       ["/files/u/o/uploads/u1.poster.webp?exp=1&bytes=6&ct=image%2Fwebp&sig=p", "image/webp"],
+      ["/files/u/o/uploads/u1.mp4?exp=1&bytes=9&ct=video%2Fmp4&sig=s", "video/mp4"],
     ]);
     expect(x.complete).toHaveBeenCalledWith("u1");
     // video off (Create's references): refused before anything runs
