@@ -7,9 +7,14 @@ import { initial, serverApi } from "@/lib/server-api";
 
 export const metadata: Metadata = { title: "Pipelines" };
 
-/** Route /pipelines: the saved pipelines, the recent batches and New batch. The first page of batches, the pipelines
+/** Route /pipelines (`?tab=batches`): the saved pipelines, the batches and New batch. The first page of batches, the pipelines
  * and the workflows are read here; if a read fails, Pipelines loads them itself. */
-export default async function Page() {
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
   const api = await serverApi();
   const [b, w, p] = await Promise.all([
     initial(api.GET("/v1/studio/batches", { params: { query: { limit: BATCH_PAGE } } })),
@@ -21,6 +26,7 @@ export default async function Page() {
       initial={b ?? undefined}
       workflows={w?.workflows.filter((x) => !isCode(x))}
       pipelines={p?.pipelines as S<"Pipeline">[] | undefined}
+      tab={tab === "batches" ? "batches" : "pipelines"}
     />
   );
 }

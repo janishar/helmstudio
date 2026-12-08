@@ -46,44 +46,53 @@ const batch = (i: number, over: Partial<S<"Batch">> = {}): S<"Batch"> => ({
   ...over,
 });
 
-function show(batches: S<"Batch">[]) {
+function show(batches: S<"Batch">[], tab: "pipelines" | "batches" = "pipelines") {
   return render(
     <Pipelines
       initial={{ batches, next_cursor: null }}
       pipelines={[plain, agents]}
       workflows={[]}
+      tab={tab}
     />,
   );
 }
 
-describe("Pipelines list", () => {
-  it("leads the card tags with the agent nodes and drops the step and gate counts", () => {
+describe("Pipelines list (plan 62 P8: P1, P2, PD1)", () => {
+  it("a card's facts line leads with the agent nodes, its chain ends in Out, no batches says so", () => {
     answer("GET", {});
     show([]);
-    const tags = [...document.querySelectorAll(".tag")].map((t) => t.textContent);
-    expect(tags).toContain("No agent nodes");
-    expect(tags.some((t) => /^\d+ agent nodes?$/.test(t ?? ""))).toBe(true);
-    expect(tags.some((t) => /steps?$|gates?$/.test(t ?? ""))).toBe(false);
+    const cards = screen.getAllByRole("button", { name: /, version \d+$/ });
+    const text = cards.map((c) => c.textContent ?? "");
+    expect(text.some((t) => t.includes("No agent nodes"))).toBe(true);
+    expect(text.some((t) => /\d+ agent nodes?/.test(t))).toBe(true);
+    expect(text.every((t) => !/steps?\b|gates? ·/.test(t))).toBe(true);
+    expect(text.some((t) => t.includes("›Out"))).toBe(true);
   });
 
-  it("shows the aside's collection, version and author, and names the running batch", async () => {
+  it("the aside: title, version, author, chain, models and remote calls", async () => {
     answer("GET", {});
     show([]);
     const aside = screen.getByRole("complementary", { name: "Selected pipeline" });
-    await waitFor(() => expect(aside.textContent).toMatch(/Fox at night · v3 · Ada · /));
-    expect(aside.textContent).toContain(`Running batch ${plain.last_batch!.title} keeps`);
+    await waitFor(() => expect(aside.textContent).toMatch(/Fox at nightv3Ada · /));
+    expect(aside.textContent).toContain("Remote calls");
+    expect(aside.textContent).toContain("Edits change new batches only");
   });
 
-  it("shows the 4 newest batches until All batches", () => {
+  it("Batches: every batch, state chips with counts that filter", () => {
     answer("GET", {});
-    show([1, 2, 3, 4, 5, 6].map((i) => batch(i)));
+    show(
+      [1, 2, 3, 4, 5, 6].map((i) => batch(i, i === 6 ? { status: "running" } : {})),
+      "batches",
+    );
     const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(1 + 4);
-    fireEvent.click(screen.getByRole("button", { name: "All batches" }));
     expect(within(table).getAllByRole("row")).toHaveLength(1 + 6);
+    fireEvent.click(screen.getByRole("button", { name: "Running · 1" }));
+    expect(within(table).getAllByRole("row")).toHaveLength(1 + 1);
+    fireEvent.click(screen.getByRole("tab", { name: "Pipelines" }));
+    expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("retries a batch's failed rows from its line", async () => {
+  it("retries a batch's failed rows from its row's one main button", async () => {
     const failed = batch(1, {
       status: "paused",
       counts: { ...base.counts, waiting: 0, failed: 2 },
@@ -96,7 +105,7 @@ describe("Pipelines list", () => {
     const post = answer("POST", {
       "/v1/studio/batches/{batch_id}/rows/{row}/retry": () => ({ status: 202, data: {} }),
     });
-    show([failed, batch(2)]);
+    show([failed, batch(2)], "batches");
     fireEvent.click(screen.getByRole("button", { name: "Retry failed" }));
     await waitFor(() => expect(screen.getByText("Running")).toBeTruthy());
     const retried = post.mock.calls.map(
@@ -108,15 +117,36 @@ describe("Pipelines list", () => {
     expect(screen.getAllByRole("button", { name: "Retry failed" })).toHaveLength(1);
   });
 
-  it("opens a done batch's collection in the Gallery; an unfinished one opens its run view", () => {
+  it("one main button by state: Open collection when done, Pick · N when waiting, ~N min when running", () => {
     answer("GET", {});
-    show([batch(1), batch(2, { status: "running" })]);
-    const [done, running] = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-    const link = within(done).getByRole("link", { name: "Open collection" });
-    expect(link.getAttribute("href")).toBe(`/gallery?batch=${batch(1).id}`);
-    expect(within(done).queryByRole("link", { name: "Open" })).toBeNull();
-    expect(within(running).getByRole("link", { name: "Open" }).getAttribute("href")).toBe(
-      `/pipelines/batches/${batch(2).id}`,
+    const started = new Date(Date.now() - 4 * 60_000).toISOString();
+    show(
+      [
+        batch(1),
+        batch(2, { status: "waiting", counts: { ...base.counts, waiting: 3, failed: 0 } }),
+        batch(3, {
+          status: "running",
+          started_at: started,
+          counts: {
+            total: 4,
+            queued: 1,
+            running: 1,
+            waiting: 0,
+            succeeded: 2,
+            failed: 0,
+            cancelled: 0,
+          },
+        }),
+      ],
+      "batches",
     );
+    const [done, waiting, running] = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    expect(within(done).getByRole("link", { name: "Open collection" }).getAttribute("href")).toBe(
+      `/gallery?batch=${batch(1).id}`,
+    );
+    expect(within(waiting).getByRole("link", { name: "Pick · 3" }).getAttribute("href")).toBe(
+      `/pipelines/batches/${batch(2).id}/review`,
+    );
+    expect(running.textContent).toContain("~4 min");
   });
 });

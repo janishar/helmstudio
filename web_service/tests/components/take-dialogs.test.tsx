@@ -17,7 +17,10 @@ vi.mock("@/components/pipelines/pipelines", () => ({
   followBatch: () => () => undefined,
   StateChip: () => null,
 }));
-vi.mock("@/components/pipelines/memory", () => ({ MemoryPanel: () => null }));
+vi.mock("@/components/pipelines/memory", () => ({
+  useMemory: () => ({ list: null, error: "", load: () => undefined }),
+  MemoryDialog: () => null,
+}));
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {

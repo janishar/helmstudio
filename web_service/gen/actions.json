@@ -1684,16 +1684,6 @@
       "take"
      ]
     },
-    "batch.open_takes": {
-     "on": [
-      "batch"
-     ]
-    },
-    "batch.execution": {
-     "on": [
-      "batch"
-     ]
-    },
     "batch.pick": {
      "on": [
       "batch"
@@ -1704,9 +1694,64 @@
       "batch"
      ]
     },
-    "batch.copy_inputs": {
+    "pipeline.duplicate": {
+     "on": [
+      "pipeline"
+     ]
+    },
+    "batch.open": {
      "on": [
       "batch"
+     ]
+    },
+    "batch.resume": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.pause": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.again": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.copy_id": {
+     "on": [
+      "batch"
+     ]
+    },
+    "batch.stop": {
+     "on": [
+      "batch"
+     ]
+    },
+    "row.open": {
+     "on": [
+      "row"
+     ]
+    },
+    "row.open_takes": {
+     "on": [
+      "row"
+     ]
+    },
+    "row.pick": {
+     "on": [
+      "row"
+     ]
+    },
+    "row.retry": {
+     "on": [
+      "row"
+     ]
+    },
+    "row.copy_id": {
+     "on": [
+      "row"
      ]
     }
    }

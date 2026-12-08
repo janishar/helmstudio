@@ -156,8 +156,8 @@ describe("Execution", () => {
   });
 });
 
-describe("Pipelines panel", () => {
-  it("shows Run, Open graph and Duplicate; Rename and Delete in the ⋯ menu", () => {
+describe("Pipelines panel (PD1)", () => {
+  it("shows Run and Open; Duplicate, Rename and Delete… in the ⋯ menu", () => {
     answer("GET", {});
     render(
       <Pipelines
@@ -169,9 +169,8 @@ describe("Pipelines panel", () => {
     const aside = screen.getByRole("complementary", { name: "Selected pipeline" });
     const shown = within(aside)
       .getAllByRole("button")
-      .concat(within(aside).getAllByRole("link"))
       .map((b) => b.textContent);
-    expect(shown).toEqual(expect.arrayContaining(["Run", "Duplicate", "Open graph"]));
+    expect(shown).toEqual(expect.arrayContaining([expect.stringMatching(/^Run /), "Open"]));
     expect(shown).not.toContain("Rename");
     // plan 46: the ⋯ button opens the shared menu (the right-click's and the Assistant's too)
     fireEvent.click(within(aside).getByRole("button", { name: /^More for / }));
@@ -179,29 +178,30 @@ describe("Pipelines panel", () => {
     expect(
       within(menu)
         .getAllByRole("menuitem")
-        .map((m) => m.textContent),
-    ).toEqual(["Open", "Run…", "Rename", "Delete"]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Rename" }));
+        .map((m) => m.querySelector(".lb")!.textContent),
+    ).toEqual(["Open", "Run…", "Duplicate", "Rename", "Delete…"]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Rename/ }));
     expect(screen.getByRole("dialog", { name: "Rename pipeline", hidden: true })).toBeTruthy();
     expect(screen.getByRole("button", { name: "New pipeline" })).toBeTruthy();
   });
 });
 
-describe("Menus 1.11: a Recent batches row's menu", () => {
-  it("Open takes, Execution view, Pick…, Retry, Copy inputs; greyed with why", async () => {
-    answer("GET", {
-      "/v1/studio/batches/{batch_id}/rows": () => ({
-        data: { rows: [{ row: 1, inputs: { prompt: "fox" } }], next_cursor: null },
-      }),
-    });
+describe("P2: a batch row's menu", () => {
+  it("Open, Pick, Retry failed, Pause, Run again, Copy id, Stop; greyed with why", async () => {
+    answer("GET", {});
     const write = vi.fn(() => Promise.resolve());
     Object.assign(navigator, { clipboard: { writeText: write } });
-    const b = { ...batch, counts: { ...batch.counts, waiting: 0, failed: 0 } };
+    const b = {
+      ...batch,
+      status: "done" as const,
+      counts: { ...batch.counts, waiting: 0, failed: 0 },
+    };
     render(
       <Pipelines
         initial={{ batches: [b], next_cursor: null }}
         pipelines={[pipelineFixture as unknown as S<"Pipeline">]}
         workflows={[]}
+        tab="batches"
       />,
     );
     const row = screen.getByText(b.title, { selector: "td *, td" }).closest("tr")!;
@@ -209,15 +209,17 @@ describe("Menus 1.11: a Recent batches row's menu", () => {
     const menu = screen.getByRole("menu");
     const items = within(menu).getAllByRole("menuitem");
     expect(items.map((m) => m.querySelector(".lb")!.textContent)).toEqual([
-      "Open takes",
-      "Execution view",
-      "Pick…",
-      "Retry",
-      "Copy inputs",
+      "Open",
+      "Pick",
+      "Retry failed",
+      "Pause",
+      "Run again",
+      "Copy id",
+      "Stop",
     ]);
-    expect(items[2].getAttribute("aria-disabled")).toBe("true");
-    expect(items[3].getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(items[4]);
-    await waitFor(() => expect(write).toHaveBeenCalledWith('{"prompt":"fox"}'));
+    const off = items.map((m) => m.getAttribute("aria-disabled") === "true");
+    expect(off).toEqual([false, true, true, true, false, false, true]);
+    fireEvent.click(items[5]);
+    await waitFor(() => expect(write).toHaveBeenCalledWith(b.id));
   });
 });

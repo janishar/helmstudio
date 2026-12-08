@@ -10,6 +10,8 @@ import {
   appendRows,
   applyBatchEvent,
   batchState,
+  minLeft,
+  span,
   buildTable,
   canPause,
   canResume,
@@ -30,6 +32,38 @@ import {
 } from "@/lib/batches";
 import { fields } from "@/lib/workflow";
 import { pipelineFields } from "@/lib/pipeline";
+
+describe("plan 62 P8: a batch's time", () => {
+  it("span reads seconds, minutes and hours", () => {
+    expect([span(42_000), span(18 * 60_000), span(80 * 60_000), span(120 * 60_000)]).toEqual([
+      "42s",
+      "18 min",
+      "1 h 20 min",
+      "2 h",
+    ]);
+  });
+  it("minLeft is the pace of the rows done so far, only while unfinished", () => {
+    const now = Date.parse("2026-12-08T10:10:00Z");
+    const b = {
+      ...(batchFixture as unknown as S<"Batch">),
+      status: "running" as const,
+      control: "run" as const,
+      started_at: "2026-12-08T10:00:00Z",
+      counts: {
+        total: 10,
+        queued: 3,
+        running: 1,
+        waiting: 0,
+        succeeded: 4,
+        failed: 1,
+        cancelled: 1,
+      },
+    };
+    expect(minLeft(b, now)).toBe("~8 min"); // 10 min for 5 rows, 4 to go
+    expect(minLeft({ ...b, counts: { ...b.counts, succeeded: 0, failed: 0 } }, now)).toBeNull();
+    expect(minLeft({ ...b, status: "done" }, now)).toBeNull();
+  });
+});
 
 const echo = {
   ...workflowsFixture.workflows[0],
@@ -142,7 +176,8 @@ describe("batch display and controls", () => {
     expect(doneRows({ ...batch.counts, queued: 0, running: 0, cancelled: 9 })).toBe(3);
     expect(batchState(batch)).toEqual({ label: "Pausing", tone: "" });
     expect(batchState({ ...batch, control: "run" })).toEqual({ label: "Running", tone: "run" });
-    expect(batchState({ ...batch, control: "run", status: "done" }).label).toBe("Done · 1 failed");
+    expect(batchState({ ...batch, control: "run", status: "done" }).label).toBe("Done");
+    expect(batchState({ ...batch, control: "run", status: "waiting" }).label).toBe("Waiting");
   });
   it("offers only the controls the contract allows", () => {
     const running = { ...batch, control: "run" as const };

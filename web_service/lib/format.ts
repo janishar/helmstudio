@@ -14,6 +14,17 @@ export function when(iso: string | null | undefined): string {
   return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** An ISO time short: "Dec 8, 2:02 PM", or "Dec 8" without `time`; "" when missing or unparsable. */
+export function shortWhen(iso: string | null | undefined, time = true): string {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(time && { hour: "numeric", minute: "2-digit" }),
+  });
+}
+
 /** Only relative or http(s) links go into src/href (a contract `*_url` is opaque but must not be javascript:). */
 export function safeUrl(u: string | null | undefined): string | undefined {
   if (!u) return undefined;
