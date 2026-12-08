@@ -840,6 +840,52 @@
     font-size: 12px;
     color: var(--t2);
   }
+  /* Cards 2.1 and 2.2: a take card's kind dot before its name; hover lifts 1 px with the pop shadow; key focus an
+     a1 ring 3 px out; a strip tile picked rings a1 2 px */
+  .tcard .kd {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 6px;
+    border-radius: 50%;
+    vertical-align: 1px;
+    background: var(--kind-video);
+  }
+  .tcard[data-kind="image"] .kd {
+    background: var(--kind-image);
+  }
+  .tcard[data-kind="voice"] .kd {
+    background: var(--kind-voice);
+  }
+  .tcard[data-kind="music"] .kd {
+    background: var(--kind-music);
+  }
+  .tcard[data-kind="sound"] .kd,
+  .tcard[data-kind="audio"] .kd {
+    background: var(--kind-sound);
+  }
+  .tcard > .tc-face,
+  .ctile {
+    border-radius: var(--radius-field, 10px);
+  }
+  .tcard:hover:not(:disabled) > .tc-face,
+  .ctile:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 14px 26px -10px color-mix(in srgb, var(--shd) 90%, transparent),
+      0 4px 10px -4px color-mix(in srgb, var(--shd) 70%, transparent);
+  }
+  .tcard:focus-visible {
+    outline: 0;
+  }
+  .tcard:focus-visible > .tc-face,
+  .ctile:focus-visible {
+    outline: 2px solid var(--a1);
+    outline-offset: 3px;
+  }
+  .ctile[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px var(--a1);
+  }
   /* a chip whose choice cannot run now (Run on a machine that went offline) */
   .chip.warn {
     background: color-mix(in srgb, var(--bad) 10%, var(--s4));
@@ -1294,6 +1340,65 @@
     border-radius: 4px;
     background: color-mix(in srgb, var(--s1) 82%, transparent);
   }
+  /* Cards 2.1 and 2.2: a clip with a take on s3 with a 3 px kind edge; selected an a1 ring; hover a t2 ring */
+  .tl-clip[data-kind] {
+    --k: var(--kind-video);
+  }
+  .tl-clip[data-kind="image"] {
+    --k: var(--kind-image);
+  }
+  .tl-clip[data-kind="voice"] {
+    --k: var(--kind-voice);
+  }
+  .tl-clip[data-kind="music"] {
+    --k: var(--kind-music);
+  }
+  .tl-clip[data-kind="sound"],
+  .tl-clip[data-kind="audio"] {
+    --k: var(--kind-sound);
+  }
+  .tl-clip.tl-media {
+    padding-left: 10px;
+    background: var(--s3);
+  }
+  .tl-clip.tl-media::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    z-index: 1;
+    background: var(--k);
+  }
+  .tl-clip.tl-media:hover {
+    box-shadow: inset 0 0 0 1px var(--t2);
+  }
+  .tl-clip.tl-on {
+    box-shadow: inset 0 0 0 2px var(--a1);
+  }
+  /* Cards 2.6: trim handles, a 4 px t1 bar at each end on hover; the drag's edge bar is a1 */
+  .tl-clip .tl-hdl {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    background: var(--t1);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tl-clip .tl-hdl.l {
+    left: 0;
+    border-radius: 8px 0 0 8px;
+  }
+  .tl-clip .tl-hdl.r {
+    right: 0;
+    border-radius: 0 8px 8px 0;
+  }
+  .tl-clip:hover .tl-hdl {
+    opacity: 1;
+  }
   /* the playhead (the board's .ph): a line with its head on the ruler */
   .tl-ph {
     position: absolute;
@@ -1493,10 +1598,11 @@
   .tl-edgebar {
     position: absolute;
     z-index: 20;
-    width: 6px;
-    height: 56px;
-    border-radius: 3px;
-    background: var(--t1);
+    width: 4px;
+    height: 72px;
+    margin: -8px 0 0 1px;
+    border-radius: 2px;
+    background: var(--a1);
     pointer-events: none;
   }
   .tl-edgebar.warn {

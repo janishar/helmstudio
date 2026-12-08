@@ -679,11 +679,8 @@ export function Lanes({
         ? "tl-empty text-t2" // an empty slot: grey stripes, dashed edge (owner, 2026-12-07: "empty shot should be distinct color")
         : c.offline
           ? "border border-dashed border-bad bg-transparent text-bad"
-          : audio
-            ? "border border-linked bg-[rgba(62,224,255,0.12)]"
-            : kind === "image"
-              ? "border border-a1 bg-[color-mix(in_srgb,var(--a1)_14%,transparent)]"
-              : "border border-a2 bg-[rgba(255,122,89,0.14)]";
+          : // Cards 2.1: one media look, s3 with a 3 px kind edge (data-kind)
+            "tl-media";
     const pct = c.shot && progress[c.id]?.match(/(\d+) \/ (\d+)$/);
     // a V1 take's filmstrip at the clip's foot (§27.4), the poster its stand-in while frames load
     const film =
@@ -741,7 +738,8 @@ export function Lanes({
           if (tool === "blade") return blade(e, ti === 0 ? "V1" : doc.tracks[ti].name!);
           onSelect(c.id, e.shiftKey || e.metaKey || e.ctrlKey, e.altKey);
         }}
-        className={`tl-clip absolute top-0 ${fades ? "fhost" : ""} ${film ? "fs" : ""} ${wave ? "wv" : ""} ${failedLine ? "border border-bad bg-s2" : audio && c.shot && !c.take_id ? "border border-linked bg-s2" : look} ${on ? "border-2! border-t1!" : ""} ${shift?.id === c.id ? "z-10 opacity-80" : ""} ${c.off ? "is-off" : ""}`}
+        data-kind={audio ? (facts[c.take_id ?? ""]?.sound ?? "sound") : kind}
+        className={`tl-clip absolute top-0 ${fades ? "fhost" : ""} ${film ? "fs" : ""} ${wave ? "wv" : ""} ${failedLine ? "border border-bad bg-s2" : audio && c.shot && !c.take_id ? "border border-linked bg-s2" : look} ${on ? "tl-on" : ""} ${shift?.id === c.id ? "z-10 opacity-80" : ""} ${c.off ? "is-off" : ""}`}
         style={{
           left: c.at! * pps,
           width: Math.max(w, 6),
@@ -750,6 +748,13 @@ export function Lanes({
           cursor: shotBusy(c) ? "default" : tool === "trim" ? undefined : CURSOR[tool],
         }}
       >
+        {/* Cards 2.6: the trim handles, a 4 px bar at each end on hover */}
+        {!!c.take_id && !c.offline && !tiny && (
+          <>
+            <span aria-hidden className="tl-hdl l" />
+            <span aria-hidden className="tl-hdl r" />
+          </>
+        )}
         {film && (
           <Filmstrip
             id={c.id}

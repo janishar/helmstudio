@@ -933,6 +933,7 @@ function BlockView({
         role="button"
         tabIndex={0}
         data-block={b.id}
+        data-kind={b.kind}
         aria-label={`${code ? "Code" : KIND_NAME[b.kind]} block ${b.name}, ${secs(b.length, fps)}`}
         aria-pressed={cls.includes("sel")}
         className={[

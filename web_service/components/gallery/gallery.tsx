@@ -405,11 +405,12 @@ export function TakeCard({
         onOpen?.();
       }}
       title={t.title}
-      className="group bevel flex w-full flex-col gap-1.5 rounded-field bg-transparent text-left disabled:opacity-50"
+      data-kind={sound ?? t.kind}
+      className="tcard group bevel flex w-full flex-col gap-1.5 rounded-field bg-transparent text-left disabled:opacity-50"
     >
       {/* the edges' 10px of room on every tile of a grid with stacks: one row height, so the edges stay in their own
           tile and the window's row stride holds (a taller stack row made the grid jump on scroll) */}
-      <span className={`relative block w-full ${onOpen ? "mt-2.5" : ""}`}>
+      <span className={`tc-face relative block w-full ${onOpen ? "mt-2.5" : ""}`}>
         {count > 0 && (
           // two cards behind the cover, offset up, lighter and ringed so a stack reads as a pile (Gallery2 frame 1;
           // owner, 2026-11-30: "stack is not visibly differentiable")
@@ -470,6 +471,8 @@ export function TakeCard({
         )}
       </span>
       <b className="truncate px-2 text-[12px] font-semibold">
+        {/* Cards 2.1: the kind as a dot before the name */}
+        <i className="kd" aria-hidden />
         {stackCount(t) && t.stack?.name ? t.stack.name : shortName(t.title)}
       </b>
       <small className="mono truncate px-2 pb-2 text-[11px] text-t2">{sub ?? placeLine(t)}</small>

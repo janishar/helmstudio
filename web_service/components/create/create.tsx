@@ -4218,9 +4218,7 @@ function TakeTile({
         aria-pressed={current}
         title={label}
         onClick={onPick}
-        className={`bevel mono relative grid h-[72px] w-28 shrink-0 overflow-hidden rounded-lg text-[11px] ${
-          current ? "border-2 border-a2" : "border border-s5"
-        }`}
+        className={`ctile bevel mono relative grid h-[72px] w-28 shrink-0 overflow-hidden rounded-lg text-[11px] ${"border border-s5"}`}
       >
         <Thumb take={take} badge={false} className="absolute inset-0 size-full" />
         <span className="absolute bottom-1 left-1 max-w-[calc(100%-8px)] truncate rounded bg-s2/90 px-1 text-t1">
@@ -4239,9 +4237,7 @@ function TakeTile({
         aria-pressed={current}
         title={take.title}
         onClick={onPick}
-        className={`bevel mono relative flex h-[72px] w-28 shrink-0 flex-col justify-end overflow-hidden rounded-lg px-2 py-1.5 text-left text-[11px] text-t1 ${
-          current ? "border-2 border-a2" : "border border-s5"
-        }`}
+        className={`ctile bevel mono relative flex h-[72px] w-28 shrink-0 flex-col justify-end overflow-hidden rounded-lg px-2 py-1.5 text-left text-[11px] text-t1 ${"border border-s5"}`}
         style={{ background: "linear-gradient(160deg, var(--s4), var(--s2))" }}
       >
         <Thumb
@@ -4268,9 +4264,7 @@ function TakeTile({
       onClick={onPick}
       draggable={take.kind === "image"}
       onDragStart={(e) => e.dataTransfer.setData(TAKE_MIME, take.id)}
-      className={`bevel mono relative grid h-[63px] w-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-s1 text-[11px] text-t2 ${
-        current ? "border-2 border-a1" : "border border-s5"
-      }`}
+      className={`ctile bevel mono relative grid h-[63px] w-28 shrink-0 place-items-center overflow-hidden rounded-lg bg-s1 text-[11px] text-t2 ${"border border-s5"}`}
     >
       <Thumb
         take={take}
