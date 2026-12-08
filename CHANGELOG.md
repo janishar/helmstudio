@@ -29,7 +29,7 @@ The Mixer, Image → SVG, and video and any PDF for the Assistant.
   first or last frame as an image take, save audio with a video (mux), save a workflow variant, LoRA upload, hosts,
   models, sessions and runs, rename takes; the Assistant runs workflows and deletes sessions and runs with a card;
   every Mixer action (edits, regenerate, buses, render, Send to Magic).
-- **Fixes:** a Qwen3-TTS voice-design take no longer runs past its line or distorts; Split stems no longer fails on a
+- **Fixes:** waveforms and Mixer playback load on 127.0.0.1 as on localhost; a Qwen3-TTS voice-design take no longer runs past its line or distorts; Split stems no longer fails on a
   gone input or a native runner restart; Magic's side panel shows 4 lines then More; Add from Gallery shows at most 5
   per row; a long dialog error wraps; the Mac app's menu opens over a full-screen app; the release workflow on current GitHub Actions.
 
