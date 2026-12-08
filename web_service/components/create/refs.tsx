@@ -133,6 +133,7 @@ export function RowsEditor({
   compact = false,
   extra,
   clip = null,
+  chips = false,
 }: {
   f: Field;
   raw: Raw | undefined;
@@ -140,6 +141,8 @@ export function RowsEditor({
   onChange: Change;
   uploads: RefUploads;
   compact?: boolean;
+  /** PD5 (a pipeline's Studio view): Add from gallery and Upload as text chips, the count in the heading */
+  chips?: boolean;
   /** compact: shown between the references and "Add from gallery" (the composer's mention chips) */
   extra?: React.ReactNode;
   /** the clip the form makes: where an item's time on the clip (`position: seconds`) can go */
@@ -435,7 +438,21 @@ export function RowsEditor({
       }}
     >
       {/* RedesignCreateDeep CD1: the count, + (from the gallery) and ↑ (upload) on one line; the drop hint in the (i) */}
-      {!compact && (
+      {!compact && chips && room > 0 && (
+        <span className="flex items-center gap-2">
+          <button type="button" className="chip h-chip-sm" onClick={() => setPicking(true)}>
+            Add from gallery
+          </button>
+          <button
+            type="button"
+            className="chip h-chip-sm"
+            onClick={() => fileInput.current?.click()}
+          >
+            Upload
+          </button>
+        </span>
+      )}
+      {!compact && !chips && (
         <span className="flex items-center gap-1.5 text-[12px] text-t2">
           <span className="min-w-0">{f.optional && "Optional: may stay empty"}</span>
           <span className="grow" />

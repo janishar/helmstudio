@@ -139,6 +139,25 @@ describe("PipelineStudio", () => {
     });
   });
 
+  it("lays the aside out as PD5 draws: references counted in the heading, text chips, one setting a row", () => {
+    answer("GET", {
+      "/v1/studio/sessions/{session_id}/runs": () => ({ data: { runs: [] } }),
+      "/v1/studio/sessions/{session_id}/takes": () => ({ data: { takes: [] } }),
+    });
+    studio();
+    const aside = within(screen.getByRole("complementary", { name: "Memory and step settings" }));
+    const refs = aside
+      .getAllByRole("heading", { level: 2 })
+      .find((h) => /References/.test(h.textContent!))!;
+    expect(refs.textContent).toMatch(/· 0\/\d+$/);
+    expect(aside.getByRole("button", { name: "Add from gallery" }).className).toContain("chip");
+    expect(aside.getByRole("button", { name: "Upload" }).textContent).toBe("Upload");
+    expect(aside.queryByText(/Drop or paste/)).toBeNull();
+    // one setting a row: the tiles' grid has one column
+    const grid = aside.getAllByRole("button", { expanded: false })[0].closest(".grid")!;
+    expect(grid.className).toContain("grid-cols-1");
+  });
+
   it("passes the take picked from step 1 to step 2", async () => {
     saveStudio("p1", { session: SID, steps: { a: { runs: ["r1", "r2"] } } });
     const t1 = take({ run_id: "r1", made_with: { seed: 42 } as S<"MadeWith"> });
