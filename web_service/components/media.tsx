@@ -20,6 +20,7 @@ import { thumbOf } from "@/lib/media";
 import { coverOf, soundOf } from "@/lib/takes";
 import { message, type S } from "@/lib/api";
 import { setStarred, useTakes } from "@/lib/take-cache";
+import { WavePlayer } from "@/components/create/audio";
 
 type Take = S<"Take">;
 
@@ -356,7 +357,8 @@ export function Thumb({
 
 /** The media viewer's full screen (plan 5 "Media viewer"; TakeDialogs G11): the take's name and its place in the list
  * ("12 / 48"), a video's time, the take's menu (⋯ and right-click) and × along the top; Esc closes, the arrow keys
- * step through the list; a video plays at once. With no list (`onStep` absent) the arrow keys stay the video's own
+ * step through the list; a video plays at once; a sound plays as Create's stage plays it (cover, waveform, play row).
+ * With no list (`onStep` absent) the arrow keys stay the video's own
  * seek. */
 export function FullScreen({
   take,
@@ -397,8 +399,10 @@ export function FullScreen({
   };
   useEffect(() => {
     ref.current?.showModal();
+    // the dialog itself takes focus, not its first button (a song's first section): Space plays and pauses
+    ref.current?.focus();
     // the stage or preview copy behind the dialog stops: one copy of the clip (and its audio) plays
-    document.querySelectorAll("video").forEach((v) => {
+    document.querySelectorAll<HTMLMediaElement>("video, audio").forEach((v) => {
       if (!ref.current?.contains(v)) v.pause();
     });
   }, []);
@@ -414,6 +418,7 @@ export function FullScreen({
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-label={take.title}
       onClose={onClose}
       onKeyDown={(e) => {
@@ -430,19 +435,41 @@ export function FullScreen({
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       className="m-0 h-dvh max-h-none w-dvw max-w-none place-items-center bg-black p-0 open:grid backdrop:bg-black"
     >
-      <Media
-        key={take.id}
-        take={take}
-        url={safeUrl(take.url)}
-        videoRef={video}
-        autoPlay
-        // a video fills the screen (a 448 × 256 clip would play postage-stamp size); an image keeps its own size
-        className={
-          take.kind === "video"
-            ? "h-dvh w-dvw object-contain"
-            : "max-h-dvh max-w-dvw object-contain"
-        }
-      />
+      {take.kind === "audio" ? (
+        // a sound as Create's stage plays it (alpha.12 row 43, TakeDialogs G11): its cover or orb, the waveform with
+        // the playhead, play, time, Loop and the sound switch, centred
+        <div className="flex max-h-[calc(100dvh-140px)] w-[min(860px,calc(100vw-128px))] flex-col items-center gap-6">
+          <Thumb
+            take={take}
+            badge={false}
+            className="aspect-square w-[min(240px,28dvh)] shrink-0"
+            imgClassName="size-full rounded-[22px_22px_22px_8px]"
+          />
+          <WavePlayer
+            key={take.id}
+            url={safeUrl(take.url)}
+            duration={take.audio?.duration_s}
+            cues={take.audio?.cues}
+            sections={take.audio?.sections}
+            space
+            autoPlay
+          />
+        </div>
+      ) : (
+        <Media
+          key={take.id}
+          take={take}
+          url={safeUrl(take.url)}
+          videoRef={video}
+          autoPlay
+          // a video fills the screen (a 448 × 256 clip would play postage-stamp size); an image keeps its own size
+          className={
+            take.kind === "video"
+              ? "h-dvh w-dvw object-contain"
+              : "max-h-dvh max-w-dvw object-contain"
+          }
+        />
+      )}
       {/* G11: ‹ › at the sides step through the list, as the arrow keys do */}
       {onStep &&
         ([-1, 1] as const).map((d) => (

@@ -616,10 +616,11 @@ export function LyricsBox({
   };
   const text = "text-[14px] leading-[21px] whitespace-pre-wrap break-words";
   return (
-    // the lyrics take twice the style's share of the composer's free height (grow-2), 6 lines the least; not while
-    // Instrumental hides them
+    // the lyrics take twice the style's share of the composer's free height (grow-2), 6 lines; in a short window
+    // they give way to the stage down to 2 lines (92 px: tags 26 + gap 6 + 42 + padding and border; it scrolls
+    // in itself if its tags wrap), then the composer scrolls (alpha.12 row 43); not while Instrumental hides them
     <div
-      className={`flex flex-col gap-1.5 rounded-field border border-s4 bg-s1 px-2.5 py-2 ${hidden ? "" : "grow-[2]"}`}
+      className={`flex flex-col gap-1.5 rounded-field border border-s4 bg-s1 px-2.5 py-2 ${hidden ? "" : "min-h-[92px] grow-[2] overflow-y-auto"}`}
     >
       <div
         role="group"
@@ -664,7 +665,7 @@ export function LyricsBox({
         )}
       </div>
       {!hidden && (
-        <div className="group relative flex grow flex-col">
+        <div className="group relative flex min-h-[42px] grow flex-col">
           {/* the tag lines in the accent: a layer under a see-through textarea, same font and gutter so the lines
               wrap alike; it follows the textarea's scroll (up to 10 lines, then it scrolls; Expand opens it big) */}
           <div
@@ -683,7 +684,8 @@ export function LyricsBox({
             ref={ta}
             id={id}
             aria-label={label}
-            // 6 lines the least, then the composer's free height: more scrolls (the layer follows), Expand opens it big
+            // 6 lines, then the composer's free height; 2 the least in a short window: more scrolls (the layer
+            // follows), Expand opens it big
             rows={6}
             value={value}
             placeholder="[verse] the words, a line each"
@@ -702,7 +704,7 @@ export function LyricsBox({
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
                 e.currentTarget.form?.requestSubmit();
             }}
-            className={`${text} relative block w-full shrink-0 grow resize-none overflow-y-auto border-0 bg-transparent p-0 pr-9 text-transparent caret-t1 outline-0 placeholder:text-t2`}
+            className={`${text} relative block min-h-[42px] w-full shrink grow resize-none overflow-y-auto border-0 bg-transparent p-0 pr-9 text-transparent caret-t1 outline-0 placeholder:text-t2`}
           />
           <Expand
             title={label}

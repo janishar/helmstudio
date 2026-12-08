@@ -1719,81 +1719,89 @@ export function TimelineEditor({ id }: { id?: string }) {
         <h1 className="sr-only">Timeline: {tl.name}</h1>
         {/* plan 62 S6, TD1: the name (Sequences), its size · fps · length (Sequence settings), ↶ ↷, Sequences, New
             sequence and Export */}
-        <div className="flex h-header flex-wrap items-center gap-2">
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setDialog("list")}
-            className="flex h-10 min-w-0 items-center gap-1.5 rounded-field bg-transparent px-2 font-display text-lg font-bold tracking-[0.02em] hover:bg-s3"
-          >
-            <span className="truncate">{tl.name}</span>
-            <ChevronDown size={16} aria-hidden />
-          </button>
-          {hint && (
-            <span role="status" className="fade-late text-[12px] text-t2">
-              named by {hint}
-            </span>
-          )}
-          {tl.from_board && (
-            // plan 62 S6: the board it was sent from (Magic ⇄ Timeline, S10)
-            <Link
-              href={`/magic?b=${encodeURIComponent(tl.from_board.board_id)}`}
-              className="truncate text-ui text-t2 hover:text-t1"
+        {/* one line: the name and the board shrink first; too narrow for the keys, they go to a line of their own,
+            never under the player's panel (a fixed height clipped Export: alpha.12 row 43) */}
+        <div className="flex min-h-header shrink-0 flex-wrap items-center gap-2">
+          <div className="flex min-w-[200px] flex-[1_1_0%] items-center gap-2">
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => setDialog("list")}
+              className="flex h-10 min-w-0 items-center gap-1.5 rounded-field bg-transparent px-2 font-display text-lg font-bold tracking-[0.02em] hover:bg-s3"
             >
-              from {tl.from_board.name}
-            </Link>
-          )}
-          <button
-            type="button"
-            className="chip h-chip-sm mono text-[12px] text-t2"
-            title="Sequence settings"
-            aria-haspopup="dialog"
-            onClick={() => setDialog("settings")}
-          >
-            {t.width}×{t.height} · {t.fps} · {shortTime(doc.duration_s)}
-          </button>
-          <div className="grow" />
-          <button
-            type="button"
-            className="ghost size-9 px-0"
-            aria-label="Undo"
-            title={`Undo (${mod("Z")})`}
-            disabled={!tl.can_undo}
-            aria-keyshortcuts="Meta+Z Control+Z"
-            onClick={() => undo()}
-          >
-            <Undo2 size={16} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="ghost size-9 px-0"
-            aria-label="Redo"
-            title={`Redo (${mod("⇧Z")})`}
-            disabled={!tl.can_redo}
-            aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
-            onClick={() => undo(true)}
-          >
-            <Redo2 size={16} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className="chip"
-            aria-haspopup="dialog"
-            onClick={() => setDialog("list")}
-          >
-            Sequences
-          </button>
-          <button type="button" className="chip" onClick={() => setDialog("new")}>
-            New sequence
-          </button>
-          <button
-            type="button"
-            onClick={() => setDialog("export")}
-            className="key flex h-key items-center gap-1.5 px-4 text-sm"
-          >
-            <Download size={14} aria-hidden />
-            Export
-          </button>
+              <span className="truncate">{tl.name}</span>
+              <ChevronDown size={16} aria-hidden />
+            </button>
+            {hint && (
+              <span
+                role="status"
+                className="fade-late shrink-0 text-[12px] whitespace-nowrap text-t2"
+              >
+                named by {hint}
+              </span>
+            )}
+            {tl.from_board && (
+              // plan 62 S6: the board it was sent from (Magic ⇄ Timeline, S10)
+              <Link
+                href={`/magic?b=${encodeURIComponent(tl.from_board.board_id)}`}
+                className="min-w-0 truncate text-ui text-t2 hover:text-t1"
+              >
+                from {tl.from_board.name}
+              </Link>
+            )}
+            <button
+              type="button"
+              className="chip h-chip-sm mono shrink-0 text-[12px] text-t2"
+              title="Sequence settings"
+              aria-haspopup="dialog"
+              onClick={() => setDialog("settings")}
+            >
+              {t.width}×{t.height} · {t.fps} · {shortTime(doc.duration_s)}
+            </button>
+          </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              className="ghost size-9 shrink-0 px-0"
+              aria-label="Undo"
+              title={`Undo (${mod("Z")})`}
+              disabled={!tl.can_undo}
+              aria-keyshortcuts="Meta+Z Control+Z"
+              onClick={() => undo()}
+            >
+              <Undo2 size={16} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="ghost size-9 shrink-0 px-0"
+              aria-label="Redo"
+              title={`Redo (${mod("⇧Z")})`}
+              disabled={!tl.can_redo}
+              aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
+              onClick={() => undo(true)}
+            >
+              <Redo2 size={16} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className="chip shrink-0"
+              aria-haspopup="dialog"
+              onClick={() => setDialog("list")}
+            >
+              Sequences
+            </button>
+            <button type="button" className="chip shrink-0" onClick={() => setDialog("new")}>
+              New sequence
+            </button>
+            <button
+              type="button"
+              onClick={() => setDialog("export")}
+              className="key flex h-key shrink-0 items-center gap-1.5 px-4 text-sm"
+            >
+              <Download size={14} aria-hidden />
+              Export
+            </button>
+          </div>
         </div>
         {(notice || error) && (
           <div className="flex flex-wrap gap-2">

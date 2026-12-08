@@ -18,7 +18,7 @@ Approved 2026-12-08; wins over the lines above where they differ. RedesignMagicT
 
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
-- **Header**: name ⌄, the "size · fps · length" chip, ↶ ↷, Sequences, New sequence, Export; a sequence sent from Magic links "from <board>" (`Timeline.from_board`, API 1.145).
+- **Header**: name ⌄, the "size · fps · length" chip, ↶ ↷, Sequences, New sequence, Export; a sequence sent from Magic links "from <board>" (`Timeline.from_board`, API 1.145). One line: the name and "from <board>" shrink first (200px the least); too narrow for the keys, they take a line of their own at the right, never under the player panel (alpha.12 row 43).
 - **Transport**: I and O, the range as a chip (× clears). **Tool row**: Split, Add › Shot · Line (`tool.split`, `tool.add.*`).
 - **Side panel**: Inspect | Add tabs, the clip's ⋯; the sequence's facts (Length, fps, Size, Clips, Render; Size and fps…, Keys ?). The New shot dock holds Cast and Look, Cancel and Generate shot in its foot.
 - **Sequences** (TD2): rows "size · fps · length · clips" with ⋯; New in the title line; Close in the foot; empty "No sequences · New sequence". **New sequence** (TD3): a name and a Size chip (From first clip, presets, Custom…). **Re-render** (TD5): its clips, Own settings or a preset, the runs in the foot; "Nothing to re-render".

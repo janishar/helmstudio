@@ -707,10 +707,12 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     fireEvent.click(within(composer).getByRole("button", { name: "[chorus]" }));
     expect(lyrics.value).toBe("first line\n[chorus]\n");
     // the lyrics keep 6 lines the least and scroll, and Expand opens them big, as the prompt (owner, 2026-11-27);
-    // they take the composer's free height (grow, never their text's)
+    // they take the composer's free height (grow, never their text's); a short window: they give way to the stage
+    // down to 2 lines (alpha.12 row 43)
     expect(lyrics.style.height).toBe("126px");
     expect(lyrics.className).toMatch(/\bgrow\b/);
-    expect(lyrics.className).toMatch(/\bshrink-0\b/);
+    expect(lyrics.className).toMatch(/\bshrink\b/);
+    expect(lyrics.className).toContain("min-h-[42px]");
     fireEvent.click(within(lyrics.parentElement!).getByRole("button", { name: "Expand" }));
     const big = await screen.findByRole("dialog", { name: "Lyrics" });
     const bigText = within(big).getByRole("textbox", { name: "Lyrics" }) as HTMLTextAreaElement;
@@ -754,8 +756,10 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     // the tabs sit on the header line, outside the composer (RedesignCreate S1)
     expect(tabs.closest("form")).toBeNull();
     const composer = screen.getByRole("form", { name: "Composer" });
+    // the lyrics alone shrink to 2 lines in a short window (alpha.12 row 43)
     const grows = (el: Element) =>
-      el.classList.contains("grow") && el.classList.contains("shrink-0");
+      el.classList.contains("grow") &&
+      (el.classList.contains("shrink-0") || el.classList.contains("min-h-[42px]"));
     /** the composer's direct child that holds `el` */
     const row = (el: Element) => {
       let n = el;

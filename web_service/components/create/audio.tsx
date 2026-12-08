@@ -81,7 +81,7 @@ export function Sections({
 }) {
   if (!sections.length || !(length > 0)) return null;
   return (
-    <div aria-label="Sections" role="group" className="relative h-7 w-full">
+    <div aria-label="Sections" role="group" className="relative h-7 w-full shrink-0">
       {sections.map((c, i) => (
         <button
           key={i}
@@ -154,7 +154,9 @@ export function WavePlayer({
       if (
         e.key !== " " ||
         e.repeat ||
-        t?.closest("input, textarea, select, button, [contenteditable]")
+        t?.closest("input, textarea, select, button, [contenteditable]") ||
+        // a full screen open over the stage: Space is its player's alone
+        (!ref.current?.closest("dialog") && document.querySelector("dialog[open]"))
       )
         return;
       e.preventDefault();
@@ -164,7 +166,9 @@ export function WavePlayer({
     return () => window.removeEventListener("keydown", onKey);
   });
   return (
-    <div className="flex w-full max-w-[860px] flex-col items-center gap-3.5">
+    // never taller than its box: in a short stage the waveform gives way (168 px down to 56), its parts never overlap
+    // (alpha.12 row 43)
+    <div className="flex max-h-full w-full max-w-[860px] flex-col items-center gap-3.5">
       <audio
         ref={ref}
         src={url}
@@ -181,7 +185,7 @@ export function WavePlayer({
         onError={() => setBroken(true)}
       />
       {!!cues?.length && len > 0 && (
-        <div aria-label="Line cues" className="relative h-7 w-full">
+        <div aria-label="Line cues" className="relative h-7 w-full shrink-0">
           {cues.map((c) => {
             const who = nameOf?.(c.voice_id) ?? "";
             return (
@@ -210,7 +214,7 @@ export function WavePlayer({
       <div
         role="group"
         aria-label="Waveform of the take"
-        className="relative flex h-[168px] w-full items-center gap-[2px] rounded-xl bg-s1 px-[2px]"
+        className="relative flex h-[168px] min-h-14 w-full shrink items-center gap-[2px] rounded-xl bg-s1 px-[2px]"
       >
         {Array.from({ length: BARS }, (_, i) => {
           const played = pos > 0 && (i + 0.5) / BARS <= at;
