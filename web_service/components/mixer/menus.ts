@@ -1,12 +1,13 @@
-// The Mixer's right-click menus (board docs/mock/MixerBoard.dc.html MX3 and MX5, the shared ContextMenu) and the same
-// menus as the Assistant's `menu` and `press` (tools/actions.json screen `mixer`, plan 46). Each item has its written
-// id; `mixerPress` builds the menu again with an Act whose edits wait for the Assistant's card (Apply) and whose
-// deletes ask with the delete card.
+// The Mixer's right-click menus (board docs/mock/MixerBoard.dc.html MX3 and MX5, MixerBusesBoard BU3 and BU5, the
+// shared ContextMenu) and the same menus as the Assistant's `menu` and `press` (tools/actions.json screen `mixer`, plan
+// 46). Each item has its written id; `mixerPress` builds the menu again with an Act whose edits wait for the
+// Assistant's card (Apply) and whose deletes ask with the delete card.
 import {
   AudioLines,
   Copy,
   FolderOpen,
   Library,
+  ListChecks,
   Palette,
   PanelBottom,
   PanelRight,
@@ -18,32 +19,43 @@ import {
   Send,
   Sparkles,
   Trash2,
+  Ungroup,
   Upload,
 } from "lucide-react";
-import { key, type Item } from "@/components/context-menu";
+import { key, type Item, type MenuItem } from "@/components/context-menu";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { findItem, pick, refusal } from "@/lib/menu-press";
+import { BAND_ICONS } from "@/components/mixer/strips";
 import {
+  BAND_TYPES,
   COLOURS,
   COLOUR_ORDER,
   DEFAULTS,
-  LANES,
   LUFS,
+  NOTES,
+  NEW_SEND,
   clipEnd,
   dbText,
   find,
   freshId,
+  lanesOf,
   lengthOf,
   loopOps,
   loopRoom,
+  loops,
   ms,
   resetOp,
+  stripOf,
+  type Bus,
+  type EQ,
   type Effect,
+  type FxType,
   type Lane,
   type Mix,
   type MixDoc,
   type Op,
   type Section,
+  type Strip,
   type Track,
 } from "@/lib/mixer";
 
@@ -58,9 +70,9 @@ export type Act = {
   sel: string[];
   edit: (ops: Op[]) => void;
   select: (ids: string[]) => void;
-  rename: (what: "mix" | "track" | "section", id: string, name: string) => void;
+  rename: (what: "mix" | "track" | "section" | "bus", id: string, name: string) => void;
   /** asks a name (the name dialog), then renames */
-  askRename: (what: "mix" | "track" | "section", id: string) => void;
+  askRename: (what: "mix" | "track" | "section" | "bus", id: string) => void;
   /** deletes the mix: asks first, unless `now` (the Assistant's delete card asked) */
   remove: (now?: boolean) => void;
   gallery: () => void;
@@ -69,8 +81,9 @@ export type Act = {
   sendOpen: (stems: boolean) => void;
   versions: () => void;
   showTake: (take: string) => void;
-  lane: { track: string; lane: Lane } | null;
-  openLane: (track: string, lane: Lane | null) => void;
+  /** the open lanes, by strip (a track, group or FX bus) */
+  lanes: Record<string, Lane>;
+  openLane: (strip: string, lane: Lane | null) => void;
   loop: string | null;
   setLoop: (section: string | null) => void;
   ab: "mix" | "master";
@@ -111,19 +124,37 @@ export const panelItems = (p: Panels): Item[] => [
   },
 ];
 
-const trackOf = (a: Act, id: string) => a.doc.tracks.find((t) => t.id === id);
+const count = (d: MixDoc, kind: "fx" | "group") => d.buses.filter((b) => b.kind === kind).length;
+const FX_FULL = "4 FX buses at most";
+const GROUPS_FULL = "4 groups at most";
+/** A new bus's op with its id picked now (so a route or send can name it in the same edit). */
+const newBus = (d: MixDoc, kind: "fx" | "group", effect?: FxType): [string, Op] => {
+  const id = freshId(d, "b");
+  return [
+    id,
+    {
+      op: "bus_add",
+      bus: { id, kind, ...(effect && { effect: { type: effect } }) },
+    },
+  ];
+};
+const FX_ADD: [FxType, string][] = [
+  ["reverb", "Reverb bus"],
+  ["delay", "Delay bus"],
+  ["chorus", "Chorus bus"],
+];
 
 // ------------------------------------------------------------------ mix and Add
 
-/** The + menu (MX2): Add from Gallery, From Create, Split stems, Empty track. */
-export function addMenu(a: Act): Item[] {
+/** The tracks' adds (MX2): Add from Gallery, From Create, Split stems, Empty track. */
+function trackAdds(a: Act): Item[] {
+  const full = a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined;
   return [
     {
       id: "mix.add_from_gallery",
       label: "Add from Gallery",
       icon: Library,
-      keys: key("G", "mod"),
-      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined,
+      off: full,
       onPick: a.gallery,
     },
     { id: "mix.from_create", label: "From Create", icon: Sparkles, onPick: a.create },
@@ -131,15 +162,14 @@ export function addMenu(a: Act): Item[] {
       id: "mix.split_stems",
       label: "Split stems",
       icon: AudioLines,
-      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined,
+      off: full,
       onPick: () => a.split(),
     },
-    "-",
     {
       id: "mix.empty_track",
       label: "Empty track",
       icon: Plus,
-      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined,
+      off: full,
       onPick: () =>
         a.edit([
           {
@@ -147,6 +177,51 @@ export function addMenu(a: Act): Item[] {
             track: { id: freshId(a.doc, "t"), name: `Track ${a.doc.tracks.length + 1}` },
           },
         ]),
+    },
+  ];
+}
+
+/** The tracks and groups picked (Group selected). */
+const pickedStrips = (a: Act) =>
+  a.sel.filter(
+    (id) =>
+      a.doc.tracks.some((t) => t.id === id) ||
+      a.doc.buses.some((b) => b.id === id && b.kind === "group"),
+  );
+
+/** The + menu (BU3): Track ›, Reverb bus, Delay bus, Chorus bus, Group, Group selected. */
+export function addMenu(a: Act): Item[] {
+  const picked = pickedStrips(a);
+  return [
+    { id: "mix.add.track", label: "Track", icon: Plus, items: trackAdds(a) },
+    "-",
+    ...FX_ADD.map(([fx, label]) => ({
+      id: `mix.add.${fx}_bus`,
+      label,
+      off: count(a.doc, "fx") >= 4 ? FX_FULL : undefined,
+      onPick: () => a.edit([newBus(a.doc, "fx", fx)[1]]),
+    })),
+    {
+      id: "mix.add.group",
+      label: "Group",
+      keys: key("G", "mod"),
+      off: count(a.doc, "group") >= 4 ? GROUPS_FULL : undefined,
+      onPick: () => a.edit([newBus(a.doc, "group")[1]]),
+    },
+    "-",
+    {
+      id: "mix.group_selected",
+      label: "Group selected",
+      off:
+        count(a.doc, "group") >= 4
+          ? GROUPS_FULL
+          : picked.length
+            ? undefined
+            : "Select tracks first",
+      onPick: () => {
+        const [id, op] = newBus(a.doc, "group");
+        a.edit([op, { op: "route", tracks: picked, to: id }]);
+      },
     },
   ];
 }
@@ -196,7 +271,80 @@ const regen = (p: string): Item[] => [
   { id: `${p}.regenerate.new_take`, label: "New take", off: NOT_YET, onPick: () => undefined },
 ];
 
-/** A strip (MX3): Rename, Colour ›, Duplicate, Split stems, Regenerate part ›, Show in Gallery, Delete. */
+const colourItems = (p: string, colour: string | undefined, set: (c: string | null) => void) =>
+  COLOUR_ORDER.map((c) => ({
+    id: `${p}.colour.${c}`,
+    label: c[0].toUpperCase() + c.slice(1),
+    meta: COLOURS[c][0],
+    checked: colour === c,
+    onPick: () => set(colour === c ? null : c),
+  }));
+
+/** Output › (BU3, BU7): Master, the groups (one that would loop greyed), New group. A track's or a group's. */
+function outputItems(a: Act, p: string, s: Strip): Item[] {
+  const self = a.doc.buses.find((b) => b.id === s.id);
+  return [
+    {
+      id: `${p}.output.master`,
+      label: "Master",
+      checked: !s.out,
+      onPick: () => a.edit([{ op: "route", tracks: [s.id], to: null }]),
+    },
+    ...a.doc.buses
+      .filter((g) => g.kind === "group" && g.id !== s.id)
+      .map((g): MenuItem => ({
+        id: `${p}.output.${g.id}`,
+        label: g.name,
+        checked: s.out === g.id,
+        ...(self && loops(a.doc, g, self) && { off: "That makes a loop", meta: "Loop" }),
+        onPick: () => a.edit([{ op: "route", tracks: [s.id], to: g.id }]),
+      })),
+    "-",
+    {
+      id: `${p}.output.new_group`,
+      label: "New group",
+      off: count(a.doc, "group") >= 4 ? GROUPS_FULL : undefined,
+      onPick: () => {
+        const [id, op] = newBus(a.doc, "group");
+        a.edit([op, { op: "route", tracks: [s.id], to: id }]);
+      },
+    },
+  ];
+}
+
+/** Send to › (BU3): each FX bus (on: ticked, its dB), then a new reverb, delay or chorus bus with a send to it. */
+function sendItems(a: Act, s: Strip): Item[] {
+  return [
+    ...a.doc.buses
+      .filter((b) => b.kind === "fx")
+      .map((b) => {
+        const x = s.sends?.[b.id];
+        return {
+          id: `strip.send.${b.id}`,
+          label: b.name,
+          meta: x?.on ? dbText(x.send_db) : undefined,
+          checked: !!x?.on,
+          onPick: () =>
+            a.edit([
+              { op: "send", from: s.id, bus: b.id, set: x ? { on: !x.on } : { ...NEW_SEND } },
+            ]),
+        };
+      }),
+    "-",
+    ...FX_ADD.map(([fx]) => ({
+      id: `strip.send.new_${fx}_bus`,
+      label: `New ${fx} bus`,
+      off: count(a.doc, "fx") >= 4 ? FX_FULL : undefined,
+      onPick: () => {
+        const [id, op] = newBus(a.doc, "fx", fx);
+        a.edit([op, { op: "send", from: s.id, bus: id, set: { ...NEW_SEND } }]);
+      },
+    })),
+  ];
+}
+
+/** A track strip (MX3, BU3): Rename, Colour ›, Duplicate, Output ›, Send to ›, Split stems, Regenerate part ›, Show
+ * in Gallery, Turn off, Delete. */
 export function stripMenu(a: Act, t: Track): Item[] {
   const take = t.clips[0]?.take_id;
   return [
@@ -205,14 +353,9 @@ export function stripMenu(a: Act, t: Track): Item[] {
       id: "strip.colour",
       label: "Colour",
       icon: Palette,
-      items: COLOUR_ORDER.map((c) => ({
-        id: `strip.colour.${c}`,
-        label: c[0].toUpperCase() + c.slice(1),
-        meta: COLOURS[c][0],
-        checked: t.colour === c,
-        onPick: () =>
-          a.edit([{ op: "track", id: t.id, set: { colour: t.colour === c ? null : c } }]),
-      })),
+      items: colourItems("strip", t.colour, (c) =>
+        a.edit([{ op: "track", id: t.id, set: { colour: c as Track["colour"] | null } }]),
+      ),
     },
     {
       id: "strip.duplicate",
@@ -221,6 +364,8 @@ export function stripMenu(a: Act, t: Track): Item[] {
       off: a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined,
       onPick: () => a.edit([{ op: "track_duplicate", id: t.id }]),
     },
+    { id: "strip.output", label: "Output", items: outputItems(a, "strip", t) },
+    { id: "strip.send", label: "Send to", items: sendItems(a, t) },
     {
       id: "strip.split_stems",
       label: "Split stems",
@@ -240,7 +385,6 @@ export function stripMenu(a: Act, t: Track): Item[] {
       off: take ? undefined : "No take on it",
       onPick: () => take && a.showTake(take),
     },
-    "-",
     {
       id: "strip.turn_off",
       label: t.off ? "Turn on" : "Turn off",
@@ -259,6 +403,138 @@ export function stripMenu(a: Act, t: Track): Item[] {
   ];
 }
 
+/** An FX bus (BU3): Rename, Colour ›, Effect ›, Mute, Automation, Turn off, Delete bus. A group: Rename, Colour ›,
+ * Select tracks, Output ›, Mute, Solo, Automation, Turn off, Ungroup, Delete bus. */
+export function busMenu(a: Act, b: Bus): Item[] {
+  const set = (s: object): Op => ({ op: "bus", id: b.id, set: s });
+  const fx = b.kind === "fx";
+  const e = b.effect;
+  const effect = (id: string, label: string, to: object, on: boolean) => ({
+    id: `bus.effect.${id}`,
+    label,
+    checked: on,
+    onPick: () => a.edit([set({ effect: to })]),
+  });
+  const under = [...a.doc.tracks, ...a.doc.buses].filter((s) => s.out === b.id).map((s) => s.id);
+  return [
+    { id: "bus.rename", label: "Rename", icon: Pencil, onPick: () => a.askRename("bus", b.id) },
+    {
+      id: "bus.colour",
+      label: "Colour",
+      icon: Palette,
+      items: colourItems("bus", b.colour, (c) => a.edit([set({ colour: c })])),
+    },
+    fx && {
+      id: "bus.effect",
+      label: "Effect",
+      items: [
+        ...(["room", "hall", "plate"] as const).map((r) =>
+          effect(
+            `reverb_${r}`,
+            `Reverb · ${r[0].toUpperCase()}${r.slice(1)}`,
+            { type: "reverb", room: r },
+            e?.type === "reverb" && e.room === r,
+          ),
+        ),
+        "-",
+        ...NOTES.slice(0, 3).map((n) =>
+          effect(
+            `delay_${n.replace("/", "_").replace(".", "d")}`,
+            `Delay · ${n}`,
+            { type: "delay", note: n },
+            e?.type === "delay" && e.note === n,
+          ),
+        ),
+        "-",
+        effect("chorus", "Chorus", { type: "chorus" }, e?.type === "chorus"),
+      ],
+    },
+    !fx && {
+      id: "bus.select_tracks",
+      label: "Select tracks",
+      icon: ListChecks,
+      off: under.length ? undefined : "No tracks in it",
+      onPick: () => a.select(under),
+    },
+    !fx && { id: "bus.output", label: "Output", items: outputItems(a, "bus", b) },
+    "-",
+    {
+      id: "bus.mute",
+      label: b.mute ? "Unmute" : "Mute",
+      keys: "M",
+      onPick: () => a.edit([set({ mute: !b.mute })]),
+    },
+    !fx && {
+      id: "bus.solo",
+      label: b.solo ? "Unsolo" : "Solo",
+      keys: "S",
+      onPick: () => a.edit([set({ solo: !b.solo })]),
+    },
+    {
+      id: "bus.automation",
+      label: "Automation",
+      keys: "A",
+      checked: !!a.lanes[b.id],
+      onPick: () => a.openLane(b.id, a.lanes[b.id] ? null : "volume"),
+    },
+    {
+      id: "bus.turn_off",
+      label: b.off ? "Turn on" : "Turn off",
+      icon: Power,
+      onPick: () => a.edit([set({ off: !b.off })]),
+    },
+    "-",
+    !fx && {
+      id: "bus.ungroup",
+      label: "Ungroup",
+      icon: Ungroup,
+      onPick: () => a.edit([{ op: "bus_delete", id: b.id }]),
+    },
+    {
+      id: "bus.delete",
+      label: "Delete bus",
+      icon: Trash2,
+      keys: "⌫",
+      danger: true,
+      onPick: () => a.edit([{ op: "bus_delete", id: b.id }]),
+    },
+  ];
+}
+
+/** A send (BU3: its LED row or Inspector row): Post-fader, Pre-fader, Automation, Turn off. */
+export function sendMenu(a: Act, s: Strip, bus: Bus): Item[] {
+  const x = s.sends?.[bus.id];
+  const set = (v: object | null): Op => ({ op: "send", from: s.id, bus: bus.id, set: v });
+  const lane: Lane = `send:${bus.id}`;
+  return [
+    {
+      id: "send.post",
+      label: "Post-fader",
+      checked: !!x && !x.pre,
+      onPick: () => a.edit([set(x ? { pre: false } : { ...NEW_SEND })]),
+    },
+    {
+      id: "send.pre",
+      label: "Pre-fader",
+      checked: !!x?.pre,
+      onPick: () => a.edit([set(x ? { pre: true } : { ...NEW_SEND, pre: true })]),
+    },
+    "-",
+    {
+      id: "send.automation",
+      label: "Automation",
+      keys: "A",
+      checked: a.lanes[s.id] === lane,
+      onPick: () => a.openLane(s.id, a.lanes[s.id] === lane ? null : lane),
+    },
+    {
+      id: "send.turn_off",
+      label: x?.on ? "Turn off" : "Turn on",
+      icon: Power,
+      onPick: () => a.edit([set(x ? { on: !x.on } : { ...NEW_SEND })]),
+    },
+  ];
+}
 // ------------------------------------------------------------------ clip
 
 /** A clip (MX3): Split at playhead, Fade ›, Duplicate, Loop ›, Regenerate part ›, Show in Gallery, Delete. */
@@ -444,11 +720,16 @@ export function masterMenu(a: Act): Item[] {
   ];
 }
 
-/** An effect chip (MX3): Bypass, Copy, Paste, Reset. */
-export function chipMenu(a: Act, t: Track, fx: Effect): Item[] {
-  const v = t[fx];
-  const set = (s: object | null) => a.edit([{ op: fx, track: t.id, set: s } as Op]);
-  const reset = resetOp(t, fx);
+/** An effect chip (MX3): Bypass, Copy, Paste, Reset. `owner` is the strip's id (a track, group, FX bus or `master`). */
+export function chipMenu(
+  a: Act,
+  s: Partial<Pick<Strip, Effect>>,
+  fx: Effect,
+  owner: string,
+): Item[] {
+  const v = s[fx];
+  const set = (x: object | null) => a.edit([{ op: fx, track: owner, set: x } as Op]);
+  const reset = resetOp(s, fx, owner);
   return [
     {
       id: "chip.bypass",
@@ -470,6 +751,14 @@ export function chipMenu(a: Act, t: Track, fx: Effect): Item[] {
       off: a.copied?.fx === fx ? undefined : "Nothing copied",
       onPick: () => {
         const { ...p } = a.copied?.value as Record<string, unknown>;
+        if (fx === "eq") {
+          // an EQ pastes its switch and each band (one op a band)
+          const e = p as unknown as EQ;
+          return a.edit([
+            { op: "eq", track: owner, set: { on: e.on } },
+            ...e.bands.map((b, i): Op => ({ op: "eq", track: owner, band: i + 1, band_set: b })),
+          ]);
+        }
         // a delay pastes its time or its note, not both
         if (fx === "delay" && p.note) delete p.time_ms;
         set(p);
@@ -484,54 +773,80 @@ export function chipMenu(a: Act, t: Track, fx: Effect): Item[] {
   ];
 }
 
+/** An EQ band's type (BU6's type chip): Bell, Low shelf, High shelf, Low cut, High cut, Notch. */
+export function bandTypeMenu(a: Act, e: EQ | undefined, owner: string, band: number): Item[] {
+  const b = (e ?? DEFAULTS.eq).bands[band - 1];
+  if (!b) return [];
+  return BAND_TYPES.map(([t, label]) => ({
+    id: `eq.band.type.${t}`,
+    label,
+    icon: BAND_ICONS[t],
+    checked: b.type === t,
+    onPick: () => a.edit([{ op: "eq", track: owner, band, band_set: { type: t } }]),
+  }));
+}
+
 // ------------------------------------------------------------------ automation
 
-/** A lane point (MX5): Delete point, Clear lane, Hide lane. */
-export function pointMenu(a: Act, t: Track, lane: Lane, i: number): Item[] {
-  const pts = t.automation?.[lane] ?? [];
+/** A lane's id in a menu: lane.volume, lane.pan, lane.delay, lane.send.<bus>, lane.fx.<param>. */
+const laneId = (l: Lane) => `lane.${l.replace(":", ".")}`;
+
+/** A point (MX5): Delete point, Clear lane, Hide lane. `s` a track, group or FX bus. */
+export function pointMenu(a: Act, s: Strip, lane: Lane, i: number): Item[] {
+  const pts = s.automation?.[lane] ?? [];
   return [
     {
       id: "point.delete",
       label: "Delete point",
       onPick: () =>
-        a.edit([{ op: "automation", track: t.id, lane, points: pts.filter((_, j) => j !== i) }]),
+        a.edit([{ op: "automation", track: s.id, lane, points: pts.filter((_, j) => j !== i) }]),
     },
     {
       id: "point.clear_lane",
       label: "Clear lane",
-      onPick: () => a.edit([{ op: "automation", track: t.id, lane, points: null }]),
+      onPick: () => a.edit([{ op: "automation", track: s.id, lane, points: null }]),
     },
     "-",
-    { id: "point.hide_lane", label: "Hide lane", onPick: () => a.openLane(t.id, null) },
+    { id: "point.hide_lane", label: "Hide lane", onPick: () => a.openLane(s.id, null) },
   ];
 }
 
-/** A lane (MX5): Volume, Pan, Reverb send, Delay send, Clear lane, Hide lane. */
-export function laneMenu(a: Act, t: Track, lane: Lane): Item[] {
+/** A lane's picker (BU5): the strip's lanes (lanesOf), the open one ticked. */
+export function lanePicker(a: Act, s: Strip, lane: Lane): Item[] {
+  const all = lanesOf(a.doc, s.id);
+  const sends = all.filter(([l]) => l.startsWith("send:"));
+  const own = all.filter(([l]) => !l.startsWith("send:"));
+  const item = ([l, label]: [Lane, string]) => ({
+    id: laneId(l),
+    label,
+    checked: l === lane,
+    onPick: () => a.openLane(s.id, l),
+  });
+  return [...own.map(item), sends.length > 0 && "-", ...sends.map(item)];
+}
+
+/** A lane (MX5, BU5): its picker, then Clear lane, Hide lane. */
+export function laneMenu(a: Act, s: Strip, lane: Lane): Item[] {
   return [
-    ...LANES.map(([l, , label]) => ({
-      id: `lane.${l}`,
-      label,
-      checked: l === lane,
-      onPick: () => a.openLane(t.id, l),
-    })),
+    ...lanePicker(a, s, lane),
     "-",
     {
       id: "lane.clear",
       label: "Clear lane",
-      off: t.automation?.[lane] ? undefined : "No points",
-      onPick: () => a.edit([{ op: "automation", track: t.id, lane, points: null }]),
+      off: s.automation?.[lane] ? undefined : "No points",
+      onPick: () => a.edit([{ op: "automation", track: s.id, lane, points: null }]),
     },
-    { id: "lane.hide", label: "Hide lane", onPick: () => a.openLane(t.id, null) },
+    { id: "lane.hide", label: "Hide lane", onPick: () => a.openLane(s.id, null) },
   ];
 }
 
 // ------------------------------------------------------------------ the Assistant (plan 46)
 
-/** A thing's menu by its name in the summary: `mix`, `add`, `master`, `selection`, a track or clip id,
- * `section:<id>`, `chip:<track>:<effect>`, `lane:<track>:<lane>`, `point:<track>:<lane>:<index>`. */
+/** A thing's menu by its name in the summary: `mix`, `add`, `master`, `selection`, a track, clip or bus id,
+ * `section:<id>`, `chip:<strip>:<effect>` (`chip:<strip>:eq:<band>` the band's type), `send:<strip>:<bus>`,
+ * `lane:<strip>:<lane>`, `point:<strip>:<lane>:<index>` (a lane `send:b1` or `fx:size` keeps its colon). */
 export function mixerMenu(a: Act, on: string): { title: string; items: Item[] } | null {
-  const [kind, x, y, z] = on.split(":");
+  const [kind, x, ...rest] = on.split(":");
   if (on === "mix") return { title: a.mix.name, items: mixMenu(a) };
   if (on === "add") return { title: "Add", items: addMenu(a) };
   if (on === "master") return { title: "Master", items: masterMenu(a) };
@@ -540,17 +855,36 @@ export function mixerMenu(a: Act, on: string): { title: string; items: Item[] } 
     const s = a.doc.sections.find((s) => s.id === x);
     return s ? { title: s.name, items: sectionMenu(a, s) } : null;
   }
-  const t = x ? trackOf(a, x) : undefined;
-  if (kind === "chip" && t && y)
-    return { title: `${t.name} · ${y}`, items: chipMenu(a, t, y as Effect) };
-  if (kind === "lane" && t && y)
-    return { title: `${t.name} · ${y}`, items: laneMenu(a, t, y as Lane) };
-  if (kind === "point" && t && y)
-    return { title: `${t.name} · point`, items: pointMenu(a, t, y as Lane, Number(z)) };
+  const s = x ? stripOf(a.doc, x) : undefined;
+  if (kind === "chip" && rest[0]) {
+    const fx = rest[0] as Effect;
+    const owner = x === "master" ? { eq: a.doc.master.eq } : s;
+    const name = x === "master" ? "Master" : s?.name;
+    if (!owner) return null;
+    if (fx === "eq" && rest[1])
+      return {
+        title: `${name} · band ${rest[1]}`,
+        items: bandTypeMenu(a, owner.eq, x, Number(rest[1])),
+      };
+    return { title: `${name} · ${fx}`, items: chipMenu(a, owner, fx, x) };
+  }
+  if (kind === "send" && s && rest[0]) {
+    const b = a.doc.buses.find((b) => b.id === rest[0] && b.kind === "fx");
+    return b ? { title: `${s.name} → ${b.name}`, items: sendMenu(a, s, b) } : null;
+  }
+  // a lane name may hold a colon (send:b1, fx:size): the point's index is the last part
+  if (kind === "lane" && s && rest.length)
+    return { title: `${s.name} · ${rest.join(":")}`, items: laneMenu(a, s, rest.join(":")) };
+  if (kind === "point" && s && rest.length > 1)
+    return {
+      title: `${s.name} · point`,
+      items: pointMenu(a, s, rest.slice(0, -1).join(":"), Number(rest[rest.length - 1])),
+    };
   const f = find(a.doc, on);
   if (f.clip)
     return { title: a.mix.takes[f.clip.take_id]?.title ?? f.clip.id, items: clipMenu(a, on) };
   if (f.track) return { title: f.track.name, items: stripMenu(a, f.track) };
+  if (f.bus) return { title: f.bus.name, items: busMenu(a, f.bus) };
   return null;
 }
 

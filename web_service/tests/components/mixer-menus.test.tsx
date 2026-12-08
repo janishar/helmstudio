@@ -7,6 +7,8 @@ import { coverage } from "./coverage";
 import type { Item } from "@/components/context-menu";
 import {
   addMenu,
+  bandTypeMenu,
+  busMenu,
   chipMenu,
   clipMenu,
   laneMenu,
@@ -16,18 +18,30 @@ import {
   pointMenu,
   sectionMenu,
   selectionMenu,
+  sendMenu,
   stripMenu,
   type Act,
 } from "@/components/mixer/menus";
 import { zoomItems } from "@/components/timeline/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
-import type { MixDoc } from "@/lib/mixer";
+import { NEW_BANDS, type MixDoc } from "@/lib/mixer";
 
 const T = "11111111-1111-4111-8111-111111111111";
 
 function actOn(over: Partial<Act> = {}): Act {
   const doc: MixDoc = {
-    reverb_kind: "hall",
+    buses: [
+      {
+        id: "b1",
+        kind: "fx",
+        name: "Hall",
+        gain_db: 0,
+        mute: false,
+        effect: { type: "reverb", room: "hall", size: 100, mix: 100 },
+      },
+      { id: "b2", kind: "group", name: "Drums", gain_db: 0, mute: false, out: "b3" },
+      { id: "b3", kind: "group", name: "Band", gain_db: 0, mute: false },
+    ],
     sections: [{ id: "s1", name: "Chorus", at: 0 }],
     tracks: [
       {
@@ -41,15 +55,8 @@ function actOn(over: Partial<Act> = {}): Act {
           { id: "c1", take_id: T, at: 0, in: 0, out: 10, fade_in: 1 },
           { id: "c2", take_id: T, at: 12, in: 0, out: 4 },
         ],
-        eq: {
-          on: true,
-          low_db: 0,
-          mid_db: 0,
-          high_db: 2,
-          low_hz: 120,
-          mid_hz: 1200,
-          high_hz: 8000,
-        },
+        eq: { on: true, bands: NEW_BANDS.map((b, i) => (i === 2 ? { ...b, db: 2 } : b)) },
+        sends: { b1: { on: true, send_db: -18, pre: false } },
         automation: { volume: [{ t: 1, v: -3 }] },
       },
     ],
@@ -71,7 +78,7 @@ function actOn(over: Partial<Act> = {}): Act {
     sendOpen: vi.fn(),
     versions: vi.fn(),
     showTake: vi.fn(),
-    lane: { track: "t1", lane: "volume" },
+    lanes: { t1: "volume" },
     openLane: vi.fn(),
     loop: null,
     setLoop: vi.fn(),
@@ -97,9 +104,14 @@ function menus(): Item[][] {
     selectionMenu(a),
     sectionMenu(a, a.doc.sections[0]),
     masterMenu(a),
-    chipMenu(a, t, "eq"),
+    chipMenu(a, t, "eq", t.id),
     pointMenu(a, t, "volume", 0),
     laneMenu(a, t, "volume"),
+    laneMenu(a, a.doc.buses[0], "fx:size"),
+    busMenu(a, a.doc.buses[0]),
+    busMenu(a, a.doc.buses[1]),
+    sendMenu(a, t, a.doc.buses[0]),
+    bandTypeMenu(a, t.eq, t.id, 3),
   ];
 }
 
@@ -157,6 +169,59 @@ describe("Mixer menus", () => {
     expect(a.split).toHaveBeenCalledWith(T);
     expect((mixerPress(a, "master", "master.compare") as Outcome).status).toBe("done");
     expect(a.setAB).toHaveBeenCalledWith("master");
+  });
+
+  it("Add: an FX bus or a group with its id; Group selected adds one and routes the picked tracks into it", async () => {
+    const a = actOn({ sel: ["t1"] });
+    const r = mixerPress(a, "mix", "mix.add.delay_bus") as Asked;
+    await r.yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "bus_add", bus: { id: "b4", kind: "fx", effect: { type: "delay" } } },
+    ]);
+    await (mixerPress(a, "mix", "mix.group_selected") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "bus_add", bus: { id: "b4", kind: "group" } },
+      { op: "route", tracks: ["t1"], to: "b4" },
+    ]);
+    expect((mixerPress(actOn({ sel: [] }), "mix", "mix.group_selected") as Outcome).error).toMatch(
+      /Select tracks first/,
+    );
+  });
+
+  it("Output › routes a track; a group's output that would loop is greyed; Send to › and a send's Pre-fader", async () => {
+    const a = actOn();
+    await (mixerPress(a, "t1", "strip.output.b2") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([{ op: "route", tracks: ["t1"], to: "b2" }]);
+    // Band (b3) into Drums (b2) would loop: Drums feeds Band
+    expect((mixerPress(a, "b3", "bus.output.b2") as Outcome).error).toMatch(/That makes a loop/);
+    await (mixerPress(a, "t1", "strip.send.b1") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "send", from: "t1", bus: "b1", set: { on: false } },
+    ]);
+    await (mixerPress(a, "send:t1:b1", "send.pre") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "send", from: "t1", bus: "b1", set: { pre: true } },
+    ]);
+    await (mixerPress(a, "t1", "strip.send.new_chorus_bus") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "bus_add", bus: { id: "b4", kind: "fx", effect: { type: "chorus" } } },
+      { op: "send", from: "t1", bus: "b4", set: { on: true, send_db: -18, pre: false } },
+    ]);
+  });
+
+  it("a bus's Effect ›, Delete bus (the delete card), a band's type, a bus lane", async () => {
+    const a = actOn();
+    await (mixerPress(a, "b1", "bus.effect.delay_1_8") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "bus", id: "b1", set: { effect: { type: "delay", note: "1/8" } } },
+    ]);
+    expect((mixerPress(a, "b1", "bus.delete") as Asked).card.kind).toBe("delete");
+    await (mixerPress(a, "chip:t1:eq:5", "eq.band.type.notch") as Asked).yes();
+    expect(a.edit).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 5, band_set: { type: "notch" } },
+    ]);
+    expect((mixerPress(a, "lane:b1:fx:size", "lane.fx.mix") as Outcome).status).toBe("done");
+    expect(a.openLane).toHaveBeenCalledWith("b1", "fx:mix");
   });
 
   it("a fade is set with a value", async () => {

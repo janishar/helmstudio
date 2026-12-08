@@ -60,3 +60,15 @@ Every surface is a token; the stem colours, S and M colours, effect colours, gla
   Change, the parts as a Segmented of toggles, each with its 14px icon (Vocals MicVocal, Drums Drum, Bass AudioWaveform, Other Waves, plus Guitar Guitar and Piano Piano for BS-Roformer-SW; six sit 3 × 2, never scrolling), a Model
   setting card; foot "4 stems", then "Splitting 40%", errors inline (a model not on this Mac links to Models). Its
   stems land as tracks named by part. A strip already a stem greys Split stems "Already a stem".
+
+## Buses (alpha.13 row 51, plan 68; MixerBusesBoard BU1, BU3)
+
+- **Send rows** under the inserts (`mx-fx bu-sd`): an LED row per FX bus, its name and dB; from 3 FX buses two a row
+  (`two`, dB on hover); a pre-fader send's LED is a hollow ring (`i.pre`). Click turns the send on or off (a new one
+  −18 dB post); right-click opens the send's menu (Post-fader, Pre-fader, Automation, Turn off).
+- The Rev chip is gone (the reverb is FX 1): inserts are EQ Comp Dly Lim.
+- **Output pill** `bu-out` under the pan knob: `→ Drums` in the group's colour when routed (an empty line when not,
+  once the mix has a group).
+- Right-click adds Output › (Master, the groups, New group) and Send to › (each FX bus with its dB, New reverb, delay
+  or chorus bus).
+- A group's strip is a BusStrip (group).

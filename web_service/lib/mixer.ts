@@ -13,7 +13,17 @@ export type Lane = S<"MixLane">;
 export type Point = S<"MixPoint">;
 export type Colour = S<"MixColour">;
 export type Stem = S<"MixStem">;
-export type Effect = "eq" | "compressor" | "reverb" | "delay" | "limiter";
+export type Bus = S<"MixBus">;
+export type Send = S<"MixSend">;
+export type EQ = S<"MixEQ">;
+export type EQBand = S<"MixEQBand">;
+export type BandType = EQBand["type"];
+export type FxEffect = S<"MixEffect">;
+export type FxType = FxEffect["type"];
+/** A strip's inserts (EQ Comp Dly Lim); the reverb is a bus since plan 68. */
+export type Effect = "eq" | "compressor" | "delay" | "limiter";
+/** A strip with inserts, fader and sends: a track or a group (an FX bus has only EQ). */
+export type Strip = Track | Bus;
 
 // ------------------------------------------------------------------ look
 
@@ -40,6 +50,39 @@ export const colourOf = (t: Pick<Track, "colour" | "stem">, i: number): Colour =
   t.colour ?? (t.stem ? STEM_COLOUR[t.stem] : COLOUR_ORDER[i % COLOUR_ORDER.length]);
 export const stemVars = (c: Colour) =>
   ({ "--c1": COLOURS[c][0], "--c2": COLOURS[c][1] }) as React.CSSProperties;
+/** An FX bus's look by its effect (board BU1: Hall, Echo, Wide), its own colour over it. */
+export const FX_LOOK: Record<FxType, [string, string]> = {
+  reverb: ["#8a6cf0", "#6d4fe0"],
+  delay: ["#2f9fe0", "#2563eb"],
+  chorus: ["#d946ef", "#a21caf"],
+};
+const GROUP_ORDER: Colour[] = ["amber", "emerald", "rose", "sky"];
+/** A bus's two colours: its own, else an FX bus's effect look, a group's by its place among the groups. */
+export function busColours(d: MixDoc, b: Bus): [string, string] {
+  if (b.colour) return COLOURS[b.colour];
+  if (b.kind === "fx") return FX_LOOK[b.effect?.type ?? "reverb"];
+  const i = d.buses.filter((x) => x.kind === "group").indexOf(b);
+  return COLOURS[GROUP_ORDER[Math.max(0, i) % GROUP_ORDER.length]];
+}
+export const busVars = (d: MixDoc, b: Bus) => {
+  const [c1, c2] = busColours(d, b);
+  return { "--c1": c1, "--c2": c2 } as React.CSSProperties;
+};
+/** "FX 2" (its place among the FX buses) or "Group". */
+export const busTag = (d: MixDoc, b: Bus) =>
+  b.kind === "fx" ? `FX ${d.buses.filter((x) => x.kind === "fx").indexOf(b) + 1}` : "Group";
+/** An FX bus's effect LED: "Rev" "Hall", "Dly" "1/4", "Cho" "0.8". */
+export function fxLed(e: FxEffect | undefined): [string, string] {
+  if (!e || e.type === "reverb") {
+    const r = e?.room ?? "room";
+    return ["Rev", r[0].toUpperCase() + r.slice(1)];
+  }
+  if (e.type === "delay") return ["Dly", e.note ?? `${e.time_ms}ms`];
+  return ["Cho", String(e.rate_hz)];
+}
+/** The FX buses' sources: the tracks and groups whose send to it is on. */
+export const sourcesOf = (d: MixDoc, bus: string): Strip[] =>
+  [...d.tracks, ...d.buses].filter((s) => s.sends?.[bus]?.on);
 
 /** A section's hue by its name (SectionMarkers): Intro, Verse, Chorus, Bridge, Outro. */
 export function sectionHue(name: string): string {
@@ -135,101 +178,230 @@ export function faderDb(top: number): number {
 /** % from the top for a meter's level (0..1 amplitude), on the fader's scale. */
 export const meterTop = (amp: number) => faderTop(amp > 0 ? 20 * Math.log10(amp) : -60);
 
-/** The effect chips in strip order (EQ Comp Rev Dly Lim), with their short value ("3:1", "−18", "1/8", "−1"). */
+/** The effect chips in strip order (EQ Comp Dly Lim), with their short value ("3:1", "1/8", "−1"). */
 export const CHIPS: [Effect, string][] = [
   ["eq", "EQ"],
   ["compressor", "Comp"],
-  ["reverb", "Rev"],
   ["delay", "Dly"],
   ["limiter", "Lim"],
 ];
-export function chipValue(t: Track, fx: Effect): string {
+export function chipValue(t: Strip, fx: Effect): string {
   if (fx === "compressor" && t.compressor) return `${t.compressor.ratio}:1`;
-  if (fx === "reverb" && t.reverb) return dbText(t.reverb.send_db);
   if (fx === "delay" && t.delay) return t.delay.note ?? `${t.delay.time_ms}ms`;
   if (fx === "limiter" && t.limiter) return dbText(t.limiter.ceiling_db).replace(".0", "");
   return "";
 }
-/** The EQ in a word for the Inspector ("+2 high", "flat"). */
-export function eqText(t: Track): string {
-  const e = t.eq;
+/** A band that changes the sound: on, and a cut or notch, or a bell or shelf off 0 dB. */
+export const bandActive = (b: EQBand) => b.on && (!hasGain(b.type) || b.db !== 0);
+/** The EQ in a word for the Inspector ("6 bands", "1 band", "Flat"). */
+export function eqText(e: EQ | undefined): string {
   if (!e) return "Off";
-  const bands = [
-    [e.low_db, "low"],
-    [e.mid_db, "mid"],
-    [e.high_db, "high"],
-  ] as const;
-  const top = [...bands].sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))[0];
-  return top[0] ? `${top[0] > 0 ? "+" : MINUS}${Math.abs(top[0])} ${top[1]}` : "Flat";
+  const n = e.bands.filter(bandActive).length;
+  return n ? `${n} band${n > 1 ? "s" : ""}` : "Flat";
 }
 
-/** A track plays: not off or muted, and soloed when any playing-eligible track is (studio's Doc.Audible). */
-export const audible = (d: MixDoc, t: Track) =>
-  !t.mute && !t.off && (!d.tracks.some((x) => x.solo && !x.mute && !x.off) || t.solo);
-
-/** What an effect starts at (studio's defaults, plan 64 Built): shown before one is set. */
-export const DEFAULTS = {
-  eq: { on: true, low_db: 0, mid_db: 0, high_db: 0, low_hz: 120, mid_hz: 1200, high_hz: 8000 },
-  compressor: { on: true, threshold_db: -18, ratio: 3, makeup_db: 0 },
-  reverb: { on: true, send_db: -18 },
-  delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
-  limiter: { on: true, ceiling_db: -1, release_ms: 50 },
-} satisfies Record<Effect, object>;
-
-/** Reset (the popup's icon, the chip's menu): the effect's values back to its defaults in one op, its switch kept;
- * null when it is off or already there. */
-export function resetOp(t: Track, fx: Effect): Op | null {
-  const v = t[fx] as Record<string, unknown> | undefined;
-  const d = DEFAULTS[fx] as Record<string, unknown>;
-  if (!v || (Object.keys(d).every((k) => k === "on" || v[k] === d[k]) && v.time_ms == null))
-    return null;
-  return { op: fx, track: t.id, set: { ...d, on: v.on } } as Op;
+/** The groups `out` leads through, nearest first (studio's Doc.Chain). */
+export function chainOf(d: MixDoc, out: string | undefined): Bus[] {
+  const chain: Bus[] = [];
+  for (let o = out; o && chain.length <= d.buses.length;) {
+    const g = d.buses.find((b) => b.id === o);
+    if (!g) break;
+    chain.push(g);
+    o = g.out;
+  }
+  return chain;
 }
+/** Any track or group soloed (and playing). */
+const soloing = (d: MixDoc) =>
+  d.tracks.some((x) => x.solo && !x.mute && !x.off) ||
+  d.buses.some((b) => b.kind === "group" && b.solo && !b.mute && !b.off);
+/** A track plays: not off or muted, nor a group it goes through; soloed (itself or a group it goes through) when any
+ * track or group is (studio's Doc.Audible). */
+export function audible(d: MixDoc, t: Track): boolean {
+  if (t.mute || t.off) return false;
+  let soloed = t.solo;
+  for (const g of chainOf(d, t.out)) {
+    if (g.mute || g.off) return false;
+    soloed = soloed || !!g.solo;
+  }
+  return soloed || !soloing(d);
+}
+/** A bus passes sound: not off or muted, nor a group it goes through; FX returns are solo-safe (BusAudible). */
+export const busAudible = (d: MixDoc, b: Bus) =>
+  !b.mute && !b.off && !chainOf(d, b.out).some((g) => g.mute || g.off);
+/** Whether routing group `b` into group `a` loops: `a` is `b` or under it. */
+export const loops = (d: MixDoc, a: Bus, b: Bus) =>
+  a.id === b.id || chainOf(d, a.out).some((g) => g.id === b.id);
 
-// ------------------------------------------------------------------ the EQ curve's dots (MX4)
+// ------------------------------------------------------------------ the 8-band EQ (BU6, ParametricEQ)
 
-export type EqBand = "low" | "mid" | "high";
-/** Each band's frequency range (contracts MixEQ). */
-export const EQ_HZ: Record<EqBand, [number, number]> = {
-  low: [20, 500],
-  mid: [200, 8000],
-  high: [2000, 20000],
+export const SHELF_Q = 0.707;
+/** A new EQ's bands (contracts MixEQ): 1-3 low shelf, bell, high shelf at 0 dB (on), 4-8 off. */
+export const NEW_BANDS: EQBand[] = [
+  { type: "low_shelf", hz: 120, db: 0, q: SHELF_Q, on: true },
+  { type: "bell", hz: 1200, db: 0, q: 1, on: true },
+  { type: "high_shelf", hz: 8000, db: 0, q: SHELF_Q, on: true },
+  { type: "low_cut", hz: 30, db: 0, q: SHELF_Q, on: false },
+  { type: "bell", hz: 250, db: 0, q: 1, on: false },
+  { type: "bell", hz: 3000, db: 0, q: 1, on: false },
+  { type: "notch", hz: 6000, db: 0, q: 4, on: false },
+  { type: "high_cut", hz: 18000, db: 0, q: SHELF_Q, on: false },
+];
+/** Each band's fixed colour (its dot and tile). */
+export const BAND_COLOURS = [
+  "#f59e0b",
+  "#84cc16",
+  "#14b8a6",
+  "#38bdf8",
+  "#818cf8",
+  "#c084fc",
+  "#f472b6",
+  "#fb7185",
+];
+export const BAND_TYPES: [BandType, string][] = [
+  ["bell", "Bell"],
+  ["low_shelf", "Low shelf"],
+  ["high_shelf", "High shelf"],
+  ["low_cut", "Low cut"],
+  ["high_cut", "High cut"],
+  ["notch", "Notch"],
+];
+/** Each type's glyph (a 16 × 12 path). */
+export const BAND_GLYPH: Record<BandType, string> = {
+  bell: "M1 9C5 9 6 2 8 2S11 9 15 9",
+  low_shelf: "M1 3H5C8 3 8 9 11 9H15",
+  high_shelf: "M1 9H5C8 9 8 3 11 3H15",
+  low_cut: "M2 10C4 3 5 3 8 3H15",
+  high_cut: "M1 3H8C11 3 12 3 14 10",
+  notch: "M1 3H6L8 10L10 3H15",
 };
-/** The curve's axes in its 300 × 110 viewBox: x log 20 Hz–20 kHz, y ±18 dB around 55. */
-export const eqX = (hz: number) => (Math.log10(hz / 20) / 3) * 300;
-export const eqY = (db: number) => 55 - (db / 18) * 45;
+/** Cuts and notch have no gain. */
+export const hasGain = (t: BandType) => t === "bell" || t === "low_shelf" || t === "high_shelf";
+
+/** One band's RBJ biquad at a sample rate: [b0, b1, b2, a0, a1, a2], as ffmpeg's `equalizer`, `lowshelf`,
+ * `highshelf`, `highpass`/`lowpass` (p=2), `bandreject` with `t=q:w=<q>` (a shelf at Q 0.707: `t=s:w=1`, slope 1,
+ * which is Q 1/√2). Web Audio's BiquadFilterNode is the same cookbook. */
+export function rbj(b: EQBand, rate: number): [number, number, number, number, number, number] {
+  const w = (2 * Math.PI * Math.min(b.hz, rate * 0.49)) / rate;
+  const cs = Math.cos(w);
+  const shelf = b.type === "low_shelf" || b.type === "high_shelf";
+  const al = Math.sin(w) / (2 * (shelf && b.q === SHELF_Q ? Math.SQRT1_2 : b.q));
+  const A = 10 ** (b.db / 40);
+  const sa = 2 * Math.sqrt(A) * al;
+  switch (b.type) {
+    case "bell":
+      return [1 + al * A, -2 * cs, 1 - al * A, 1 + al / A, -2 * cs, 1 - al / A];
+    case "low_shelf":
+      return [
+        A * (A + 1 - (A - 1) * cs + sa),
+        2 * A * (A - 1 - (A + 1) * cs),
+        A * (A + 1 - (A - 1) * cs - sa),
+        A + 1 + (A - 1) * cs + sa,
+        -2 * (A - 1 + (A + 1) * cs),
+        A + 1 + (A - 1) * cs - sa,
+      ];
+    case "high_shelf":
+      return [
+        A * (A + 1 + (A - 1) * cs + sa),
+        -2 * A * (A - 1 + (A + 1) * cs),
+        A * (A + 1 + (A - 1) * cs - sa),
+        A + 1 - (A - 1) * cs + sa,
+        2 * (A - 1 - (A + 1) * cs),
+        A + 1 - (A - 1) * cs - sa,
+      ];
+    case "low_cut":
+      return [(1 + cs) / 2, -(1 + cs), (1 + cs) / 2, 1 + al, -2 * cs, 1 - al];
+    case "high_cut":
+      return [(1 - cs) / 2, 1 - cs, (1 - cs) / 2, 1 + al, -2 * cs, 1 - al];
+    default:
+      return [1, -2 * cs, 1, 1 + al, -2 * cs, 1 - al];
+  }
+}
+/** A band's gain in dB at `hz` (48 kHz, the render's rate). */
+export function bandDb(b: EQBand, hz: number): number {
+  const [b0, b1, b2, a0, a1, a2] = rbj(b, 48000);
+  const w = (2 * Math.PI * hz) / 48000;
+  const [c1, s1, c2, s2] = [Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)];
+  const nr = b0 + b1 * c1 + b2 * c2;
+  const ni = b1 * s1 + b2 * s2;
+  const dr = a0 + a1 * c1 + a2 * c2;
+  const di = a1 * s1 + a2 * s2;
+  return 10 * Math.log10(Math.max(1e-12, (nr * nr + ni * ni) / (dr * dr + di * di)));
+}
+/** The curve's axes in its 336 × 140 box: x log 20 Hz–20 kHz, y 0 dB at 70 and ±12 dB at 30 and 110. */
+export const EQ_W = 336;
+export const EQ_H = 140;
+export const eqX = (hz: number) => (Math.log10(hz / 20) / 3) * EQ_W;
+export const eqY = (db: number) => 70 - (db * 40) / 12;
 /** "120 Hz", "1.2 kHz". */
 export const hzText = (v: number) =>
   v >= 1000 ? `${+(v / 1000).toFixed(1)} kHz` : `${Math.round(v)} Hz`;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-/** A band's gain and frequency as the knob would hold them: 0.5 dB steps, 2 significant figures of Hz, in range. */
-export function eqSnap(b: EqBand, db: number, hz: number): { db: number; hz: number } {
-  const [lo, hi] = EQ_HZ[b];
-  return {
-    db: clamp(Math.round(db * 2) / 2, -18, 18),
-    hz: clamp(Number(hz.toPrecision(2)), lo, hi),
-  };
+/** A band as its knobs hold it: 3 significant figures of Hz in 20–20 000, 0.5 dB steps in ±18, Q 0.1–18. */
+export const bandSnap = (b: EQBand): EQBand => ({
+  ...b,
+  hz: clamp(Number(b.hz.toPrecision(3)), 20, 20000),
+  db: clamp(Math.round(b.db * 2) / 2, -18, 18),
+  q: clamp(Math.round(b.q * 100) / 100, 0.1, 18),
+});
+/** A dot dragged by (dx, dy) curve units from where it started: ↔ Hz, ↕ dB (a band with gain). */
+export function bandDrag(b: EQBand, dx: number, dy: number): EQBand {
+  const hz = 20 * 10 ** (((eqX(b.hz) + dx) / EQ_W) * 3);
+  return bandSnap({ ...b, hz, db: hasGain(b.type) ? b.db - (dy * 12) / 40 : b.db });
 }
-/** A dot dragged by (dx, dy) viewBox units from where it started. */
-export function eqDrag(b: EqBand, db: number, hz: number, dx: number, dy: number) {
-  const x = eqX(hz) + dx;
-  return eqSnap(b, db - (dy / 45) * 18, 20 * 10 ** ((x / 300) * 3));
-}
-/** A focused dot's arrow key: up/down 0.5 dB (shift 5), left/right a sixth of an octave (shift an octave). */
-export function eqKey(b: EqBand, db: number, hz: number, key: string, shift: boolean) {
-  const n = shift ? 10 : 1;
-  if (key === "ArrowUp" || key === "ArrowDown")
-    return eqSnap(b, db + (key === "ArrowUp" ? 0.5 : -0.5) * n, hz);
-  if (key === "ArrowLeft" || key === "ArrowRight") {
-    const to = hz * 2 ** ((key === "ArrowRight" ? 1 : -1) * (shift ? 1 : 1 / 6));
-    return eqSnap(b, db, to);
-  }
+/** A focused dot's key: up/down 0.5 dB (shift 5), left/right a sixth of an octave (shift an octave). */
+export function bandKey(b: EQBand, key: string, shift: boolean): EQBand | null {
+  if ((key === "ArrowUp" || key === "ArrowDown") && hasGain(b.type))
+    return bandSnap({ ...b, db: b.db + (key === "ArrowUp" ? 0.5 : -0.5) * (shift ? 10 : 1) });
+  if (key === "ArrowLeft" || key === "ArrowRight")
+    return bandSnap({
+      ...b,
+      hz: b.hz * 2 ** ((key === "ArrowRight" ? 1 : -1) * (shift ? 1 : 1 / 6)),
+    });
   return null;
 }
-/** "Mid +2.0 dB at 1.2 kHz". */
-export const eqDotText = (b: EqBand, db: number, hz: number) =>
-  `${b[0].toUpperCase()}${b.slice(1)} ${dbText(db, true)} dB at ${hzText(hz)}`;
+/** The wheel on a dot: Q up (wheel up) or down by 2^0.1 a notch. */
+export const bandWheel = (b: EQBand, deltaY: number) =>
+  bandSnap({ ...b, q: b.q * 2 ** (deltaY < 0 ? 0.1 : -0.1) });
+/** "5 Bell +2.0 dB at 1.2 kHz". */
+export const bandText = (b: EQBand, i: number) =>
+  `${i + 1} ${BAND_TYPES.find((x) => x[0] === b.type)![1]}${hasGain(b.type) ? ` ${dbText(b.db, true)} dB` : ""} at ${hzText(b.hz)}`;
 
+/** What an effect starts at (studio's defaults): shown before one is set. */
+export const DEFAULTS = {
+  eq: { on: true, bands: NEW_BANDS },
+  compressor: { on: true, threshold_db: -18, ratio: 3, makeup_db: 0 },
+  delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
+  limiter: { on: true, ceiling_db: -1, release_ms: 50 },
+} satisfies Record<Effect, object>;
+export const NEW_SEND: Send = { on: true, send_db: -18, pre: false };
+/** An FX bus's effect at its type's defaults (studio's NewEffect). */
+export const NEW_EFFECT: Record<FxType, FxEffect> = {
+  reverb: { type: "reverb", room: "room", size: 100, mix: 100 },
+  delay: { type: "delay", note: "1/4", feedback: 35, ping_pong: false },
+  chorus: { type: "chorus", rate_hz: 0.8, depth: 40 },
+};
+export const FX_NAMES: Record<FxType, string> = {
+  reverb: "Reverb",
+  delay: "Delay",
+  chorus: "Chorus",
+};
+
+const sameBands = (a: EQBand[], b: EQBand[]) =>
+  a.length === b.length &&
+  a.every((x, i) => (Object.keys(x) as (keyof EQBand)[]).every((k) => x[k] === b[i][k]));
+/** Reset (the popup's icon, the chip's menu): the effect's values back to its defaults in one op, its switch kept;
+ * null when it is off or already there. An EQ (a track's, group's, FX bus's or the master's: `owner`) resets its
+ * bands. */
+export function resetOp(t: Partial<Pick<Strip, Effect>>, fx: Effect, owner: string): Op | null {
+  const v = t[fx] as Record<string, unknown> | undefined;
+  if (!v) return null;
+  if (fx === "eq")
+    return sameBands((v as EQ).bands, NEW_BANDS) ? null : { op: "eq", track: owner, reset: true };
+  const d = DEFAULTS[fx] as Record<string, unknown>;
+  if (Object.keys(d).every((k) => k === "on" || v[k] === d[k]) && v.time_ms == null) return null;
+  return { op: fx, track: owner, set: { ...d, on: v.on } } as Op;
+}
 /** The compressor's presets (MX4 Gentle, Vocal, Punch): values, not a mode. */
 export const COMP_PRESETS = {
   Gentle: { threshold_db: -18, ratio: 2, makeup_db: 2 },
@@ -238,28 +410,71 @@ export const COMP_PRESETS = {
 } as const;
 export const NOTES: S<"MixNote">[] = ["1/4", "1/8", "1/8.", "1/16"];
 export const LUFS: S<"MixLUFS">[] = [-14, -16, -9];
-export const LANES: [Lane, string, string][] = [
-  ["volume", "Vol", "Volume"],
-  ["pan", "Pan", "Pan"],
-  ["reverb", "Rev", "Reverb send"],
-  ["delay", "Dly", "Delay send"],
-];
-/** A lane's range (MixLane) and its value in words. */
-export const LANE_RANGE: Record<Lane, [number, number]> = {
-  volume: [-60, 12],
-  pan: [-100, 100],
-  reverb: [-60, 0],
-  delay: [0, 100],
+/** Each FX effect's lanes (`fx:<param>`): name, label and range (studio's FXParams). */
+export const FX_PARAMS: Record<FxType, [string, string, number, number][]> = {
+  reverb: [
+    ["size", "Size", 50, 200],
+    ["mix", "Mix", 0, 100],
+  ],
+  delay: [
+    ["time", "Time", 1, 2000],
+    ["feedback", "Feedback", 0, 95],
+  ],
+  chorus: [
+    ["rate", "Rate", 0.1, 10],
+    ["depth", "Depth", 0, 100],
+  ],
 };
-export const laneText = (l: Lane, v: number) =>
-  l === "pan" ? panText(v) : l === "delay" ? `${Math.round(v)}%` : `${dbText(v)} dB`;
+/** A strip's lanes in its picker (BU5): a track's Volume, Pan, Delay and a send per FX bus; a group's Volume, Pan
+ * and sends; an FX bus's Volume and its effect's params. [lane, label]. */
+export function lanesOf(d: MixDoc, owner: string): [Lane, string][] {
+  const fx = d.buses.find((b) => b.id === owner && b.kind === "fx");
+  if (fx)
+    return [
+      ["volume", "Volume"],
+      ...FX_PARAMS[fx.effect?.type ?? "reverb"].map(([p, l]): [Lane, string] => [`fx:${p}`, l]),
+    ];
+  const sends = d.buses
+    .filter((b) => b.kind === "fx")
+    .map((b): [Lane, string] => [`send:${b.id}`, `${b.name} send`]);
+  const group = d.buses.some((b) => b.id === owner);
+  return [
+    ["volume", "Volume"],
+    ["pan", "Pan"],
+    ...(group ? [] : [["delay", "Delay"] as [Lane, string]]),
+    ...sends,
+  ];
+}
+/** A lane's range (MixLane). */
+export function laneRange(l: Lane): [number, number] {
+  if (l === "volume") return [-60, 12];
+  if (l === "pan") return [-100, 100];
+  if (l === "delay") return [0, 100];
+  if (l.startsWith("send:")) return [-60, 0];
+  const p = Object.values(FX_PARAMS)
+    .flat()
+    .find((x) => `fx:${x[0]}` === l);
+  return p ? [p[2], p[3]] : [0, 100];
+}
+/** Time and Rate lanes step (a point holds to the next); the others ramp. */
+export const stepped = (l: Lane) => l === "fx:time" || l === "fx:rate";
+/** A lane's value in words: "−6.0 dB", "L12", "40%", "140 %", "250 ms", "0.8 Hz". */
+export function laneText(l: Lane, v: number): string {
+  if (l === "pan") return panText(v);
+  if (l === "delay") return `${Math.round(v)}%`;
+  if (l === "fx:time") return `${Math.round(v)} ms`;
+  if (l === "fx:rate") return `${Math.round(v * 10) / 10} Hz`;
+  if (l.startsWith("fx:")) return `${Math.round(v)} %`;
+  return `${dbText(v)} dB`;
+}
 
-/** An id no track, clip or section has (studio's own pattern: `t<n>`, `c<n>`, `s<n>`). */
-export function freshId(d: MixDoc, p: "t" | "c" | "s", taken: string[] = []): string {
+/** An id no track, clip, section or bus has (studio's own pattern: `t<n>`, `c<n>`, `s<n>`, `b<n>`). */
+export function freshId(d: MixDoc, p: "t" | "c" | "s" | "b", taken: string[] = []): string {
   const used = new Set([
     ...taken,
     ...d.tracks.flatMap((t) => [t.id, ...t.clips.map((c) => c.id)]),
     ...d.sections.map((s) => s.id),
+    ...d.buses.map((b) => b.id),
   ]);
   let n = 1;
   while (used.has(`${p}${n}`)) n++;
@@ -314,46 +529,91 @@ export function loopOps(d: MixDoc, id: string, times: number): Op[] {
   return ops;
 }
 
-/** The track and clip under an id. */
-export function find(d: MixDoc, id: string): { track?: Track; clip?: Clip } {
+/** The track, clip or bus under an id. */
+export function find(d: MixDoc, id: string): { track?: Track; clip?: Clip; bus?: Bus } {
   for (const t of d.tracks) {
     if (t.id === id) return { track: t };
     const c = t.clips.find((x) => x.id === id);
     if (c) return { track: t, clip: c };
   }
-  return {};
+  const bus = d.buses.find((b) => b.id === id);
+  return bus ? { bus } : {};
 }
+/** The track or bus with an id (a strip's owner). */
+export const stripOf = (d: MixDoc, id: string): Track | Bus | undefined =>
+  d.tracks.find((t) => t.id === id) ?? d.buses.find((b) => b.id === id);
 
 /** The document with the value ops of a drag (a fader, a knob, a switch) laid over it, as studio will answer them:
- * `track`, the effects, `master` and `mix` sets (given fields over what is there, from the defaults when new; null
- * takes it off), `automation` lanes whole. Other ops wait for studio: they are left out here. */
+ * `track` and `bus` sets, the effects (on a track, group, FX bus or the master's EQ), sends, `master` and `mix` sets
+ * (given fields over what is there, from the defaults when new; null takes it off), `automation` lanes whole. Other
+ * ops wait for studio: they are left out here. */
 export function preview(d: MixDoc, ops: Op[]): MixDoc {
   let doc = d;
-  const onTrack = (id: string, f: (t: Track) => Track) =>
-    (doc = { ...doc, tracks: doc.tracks.map((t) => (t.id === id ? f(t) : t)) });
+  const on = (id: string, f: (s: Strip) => Strip) => {
+    if (id === "master") return;
+    doc = doc.tracks.some((t) => t.id === id)
+      ? { ...doc, tracks: doc.tracks.map((t) => (t.id === id ? (f(t) as Track) : t)) }
+      : { ...doc, buses: doc.buses.map((b) => (b.id === id ? (f(b) as Bus) : b)) };
+  };
   const merge = <T extends object>(was: T | undefined, base: T, set: object | null) =>
     set === null ? undefined : (Object.assign({}, was ?? base, set) as T);
+  const eqOf = (was: EQ | undefined, op: Extract<Op, { op: "eq" }>): EQ | undefined => {
+    if (op.set === null) return undefined;
+    let e: EQ = { ...(was ?? DEFAULTS.eq), bands: [...(was ?? DEFAULTS.eq).bands] };
+    if (op.reset) e = { ...e, bands: [...NEW_BANDS] };
+    if (op.set) e = { ...e, ...op.set };
+    if (op.band && op.band_set) {
+      const i = op.band - 1;
+      e.bands[i] = { ...e.bands[i], ...op.band_set };
+    }
+    return e;
+  };
   for (const op of ops) {
-    if (op.op === "track") onTrack(op.id, (t) => ({ ...t, ...(op.set as Partial<Track>) }));
+    if (op.op === "track") on(op.id, (t) => ({ ...t, ...(op.set as Partial<Track>) }));
+    else if (op.op === "bus")
+      on(op.id, (s) => {
+        const { effect, ...rest } = op.set;
+        const b = { ...(s as Bus), ...(rest as Partial<Bus>) };
+        if (effect) {
+          const was = b.effect ?? NEW_EFFECT.reverb;
+          const base = effect.type && effect.type !== was.type ? NEW_EFFECT[effect.type] : was;
+          const e = { ...base, ...effect } as FxEffect;
+          if (effect.time_ms != null) delete e.note;
+          if (effect.note) delete e.time_ms;
+          b.effect = e;
+        }
+        return b;
+      });
     else if (op.op === "automation")
-      onTrack(op.track, (t) => {
+      on(op.track, (t) => {
         const a = { ...(t.automation ?? {}) };
         if (op.points?.length) a[op.lane] = op.points;
         else delete a[op.lane];
         return { ...t, automation: a };
       });
-    else if (op.op === "eq" || op.op === "compressor" || op.op === "reverb" || op.op === "limiter")
-      onTrack(op.track, (t) => ({
+    else if (op.op === "eq") {
+      if (op.track === "master")
+        doc = { ...doc, master: { ...doc.master, eq: eqOf(doc.master.eq, op) } };
+      else on(op.track, (t) => ({ ...t, eq: eqOf(t.eq, op) }));
+    } else if (op.op === "compressor" || op.op === "limiter")
+      on(op.track, (t) => ({
         ...t,
         [op.op]: merge(t[op.op] as object, DEFAULTS[op.op], op.set),
       }));
     else if (op.op === "delay")
-      onTrack(op.track, (t) => {
+      on(op.track, (t) => {
         const set = op.set && { ...op.set };
         const was = t.delay && { ...t.delay };
         if (was && set?.time_ms != null) delete was.note;
         if (was && set?.note) delete was.time_ms;
         return { ...t, delay: merge(was, DEFAULTS.delay as Track["delay"] & object, set) };
+      });
+    else if (op.op === "send")
+      on(op.from, (t) => {
+        const sends = { ...(t.sends ?? {}) };
+        if (op.set === null) delete sends[op.bus];
+        else sends[op.bus] = { ...(sends[op.bus] ?? NEW_SEND), ...op.set };
+        return { ...t, sends };
       });
     else if (op.op === "master") {
       const m = { ...doc.master };
@@ -368,11 +628,7 @@ export function preview(d: MixDoc, ops: Op[]): MixDoc {
       }
       doc = { ...doc, master: m };
     } else if (op.op === "mix")
-      doc = {
-        ...doc,
-        ...(op.set.reverb_kind && { reverb_kind: op.set.reverb_kind }),
-        ...(op.set.bpm !== undefined && { bpm: op.set.bpm ?? undefined }),
-      };
+      doc = { ...doc, ...(op.set.bpm !== undefined && { bpm: op.set.bpm ?? undefined }) };
   }
   return doc;
 }

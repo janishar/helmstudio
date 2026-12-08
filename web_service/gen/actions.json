@@ -5840,6 +5840,11 @@
       "mix"
      ]
     },
+    "mix.add.track": {
+     "on": [
+      "mix"
+     ]
+    },
     "mix.add_from_gallery": {
      "on": [
       "mix"

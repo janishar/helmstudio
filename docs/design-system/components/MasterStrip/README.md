@@ -30,3 +30,8 @@ Tokens throughout; the spectrum and A colours are fixed. Parchment: the `a1` bor
 
 - LUFS reads "—" until something plays; then the integrated loudness of what is heard since Play (K-weighted; B adds the master's loudness gain). TP is the loudest sample out.
 - The target chip opens the shared menu (−14, −16, −9 LUFS, As mixed).
+
+## EQ (alpha.13 row 51, plan 68; MixerBusesBoard BU1)
+
+- An **EQ** row with its switch above Limiter: the master's 8-band EQ on the sum, before the fader. The word opens the
+  ParametricEQ popup (owner "Master"); the switch is `eq {set: {on}}` on `master`.

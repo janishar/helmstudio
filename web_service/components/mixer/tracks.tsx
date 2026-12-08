@@ -9,13 +9,16 @@ import { useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
 import { clock } from "@/lib/format";
 import {
-  LANES,
-  LANE_RANGE,
+  NOTES,
   audible,
+  busColours,
+  busTag,
   clipEnd,
   colourOf,
   dbText,
+  laneRange,
   laneText,
+  lanesOf,
   loopOps,
   loopRoom,
   rulerLabel,
@@ -24,12 +27,15 @@ import {
   sectionHue,
   sectionSpans,
   stemVars,
+  stepped,
+  type Bus,
   type Clip,
   type Lane,
   type Mix,
   type MixDoc,
   type Op,
   type Point,
+  type Strip,
   type Track,
 } from "@/lib/mixer";
 import { followDetail, peakAt, peaksOf } from "@/lib/timeline-detail";
@@ -49,8 +55,9 @@ export type TracksAct = {
   select: (ids: string[]) => void;
   seek: (t: number) => void;
   loop: string | null;
-  lane: { track: string; lane: Lane } | null;
-  openLane: (track: string, lane: Lane | null) => void;
+  /** the open lanes, by strip (a track, group or FX bus) */
+  lanes: Record<string, Lane>;
+  openLane: (strip: string, lane: Lane | null) => void;
   onSet: (ops: Op[]) => void;
   onDrag: (ops: Op[]) => void;
   menu: (on: string) => Item[];
@@ -161,9 +168,15 @@ export function Tracks({
           {doc.tracks.map((t, i) => (
             <div key={t.id}>
               <TrackLane t={t} i={i} a={a} />
-              {a.lane?.track === t.id && <AutoLane t={t} lane={a.lane.lane} a={a} />}
+              {a.lanes[t.id] && <AutoLane s={t} lane={a.lanes[t.id]} a={a} />}
             </div>
           ))}
+          {/* a bus with A on: its lane row under the tracks (BU5) */}
+          {doc.buses
+            .filter((b) => a.lanes[b.id])
+            .map((b) => (
+              <AutoLane key={b.id} s={b} lane={a.lanes[b.id]} a={a} />
+            ))}
           <div className="mx-ln mx-addln">
             <span className="mx-lh">
               <button
@@ -400,28 +413,45 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
   );
 }
 
-/** The automation lane (MX5) under its track: Vol | Pan | Rev | Dly, the points as a line; click adds a point, drag
- * moves one, right-click a point or the lane for their menus. */
-function AutoLane({ t, lane, a }: { t: Track; lane: Lane; a: TracksAct }) {
-  const pts = t.automation?.[lane] ?? [];
-  const [lo, hi] = LANE_RANGE[lane];
+/** A lane's value with no points: the strip's own control (a send absent: −∞). */
+function stillOf(d: MixDoc, s: Strip, lane: Lane): number {
+  if (lane === "volume") return s.gain_db;
+  if (lane === "pan") return s.pan ?? 0;
+  if (lane === "delay") return s.delay?.mix ?? 0;
+  if (lane.startsWith("send:")) return s.sends?.[lane.slice(5)]?.send_db ?? -60;
+  const e = (s as Bus).effect;
+  const bpm = d.bpm ?? 120;
+  const beats: Record<string, number> = { "1/4": 1, "1/8": 0.5, "1/8.": 0.75, "1/16": 0.25 };
+  const v: Record<string, number | undefined> = {
+    "fx:size": e?.size,
+    "fx:mix": e?.mix,
+    "fx:time":
+      e?.time_ms ?? (e?.note && NOTES.includes(e.note) ? (60000 / bpm) * beats[e.note] : undefined),
+    "fx:feedback": e?.feedback,
+    "fx:rate": e?.rate_hz,
+    "fx:depth": e?.depth,
+  };
+  return v[lane] ?? laneRange(lane)[0];
+}
+
+/** The automation lane (MX5, BU5) under its track, or a bus's under the tracks: the strip's name and its lane picker
+ * (Volume, Pan, Delay, a send per FX bus; an FX bus's Volume and its effect's params), the points as a line (Time and
+ * Rate as steps); click adds a point, drag moves one, right-click a point or the lane for their menus. */
+function AutoLane({ s, lane, a }: { s: Strip; lane: Lane; a: TracksAct }) {
+  const pts = s.automation?.[lane] ?? [];
+  const [lo, hi] = laneRange(lane);
   const [drag, setDrag] = useState<{ i: number; p: Point; points: Point[] } | null>(null);
   const shown = drag?.points ?? pts;
   const body = useRef<HTMLDivElement>(null);
   const pps = a.pps;
+  const bus = "kind" in s ? (s as Bus) : null;
+  const step = stepped(lane);
   const y = (v: number) => 8 + (1 - (v - lo) / (hi - lo)) * (AUTO_H - 16);
   const vAt = (py: number) => {
     const v = lo + (1 - (py - 8) / (AUTO_H - 16)) * (hi - lo);
     return Math.round(Math.max(lo, Math.min(hi, v)) * 10) / 10;
   };
-  const still =
-    lane === "volume"
-      ? t.gain_db
-      : lane === "pan"
-        ? t.pan
-        : lane === "reverb"
-          ? (t.reverb?.send_db ?? -60)
-          : (t.delay?.mix ?? 0);
+  const still = stillOf(a.doc, s, lane);
   const sorted = (p: Point[]) =>
     [...p].sort((x, y2) => x.t - y2.t).filter((x, i, all) => !i || x.t !== all[i - 1].t);
   const local = (e: { clientX: number; clientY: number }) => {
@@ -440,40 +470,54 @@ function AutoLane({ t, lane, a }: { t: Track; lane: Lane; a: TracksAct }) {
       const points = list.map((x, j) => (j === i ? p : x));
       cur = { i, p, points };
       setDrag(cur);
-      a.onDrag([{ op: "automation", track: t.id, lane, points: sorted(points) }]);
+      a.onDrag([{ op: "automation", track: s.id, lane, points: sorted(points) }]);
     };
     const up = () => {
       el.removeEventListener("pointermove", mv);
       setDrag(null);
-      a.onSet([{ op: "automation", track: t.id, lane, points: sorted(cur.points) }]);
+      a.onSet([{ op: "automation", track: s.id, lane, points: sorted(cur.points) }]);
     };
     el.addEventListener("pointermove", mv);
     el.addEventListener("pointerup", up, { once: true });
   };
   const w = Math.max(a.length, 1) * pps + 40;
-  const line = shown.length
+  const all = shown.length
     ? [{ t: 0, v: shown[0].v }, ...shown, { t: w / pps, v: shown[shown.length - 1].v }]
-        .map((p, i) => `${i ? "L" : "M"}${(p.t * pps).toFixed(1)} ${y(p.v).toFixed(1)}`)
+    : [];
+  const line = all.length
+    ? all
+        .map((p, i) => {
+          const x = (p.t * pps).toFixed(1);
+          const py = y(p.v).toFixed(1);
+          if (!i) return `M${x} ${py}`;
+          return step ? `H${x}V${py}` : `L${x} ${py}`;
+        })
         .join("")
     : `M0 ${y(still)}H${w}`;
+  const label = lanesOf(a.doc, s.id).find(([l]) => l === lane)?.[1] ?? lane;
+  const colours = bus ? busColours(a.doc, bus) : null;
   return (
-    <div className="mx-al">
+    <div
+      className={`mx-al${bus ? " bu-al" : ""}`}
+      style={
+        colours ? ({ "--c1": colours[0], "--c2": colours[1] } as React.CSSProperties) : undefined
+      }
+    >
       <span className="mx-lh col">
-        <small className="zlb">{t.name}</small>
-        <span className="seg sm" role="tablist" aria-label="Lane">
-          {LANES.map(([l, short, label]) => (
-            <button
-              key={l}
-              type="button"
-              role="tab"
-              aria-selected={l === lane}
-              aria-label={label}
-              onClick={() => a.openLane(t.id, l)}
-            >
-              {short}
-            </button>
-          ))}
-        </span>
+        <small className="zlb" style={colours ? { color: colours[0] } : undefined}>
+          {bus ? `${s.name} · ${busTag(a.doc, bus)}` : s.name}
+        </small>
+        <button
+          type="button"
+          className="c sm"
+          aria-haspopup="menu"
+          aria-label={`${s.name} lane`}
+          onClick={(e) =>
+            openMenu(e, { title: `${s.name} · lane`, items: a.menu(`lane:${s.id}:${lane}`) })
+          }
+        >
+          {label} ▾
+        </button>
       </span>
       <div
         ref={body}
@@ -489,7 +533,7 @@ function AutoLane({ t, lane, a }: { t: Track; lane: Lane; a: TracksAct }) {
           );
         }}
         onContextMenu={(e) =>
-          openMenu(e, { title: `${t.name} · ${lane}`, items: a.menu(`lane:${t.id}:${lane}`) })
+          openMenu(e, { title: `${s.name} · ${label}`, items: a.menu(`lane:${s.id}:${lane}`) })
         }
       >
         <svg width={w} height={AUTO_H} aria-hidden>
@@ -510,7 +554,7 @@ function AutoLane({ t, lane, a }: { t: Track; lane: Lane; a: TracksAct }) {
               e.stopPropagation();
               openMenu(e, {
                 title: laneText(lane, p.v),
-                items: a.menu(`point:${t.id}:${lane}:${i}`),
+                items: a.menu(`point:${s.id}:${lane}:${i}`),
               });
             }}
           />

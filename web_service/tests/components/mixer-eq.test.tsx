@@ -1,75 +1,138 @@
 // @vitest-environment jsdom
-// The EQ curve's dots (MX4): drag maths, keys, double-click reset and their slider a11y.
+// The 8-band EQ (ParametricEQ, board docs/mock/MixerBusesBoard.dc.html BU6): the band maths (snap, drag on the log
+// axis, keys, wheel), the dots as sliders, a band op per edit, a drag live then one edit, an off band turned on by
+// its drag, the tiles and the type chip's shared menu.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EqCurve } from "@/components/mixer/strips";
-import { DEFAULTS, eqDrag, eqKey, eqDotText, eqSnap, eqX } from "@/lib/mixer";
+import { ParametricEQ } from "@/components/mixer/strips";
+import {
+  NEW_BANDS,
+  bandDrag,
+  bandKey,
+  bandSnap,
+  bandText,
+  bandWheel,
+  eqX,
+  type EQBand,
+} from "@/lib/mixer";
 
 afterEach(cleanup);
 
-describe("EQ dot maths", () => {
-  it("snaps like the knob and keeps each band in its range", () => {
-    expect(eqSnap("mid", 2.26, 1234)).toEqual({ db: 2.5, hz: 1200 });
-    expect(eqSnap("low", 40, 5)).toEqual({ db: 18, hz: 20 });
-    expect(eqSnap("high", -40, 50000)).toEqual({ db: -18, hz: 20000 });
-    expect(eqSnap("mid", 0, 100)).toEqual({ db: 0, hz: 200 });
+const bell: EQBand = { type: "bell", hz: 1200, db: 0, q: 1, on: true };
+
+describe("EQ band maths", () => {
+  it("snaps as its knobs: 3 figures of Hz in 20–20k, 0.5 dB in ±18, Q 0.1–18", () => {
+    expect(bandSnap({ ...bell, hz: 1234.5, db: 2.26, q: 1.234 })).toEqual({
+      ...bell,
+      hz: 1230,
+      db: 2.5,
+      q: 1.23,
+    });
+    expect(bandSnap({ ...bell, hz: 5, db: 40, q: 50 })).toEqual({ ...bell, hz: 20, db: 18, q: 18 });
+    expect(bandSnap({ ...bell, hz: 50000, db: -40, q: 0.01 })).toEqual({
+      ...bell,
+      hz: 20000,
+      db: -18,
+      q: 0.1,
+    });
   });
-  it("drags up for gain and right for frequency on the log axis", () => {
-    expect(eqDrag("mid", 0, 1200, 0, 0)).toEqual({ db: 0, hz: 1200 });
-    expect(eqDrag("mid", 0, 1200, 0, -45)).toEqual({ db: 18, hz: 1200 });
-    expect(eqDrag("mid", 0, 1200, 100, 5)).toEqual({ db: -2, hz: 8000 });
-    expect(eqDrag("low", 0, 120, eqX(240) - eqX(120), 0).hz).toBe(240);
+  it("drags up for gain (a band with gain) and right for frequency on the log axis", () => {
+    expect(bandDrag(bell, 0, 0)).toEqual(bell);
+    expect(bandDrag(bell, 0, -40)).toEqual({ ...bell, db: 12 });
+    expect(bandDrag(bell, eqX(2400) - eqX(1200), 0).hz).toBe(2400);
+    // a cut has no gain: up/down leaves it
+    const cut: EQBand = { type: "low_cut", hz: 80, db: 0, q: 0.707, on: true };
+    expect(bandDrag(cut, 0, -40).db).toBe(0);
   });
-  it("moves on arrows: 0.5 dB, a sixth of an octave; shift 5 dB, an octave", () => {
-    expect(eqKey("mid", 0, 1200, "ArrowUp", false)).toEqual({ db: 0.5, hz: 1200 });
-    expect(eqKey("mid", 0, 1200, "ArrowDown", true)).toEqual({ db: -5, hz: 1200 });
-    expect(eqKey("mid", 0, 1200, "ArrowRight", false)).toEqual({ db: 0, hz: 1300 });
-    expect(eqKey("mid", 0, 1200, "ArrowLeft", true)).toEqual({ db: 0, hz: 600 });
-    expect(eqKey("mid", 0, 1200, "Enter", false)).toBeNull();
+  it("moves on arrows: 0.5 dB, a sixth of an octave; shift 5 dB, an octave; the wheel sets Q", () => {
+    expect(bandKey(bell, "ArrowUp", false)).toEqual({ ...bell, db: 0.5 });
+    expect(bandKey(bell, "ArrowDown", true)).toEqual({ ...bell, db: -5 });
+    expect(bandKey(bell, "ArrowRight", false)!.hz).toBe(1350);
+    expect(bandKey(bell, "ArrowLeft", true)!.hz).toBe(600);
+    expect(bandKey(bell, "Enter", false)).toBeNull();
+    expect(bandKey({ ...bell, type: "notch" }, "ArrowUp", false)).toBeNull();
+    expect(bandWheel(bell, -100).q).toBe(1.07);
+    expect(bandWheel(bell, 100).q).toBe(0.93);
   });
-  it("says the band, gain and frequency", () => {
-    expect(eqDotText("mid", 2, 1200)).toBe("Mid +2.0 dB at 1.2 kHz");
-    expect(eqDotText("low", -3, 120)).toBe("Low −3.0 dB at 120 Hz");
+  it("says the band, its type, gain and frequency", () => {
+    expect(bandText({ ...bell, db: 2 }, 4)).toBe("5 Bell +2.0 dB at 1.2 kHz");
+    expect(bandText({ type: "low_cut", hz: 80, db: 0, q: 0.707, on: true }, 3)).toBe(
+      "4 Low cut at 80 Hz",
+    );
   });
 });
 
-describe("EqCurve", () => {
-  const e = { ...DEFAULTS.eq, mid_db: 2 };
-  it("shows each dot as a slider", () => {
-    render(<EqCurve e={e} onDrag={vi.fn()} onSet={vi.fn()} />);
-    const s = screen.getAllByRole("slider");
-    expect(s.map((x) => x.getAttribute("aria-valuetext"))).toEqual([
-      "Low 0.0 dB at 120 Hz",
-      "Mid +2.0 dB at 1.2 kHz",
-      "High 0.0 dB at 8 kHz",
+describe("ParametricEQ", () => {
+  const e = { on: true, bands: NEW_BANDS.map((b, i) => (i === 1 ? { ...b, db: 2 } : b)) };
+  const setup = (over: Partial<React.ComponentProps<typeof ParametricEQ>> = {}) => {
+    const fns = { onDrag: vi.fn(), onSet: vi.fn(), menu: vi.fn(() => []) };
+    render(<ParametricEQ e={e} owner="t1" name="Vocals" {...fns} {...over} />);
+    return fns;
+  };
+  const dots = () =>
+    screen.getAllByRole("slider").filter((s) => s.getAttribute("aria-label")?.startsWith("Band"));
+
+  it("shows 8 dots as sliders, 8 tiles, the selected band's row", () => {
+    setup();
+    expect(dots().map((x) => x.getAttribute("aria-valuetext"))).toEqual([
+      "1 Low shelf 0.0 dB at 120 Hz",
+      "2 Bell +2.0 dB at 1.2 kHz",
+      "3 High shelf 0.0 dB at 8 kHz",
+      "4 Low cut at 30 Hz",
+      "5 Bell 0.0 dB at 250 Hz",
+      "6 Bell 0.0 dB at 3 kHz",
+      "7 Notch at 6 kHz",
+      "8 High cut at 18 kHz",
     ]);
-    expect(s[1].getAttribute("aria-valuenow")).toBe("2");
+    expect(screen.getAllByRole("tab")).toHaveLength(8);
+    // the first band that changes the sound is selected
+    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("2");
+    expect(screen.getByRole("button", { name: /Bell ▾/ })).toBeTruthy();
   });
-  it("keys set one edit; double-click resets gain and frequency", () => {
-    const onSet = vi.fn();
-    render(<EqCurve e={{ ...e, high_hz: 4000 }} onDrag={vi.fn()} onSet={onSet} />);
-    const [, mid, high] = screen.getAllByRole("slider");
-    fireEvent.keyDown(mid, { key: "ArrowUp" });
-    expect(onSet).toHaveBeenLastCalledWith({ mid_db: 2.5, mid_hz: 1200 });
-    fireEvent.doubleClick(high);
-    expect(onSet).toHaveBeenLastCalledWith({ high_db: 0, high_hz: 8000 });
-    expect(onSet).toHaveBeenCalledTimes(2);
+
+  it("keys set one band op; double-click resets the band; Tab's focus selects it", () => {
+    const f = setup();
+    const d = dots();
+    fireEvent.keyDown(d[1], { key: "ArrowUp" });
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 2, band_set: { hz: 1200, db: 2.5 } },
+    ]);
+    fireEvent.doubleClick(d[1]);
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 2, band_set: { ...NEW_BANDS[1], on: true } },
+    ]);
+    fireEvent.focus(d[6]);
+    expect(screen.getByRole("tab", { selected: true }).textContent).toContain("7");
+    expect(screen.getByRole("button", { name: /Notch ▾/ })).toBeTruthy();
   });
-  it("a drag is live on every move and one edit when let go", () => {
+
+  it("a drag is live on every move and one edit when let go; an off band turns on", () => {
     Element.prototype.setPointerCapture = vi.fn();
-    const box = { width: 300, height: 110 } as DOMRect;
+    const box = { width: 336, height: 140 } as DOMRect;
     vi.spyOn(SVGElement.prototype, "getBoundingClientRect").mockReturnValue(box);
-    const onDrag = vi.fn();
-    const onSet = vi.fn();
-    render(<EqCurve e={e} onDrag={onDrag} onSet={onSet} />);
-    const mid = screen.getAllByRole("slider")[1];
-    fireEvent.pointerDown(mid, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
-    fireEvent.pointerMove(mid, { clientX: 0, clientY: -10 });
-    fireEvent.pointerMove(mid, { clientX: 0, clientY: -20 });
-    expect(onDrag).toHaveBeenCalledTimes(2);
-    expect(onSet).not.toHaveBeenCalled();
-    fireEvent.pointerUp(mid);
-    expect(onSet).toHaveBeenCalledTimes(1);
-    expect(onSet).toHaveBeenLastCalledWith({ mid_db: 10, mid_hz: 1200 });
+    const f = setup();
+    const five = dots()[4];
+    fireEvent.pointerDown(five, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(five, { clientX: 0, clientY: -20 });
+    fireEvent.pointerMove(five, { clientX: 0, clientY: -40 });
+    expect(f.onDrag).toHaveBeenCalledTimes(2);
+    expect(f.onSet).not.toHaveBeenCalled();
+    fireEvent.pointerUp(five);
+    expect(f.onSet).toHaveBeenCalledTimes(1);
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 5, band_set: { hz: 250, db: 12, on: true } },
+    ]);
+  });
+
+  it("the switch, a band's switch and the type chip's menu (chip:<owner>:eq:<band>)", () => {
+    const f = setup({ owner: "master", name: "Master" });
+    fireEvent.click(screen.getByRole("switch", { name: "EQ on" }));
+    expect(f.onSet).toHaveBeenLastCalledWith([{ op: "eq", track: "master", set: { on: false } }]);
+    fireEvent.click(screen.getByRole("switch", { name: "Band 2 on" }));
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "master", band: 2, band_set: { on: false } },
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /Bell ▾/ }));
+    expect(f.menu).toHaveBeenCalledWith("chip:master:eq:2");
   });
 });

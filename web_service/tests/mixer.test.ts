@@ -1,5 +1,6 @@
-// The Mixer (plan 64 phases 3 and 4): the document's readouts and scale, a drag's preview, the calls to studio, the
-// engine's graph plan and the live ↔ render mapping.
+// The Mixer (plan 64 phases 3 and 4, plan 68 phase 4): the document's readouts and scale, a drag's preview, the calls
+// to studio, the engine's graph plan (buses, groups, sends, the 8-band EQ, effect lanes) and the live ↔ render
+// mapping.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import {
@@ -18,6 +19,13 @@ import {
   loopOps,
   loopRoom,
   mixZoom,
+  NEW_BANDS,
+  bandDb,
+  busAudible,
+  eqText,
+  lanesOf,
+  loops,
+  rbj,
   rulerLabel,
   rulerStep,
   panText,
@@ -26,6 +34,7 @@ import {
   DEFAULTS,
   sectionSpans,
   undoMix,
+  type Bus,
   type MixDoc,
   type Track,
 } from "@/lib/mixer";
@@ -49,6 +58,11 @@ import {
   reverbImpulse,
   shapeOf,
   bands,
+  chorusAmp,
+  chorusBase,
+  chorusPhase,
+  eqBands,
+  motionOf,
 } from "@/lib/mixer-engine";
 
 const T = "11111111-1111-4111-8111-111111111111";
@@ -62,8 +76,16 @@ const track = (over: Partial<Track> = {}): Track => ({
   clips: [{ id: "c1", take_id: T, at: 2, in: 1, out: 11 }],
   ...over,
 });
-const doc = (tracks: Track[] = [track()]): MixDoc => ({
-  reverb_kind: "hall",
+const hall: Bus = {
+  id: "b1",
+  kind: "fx",
+  name: "Hall",
+  gain_db: 0,
+  mute: false,
+  effect: { type: "reverb", room: "hall", size: 100, mix: 100 },
+};
+const doc = (tracks: Track[] = [track()], buses: Bus[] = [hall]): MixDoc => ({
+  buses,
   sections: [
     { id: "s2", name: "Chorus", at: 8 },
     { id: "s1", name: "Intro", at: 0 },
@@ -104,13 +126,19 @@ describe("readouts", () => {
   it("gives each effect chip its short value", () => {
     const t = track({
       compressor: { on: true, threshold_db: -18, ratio: 3, makeup_db: 0 },
-      reverb: { on: true, send_db: -18 },
       delay: { on: true, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
       limiter: { on: true, ceiling_db: -1, release_ms: 50 },
     });
-    expect(
-      ["compressor", "reverb", "delay", "limiter", "eq"].map((f) => chipValue(t, f as never)),
-    ).toEqual(["3:1", "−18", "1/8", "−1", ""]);
+    expect(["compressor", "delay", "limiter", "eq"].map((f) => chipValue(t, f as never))).toEqual([
+      "3:1",
+      "1/8",
+      "−1",
+      "",
+    ]);
+    // the EQ in words: its bands that change the sound
+    const bands = NEW_BANDS.map((b, i) => (i === 4 ? { ...b, db: -3, on: true } : b));
+    expect(eqText({ on: true, bands })).toBe("1 band");
+    expect(eqText({ on: true, bands: NEW_BANDS })).toBe("Flat");
   });
 
   it("knows the length, the sections' spans and who plays", () => {
@@ -179,7 +207,10 @@ describe("doc model", () => {
     ]);
     const p = preview(d, [
       { op: "track", id: "t1", set: { gain_db: -6 } },
-      { op: "eq", track: "t1", set: { high_db: 4 } },
+      { op: "eq", track: "t1", band: 3, band_set: { db: 4 } },
+      { op: "send", from: "t1", bus: "b1", set: { pre: true } },
+      { op: "bus", id: "b1", set: { gain_db: -4, effect: { type: "chorus" } } },
+      { op: "eq", track: "master", band: 5, band_set: { on: true, db: -2 } },
       { op: "delay", track: "t1", set: { time_ms: 300 } },
       { op: "master", set: { limiter: { ceiling_db: -2 }, lufs: null } },
       { op: "automation", track: "t1", lane: "pan", points: [{ t: 1, v: 20 }] },
@@ -189,15 +220,17 @@ describe("doc model", () => {
     expect(t.gain_db).toBe(-6);
     expect(t.eq).toEqual({
       on: true,
-      low_db: 0,
-      mid_db: 0,
-      high_db: 4,
-      low_hz: 120,
-      mid_hz: 1200,
-      high_hz: 8000,
+      bands: NEW_BANDS.map((b, i) => (i === 2 ? { ...b, db: 4 } : b)),
     });
+    expect(t.sends).toEqual({ b1: { on: true, send_db: -18, pre: true } });
+    // another effect starts from its defaults
+    expect(p.buses[0]).toMatchObject({
+      gain_db: -4,
+      effect: { type: "chorus", rate_hz: 0.8, depth: 40 },
+    });
+    expect(p.master.eq!.bands[4]).toEqual({ type: "bell", hz: 250, db: -2, q: 1, on: true });
     expect(t.delay).toEqual({ on: true, time_ms: 300, feedback: 35, mix: 20, ping_pong: false });
-    expect(p.master).toEqual({
+    expect(p.master).toMatchObject({
       gain_db: 0,
       lufs: null,
       limiter: { on: true, ceiling_db: -2, release_ms: 50 },
@@ -212,7 +245,7 @@ describe("doc model", () => {
     const d = doc([
       track({ delay: { on: false, time_ms: 300, feedback: 35, mix: 20, ping_pong: false } }),
     ]);
-    const op = resetOp(d.tracks[0], "delay")!;
+    const op = resetOp(d.tracks[0], "delay", "t1")!;
     expect(op).toEqual({
       op: "delay",
       track: "t1",
@@ -220,13 +253,18 @@ describe("doc model", () => {
     });
     const back = preview(d, [op]).tracks[0];
     expect(back.delay).toEqual({ on: false, note: "1/8", feedback: 35, mix: 20, ping_pong: false });
-    expect(resetOp(back, "delay")).toBeNull();
-    expect(resetOp(track(), "eq")).toBeNull();
-    expect(resetOp(track({ eq: { ...DEFAULTS.eq, mid_db: 3 } }), "eq")).toEqual({
-      op: "eq",
-      track: "t1",
-      set: DEFAULTS.eq,
-    });
+    expect(resetOp(back, "delay", "t1")).toBeNull();
+    expect(resetOp(track(), "eq", "t1")).toBeNull();
+    expect(resetOp({ eq: DEFAULTS.eq }, "eq", "t1")).toBeNull();
+    const eq = { on: false, bands: NEW_BANDS.map((b, i) => (i === 1 ? { ...b, db: 3 } : b)) };
+    // an EQ resets its bands (a group's, an FX bus's or the master's: its owner), its switch kept
+    expect(resetOp({ eq }, "eq", "master")).toEqual({ op: "eq", track: "master", reset: true });
+    expect(
+      preview(doc(), [
+        { op: "eq", track: "t1", set: { on: false } },
+        { op: "eq", track: "t1", reset: true },
+      ]).tracks[0].eq,
+    ).toEqual({ on: false, bands: NEW_BANDS });
   });
 });
 
@@ -302,23 +340,19 @@ describe("calls to studio", () => {
 });
 
 describe("engine graph", () => {
-  it("builds each strip's inserts in order, bypassed ones left out, and the master", () => {
+  const eq3 = { on: true, bands: NEW_BANDS.map((b, i) => (i === 0 ? { ...b, db: 2 } : b)) };
+  it("builds each strip's inserts in order, bypassed ones left out, its sends and the master", () => {
     const d = doc([
       track({
         pan: -50,
-        eq: {
-          on: true,
-          low_db: 2,
-          mid_db: 0,
-          high_db: 0,
-          low_hz: 120,
-          mid_hz: 1200,
-          high_hz: 8000,
-        },
+        eq: eq3,
         compressor: { on: false, threshold_db: -18, ratio: 3, makeup_db: 0 },
         delay: { on: true, note: "1/4", feedback: 50, mix: 25, ping_pong: true },
         limiter: { on: true, ceiling_db: -1, release_ms: 50 },
-        reverb: { on: true, send_db: -20 },
+        sends: {
+          b1: { on: true, send_db: -20, pre: false },
+          b9: { on: true, send_db: 0, pre: false },
+        },
       }),
       track({ id: "t2", mute: true }),
     ]);
@@ -333,9 +367,15 @@ describe("engine graph", () => {
       pingPong: true,
     });
     expect(p.tracks[0].pan).toBe(-0.5);
-    expect(p.tracks[0].send).toBeCloseTo(0.1, 3);
+    // a send to a bus that is gone is left out
+    expect(p.tracks[0].sends).toEqual([{ bus: "b1", gain: expect.closeTo(0.1, 3), pre: false }]);
     expect(p.tracks[1].on).toBe(false);
-    expect(p.master).toMatchObject({ gain: 1, lufs: -14, reference: null });
+    expect(p.fx[0]).toMatchObject({
+      id: "b1",
+      on: true,
+      effect: { kind: "reverb", room: "hall", size: 100, mix: 1, sizes: null },
+    });
+    expect(p.master).toMatchObject({ gain: 1, lufs: -14, reference: null, eq: null });
     expect(p.end).toBe(12);
   });
 
@@ -344,15 +384,168 @@ describe("engine graph", () => {
     expect(planOf(d).tracks[0].on).toBe(true);
   });
 
+  it("routes tracks into groups and groups into groups; a muted group silences what is under it", () => {
+    const g = (id: string, out?: string, over: Partial<Bus> = {}): Bus => ({
+      id,
+      kind: "group",
+      name: id,
+      gain_db: 0,
+      mute: false,
+      ...(out && { out }),
+      ...over,
+    });
+    const d = doc(
+      [track({ out: "b2" }), track({ id: "t2", out: "b4" })],
+      [hall, g("b2", "b3"), g("b3"), g("b4")],
+    );
+    const p = planOf(d);
+    expect(p.tracks.map((t) => t.out)).toEqual(["b2", "b4"]);
+    expect(p.groups.map((x) => [x.id, x.out])).toEqual([
+      ["b2", "b3"],
+      ["b3", null],
+      ["b4", null],
+    ]);
+    // b3 into b2 would loop (b2 feeds b3); b3 into b4 not
+    expect(loops(d, d.buses[1], d.buses[2])).toBe(true);
+    expect(loops(d, d.buses[3], d.buses[2])).toBe(false);
+    const muted = doc(d.tracks, [hall, g("b2", "b3"), g("b3", undefined, { mute: true }), g("b4")]);
+    expect(audible(muted, muted.tracks[0])).toBe(false);
+    expect(busAudible(muted, muted.buses[1])).toBe(false);
+    expect(planOf(muted).tracks.map((t) => t.on)).toEqual([false, true]);
+    // a soloed group solos what is under it; FX returns stay (solo-safe)
+    const solo = doc(d.tracks, [hall, g("b2", "b3"), g("b3", undefined, { solo: true }), g("b4")]);
+    expect(planOf(solo).tracks.map((t) => t.on)).toEqual([true, false]);
+    expect(planOf(solo).fx[0].on).toBe(true);
+  });
+
+  it("plans each FX effect as built: a Size lane two impulses, a Time lane a line a time, a Feedback lane taps", () => {
+    const bus = (effect: Bus["effect"], automation?: Bus["automation"]): Bus => ({
+      ...hall,
+      effect,
+      automation,
+    });
+    const fx = (b: Bus) => planOf(doc([track()], [b])).fx[0].effect;
+    expect(
+      fx(
+        bus(hall.effect, {
+          "fx:size": [
+            { t: 0, v: 80 },
+            { t: 4, v: 160 },
+          ],
+        }),
+      ),
+    ).toMatchObject({
+      sizes: [80, 160],
+    });
+    const echo = { type: "delay" as const, note: "1/4" as const, feedback: 35, ping_pong: false };
+    expect(fx(bus(echo))).toMatchObject({ kind: "delay", seconds: 0.5, times: null, taps: 0 });
+    expect(
+      fx(
+        bus(echo, {
+          "fx:time": [
+            { t: 0, v: 250 },
+            { t: 2, v: 500 },
+            { t: 4, v: 250 },
+          ],
+          "fx:feedback": [{ t: 0, v: 50 }],
+        }),
+      ),
+    ).toMatchObject({ times: [0.25, 0.5], taps: 10 });
+    expect(fx(bus({ type: "chorus", rate_hz: 1.5, depth: 60 }))).toEqual({
+      kind: "chorus",
+      rate: 1.5,
+      depth: 60,
+    });
+  });
+
   it("builds again only when the shape changes, not a value", () => {
     const d = doc();
     const a = shapeOf(planOf(d));
     expect(
       shapeOf(planOf(preview(d, [{ op: "track", id: "t1", set: { gain_db: -9, pan: 30 } }]))),
     ).toBe(a);
+    // a send added, an EQ band turned on: built again; a send's level, a band's gain: not
+    const sent = preview(d, [{ op: "send", from: "t1", bus: "b1", set: { send_db: -10 } }]);
+    expect(shapeOf(planOf(sent))).not.toBe(a);
     expect(
-      shapeOf(planOf(preview(d, [{ op: "reverb", track: "t1", set: { send_db: -10 } }]))),
-    ).not.toBe(a);
+      shapeOf(planOf(preview(sent, [{ op: "send", from: "t1", bus: "b1", set: { send_db: -3 } }]))),
+    ).toBe(shapeOf(planOf(sent)));
+    const eqd = preview(d, [{ op: "eq", track: "t1", set: { on: true } }]);
+    expect(
+      shapeOf(planOf(preview(eqd, [{ op: "eq", track: "t1", band: 2, band_set: { db: 5 } }]))),
+    ).toBe(shapeOf(planOf(eqd)));
+    expect(
+      shapeOf(planOf(preview(eqd, [{ op: "eq", track: "t1", band: 5, band_set: { on: true } }]))),
+    ).not.toBe(shapeOf(planOf(eqd)));
+    // a bus's lanes restart the motion, not the graph
+    const laned = preview(d, [
+      { op: "automation", track: "b1", lane: "fx:mix", points: [{ t: 1, v: 50 }] },
+    ]);
+    expect(shapeOf(planOf(laned))).toBe(a);
+    expect(motionOf(planOf(laned))).not.toBe(motionOf(planOf(d)));
+  });
+
+  it("lists each strip's lanes: a track's sends, a group's, an FX bus's effect params", () => {
+    const d = doc(
+      [track()],
+      [hall, { id: "b2", kind: "group", name: "Drums", gain_db: 0, mute: false }],
+    );
+    expect(lanesOf(d, "t1").map(([l]) => l)).toEqual(["volume", "pan", "delay", "send:b1"]);
+    expect(lanesOf(d, "b2").map(([l]) => l)).toEqual(["volume", "pan", "send:b1"]);
+    expect(lanesOf(d, "b1")).toEqual([
+      ["volume", "Volume"],
+      ["fx:size", "Size"],
+      ["fx:mix", "Mix"],
+    ]);
+  });
+});
+
+describe("the 8-band EQ (the render's biquads)", () => {
+  it("is RBJ: a bell's gain at its frequency, a shelf's plateau, a cut's −3 dB at Q 0.707, a notch's null", () => {
+    expect(bandDb({ type: "bell", hz: 1000, db: 6, q: 1, on: true }, 1000)).toBeCloseTo(6, 3);
+    expect(bandDb({ type: "low_shelf", hz: 200, db: -6, q: 0.707, on: true }, 20)).toBeCloseTo(
+      -6,
+      1,
+    );
+    expect(bandDb({ type: "high_shelf", hz: 2000, db: 4, q: 0.707, on: true }, 18000)).toBeCloseTo(
+      4,
+      0,
+    );
+    expect(bandDb({ type: "low_cut", hz: 100, db: 0, q: 0.707, on: true }, 100)).toBeCloseTo(
+      -3.01,
+      1,
+    );
+    expect(bandDb({ type: "high_cut", hz: 5000, db: 0, q: 0.707, on: true }, 50)).toBeCloseTo(0, 2);
+    expect(bandDb({ type: "notch", hz: 6000, db: 0, q: 4, on: true }, 6000)).toBeLessThan(-60);
+    // a shelf at Q 0.707 is ffmpeg's slope 1 (Q 1/√2), as the 3-band EQ before API 1.156
+    const s = rbj({ type: "low_shelf", hz: 120, db: -2, q: 0.707, on: true }, 48000);
+    const q = rbj({ type: "low_shelf", hz: 120, db: -2, q: Math.SQRT1_2, on: true }, 48000);
+    expect(s).toEqual(q);
+  });
+
+  it("builds bells, cuts and notches as BiquadFilterNodes (a cut's Q in dB), shelves as IIR", () => {
+    const e = {
+      on: true,
+      bands: NEW_BANDS.map((b) => ({ ...b, on: true })),
+    };
+    const bs = eqBands(e);
+    expect(bs.map((b) => b.type)).toEqual([
+      "iir",
+      "peaking",
+      "iir",
+      "highpass",
+      "peaking",
+      "peaking",
+      "notch",
+      "lowpass",
+    ]);
+    expect(bs[3]).toEqual({
+      type: "highpass",
+      hz: 30,
+      db: 0,
+      q: expect.closeTo(20 * Math.log10(0.707), 6),
+    });
+    expect(eqBands({ on: true, bands: NEW_BANDS })).toHaveLength(3); // off bands left out
   });
 });
 
@@ -371,17 +564,19 @@ describe("mapping (the render's twin)", () => {
   });
 
   it("writes the effects' ffmpeg filters", () => {
+    // a migrated 3-band EQ: the old filters exactly; a 0 dB bell none; cuts and notch
+    const bands = NEW_BANDS.map((b, i) =>
+      i === 0 ? { ...b, db: -2 } : i === 1 ? { ...b, db: 1 } : i === 2 ? { ...b, db: 4 } : b,
+    );
+    expect(eqFilter({ on: true, bands })).toBe(
+      "lowshelf=f=120:t=s:w=1:g=-2,equalizer=f=1200:t=q:w=1:g=1,highshelf=f=8000:t=s:w=1:g=4",
+    );
     expect(
       eqFilter({
         on: true,
-        low_db: -2,
-        mid_db: 1,
-        high_db: 4,
-        low_hz: 120,
-        mid_hz: 1200,
-        high_hz: 8000,
+        bands: NEW_BANDS.map((b, i) => (i === 4 ? b : { ...b, on: i > 2, q: i === 3 ? 2 : b.q })),
       }),
-    ).toBe("lowshelf=f=120:t=s:w=1:g=-2,equalizer=f=1200:t=q:w=1:g=1,highshelf=f=8000:t=s:w=1:g=4");
+    ).toBe("highpass=f=30:p=2:t=q:w=2,bandreject=f=6000:t=q:w=4,lowpass=f=18000:p=2:t=q:w=0.707");
     expect(compressorFilter({ on: true, threshold_db: -20, ratio: 4, makeup_db: 6 })).toBe(
       "acompressor=threshold=0.1:ratio=4:attack=3:release=250:makeup=1.995262:knee=8:link=maximum:detection=peak",
     );
@@ -420,7 +615,43 @@ describe("mapping (the render's twin)", () => {
     expect(20 * Math.log10(c.makeup)).toBeLessThan(-6);
   });
 
-  it("makes the same reverb impulse every time, energy 1 per channel", () => {
+  it("runs the chorus as vibrato does: 20 ms + 5 ms less depth × the LFO, its phase from the mix's start", () => {
+    // depth 0: a still 25 ms; depth 100: 25 ms − 119.5 samples (at 48 kHz) ± 119.5 samples
+    expect(chorusBase(0)).toBeCloseTo(0.025, 9);
+    expect(chorusAmp(0)).toBe(0);
+    expect(chorusBase(100) - chorusAmp(100)).toBeCloseTo(0.02 + 1 / 48000, 9);
+    expect(chorusBase(100) + chorusAmp(100)).toBeCloseTo(0.025, 9);
+    // the LFO's phase: rate × time, a Rate lane's steps summed (carried across them, as the render's cuts)
+    expect(chorusPhase(0.5, undefined, 3)).toBeCloseTo(3 * Math.PI, 9);
+    const lane = [
+      { t: 0, v: 1 },
+      { t: 2, v: 2 },
+    ];
+    expect(chorusPhase(9, lane, 1)).toBeCloseTo(2 * Math.PI, 9);
+    expect(chorusPhase(9, lane, 3)).toBeCloseTo(2 * Math.PI * (2 + 2), 9);
+  });
+
+  it("follows a stepped lane (Time, Rate) as steps, a Mix lane as ramps", () => {
+    const pts = [
+      { t: 1, v: 250 },
+      { t: 3, v: 500 },
+    ];
+    expect(laneValueAt(pts, 2, true)).toBe(250);
+    expect(laneValueAt(pts, 3, true)).toBe(500);
+    expect(laneRamps(pts, "fx:time", 0, 5)).toEqual([
+      [0, 250],
+      [1, 250],
+      [3, 500],
+      [5, 500],
+    ]);
+    expect(laneRamps([{ t: 0, v: 50 }], "fx:mix", 0, 1)).toEqual([
+      [0, 0.5],
+      [1, 0.5],
+    ]);
+  });
+
+  it("makes the same reverb impulse every time, energy 1 per channel; Size scales its decay", () => {
+    expect(reverbImpulse("hall", 8000, 50)[0].length).toBe(Math.round((0.02 + 1.25) * 8000));
     const [l, r] = reverbImpulse("room", 8000);
     expect(l.length).toBe(Math.round(0.805 * 8000));
     expect(Array.from(l.slice(0, 40)).every((x) => x === 0)).toBe(true); // the pre-delay

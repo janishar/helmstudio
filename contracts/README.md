@@ -6283,7 +6283,7 @@ bus before is FX 1 "Reverb" on every mix.
   `send:<it>`, each 3-band EQ bands 1-3 (low shelf `low_hz`/`low_db` Q 0.707, bell `mid_hz`/`mid_db` Q 1, high shelf
   `high_hz`/`high_db` Q 0.707) and 4-8 the new EQ's, off. `create_mix {doc}` takes the old shape too and upgrades it.
 - **Tools**: no new tool; `show_mix` returns buses, outs and sends; the ops above in `try_mix_edit`/`edit_mix`
-  (tools/catalog.json `mixOps`); `mix_frame` `buses`. Menu ids (tools/actions.json screen `mixer`): `mix.add.reverb_bus`,
+  (tools/catalog.json `mixOps`); `mix_frame` `buses`. Menu ids (tools/actions.json screen `mixer`): `mix.add.track` (the tracks' adds), `mix.add.reverb_bus`,
   `mix.add.delay_bus`, `mix.add.chorus_bus`, `mix.add.group`, `mix.group_selected`, `bus.*` (rename, colour, effect,
   output, mute, solo, automation, select_tracks, turn_off, ungroup, delete), `strip.output.*`, `strip.send.*`,
   `send.*` (post, pre, automation, turn_off), `eq.band.type.*`, `lane.send.*`, `lane.fx.*`; `openLane` takes a bus.

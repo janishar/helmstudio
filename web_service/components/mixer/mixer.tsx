@@ -37,7 +37,11 @@ import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
 import {
   CHIPS,
+  COLOURS,
   addTakesOps,
+  busColours,
+  busTag,
+  busVars,
   chipValue,
   clipEnd,
   colourOf,
@@ -45,8 +49,10 @@ import {
   dbText,
   deleteMix,
   editMix,
+  eqText,
   find,
   getMix,
+  lanesOf,
   lengthOf,
   mixZoom,
   listMixes,
@@ -56,7 +62,9 @@ import {
   sectionSpans,
   stale,
   stemVars,
+  stripOf,
   undoMix,
+  type Bus,
   type Effect,
   type Lane,
   type Mix,
@@ -82,6 +90,7 @@ import { ZoomGroup, zoomItems } from "@/components/timeline/tools";
 import { spanText } from "@/lib/timeline-tools";
 import {
   EffectPopup,
+  FxStrip,
   LevelsContext,
   MasterStrip,
   MixerDefs,
@@ -90,7 +99,7 @@ import {
   type LevelBus,
   type StripAct,
 } from "@/components/mixer/strips";
-import { TrackRows } from "@/components/mixer/inspector";
+import { FxRows, StripRows, UngroupBtn } from "@/components/mixer/inspector";
 import { HEAD, MiniWave, Tracks, type TracksAct } from "@/components/mixer/tracks";
 import { ExportDialog, SendDialog, SplitDialog, Versions } from "@/components/mixer/dialogs";
 import { addToTimeline } from "@/components/timeline/add";
@@ -281,7 +290,9 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const mix = m.mix;
   // a drag's values over the mix until studio answers
   const [draft, setDraft] = useState<Op[] | null>(null);
-  const base = mix?.doc;
+  // a studio before API 1.156 answers no buses: none (the page still opens)
+  const raw = mix?.doc;
+  const base = useMemo(() => raw && (raw.buses ? raw : { ...raw, buses: [] }), [raw]);
   const mixId = mix?.id;
   const doc: MixDoc = useMemo(
     () =>
@@ -290,8 +301,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         : (base ?? {
             tracks: [],
             sections: [],
+            buses: [],
             master: { gain_db: 0, lufs: -14 },
-            reverb_kind: "hall",
           }),
     [base, draft],
   );
@@ -299,7 +310,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const [sel, setSel] = useState<string[]>([]);
   const [popup, setPopup] = useState<Popup>(null);
   const [popAt, setPopAt] = useState<DOMRect | null>(null);
-  const [lane, setLane] = useState<{ track: string; lane: Lane } | null>(null);
+  // the open automation lanes, by strip (a track's under it, a bus's under the tracks)
+  const [lanes, setLanes] = useState<Record<string, Lane>>({});
   const [loop, setLoop] = useState<string | null>(null);
   const [ab, setAB] = useState<"mix" | "master">("mix");
   const [hear, setHear] = useState(false);
@@ -316,6 +328,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     null,
   );
   const [playing, setPlaying] = useState(false);
+  // the console's strips scrolled: the fade at its left edge (BU1)
+  const [scrolled, setScrolled] = useState(false);
   const [said, setSaid] = useState("");
   // the Inspector and the console, shown or hidden, remembered (board MX9); the Inspector shows only once a track
   // or clip is selected (owner, 2026-12-08: "its shoudl come later after selection")
@@ -481,29 +495,44 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   }, [server.key]);
 
   const openLane = useCallback(
-    (track: string, l: Lane | null) => setLane(l ? { track, lane: l } : null),
+    (strip: string, l: Lane | null) =>
+      setLanes((was) => {
+        const next = { ...was };
+        if (l) next[strip] = l;
+        else delete next[strip];
+        return next;
+      }),
     [],
   );
-  const rename = (what: "mix" | "track" | "section", id: string, name: string) =>
+  type Named = "mix" | "track" | "section" | "bus";
+  const rename = (what: Named, id: string, name: string) =>
     what === "mix"
       ? void m.rename(name)
       : edit([
           what === "track"
             ? { op: "track", id, set: { name } }
-            : { op: "section", id, set: { name } },
+            : what === "bus"
+              ? { op: "bus", id, set: { name } }
+              : { op: "section", id, set: { name } },
         ]);
-  const askRename = (what: "mix" | "track" | "section", id: string) => {
+  const askRename = (what: Named, id: string) => {
     const was =
       what === "mix"
         ? (mix?.name ?? "")
         : what === "track"
           ? (find(doc, id).track?.name ?? "")
-          : (doc.sections.find((s) => s.id === id)?.name ?? "");
-    void askName(
-      what === "mix" ? "Mix name" : what === "track" ? "Track name" : "Section name",
-      was,
-      { max: what === "section" ? 40 : 80 },
-    ).then((n) => n && rename(what, id, n));
+          : what === "bus"
+            ? (find(doc, id).bus?.name ?? "")
+            : (doc.sections.find((s) => s.id === id)?.name ?? "");
+    const title = {
+      mix: "Mix name",
+      track: "Track name",
+      bus: "Bus name",
+      section: "Section name",
+    }[what];
+    void askName(title, was, { max: what === "section" ? 40 : 80 }).then(
+      (n) => n && rename(what, id, n),
+    );
   };
 
   const act: Act | null = useMemo(
@@ -526,7 +555,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             sendOpen: (stems) => setDialog(stems ? "stems" : "send"),
             versions: () => setDialog("versions"),
             showTake: (take) => router.push(`/gallery?take=${encodeURIComponent(take)}`),
-            lane,
+            lanes,
             openLane,
             loop,
             setLoop,
@@ -544,7 +573,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, doc, sel, lane, loop, ab, copied, inspector, consoleOn, pps, atFit, zoomTo],
+    [mix, doc, sel, lanes, loop, ab, copied, inspector, consoleOn, pps, atFit, zoomTo],
   );
   const actRef = useRef<Act | null>(null);
   useLayoutEffect(() => {
@@ -583,6 +612,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         effects: CHIPS.filter(([fx]) => t[fx]).map(([fx, l]) =>
           `${l}${t[fx]!.on ? "" : " (bypassed)"} ${chipValue(t, fx)}`.trim(),
         ),
+        ...(t.out && { out: t.out }),
+        ...(t.sends && Object.keys(t.sends).length > 0 && { sends: t.sends }),
         clips: t.clips.map((c) => ({
           id: c.id,
           at: c.at,
@@ -591,8 +622,23 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         })),
         ...(t.automation && { automation: Object.keys(t.automation) }),
       })),
+      buses: doc.buses.map((b) => ({
+        id: b.id,
+        kind: b.kind,
+        name: b.name,
+        gain_db: b.gain_db,
+        ...(b.effect && { effect: b.effect }),
+        ...(b.out && { out: b.out }),
+        ...(b.pan && { pan: b.pan }),
+        ...(b.mute && { mute: true }),
+        ...(b.solo && { solo: true }),
+        ...(b.off && { off: true }),
+        ...(b.sends && Object.keys(b.sends).length > 0 && { sends: b.sends }),
+        ...(b.automation && { automation: Object.keys(b.automation) }),
+      })),
       sections: doc.sections.map((s) => ({ on: `section:${s.id}`, name: s.name, at: s.at })),
       master: {
+        eq: doc.master.eq?.on ? eqText(doc.master.eq) : "off",
         gain_db: doc.master.gain_db,
         lufs: doc.master.lufs ?? "as mixed",
         limiter: !!doc.master.limiter?.on,
@@ -601,7 +647,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       selection: sel,
       playhead_s: Math.round(timeNow.current * 100) / 100,
       ab,
-      ...(lane && { lane }),
+      ...(Object.keys(lanes).length > 0 && { lanes }),
       ...(loop && { loop }),
     }),
     menu: (on) => {
@@ -618,7 +664,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     actions: {
       selectStrip: (x) => {
         const ids = x.ids as string[];
-        if (ids.some((id) => !find(doc, id).track)) return failed("Select · no such track or clip");
+        if (ids.some((id) => !find(doc, id).track && !find(doc, id).bus))
+          return failed("Select · no such track, clip or bus");
         setSel(ids);
         if (ids.length) setTab(find(doc, ids[0]).clip ? "clip" : "track");
         return done(ids.length ? `Selected ${ids.join(", ")}` : "Cleared the selection");
@@ -637,8 +684,11 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         return done(`Playhead at ${clock(Number(x.at_s))}`);
       },
       openLane: (x) => {
-        const t = find(doc, String(x.track)).track;
-        if (!t) return failed("Lane · no such track");
+        const f = find(doc, String(x.track));
+        const t = f.clip ? undefined : (f.track ?? f.bus);
+        if (!t) return failed("Lane · no such track or bus");
+        if (x.lane !== "none" && !lanesOf(doc, t.id).some(([l]) => l === x.lane))
+          return failed(`Lane · ${t.name} has no ${x.lane} lane`);
         openLane(t.id, x.lane === "none" ? null : (x.lane as Lane));
         return done(
           x.lane === "none" ? `Closed ${t.name}'s lane` : `Opened ${t.name}'s ${x.lane} lane`,
@@ -665,8 +715,10 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         e.preventDefault();
         if (e.shiftKey ? mix?.can_redo : mix?.can_undo) void m.step(e.shiftKey);
       } else if (mod && e.key.toLowerCase() === "g") {
+        // ⌘G: a new group (BU3's Add › Group)
         e.preventDefault();
-        setPicking("add");
+        if (mix && doc.buses.filter((b) => b.kind === "group").length < 4)
+          edit([{ op: "bus_add", bus: { kind: "group" } }]);
       } else if (
         !mod &&
         e.key.toLowerCase() === "s" &&
@@ -681,6 +733,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         const clips = sel.filter((id) => find(doc, id).clip);
         if (clips.length) edit([{ op: "clip_delete", ids: clips }]);
         else if (find(doc, sel[0]).track) edit([{ op: "track_delete", id: sel[0] }]);
+        else if (find(doc, sel[0]).bus) edit([{ op: "bus_delete", id: sel[0] }]);
         setSel([]);
       }
     };
@@ -701,14 +754,19 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       setPopup(p);
       setPopAt(at ?? null);
     },
-    lane: lane?.track ?? null,
+    lanes: Object.keys(lanes),
     onDrag,
     onSet,
     select: (id) => {
       setSel([id]);
       setTab("track");
     },
-    toggleLane: (track) => setLane((l) => (l?.track === track ? null : { track, lane: "volume" })),
+    // A: the strip's first lane with points, else Volume
+    toggleLane: (strip) =>
+      openLane(
+        strip,
+        lanes[strip] ? null : (Object.keys(stripOf(doc, strip)?.automation ?? {})[0] ?? "volume"),
+      ),
     menu,
   };
   const tracksAct: TracksAct | null = useMemo(
@@ -726,7 +784,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             },
             seek,
             loop,
-            lane,
+            lanes,
             openLane,
             onSet,
             onDrag,
@@ -735,7 +793,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             time: () => timeNow.current,
           }
         : null,
-    [mix, doc, pps, length, sel, seek, loop, lane, openLane, onSet, onDrag, menu, zoomTo],
+    [mix, doc, pps, length, sel, seek, loop, lanes, openLane, onSet, onDrag, menu, zoomTo],
   );
   const picked = sel[0] ? find(doc, sel[0]) : {};
   const empty = !doc.tracks.length;
@@ -883,22 +941,43 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         </div>
 
         {!empty && act && consoleOn && (
-          <div id="mixer-console" className="mx-con">
-            <div className="mx-strips">
+          <div id="mixer-console" className="mx-con bu-con">
+            {scrolled && <span className="bu-fade" aria-hidden />}
+            {/* tracks, a divider, the groups, then the FX buses; they scroll, the master stays (BU1) */}
+            <div
+              className="mx-strips"
+              onScroll={(e) => setScrolled(e.currentTarget.scrollLeft > 4)}
+            >
               {doc.tracks.map((t, i) => (
                 <Strip
                   key={t.id}
-                  t={t}
-                  colour={colourOf(t, i)}
+                  s={t}
+                  colours={COLOURS[colourOf(t, i)]}
                   source={t.stem ? `♪ ${t.stem}` : (mix?.takes[t.clips[0]?.take_id]?.title ?? "")}
                   a={stripAct}
                 />
               ))}
+              {doc.buses.length > 0 && <span className="bu-sep" aria-hidden />}
+              {doc.buses
+                .filter((b) => b.kind === "group")
+                .map((b) => (
+                  <Strip
+                    key={b.id}
+                    s={b}
+                    colours={busColours(doc, b)}
+                    source="Group"
+                    a={stripAct}
+                  />
+                ))}
+              {doc.buses
+                .filter((b) => b.kind === "fx")
+                .map((b) => (
+                  <FxStrip key={b.id} b={b} a={stripAct} />
+                ))}
               <button
                 type="button"
                 className="mx-add"
                 aria-label="Add"
-                disabled={doc.tracks.length >= 16}
                 onClick={(e) => openMenu(e, { title: "Add", items: addMenu(act) })}
               >
                 +
@@ -948,7 +1027,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       <aside
         id="mixer-inspector"
         aria-label="Inspector"
-        className={`mx mx-side aside m-3.5 ${inspector && act && picked.track ? "flex" : "hidden"} flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0`}
+        className={`mx mx-side aside m-3.5 ${inspector && act && (picked.track || picked.bus) ? "flex" : "hidden"} flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0`}
       >
         {act && picked.track ? (
           <Inspector
@@ -958,6 +1037,15 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             clipId={picked.clip?.id}
             tab={tab}
             setTab={setTab}
+            openPopup={stripAct.openPopup}
+            onDrag={onDrag}
+            onSet={onSet}
+          />
+        ) : act && picked.bus ? (
+          <BusInspector
+            a={act}
+            b={picked.bus}
+            menu={menu}
             openPopup={stripAct.openPopup}
             onDrag={onDrag}
             onSet={onSet}
@@ -981,10 +1069,37 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             />
           ) : (
             (() => {
-              const t = doc.tracks.find((x) => x.id === popup.track);
-              return t ? (
-                <EffectPopup t={t} fx={popup.fx} doc={doc} onDrag={onDrag} onSet={onSet} />
-              ) : null;
+              const fx = popup.fx;
+              if (popup.track === "master")
+                return (
+                  <EffectPopup
+                    s={{ eq: doc.master.eq }}
+                    owner="master"
+                    name="Master"
+                    fx={fx}
+                    doc={doc}
+                    onDrag={onDrag}
+                    onSet={onSet}
+                    menu={menu}
+                  />
+                );
+              const s = stripOf(doc, popup.track);
+              if (!s) return null;
+              const bus = "kind" in s ? (s as Bus) : null;
+              return (
+                <EffectPopup
+                  key={s.id}
+                  s={s}
+                  owner={s.id}
+                  name={s.name}
+                  tag={bus ? busTag(doc, bus) : undefined}
+                  fx={fx}
+                  doc={doc}
+                  onDrag={onDrag}
+                  onSet={onSet}
+                  menu={menu}
+                />
+              );
             })()
           )}
         </PopupBox>
@@ -1157,7 +1272,10 @@ function PopupBox({
   useEffect(() => {
     const down = (e: PointerEvent) => {
       const t = e.target as Element;
-      if (!ref.current?.contains(t) && !t.closest(".mx-fx, .mx-ms .st, dialog, [role=menu]"))
+      if (
+        !ref.current?.contains(t) &&
+        !t.closest(".mx-fx, .mx-ms .st, .mx-eqk, dialog, [role=menu]")
+      )
         onClose();
     };
     const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -1278,14 +1396,7 @@ function Inspector({
           </button>
         </div>
       ) : (
-        <TrackRows
-          t={t}
-          lane={a.lane}
-          openLane={a.openLane}
-          openPopup={openPopup}
-          onDrag={onDrag}
-          onSet={onSet}
-        />
+        <StripRows s={t} r={{ doc: a.doc, openPopup, onDrag, onSet, menu }} />
       )}
       <span className="grow" />
       <div className="col g8">
@@ -1302,6 +1413,47 @@ function Inspector({
           </button>
         )}
       </div>
+    </>
+  );
+}
+
+/** The Inspector of a bus (BU2): its colour, name and tag (`FX 1`, `Group`), More; an FX bus's Effect, Return and
+ * Sources; a group's Level with Output, Effects, Sends, Tracks and Ungroup. */
+function BusInspector({
+  a,
+  b,
+  menu,
+  openPopup,
+  onDrag,
+  onSet,
+}: {
+  a: Act;
+  b: Bus;
+  menu: (on: string) => Item[];
+  openPopup: StripAct["openPopup"];
+  onDrag: (ops: Op[]) => void;
+  onSet: (ops: Op[]) => void;
+}) {
+  const r = { doc: a.doc, openPopup, onDrag, onSet, menu };
+  return (
+    <>
+      <div className="zsh">
+        <span className="mx-bar sq" style={busVars(a.doc, b)} />
+        <h2 className="ttl m-0 truncate">{b.name}</h2>
+        <span className="bu-tag">{busTag(a.doc, b)}</span>
+        <span className="grow" />
+        <button
+          type="button"
+          className="chip h-8 w-8 justify-center px-0"
+          aria-label="More"
+          onClick={(e) => openMenu(e, { title: b.name, items: menu(b.id) })}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </div>
+      {b.kind === "fx" ? <FxRows b={b} r={r} /> : <StripRows s={b} r={r} />}
+      <span className="grow" />
+      {b.kind === "group" && <UngroupBtn b={b} r={r} />}
     </>
   );
 }

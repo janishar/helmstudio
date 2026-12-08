@@ -256,8 +256,8 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 Branch `feat/mixer-buses` (from alpha.11's tip 18c447a8). Phases 1 and 2 done, with the render's part of phase 3
 (groups, FX buses, pre/post, chorus, 8 biquads) so old mixes render the same; the Assistant and helm mcp reach the
 ops through the catalog. Phase 3 finished on `feat/mixer-buses-render` (cut from it): the `fx:` lanes (calls 16,
-17). Open: phase 4 (live engine), phase 5 (page, menus, design system), phase 6's card drawing and the full
-`make test`.
+17). Phases 4 and 5 on `feat/mixer-buses-web` (cut from it): the live engine and the page (calls 18-29). Open:
+phase 6's card drawing and the full `make test`.
 
 Calls made while building (owner: "Your own decisions are accepted"):
 
@@ -300,3 +300,40 @@ Calls made while building (owner: "Your own decisions are accepted"):
 17. **Lane parity** before the engine exists: a lane holding one value nulls against the effect's own value through
     real ffmpeg (chorus, delay, reverb, within -60 dB); the moving lanes run through ffmpeg in `TestRenderRuns`; the
     contract e2e renders its Size lane through the runner.
+18. **Engine graph** (`lib/mixer-engine.ts`): `planOf` gives tracks, groups and FX buses; a strip's mute sits after
+    its inserts, before the fader, so a pre send (tapped there) is silent with its strip as in the render; post sends
+    tap after the pan; a group's input is a sum its tracks and child groups feed, its output its parent's input or the
+    master's sum. FX bus: its sends summed → effect → EQ → fader → mute → the master's sum. Master: sum → EQ → gain.
+19. **EQ live**: bells, notches and cuts are BiquadFilterNodes (a cut's Q in dB, `20·log10(q)`), shelves IIRFilterNodes
+    from the same `rbj` the curve draws (a shelf at Q 0.707 is Q 1/√2, ffmpeg's slope 1); a shelf's coefficients
+    change by a new IIR node faded in over 20 ms. Only bands that are on are built; a band turned on or off, or a
+    type change, builds the graph again (a click, not a drag).
+20. **Reverb live**: a dry/wet pair around a convolver on the room's impulse at its size (decay × size); a Size lane
+    builds two convolvers at the lane's lowest and highest size, blended by where the lane is between them (the
+    render's law); a room or size change swaps the convolver with a 20 ms crossfade (Tone's own swap loses
+    `normalize: false`). Impulses are kept per room and size (at most 24).
+21. **Delay bus live**: at full wet; a feedback line (the same sum as the render's taps to −60 dB); a Time lane: a
+    line per distinct time the lane steps to, each fed only while the lane is at its time (earlier echoes keep
+    theirs); a Feedback lane: taps (a cascade of DelayNodes, tap k × feedback(t)^k), as many as the lane's highest
+    feedback rings. ponytail: a Time lane with many distinct values builds that many lines.
+22. **Chorus live**: vibrato's own law (B = 5 ms at 48 kHz): delay = 20 ms + (B − d·(B−1)/2 + d·(B−1)/2·cos θ), a
+    cosine LFO per bus (a PeriodicWave started at the mix time's phase, the Rate lane's steps integrated), the right
+    channel's amplitude negated (half a cycle on). Open: ffmpeg rounds the LFO period to whole samples; the engine
+    does not (open point 2 of the render).
+23. **Lanes live**: Time and Rate step (`setValueAtTime`), the others ramp; dB and Feedback lanes get 8 corners a
+    segment. A Depth lane ramps continuously (the render cuts it every 0.25 s).
+24. **Console** (BU1): tracks, a divider, groups, FX buses, `+`, the master pinned; the strips row scrolls with a fade
+    at its left once scrolled. Track and group strips lose Rev (EQ Comp Dly Lim); send rows click a send on or off
+    (a new one −18 dB post) and right-click its menu; the output pill shows only once the mix has a group.
+25. **Add menu** (BU3): its Track item is a submenu holding the four track adds (Add from Gallery, From Create, Split
+    stems, Empty track), new menu id `mix.add.track` (contracts/tools/actions.json); ⌘G now adds a group (the board's
+    Group ⌘G), no longer Add from Gallery.
+26. **Group strip** = the track strip with `bus` ops; **Ungroup** and **Delete bus** are both `bus_delete` (its tracks
+    and groups go to its own out); Ungroup is not red (no delete card), Delete bus is.
+27. **Inspector** (BU2): no Automation row (the board has none; the strip's A opens lanes). The FX bus panel's Delay
+    shows 1/4 1/8 1/8. 1/16, Time (ms, unsyncs), Feedback and Ping-pong (the board draws Reverb and Chorus only).
+    A group's Tracks chip takes a track out (to the group's own out); `+` adds one.
+28. **Lanes on the page** (BU5): several lanes open at once (`lanes` by strip); a track's under it, a bus's under the
+    tracks; the picker is a chip with the shared menu (lane, Clear, Hide); A opens the strip's first lane with
+    points, else Volume. A group's picker has no Delay lane (the board's), though studio takes one.
+29. **Old shape**: a studio before API 1.156 answers no `buses`; the page reads none rather than failing.
