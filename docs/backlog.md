@@ -92,6 +92,11 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Flat option for every theme** (owner, 2026-12-08: "can we do this way have a flat option that modifies all existing
+  ones?", then "add in backlog"): Settings › Appearance gets Flat | Depth; Flat turns off gradients, shine, glows and
+  shadows on any of the 7 themes (surfaces and 1 px lines only), no new themes. Board: docs/mock/ThemeOptions.dc.html
+  frame G (frames A-F, six flat dark and white themes, were the options before this). About a day: the hard-coded
+  bevels and glows (key buttons, rail tiles, Assistant buttons, kind orbs, panel shadows) become tokens once.
 - **Code shots: render 2D in the VM when no Mac runner is up** (owner, 2026-12-06, plan 59 point 15: "only work
   when rendered is available"; was plan 59's phase 7). code_service would draw 2D styles with SwiftShader: no Mac
   needed, but slow and outside the memory gate's placement. Until then Code shows unavailable with the reason when
