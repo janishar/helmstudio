@@ -3,15 +3,21 @@
 // their own (contracts/README.md, User workflows).
 import { useState } from "react";
 import {
+  ArrowRight,
   AudioLines,
   ChevronDown,
+  Copy,
   Film,
   Image,
   MessageSquare,
   Mic,
+  Pencil,
+  Trash2,
   Workflow as WorkflowGlyph,
   type LucideIcon,
 } from "lucide-react";
+import { key, openMenu, type Item } from "@/components/context-menu";
+import { useMenuTools } from "@/components/assistant/tools";
 import { Modal, ModelsLink } from "@/components/kit";
 import { api, message, ok, type S } from "@/lib/api";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
@@ -94,6 +100,59 @@ export function WorkflowPicker({
       setBusy(false);
     }
   };
+  const duplicate = (w: Workflow) =>
+    act(async () => {
+      const r = await ok(api.POST("/v1/studio/workflows", { body: { based_on: w.id } }));
+      onChanged(r);
+    });
+  /** A workflow row's menu (Menus 1.11): Open ↵, Rename, Duplicate, Delete ⌫; a template only opens and duplicates. */
+  const rowMenu = (w: Workflow): { title: string; items: Item[] } => {
+    const mine = w.source === "mine" ? undefined : "A template is read-only";
+    return {
+      title: w.title,
+      items: [
+        {
+          id: "workflow.open",
+          label: "Open",
+          icon: ArrowRight,
+          keys: key("Enter"),
+          onPick: () => (hide(), onPick(w.id)),
+        },
+        {
+          id: "workflow.rename",
+          label: "Rename",
+          icon: Pencil,
+          off: mine,
+          onPick: () => setRenaming(w.id),
+        },
+        {
+          id: "workflow.duplicate",
+          label: "Duplicate",
+          icon: Copy,
+          onPick: () => void duplicate(w),
+        },
+        "-",
+        {
+          id: "workflow.delete",
+          label: "Delete",
+          icon: Trash2,
+          keys: key("Delete"),
+          danger: true,
+          off: mine,
+          onPick: () => (hide(), setDeleting(w)),
+        },
+      ],
+    };
+  };
+  useMenuTools(
+    "Create · Workflows",
+    (on) => {
+      const w = workflows.find((x) => x.id === on);
+      return w ? rowMenu(w) : null;
+    },
+    undefined,
+    { confirms: ["workflow.delete"], shown: () => search.shown.map((w) => w.id) },
+  );
   const item = (w: Workflow) => {
     const pick = (
       <button
@@ -101,6 +160,7 @@ export function WorkflowPicker({
         role="menuitemradio"
         id={search.rowId(w)}
         aria-checked={w.id === current?.id}
+        onContextMenu={(e) => openMenu(e, rowMenu(w))}
         className={`flex min-w-0 flex-1 items-center gap-2 rounded-field px-3 py-2 text-left text-[13px] hover:bg-s3 aria-checked:bg-s4 aria-checked:font-semibold ${available(w) && !why(w) ? "" : "text-t2"} ${search.rows[search.active] === w ? "sf-on" : ""}`}
         onClick={() => {
           hide();
@@ -229,14 +289,7 @@ export function WorkflowPicker({
                   disabled={busy}
                   className="shrink-0 rounded-lg px-2 py-1 text-[12px] text-t2 hover:bg-s3 hover:text-t1"
                   aria-label={`Duplicate ${w.title}`}
-                  onClick={() =>
-                    void act(async () => {
-                      const r = await ok(
-                        api.POST("/v1/studio/workflows", { body: { based_on: w.id } }),
-                      );
-                      onChanged(r);
-                    })
-                  }
+                  onClick={() => void duplicate(w)}
                 >
                   Duplicate
                 </button>

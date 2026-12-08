@@ -8,7 +8,17 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Images,
+  MoreHorizontal,
+  Pencil,
+  Play,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
@@ -277,6 +287,56 @@ export function Pipelines({
     }
   }
 
+  /** A Recent batches row's menu (Menus 1.11): Open takes, Execution view, Pick…, Retry, Copy inputs. */
+  const batchMenu = (b: Batch): { title: string; items: Item[] } => ({
+    title: `${b.title} · ${b.counts.total} runs`,
+    items: [
+      {
+        id: "batch.open_takes",
+        label: "Open takes",
+        icon: Images,
+        onPick: () => router.push(`/gallery?batch=${encodeURIComponent(b.id)}`),
+      },
+      {
+        id: "batch.execution",
+        label: "Execution view",
+        icon: ArrowRight,
+        onPick: () => router.push(`/pipelines/batches/${b.id}`),
+      },
+      {
+        id: "batch.pick",
+        label: "Pick…",
+        icon: Check,
+        off: b.counts.waiting && b.pipeline_id ? undefined : "No row waits for a pick",
+        onPick: () => router.push(`/pipelines/batches/${b.id}/review`),
+      },
+      {
+        id: "batch.retry",
+        label: "Retry",
+        icon: RotateCcw,
+        off: retryable(b) ? (busy === b.id ? "Working" : undefined) : "No failed rows",
+        onPick: () => void retryFailed(b),
+      },
+      {
+        id: "batch.copy_inputs",
+        label: "Copy inputs",
+        icon: Copy,
+        onPick: () =>
+          void ok(
+            api.GET("/v1/studio/batches/{batch_id}/rows", {
+              params: { path: { batch_id: b.id }, query: { limit: 200 } },
+            }),
+          )
+            .then((r) =>
+              navigator.clipboard?.writeText(
+                r.rows.map((x) => JSON.stringify(x.inputs)).join("\n"),
+              ),
+            )
+            .catch((e) => setError(message(e))),
+      },
+    ],
+  });
+
   /** New pipeline or Duplicate: the new one opens in its editor. */
   async function create(body: S<"PipelineCreate">) {
     setBusy("create");
@@ -421,7 +481,9 @@ export function Pipelines({
       openDraft: () => (selected ? setRunning(selected) : setCreating(true)),
       menu: (id) => {
         const p = pipelines?.find((x) => x.id === id);
-        return p ? pipelineMenu(p) : null;
+        // Menus 1.11: a Recent batches row's menu by the batch's id
+        const b = !p && batches?.find((x) => x.id === id);
+        return p ? pipelineMenu(p) : b ? { ...batchMenu(b), then: () => undefined } : null;
       },
       rename: (id, title) => {
         const p = pipelines?.find((x) => x.id === id);
@@ -623,6 +685,7 @@ export function Pipelines({
               {(all ? bSearch.rows : batches?.slice(0, RECENT))?.map((b) => (
                 <tr
                   key={b.id}
+                  onContextMenu={(e) => openMenu(e, batchMenu(b))}
                   id={all ? bSearch.rowId(b) : undefined}
                   className={all && bSearch.rows[bSearch.active] === b ? "sf-on" : ""}
                 >

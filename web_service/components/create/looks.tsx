@@ -3,7 +3,20 @@
 // default), the Looks picker (the shared visual picker: groups, starter vs mine, greyed with the reason, Auto clears a
 // group, edit and delete one's own), the look editor (New look, ✎) and the gallery's Save as look.
 import { useEffect, useRef, useState } from "react";
-import { Camera, Film, Lightbulb, Palette, Pencil, X, type LucideIcon } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Copy,
+  Film,
+  Lightbulb,
+  Palette,
+  Pencil,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { key, openMenu, type Item as MenuEntry } from "@/components/context-menu";
+import { useMenuTools } from "@/components/assistant/tools";
 import { Skeleton, EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
 import {
   ElementsButton,
@@ -256,6 +269,79 @@ function Picker({
       setError(message(e));
     }
   }
+  async function duplicate(x: Item) {
+    try {
+      setError("");
+      await ok(
+        api.POST("/v1/studio/library", {
+          body: {
+            kind: "look",
+            group: x.group,
+            name: `${x.name} copy`.slice(0, 80),
+            text: x.text,
+            images: x.images.map((i) => ({ take_id: i.take_id })),
+            loras: (x.loras ?? []).flatMap((l) =>
+              l.lora ? [{ lora: { lora_id: l.lora.lora_id }, strength: l.strength }] : [],
+            ),
+          },
+        }),
+      );
+      await reloadLibrary();
+    } catch (e) {
+      setError(message(e));
+    }
+  }
+  /** A look tile's menu (Menus 1.11): Use, Edit, Duplicate, Delete ⌫; a starter look is read-only. */
+  const lookMenu = (x: Item): { title: string; items: MenuEntry[] } => {
+    const own = x.source !== "starter";
+    const why = reason(x);
+    const n = mine.indexOf(x.id);
+    return {
+      title: x.name,
+      items: [
+        {
+          id: "look.use",
+          label: "Use",
+          icon: Check,
+          checked: n >= 0,
+          off: why ?? (n < 0 && total >= MAX_LOOKS ? `Up to ${MAX_LOOKS} in all` : undefined),
+          onPick: () => toggle(x.id),
+        },
+        {
+          id: "look.edit",
+          label: "Edit",
+          icon: Pencil,
+          off: own ? undefined : "Starter looks are read-only",
+          onPick: () => setEditing(x),
+        },
+        {
+          id: "look.duplicate",
+          label: "Duplicate",
+          icon: Copy,
+          onPick: () => void duplicate(x),
+        },
+        "-",
+        {
+          id: "look.delete",
+          label: "Delete",
+          icon: Trash2,
+          keys: key("Delete"),
+          danger: true,
+          off: own ? undefined : "Starter looks are read-only",
+          onPick: () => setDeleting(x.id),
+        },
+      ],
+    };
+  };
+  useMenuTools(
+    "Create · Looks",
+    (on) => {
+      const x = shown.find((l) => l.id === on);
+      return x ? lookMenu(x) : null;
+    },
+    undefined,
+    { confirms: ["look.delete"], shown: () => shown.map((x) => x.id) },
+  );
   const icon = "grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1";
   const small = "chip h-6 px-2 text-[11px]";
   const info = (
@@ -424,7 +510,11 @@ function Picker({
         const n = mine.indexOf(x.id);
         const own = x.source !== "starter";
         return (
-          <li key={x.id} className="relative flex min-w-0 flex-col gap-1.5">
+          <li
+            key={x.id}
+            className="relative flex min-w-0 flex-col gap-1.5"
+            onContextMenu={(e) => openMenu(e, lookMenu(x))}
+          >
             <Tile
               pic={<Pic thumb={x.thumb_url} empty="no picture" n={n} />}
               name={x.name}

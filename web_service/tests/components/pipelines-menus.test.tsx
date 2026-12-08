@@ -186,3 +186,38 @@ describe("Pipelines panel", () => {
     expect(screen.getByRole("button", { name: "New pipeline" })).toBeTruthy();
   });
 });
+
+describe("Menus 1.11: a Recent batches row's menu", () => {
+  it("Open takes, Execution view, Pick…, Retry, Copy inputs; greyed with why", async () => {
+    answer("GET", {
+      "/v1/studio/batches/{batch_id}/rows": () => ({
+        data: { rows: [{ row: 1, inputs: { prompt: "fox" } }], next_cursor: null },
+      }),
+    });
+    const write = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText: write } });
+    const b = { ...batch, counts: { ...batch.counts, waiting: 0, failed: 0 } };
+    render(
+      <Pipelines
+        initial={{ batches: [b], next_cursor: null }}
+        pipelines={[pipelineFixture as unknown as S<"Pipeline">]}
+        workflows={[]}
+      />,
+    );
+    const row = screen.getByText(b.title, { selector: "td *, td" }).closest("tr")!;
+    fireEvent.contextMenu(row, { button: 2, clientX: 10, clientY: 10 });
+    const menu = screen.getByRole("menu");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((m) => m.querySelector(".lb")!.textContent)).toEqual([
+      "Open takes",
+      "Execution view",
+      "Pick…",
+      "Retry",
+      "Copy inputs",
+    ]);
+    expect(items[2].getAttribute("aria-disabled")).toBe("true");
+    expect(items[3].getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(items[4]);
+    await waitFor(() => expect(write).toHaveBeenCalledWith('{"prompt":"fox"}'));
+  });
+});
