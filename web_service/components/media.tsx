@@ -3,7 +3,7 @@
 // through the list it was opened from, video plays with the native controls.
 
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ImageOff, Mic, Pause, Play, X } from "lucide-react";
+import { AudioLines, ImageOff, Mic, MoreHorizontal, Pause, Play, X } from "lucide-react";
 import { clock, safeUrl } from "@/lib/format";
 import { thumbOf } from "@/lib/media";
 import { coverOf, soundOf } from "@/lib/takes";
@@ -342,18 +342,28 @@ export function Thumb({
   );
 }
 
-/** The media viewer's full screen (plan 5 "Media viewer"): Esc closes, the arrow keys step through the list; a video
- * plays at once. With no list (`onStep` absent) the arrow keys stay the video's own seek. */
+/** The media viewer's full screen (plan 5 "Media viewer"; TakeDialogs G11): the take's name and its place in the list
+ * ("12 / 48"), a video's time, the take's menu (⋯ and right-click) and × along the top; Esc closes, the arrow keys
+ * step through the list; a video plays at once. With no list (`onStep` absent) the arrow keys stay the video's own
+ * seek. */
 export function FullScreen({
   take,
   onClose,
   onStep,
+  pos,
+  onMenu,
 }: {
   take: Take;
   onClose: () => void;
   onStep?: (delta: number) => void;
+  /** its place in the list it was opened from: "12 / 48" */
+  pos?: string;
+  /** the take's menu (the ⋯ and a right-click) */
+  onMenu?: (e: React.MouseEvent) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const [at, setAt] = useState(0);
   useEffect(() => {
     ref.current?.showModal();
     // the stage or preview copy behind the dialog stops: one copy of the clip (and its audio) plays
@@ -361,6 +371,15 @@ export function FullScreen({
       if (!ref.current?.contains(v)) v.pause();
     });
   }, []);
+  useEffect(() => {
+    const v = video.current;
+    if (!v) return;
+    const tick = () => setAt(v.currentTime);
+    v.addEventListener("timeupdate", tick);
+    return () => v.removeEventListener("timeupdate", tick);
+  }, [take.id]);
+  const len = take.video?.duration_s;
+  const tc = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(2).padStart(5, "0")}`;
   return (
     <dialog
       ref={ref}
@@ -372,6 +391,7 @@ export function FullScreen({
           onStep(e.key === "ArrowLeft" ? -1 : 1);
         }
       }}
+      onContextMenu={onMenu}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       className="m-0 h-dvh max-h-none w-dvw max-w-none place-items-center bg-black p-0 open:grid backdrop:bg-black"
     >
@@ -379,6 +399,7 @@ export function FullScreen({
         key={take.id}
         take={take}
         url={safeUrl(take.url)}
+        videoRef={video}
         autoPlay
         // a video fills the screen (a 448 × 256 clip would play postage-stamp size); an image keeps its own size
         className={
@@ -387,14 +408,35 @@ export function FullScreen({
             : "max-h-dvh max-w-dvw object-contain"
         }
       />
-      <button
-        type="button"
-        aria-label="Close full screen"
-        onClick={() => ref.current?.close()}
-        className="absolute top-3 right-3 grid size-8 place-items-center rounded-lg bg-s3 text-t1"
-      >
-        <X aria-hidden size={16} />
-      </button>
+      <div className="absolute inset-x-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/70 to-transparent px-4 pt-3 pb-6 text-white">
+        <span className="min-w-0 truncate font-display text-title">{take.title}</span>
+        {pos && <span className="mono shrink-0 text-meta text-white/70">{pos}</span>}
+        <span className="grow" />
+        {len != null && (
+          <span className="mono shrink-0 text-meta text-white/80" aria-label="Time">
+            {tc(at)} / {tc(len)}
+          </span>
+        )}
+        {onMenu && (
+          <button
+            type="button"
+            aria-label="More"
+            aria-haspopup="menu"
+            onClick={onMenu}
+            className="grid size-8 place-items-center rounded-lg bg-s3 text-t1"
+          >
+            <MoreHorizontal aria-hidden size={16} />
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Close full screen"
+          onClick={() => ref.current?.close()}
+          className="grid size-8 place-items-center rounded-lg bg-s3 text-t1"
+        >
+          <X aria-hidden size={16} />
+        </button>
+      </div>
     </dialog>
   );
 }

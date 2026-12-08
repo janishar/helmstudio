@@ -210,7 +210,7 @@ describe("Timeline", () => {
     await waitFor(() => expect(labels()).toContain("What went in"));
     expect(labels()).toContain("Compare with original");
     fireEvent.click(item("What went in"));
-    expect(await screen.findByRole("heading", { name: "Made with" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Copy all" })).toBeTruthy();
     act(() => openTakeDialog(null));
     fireEvent.click(await screen.findByRole("button", { name: "Compare with original" }));
     expect(await screen.findByRole("dialog", { name: "Compare with original" })).toBeTruthy();

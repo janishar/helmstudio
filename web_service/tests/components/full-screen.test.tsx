@@ -34,4 +34,15 @@ describe("FullScreen's arrow keys", () => {
     render(<FullScreen take={take} onClose={() => undefined} />);
     expect(arrow()).toBe(false);
   });
+
+  it("its top: the name, its place in the list, a video's time, ⋯ for the take's menu (TakeDialogs G11)", () => {
+    const onMenu = vi.fn();
+    const v = { ...take, video: { duration_s: 5 } } as S<"Take">;
+    render(<FullScreen take={v} pos="12 / 48" onMenu={onMenu} onClose={() => undefined} />);
+    expect(screen.getByText("12 / 48")).toBeTruthy();
+    expect(screen.getByLabelText("Time").textContent).toBe("0:00.00 / 0:05.00");
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    fireEvent.contextMenu(screen.getByRole("dialog", { name: "Take 1" }));
+    expect(onMenu).toHaveBeenCalledTimes(2);
+  });
 });

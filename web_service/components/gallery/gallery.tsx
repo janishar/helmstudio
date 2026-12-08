@@ -95,6 +95,7 @@ import {
   NAMES_KEY,
   STACK_KEY,
   lyricsOf,
+  metaLine,
   sizeSeed,
   songLine,
   kindFits,
@@ -2084,6 +2085,8 @@ export function Gallery({
       {full && current && visible && (
         <FullScreen
           take={current}
+          pos={`${visible.findIndex((t) => t.id === current.id) + 1} / ${visible.length}${next ? "+" : ""}`}
+          onMenu={(e) => takeMenu(e, current)}
           onClose={() => setFull(false)}
           onStep={(d) => {
             const i = visible.findIndex((t) => t.id === current.id) + d;
@@ -2167,31 +2170,6 @@ export function Gallery({
       </Modal>
     </>
   );
-}
-
-/** A take's line under its title (TakeDialogs G1, G3, G6): its kind, length and model ("Video · 5 s · LTX 2.3",
- * "Music · 3:30 · ACE-Step", "Video · 60 s · Uploaded"). */
-export function metaLine(t: Take): string {
-  const sound = soundOf(t);
-  const kind = sound
-    ? sound[0].toUpperCase() + sound.slice(1)
-    : t.kind[0].toUpperCase() + t.kind.slice(1);
-  const length = t.video
-    ? `${+t.video.duration_s.toFixed(1)} s`
-    : t.audio
-      ? clock(t.audio.duration_s)
-      : t.width && t.height
-        ? `${t.width} × ${t.height}`
-        : "";
-  const m = t.made_with;
-  const from = m
-    ? templateLine(m).split(" · ")[0]
-    : t.source === "tool"
-      ? "Edited"
-      : t.source === "upload"
-        ? "Uploaded"
-        : "";
-  return [kind, length, from].filter(Boolean).join(" · ");
 }
 
 /** A fold of the take panel (TakeDialogs G1, G5): its name, an optional Copy, ▸ / ▾; Made with open and the rest

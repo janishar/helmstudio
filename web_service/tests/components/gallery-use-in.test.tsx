@@ -23,7 +23,8 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-const { Gallery, metaLine } = await import("@/components/gallery/gallery");
+const { Gallery } = await import("@/components/gallery/gallery");
+const { metaLine } = await import("@/lib/takes");
 
 afterEach(() => {
   act(closeMenu);
