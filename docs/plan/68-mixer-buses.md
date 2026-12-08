@@ -169,3 +169,7 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 13. **Bus automation.** **Volume, a group's pan and sends** · plus effect parameters (room, delay time: no; later).
 14. **Send rows on a strip.** **One LED row per fx bus**, two per row from 3 buses · one "Sends n" row.
 15. **Release.** alpha.13 row 51 now as "Planned"; build on the owner's word after the board is approved.
+
+## Decided by the owner
+
+1. Buses: **4 FX + 4 groups** (owner, 2026-12-09: "Yes, 4 + 4").
