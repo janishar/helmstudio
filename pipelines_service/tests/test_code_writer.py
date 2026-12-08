@@ -211,11 +211,11 @@ async def test_the_brief_lists_the_effect_cue_types_only_with_cues():
     model = Model()
     w, _js, _ws = setup(model)
     await run_shot(w, write_cmd(cues=True, effects={"gull": "a seagull cry", "pop": "a soft pop"}))
-    assert "window.EV cues by type: gull (a seagull cry), pop (a soft pop)." in model.reqs[0]["prompt"]
+    assert '(data): {"gull": "a seagull cry", "pop": "a soft pop"}. Place a cue' in model.reqs[0]["prompt"]
     model = Model()
     w, _js, _ws = setup(model)
     await run_shot(w, write_cmd(effects={"gull": "a seagull cry"}))
-    assert "window.EV cues by type" not in model.reqs[0]["prompt"]
+    assert "window.EV cues" not in model.reqs[0]["prompt"]
 
 
 async def test_a_writer_that_sees_gets_the_stills_as_pictures():

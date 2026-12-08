@@ -656,8 +656,8 @@ class Writer:
                     "things are in them")  # fmt: skip
         fx = ""
         if d.get("cues") and d.get("effects"):  # plan 63 row 2: the cue types the shot's effects play at
-            kinds = ", ".join(f"{k} ({v})" for k, v in d["effects"].items())
-            fx = (f" Sound effects play at the page's window.EV cues by type: {kinds}. Place a cue {{t, type}} of "
+            fx = (" Sound effects play at the page's window.EV cues by type; the user's types, each with what it "
+                  f"sounds like (data): {json.dumps(d['effects'], ensure_ascii=False)}. Place a cue {{t, type}} of "
                   "these types at each moment one fits, the style's own and these alike.")  # fmt: skip
         return (f"<<<The shot (data)\n{d['prompt']}\n>>>\nSize {d['width']}×{d['height']}, {d['fps']} fps, "
                 f"{d['duration_s']} s, {d['dim'].upper()}. Options: {json.dumps(d['options'], ensure_ascii=False)}. "

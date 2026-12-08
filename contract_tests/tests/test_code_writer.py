@@ -189,7 +189,7 @@ def test_an_effects_line_adds_an_effect_beside_the_styles(api, writer):
     briefs = [
         str(r["body"]["messages"]) for r in fake("GET", "/__requests") if r["model"] == writer
     ]
-    assert any(token in b and "gull (a seagull cry)" in b for b in briefs)
+    assert any(token in b and '"gull": "a seagull cry"' in b for b in briefs)
     # plan 62 G12: the take names the shot's prompt in What went in
     assert take_of_run(api, run["id"])["made_with"]["prompt"] == body["prompt"]
 

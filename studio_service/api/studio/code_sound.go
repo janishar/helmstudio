@@ -44,11 +44,10 @@ func musicSeconds(shot float64) float64 {
 }
 
 // soundLine is the prompt's own sound, the text after its last "Sound:" to the line's end ("": none): the music only,
-// never the Effects line (effectsLine), even on the same line.
+// never the Effects line (effectsSpan), even on the same line before or after it.
 func soundLine(prompt string) string {
-	if i := effectsAt(prompt); i >= 0 {
-		_, rest, _ := strings.Cut(prompt[i:], "\n")
-		prompt = prompt[:i] + "\n" + rest
+	if i, j := effectsSpan(prompt); i >= 0 {
+		prompt = prompt[:i] + "\n" + prompt[j:]
 	}
 	i := max(strings.LastIndex(prompt, "Sound:"), strings.LastIndex(prompt, "sound:"), strings.LastIndex(prompt, "SOUND:"))
 	if i < 0 {
@@ -64,23 +63,50 @@ const codeEffectsMax = 6
 // effectType is a cue type (the style manifest's and cmd.code.write's).
 var effectType = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
 
-// effectsAt is where the prompt's last "Effects:" starts (-1: none).
-func effectsAt(prompt string) int {
-	return max(strings.LastIndex(prompt, "Effects:"), strings.LastIndex(prompt, "effects:"), strings.LastIndex(prompt, "EFFECTS:"))
+// effectsSpan is the prompt's last Effects line, from its "Effects:" to the line's end or to a later "Sound:" on it
+// (i -1: none). The "effects:" of "Sound effects:" is not one.
+func effectsSpan(prompt string) (i, j int) {
+	for end := len(prompt); ; end = i {
+		head := prompt[:end]
+		i = max(strings.LastIndex(head, "Effects:"), strings.LastIndex(head, "effects:"), strings.LastIndex(head, "EFFECTS:"))
+		if i < 0 {
+			return -1, -1
+		}
+		if !strings.HasSuffix(strings.ToLower(prompt[:i]), "sound ") {
+			break
+		}
+	}
+	j = len(prompt)
+	if k := strings.IndexByte(prompt[i:], '\n'); k >= 0 {
+		j = i + k
+	}
+	for _, m := range []string{"Sound:", "SOUND:"} { // a lowercase "sound:" may be an effect's own words
+		if k := strings.Index(prompt[i:j], m); k >= 0 {
+			j = i + k
+		}
+	}
+	return i, j
 }
 
-// promptEffects is the prompt's own Effects line (plan 63, alpha.12 row 2), the text after its last "Effects:" to the
-// line's end: items "type: prompt" separated by commas, in order. A type is lowercased, spaces to _, other characters
-// outside [a-z0-9_-] dropped; an item whose type still fails effectType or has no prompt is skipped. A prompt is cut
-// at 200 characters (the manifest's limit).
+// promptEffects is the prompt's own Effects line (plan 63, alpha.12 row 2, effectsSpan): items "type: prompt"
+// separated by commas, in order; a part with no colon belongs to the item before it ("gull: a cry, far away"). A type
+// is lowercased, spaces to _, other characters outside [a-z0-9_-] dropped; an item whose type still fails effectType or
+// has no prompt is skipped. A prompt is cut at 200 characters (the manifest's limit).
 func promptEffects(prompt string) [][2]string {
-	i := effectsAt(prompt)
+	i, j := effectsSpan(prompt)
 	if i < 0 {
 		return nil
 	}
-	line, _, _ := strings.Cut(prompt[i+len("effects:"):], "\n")
+	var items []string
+	for part := range strings.SplitSeq(prompt[i+len("effects:"):j], ",") {
+		if n := len(items); n > 0 && !strings.Contains(part, ":") {
+			items[n-1] += "," + part
+		} else {
+			items = append(items, part)
+		}
+	}
 	var out [][2]string
-	for item := range strings.SplitSeq(line, ",") {
+	for _, item := range items {
 		typ, what, ok := strings.Cut(item, ":")
 		typ = strings.Map(func(r rune) rune {
 			switch {

@@ -60,6 +60,18 @@ func TestPlanSound(t *testing.T) {
 	if promptEffects("Sound: waves") != nil || soundLine("Effects: hit: a sound: big\nSound: harp") != "harp" {
 		t.Fatal("no Effects line; a sound: inside the Effects line is not the music")
 	}
+	// an Effects line ends at a later Sound: on its line; "Sound effects:" is not an Effects line; a part with no colon
+	// belongs to the effect before it
+	prompt = "A pier. Effects: gull: a cry. Sound: guitar"
+	if fmt.Sprint(promptEffects(prompt)) != "[[gull a cry]]" || soundLine(prompt) != "guitar" {
+		t.Fatalf("%q %q", promptEffects(prompt), soundLine(prompt))
+	}
+	if prompt = "Sound: piano. Sound effects: rain"; promptEffects(prompt) != nil || soundLine(prompt) != "piano. Sound effects: rain" {
+		t.Fatalf("%q %q", promptEffects(prompt), soundLine(prompt))
+	}
+	if fx := promptEffects("Effects: gull: a seagull cry, far away, waves: surf"); fmt.Sprint(fx) != "[[gull a seagull cry, far away] [waves surf]]" {
+		t.Fatalf("%q", fx)
+	}
 	// honoured with music_effects only, after the style's, a type the style has takes the line's, at most 6 in all
 	if p, _ = planSound(st, "Cutline", "music", "", fx, nil, 4, nil); p.Effects != nil {
 		t.Fatalf("music only: %+v", p)
