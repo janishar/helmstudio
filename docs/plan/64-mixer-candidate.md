@@ -1,0 +1,140 @@
+# Plan 64 · Mixer (candidate)
+
+Candidate, not scheduled. Owner, 2026-12-08: "i want to add mixer new feature like magic - from
+https://github.com/mainza-ai/milimomusic help me know the feasiblity we will port the ui as it it with our light theme
+changes". Evaluation only; nothing built.
+
+**Verdict: feasible.** The UI port is small (about 1,000–1,500 lines); the work is the audio engine, the offline render
+and stems, and about 60% of that plumbing already exists (Magic's doc store, Timeline gain path and ffmpeg mix,
+waveforms, htdemucs, the music packs). About 190 h.
+
+## What milimomusic is
+
+[milimomusic](https://github.com/mainza-ai/milimomusic): AI music generation plus a web DAW (Listen, Arrange, Piano
+Roll, Notation, Mix, Lyrics), stem split, mastering and a video studio. React 19 + Vite + Tailwind 3 + raw Web Audio;
+FastAPI backend. Created 2026-01-21, last push 2026-12-01, 26 stars, one author.
+
+The part wanted is the **Mix** mode: `frontend/src/components/workspace/MultitrackMixer.tsx` (405 lines): channel strips
+(fader, pan knob, mute, solo, automation toggle, LED peak meters), master strip (spectrum, LUFS), A/B original vs
+mastered, a "Reference Master" button (-14 LUFS). Screenshot: `assets/screenshots/console-mixer.png`.
+
+## Licence
+
+| Part | Licence | Verdict |
+|---|---|---|
+| Platform code (UI, mixer, knob, spectrum, automation.ts) | Apache-2.0 (LICENSE full text; GitHub shows "Other" only for the custom copyright line) | **Allowed.** Keep their copyright, add a NOTICE line with the pinned commit, mark changed files |
+| Matchering (`backend/app/transcription/mastering.py`) | GPL-3.0 | **Do not take.** Use ffmpeg `loudnorm` / pyloudnorm |
+| MuScriptor weights, MelBand-Roformer checkpoints | CC BY-NC 4.0 | Not needed; if a separator is picked, it goes through the pack licence screen |
+| `backend/data/caption-library` | none stated | Leave out |
+| Logos, artwork, brand assets | unclear | Do not copy |
+
+## Corrections from the scout
+
+| Claim | Correction |
+|---|---|
+| "Port the UI as is" | Layout yes, code no: colours are hard-coded (`bg-[#f5f5f7] dark:bg-[#0d0f15]`, teal gradients), none map to our `data-theme` tokens; it is a prop-fed view of a 131 KB `SessionWorkspace.tsx` that owns the audio graph and state |
+| "Light theme already done" | They have a light mode, but it is not Parchment; every class is remapped to `--s1..s5`, `--t1/--t2`, `--a1/--a2`, `--ln`, `--ok/--warn/--bad` (`web_service/styles/tokens.css`) |
+| Their mix exports | It does not: mastering runs on the generated track, not the fader mix. We need our own mixdown |
+| Their effects | Gain, pan, mute, solo only (plus a server-side vocal rack). No EQ, compressor, reverb, sends |
+| Stems need a new model | htdemucs already runs in the revoice pack (4 stems; revoice uses vocals vs rest only) |
+| Tailwind | Theirs is 3.4 config; ours is Tailwind 4 theme vars. Class names mostly carry, tokens do not |
+| Their helper texts ("Multitrack gain staging…") | Dropped (fewest-words rule) |
+
+## How it maps onto helmstudio
+
+| Option | What | Verdict |
+|---|---|---|
+| A · Mix view in the Timeline | Pan, solo, effects, master on the Timeline doc; export exists | Lean, but crowds the Timeline doc and is not "like Magic" |
+| **B · Mixer page next to Magic** | Own sessions, ops, revisions; sends a mixed take or stems to Timeline or a Magic music block | **Recommended** (what was asked) |
+| C · Magic lane mode | Mixer as a view of a board's sound lanes | Ties mixing to boards; music made outside Magic has no home |
+
+### Reuse
+
+| Need | Have |
+|---|---|
+| Doc, revisions, undo, snapshots, RLS, named ops with dry run | `studio_service/migrations/00058_magic_boards.sql`, `00059_magic_snapshots.sql`, `api/magic/ops.go`, `rules.go` |
+| Gain, mute, fades, ducking model | `web_service/lib/timeline.ts` (track and clip `gain_db`, `fade_in/out`, `DUCK_DB`, `MAX_AUDIO_TRACKS = 8`) |
+| Live gain path | `web_service/lib/timeline-preview.ts` (AudioContext, GainNode per element) |
+| Waveforms | `lib/timeline-detail.ts` `peaksOf`, `Waveform` in `components/timeline/detail.tsx` |
+| Song sections | `AudioInfo.sections`, markers in `components/create/audio.tsx` |
+| Offline mix | `studio_service/api/timeline/export.go` (ffmpeg `filter_complex`, `volume=eval=frame` via `duckExpr`, `amix normalize=0`), `bake.go` (media job → take) |
+| Audio download | MP3/WAV media job (API 1.131) |
+| Stems | htdemucs in `runner_service/packs/revoice` |
+| Music to mix | `packs/ace_step` (text2music, repaint, cover, extract, lego), `minimax_music3`, `stable_audio_3`, `mmaudio`, voice packs |
+
+### Gaps
+
+1. Stems workflow and grouping (take field `stem_of` plus `role`).
+2. Pan (live `StereoPannerNode`; offline ffmpeg `pan`) and solo (client; mutes on export).
+3. Small fixed effect set per channel: EQ (3-band), compressor, reverb send; each with a defined ffmpeg match.
+4. One aux bus (reverb) plus master; more buses later if asked.
+5. Volume and pan automation (milimo's `automation.ts` shape; live `linearRampToValueAtTime`, offline eval expression like `duckExpr`).
+6. Master: gain, `alimiter`, two-pass `loudnorm` to a LUFS target (replaces Matchering).
+7. Meters: `AnalyserNode` per channel and master.
+8. Engine: decoded `AudioBufferSourceNode`s (sample-accurate) in a new `lib/mixer-engine.ts`; the per-element sync drifts on long songs.
+9. Render: a `mix` media job (Go, ffmpeg) → audio take (class music).
+
+## Port approach
+
+- **Rewrite on our stack, copy the layout.** Next/React 19 + design-system tokens; lift structure and small pure parts
+  (knob drag maths, meter decay loop, spectrum drawing, automation interpolation) with attribution. Their audio graph
+  stays behind: we copy the idea, not `SessionWorkspace.tsx`.
+- **Board first:** `docs/mock/MixerBoard.dc.html` in Parchment: page, channel strip, master, effects chip popups,
+  stems split, empty and loading states, right-click menus (channel, stem, clip). Owner approves before code.
+- **Design system:** fader, knob, meter, channel strip, spectrum added to the artifact and `docs/design-system/`.
+- **One screen, no page scroll:** strips scroll sideways in their own pane; effects open as chip popups.
+
+## Services
+
+| Service | Change |
+|---|---|
+| studio_service (Go) | `mixer_sessions`, `mixer_session_revisions` (copy of 00058/00059); `api/mixer/` ops, rules, render (from `api/magic`, `api/timeline/export.go`); `mix` media job. No new service (Go-first met) |
+| runner_service | `split` workflow in the revoice pack (htdemucs). New pack only if the owner picks another separator |
+| web_service | `components/mixer/`, `lib/mixer.ts` (doc, rules), `lib/mixer-engine.ts` (Web Audio); entries "Open in Mixer" on a music take, a Magic music block, a Timeline audio clip |
+
+## Contracts
+
+- `openapi.yaml`: `MixerDoc` (channels, buses, master, automation), ops, render plan, `/v1/studio/mixer/...`
+  (list, create, get, try, edit, revisions, restore, render).
+- `messages/`: media job kind `mix`.
+- Take fields `stem_of`, `stem_role`; the `split` workflow in the registry if new standard fields are needed.
+- `make contracts-check`, then services.
+
+## Assistant and helm mcp
+
+`list_mixes`, `show_mix`, `try_mix_edit`, `edit_mix` (base_revision), `render_mix`, `split_stems`, `restore_mix`; same
+shapes as the board tools.
+
+## Phases
+
+| # | Phase | Hours | Risk |
+|---|---|---|---|
+| 0 | Board, design-system parts, owner approval | 16 | Rework if the "as is" look fights Parchment |
+| 1 | Contract: doc, ops, endpoints, `mix` job, stem fields | 12 | |
+| 2 | Store and ops (tables, ops, rules, revisions, RLS, tests) | 28 | Low: copy of Magic |
+| 3 | Page UI: strips, fader, knob, meters, master, menus | 36 | |
+| 4 | Live engine: buffers, gain, pan, solo, effects, bus, meters, automation | 36 | Sync with long songs; CPU with 8+ strips |
+| 5 | Offline render (Go, ffmpeg) → take; Send to Timeline / Magic | 28 | Preview vs export not sounding alike |
+| 6 | Stems: htdemucs `split` workflow, grouping, "Split" entry | 16 | htdemucs quality below Roformer |
+| 7 | Assistant + helm mcp, release row, full `make test` | 16 | |
+| | **Total** | **~190** | |
+
+Top risks: preview/export mismatch (keep effects few, each with a tested ffmpeg twin); single-author upstream that churns
+(pin the commit, no sync); GPL leakage (no Matchering anywhere); scope creep toward a full DAW (no piano roll, notation,
+MIDI in this plan).
+
+## Open points
+
+1. **Placement.** A Timeline view · **B own page next to Magic** · C Magic lane mode. Default **B**.
+2. **Separator.** **htdemucs (installed, 4 stems)** · BS-Roformer 6 stems (new pack, checkpoint licences vary). Default
+   htdemucs now; a comparison table if better stems are wanted.
+3. **Effects per channel.** None · **EQ 3-band, compressor, reverb send** · plugin chain. Default the fixed three.
+4. **Mastering.** **ffmpeg loudnorm + limiter, LUFS chips (-14, -16, -9)** · reference matching (needs a non-GPL
+   library, owner pick). Default loudnorm.
+5. **A/B audition.** **Mix vs mastered** · drop. Default keep.
+6. **Automation.** **Volume and pan** · volume only · none. Default volume and pan.
+7. **Track count.** 8 like Timeline · **16** · unlimited. Default 16.
+8. **Output.** **One mixed take** · stems on Timeline tracks · both. Default mixed take, stems as a second action.
+9. **How much to copy.** Code with attribution · **layout only, rewrite**. Default rewrite, NOTICE line for any lifted
+   function.
+10. **Release.** alpha.13 rows · later. Default: a release row only once the owner says build.
