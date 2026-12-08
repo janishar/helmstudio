@@ -154,24 +154,24 @@ describe("Timeline", () => {
     rightClick(clip("c"));
     // the offers come in once read (none for this clip)
     expect(labels()[0]).toBe("Reading the clip's actions…");
-    await waitFor(() => expect(labels()[0]).toBe("Replace with another take"));
+    await waitFor(() => expect(labels()).not.toContain("Reading the clip's actions…"));
+    // the shared group order (Menus 1.2): run, take, edit in time, links, turn off · remove
     expect(labels()).toEqual([
-      "Replace with another take",
       "Redo this shot",
-      "What went in", // plan 56
-      "Use in",
       "Re-render…",
+      "What went in", // plan 56
+      "Replace with another take",
       "Upscale…", // API 1.124
-      // API 1.115 (SoundAndDisable frame 6): its take has sound
+      "Revoice…",
       "Mute sound",
       "Detach sound",
-      "Revoice…",
-      "Turn off",
       "Fit",
       "Speed",
       "Split at playhead",
       "Mark clip as range",
       "Leave a gap",
+      "Use in",
+      "Turn off",
       "Remove clip",
     ]);
     expect(why(item("Split at playhead"))).toBe("The playhead is not on this clip");
@@ -261,7 +261,7 @@ describe("Timeline", () => {
     });
     await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
     rightClick(clip("c"));
-    await waitFor(() => expect(labels()[0]).toBe("Replace with another take"));
+    await waitFor(() => expect(labels()).not.toContain("Reading the clip's actions…"));
     expect(item("Revoice…").getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(item("Revoice…"));
     await screen.findByLabelText("Speaker 1");
@@ -368,7 +368,7 @@ describe("Timeline", () => {
     start();
     await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
     rightClick(clip("c"));
-    await waitFor(() => expect(labels()[0]).toBe("Replace with another take"));
+    await waitFor(() => expect(labels()).not.toContain("Reading the clip's actions…"));
     fireEvent.click(item("Detach sound"));
     await waitFor(() => expect(document.querySelectorAll(".cm").length).toBe(0));
     rightClick(clip("c"));

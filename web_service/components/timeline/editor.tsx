@@ -48,7 +48,7 @@ import {
   type LucideIcon,
   Download,
 } from "lucide-react";
-import { key, levelItem, mod, openMenu, type Item } from "@/components/context-menu";
+import { key, levelItem, menuGroups, mod, openMenu, type Item } from "@/components/context-menu";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
 import { clipRevoiceOff } from "@/lib/revoice";
 import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
@@ -132,7 +132,7 @@ import {
   type KeyId,
   type Tool,
 } from "@/lib/timeline-tools";
-import { takeActions, TakeButtons } from "@/components/take/dialogs";
+import { takeActions, takeGroups, TakeButtons } from "@/components/take/dialogs";
 
 type Timeline = S<"Timeline">;
 
@@ -1208,85 +1208,100 @@ export function TimelineEditor({ id }: { id?: string }) {
     } else if (ti > 0) {
       const others = audioTracks.filter((t) => t.name !== doc.tracks[ti].name);
       const newName = `A${doc.tracks.length + 1}`;
-      items = [
-        take &&
-          !c.offline && {
-            id: "clip.make_shot",
-            label: "Make shot",
-            icon: Clapperboard,
-            off,
-            onPick: inspect("make"),
-          },
-        replaceItem,
-        take &&
-          !c.offline && {
-            id: "clip.use_in_audio",
-            label: "Use in…",
-            icon: ArrowRight,
-            off,
-            onPick: inspect("use"),
-          },
-        ...(take && !c.offline ? takeActions(take) : []), // plan 56
-        take?.kind === "audio" && {
-          id: "clip.save_as_voice",
-          label: "Save as voice…",
-          icon: Mic,
-          onPick: () => setVoiceTake(c.take_id!),
-        },
-        take?.kind === "audio" &&
-          !c.offline &&
-          audioDownloadItem(
-            { id: "clip.download", label: "Download", icon: Download },
-            take.id,
-            setError,
-          ),
-        {
-          id: "clip.move_to_track",
-          label: "Move to track",
-          icon: ArrowUpDown,
-          off,
-          items: [
-            ...others.map((t) => ({
-              id: `clip.move_to_track.${t.name}`,
-              label: t.name!,
-              onPick: () => commit({ op: "move", clip: c.id, at: c.at!, track: t.name! }),
-            })),
-            doc.tracks.length < 9 && {
-              id: "clip.move_to_track.new",
-              label: "New audio track",
-              icon: Plus,
-              onPick: () =>
-                edits([{ op: "add_track" }, { op: "move", clip: c.id, at: c.at!, track: newName }]),
+      const g = take && !c.offline ? takeGroups(take) : { run: [], take: [] }; // plan 56
+      // the shared group order (Menus 1.2)
+      items = menuGroups({
+        run: [
+          take &&
+            !c.offline && {
+              id: "clip.make_shot",
+              label: "Make shot",
+              icon: Clapperboard,
+              off,
+              onPick: inspect("make"),
             },
-          ],
-        },
-        {
-          id: "clip.mute",
-          label: "Mute",
-          icon: VolumeX,
-          checked: !!c.mute,
-          onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
-        },
-        back && {
-          id: "clip.put_sound_back",
-          label: "Put sound back",
-          icon: Undo2,
-          off,
-          onPick: () => putBack(c, back),
-        },
-        c.link !== undefined && {
-          id: "clip.unlink",
-          label: "Unlink",
-          icon: Unlink,
-          off,
-          onPick: () => commit({ op: "set", clip: c.id, link: null }),
-        },
-        offItem,
-        ...(take && !c.offline ? fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off) : []),
-        ...(take && !c.offline ? clipFadeItems(doc, ti, c, commit, off) : []),
-        "-",
-        ...edit,
-      ];
+          ...g.run,
+        ],
+        take: [
+          ...g.take,
+          replaceItem,
+          take?.kind === "audio" && {
+            id: "clip.save_as_voice",
+            label: "Save as voice…",
+            icon: Mic,
+            onPick: () => setVoiceTake(c.take_id!),
+          },
+          take?.kind === "audio" &&
+            !c.offline &&
+            audioDownloadItem(
+              { id: "clip.download", label: "Download", icon: Download },
+              take.id,
+              setError,
+            ),
+          {
+            id: "clip.mute",
+            label: "Mute",
+            icon: VolumeX,
+            checked: !!c.mute,
+            onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
+          },
+          back && {
+            id: "clip.put_sound_back",
+            label: "Put sound back",
+            icon: Undo2,
+            off,
+            onPick: () => putBack(c, back),
+          },
+          c.link !== undefined && {
+            id: "clip.unlink",
+            label: "Unlink",
+            icon: Unlink,
+            off,
+            onPick: () => commit({ op: "set", clip: c.id, link: null }),
+          },
+        ],
+        time: [
+          ...(take && !c.offline
+            ? fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)
+            : []),
+          ...(take && !c.offline ? clipFadeItems(doc, ti, c, commit, off) : []),
+          {
+            id: "clip.move_to_track",
+            label: "Move to track",
+            icon: ArrowUpDown,
+            off,
+            items: [
+              ...others.map((t) => ({
+                id: `clip.move_to_track.${t.name}`,
+                label: t.name!,
+                onPick: () => commit({ op: "move", clip: c.id, at: c.at!, track: t.name! }),
+              })),
+              doc.tracks.length < 9 && {
+                id: "clip.move_to_track.new",
+                label: "New audio track",
+                icon: Plus,
+                onPick: () =>
+                  edits([
+                    { op: "add_track" },
+                    { op: "move", clip: c.id, at: c.at!, track: newName },
+                  ]),
+              },
+            ],
+          },
+          ...edit.slice(0, -2),
+        ],
+        links: [
+          take &&
+            !c.offline && {
+              id: "clip.use_in_audio",
+              label: "Use in…",
+              icon: ArrowRight,
+              off,
+              onPick: inspect("use"),
+            },
+        ],
+        end: [offItem, ...edit.slice(-1)],
+      });
     } else if (!c.take_id) {
       items = [
         {
@@ -1310,132 +1325,149 @@ export function TimelineEditor({ id }: { id?: string }) {
     } else {
       const made = !!take?.workflow_id && !c.offline;
       const offerKey = (o: S<"TakeOffer">) => `${o.workflow_id} ${o.param}`;
-      const build = (offers: S<"TakeOffer">[] | null): Item[] => [
-        ...(c.offline
-          ? []
-          : offers === null
-            ? [
-                {
-                  id: "clip.offers_loading",
-                  label: "Reading the clip's actions…",
-                  off: "Reading the clip's actions",
-                },
-              ]
-            : offers.map((o) => ({
-                id: `clip.offer.${offerKey(o).replace(" ", ".")}`,
-                label: o.action ?? o.title,
-                icon: Sparkles,
+      const g = take && !c.offline ? takeGroups(take) : { run: [], take: [] }; // plan 56
+      // the shared group order (Menus 1.2)
+      const build = (offers: S<"TakeOffer">[] | null): Item[] =>
+        menuGroups({
+          run: [
+            ...(c.offline
+              ? []
+              : offers === null
+                ? [
+                    {
+                      id: "clip.offers_loading",
+                      label: "Reading the clip's actions…",
+                      off: "Reading the clip's actions",
+                    },
+                  ]
+                : offers.map((o) => ({
+                    id: `clip.offer.${offerKey(o).replace(" ", ".")}`,
+                    label: o.action ?? o.title,
+                    icon: Sparkles,
+                    off,
+                    onPick: inspect(`offer:${offerKey(o)}`),
+                  }))),
+            made && {
+              id: "clip.redo_shot",
+              label: "Redo this shot",
+              icon: RotateCcw,
+              off,
+              onPick: () => setShot({ clip: c.id, redo: true }),
+            },
+            // 1.113 (ClipFit frame 2): made at another size or fps: Re-render with the sequence's size
+            made &&
+              madeAt(take, doc.target) && {
+                id: "clip.rerender_at_size",
+                label: `Re-render at ${doc.target.width} × ${doc.target.height}`,
+                icon: RefreshCw,
                 off,
-                onPick: inspect(`offer:${offerKey(o)}`),
-              }))),
-        replaceItem,
-        made && {
-          id: "clip.redo_shot",
-          label: "Redo this shot",
-          icon: RotateCcw,
-          off,
-          onPick: () => setShot({ clip: c.id, redo: true }),
-        },
-        ...(take && !c.offline ? takeActions(take) : []), // plan 56
-        kind === "video" &&
-          !c.offline && {
-            id: "clip.use_in",
-            label: "Use in",
-            icon: ArrowRight,
-            items: [
-              {
-                id: "clip.use_in.last_frame",
-                label: "Last frame in…",
-                icon: Film,
-                onPick: inspect("last"),
+                onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
               },
-              {
-                id: "clip.use_in.first_frame",
-                label: "First frame in…",
-                icon: Film,
-                onPick: inspect("first"),
+            made && {
+              id: "clip.rerender",
+              label: "Re-render…",
+              icon: RotateCcw,
+              off,
+              onPick: () => (choose(), setDialog("rerender")),
+            },
+            ...g.run,
+          ],
+          take: [
+            ...g.take,
+            replaceItem,
+            ti === 0 &&
+              kind === "video" &&
+              !c.offline &&
+              !!take && {
+                id: "clip.upscale",
+                label: "Upscale…",
+                icon: UpscaleIcon as unknown as LucideIcon,
+                off:
+                  off ??
+                  (clipUpscaleOff(
+                    { video: true, off: !!c.off, take, canvas: doc.target },
+                    upscaleFlows,
+                  ) ||
+                    undefined),
+                onPick: () =>
+                  void ok(
+                    api.GET("/v1/studio/takes/{take_id}", {
+                      params: { path: { take_id: take.id } },
+                    }),
+                  )
+                    .then((t) =>
+                      setUpscaling({ clip: c.id, shot: shotName(c, take.title), take: t }),
+                    )
+                    .catch((e) => setError(message(e))),
               },
-            ],
-          },
-        // 1.113 (ClipFit frame 2): made at another size or fps: Re-render with the sequence's size
-        made &&
-          madeAt(take, doc.target) && {
-            id: "clip.rerender_at_size",
-            label: `Re-render at ${doc.target.width} × ${doc.target.height}`,
-            icon: RefreshCw,
-            off,
-            onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
-          },
-        made && {
-          id: "clip.rerender",
-          label: "Re-render…",
-          icon: RotateCcw,
-          off,
-          onPick: () => (choose(), setDialog("rerender")),
-        },
-        ti === 0 &&
-          kind === "video" &&
-          !c.offline &&
-          !!take && {
-            id: "clip.upscale",
-            label: "Upscale…",
-            icon: UpscaleIcon as unknown as LucideIcon,
-            off:
-              off ??
-              (clipUpscaleOff(
-                { video: true, off: !!c.off, take, canvas: doc.target },
-                upscaleFlows,
-              ) ||
-                undefined),
-            onPick: () =>
-              void ok(
-                api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take.id } } }),
-              )
-                .then((t) => setUpscaling({ clip: c.id, shot: shotName(c, take.title), take: t }))
-                .catch((e) => setError(message(e))),
-          },
-        "-",
-        sounded && {
-          id: "clip.mute_sound",
-          label: "Mute sound",
-          icon: VolumeX,
-          checked: !!c.mute,
-          onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
-        },
-        sounded && {
-          id: "clip.detach_sound",
-          label: "Detach sound",
-          icon: AudioLines,
-          off,
-          onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
-        },
-        ti === 0 &&
-          kind === "video" &&
-          !c.offline &&
-          !!take && {
-            id: "clip.revoice",
-            label: "Revoice…",
-            icon: RevoiceIcon as unknown as LucideIcon,
-            off:
-              off ??
-              (clipRevoiceOff(
-                { sound: !!take.video?.has_audio, detached: !!detachedOf(doc, c) },
-                revoiceFlows,
-              ) ||
-                undefined),
-            onPick: () =>
-              void ok(
-                api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take.id } } }),
-              )
-                .then((t) => setRevoicing({ clip: c.id, shot: shotName(c, take.title), take: t }))
-                .catch((e) => setError(message(e))),
-          },
-        offItem,
-        "-",
-        ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
-        "-",
-        ...edit,
-      ];
+            ti === 0 &&
+              kind === "video" &&
+              !c.offline &&
+              !!take && {
+                id: "clip.revoice",
+                label: "Revoice…",
+                icon: RevoiceIcon as unknown as LucideIcon,
+                off:
+                  off ??
+                  (clipRevoiceOff(
+                    { sound: !!take.video?.has_audio, detached: !!detachedOf(doc, c) },
+                    revoiceFlows,
+                  ) ||
+                    undefined),
+                onPick: () =>
+                  void ok(
+                    api.GET("/v1/studio/takes/{take_id}", {
+                      params: { path: { take_id: take.id } },
+                    }),
+                  )
+                    .then((t) =>
+                      setRevoicing({ clip: c.id, shot: shotName(c, take.title), take: t }),
+                    )
+                    .catch((e) => setError(message(e))),
+              },
+            sounded && {
+              id: "clip.mute_sound",
+              label: "Mute sound",
+              icon: VolumeX,
+              checked: !!c.mute,
+              onPick: () => commit({ op: "set", clip: c.id, mute: !c.mute }),
+            },
+            sounded && {
+              id: "clip.detach_sound",
+              label: "Detach sound",
+              icon: AudioLines,
+              off,
+              onPick: () => commit({ op: "detach", clip: c.id, id: "" }),
+            },
+          ],
+          time: [
+            ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
+            ...edit.slice(0, -2),
+          ],
+          links: [
+            kind === "video" &&
+              !c.offline && {
+                id: "clip.use_in",
+                label: "Use in",
+                icon: ArrowRight,
+                items: [
+                  {
+                    id: "clip.use_in.last_frame",
+                    label: "Last frame in…",
+                    icon: Film,
+                    onPick: inspect("last"),
+                  },
+                  {
+                    id: "clip.use_in.first_frame",
+                    label: "First frame in…",
+                    icon: Film,
+                    onPick: inspect("first"),
+                  },
+                ],
+              },
+          ],
+          end: [offItem, ...edit.slice(-1)],
+        });
       return {
         title,
         items: build(null),
