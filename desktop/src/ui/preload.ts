@@ -20,4 +20,8 @@ contextBridge.exposeInMainWorld('helm', {
   vmHello: () => ipcRenderer.invoke('vm-hello'),
   vmSave: (vm) => ipcRenderer.invoke('vm-save', vm),
   onTheme: (cb) => ipcRenderer.on('theme', (_e, t) => cb(String(t))),
+  // the settings window's Claude Code row (plan 63 phase H): its state; connect | disconnect | get
+  ccHello: () => ipcRenderer.invoke('cc-hello'),
+  cc: (action) => ipcRenderer.invoke('cc', String(action)),
+  onCc: (cb) => ipcRenderer.on('cc', (_e, s) => cb(s)),
 } satisfies HelmApi);

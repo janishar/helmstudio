@@ -1,7 +1,8 @@
 // The settings window (plan 62 P10; RedesignPipelinesEntry P11, HubSystem S12): the VM's size (CPUs, memory, disk) as
 // steppers within this Mac's limits (rules.ts vmLimits), in the studio's theme. Save checks it in the main process, which
-// asks Restart now or Later. Text goes in with textContent only.
-import type { VmKey, VmState } from '../types';
+// asks Restart now or Later. Then Claude Code (P13, plan 63 phase H): one status line, one button. Text goes in with
+// textContent only.
+import type { CcState, VmKey, VmState } from '../types';
 import { followTheme } from './theme';
 
 followTheme();
@@ -74,8 +75,30 @@ function render({ vm, limits }: VmState) {
     msg.textContent = r.error || (r.later ? 'Saved · used at the next start' : '');
   });
   const box = el('div', 'set');
-  box.append(head, rows, el('p', 'xs mut', 'Models use the Mac, not the VM.'), msg, act);
+  box.append(head, rows, el('p', 'xs mut', 'Models use the Mac, not the VM.'), msg, act, el('h2', 'd', 'Claude Code'), ccRow);
   root.replaceChildren(box);
 }
+
+// the Claude Code row: [dot, line, button (action)] per state
+const ccRow = el('div', 'vr cc');
+const CC: Record<CcState['state'], [string, string, string, string]> = {
+  off: ['bd', 'Not connected', 'Connect', 'connect'],
+  busy: ['bw', 'Connecting…', '', ''],
+  on: ['ok', 'Connected', 'Disconnect', 'disconnect'],
+  none: ['bd', 'Claude Code not found', 'Get it', 'get'],
+  failed: ['bf', '', 'Retry', 'connect'],
+};
+function renderCc(s: CcState) {
+  const [dot, line, label, action] = CC[s.state] || CC.off;
+  const kids: Node[] = [el('i', `dot ${dot}`), el('span', 'grow', s.reason || line)];
+  if (label) {
+    const b = el('button', action === 'connect' && s.state === 'off' ? 'pri sm2' : 'ghost sm2', label);
+    b.addEventListener('click', () => ((b.disabled = true), window.helm.cc(action)));
+    kids.push(b);
+  }
+  ccRow.replaceChildren(...kids);
+}
+window.helm.onCc(renderCc);
+window.helm.ccHello().then(renderCc);
 
 window.helm.vmHello().then(render);
