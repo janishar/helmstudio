@@ -9,6 +9,7 @@ import { ChevronLeft, X } from "lucide-react";
 import { THEMES } from "@/lib/themes";
 import { progressText, type UploadProgress } from "@/lib/takes";
 import { OUTAGE_TEXT, useHealth } from "@/lib/health";
+import { desktop } from "@/lib/desktop";
 
 /** Logo A's mark (docs/brand/logo/a-as-drawn), 24 grid: `arch`, then `stem` for the stem and the playhead flag. */
 export function MarkPaths({
@@ -78,6 +79,16 @@ export function ThemeSelect({ id, className }: { id: string; className?: string 
       ))}
     </select>
   );
+}
+
+/** Tells the Mac app the theme in use, so its own windows (Settings, updates, start) follow it (RedesignHubSystem S12).
+ * Renders nothing; in a browser there is no bridge and it does nothing. */
+export function DesktopTheme() {
+  const { theme } = useTheme();
+  useEffect(() => {
+    if (theme) desktop()?.setTheme?.(theme);
+  }, [theme]);
+  return null;
 }
 
 /** A small "i" button whose popover holds an explanation, so the screen itself stays short. */

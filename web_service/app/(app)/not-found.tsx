@@ -1,12 +1,16 @@
-/** An unknown signed-in route, in the quiet style of the later-section placeholder; the dock stays (the [...section] page already titles it "Not found"). */
+import Link from "next/link";
+
+/** An unknown signed-in route (RedesignHubSystem S12): the dock stays, "Not found" and Home. */
 export default function NotFound() {
   return (
     <main
       id="main"
-      className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center"
+      className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center"
     >
       <h1 className="font-display text-[22px] font-bold">Not found</h1>
-      <p className="text-t2">Nothing lives at this address.</p>
+      <Link href="/" className="chip">
+        Home
+      </Link>
     </main>
   );
 }

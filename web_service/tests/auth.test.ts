@@ -412,11 +412,11 @@ describe("a signed-in user at /welcome", () => {
 describe("a session the API refused", () => {
   it("clears both cookies and keeps a safe next", () => {
     const res = expiredGET(new NextRequest("http://web/signin/expired?next=%2Fadmin%3Fx%3D1"));
-    expect(res.headers.get("location")).toBe("http://web/signin?next=%2Fadmin%3Fx%3D1");
+    expect(res.headers.get("location")).toBe("http://web/signin?next=%2Fadmin%3Fx%3D1&ended=1");
     expect(res.cookies.get(ACCESS_COOKIE)?.value).toBe("");
     expect(res.cookies.get(REFRESH_COOKIE)?.value).toBe("");
     const evil = expiredGET(new NextRequest("http://web/signin/expired?next=%2F%2Fevil.com"));
-    expect(evil.headers.get("location")).toBe("http://web/signin?next=%2F");
+    expect(evil.headers.get("location")).toBe("http://web/signin?next=%2F&ended=1");
   });
 
   it("tells the layout the page's path, whatever the browser sent", async () => {

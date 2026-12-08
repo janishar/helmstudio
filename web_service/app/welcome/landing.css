@@ -80,6 +80,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   height: 52px;
   padding: 0 26px;
   border: 0;
@@ -266,6 +267,13 @@
   font-size: 13px;
   font-weight: 600;
   text-align: center;
+}
+.lp .chain .sc {
+  min-width: 0;
+  padding: 8px 10px;
+  gap: 2px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 .lp .ar {
   flex: 0 0 14px;

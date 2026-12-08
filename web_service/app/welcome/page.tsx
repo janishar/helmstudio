@@ -117,7 +117,37 @@ const pic = (src: string, t: string, style?: CSSProperties, eager = false) => (
 const strip = (src: string, t: string, flex: number) =>
   pic(src, t, { flex, aspectRatio: "auto", height: 46 });
 
-/** Route /welcome, shown at / to a signed-out visitor (proxy.ts): the landing page (docs/mock/Landing.dc.html). */
+/** Where the Mac app and the install docs live. */
+const RELEASES = "https://github.com/janishar/helmstudio/releases/latest";
+const DOCS = "https://helmstudio.in/start/install/";
+
+/** An icon from ICONS as a 16 px line glyph in the text colour (a button's, a heading's). */
+const glyph = (name: keyof typeof ICONS) => (
+  <svg
+    aria-hidden
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {ICONS[name]}
+  </svg>
+);
+
+/** The Apple mark for the Mac app (lucide has none): a 16 px glyph in the text colour. */
+function Apple() {
+  return (
+    <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.4.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1ZM13.9 4.9c.7-.9 1.2-2 1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.2.1 2.3-.6 3.1-1.5Z" />
+    </svg>
+  );
+}
+
+/** Route /welcome, shown at / to a signed-out visitor (proxy.ts): the landing page (docs/mock/Landing.dc.html; RedesignPipelinesEntry P9: the hero and Get it). */
 export default function Landing() {
   return (
     <div className="lp">
@@ -162,160 +192,76 @@ export default function Landing() {
             paddingBottom: 104,
           }}
         >
-          <div style={{ flex: "1 1 500px", ...col(26) }}>
-            <span className="pill" style={{ alignSelf: "flex-start" }}>
-              <i />
-              Self-hosted
-            </span>
+          <div style={{ flex: "1 1 460px", ...col(28) }}>
             <h1
               className="d"
-              style={{ fontSize: 64, lineHeight: "66px", letterSpacing: "-.025em" }}
+              style={{ fontSize: 64, lineHeight: "68px", letterSpacing: "-.025em", maxWidth: 560 }}
             >
-              Wire the models.
-              <br />
-              <span style={{ color: "var(--a1)" }}>Direct</span> the film.
+              Your own image and video studio
             </h1>
-            <p className="p" style={{ fontSize: 18, lineHeight: "28px" }}>
-              Image and video generation for your team, on your own GPUs. Build a workflow once,
-              then shoot takes from it.
-            </p>
-            <div style={wrapRow(14)}>
+            <div style={wrapRow(12)}>
               <Link className="b1" href="/signin">
                 Sign in
               </Link>
-              <a className="b2" href="#selfhost">
-                Host it yourself
+              <a className="b2" href="#get">
+                <Apple />
+                Mac app
+              </a>
+              <a className="b2" href="#get">
+                {glyph("servers")}
+                Self-host
               </a>
             </div>
           </div>
-
           <div
-            aria-label="A workflow graph that becomes a studio"
+            aria-label="Takes, and the pipeline that made them"
             role="img"
             className="hero-art"
-            style={{ flex: "0 1 560px", position: "relative", height: 580, minWidth: 320 }}
+            style={{ flex: "1 1 520px", position: "relative", minWidth: 320 }}
           >
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 12 }}>
+              {pic("fox-dusk-43", "t1", undefined, true)}
+              {pic("mara-street", "t2", undefined, true)}
+              {pic("sneaker-splash", "t3", undefined, true)}
+              {pic("outpost-saltflat", "t4", undefined, true)}
+              {pic("mara-umbrella", "t1", undefined, true)}
+              {pic("mara-train", "t2", undefined, true)}
+            </div>
             <div
+              className="card chain"
               style={{
                 position: "absolute",
-                left: 0,
-                top: 0,
-                width: 410,
-                height: 250,
-                borderRadius: "30px 30px 30px 12px",
-                background: "var(--p0)",
-                transform: "rotate(-4deg)",
-                boxShadow:
-                  "inset 0 1px 0 rgba(255,255,255,.08), 0 40px 60px -24px color-mix(in srgb, var(--shd) 90%, transparent)",
+                left: -24,
+                bottom: -40,
+                width: "max-content",
+                padding: 12,
+                flexDirection: "row",
+                flexWrap: "nowrap",
+                alignItems: "center",
+                gap: 6,
               }}
             >
-              <svg
-                aria-hidden
-                width="410"
-                height="250"
-                viewBox="0 0 410 250"
-                fill="none"
-                stroke="var(--a1)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                style={{ position: "absolute", inset: 0, opacity: 0.8 }}
-              >
-                <path d="M124 74h28M256 74h28M204 152v-50M336 102v50" />
-                <path d="M256 180c40 0 4-92 28-98" stroke="var(--a2)" />
-              </svg>
               {(
                 [
-                  ["Prompt", "Text", 20, 46],
-                  ["Encode", "Conditioning", 152, 46],
-                  ["Sample", "Latent", 284, 46],
-                  ["Model", "qwen-image", 152, 152],
-                  ["Decode", "Image", 284, 152],
+                  ["Inputs", "12 rows"],
+                  ["Qwen Image", "Image · 1024"],
+                  ["Judge", "Keep best 1"],
+                  ["LTX video", "Video · 5 s"],
+                  ["Gate", "Score ≥ 7"],
+                  ["Out", "Collection"],
                 ] as const
-              ).map(([name, out, left, top]) => (
-                <div key={name} className="nd" style={{ left, top }}>
-                  {name}
-                  <small>{out}</small>
+              ).map(([name, note], i) => (
+                <div key={name} style={{ display: "contents" }}>
+                  {i > 0 && <span className="ar" />}
+                  <div className="sc">
+                    {name}
+                    <small>{note}</small>
+                  </div>
                 </div>
               ))}
             </div>
-            <div
-              style={{
-                position: "absolute",
-                right: 0,
-                top: 312,
-                width: 440,
-                padding: 20,
-                borderRadius: "34px 34px 34px 14px",
-                background: "var(--s1)",
-                backgroundImage:
-                  "linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,0) 46%)",
-                transform: "rotate(2.5deg)",
-                boxShadow:
-                  "inset 0 1px 0 rgba(255,255,255,.1), 0 48px 70px -26px color-mix(in srgb, var(--shd) 95%, transparent)",
-                ...col(14),
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Ic name="create" c="c1" small />
-                <span style={{ fontWeight: 600 }}>Create</span>
-                <span className="m" style={{ fontSize: 11, color: "var(--t2)" }}>
-                  Qwen Image
-                </span>
-              </div>
-              <div
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: "16px 16px 16px 6px",
-                  background: "var(--in)",
-                  fontSize: 13,
-                  lineHeight: "20px",
-                  color: "var(--t1b)",
-                }}
-              >
-                <span style={{ color: "var(--a1)" }}>@mara</span> in the rain, neon city at night,
-                long lens
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
-                {pic("mara-street", "t1", undefined, true)}
-                {pic(
-                  "mara-looks-back",
-                  "t2",
-                  { outline: "2px solid var(--a1)", outlineOffset: 2 },
-                  true,
-                )}
-                {pic("mara-umbrella", "t3", undefined, true)}
-                {pic("mara-train", "t4", undefined, true)}
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span className="pill" style={{ height: 30, fontSize: 12 }}>
-                  16:9
-                </span>
-                <span className="pill" style={{ height: 30, fontSize: 12 }}>
-                  4 takes
-                </span>
-                {grow}
-                <span className="b1 sm" style={{ height: 36 }}>
-                  Generate
-                </span>
-              </div>
-            </div>
-            <span
-              className="pill"
-              style={{
-                position: "absolute",
-                right: 8,
-                top: 262,
-                background: "var(--s3)",
-                transform: "rotate(3deg)",
-                boxShadow: "0 16px 24px -10px color-mix(in srgb, var(--shd) 85%, transparent)",
-              }}
-            >
-              <i />
-              Same workflow, two views
-            </span>
           </div>
         </section>
-
         <section id="rooms" className="wrap" style={{ ...col(40), paddingBottom: 112 }}>
           <div style={col(14)}>
             <span className="eb">
@@ -574,51 +520,43 @@ export default function Landing() {
           </div>
         </section>
 
-        <section id="selfhost" className="wrap" style={{ paddingBottom: 96 }}>
-          <div
-            className="card"
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 48,
-              padding: 56,
-              borderRadius: "44px 44px 44px 16px",
-              background: "var(--s2)",
-              backgroundImage:
-                "radial-gradient(700px 380px at 100% 0%, color-mix(in srgb, var(--a1) 16%, transparent), transparent 65%), linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0) 46%)",
-            }}
-          >
-            <div style={{ flex: "1 1 380px", ...col(20) }}>
-              <h2
-                className="d"
-                style={{
-                  fontSize: 52,
-                  lineHeight: "54px",
-                  letterSpacing: "-.015em",
-                  textWrap: "balance",
-                }}
-              >
-                Two commands, then sign in.
-              </h2>
-              <p className="p">
-                Got an account from your admin? Sign in. Hosting for a team? Set the admin account
-                in .env, then start the stack.
-              </p>
-              <div style={wrapRow(14)}>
+        <section
+          id="get"
+          className="wrap"
+          style={{ ...col(32), alignItems: "center", paddingBottom: 96 }}
+        >
+          <h2 className="d h2">Get it</h2>
+          <div style={{ ...wrapRow(24), justifyContent: "center", width: "100%" }}>
+            <article className="card" style={{ flex: "0 1 420px", minHeight: 220 }}>
+              <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <Apple />
+                Mac
+              </h3>
+              <p>First run creates the admin</p>
+              <div style={{ ...wrapRow(8), marginTop: "auto" }}>
+                <a className="b1" href={RELEASES}>
+                  Download
+                </a>
+              </div>
+            </article>
+            <article id="selfhost" className="card" style={{ flex: "0 1 420px", minHeight: 220 }}>
+              <h3 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                {glyph("servers")}
+                Server
+              </h3>
+              <pre className="code">
+                <b>$</b> docker compose up -d{"\n"}
+                <b>$</b> make runners
+              </pre>
+              <div style={{ ...wrapRow(8), marginTop: "auto" }}>
                 <Link className="b1" href="/signin">
                   Sign in
                 </Link>
+                <a className="b2" href={DOCS}>
+                  Docs
+                </a>
               </div>
-            </div>
-            <pre className="code" style={{ flex: "1 1 380px", minWidth: 0 }}>
-              <u># services, in containers</u>
-              {"\n"}
-              <b>$</b> docker compose up -d{"\n"}
-              <u># GPU runners, native on each Mac</u>
-              {"\n"}
-              <b>$</b> make runners
-            </pre>
+            </article>
           </div>
         </section>
       </main>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// The landing page (docs/mock/Landing.dc.html): the board's words, every Sign in going to /signin, and the nav's
+// The landing page (docs/mock/Landing.dc.html, RedesignPipelinesEntry P9): the board's words, every Sign in going to /signin, and the nav's
 // anchors landing on the page's own sections; the board pictures on the landing and sign-in tiles.
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -14,31 +14,33 @@ afterEach(cleanup);
 it("shows the board's sections and sends every Sign in to /signin", () => {
   const { container } = render(<Landing />);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
-    "Wire the models.Direct the film.",
+    "Your own image and video studio",
   );
   expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
     "Four rooms. One gallery between them.",
     "Batches that check their own work.",
     "Runs where your GPUs are.",
     "A model is one pack.",
-    "Two commands, then sign in.",
+    "Get it",
   ]);
   const signIns = screen.getAllByRole("link", { name: "Sign in" });
   expect(signIns).toHaveLength(3);
   for (const a of signIns) expect(a.getAttribute("href")).toBe("/signin");
+  // RedesignPipelinesEntry P9: Mac app and Self-host go to Get it; Download is the latest release
+  for (const name of ["Mac app", "Self-host"])
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe("#get");
+  expect(screen.getByRole("link", { name: "Download" }).getAttribute("href")).toBe(
+    "https://github.com/janishar/helmstudio/releases/latest",
+  );
 
   const nav = screen.getByRole("navigation", { name: "Site" });
   for (const a of nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'))
     expect(container.querySelector(a.getAttribute("href")!)).not.toBeNull();
-  expect(
-    container.querySelector(
-      screen.getByRole("link", { name: "Host it yourself" }).getAttribute("href")!,
-    ),
-  ).not.toBeNull();
+  expect(container.querySelector("#get")).not.toBeNull();
 
   expect(screen.getByLabelText("Theme").tagName).toBe("SELECT");
   expect(container.querySelector("#selfhost pre")?.textContent).toBe(
-    "# services, in containers\n$ docker compose up -d\n# GPU runners, native on each Mac\n$ make runners",
+    "$ docker compose up -d\n$ make runners",
   );
   expect(container.querySelector("#models pre")?.textContent).toContain(
     "  turbo: {dir: Qwen-Image-2.1-Turbo, shares: [text_encoder, vae]}\ncomponents:",
@@ -73,16 +75,21 @@ it("shows logo A's lockup in the header and footer, and the mark in the sign-in 
 it("puts the board's pictures in the hero takes and the sign-in tiles, decorative only", () => {
   const { container } = render(<Landing />);
   const imgs = [...container.querySelectorAll<HTMLImageElement>("img.tk")];
-  expect(imgs).toHaveLength(13);
-  expect(imgs.slice(0, 4).map((i) => i.getAttribute("src"))).toEqual(
-    ["mara-street", "mara-looks-back", "mara-umbrella", "mara-train"].map(
-      (n) => `/showcase/${n}.jpg`,
-    ),
+  expect(imgs).toHaveLength(15);
+  expect(imgs.slice(0, 6).map((i) => i.getAttribute("src"))).toEqual(
+    [
+      "fox-dusk-43",
+      "mara-street",
+      "sneaker-splash",
+      "outpost-saltflat",
+      "mara-umbrella",
+      "mara-train",
+    ].map((n) => `/showcase/${n}.jpg`),
   );
   for (const i of imgs) expect(i.getAttribute("alt")).toBe("");
-  expect(imgs[0].getAttribute("loading")).toBe("eager");
-  expect(imgs[12].getAttribute("loading")).toBe("lazy");
-  expect(container.textContent).toContain("@mara in the rain, neon city at night, long lens");
+  expect(imgs[5].getAttribute("loading")).toBe("eager");
+  expect(imgs[14].getAttribute("loading")).toBe("lazy");
+  expect(container.textContent).toContain("Judge" + "Keep best 1");
   expect(container.textContent).toContain("Kept take 2. Shoe is sharp, no logo, horizon level.");
   cleanup();
 
@@ -98,12 +105,5 @@ it("puts the board's pictures in the hero takes and the sign-in tiles, decorativ
       "mara-portrait",
     ].map((n) => `url("/showcase/${n}.jpg")`),
   );
-  expect(tiles.map((t) => t.textContent)).toEqual([
-    "Qwen Image 2.1",
-    "▶ LTX-2.5",
-    "take",
-    "Qwen Image 2.1",
-    "▶ LTX-2.5",
-    "take",
-  ]);
+  expect(tiles.map((t) => t.textContent)).toEqual(["", "", "", "", "", ""]); // P12: no labels
 });
