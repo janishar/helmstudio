@@ -160,4 +160,16 @@ fixes go in with the build.
 Built (feat/connect-claude-code): the board note says "from the studio window's cookie", the dialog lost its
 `~/.claude.json` line; "ours" is any command ending `<name>helmstudio<name>.app/Contents/Resources/bin/helm` (case
 ignored: the bundle is `helmstudio.app` today); Disconnect is best effort at each part and always ends Not connected;
-the name stays `helmstudio`. A write of app.json that fails shows "Sign-in failed". API 1.146. Plan 31 has the build.
+the name stays `helmstudio`. A write of app.json that fails shows "Sign-in failed". API 1.147 (1.146 went to row 4).
+Plan 31 has the build.
+
+Review fixes (2026-12-08, decided alone under "Approve, defaults"): `POST /auth/session` also takes the studio's own
+`refresh_token` (its `helm_rt` cookie), checked against the access token's session and not spent, so an access token
+alone never becomes a 30-day session; Kong rate-limits it with sign-in and refresh. helm refreshes under a file lock
+(`<file>.lock`) after reading the file again, takes another helm's newer tokens instead of sending a spent one (two
+Claude Code sessions no longer sign each other out), writes the file whole (temp then rename), and reads app.json again
+when the app seems gone or helm mcp started before Connect (a new port, a new Connect). For app.json helm uses only its
+key file, never a shell's `HELM_API_KEY`. A refused, reset or closed connection or a connect timeout (5 s) is "HelmStudio
+app not running". A project's own `helmstudio` (local scope in `~/.claude.json`) counts as in the way: Not connected,
+and Connect asks Replace / Cancel and removes it in that folder. A bad answer from `/auth/session` is "Sign-in failed".
+Not done: a record of new sessions (sign-in has none either); `.mcp.json` project files are not looked for.

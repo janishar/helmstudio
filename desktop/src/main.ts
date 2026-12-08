@@ -596,7 +596,7 @@ const ccCtx = (): cc.Ctx => ({
   home: app.getPath('home'),
   helm: path.join(res, 'bin', 'helm'),
   url: cfg.studioUrl,
-  httpUrl: `http://127.0.0.1:${cfg.composeEnv.KONG_HTTP_PORT}`,
+  httpUrl: rules.httpUrl(cfg),
   secrets: path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS),
   run,
 });
@@ -618,7 +618,10 @@ async function ccAct(e: IpcMainInvokeEvent, action: unknown) {
     .connect({
       ...ccCtx(),
       ready: phase === 'ready' && !fake,
-      token: async () => (await jar.get({ url: cfg.studioUrl, name: 'helm_at' }))[0]?.value || null,
+      tokens: async () => {
+        const [at, rt] = await Promise.all(['helm_at', 'helm_rt'].map(async (name) => (await jar.get({ url: cfg.studioUrl, name }))[0]?.value));
+        return at && rt ? { access: at, refresh: rt } : null;
+      },
       reload: () =>
         new Promise<void>((done) => {
           if (!studioWin || studioWin.isDestroyed() || studioPage) return done();

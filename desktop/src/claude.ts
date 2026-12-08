@@ -16,17 +16,28 @@ export const isOurs = (command: unknown) => typeof command === 'string' && OURS.
 
 export const appJson = (home: string) => path.join(home, '.config', 'helm', 'app.json');
 
-// Claude Code's user-scope helmstudio server (~/.claude.json mcpServers), read only; null when none
-export function entry(home: string): { command?: unknown } | null {
+// ~/.claude.json, read only ({} when none)
+function claudeJson(home: string): { mcpServers?: Record<string, { command?: unknown }>; projects?: Record<string, { mcpServers?: Record<string, { command?: unknown }> }> } {
   try {
-    return JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')).mcpServers?.helmstudio ?? null;
+    return JSON.parse(fs.readFileSync(path.join(home, '.claude.json'), 'utf8')) || {};
   } catch {
-    return null;
+    return {};
   }
 }
 
-// Connected: Claude Code runs this app's helm and app.json is there
-export const connected = (home: string, helm: string) => entry(home)?.command === helm && fs.existsSync(appJson(home));
+// Claude Code's user-scope helmstudio server (~/.claude.json mcpServers); null when none
+export const entry = (home: string): { command?: unknown } | null => claudeJson(home).mcpServers?.helmstudio ?? null;
+
+// local-scope helmstudio servers (~/.claude.json projects[dir].mcpServers) other than this helm, in folders still there:
+// Claude Code prefers them there over the user-scope one
+export const shadows = (home: string, helm: string) =>
+  Object.entries(claudeJson(home).projects || {})
+    .filter(([dir, p]) => p?.mcpServers?.helmstudio && p.mcpServers.helmstudio.command !== helm && fs.existsSync(dir))
+    .map(([dir, p]) => ({ dir, command: p.mcpServers!.helmstudio.command }));
+
+// Connected: Claude Code runs this app's helm (no project's own server in its way) and app.json is there
+export const connected = (home: string, helm: string) =>
+  entry(home)?.command === helm && !shadows(home, helm).length && fs.existsSync(appJson(home));
 
 // `claude`: on PATH, in its usual install folders, else a login shell's (an app opened from Finder has a short PATH)
 export async function findClaude(home: string, run: Exec, dirs = (process.env.PATH || '').split(':')): Promise<string | null> {
@@ -79,8 +90,8 @@ async function signOut(c: Ctx, s: { access_token?: string; refresh_token?: strin
 
 export interface Connect extends Ctx {
   ready: boolean; // the stack started
-  token: () => Promise<string | null>; // the studio window's access token (its helm_at cookie)
-  reload: () => Promise<void>; // reload the studio window once (it refreshes its token)
+  tokens: () => Promise<{ access: string; refresh: string } | null>; // the studio window's (its helm_at and helm_rt cookies)
+  reload: () => Promise<void>; // reload the studio window once (it refreshes its tokens)
   replace: () => Promise<boolean>; // another helmstudio server is there: Replace (true) or Cancel
 }
 
@@ -89,15 +100,25 @@ export async function connect(c: Connect): Promise<CcState> {
   const claude = c.claude === undefined ? await findClaude(c.home, c.run) : c.claude;
   if (!claude) return { state: 'none' };
   if (!c.ready) return { state: 'failed', reason: 'Stack not running' };
-  let s: { access_token: string; refresh_token: string; user?: { email?: string } };
+  let r: Response;
   try {
-    const ask = async () => post(c, '/auth/session', 'POST', bearer((await c.token()) || ''));
-    let r = await ask();
+    // the studio's own refresh token proves the session (API 1.147); checked, never spent
+    const ask = async () => {
+      const t = await c.tokens();
+      return post(c, '/auth/session', 'POST', bearer(t?.access || ''), { refresh_token: t?.refresh || '' });
+    };
+    r = await ask();
     if (r.status === 401) (await c.reload(), (r = await ask()));
-    if (r.status !== 201) return { state: 'failed', reason: 'Sign-in failed' };
-    s = (await r.json()) as typeof s;
   } catch {
     return { state: 'failed', reason: 'Stack not running' };
+  }
+  let s: { access_token: string; refresh_token: string; user?: { email?: string } };
+  try {
+    if (r.status !== 201) throw new Error(`${r.status}`);
+    s = (await r.json()) as typeof s;
+    if (!s?.access_token || !s.refresh_token) throw new Error('no tokens');
+  } catch {
+    return { state: 'failed', reason: 'Sign-in failed' };
   }
   const file = appJson(c.home);
   const undo = async () => (fs.rmSync(file, { force: true }), signOut(c, s));
@@ -125,11 +146,13 @@ export async function connect(c: Connect): Promise<CcState> {
     return { state: 'failed', reason: 'Sign-in failed' };
   }
   const old = entry(c.home);
-  if (old && !isOurs(old.command) && !(await c.replace())) {
+  const local = shadows(c.home, c.helm);
+  if (((old && !isOurs(old.command)) || local.some((l) => !isOurs(l.command))) && !(await c.replace())) {
     await undo();
     return { state: 'off' };
   }
   try {
+    for (const l of local) await c.run(claude, ['mcp', 'remove', 'helmstudio', '--scope', 'local'], { cwd: l.dir });
     if (old) await c.run(claude, ['mcp', 'remove', 'helmstudio', '--scope', 'user']);
     // no key, token or URL in it: helm finds them in app.json
     await c.run(claude, ['mcp', 'add-json', 'helmstudio', JSON.stringify({ type: 'stdio', command: c.helm, args: ['mcp'], env: {} }), '--scope', 'user']);
@@ -157,8 +180,13 @@ export async function disconnect(c: Ctx): Promise<CcState> {
 
 // each start while connected: app.json's url follows a port picked meanwhile (2c)
 export function keepUrl(home: string, helm: string, url: string) {
-  if (!connected(home, helm)) return;
   const file = appJson(home);
+  if (entry(home)?.command !== helm || !fs.existsSync(file)) return;
   const a = JSON.parse(fs.readFileSync(file, 'utf8'));
-  if (a.url !== url) fs.writeFileSync(file, JSON.stringify({ ...a, url }, null, 2), { mode: 0o600 });
+  if (a.url === url) return;
+  // a whole new file put in place (helm writes it the same way): a running helm never reads half of one.
+  // ponytail: no lock shared with helm's app.json.lock (Node has no flock); a refresh in the same millisecond at start-up
+  // could be overwritten by its older tokens, and that helm then answers Not signed in until Connect again.
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify({ ...a, url }, null, 2), { mode: 0o600 });
+  fs.renameSync(`${file}.tmp`, file);
 }
