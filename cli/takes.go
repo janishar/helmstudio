@@ -123,7 +123,7 @@ func uploadCmd(args []string, stdout io.Writer) error {
 // a tag or an m4a from a video.
 var audioTypes = map[string]string{".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4"}
 
-// upload stores a png, jpeg or webp image, a wav, mp3 or m4a sound, or (API 1.151) an H.264 mp4 video, as a take:
+// upload stores a png, jpeg or webp image, a wav, mp3 or m4a sound, or (API 1.152) an H.264 mp4 video, as a take:
 // start the upload, PUT the bytes to the signed link (a video's poster to its own), complete it. A sound needs its
 // length: durationS if given, else the WAV header, else ffprobe. sound is its class (absent: voice). A video's facts
 // are ffprobe's, its poster frame 0 by ffmpeg.

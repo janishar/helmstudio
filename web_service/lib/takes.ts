@@ -337,7 +337,7 @@ export const UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
 export const AUDIO_TYPES = ["audio/wav", "audio/mpeg", "audio/mp4"] as const;
 /** A file input's accept for audio: the types and the extensions browsers may not type. */
 export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a"].join(",");
-/** API 1.151: the videos a browser may upload (converted to H.264 MP4 when they are not one). */
+/** API 1.152: the videos a browser may upload (converted to H.264 MP4 when they are not one). */
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export const VIDEO_ACCEPT = [...VIDEO_TYPES, ".mp4", ".mov", ".webm", ".m4v"].join(",");
 export const MAX_UPLOAD = 52_428_800;
@@ -359,7 +359,7 @@ export const isAudio = (type: string) => (AUDIO_TYPES as readonly string[]).incl
 export const isVideo = (type: string) => (VIDEO_TYPES as readonly string[]).includes(type);
 
 /** Why a file can't be uploaded (worded like studio_service's 422), or null. `audio` false: images only; `video` (API
- * 1.151) too. The type is the dropped file's; the cap is checked on the file that uploads, once optimised
+ * 1.152) too. The type is the dropped file's; the cap is checked on the file that uploads, once optimised
  * (`checkSize`). */
 export function checkFile(
   f: { type: string; size: number; name?: string },
@@ -380,7 +380,7 @@ export function checkFile(
   if (f.size < 1) return "file is empty";
   return null;
 }
-/** The cap on the file that uploads: 50 MB, a video (API 1.151) 2 GB. */
+/** The cap on the file that uploads: 50 MB, a video (API 1.152) 2 GB. */
 export const checkSize = (b: Blob, type = "") =>
   type === "video/mp4"
     ? b.size > MAX_VIDEO_UPLOAD
@@ -500,7 +500,7 @@ const defaultIO: UploadIO = {
 export type UploadOptions = {
   /** audio too (a wav, mp3 or m4a) */
   audio?: boolean;
-  /** API 1.151: video too (mp4, mov, webm; converted to H.264 MP4 when it is not one) */
+  /** API 1.152: video too (mp4, mov, webm; converted to H.264 MP4 when it is not one) */
   video?: boolean;
   /** a voice clip for cloning (the voice picker's Clone from a clip): never converted, the clone reads the WAV */
   asIs?: boolean;

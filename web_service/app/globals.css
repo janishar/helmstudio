@@ -3755,7 +3755,7 @@
 .ast .att-chip.bad {
   box-shadow: inset 0 0 0 1px var(--bad);
 }
-/* API 1.151 (board Assistant 12h): a video's poster with a small ▶ */
+/* API 1.152 (board Assistant 12h): a video's poster with a small ▶ */
 .ast .att-chip i.vid {
   position: relative;
   background-size: cover;

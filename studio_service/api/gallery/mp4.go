@@ -7,7 +7,7 @@ import (
 	"math"
 )
 
-// mp4Facts is what an MP4's moov box says of its first video track (API 1.151: an upload's facts come from the file,
+// mp4Facts is what an MP4's moov box says of its first video track (API 1.152: an upload's facts come from the file,
 // not the client).
 type mp4Facts struct {
 	Codec         string // the sample entry's fourcc: avc1 / avc3 for H.264

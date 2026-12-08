@@ -152,7 +152,7 @@ func TestLoraUpload(t *testing.T) {
 	if got := put("u/"+owner+"/loras/"+id+".mp4", 5, "video/mp4", "hello"); got != 415 {
 		t.Errorf("video/mp4 outside imports and uploads: %d", got)
 	}
-	if got := put("u/"+owner+"/uploads/"+id+".mp4", 5, "video/mp4", "hello"); got != 204 { // API 1.151: a video upload
+	if got := put("u/"+owner+"/uploads/"+id+".mp4", 5, "video/mp4", "hello"); got != 204 { // API 1.152: a video upload
 		t.Errorf("video upload PUT: %d", got)
 	}
 	if got := put("u/"+owner+"/uploads/"+id+".poster.webp", 5, "image/webp", "hello"); got != 204 {

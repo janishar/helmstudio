@@ -16,7 +16,7 @@ import {
 
 const LIMITS = { image_max_side: 8192 };
 
-describe("a video's plan (API 1.151)", () => {
+describe("a video's plan (API 1.152)", () => {
   const m = { mp4: true, codec: "avc", audio: "aac", width: 1920, height: 1080, fps: 30 };
   it("uploads an H.264 MP4 within the caps as it is", () => {
     expect(videoPlan(m)).toEqual({ asIs: true, size: undefined, fps: undefined });

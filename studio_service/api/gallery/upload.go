@@ -44,7 +44,7 @@ const headBytes = 1 << 20
 var formats = map[string]string{"image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp"}
 
 // CreateUpload stores a pending take and signs the PUT link for its key u/<caller>/uploads/<take_id>.<ext>; a video
-// (API 1.151) keeps its declared facts as an import's (import_wait) and gets its poster's link too.
+// (API 1.152) keeps its declared facts as an import's (import_wait) and gets its poster's link too.
 func (s *Service) CreateUpload(ctx context.Context, caller common.Caller, body *dto.UploadCreate) (dto.Upload, error) {
 	id := utility.NewID()
 	ext := dto.UploadTypes[body.ContentType]
@@ -90,7 +90,7 @@ func (s *Service) CompleteUpload(ctx context.Context, caller common.Caller, id s
 		row, err = take(ctx, tx, `SELECT `+model.TakeCols+` FROM takes t WHERE t.id = $1 AND t.source = 'upload'
 			AND t.deleted_at IS NULL AND (t.ready OR t.created_at > clock_timestamp() - make_interval(secs => $2))`,
 			id, UploadTTL.Seconds())
-		if err == nil && row.Kind == "video" { // API 1.151: its declared facts
+		if err == nil && row.Kind == "video" { // API 1.152: its declared facts
 			var raw json.RawMessage
 			err = tx.QueryRow(ctx, `SELECT import_wait FROM takes WHERE id = $1`, id).Scan(&raw)
 			_ = json.Unmarshal(raw, &wait)

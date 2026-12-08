@@ -594,7 +594,7 @@ The options as put to the owner (kept for the record; point 1's recommendation w
 6. **Draft and Fast**: keep both (recommended: no add-on, every host) though Turbo is far sharper for 1.2× the time
    of today's 6-step draft and may be about as quick as Fast.
 
-### 24.13 Video uploads as built (alpha.13 row 3, 2026-12-08; API 1.151)
+### 24.13 Video uploads as built (alpha.13 row 3, 2026-12-08; API 1.152)
 
 Built from 24.5 and 24.6 Part B's video lines, with these decisions (owner: "Decide on your own"):
 

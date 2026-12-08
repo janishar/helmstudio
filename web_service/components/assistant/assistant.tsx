@@ -2688,7 +2688,7 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
   );
 }
 
-/** An attachment in the box: an image, audio or (API 1.151) video uploading until it has its take's id (`url` an
+/** An attachment in the box: an image, audio or (API 1.152) video uploading until it has its take's id (`url` an
  * image's picture or a video's poster, `sub` audio's or video's length, while uploading its step); a text file or PDF
  * reading until it has its text (API 1.146), or `error` when it can't go. `stop` ends a video's conversion. */
 type Att = {

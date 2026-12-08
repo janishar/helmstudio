@@ -2,7 +2,7 @@
 // docs/mock/UploadOptimise.dc.html): before an image or a wav uploads, the browser makes it smaller. Images: scaled to
 // the registry's cap only when over it, then WebP 0.9 (JPEG where WebP can't be made; alpha kept, PNG then); the
 // original when nothing was scaled and the new file is not 10 % smaller. A wav: AAC-LC in an m4a via WebCodecs (the
-// MP4 box is written here: one audio track). Anything the browser can't do uploads as it is. A video (API 1.151): an
+// MP4 box is written here: one audio track). Anything the browser can't do uploads as it is. A video (API 1.152): an
 // H.264 MP4 within the caps as it is, anything else converted (Mediabunny over WebCodecs, loaded on use); its facts
 // and poster are read from the file that uploads; one this browser can't convert is refused (CANT_CONVERT).
 import type { S } from "@/lib/api";
@@ -342,7 +342,7 @@ export function muxM4a(frames: Uint8Array[], rate: number, channels: number): Bl
   );
 }
 
-// ---------------------------------------------------------------- video (API 1.151, alpha.13 row 3)
+// ---------------------------------------------------------------- video (API 1.152, alpha.13 row 3)
 
 // ponytail: the caps are the backlog's (LTX's largest canvas and rate); serve them in UploadLimits if a family's differ
 export const VIDEO_MAX_SIDE = 1920;

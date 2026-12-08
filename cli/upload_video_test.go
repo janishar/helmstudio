@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// API 1.151 (alpha.13 row 3): helm mcp upload sends an H.264 mp4 with ffprobe's facts and ffmpeg's frame 0 as the
+// API 1.152 (alpha.13 row 3): helm mcp upload sends an H.264 mp4 with ffprobe's facts and ffmpeg's frame 0 as the
 // poster, PUT to its own link; another codec is refused before anything is sent.
 func TestMCPUploadVideo(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")

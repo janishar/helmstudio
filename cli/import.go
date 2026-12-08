@@ -539,7 +539,7 @@ type videoInfo struct {
 	FPS           float64
 	Frames        int
 	HasAudio      bool
-	Codec         string // the video stream's (h264 for an upload, API 1.151)
+	Codec         string // the video stream's (h264 for an upload, API 1.152)
 }
 
 // probeVideo reads a video's size, length and audio with ffprobe (a variable so tests need no ffmpeg).

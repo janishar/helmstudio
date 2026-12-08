@@ -218,7 +218,7 @@ func mp4Boxes(codec string, w, h uint32) []byte {
 		box("mdat", make([]byte, 100))}, nil)
 }
 
-// TestVideoUpload: API 1.151 (alpha.13 row 3): a video upload is an MP4 and its poster, both signed; complete checks
+// TestVideoUpload: API 1.152 (alpha.13 row 3): a video upload is an MP4 and its poster, both signed; complete checks
 // the ftyp box and the poster, then stores the file's own facts (its moov box); a bad MP4 is discarded.
 func TestVideoUpload(t *testing.T) {
 	e := setup(t)

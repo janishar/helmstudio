@@ -1,4 +1,4 @@
-"""Video uploads (API 1.151, alpha.13 row 3): an MP4 and its poster to two signed links, complete checks both and
+"""Video uploads (API 1.152, alpha.13 row 3): an MP4 and its poster to two signed links, complete checks both and
 stores the file's own facts (its moov box, not the declared ones); the refusals."""
 
 import struct

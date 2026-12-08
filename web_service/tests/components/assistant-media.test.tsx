@@ -294,7 +294,7 @@ describe("attach any file (frame 12g, API 1.146)", () => {
     });
   });
 
-  it("files past 60k characters are red and stop the send until removed; a video attaches as a take (API 1.151)", async () => {
+  it("files past 60k characters are red and stop the send until removed; a video attaches as a take (API 1.152)", async () => {
     const posts = serve([]);
     const d = await openDrawer();
     const box = within(d).getByRole("textbox", { name: "Message the assistant" });

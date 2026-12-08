@@ -215,7 +215,7 @@ describe("checkFile", () => {
       "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded",
     );
   });
-  it("takes mp4, mov and webm where video is on (API 1.151); 2 GB on the MP4 that uploads", () => {
+  it("takes mp4, mov and webm where video is on (API 1.152); 2 GB on the MP4 that uploads", () => {
     expect(checkFile({ type: "video/quicktime", size: 1 }, true, true)).toBeNull();
     expect(checkFile({ type: "", size: 1, name: "clip.MOV" }, true, true)).toBeNull();
     expect(checkFile({ type: "video/webm", size: 1 }, true, true)).toBeNull();
@@ -359,7 +359,7 @@ describe("uploadFile", () => {
     expect(long.create).not.toHaveBeenCalled();
   });
 
-  it("sends a video's facts and poster and PUTs the poster first to its own link (API 1.151)", async () => {
+  it("sends a video's facts and poster and PUTs the poster first to its own link (API 1.152)", async () => {
     const poster = new Blob(["poster"], { type: "image/webp" });
     const mp4 = new Blob(["mp4 bytes"], { type: "video/mp4" });
     const x = io({

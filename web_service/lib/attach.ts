@@ -1,8 +1,8 @@
-/** The Assistant's attachments (API 1.146, board Assistant frames 12g and 12h): images, audio and (1.151) video upload
+/** The Assistant's attachments (API 1.146, board Assistant frames 12g and 12h): images, audio and (1.152) video upload
  * as takes, text files and PDFs go in as text (`AssistantPost.files`). */
 import { isAudio, typeOf, UPLOAD_TYPES } from "@/lib/takes";
 
-export const MAX_MEDIA = 8; // images, audio and (API 1.151) video (AssistantPost.takes)
+export const MAX_MEDIA = 8; // images, audio and (API 1.152) video (AssistantPost.takes)
 export const MAX_FILES = 4; // text files and PDFs (AssistantPost.files)
 export const FILE_CHARS = 60000; // the files' text in all
 

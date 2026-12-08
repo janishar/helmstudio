@@ -222,7 +222,7 @@ func TestBodies(t *testing.T) {
 		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: 1, DurationS: &seconds[0], Sound: "music"}, ""},
 		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: 1, DurationS: &seconds[0], Sound: "song"}, "sound must be music, sound or voice"},
 		{dto.UploadCreate{Filename: "a.png", ContentType: "image/png", Bytes: 1, Sound: "music"}, "only audio has a sound class"},
-		// API 1.151: a video upload
+		// API 1.152: a video upload
 		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: dto.MaxVideoBytes, Width: 4, Height: 2, Video: &clip}, ""},
 		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: dto.MaxVideoBytes + 1, Width: 4, Height: 2, Video: &clip}, "file is larger than 2 GB"},
 		{dto.UploadCreate{Filename: "a.mp4", ContentType: "video/mp4", Bytes: 1, Video: &clip}, "a video needs width, height and video"},

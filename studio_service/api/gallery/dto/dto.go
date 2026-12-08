@@ -417,14 +417,14 @@ type UploadCreate struct {
 	Bytes       int64    `json:"bytes"`
 	DurationS   *float64 `json:"duration_s"` // audio only (required): its length as the browser decoded it
 	Sound       string   `json:"sound"`      // API 1.79, audio only: its class (absent: voice)
-	// API 1.151, a video only (required then): its upright size, facts and poster
+	// API 1.152, a video only (required then): its upright size, facts and poster
 	Width   int          `json:"width"`
 	Height  int          `json:"height"`
 	Video   *ImportVideo `json:"video"`
 	unknown string
 }
 
-// VideoType is the one video type an upload may have (API 1.151); its key's extension is mp4.
+// VideoType is the one video type an upload may have (API 1.152); its key's extension is mp4.
 const VideoType = "video/mp4"
 
 // IsVideo reports whether the upload is a video take.
@@ -474,7 +474,7 @@ func (b *UploadCreate) Validate() string {
 	return ""
 }
 
-// validVideo checks a video upload (API 1.151): at most 2 GB and 600 s, its size, facts and poster declared.
+// validVideo checks a video upload (API 1.152): at most 2 GB and 600 s, its size, facts and poster declared.
 func (b *UploadCreate) validVideo() string {
 	v := b.Video
 	switch {
@@ -520,7 +520,7 @@ type Upload struct {
 	ContentType string    `json:"content_type"`
 	Bytes       int64     `json:"bytes"`
 	ExpiresAt   time.Time `json:"expires_at"`
-	// API 1.151, a video only: the poster's PUT link
+	// API 1.152, a video only: the poster's PUT link
 	PosterUploadURL string `json:"poster_upload_url,omitempty"`
 }
 
