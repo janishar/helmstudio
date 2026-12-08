@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.11: code shots</strong>, short films an AI writes as code, in 16 styles.
+  <strong>New in alpha.12: a redesigned studio</strong>, stars on any take, and files for the Assistant.
 </p>
 
 <p align="center">
@@ -44,12 +44,12 @@
 - **Make code shots.** Titles, credits, maps, explainers and charts as short films: pick one of 16 styles (ink wash,
   silent film, stained glass, pixel art, 3D pop-up book, map journey…), write a prompt, and an AI writes the page as
   code. Check its stills, Fix with one line, then Render frame by frame, up to 4K, 60 fps and 20 minutes, with music
-  and effects from our own models. Your photos and clips go in as inputs. Edit a take with one line, or re-render it
+  and effects (a gull, waves) the writer cues, from our own models. Your photos and clips go in as inputs. Edit a take with one line, or re-render it
   from its own code at a new size or length for 0 tokens. Use a code shot on a Magic block too, and add your own
   style packs as plugins. Any writer: an API provider, a local server or your Claude subscription.
 - **Direct a film in Magic.** A board run like a film: a script broken down into characters, props, places and
   freeform assets, each drawn as one sheet whose grid fits it (save your own as a layout); storyboard panels (Action,
-  Line, Camera) that send the sheet view their words name; Play as an animatic; then the shots, and voice and music
+  Line, Camera) that send the sheet view their words name; Play as an animatic, wipes and fades included; then the shots, and voice and music
   tied to them. Every block shows a preview and can be rerun, stopped or set louder or quieter. Export opens the Export
   settings over the board, or Send to Timeline cuts it further. Ask the Assistant and its built-in Magic director breaks down the
   script, makes the sheets, panels and shots, and gives each speaking character a voice.
@@ -64,20 +64,21 @@
   two touching clips crossfade, and music dips under the voice. The fades carry to the player, Send and Export.
 - **Work with the Assistant.** An in-app assistant drives every screen: it fills the form, wires the graph, places
   clips, builds Magic boards and asks before anything that costs GPU time. You see each step live as it works, and
-  each has its own Undo. It sees the images you
-  attach or `@`-mention, shows takes right in its answers, keeps your film's shot list across chats, and reads each
+  each has its own Undo. It reads the files you
+  attach (images, audio, text, PDF) or `@`-mention, shows takes right in its answers, keeps your film's shot list across chats, and reads each
   model's guide (its good settings and pitfalls) before it uses it. It watches a video as a grid of frames with
   their times, reads exact facts (length, loudness, silence, cuts), and listens to a take with Qwen3-Omni to judge
   the sound. Open it from the Assistant drawer, dock it or
   drag it anywhere on the screen; the first launch opens it with a setup message.
-- **Set up AI in one place.** Setup sits at the foot of the rail. Admins get **Hub** (the Assistant, In pipelines with the default model for pipeline AI
-  steps, Providers, Plugins) and **System** (Users, Hosts, API keys).
+- **Set up in one place.** **Settings** sits at the foot of the rail: **You** (Account, Appearance, Memory), and for
+  admins **AI** (the Assistant, In pipelines, Providers, Plugins) and **Studio** (Users, Hosts, API keys). Editors open
+  as dialogs.
 - **Let it run in Auto mode.** Turn on Auto in a chat and the Assistant makes safe local takes and safe saves
   without asking, within caps an admin sets. It still asks before deletes, overwrites and anything that leaves your
   machines; every auto step has Stop and Undo.
 - **Edit takes with media tools.** Crop, resize, rotate or convert an image; trim, speed up or re-sound a video;
   trim, level or join audio. Each edit is a new take with Undo, from the Gallery or by asking the Assistant.
-- **Extend it with plugins and skills.** Hub › Plugins turns on model providers and Assistant tools such as web
+- **Extend it with plugins and skills.** Settings › Plugins turns on model providers and Assistant tools such as web
   search (no key needed), or, on the Mac, your own Claude plan through Claude Code you sign in to yourself (off
   by default, only for you, no key to paste). Skills teach the Assistant a craft (Animator, Cinematic filmmaker, and the always-on Magic director); add your own by
   dropping a folder into `~/.helm/plugins/`.
@@ -86,7 +87,7 @@
 - **Run pipelines while you are away.** Chain workflows and run them over a list. Agent nodes judge each take
   against your checklist, rewrite the prompt and retry, and learn from the takes you keep.
 - **Keep everything in the Gallery.** Every take keeps the exact settings and inputs that made it: **What went in**
-  shows them, **Compare with original** wipes an edit against its source. Send any take to Create, a pipeline or the
+  shows them, **Compare with original** wipes an edit against its source. Star any take, clip or block, anywhere. Send any take to Create, a pipeline or the
   timeline.
 - **Cut on the Timeline.** Put takes in a sequence, direct new shots and voice lines in place, trim, blade and
   ripple, and export. **Export settings** has presets (YouTube, Reel 9:16, ProRes master) and chips for codec
@@ -98,13 +99,14 @@
   Keep weights in several folders per machine, such as an external drive; an unplugged one shows as not connected. Each host's memory budget is Automatic (the Mac's GPU
   limit) or your own number.
 - **Use it from Claude.** `helm mcp` gives Claude Code, Claude Desktop and other MCP clients the same tools as the
-  Assistant, Magic boards and voice design included. Costly or destructive tools ask first.
+  Assistant: Magic boards, voice design, audio uploads, batches and timelines. Costly or destructive tools ask first.
+  In the Mac app, Settings › Connect Claude Code sets it up in one click.
 - **See what is down.** When a runner or the studio stops, the logo gets a red dot; click it for each part's state.
   While the app restarts, the browser shows a "helmstudio is starting" page that retries by itself.
 - **Host it for a team.** Self-hosted and multi-user. An admin adds accounts; each person sees only their own work.
   Nothing you make leaves your machines.
 - **Install it your way.** On a Mac, `helmstudio.app` runs the whole studio with a menu-bar item and updates itself
-  (Apple Silicon, no Docker needed). On Windows and Linux, Docker and one `compose.yml` run the release images (Intel/AMD
+  (Apple Silicon, no Docker needed), over https with HTTP/2. On Windows and Linux, Docker and one `compose.yml` run the release images (Intel/AMD
   and ARM). [Releases](https://github.com/janishar/helmstudio/releases).
 
 ## A look inside
@@ -215,7 +217,7 @@ make up                   # makes the secrets, builds, starts, waits until healt
 open http://localhost:8300
 ```
 
-Sign in as the admin and add people on System › Users (there is no public sign-up). The stack ships a test host with an Echo workflow, so you
+Sign in as the admin and add people on Settings › Users (there is no public sign-up). The stack ships a test host with an Echo workflow, so you
 can try the studio before any model is installed. For real models, start the runners on this Mac:
 
 ```sh
