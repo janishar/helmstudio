@@ -567,7 +567,7 @@ const what = {
       if (j.status === "succeeded")
         return {
           end: "done",
-          text: "Export done",
+          text: "Done",
           result: { status: j.status, take_id: j.take_id },
         };
       if (j.status === "failed" || j.status === "cancelled")
@@ -589,7 +589,7 @@ export async function awaitIt(
       ? what.run
       : args.what === "job" || args.what === "download"
         ? what.job
-        : args.what === "export"
+        : args.what === "export" || args.what === "media"
           ? what.export
           : null;
   if (!make) return failed(`Nothing to wait on · ${args.what} is not on this screen`);

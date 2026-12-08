@@ -481,6 +481,8 @@ def test_mcp_create_tools(mcp, api_b, anon, tmp_path):
             "run_workflow", {"workflow_id": "echo", "inputs": QUICK, "session_id": theirs_session}
         )
     )
+    assert is_404(mcp.tool("design_voice", {"name": "N", "design": "low", "line": "Hello there.",
+                                            "session_id": theirs_session}))  # fmt: skip
 
     # rows 15, 16: a video's last frame as an image take; the voice saved with the video
     vid = structured(mcp.tool("run_workflow", {"workflow_id": VIDEO, "inputs": video_inputs()}))
@@ -505,6 +507,9 @@ def test_mcp_create_tools(mcp, api_b, anon, tmp_path):
     for name, args in (("frame_take", {"at": "first"}), ("mux_take", {"video_take_id": video}),
                        ("edit_take", {"starred": True})):  # fmt: skip
         assert is_404(mcp.tool(name, {"take_id": b_take} | args)), name
+    for args in ({"kind": "element", "group": "character", "name": "B", "handle": "b-mcp", "take_ids": [b_take]},
+                 {"kind": "voice", "name": "B", "clip": {"take_id": b_take}, "consent": True}):  # fmt: skip
+        assert is_404(mcp.tool("add_to_library", args)), args
 
     # row 21: a variant of echo, renamed, its graph saved back (checked first), then deleted
     wf = structured(mcp.tool("save_workflow", {"from": "echo", "title": "Echo mine"}))
@@ -522,6 +527,17 @@ def test_mcp_create_tools(mcp, api_b, anon, tmp_path):
         {"workflow_id": wf["id"], "graph": {"nodes": {"Bad Id!": {"kind": "prompt"}}}},
     )
     assert bad.get("isError"), bad
+    mine = lambda: [w["id"] for w in structured(mcp.tool("list_workflows", {}))["workflows"]]
+    before = mine()
+    bad = mcp.tool(
+        "save_workflow", {"from": "echo", "graph": {"nodes": {"Bad Id!": {"kind": "prompt"}}}}
+    )
+    assert bad.get("isError") and mine() == before, bad  # a refused graph leaves no copy
+    theirs_wf = ok(api_b.post(f"{STUDIO}/workflows", json={"based_on": "echo"}), 201)["id"]
+    for args in ({"workflow_id": theirs_wf, "title": "Mine"}, {"workflow_id": theirs_wf, "delete": True},
+                 {"from": theirs_wf}, {"from": theirs_wf, "graph": {"nodes": wf["nodes"]}}):  # fmt: skip
+        assert is_404(mcp.tool("save_workflow", args)), args
+    assert mine() == before
     assert structured(mcp.tool("save_workflow", {"workflow_id": wf["id"], "delete": True})) == {
         "deleted": wf["id"]
     }
@@ -539,3 +555,9 @@ def test_mcp_create_tools(mcp, api_b, anon, tmp_path):
         "deleted": lora["id"]
     }
     assert is_404(mcp.tool("edit_lora", {"lora_id": lora["id"], "name": "Gone"}))
+    from test_loras import uploaded
+
+    theirs_lora = uploaded(api_b, anon, fixture_file("peft", 8), "theirs.safetensors")["id"]
+    for args in ({"name": "Mine"}, {"delete": True}):
+        assert is_404(mcp.tool("edit_lora", {"lora_id": theirs_lora} | args)), args
+    assert ok(api_b.get(f"{STUDIO}/loras/{theirs_lora}"))["name"] != "Mine"

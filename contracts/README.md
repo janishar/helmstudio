@@ -6567,11 +6567,14 @@ the route's 404):
   `voice_id` is what a script's `@handle` needs; null clears it), or `DELETE`s it (`delete: true`, alone).
 - **Takes.** `frame_take {take_id, at}` (`POST …/frame`) and `mux_take {take_id: the audio, video_take_id}` (`POST
   …/mux`) answer `{take_id, job?}`: the new take, or null and the media job while it runs (studio waits up to 3 s,
-  inside studio.tools' 5 s; helm mcp up to a minute). `rename_session {session_id, title}` is `PATCH …/sessions/{id}`.
+  inside studio.tools' 5 s; helm mcp up to a minute); the Assistant then `await {what: "media", id: job.id}`
+  (reads `GET /v1/studio/media-jobs/{id}`). `rename_session {session_id, title}` is `PATCH …/sessions/{id}`.
 - **Runs.** `run_workflow` takes Generate's `use {take_id, param?}` (`POST …/takes/{id}/use`), `again` (a take id:
   `POST …/reuse`, its workflow, inputs and looks), `preset` (a name of the workflow's `studio.presets`) and `count`
   (1-4): inputs are again's under use's under the preset under `inputs`; with count > 1 the first seed param (node id
-  order) runs on consecutive seeds from the one set (random stays -1), and the answer is `{runs}` (one run: the Run).
+  order) runs on consecutive seeds from the one set (random stays -1), and the answer is `{runs}` (one run: the Run); a refusal after the first run answers `{runs, error}` (the runs
+  made stay queued). `save_workflow` with `from` and `graph` checks the merged graph first, then makes the copy in
+  one `POST /workflows` (the whole doc with `based_on`), so a refused graph leaves nothing.
   helm mcp's cap (4 waiting runs a process) counts them all.
 - **Workflows.** `save_workflow {from | workflow_id, title?, graph?, delete?}`: `from` copies (`POST /workflows`
   `{based_on}`); `workflow_id` alone with `title` renames (`PATCH`); `graph {nodes?, studio?}` is merged over the

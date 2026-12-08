@@ -161,6 +161,11 @@ func (s *Service) designVoice(ctx context.Context, caller common.Caller, call ma
 	if a.Language != nil {
 		voice["language"] = *a.Language
 	}
+	if a.SessionID != nil { // another user's session is a 404 before a voice is saved
+		if refused := call(http.MethodGet, "/v1/studio/sessions/"+url.PathEscape(*a.SessionID), nil, nil); refused != nil {
+			return *refused
+		}
+	}
 	var item designedVoice
 	if a.VoiceID == nil { // Create's Hear it: the description saved as a designed voice, named after the character
 		name := string([]rune(name)[:min(len([]rune(name)), 80)])

@@ -1374,6 +1374,7 @@ const KIND_TAG: Record<string, string> = {
   board_edit: "Board",
   generate: "GPU",
   magic_run: "GPU",
+  library: "Rights",
 };
 /** "GENERATE" → "Generate": a card's Yes in sentence case (G4) */
 const goWord = (go: string) => go[0] + go.slice(1).toLowerCase();

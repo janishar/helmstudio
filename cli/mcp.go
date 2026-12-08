@@ -777,7 +777,10 @@ func (s *mcpServer) runWorkflow(ctx context.Context, in args) (any, error) {
 		}
 		raw, err := s.send(ctx, http.MethodPost, "/sessions/"+url.PathEscape(sid)+"/runs", body, http.StatusAccepted)
 		if err != nil {
-			return nil, err
+			if len(out) == 0 {
+				return nil, err
+			}
+			return map[string]any{"runs": out, "error": err.Error()}, nil // the runs made stay queued
 		}
 		var r run
 		if json.Unmarshal(raw, &r) == nil && !ended(r.Status) {

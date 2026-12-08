@@ -174,7 +174,7 @@
      }
     },
     "await": {
-     "description": "Wait for a run, model job, download, export or clone in this tab (at most 10 min, then still running).",
+     "description": "Wait for a run, model job, download, export, media job (frame_take, mux_take) or clone in this tab (at most 10 min, then still running).",
      "effect": "line",
      "input": {
       "type": "object",
@@ -186,6 +186,7 @@
          "job",
          "download",
          "export",
+         "media",
          "clone"
         ]
        },

@@ -95,7 +95,7 @@ func (s *mcpServer) createHandlers() map[string]toolFunc {
 			if err != nil {
 				return nil, err
 			}
-			l, err := s.c.uploadLora(p)
+			l, err := s.c.uploadLora(ctx, p)
 			if err != nil || in.str("name") == "" {
 				return l, err
 			}
@@ -413,26 +413,19 @@ func (s *mcpServer) saveWorkflow(ctx context.Context, in args) (any, error) {
 		}
 		return map[string]string{"deleted": id}, nil
 	}
-	if from != "" {
+	if !hasGraph {
+		if from == "" {
+			return s.send(ctx, http.MethodPatch, "/workflows/"+url.PathEscape(id), in.pick("title"), http.StatusOK)
+		}
 		body := map[string]any{"based_on": from}
-		if t := in.str("title"); t != "" && !hasGraph {
+		if t := in.str("title"); t != "" {
 			body["title"] = t
 		}
-		var made struct {
-			ID string `json:"id"`
-		}
-		if err := s.c.callCtx(ctx, http.MethodPost, "/v1/studio/workflows", body, http.StatusCreated, &made); err != nil {
-			return nil, err
-		}
-		if !hasGraph {
-			return s.get(ctx, "/workflows/"+url.PathEscape(made.ID))
-		}
-		id = made.ID
-	} else if !hasGraph {
-		return s.send(ctx, http.MethodPatch, "/workflows/"+url.PathEscape(id), in.pick("title"), http.StatusOK)
+		return s.send(ctx, http.MethodPost, "/workflows", body, http.StatusCreated)
 	}
+	// a graph: the source (from) or yours merged and checked first, so a refused graph leaves no copy behind
 	var doc map[string]any
-	if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio/workflows/"+url.PathEscape(id), nil, http.StatusOK, &doc); err != nil {
+	if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio/workflows/"+url.PathEscape(cmp.Or(id, from)), nil, http.StatusOK, &doc); err != nil {
 		return nil, err
 	}
 	put := map[string]any{}
@@ -446,6 +439,14 @@ func (s *mcpServer) saveWorkflow(ctx context.Context, in args) (any, error) {
 	}
 	if t := in.str("title"); t != "" {
 		put["title"] = t
+	} else if from != "" {
+		t, _ := doc["title"].(string)
+		if r := []rune(t + " copy"); len(r) > 80 {
+			t = string(r[:80])
+		} else {
+			t = string(r)
+		}
+		put["title"] = t
 	}
 	check := maps.Clone(put)
 	delete(check, "version")
@@ -458,6 +459,10 @@ func (s *mcpServer) saveWorkflow(ctx context.Context, in args) (any, error) {
 	}
 	if !v.CanSave {
 		return nil, fmt.Errorf("the graph cannot be saved: %s", v.Problems)
+	}
+	if from != "" {
+		check["based_on"] = from
+		return s.send(ctx, http.MethodPost, "/workflows", check, http.StatusCreated)
 	}
 	return s.send(ctx, http.MethodPut, "/workflows/"+url.PathEscape(id), put, http.StatusOK)
 }

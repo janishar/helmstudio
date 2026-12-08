@@ -6414,6 +6414,7 @@
       "read_only": false,
       "roles": [],
       "routes": [
+        "GET /v1/studio/runs/{run_id}",
         "DELETE /v1/studio/runs/{run_id}"
       ],
       "input": {
@@ -6456,6 +6457,7 @@
       "read_only": false,
       "roles": [],
       "routes": [
+        "GET /v1/studio/sessions/{session_id}",
         "DELETE /v1/studio/sessions/{session_id}"
       ],
       "input": {
@@ -7688,6 +7690,8 @@
         "GET /v1/studio/magic/boards/{board_id}",
         "POST /v1/studio/library",
         "PUT /v1/studio/library/{item_id}",
+        "GET /v1/studio/sessions/{session_id}",
+        "POST /v1/studio/sessions",
         "POST /v1/studio/sessions/{session_id}/runs",
         "POST /v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice/design",
         "POST /v1/studio/voices/design"
@@ -7805,7 +7809,7 @@
       "mcp_description": "Design a voice from words: saves a designed voice (on a board: named after the asset; without board_id: `name`, a library voice) and starts one voice design run of the line at once (wait_run, then get_take plays it). Keep the one you like with save_voice."
     },
     "save_voice": {
-      "description": "Keep the take of design_voice the user picked: it becomes its voice's clip (Yes on the card is the right to use it); on a board the voice also goes on the asset (voice_id), one board revision. Then dialogue can use it.",
+      "description": "Keep the take of design_voice the user picked: it becomes its voice's clip (Yes on the card is the right to use it); on a board the voice also goes on the asset (voice_id), one board revision (card board_edit); without a board, card library. Then dialogue can use it.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -8407,7 +8411,7 @@
       "destructive": true
     },
     "frame_take": {
-      "description": "A video take's first or last frame as an image take (Frame in), to chain keyframes: waits up to a minute for its job.",
+      "description": "A video take's first or last frame as an image take (Frame in), to chain keyframes: waits a few seconds; take_id null: await {what: \"media\", id: job.id}.",
       "mcp_description": "A video take's first or last frame as an image take, to chain keyframes (use it as the next run's image): waits up to a minute for its job.",
       "surfaces": [
         "assistant",
@@ -8463,7 +8467,7 @@
       }
     },
     "mux_take": {
-      "description": "Save with the video: a new video take of the video's picture with this audio take as its sound (cut or padded to the video); waits up to a minute for its job.",
+      "description": "Save with the video: a new video take of the video's picture with this audio take as its sound (cut or padded to the video); waits a few seconds; take_id null: await {what: \"media\", id: job.id}.",
       "mcp_description": "Save with the video: a new video take of the video's picture with this audio take as its sound (cut or padded to the video); waits up to a minute for its job.",
       "surfaces": [
         "assistant",
@@ -8639,7 +8643,7 @@
           "from": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80,
+            "maxLength": 64,
             "description": "a workflow to copy (list_workflows): a new one of yours"
           },
           "workflow_id": {

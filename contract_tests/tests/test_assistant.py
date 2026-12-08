@@ -4,6 +4,7 @@ events, and isolation (another user's chat and memory item are 404). The model i
 as a local server, scripted per model (test_director's `fake`); nothing real is ever called."""
 
 import io
+import re
 import uuid
 import wave
 
@@ -569,4 +570,52 @@ def test_the_assistant_adds_to_the_library_and_clones_a_voice_after_its_card(
         if i["name"] == "Nia"
     ]
     assert len(nia) == 1 and nia[0]["group"] == "cloned", nia
+    ok(api.delete(url), 204)
+
+
+def test_the_assistant_frames_a_video_and_a_running_job_is_a_media_job(api, api_b, anon, assistant):
+    """alpha.13 row 15 on the Assistant: frame_take waits a few seconds; its answer is the new take, or take_id null
+    and the job, which GET /media-jobs/{id} reads to the take (the web's await {what: "media"}); another user's take
+    is the route's 404."""
+    from helpers import new_session, start_run, take_of_run, wait_run
+    from test_timeline import VIDEO, video_inputs
+
+    run = start_run(api, new_session(api)["id"], video_inputs(), workflow_id=VIDEO)
+    assert wait_run(api, run["id"])["status"] == "succeeded"
+    video = take_of_run(api, run["id"])["id"]
+    theirs = upload(api_b, anon, png_bytes(64, 64), filename="b.png")["id"]
+    fake("POST", "/__script", {assistant: [
+        {"content": "Framing.", "tool_calls": [
+            {"tool": "frame_take", "args": {"take_id": video, "at": "last"}},
+            {"tool": "frame_take", "args": {"take_id": theirs, "at": "first"}}]},
+        {"content": "Done."},
+    ]})  # fmt: skip
+    before = len([r for r in fake("GET", "/__requests") if r["model"] == assistant])
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "its last frame",
+                                         "screen": screen()}), 202)  # fmt: skip
+    wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
+    calls = [r for r in fake("GET", "/__requests") if r["model"] == assistant][before:]
+    heard = str(calls[1]["body"]["messages"]).replace("\\", "")
+    # the two calls' answers, in order
+    mine, theirs_said = (
+        part.split("what came back", 1)[1].split(">>>", 1)[0]
+        for part in heard.split("You called frame_take")[-2:]
+    )
+    m = re.search(r'take_id":\s*(null|"([0-9a-f-]{36})")', mine)
+    assert m, heard[-3000:]
+    frame = m.group(2)
+    if (
+        frame is None
+    ):  # still running after studio's few seconds: the job is a media job (await {what: "media"})
+        jid = re.search(r'"job":\s*\{[^}]*"id":\s*"([0-9a-f-]{36})"', mine).group(1)
+        job = wait_for(lambda: (j := ok(api.get(f"{STUDIO}/media-jobs/{jid}")))["status"]
+                       in ("succeeded", "failed") and j, what="the frame job")  # fmt: skip
+        assert job["status"] == "succeeded", job
+        frame = job["take_id"]
+    assert ok(api.get(f"{STUDIO}/takes/{frame}"))["kind"] == "image"
+    assert re.search(r"not.found|404", theirs_said, re.IGNORECASE), (
+        theirs_said
+    )  # another user's take
     ok(api.delete(url), 204)

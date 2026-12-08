@@ -80,7 +80,7 @@ func loraCmd(args []string, stdout io.Writer) error {
 		fmt.Fprintln(stdout, "deleted", args[1])
 		return nil
 	}
-	l, err := c.uploadLora(args[1])
+	l, err := c.uploadLora(context.Background(), args[1])
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func loraCmd(args []string, stdout io.Writer) error {
 
 // uploadLora stores a .safetensors file as the caller's LoRA: start, PUT to the signed link, complete (the server
 // checks it there; a failed check is the error).
-func (c *client) uploadLora(file string) (lora, error) {
+func (c *client) uploadLora(ctx context.Context, file string) (lora, error) {
 	var l lora
 	if !strings.HasSuffix(strings.ToLower(file), ".safetensors") {
 		return l, fmt.Errorf("%s: only .safetensors files can be uploaded", file)
@@ -110,13 +110,13 @@ func (c *client) uploadLora(file string) (lora, error) {
 		ContentType string `json:"content_type"`
 	}
 	body := map[string]any{"filename": filepath.Base(file), "bytes": st.Size()}
-	if err := c.call(http.MethodPost, "/v1/studio/loras", body, http.StatusCreated, &up); err != nil {
+	if err := c.callCtx(ctx, http.MethodPost, "/v1/studio/loras", body, http.StatusCreated, &up); err != nil {
 		return l, err
 	}
-	if err := c.put(context.Background(), up.UploadURL, f, st.Size(), up.ContentType); err != nil {
+	if err := c.put(ctx, up.UploadURL, f, st.Size(), up.ContentType); err != nil {
 		return l, err
 	}
-	err = c.call(http.MethodPost, "/v1/studio/loras/"+url.PathEscape(up.Lora.ID)+"/complete", nil, http.StatusOK, &l)
+	err = c.callCtx(ctx, http.MethodPost, "/v1/studio/loras/"+url.PathEscape(up.Lora.ID)+"/complete", nil, http.StatusOK, &l)
 	return l, err
 }
 

@@ -666,7 +666,11 @@ func (s *Service) runWorkflowTool(call magicCall, raw json.RawMessage, confirmed
 		}
 		var run json.RawMessage
 		if refused := call(http.MethodPost, "/v1/studio/sessions/"+url.PathEscape(sid)+"/runs", body, &run); refused != nil {
-			return *refused
+			if len(out) == 0 {
+				return *refused
+			}
+			// runs already made stay queued: answer them, never a bare error a second Yes would repeat
+			return message.ToolsReply{Result: map[string]any{"runs": out, "error": refused.Error}}
 		}
 		out = append(out, run)
 	}
@@ -716,25 +720,17 @@ func saveWorkflow(call magicCall, raw json.RawMessage, confirmed bool) message.T
 	}
 	id := deref(a.WorkflowID)
 	var out json.RawMessage
-	if a.From != nil {
+	if a.From != nil && a.Graph == nil {
 		body := map[string]any{"based_on": *a.From}
-		if a.Title != nil && a.Graph == nil {
+		if a.Title != nil {
 			body["title"] = *a.Title
 		}
-		var made struct {
-			ID string `json:"id"`
-		}
-		if refused := call(http.MethodPost, "/v1/studio/workflows", body, &made); refused != nil {
-			return *refused
-		}
-		if a.Graph == nil {
-			return orRefused(call(http.MethodGet, "/v1/studio/workflows/"+made.ID, nil, &out), out)
-		}
-		id = made.ID
-	} else if a.Graph == nil {
+		return orRefused(call(http.MethodPost, "/v1/studio/workflows", body, &out), out)
+	} else if a.From == nil && a.Graph == nil {
 		return orRefused(call(http.MethodPatch, "/v1/studio/workflows/"+url.PathEscape(id), map[string]any{"title": *a.Title}, &out), out)
 	}
-	path := "/v1/studio/workflows/" + url.PathEscape(id)
+	// a graph: the source (from) or yours merged and checked first, so a refused graph leaves no copy behind
+	path := "/v1/studio/workflows/" + url.PathEscape(cmp.Or(id, deref(a.From)))
 	var doc map[string]json.RawMessage
 	if refused := call(http.MethodGet, path, nil, &doc); refused != nil {
 		return *refused
@@ -748,6 +744,10 @@ func saveWorkflow(call magicCall, raw json.RawMessage, confirmed bool) message.T
 	maps.Copy(put, a.Graph)
 	if a.Title != nil {
 		put["title"] = json.RawMessage(toJSON(*a.Title))
+	} else if a.From != nil {
+		var t string
+		_ = json.Unmarshal(doc["title"], &t)
+		put["title"] = json.RawMessage(toJSON(cutRunes(t+" copy", 80)))
 	}
 	check := maps.Clone(put)
 	delete(check, "version")
@@ -760,6 +760,10 @@ func saveWorkflow(call magicCall, raw json.RawMessage, confirmed bool) message.T
 	}
 	if !v.CanSave {
 		return toolErr("invalid", "the graph cannot be saved: %s", cut(string(toJSON(v.Problems)), 1500))
+	}
+	if a.From != nil {
+		check["based_on"] = json.RawMessage(toJSON(*a.From))
+		return orRefused(call(http.MethodPost, "/v1/studio/workflows", check, &out), out)
 	}
 	return orRefused(call(http.MethodPut, path, put, &out), out)
 }

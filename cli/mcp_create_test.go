@@ -127,3 +127,37 @@ func TestMCPCreateTools(t *testing.T) {
 		}
 	}
 }
+
+// A copy with a graph is checked before it is made (a refused graph leaves no copy); a later run refused answers
+// the runs already made with the error.
+func TestMCPSaveWorkflowChecksFirstAndPartialRuns(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	posts, runs := 0, 0
+	f.extra["GET /v1/studio/workflows/echo"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"id":"echo","title":"Echo","family":"f","nodes":{}}`)
+	}
+	f.extra["POST /v1/studio/workflows/validate"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"can_save":false,"problems":[{"code":"cycle"}]}`)
+	}
+	f.extra["POST /v1/studio/workflows"] = func(w http.ResponseWriter, _ *http.Request) { posts++; w.WriteHeader(201) }
+	res, _ := call(t, cs, "save_workflow", map[string]any{"from": "echo", "graph": map[string]any{"nodes": map[string]any{}}})
+	if !res.IsError || !strings.Contains(text(res), "cycle") || posts != 0 {
+		t.Fatalf("save_workflow: %q, %d copies", text(res), posts)
+	}
+	f.extra["GET /v1/studio/workflows/wq"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, `{"id":"wq","nodes":{},"node_schemas":{}}`)
+	}
+	f.extra["POST /v1/studio/sessions/s1/runs"] = func(w http.ResponseWriter, _ *http.Request) {
+		if runs++; runs > 1 {
+			w.WriteHeader(http.StatusConflict)
+			fmt.Fprint(w, `{"detail":"no live host"}`)
+			return
+		}
+		w.WriteHeader(202)
+		fmt.Fprint(w, `{"id":"r1","status":"queued"}`)
+	}
+	res, out := call(t, cs, "run_workflow", map[string]any{"workflow_id": "wq", "session_id": "s1", "count": 2})
+	if res.IsError || len(out["runs"].([]any)) != 1 || !strings.Contains(fmt.Sprint(out["error"]), "no live host") {
+		t.Fatalf("run_workflow: %v %s", out, text(res))
+	}
+}
