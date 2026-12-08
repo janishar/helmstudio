@@ -1804,12 +1804,10 @@
     text-align: center;
   }
   /* the Assistant drawer (docs/mock/Assistant.dc.html: .drw, the phone .sheet and their parts), scoped to .ast */
-  /* plan 62 P1 (RedesignShell 3.1): the Assistant open is a 1.5 px line ring on its item, its tile lit */
-  .dock-item[aria-expanded="true"] {
-    box-shadow: inset 0 0 0 1.5px var(--ln);
-  }
-  .dock-item[aria-expanded="true"] .tile {
-    filter: none;
+  /* the Assistant open: its tile lit with a glow, no ring (owner, 2026-12-08: "in placew the border makes it glow
+     border makes the text overlap"; was RedesignShell 3.1's 1.5 px ring) */
+  .dock-item.dock-item[aria-expanded="true"] .tile {
+    filter: drop-shadow(0 0 8px color-mix(in srgb, var(--a1) 55%, transparent));
   }
   /* a count on a rail tile (Pipelines: queued and running batches) */
   .rail-badge {
