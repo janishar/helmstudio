@@ -317,7 +317,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   );
   const [playing, setPlaying] = useState(false);
   const [said, setSaid] = useState("");
-  // the Inspector and the console, shown or hidden, remembered (board MX9)
+  // the Inspector and the console, shown or hidden, remembered (board MX9); the Inspector shows only once a track
+  // or clip is selected (owner, 2026-12-08: "its shoudl come later after selection")
   const [inspector, setInspector] = useStoredFlag("mixer-inspector");
   const [consoleOn, setConsole] = useStoredFlag("mixer-console");
   const panels: Panels = {
@@ -932,10 +933,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           </span>
           <span className="grow" />
           {!empty && (
-            <ZoomGroup
-              items={zoom}
-              text={spanText(view / pps, 30, atFit ? lengthOf(doc) : null)}
-            />
+            <ZoomGroup items={zoom} text={spanText(view / pps, 30, atFit ? lengthOf(doc) : null)} />
           )}
         </div>
       </main>
@@ -943,7 +941,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       <aside
         id="mixer-inspector"
         aria-label="Inspector"
-        className={`mx mx-side aside m-3.5 ${inspector ? "flex" : "hidden"} flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0`}
+        className={`mx mx-side aside m-3.5 ${inspector && act && picked.track ? "flex" : "hidden"} flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0`}
       >
         {act && picked.track ? (
           <Inspector
@@ -957,12 +955,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             onDrag={onDrag}
             onSet={onSet}
           />
-        ) : (
-          <>
-            <h2 className="m-0 font-display text-lg font-bold">Inspector</h2>
-            <p className="m-0 text-meta text-t2">Nothing selected</p>
-          </>
-        )}
+        ) : null}
       </aside>
 
       {popup && act && (
