@@ -107,6 +107,13 @@ const tile = (title: string) => grid().getByTitle(title);
 const findTile = (title: string) => grid().findByTitle(title);
 const noTile = (title: string) => grid().queryByTitle(title);
 
+/** View ▾ (RedesignCreate S7): the grouping on, and a pick of None, Similar (Stack) or Name (Stack names). */
+const view = () => screen.getByRole("button", { name: /^View/ }).textContent!.replace("View", "");
+const setView = (name: "None" | "Similar" | "Name") => {
+  fireEvent.click(screen.getByRole("button", { name: /^View/ }));
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(name), hidden: true }));
+};
+
 const labels = () =>
   [...document.querySelectorAll(".cm [data-lv] .lb")].map((x) => x.textContent ?? "");
 
@@ -115,16 +122,13 @@ describe("Stacks (plan 49 phase 2)", () => {
     const { queries } = serve();
     const { unmount } = render(<Gallery />);
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ stack: true }));
-    const toggle = screen.getByRole("button", { name: "Stack" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(toggle);
+    expect(view()).toBe("Similar");
+    setView("None");
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("stack"));
     expect(localStorage.getItem(STACK_KEY)).toBe("0");
     unmount();
     render(<Gallery />);
-    expect(screen.getByRole("button", { name: "Stack" }).getAttribute("aria-pressed")).toBe(
-      "false",
-    );
+    expect(view()).toBe("None");
   });
 
   it("a stack's tile shows ×N; Enter opens it with a chip; × and Esc go back", async () => {
@@ -219,7 +223,7 @@ describe("Stacks (plan 49 phase 2)", () => {
     act(closeMenu);
 
     fireEvent.click(screen.getByRole("button", { name: "Close stack" }));
-    fireEvent.click(screen.getByRole("button", { name: "Stack" }));
+    setView("None");
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("stack"));
     fireEvent.contextMenu(await findTile(lone.title), { button: 2, clientX: 10, clientY: 10 });
     await act(async () => undefined);
@@ -294,34 +298,27 @@ describe("Name stacks (API 1.139)", () => {
     render(<Gallery />);
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
     expect(queries.at(-1)).not.toHaveProperty("stack");
-    expect(screen.getByRole("button", { name: "Stack names" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    const stackChip = screen.getByRole("button", { name: "Stack" }) as HTMLButtonElement;
-    expect([stackChip.disabled, stackChip.getAttribute("aria-pressed")]).toEqual([false, "false"]);
+    expect(view()).toBe("Name");
     const t = await findTile(s3.title);
     expect(t.querySelector("b")!.textContent).toBe("shot_01");
     expect(within(t).getByRole("img", { name: "Open stack of 3" }).textContent).toBe("×3");
     expect(tile(fox.title).querySelector("b")!.textContent).toBe("Fox crossing");
   });
 
-  it("Stack and Stack names are one choice: either switches the other off; the lit one turns grouping off", async () => {
+  it("View is one choice of None, Similar and Name (RedesignCreate S7)", async () => {
     // owner, 2026-12-06: "i would want to move between stack and tag right now i have to switch off one to go to other"
     const { queries } = serveNames();
     render(<Gallery />);
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
-    const stack = () => screen.getByRole("button", { name: "Stack" });
-    const names = () => screen.getByRole("button", { name: "Stack names" });
-    const lit = () => [stack().getAttribute("aria-pressed"), names().getAttribute("aria-pressed")];
-    fireEvent.click(stack()); // names → stack in one click
-    expect(lit()).toEqual(["true", "false"]);
+    setView("Similar"); // names → stack in one pick
+    expect(view()).toBe("Similar");
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ stack: true }));
     expect(queries.at(-1)).not.toHaveProperty("group");
-    fireEvent.click(names()); // stack → names in one click
-    expect(lit()).toEqual(["false", "true"]);
+    setView("Name"); // stack → names in one pick
+    expect(view()).toBe("Name");
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "name" }));
-    fireEvent.click(names()); // the lit one: no grouping, and no lineage stacks coming back
-    expect(lit()).toEqual(["false", "false"]);
+    setView("None"); // no grouping, and no lineage stacks coming back
+    expect(view()).toBe("None");
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("group"));
     expect(queries.at(-1)).not.toHaveProperty("stack");
   });
@@ -372,8 +369,10 @@ describe("Name stacks (API 1.139)", () => {
     fireEvent.contextMenu(tile(s3.title), { button: 2, clientX: 10, clientY: 10 });
     await act(async () => undefined);
     fireEvent.click(screen.getByRole("menuitem", { name: /^Delete/ }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete this take?" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    // Delete with Undo (plan 62 P3): the tile hides at once, the DELETE goes when the toast ends
+    await waitFor(() => expect(noTile(s3.title)).toBeNull());
+    expect(deleted).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(deleted).toEqual([s3.id]));
     await waitFor(() =>
       expect(queries).toContainEqual({

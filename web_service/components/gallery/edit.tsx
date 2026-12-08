@@ -1,16 +1,16 @@
 "use client";
 // Edit (docs/mock/TakeActions.dc.html Edit an image take, Edit a video take, Edit an audio take, Saved as new;
-// alpha.2 item 11; contracts/README.md, Plugins: takes, The Gallery's Edit): the Media tools plugin's edits of the
+// alpha.2 item 11; plan 62 P3, RedesignTakeDialogs G8–G10: Edit takes the main column, the tools and changes at the side; contracts/README.md, Plugins: takes, The Gallery's Edit): the Media tools plugin's edits of the
 // selected take. Save as new runs its tool for you (POST /v1/studio/plugins/media-tools/tools/{tool}); every edit is a
 // new take, the original stays. Edit shows only while the plugin is on and running.
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
-import { Chip } from "@/components/gallery/gallery";
+import { ArrowLeft, X } from "lucide-react";
 import { GalleryPicker } from "@/components/gallery/picker";
+import { shortName } from "@/lib/takes";
 import { api, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { Range } from "@/components/range";
-import { Toast } from "@/components/kit";
+import { PageHeader, Toast } from "@/components/kit";
 
 type Take = S<"Take">;
 type Input = Record<string, unknown>;
@@ -56,96 +56,160 @@ export const clock = (s: number, d = 2) =>
   `${Math.floor(s / 60)}:${(s % 60).toFixed(d).padStart(d + 3, "0")}`;
 const r2 = (s: number) => Math.round(s * 100) / 100;
 
-/** The Edit panel of a take: its kind's tabs, then Cancel and Save as new. */
-export function EditPanel({
+/** One tool row of Edit's side (TakeDialogs G8, G9): its name, its value, and its controls while open. */
+type Tool = { name: string; value: string; body?: React.ReactNode; off?: string };
+/** One change in the list (G8): its words and × to undo it. */
+type Change = [string, () => void];
+
+/** Edit takes the main column (TakeDialogs G8–G10): the header (back, the take's name, the open tool's controls), the
+ * stage; the side lists the tools (one open), the changes with ×, and the footer (Couldn't save · why, Cancel, Save as
+ * new). Each kind's editor fills it. */
+function EditLayout({
   take: t,
+  head,
+  stage,
+  tools,
+  open,
+  onOpen,
+  changes,
+  call,
   saving,
   error,
   onCancel,
   onSave,
 }: {
   take: Take;
+  head?: React.ReactNode;
+  stage: React.ReactNode;
+  tools: Tool[];
+  open: string;
+  onOpen: (name: string) => void;
+  changes: Change[];
+  call: [string, Input] | null;
+} & Shared) {
+  return (
+    <>
+      <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3 px-5 pt-1 pb-6">
+        <PageHeader
+          title={
+            <span className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                aria-label="Back"
+                onClick={onCancel}
+                className="grid size-9 shrink-0 place-items-center rounded-full bg-s3 text-t1 hover:bg-s4"
+              >
+                <ArrowLeft size={16} aria-hidden />
+              </button>
+              <span className="truncate">{shortName(t.title)}</span>
+            </span>
+          }
+        >
+          {head}
+        </PageHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-3">{stage}</div>
+      </main>
+      <aside
+        aria-label="Selected take"
+        className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-4 px-[18px] pt-4 pb-4 md:ml-0"
+      >
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="m-0 font-display text-title">Edit</h2>
+          <span className="mono truncate text-meta text-t2">{shortName(t.title)}</span>
+        </div>
+        <div role="group" aria-label="Edit" className="flex flex-col gap-0.5">
+          {tools.map((x) => (
+            <div key={x.name} className="flex flex-col">
+              <button
+                type="button"
+                aria-expanded={open === x.name}
+                aria-label={x.name}
+                disabled={!!x.off}
+                title={x.off}
+                onClick={() => onOpen(open === x.name ? "" : x.name)}
+                className="flex h-10 items-center gap-2 rounded-field bg-transparent px-3 text-left text-ui aria-expanded:bg-s3 hover:bg-s2 disabled:opacity-50"
+              >
+                {x.name}
+                <span
+                  className="mono ml-auto truncate text-meta text-t2"
+                  aria-label={`${x.name} value`}
+                >
+                  {x.value}
+                </span>
+              </button>
+              {open === x.name && x.body && (
+                <div className="flex flex-wrap items-center gap-1.5 px-3 pt-1.5 pb-2.5">
+                  {x.body}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        {changes.length > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <h3 className="heading m-0">Changes</h3>
+            <ul aria-label="Changes" className="m-0 flex list-none flex-col gap-1 p-0">
+              {changes.map(([words, clear]) => (
+                <li
+                  key={words}
+                  className="flex h-8 items-center gap-2 rounded-lg bg-s2 pr-1 pl-2.5 text-ui"
+                >
+                  <span className="min-w-0 flex-1 truncate">{words}</span>
+                  <button
+                    type="button"
+                    aria-label={`Undo ${words}`}
+                    onClick={clear}
+                    className="grid size-6 place-items-center rounded-md hover:bg-s4"
+                  >
+                    <X size={12} aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <span className="grow" />
+        <div className="mfoot mx-[-18px] mb-[-16px]">
+          {error && (
+            <span role="alert" className="mfoot-st truncate text-bad">
+              Couldn&apos;t save · {error}
+            </span>
+          )}
+          <span className="grow" />
+          <button type="button" className="ghost h-key" onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="key"
+            disabled={!call || saving}
+            onClick={() => call && onSave(...call)}
+          >
+            Save as new
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+type Shared = {
   saving: boolean;
   /** why the last Save as new failed, else "" */
   error: string;
   onCancel: () => void;
   /** runs the tool (the Gallery shows Saving…, then the new take or Couldn't save) */
   onSave: (tool: string, input: Input) => void;
-}) {
-  const [call, setCall] = useState<[string, Input] | null>(null);
-  const edit =
-    t.kind === "image" ? (
-      <ImageEdit take={t} onCall={setCall} />
-    ) : t.kind === "video" ? (
-      <VideoEdit take={t} onCall={setCall} />
-    ) : (
-      <AudioEdit take={t} onCall={setCall} />
-    );
-  return (
-    <>
-      {edit}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onCancel}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className="chip bevel h-10 bg-a1 px-[18px] font-semibold text-on1 disabled:opacity-50"
-          disabled={!call || saving}
-          onClick={() => call && onSave(...call)}
-        >
-          Save as new
-        </button>
-      </div>
-      {error && (
-        <div
-          role="alert"
-          className="rounded-xl bg-[color-mix(in_srgb,var(--bad)_18%,var(--s2))] px-3 py-2.5 text-[13px] text-t1"
-        >
-          Couldn&apos;t save · {error}
-        </div>
-      )}
-    </>
-  );
-}
+};
 
-/** The tab chips under the Edit heading: the pressed one is lit. */
-function Tabs<T extends string>({
-  tabs,
-  tab,
-  onTab,
-}: {
-  tabs: readonly T[];
-  tab: T;
-  onTab: (t: T) => void;
-}) {
-  return (
-    <>
-      <h2 className="heading">Edit</h2>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Edit">
-        {tabs.map((x) => (
-          <button
-            key={x}
-            type="button"
-            aria-pressed={x === tab}
-            onClick={() => onTab(x)}
-            className="chip bevel aria-pressed:bg-a1 aria-pressed:font-semibold aria-pressed:text-on1"
-          >
-            {x}
-          </button>
-        ))}
-      </div>
-    </>
-  );
-}
-
-/** A label and its mono value (the board's .row). */
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-2.5 text-[13px]" aria-label={label}>
-      <span>{label}</span>
-      <span className="mono text-right text-[12px] text-t2">{value}</span>
-    </div>
+/** Edit of a take (TakeDialogs G8–G10): its kind's editor in the main column and the side. */
+export function EditPanel({ take: t, ...rest }: { take: Take } & Shared) {
+  return t.kind === "image" ? (
+    <ImageEdit take={t} {...rest} />
+  ) : t.kind === "video" ? (
+    <VideoEdit take={t} {...rest} />
+  ) : (
+    <AudioEdit take={t} {...rest} />
   );
 }
 
@@ -154,27 +218,55 @@ function Num({
   value,
   onChange,
   max,
+  min = 1,
 }: {
   label: string;
   value: number | null;
   onChange: (v: number | null) => void;
   max: number;
+  min?: number;
 }) {
   return (
-    <label className="flex items-center gap-2 text-[13px]">
-      {label}
-      <input
-        type="number"
-        min={label === "Pixels per side" ? 0 : 1}
-        max={max}
-        value={value ?? ""}
-        onChange={(e) => {
-          const v = e.target.valueAsNumber;
-          onChange(Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : null);
-        }}
-        className="in mono h-8 w-24"
-      />
-    </label>
+    <input
+      type="number"
+      aria-label={label}
+      placeholder={label}
+      min={min}
+      max={max}
+      value={value ?? ""}
+      onChange={(e) => {
+        const v = e.target.valueAsNumber;
+        onChange(Number.isFinite(v) ? Math.min(max, Math.max(0, Math.round(v))) : null);
+      }}
+      className="in mono h-8 w-24"
+    />
+  );
+}
+
+/** A choice of chips (a tool's body). */
+function Picks<T>({
+  list,
+  value,
+  onPick,
+}: {
+  list: readonly (readonly [T, string])[];
+  value: T;
+  onPick: (v: T) => void;
+}) {
+  return (
+    <>
+      {list.map(([v, name]) => (
+        <button
+          key={name}
+          type="button"
+          aria-pressed={value === v}
+          className="chip h-chip-sm"
+          onClick={() => onPick(v)}
+        >
+          {name}
+        </button>
+      ))}
+    </>
   );
 }
 
@@ -188,8 +280,8 @@ const RATIOS = [
   ["1:1", 1],
   ["4:3", 4 / 3],
 ] as const;
-const IMAGE_TABS = ["Crop", "Resize", "Rotate", "Flip", "Extend", "Convert"] as const;
 const FORMATS = [
+  [null, "As it is"],
   ["png", "PNG"],
   ["jpeg", "JPEG"],
   ["webp", "WebP"],
@@ -231,16 +323,10 @@ export function dragBox(
   };
 }
 
-function ImageEdit({
-  take: t,
-  onCall,
-}: {
-  take: Take;
-  onCall: (c: [string, Input] | null) => void;
-}) {
+function ImageEdit({ take: t, ...shared }: { take: Take } & Shared) {
   const w = t.width ?? 1;
   const h = t.height ?? 1;
-  const [tab, setTab] = useState<(typeof IMAGE_TABS)[number]>("Crop");
+  const [open, setOpen] = useState("Crop");
   const [ratio, setRatio] = useState(0);
   const [crop, setCrop] = useState<Box>(fitBox(w, h, 0));
   const [size, setSize] = useState<{ width?: number; height?: number }>({});
@@ -268,10 +354,7 @@ function ImageEdit({
       color: clear ? "transparent" : color,
     };
   if (format) input.format = format;
-  const key = JSON.stringify(Object.keys(input).length > 1 ? ["edit_image", input] : null);
-  useEffect(() => {
-    onCall(JSON.parse(key));
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const call: [string, Input] | null = Object.keys(input).length > 1 ? ["edit_image", input] : null;
 
   const at = (e: React.PointerEvent): [number, number] => {
     const r = pic.current!.getBoundingClientRect();
@@ -283,133 +366,215 @@ function ImageEdit({
   const cw = cropped ? crop.width : w;
   const ch = cropped ? crop.height : h;
   const label = RATIOS.find(([, v]) => v === ratio)?.[0] ?? "Free";
-  const row: Record<(typeof IMAGE_TABS)[number], string> = {
-    Crop: cropped
-      ? `${label} · ${crop.width} × ${crop.height} at ${crop.x}, ${crop.y}`
-      : "The whole picture",
-    Resize: size.width
-      ? `${size.width} × ${Math.round((size.width * ch) / cw)}`
-      : size.height
-        ? `${Math.round((size.height * cw) / ch)} × ${size.height}`
-        : `${cw} × ${ch} (as it is)`,
-    Rotate: rotate ? `${rotate}° clockwise` : "None",
-    Flip: flip === "horizontal" ? "Across" : flip === "vertical" ? "Down" : "None",
-    Extend: pad ? `${pad} px per side · ${clear ? "transparent" : color}` : "None",
-    Convert: format
-      ? FORMATS.find(([f]) => f === format)![1]
-      : `As it is (${t.content_type.split("/")[1]?.toUpperCase()})`,
+  const resized = size.width
+    ? `${size.width}×${Math.round((size.width * ch) / cw)}`
+    : size.height
+      ? `${Math.round((size.height * cw) / ch)}×${size.height}`
+      : "";
+  const flipName = flip === "horizontal" ? "Across" : flip === "vertical" ? "Down" : "";
+  const formatName = FORMATS.find(([f]) => f === format)![1];
+  /** a crop size typed: the box keeps its centre, inside the picture */
+  const sized = (bw: number | null, bh: number | null) => {
+    const width = Math.min(w, bw ?? crop.width);
+    const height = Math.min(h, bh ?? crop.height);
+    const cx = crop.x + crop.width / 2;
+    const cy = crop.y + crop.height / 2;
+    setRatio(0);
+    setCrop({
+      x: Math.round(Math.min(w - width, Math.max(0, cx - width / 2))),
+      y: Math.round(Math.min(h - height, Math.max(0, cy - height / 2))),
+      width,
+      height,
+    });
   };
-  return (
-    <>
-      <div className="relative aspect-video shrink-0 overflow-hidden rounded-xl">
-        <div
-          ref={pic}
-          className="absolute inset-0 m-auto touch-none bg-cover bg-center"
-          style={{
-            aspectRatio: `${w} / ${h}`,
-            height: w / h < 16 / 9 ? "100%" : undefined,
-            width: w / h >= 16 / 9 ? "100%" : undefined,
-            backgroundImage: `url("${safeUrl(t.url)}")`,
-          }}
-          role="img"
-          aria-label={t.title}
-          onPointerDown={(e) => {
-            if (tab !== "Crop") return;
-            from.current = at(e);
-            e.currentTarget.setPointerCapture?.(e.pointerId);
-          }}
-          onPointerMove={(e) => {
-            if (from.current) setCrop(dragBox(from.current, at(e), w, h, ratio));
-          }}
-          onPointerUp={() => (from.current = null)}
-        >
-          {cropped && (
-            <div
-              aria-label="Crop box"
-              className="pointer-events-none absolute rounded-[4px] border-2 border-a1 shadow-[0_0_0_999px_color-mix(in_srgb,var(--g)_55%,transparent)]"
-              style={{
-                left: `${(crop.x / w) * 100}%`,
-                top: `${(crop.y / h) * 100}%`,
-                width: `${(crop.width / w) * 100}%`,
-                height: `${(crop.height / h) * 100}%`,
-              }}
-            />
-          )}
-        </div>
-      </div>
-      <Tabs tabs={IMAGE_TABS} tab={tab} onTab={setTab} />
-      <Row label={tab} value={row[tab]} />
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tab === "Crop" &&
-          RATIOS.map(([name, v]) => (
-            <Chip
-              key={name}
-              pressed={ratio === v}
-              onClick={() => {
-                setRatio(v);
-                setCrop(fitBox(w, h, v));
-              }}
-            >
-              {name}
-            </Chip>
-          ))}
-        {tab === "Resize" && (
-          <>
-            <Num
-              label="Width"
-              max={8192}
-              value={size.width ?? null}
-              onChange={(v) => setSize(v ? { width: v } : {})}
-            />
-            <Num
-              label="Height"
-              max={8192}
-              value={size.height ?? null}
-              onChange={(v) => setSize(v ? { height: v } : {})}
-            />
-          </>
-        )}
-        {tab === "Rotate" &&
-          ([90, 180, 270] as const).map((d) => (
-            <Chip key={d} pressed={rotate === d} onClick={() => setRotate(rotate === d ? null : d)}>
-              {d}°
-            </Chip>
-          ))}
-        {tab === "Flip" &&
-          (
+  const tools: Tool[] = [
+    {
+      name: "Crop",
+      value: cropped ? `${label} · ${crop.width} × ${crop.height}` : "Off",
+      body: (
+        <>
+          <Num label="Width" max={w} value={crop.width} onChange={(v) => sized(v, null)} />
+          <span className="text-t2">×</span>
+          <Num label="Height" max={h} value={crop.height} onChange={(v) => sized(null, v)} />
+        </>
+      ),
+    },
+    {
+      name: "Resize",
+      value: resized || "Off",
+      body: (
+        <>
+          <Num
+            label="Width"
+            max={8192}
+            value={size.width ?? null}
+            onChange={(v) => setSize(v ? { width: v } : {})}
+          />
+          <Num
+            label="Height"
+            max={8192}
+            value={size.height ?? null}
+            onChange={(v) => setSize(v ? { height: v } : {})}
+          />
+        </>
+      ),
+    },
+    {
+      name: "Rotate",
+      value: rotate ? `${rotate}°` : "Off",
+      body: (
+        <Picks
+          list={
+            [
+              [90, "90°"],
+              [180, "180°"],
+              [270, "270°"],
+            ] as const
+          }
+          value={rotate}
+          onPick={(d) => setRotate(rotate === d ? null : d)}
+        />
+      ),
+    },
+    {
+      name: "Flip",
+      value: flipName || "Off",
+      body: (
+        <Picks
+          list={
             [
               ["horizontal", "Across"],
               ["vertical", "Down"],
             ] as const
-          ).map(([f, name]) => (
-            <Chip key={f} pressed={flip === f} onClick={() => setFlip(flip === f ? null : f)}>
-              {name}
-            </Chip>
-          ))}
-        {tab === "Extend" && (
-          <>
-            <Num label="Pixels per side" max={4096} value={pad} onChange={setPad} />
-            <input
-              type="color"
-              aria-label="Colour"
-              value={color}
-              disabled={clear}
-              onChange={(e) => setColor(e.target.value)}
-              className="h-8 w-10 rounded-lg"
-            />
-            <Chip pressed={clear} onClick={() => setClear(!clear)}>
-              Transparent
-            </Chip>
-          </>
-        )}
-        {tab === "Convert" &&
-          FORMATS.map(([f, name]) => (
-            <Chip key={f} pressed={format === f} onClick={() => setFormat(format === f ? null : f)}>
-              {name}
-            </Chip>
-          ))}
-      </div>
-    </>
+          }
+          value={flip}
+          onPick={(f) => setFlip(flip === f ? null : f)}
+        />
+      ),
+    },
+    {
+      name: "Extend",
+      value: pad ? `${pad} px` : "Off",
+      body: (
+        <>
+          <Num label="Pixels per side" min={0} max={4096} value={pad} onChange={setPad} />
+          <input
+            type="color"
+            aria-label="Colour"
+            value={color}
+            disabled={clear}
+            onChange={(e) => setColor(e.target.value)}
+            className="h-8 w-10 rounded-lg"
+          />
+          <button
+            type="button"
+            aria-pressed={clear}
+            className="chip h-chip-sm"
+            onClick={() => setClear(!clear)}
+          >
+            Transparent
+          </button>
+        </>
+      ),
+    },
+    {
+      name: "Convert",
+      value: format ? formatName : (t.content_type.split("/")[1]?.toUpperCase() ?? ""),
+      body: <Picks list={FORMATS} value={format} onPick={setFormat} />,
+    },
+  ];
+  const changes: Change[] = [
+    ...(cropped
+      ? [[`Crop ${label} · ${crop.width}×${crop.height}`, () => setCrop(fitBox(w, h, 0))] as Change]
+      : []),
+    ...(resized ? [[`Resize ${resized}`, () => setSize({})] as Change] : []),
+    ...(rotate ? [[`Rotate ${rotate}°`, () => setRotate(null)] as Change] : []),
+    ...(flip ? [[`Flip ${flipName}`, () => setFlip(null)] as Change] : []),
+    ...(pad ? [[`Extend ${pad} px`, () => setPad(null)] as Change] : []),
+    ...(format ? [[`Convert ${formatName}`, () => setFormat(null)] as Change] : []),
+  ];
+  return (
+    <EditLayout
+      take={t}
+      {...shared}
+      tools={tools}
+      open={open}
+      onOpen={setOpen}
+      changes={changes}
+      call={call}
+      head={
+        open === "Crop" && (
+          // TakeDialogs G8: the crop's ratios in the header while Crop is open
+          <div className="seg" role="group" aria-label="Ratio">
+            {RATIOS.map(([name, v]) => (
+              <button
+                key={name}
+                type="button"
+                aria-pressed={ratio === v}
+                onClick={() => {
+                  setRatio(v);
+                  setCrop(fitBox(w, h, v));
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        )
+      }
+      stage={
+        <div className="relative min-h-[320px] flex-1 overflow-hidden rounded-pop bg-s1">
+          <div
+            ref={pic}
+            className="absolute inset-4 m-auto max-h-[calc(100%-2rem)] max-w-[calc(100%-2rem)] touch-none bg-cover bg-center"
+            style={{
+              aspectRatio: `${w} / ${h}`,
+              height: w / h < 16 / 9 ? "calc(100% - 2rem)" : undefined,
+              width: w / h >= 16 / 9 ? "calc(100% - 2rem)" : undefined,
+              backgroundImage: `url("${safeUrl(t.url)}")`,
+            }}
+            role="img"
+            aria-label={t.title}
+            onPointerDown={(e) => {
+              if (open !== "Crop") return;
+              from.current = at(e);
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              if (from.current) setCrop(dragBox(from.current, at(e), w, h, ratio));
+            }}
+            onPointerUp={() => (from.current = null)}
+          >
+            {cropped && (
+              <div
+                aria-label="Crop box"
+                className="pointer-events-none absolute rounded-[4px] border-2 border-a1 shadow-[0_0_0_999px_color-mix(in_srgb,var(--g)_55%,transparent)]"
+                style={{
+                  left: `${(crop.x / w) * 100}%`,
+                  top: `${(crop.y / h) * 100}%`,
+                  width: `${(crop.width / w) * 100}%`,
+                  height: `${(crop.height / h) * 100}%`,
+                }}
+              >
+                {/* the eight handles (G8) */}
+                {[0, 50, 100].flatMap((x) =>
+                  [0, 50, 100]
+                    .filter((y) => x !== 50 || y !== 50)
+                    .map((y) => (
+                      <span
+                        key={`${x} ${y}`}
+                        aria-hidden
+                        className="absolute size-2.5 -translate-1/2 rounded-sm bg-a1"
+                        style={{ left: `${x}%`, top: `${y}%` }}
+                      />
+                    )),
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      }
+    />
   );
 }
 
@@ -477,18 +642,11 @@ export function TrimBar({
 
 // --- video
 
-const VIDEO_TABS = ["Trim", "Speed", "Mute", "New sound", "Frame as image"] as const;
 const SPEEDS = [0.25, 0.5, 1, 1.5, 2, 4];
 
-function VideoEdit({
-  take: t,
-  onCall,
-}: {
-  take: Take;
-  onCall: (c: [string, Input] | null) => void;
-}) {
+function VideoEdit({ take: t, ...shared }: { take: Take } & Shared) {
   const len = t.video?.duration_s ?? 0;
-  const [tab, setTab] = useState<(typeof VIDEO_TABS)[number]>("Trim");
+  const [open, setOpen] = useState("Trim");
   const [span, setSpan] = useState<[number, number]>([0, len]);
   const [at, setAt] = useState(0);
   const [speed, setSpeed] = useState(1);
@@ -503,96 +661,126 @@ function VideoEdit({
   if (speed !== 1) input.speed = speed;
   if (mute) input.mute = true;
   if (sound) input.audio_take_id = sound.id;
-  const call: [string, Input] | null =
-    tab === "Frame as image"
-      ? ["frame_image", { take_id: t.id, at }]
-      : Object.keys(input).length > 1
-        ? ["edit_video", input]
-        : null;
-  const key = JSON.stringify(call);
-  useEffect(() => {
-    onCall(JSON.parse(key));
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const call: [string, Input] | null = Object.keys(input).length > 1 ? ["edit_video", input] : null;
 
   const seek = (s: number) => {
     setAt(s);
     if (player.current) player.current.currentTime = s;
   };
-  const part = r2((span[1] - span[0]) / speed);
-  const row: Record<(typeof VIDEO_TABS)[number], [string, string]> = {
-    Trim: ["Trim", `${clock(span[0])} – ${clock(span[1])} · ${r2(span[1] - span[0]).toFixed(2)} s`],
-    Speed: ["Speed", `${speed}× · ${part.toFixed(2)} s`],
-    Mute: ["Sound", mute ? "Off" : "As it is"],
-    "New sound": ["New sound", sound ? sound.title : "None"],
-    "Frame as image": ["Frame", `at ${clock(at)}`],
-  };
-  return (
-    <>
-      <div className="flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded-xl">
-        <video
-          ref={player}
-          src={safeUrl(t.url) ?? undefined}
-          poster={safeUrl(t.thumb_url) ?? undefined}
-          muted
-          playsInline
-          aria-label={t.title}
-          className="max-h-full max-w-full rounded-field object-contain"
-          onClick={(e) =>
-            void (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())
-          }
-          onTimeUpdate={(e) => setAt(r2(e.currentTarget.currentTime))}
-        />
-      </div>
-      <TrimBar
-        len={len}
-        span={span}
-        onSpan={setSpan}
-        at={at}
-        onSeek={seek}
-        height={36}
-        style={{
-          backgroundImage: `url("${safeUrl(t.thumb_url)}")`,
-          backgroundSize: "auto 100%",
-          backgroundRepeat: "repeat-x",
-        }}
-      />
-      <Row label={row[tab][0]} value={row[tab][1]} />
-      <Tabs tabs={VIDEO_TABS} tab={tab} onTab={setTab} />
-      <div className="flex flex-wrap items-center gap-1.5">
-        {tab === "Speed" &&
-          SPEEDS.map((s) => (
-            <Chip key={s} pressed={speed === s} onClick={() => setSpeed(s)}>
-              {s}×
-            </Chip>
-          ))}
-        {tab === "Mute" && (
-          <Chip
-            pressed={mute}
-            onClick={() => {
-              setMute(!mute);
+  const range = `${clock(span[0])}–${clock(span[1])}`;
+  const soundName = sound ? shortName(sound.title) : mute ? "Off" : "Original";
+  const tools: Tool[] = [
+    {
+      name: "Trim",
+      value: trimmed ? range : "Off",
+      body: (
+        <span className="mono text-meta text-t2">
+          {clock(span[0])} – {clock(span[1])} · {r2(span[1] - span[0]).toFixed(2)} s
+        </span>
+      ),
+    },
+    {
+      name: "Speed",
+      value: `${speed}×`,
+      body: (
+        <Picks list={SPEEDS.map((s) => [s, `${s}×`] as const)} value={speed} onPick={setSpeed} />
+      ),
+    },
+    {
+      name: "Sound",
+      value: soundName,
+      body: (
+        <>
+          <Picks
+            list={
+              [
+                [false, "Original"],
+                [true, "Off"],
+              ] as const
+            }
+            value={sound ? null : mute}
+            onPick={(m) => {
+              setMute(!!m);
               setSound(null);
             }}
+          />
+          <button
+            type="button"
+            aria-pressed={!!sound}
+            className="chip h-chip-sm"
+            onClick={() => setPicking(true)}
           >
-            Sound off
-          </Chip>
-        )}
-        {tab === "New sound" &&
-          (sound ? (
-            <span className="chip bevel flex items-center gap-1.5">
-              {sound.title}
-              <button type="button" aria-label="No new sound" onClick={() => setSound(null)}>
-                <X size={12} aria-hidden />
-              </button>
-            </span>
-          ) : (
-            <button type="button" className="chip bevel" onClick={() => setPicking(true)}>
-              Pick an audio take…
+            {sound ? shortName(sound.title) : "New sound…"}
+          </button>
+        </>
+      ),
+    },
+  ];
+  const changes: Change[] = [
+    ...(trimmed ? [[`Trim ${range}`, () => setSpan([0, len])] as Change] : []),
+    ...(speed !== 1 ? [[`Speed ${speed}×`, () => setSpeed(1)] as Change] : []),
+    ...(mute ? [["Sound off", () => setMute(false)] as Change] : []),
+    ...(sound ? [[`Sound ${shortName(sound.title)}`, () => setSound(null)] as Change] : []),
+  ];
+  return (
+    <>
+      <EditLayout
+        take={t}
+        {...shared}
+        tools={tools}
+        open={open}
+        onOpen={setOpen}
+        changes={changes}
+        call={call}
+        head={
+          <>
+            {/* TakeDialogs G9: the frame under the playhead saved as an image, and the time */}
+            <button
+              type="button"
+              className="chip"
+              disabled={shared.saving}
+              onClick={() => shared.onSave("frame_image", { take_id: t.id, at })}
+            >
+              Save frame
             </button>
-          ))}
-        {tab === "Frame as image" && (
-          <span className="text-[12px] text-t2">Saves the frame under the playhead.</span>
-        )}
-      </div>
+            <span className="mono text-meta text-t2" aria-label="Playhead">
+              {clock(at)} / {clock(len)}
+            </span>
+          </>
+        }
+        stage={
+          <>
+            <div className="flex min-h-[280px] flex-1 items-center justify-center overflow-hidden rounded-pop bg-black">
+              <video
+                ref={player}
+                src={safeUrl(t.url) ?? undefined}
+                poster={safeUrl(t.thumb_url) ?? undefined}
+                muted
+                playsInline
+                aria-label={t.title}
+                className="max-h-full max-w-full object-contain"
+                onClick={(e) =>
+                  void (e.currentTarget.paused ? e.currentTarget.play() : e.currentTarget.pause())
+                }
+                onTimeUpdate={(e) => setAt(r2(e.currentTarget.currentTime))}
+              />
+            </div>
+            <TrimBar
+              len={len}
+              span={span}
+              onSpan={setSpan}
+              at={at}
+              onSeek={seek}
+              height={48}
+              style={{
+                backgroundImage: `url("${safeUrl(t.thumb_url)}")`,
+                backgroundSize: "auto 100%",
+                backgroundRepeat: "repeat-x",
+              }}
+            />
+          </>
+        }
+      />
       <GalleryPicker
         kind="audio"
         open={picking}
@@ -613,76 +801,70 @@ function VideoEdit({
 
 // --- audio
 
-const AUDIO_TABS = ["Trim", "Volume", "Join"] as const;
 const WAVE: React.CSSProperties = {
   background:
     "repeating-linear-gradient(90deg, var(--ln) 0 2px, transparent 2px 6px) center / 100% 48px no-repeat",
 };
 
-function AudioEdit({
-  take: t,
-  onCall,
-}: {
-  take: Take;
-  onCall: (c: [string, Input] | null) => void;
-}) {
+function AudioEdit({ take: t, ...shared }: { take: Take } & Shared) {
   const len = t.audio?.duration_s ?? 0;
-  const [tab, setTab] = useState<(typeof AUDIO_TABS)[number]>("Trim");
+  const [open, setOpen] = useState("Trim");
   const [span, setSpan] = useState<[number, number]>([0, len]);
+  const [at, setAt] = useState(0);
   const [db, setDb] = useState(0);
   const [join, setJoin] = useState<Take[]>([t]);
   const [picking, setPicking] = useState(false);
+  const player = useRef<HTMLAudioElement>(null);
   const drag = useRef<number | null>(null);
   const trimmed = span[0] > 0 || span[1] < len;
+  // a join saves the sounds as they are: Trim and Volume wait while it holds two or more
+  const joining = join.length >= 2;
 
   const input: Input = { take_id: t.id };
   if (trimmed) input.trim = { start: span[0], end: span[1] };
   if (db) input.volume_db = db;
-  const call: [string, Input] | null =
-    tab === "Join"
-      ? join.length >= 2
-        ? ["join_audio", { take_ids: join.map((x) => x.id) }]
-        : null
-      : Object.keys(input).length > 1
-        ? ["edit_audio", input]
-        : null;
-  const key = JSON.stringify(call);
-  useEffect(() => {
-    onCall(JSON.parse(key));
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const call: [string, Input] | null = joining
+    ? ["join_audio", { take_ids: join.map((x) => x.id) }]
+    : Object.keys(input).length > 1
+      ? ["edit_audio", input]
+      : null;
 
   const dB = db < 0 ? `−${-db} dB` : db > 0 ? `+${db} dB` : "0 dB";
-  return (
-    <>
-      <TrimBar
-        len={len}
-        span={span}
-        onSpan={setSpan}
-        height={96}
-        style={{ ...WAVE, border: "1px dashed var(--dash)", borderRadius: 12 }}
-      />
-      {tab === "Join" ? (
-        <Row label="Join" value={`${join.length} sounds in order`} />
-      ) : (
-        <Row label="Trim · volume" value={`${clock(span[0], 1)} – ${clock(span[1], 1)} · ${dB}`} />
-      )}
-      <Tabs tabs={AUDIO_TABS} tab={tab} onTab={setTab} />
-      {tab === "Volume" && (
-        <label className="flex items-center gap-2 text-[13px]">
-          Volume
+  const range = `${clock(span[0], 0)}–${clock(span[1], 0)}`;
+  const tools: Tool[] = [
+    {
+      name: "Trim",
+      value: trimmed ? range : "Off",
+      off: joining ? "Not with Join" : undefined,
+      body: (
+        <span className="mono text-meta text-t2">
+          {clock(span[0], 1)} – {clock(span[1], 1)}
+        </span>
+      ),
+    },
+    {
+      name: "Volume",
+      value: dB,
+      off: joining ? "Not with Join" : undefined,
+      body: (
+        <label className="flex grow items-center gap-2 text-ui">
           <Range
             min={-30}
             max={20}
             step={1}
             value={db}
+            aria-label="Volume"
             onChange={(e) => setDb(e.target.valueAsNumber)}
             className="grow"
           />
-          <span className="mono w-14 text-right text-[12px] text-t2">{dB}</span>
         </label>
-      )}
-      {tab === "Join" && (
-        <>
+      ),
+    },
+    {
+      name: "Join",
+      value: joining ? String(join.length) : "Off",
+      body: (
+        <div className="flex w-full flex-col gap-1.5">
           <ol className="m-0 flex list-none flex-col gap-1 p-0" aria-label="Join in order">
             {join.map((x, i) => (
               <li
@@ -698,39 +880,82 @@ function AudioEdit({
                   next.splice(i, 0, ...next.splice(from, 1));
                   setJoin(next);
                 }}
-                className="flex cursor-grab items-center gap-2 rounded-lg bg-s2 px-2.5 py-1.5 text-[13px]"
+                className="flex h-8 cursor-grab items-center gap-2 rounded-lg bg-s2 px-2.5 text-ui"
               >
-                <span className="mono text-[12px] text-t2">{i + 1}</span>
-                <span className="grow truncate">{x.title}</span>
+                <span className="grow truncate">{shortName(x.title)}</span>
                 {x.audio && (
-                  <span className="mono text-[12px] text-t2">
-                    {x.audio.duration_s.toFixed(1)} s
-                  </span>
+                  <span className="mono text-meta text-t2">{clock(x.audio.duration_s, 0)}</span>
                 )}
-                <button
-                  type="button"
-                  aria-label={`Leave out ${x.title}`}
-                  onClick={() => setJoin(join.filter((y) => y.id !== x.id))}
-                >
-                  <X size={12} aria-hidden />
-                </button>
+                {i > 0 && (
+                  <button
+                    type="button"
+                    aria-label={`Leave out ${x.title}`}
+                    onClick={() => setJoin(join.filter((y) => y.id !== x.id))}
+                  >
+                    <X size={12} aria-hidden />
+                  </button>
+                )}
               </li>
             ))}
           </ol>
           {join.length < 8 && (
             <button
               type="button"
-              className="chip bevel self-start"
+              className="dashed h-8 self-start"
               onClick={() => setPicking(true)}
             >
-              Add audio takes…
+              Add…
             </button>
           )}
-          <span className="text-[12px] text-t2">
-            Pick 2–8 audio takes, drag to order; they play one after another.
+        </div>
+      ),
+    },
+  ];
+  const changes: Change[] = joining
+    ? [[`Join ${join.length}`, () => setJoin([t])]]
+    : [
+        ...(trimmed ? [[`Trim ${range}`, () => setSpan([0, len])] as Change] : []),
+        ...(db ? [[`Volume ${dB}`, () => setDb(0)] as Change] : []),
+      ];
+  return (
+    <>
+      <EditLayout
+        take={t}
+        {...shared}
+        tools={tools}
+        open={open}
+        onOpen={setOpen}
+        changes={changes}
+        call={call}
+        head={
+          <span className="mono text-meta text-t2" aria-label="Playhead">
+            {clock(at, 0)} / {clock(len, 0)}
           </span>
-        </>
-      )}
+        }
+        stage={
+          <>
+            <TrimBar
+              len={len}
+              span={span}
+              onSpan={setSpan}
+              at={at}
+              onSeek={(s) => {
+                setAt(s);
+                if (player.current) player.current.currentTime = s;
+              }}
+              height={160}
+              style={{ ...WAVE, border: "1px dashed var(--dash)", borderRadius: 12 }}
+            />
+            <audio
+              ref={player}
+              src={safeUrl(t.url) ?? undefined}
+              controls
+              className="w-full"
+              onTimeUpdate={(e) => setAt(r2(e.currentTarget.currentTime))}
+            />
+          </>
+        }
+      />
       <GalleryPicker
         kind="audio"
         open={picking}
@@ -772,7 +997,7 @@ export function SavedToast({
         </button>
       }
     >
-      Saved as a new take · {state.title}
+      Saved · {shortName(state.title)}
     </Toast>
   );
 }

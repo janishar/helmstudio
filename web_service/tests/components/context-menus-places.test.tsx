@@ -528,7 +528,10 @@ describe("Gallery", () => {
     await waitFor(() => expect(patches).toEqual([{ starred: true }]));
     rightClick(card("Fox at dusk"));
     fireEvent.click(item("Delete"));
-    expect(await screen.findByRole("dialog", { name: "Delete this take?" })).toBeTruthy();
+    // Delete with Undo (plan 62 P3): no confirm; it hides, the toast holds Undo
+    expect((await screen.findByRole("status", { name: "" })).textContent).toContain("Deleted");
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(card("Fox at dusk")).toBeTruthy();
   });
 
   it("Select several: a card outside the picked ones is picked alone; the selection bar's actions", async () => {
@@ -545,7 +548,8 @@ describe("Gallery", () => {
     ]);
     await waitFor(() => expect(screen.getByText("1 selected")).toBeTruthy());
     fireEvent.click(item("Delete 1 take"));
-    expect(await screen.findByRole("dialog", { name: "Delete 1 takes?" })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText("Snow owl", { selector: "b" })).toBeNull());
+    expect(screen.getByText("Deleted")).toBeTruthy();
   });
 });
 

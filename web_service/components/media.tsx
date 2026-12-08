@@ -279,14 +279,18 @@ export function Thumb({
   className,
   imgClassName = "size-full object-cover",
   badge = true,
+  noLength,
 }: {
   take: Take | S<"RunOutput">;
   className?: string;
   imgClassName?: string;
   /** a video's length and play mark over the poster (false: the caller's label says it) */
   badge?: boolean;
+  /** the play mark without the length (the Gallery card puts it in its own corner, Cards 2.3) */
+  noLength?: boolean;
 }) {
-  const { src, length } = thumbOf(t);
+  const { src, length: len } = thumbOf(t);
+  const length = noLength ? undefined : len;
   const sound = soundOf(t);
   if (sound)
     return (

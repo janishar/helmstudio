@@ -129,8 +129,8 @@ export function WhatWentIn({
   );
 }
 
-/** Copy to the clipboard; a tick for 1.5 s once copied. */
-function CopyKey({ text, what }: { text: string; what: string }) {
+/** Copy to the clipboard; a tick for 1.5 s once copied (in a fold's head it does not toggle the fold). */
+export function CopyKey({ text, what }: { text: string; what: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -138,12 +138,13 @@ function CopyKey({ text, what }: { text: string; what: string }) {
       className="chip bevel grid size-7 shrink-0 place-items-center rounded-lg"
       aria-label={`Copy ${what}`}
       title={done ? "Copied" : "Copy"}
-      onClick={() =>
-        navigator.clipboard.writeText(text).then(() => {
+      onClick={(e) => {
+        e.preventDefault();
+        void navigator.clipboard.writeText(text).then(() => {
           setDone(true);
           setTimeout(() => setDone(false), 1500);
-        })
-      }
+        });
+      }}
     >
       {done ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
     </button>

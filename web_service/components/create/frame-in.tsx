@@ -39,8 +39,11 @@ export function FrameIn({
   onUse,
   className = "act",
   start,
+  buttons = true,
 }: {
   takeId: string;
+  /** false: no buttons, only the offers once `start` opened them (the Gallery panel: its menu's rows) */
+  buttons?: boolean;
   /** opens this one at once (a clip's right-click menu: Last frame in…) */
   start?: "first" | "last";
   href?: (frameId: string, o: S<"TakeOffer">) => string;
@@ -68,17 +71,18 @@ export function FrameIn({
   const name = got?.at === "last" ? "Last frame" : "First frame";
   return (
     <>
-      {(["last", "first"] as const).map((at) => (
-        <button
-          key={at}
-          type="button"
-          className={className}
-          aria-expanded={got?.at === at}
-          onClick={() => void open(at)}
-        >
-          {at === "last" ? "Last" : "First"} frame in…
-        </button>
-      ))}
+      {buttons &&
+        (["last", "first"] as const).map((at) => (
+          <button
+            key={at}
+            type="button"
+            className={className}
+            aria-expanded={got?.at === at}
+            onClick={() => void open(at)}
+          >
+            {at === "last" ? "Last" : "First"} frame in…
+          </button>
+        ))}
       {got && (
         <div role="menu" aria-label={`${name} in`} className="flex flex-col gap-1 pl-3">
           <span className="px-1 text-[12px] text-t2">{name} in</span>

@@ -57,13 +57,9 @@ test("Gallery: Use in… on an image take opens Create with it as the first fram
   await page.goto("/gallery");
   const panel = page.getByRole("complementary", { name: "Selected take" });
   await expect(panel.getByRole("paragraph")).toHaveText("a red fox in snow");
-  await expect(panel.getByRole("heading", { name: /Use in…/ })).toBeVisible();
-  const offer = panel.getByRole("link", { name: "Echo image to video" });
-  await expect(offer).toHaveAttribute(
-    "href",
-    /^\/\?s=[0-9a-f-]{36}&use=[0-9a-f-]{36}&w=echo-image-to-video$/,
-  );
-  await offer.click();
+  // TakeDialogs G1: Use in › is a menu of the offers
+  await panel.getByRole("button", { name: "Use in ›" }).click();
+  await page.getByRole("menuitem", { name: "Echo image to video" }).click();
   await expect(
     page.getByRole("button", { name: /^Workflow: Echo image to video · 1 frame\./ }),
   ).toBeVisible();

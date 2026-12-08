@@ -10,14 +10,16 @@ import {
   ArrowRight,
   AudioLines,
   Check,
+  ChevronDown,
+  ChevronRight,
   Download,
   FileText,
   Film,
   Layers,
-  ListFilter,
   Loader2,
   MapPin,
   Maximize,
+  MoreHorizontal,
   Palette,
   Pencil,
   Play as PlayIcon,
@@ -31,13 +33,14 @@ import {
   Workflow,
   X,
 } from "lucide-react";
-import { key, menuGroups, openMenu, type Item } from "@/components/context-menu";
+import { key, menuGroups, openMenu, type Item, type MenuItem } from "@/components/context-menu";
 import { FullScreen, Media, SoundOrb, Thumb, useFullScreenKey } from "@/components/media";
-import { videoLine } from "@/lib/media";
+import { thumbOf, videoLine } from "@/lib/media";
 import { renderTime } from "@/lib/runs";
-import { EmptyState, ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
+import { EmptyState, ErrorNote, Modal, PageHeader, Toast, UploadStatus } from "@/components/kit";
 import { RefThumbs } from "@/components/create/refs";
 import { Inputs } from "@/components/gallery/inputs";
+import { CopyKey } from "@/components/take/what-went-in";
 import { saveAsItem, takeActions, takeGroups, TakeButtons } from "@/components/take/dialogs";
 import { ElementEditor } from "@/components/create/elements";
 import {
@@ -52,7 +55,7 @@ import { SaveAsLook } from "@/components/create/looks";
 import { lookGroupLabel } from "@/lib/looks";
 import { useLooks } from "@/lib/library";
 import { offerLabel } from "@/lib/source";
-import { remember, useTakes, useUses } from "@/lib/take-cache";
+import { remember, useTakes } from "@/lib/take-cache";
 import { api, message, ok, type S } from "@/lib/api";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { SearchField } from "@/components/search";
@@ -62,7 +65,7 @@ import { madeWithLine } from "@/lib/loras";
 import { FrameIn } from "@/components/create/frame-in";
 import { useScreenTools } from "@/components/assistant/tools";
 import { useLibraryDialog } from "@/components/assistant/library";
-import { ORDERS, galleryTools } from "@/components/gallery/assistant";
+import { galleryTools } from "@/components/gallery/assistant";
 import { sliceFrom, useGridWindow } from "@/components/gallery/window";
 import { PAGE_GROUP } from "@/lib/page-sizes";
 import {
@@ -144,7 +147,35 @@ const SOURCES: [NonNullable<Filter["source"]>, string][] = [
   ["upload", "Uploads"],
 ];
 
-/** A filter chip: pressed is the light chip of the mock. */
+/** What the take panel shows itself (TakeDialogs G1): its ⋯ holds the rest of the take's menu. */
+const PANEL = [
+  "take.play",
+  "take.full_screen",
+  "take.reuse_settings",
+  "take.what_went_in",
+  "take.use_in",
+  "take.add_to_timeline",
+  "take.star",
+  "take.rename",
+  "take.export_file",
+];
+
+/** View ▾ (RedesignCreate S7): None, Similar (lineage stacks, API 1.126) or Name (name stacks, API 1.139). */
+type Group = "none" | "similar" | "name";
+const GROUPS: [Group, string][] = [
+  ["none", "None"],
+  ["similar", "Similar"],
+  ["name", "Name"],
+];
+/** Sort ▾ (S7): Longest from API 1.144. */
+const SORTS: NonNullable<Filter["order"]>[] = ["newest", "oldest", "longest", "starred", "name"];
+const SORT_LABEL: Record<NonNullable<Filter["order"]>, string> = {
+  newest: "Newest",
+  oldest: "Oldest",
+  longest: "Longest",
+  starred: "Starred",
+  name: "Name",
+};
 
 /** A take's menu (takeMenuOf): what openMenu shows, what runs once it is open, the items with offers. */
 type TakeMenu = { title: string; items: Item[]; then?: () => void; load?: () => Promise<Item[]> };
@@ -366,8 +397,10 @@ function WordsFace({ take: t, on }: { take: Take; on: boolean }) {
   );
 }
 
-/** One take in a grid: its picture (voice and sound: their words), star, marks, the selection tick, its short name
- * and place · time (plan 49); a stack (API 1.126) shows ×N and two offset edges, and Enter or ×N opens it. */
+/** One take in a grid (Cards 2.1, 2.3, 2.4): its picture (voice and sound: their words) with four corners — the
+ * selection circle top left while selecting, the star top right (the ⋯ there on hover when `onMore`), the marks
+ * bottom left, the length and a stack's ×N bottom right — then its kind dot, short name and place · time. A stack
+ * (API 1.126) keeps its two offset edges; Enter or ×N opens it. While selecting, the takes not picked dim. */
 export function TakeCard({
   take: t,
   on,
@@ -377,6 +410,7 @@ export function TakeCard({
   onDoubleClick,
   sub,
   onOpen,
+  onMore,
 }: {
   take: Take;
   on: boolean;
@@ -389,94 +423,123 @@ export function TakeCard({
   sub?: string;
   /** a stack's tile: opens it (Enter, ×N) */
   onOpen?: () => void;
+  /** the ⋯ on hover (Cards 2.4): opens the take's menu under it */
+  onMore?: (e: React.MouseEvent) => void;
 }) {
   const sound = soundOf(t);
   const count = onOpen ? stackCount(t) : 0;
+  const length = t.kind === "video" ? thumbOf(t).length : undefined;
+  const ring = on ? "outline-2 -outline-offset-2 outline-a1" : "";
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      disabled={disabled}
-      onClick={onClick}
-      onDoubleClick={onDoubleClick}
-      onKeyDown={(e) => {
-        if (!count || e.key !== "Enter") return;
-        e.preventDefault();
-        onOpen?.();
-      }}
-      title={t.title}
-      data-kind={sound ?? t.kind}
-      className="tcard group bevel flex w-full flex-col gap-1.5 rounded-field bg-transparent text-left disabled:opacity-50"
+    <div
+      className={`group/c relative min-w-0 ${selecting && !on ? "opacity-[.85]" : ""}`}
+      data-picked={selecting ? on : undefined}
     >
-      {/* the edges' 10px of room on every tile of a grid with stacks: one row height, so the edges stay in their own
+      <button
+        type="button"
+        aria-pressed={on}
+        disabled={disabled}
+        onClick={onClick}
+        onDoubleClick={onDoubleClick}
+        onKeyDown={(e) => {
+          if (!count || e.key !== "Enter") return;
+          e.preventDefault();
+          onOpen?.();
+        }}
+        title={t.title}
+        data-kind={sound ?? t.kind}
+        data-take={t.id}
+        className="tcard group bevel flex w-full flex-col gap-1.5 rounded-field bg-transparent text-left disabled:opacity-50"
+      >
+        {/* the edges' 10px of room on every tile of a grid with stacks: one row height, so the edges stay in their own
           tile and the window's row stride holds (a taller stack row made the grid jump on scroll) */}
-      <span className={`tc-face relative block w-full ${onOpen ? "mt-2.5" : ""}`}>
-        {count > 0 && (
-          // two cards behind the cover, offset up, lighter and ringed so a stack reads as a pile (Gallery2 frame 1;
-          // owner, 2026-11-30: "stack is not visibly differentiable")
-          <>
+        <span className={`tc-face relative block w-full ${onOpen ? "mt-2.5" : ""}`}>
+          {count > 0 && (
+            // two cards behind the cover, offset up, lighter and ringed so a stack reads as a pile (Gallery2 frame 1;
+            // owner, 2026-11-30: "stack is not visibly differentiable"; kept by plan 62's corrections)
+            <>
+              <span
+                aria-hidden
+                className="absolute inset-x-5 -top-[9px] h-6 rounded-t-[10px] bg-s4 ring-1 ring-s5"
+              />
+              <span
+                aria-hidden
+                className="absolute inset-x-2.5 -top-[5px] h-6 rounded-t-[10px] bg-s5 ring-1 ring-[color-mix(in_srgb,var(--t2)_40%,transparent)]"
+              />
+            </>
+          )}
+          {sound === "voice" || sound === "sound" ? (
+            <WordsFace take={t} on={on} />
+          ) : t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
+            <Thumb
+              take={t}
+              noLength
+              imgClassName={`block aspect-[16/10] w-full rounded-field bg-s1 object-cover ${ring}`}
+            />
+          ) : (
+            <i
+              className={`flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-field bg-s1 text-micro text-t2 not-italic ${on ? "border-2 border-a1" : "border border-dashed border-dash"}`}
+            >
+              <FileText size={16} aria-hidden />
+              {t.kind}
+            </i>
+          )}
+          {selecting && (
             <span
               aria-hidden
-              className="absolute inset-x-5 -top-[9px] h-6 rounded-t-[10px] bg-s4 ring-1 ring-s5"
+              className={`absolute top-2 left-2 z-[4] grid size-5 place-items-center rounded-full ${on ? "bg-a1 text-on1" : "bg-s1/70 ring-1 ring-t2"}`}
+            >
+              {on && <Check size={12} strokeWidth={3} />}
+            </span>
+          )}
+          {t.starred && (
+            <Star
+              size={14}
+              aria-label="starred"
+              className={`absolute top-2 right-2 z-[4] fill-a1 text-a1 drop-shadow ${onMore ? "group-hover/c:invisible" : ""}`}
             />
-            <span
-              aria-hidden
-              className="absolute inset-x-2.5 -top-[5px] h-6 rounded-t-[10px] bg-s5 ring-1 ring-[color-mix(in_srgb,var(--t2)_40%,transparent)]"
-            />
-          </>
-        )}
-        {sound === "voice" || sound === "sound" ? (
-          <WordsFace take={t} on={on} />
-        ) : t.kind === "image" || t.kind === "video" || t.kind === "audio" ? (
-          <Thumb
-            take={t}
-            imgClassName={`block aspect-[16/10] w-full rounded-field bg-s1 object-cover ${on ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
-          />
-        ) : (
-          <i
-            className={`flex aspect-[16/10] flex-col items-center justify-center gap-1 rounded-field bg-s1 text-[11px] text-t2 not-italic ${on ? "border-2 border-a1" : "border border-dashed border-dash"}`}
-          >
-            <FileText size={16} aria-hidden />
-            {t.kind}
-          </i>
-        )}
-        {t.starred && (
-          <Star
-            size={14}
-            aria-label="starred"
-            className="absolute top-2 right-2 fill-a1 text-a1 drop-shadow"
-          />
-        )}
-        <Marks take={t} className="absolute bottom-2 left-2 z-[4]" />
-        {count > 0 && (
-          <span
-            aria-label={`Open stack of ${count}`}
-            role="img"
-            onClick={(e) => {
-              e.stopPropagation();
-              onOpen?.();
-            }}
-            className="mono absolute right-2 bottom-2 z-[4] flex cursor-pointer items-center gap-1 rounded-md bg-a1 px-1.5 text-[11px] leading-[18px] font-semibold text-on1"
-          >
-            <Layers size={11} strokeWidth={2.2} aria-hidden />×{count}
-          </span>
-        )}
-        {selecting && on && (
-          <Check
-            size={14}
-            strokeWidth={3}
-            aria-hidden
-            className="absolute top-2 left-2 rounded-full bg-a1 p-0.5 text-on1"
-          />
-        )}
-      </span>
-      <b className="truncate px-2 text-[12px] font-semibold">
-        {/* Cards 2.1: the kind as a dot before the name */}
-        <i className="kd" aria-hidden />
-        {stackCount(t) && t.stack?.name ? t.stack.name : shortName(t.title)}
-      </b>
-      <small className="mono truncate px-2 pb-2 text-[11px] text-t2">{sub ?? placeLine(t)}</small>
-    </button>
+          )}
+          <Marks take={t} className="absolute bottom-2 left-2 z-[4]" />
+          {(length || count > 0) && (
+            <span className="mono absolute right-2 bottom-2 z-[4] flex items-center gap-1 rounded-md bg-s2/90 px-1.5 text-micro leading-[18px] text-t1">
+              {length}
+              {length && count > 0 && <span aria-hidden>·</span>}
+              {count > 0 && (
+                <span
+                  aria-label={`Open stack of ${count}`}
+                  role="img"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpen?.();
+                  }}
+                  className="cursor-pointer font-semibold"
+                >
+                  ×{count}
+                </span>
+              )}
+            </span>
+          )}
+        </span>
+        <b className="truncate px-2 text-meta font-semibold">
+          {/* Cards 2.1: the kind as a dot before the name */}
+          <i className="kd" aria-hidden />
+          {stackCount(t) && t.stack?.name ? t.stack.name : shortName(t.title)}
+        </b>
+        <small className="mono truncate px-2 pb-2 text-micro text-t2">{sub ?? placeLine(t)}</small>
+      </button>
+      {onMore && !selecting && (
+        // a sibling of the card's button (a button can't hold one): top right of the face, on hover and key focus
+        <button
+          type="button"
+          aria-label={`More for ${t.title}`}
+          aria-haspopup="menu"
+          onClick={onMore}
+          className={`absolute right-2 z-[5] grid size-7 place-items-center rounded-lg bg-s2/90 text-t1 opacity-0 group-hover/c:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 ${onOpen ? "top-[18px]" : "top-2"}`}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -522,13 +585,21 @@ function AudioRow({
             className="shrink-0 rounded-full bg-a1 p-0.5 text-on1"
           />
         )}
-        <b className="min-w-0 flex-1 truncate text-[13px] font-semibold">{shortName(t.title)}</b>
+        <b className="min-w-0 flex-1 truncate text-ui font-semibold">{shortName(t.title)}</b>
         <Marks take={t} />
-        <span className="w-12 shrink-0 text-[12px] text-t2 capitalize">{sound}</span>
-        <span className="mono w-10 shrink-0 text-right text-[11px] text-t2">
+        {/* TakeDialogs G3: the class as a tag in its kind colour */}
+        <span className="w-14 shrink-0">
+          <span
+            className="rounded-md px-1.5 text-micro leading-4 font-semibold capitalize"
+            style={{ background: `var(--kind-${sound})`, color: `var(--on-kind-${sound})` }}
+          >
+            {sound}
+          </span>
+        </span>
+        <span className="mono w-10 shrink-0 text-right text-micro text-t2">
           {t.audio ? clock(t.audio.duration_s) : ""}
         </span>
-        <span className="mono w-36 shrink-0 truncate text-[11px] text-t2 max-md:hidden">
+        <span className="mono w-36 shrink-0 truncate text-micro text-t2 max-md:hidden">
           {placeLine(t)}
         </span>
         <span className="w-4 shrink-0">
@@ -610,6 +681,11 @@ export function Gallery({
     // what the page read on the server is (app/(app)/gallery/page.tsx)
     { ...(batch && { batch_id: batch.id }), group: PAGE_GROUP },
   );
+  // Delete with Undo (Cards 2.11, RedesignCreate S8; no restore API): the takes hide at once, the DELETE goes when
+  // the toast ends or the Gallery is left; `hidden` holds them until it answered (a failed one shows again)
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [undoable, setUndoable] = useState<string[] | null>(null);
+  const visible = hidden.length && takes ? takes.filter((t) => !hidden.includes(t.id)) : takes;
   const openStack = (t: Take) => {
     if (t.stack?.name) {
       setOpened({ name: t.stack.name, cover: t.id });
@@ -647,7 +723,7 @@ export function Gallery({
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [modal, setModal] = useState<"rename" | "delete" | "bulk-delete" | null>(null);
+  const [modal, setModal] = useState<"rename" | null>(null);
   // Delete N takes… on a stack's tile: the tile it was asked on
   const [stackDel, setStackDel] = useState<Take | null>(null);
   const [actionError, setActionError] = useState("");
@@ -672,15 +748,18 @@ export function Gallery({
   const uploadSeq = useRef(0);
   // only the rows near the screen are drawn (item 32): uploads first, then the takes, as the grid holds them
   const grid = useRef<HTMLDivElement>(null);
-  const win = useGridWindow(grid, uploads.length + (takes?.length ?? 0));
+  const win = useGridWindow(grid, uploads.length + (visible?.length ?? 0));
 
   // a take picked from another one's lineage may not be in the list loaded
-  const outside = currentId && !takes?.some((t) => t.id === currentId) ? currentId : null;
+  const outside =
+    currentId && !takes?.some((t) => t.id === currentId) && !hidden.includes(currentId)
+      ? currentId
+      : null;
   const lookup = useTakes(outside ? [outside] : []);
   const current =
-    takes?.find((t) => t.id === currentId) ??
-    (currentId ? lookup(currentId) : null) ??
-    (selecting ? undefined : takes?.[0]);
+    visible?.find((t) => t.id === currentId) ??
+    (outside ? lookup(outside) : null) ??
+    (selecting ? undefined : visible?.[0]);
   // a new kind, from a tab or the Assistant's filter (one path): a selected take of another kind is let go (the aside
   // shows the tab's own first), and a list drawn in the other layout (tiles, audio rows) goes until the kind's page
   // comes. Set while rendering, so the old list is never drawn in the new layout.
@@ -837,6 +916,37 @@ export function Gallery({
     );
   }
 
+  /** Delete with Undo: hides `ids` now; the toast's end (or leaving) deletes them (sendRef). */
+  const deleteLater = (ids: string[]) => {
+    setHidden((h) => [...h, ...ids.filter((id) => !h.includes(id))]);
+    setUndoable((u) => [...(u ?? []), ...ids.filter((id) => !u?.includes(id))]);
+    setPicked((p) => new Set([...p].filter((id) => !ids.includes(id))));
+  };
+  // from the state itself, not this render's: the Assistant's Undo runs it later (an idempotent updater)
+  const undoDelete = () =>
+    setUndoable((u) => {
+      if (u) setHidden((h) => h.filter((id) => !u.includes(id)));
+      return null;
+    });
+  // the latest send, through a ref: the toast's end and the unmount run it
+  const sendRef = useRef(() => {});
+  useEffect(() => {
+    sendRef.current = () => {
+      const ids = undoable;
+      if (!ids?.length) return;
+      setUndoable(null);
+      void bulk(
+        del,
+        (done) => {
+          remove(done);
+          setHidden((h) => h.filter((id) => !ids.includes(id)));
+        },
+        ids,
+      );
+    };
+  });
+  useEffect(() => () => sendRef.current(), []);
+
   // Add to timeline from a menu: its note under the selection bar
   const [added, setAdded] = useState<{ id: string; name: string; n: number } | null>(null);
   const addTo = (ids: string[], audio = false, to?: string) =>
@@ -853,6 +963,61 @@ export function Gallery({
         ),
       ids,
     );
+
+  // the Gallery's keys (RedesignCreate S11), while the grid (or nothing) has the focus: ↑ ↓ ← → move, Space shows an
+  // image full screen (a video or sound plays: TakePanel), S stars, ⌫ deletes with Undo, ⌘A selects every take shown
+  const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  useEffect(() => {
+    keysRef.current = (e) => {
+      const el = e.target as HTMLElement;
+      const free =
+        el === document.body || (el instanceof Element && !!el.closest('[aria-label="Takes"]'));
+      if (modal || full || editing || !free) return;
+      const list = visible ?? [];
+      const ids = selecting ? [...picked] : current ? [current.id] : [];
+      const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 0, ArrowDown: 0 }[e.key];
+      if (step !== undefined && plain && !selecting && list.length) {
+        const cols = isAudioKind(filter.kind)
+          ? 1
+          : getComputedStyle(grid.current!).gridTemplateColumns.split(" ").filter(Boolean).length ||
+            1;
+        const i = list.findIndex((t) => t.id === current?.id);
+        const to =
+          list[
+            Math.min(
+              list.length - 1,
+              Math.max(0, i + (step || (e.key === "ArrowUp" ? -cols : cols))),
+            )
+          ];
+        e.preventDefault();
+        setCurrentId(to.id);
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLElement>(`[data-take="${to.id}"]`)?.focus(),
+        );
+      } else if (e.key === " " && plain && current?.kind === "image" && !selecting) {
+        e.preventDefault();
+        setFull(true);
+      } else if (e.key.toLowerCase() === "s" && plain && ids.length) {
+        e.preventDefault();
+        if (selecting) starAll(ids);
+        else if (current)
+          void act(async () => replace(await patch(current.id, { starred: !current.starred })));
+      } else if ((e.key === "Backspace" || e.key === "Delete") && plain && ids.length) {
+        e.preventDefault();
+        deleteLater(ids);
+      } else if (e.key.toLowerCase() === "a" && (e.metaKey || e.ctrlKey) && list.length) {
+        e.preventDefault();
+        setSelecting(true);
+        setPicked(new Set(list.map((t) => t.id)));
+      }
+    };
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keysRef.current(e);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   /** A take's right-click menu (ContextMenus frame 4): the side panel's actions; with Select several on, the
    * selection bar's (a card outside the picked ones is picked alone first). */
@@ -891,8 +1056,9 @@ export function Gallery({
             id: "takes.delete",
             label: n === 1 ? "Delete 1 take" : `Delete ${n} takes`,
             icon: Trash2,
+            keys: key("Delete"),
             danger: true,
-            onPick: () => setModal("bulk-delete"),
+            onPick: () => deleteLater(ids),
           },
         ],
       };
@@ -976,7 +1142,11 @@ export function Gallery({
       onError: setActionError,
       went: () => {
         setCurrentId(t.id);
-        setTimeout(() => document.getElementById("made-with")?.scrollIntoView({ block: "start" }));
+        setTimeout(() => {
+          const el = document.getElementById("made-with");
+          if (el instanceof HTMLDetailsElement) el.open = true; // its fold opens
+          el?.scrollIntoView({ block: "start" });
+        });
       },
     });
     // the shared group order (Menus 1.2, TakeDialogs G7)
@@ -1055,6 +1225,7 @@ export function Gallery({
             id: "take.star",
             label: t.starred ? "Unstar" : "Star",
             icon: Star,
+            keys: "S",
             onPick: () => void act(async () => replace(await patch(t.id, { starred: !t.starred }))),
           },
           { id: "take.rename", label: "Rename", icon: Pencil, onPick: () => setModal("rename") },
@@ -1088,8 +1259,9 @@ export function Gallery({
             id: "take.delete",
             label: "Delete",
             icon: Trash2,
+            keys: key("Delete"),
             danger: true,
-            onPick: () => setModal("delete"),
+            onPick: () => deleteLater([t.id]),
           },
         ],
       }),
@@ -1208,6 +1380,39 @@ export function Gallery({
     void m.load?.().then((items) => h.update({ title: m.title, items }));
   }
 
+  /** The panel's ⋯ (the take's menu without what the panel shows; Last / First frame in… lifted out of Use in) and
+   * its Use in › (that submenu's rows), TakeDialogs G1, G6. */
+  function panelMenu(e: React.MouseEvent, t: Take, which: "more" | "use") {
+    const m = takeMenuOf(t);
+    const shape = (items: Item[]): Item[] => {
+      const use = items.find((x): x is MenuItem => !!x && x !== "-" && x.id === "take.use_in");
+      if (which === "use") return use?.items ?? [];
+      const frames = (use?.items ?? []).filter(
+        (x): x is MenuItem =>
+          !!x &&
+          x !== "-" &&
+          !!x.id?.startsWith("take.use_in.") &&
+          !!x.onPick &&
+          x.id.endsWith("_frame"),
+      );
+      const out = items.flatMap((x): Item[] =>
+        x && x !== "-" && PANEL.includes(x.id ?? "")
+          ? []
+          : x && x !== "-" && x.id === "take.edit"
+            ? [x, ...frames]
+            : [x],
+      );
+      if (frames.length && !out.some((x) => x && x !== "-" && x.id === "take.edit"))
+        out.unshift(...frames, "-");
+      // no separator first, last or twice
+      return out.filter((x, i) => x !== "-" || (i > 0 && i < out.length - 1 && out[i - 1] !== "-"));
+    };
+    const h = openMenu(e, { title: m.title, items: shape(m.items) });
+    if (!h) return;
+    m.then?.();
+    void m.load?.().then((items) => h.update({ title: m.title, items: shape(items) }));
+  }
+
   /** Under Audio a take is a row: its menu is the row's (Gallery2 frame 5C); selecting keeps the selection's. */
   function rowMenu(t: Take, m: TakeMenu): TakeMenu {
     if (!rows || selecting || t.kind !== "audio") return m;
@@ -1236,7 +1441,7 @@ export function Gallery({
       setByName,
       batchTitle: batch?.title,
       placeTitle,
-      takes,
+      takes: visible,
       current,
       setCurrent: setCurrentId,
       selecting,
@@ -1250,6 +1455,7 @@ export function Gallery({
       push: (url) => router.push(url),
       dialog: lib.ask,
       menu: (t) => rowMenu(t, takeMenuOf(t)),
+      undoDelete,
     }),
   );
   const narrowed = [filter.source, filter.starred, filter.session_id, filter.place].filter(
@@ -1279,6 +1485,20 @@ export function Gallery({
     });
   const rows = isAudioKind(filter.kind);
   const toKind = (k?: Filter["kind"]) => setFilter((f) => ({ ...f, kind: k }));
+  /** Audio ▾ (TakeDialogs G3): All audio, Voice, Music, Sound, the one on ticked. */
+  const classMenu = (e: React.MouseEvent) =>
+    openMenu(e, {
+      title: "Audio",
+      items: [["audio", "All audio"] as [Filter["kind"], string], ...AUDIO_CLASSES].map(
+        ([k, label]) => ({ label, checked: filter.kind === k, onPick: () => toKind(k) }),
+      ),
+    });
+  // View ▾: one choice of None, Similar and Name (owner, 2026-12-06: the two groupings never both on)
+  const group: Group = byName ? "name" : stacked ? "similar" : "none";
+  const toGroup = (g: Group) => {
+    setByName(g === "name");
+    setStacked(g === "similar");
+  };
   const filtered = !!(
     filter.kind ||
     filter.starred ||
@@ -1289,518 +1509,563 @@ export function Gallery({
     query.trim()
   );
 
+  // TakeDialogs G8–G10: Edit takes the main column and the side; the Gallery keeps its list meanwhile
+  const editTake = current && editing === current.id && canEdit(tools, current) ? current : null;
   return (
     <>
-      <main
-        id="main"
-        className={`flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6 ${dragging ? "rounded-[28px] outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
-        onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes("Files")) return;
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-        }}
-        onDrop={(e) => {
-          if (!e.dataTransfer.files.length) return;
-          e.preventDefault();
-          setDragging(false);
-          upload(e.dataTransfer.files);
-        }}
-      >
-        {/* the header stays while the takes scroll (owner, 2026-11-30: "gallery make the header not scroll") */}
-        <div className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-4 bg-[color-mix(in_srgb,var(--g)_88%,transparent)] px-5 pt-4 pb-3 backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="m-0 font-display text-[22px] font-bold tracking-[0.02em]">Gallery</h1>
-            <SearchField
-              id="q"
-              label="Search prompts, elements, models"
-              value={q}
-              onChange={setQ}
-              busy={!!q.trim() && loading}
-              className="h-10 flex-[1_1_260px]"
-            />
-            <input
-              ref={fileInput}
-              type="file"
-              accept={[...UPLOAD_TYPES, AUDIO_ACCEPT].join(",")}
-              multiple
-              hidden
-              onChange={(e) => {
-                if (e.target.files) upload(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            <button
-              type="button"
-              className="chip bevel h-10 rounded-xl"
-              onClick={() => fileInput.current?.click()}
-            >
-              Upload
-            </button>
-            <button
-              type="button"
-              aria-pressed={selecting}
-              className="chip bevel h-10 rounded-xl"
-              onClick={() => {
-                setSelecting((s) => !s);
-                setPicked(new Set());
-              }}
-            >
-              {selecting ? "Done" : "Select"}
-            </button>
-          </div>
+      {editTake ? (
+        <EditPanel
+          key={editTake.id}
+          take={editTake}
+          saving={!!saved?.saving}
+          error={editError}
+          onCancel={() => setEditing(null)}
+          onSave={(tool, input) => void saveNew(editTake, tool, input)}
+        />
+      ) : (
+        <>
+          <main
+            id="main"
+            className={`flex min-w-0 flex-[999_1_560px] flex-col gap-4 px-5 pt-4 pb-6 ${dragging ? "rounded-[28px] outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
+            onDragOver={(e) => {
+              if (!e.dataTransfer.types.includes("Files")) return;
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+            }}
+            onDrop={(e) => {
+              if (!e.dataTransfer.files.length) return;
+              e.preventDefault();
+              setDragging(false);
+              upload(e.dataTransfer.files);
+            }}
+          >
+            {/* the header stays while the takes scroll (owner, 2026-11-30: "gallery make the header not scroll");
+            RedesignCreate S7, TakeDialogs G1: PageHeader (title, a short search, Upload, Select, the count), then the
+            tools: Kind (Audio ▾ holds its classes), Filter with its count, View ▾, Sort ▾ and the filters that are on */}
+            <div className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-2 bg-[color-mix(in_srgb,var(--g)_88%,transparent)] px-5 pt-1 pb-3 backdrop-blur-md">
+              <PageHeader
+                title="Gallery"
+                search={
+                  <SearchField
+                    id="q"
+                    label="Search"
+                    value={q}
+                    onChange={setQ}
+                    busy={!!q.trim() && loading}
+                    className="h-10 w-[min(40vw,280px)]"
+                  />
+                }
+              >
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={[...UPLOAD_TYPES, AUDIO_ACCEPT].join(",")}
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    if (e.target.files) upload(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <button type="button" className="chip" onClick={() => fileInput.current?.click()}>
+                  Upload
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={selecting}
+                  className="chip"
+                  onClick={() => {
+                    setSelecting((s) => !s);
+                    setPicked(new Set());
+                  }}
+                >
+                  Select
+                </button>
+                {visible && (
+                  <span className="mono text-meta text-t2" title="Shown">
+                    {visible.length}
+                    {next ? "+" : ""}
+                  </span>
+                )}
+              </PageHeader>
 
-          {/* plan 49: Kind is one choice (All, Images, Video, Audio; Audio's classes under it); From, Starred and
-              Place sit in Filter ▾, each on one shows as a clearable chip */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="seg" role="group" aria-label="Kind">
-              <button type="button" aria-pressed={!filter.kind} onClick={() => toKind(undefined)}>
-                All
-              </button>
-              {KINDS.map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={k === "audio" ? isAudioKind(filter.kind) : filter.kind === k}
-                  onClick={() => toKind(k)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {isAudioKind(filter.kind) && (
-              <div className="seg" role="group" aria-label="Audio">
-                <button
-                  type="button"
-                  aria-label="All audio"
-                  aria-pressed={filter.kind === "audio"}
-                  onClick={() => toKind("audio")}
-                >
-                  All
-                </button>
-                {AUDIO_CLASSES.map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-pressed={filter.kind === k}
-                    onClick={() => toKind(k)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              popoverTarget="gallery-filter"
-              style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
-              className="chip bevel"
-              onClick={() => setPlacesOn(true)}
-            >
-              <ListFilter size={13} aria-hidden />
-              Filter
-              {narrowed > 0 && <span className="mono text-[11px]">{narrowed}</span>}
-            </button>
-            <div
-              id="gallery-filter"
-              popover="auto"
-              role="dialog"
-              aria-label="Filter"
-              className="pop w-max max-w-[min(92vw,420px)] text-[13px]"
-              style={
-                {
-                  positionAnchor: "--gallery-filter",
-                  positionArea: "bottom span-right",
-                  marginTop: 6,
-                } as React.CSSProperties
-              }
-            >
-              <div className="flex flex-col gap-3">
-                <span className="text-[12px] text-t2">From</span>
-                <div className="seg" role="group" aria-label="From">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="seg" role="group" aria-label="Kind">
                   <button
                     type="button"
-                    aria-pressed={!filter.source}
-                    onClick={() => setFilter((f) => ({ ...f, source: undefined }))}
+                    aria-pressed={!filter.kind}
+                    onClick={() => toKind(undefined)}
                   >
-                    Any
+                    All
                   </button>
-                  {SOURCES.map(([v, label]) => (
+                  {KINDS.map(([k, label]) => (
                     <button
-                      key={v}
+                      key={k}
                       type="button"
-                      aria-pressed={filter.source === v}
-                      onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                      aria-pressed={k === "audio" ? rows : filter.kind === k}
+                      aria-haspopup={k === "audio" ? "menu" : undefined}
+                      // TakeDialogs G3: Audio ▾ lists its classes once it is on
+                      onClick={(e) => (k === "audio" && rows ? classMenu(e) : toKind(k))}
                     >
                       {label}
+                      {k === "audio" && <ChevronDown size={13} aria-hidden className="ml-1" />}
                     </button>
                   ))}
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  <Chip
-                    pressed={!!filter.starred}
-                    onClick={() => setFilter((f) => ({ ...f, starred: !f.starred }))}
-                  >
-                    <Star size={13} aria-hidden fill={filter.starred ? "currentColor" : "none"} />
-                    Starred
-                  </Chip>
-                </div>
-                <span className="text-[12px] text-t2">Place</span>
-                <SearchField value={placeQ} onChange={setPlaceQ} label="Search" className="h-8" />
-                <ul
-                  role="list"
-                  aria-label="Places"
-                  className="m-0 flex max-h-48 list-none flex-col overflow-y-auto p-0"
-                >
-                  {places?.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        aria-pressed={filter.place === p.id}
-                        onClick={() =>
-                          setFilter((f) => ({ ...f, place: f.place === p.id ? undefined : p.id }))
-                        }
-                        onContextMenu={(e) => placeMenu(e, p)}
-                        className="flex h-8 w-full items-center gap-2 rounded-lg bg-transparent px-2 text-left aria-pressed:bg-s3 hover:bg-s2"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{p.title}</span>
-                        <span className="mono text-[11px] text-t2">{p.count}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
                 <button
                   type="button"
-                  className="chip bevel self-end"
-                  disabled={!narrowed}
-                  onClick={() =>
-                    setFilter((f) => ({
-                      ...f,
-                      source: undefined,
-                      starred: undefined,
-                      session_id: undefined,
-                      place: undefined,
-                    }))
+                  aria-haspopup="dialog"
+                  popoverTarget="gallery-filter"
+                  style={{ anchorName: "--gallery-filter" } as React.CSSProperties}
+                  className="chip"
+                  onClick={() => setPlacesOn(true)}
+                >
+                  Filter
+                  {narrowed > 0 && <span className="mono text-micro text-a1">{narrowed}</span>}
+                </button>
+                <div
+                  id="gallery-filter"
+                  popover="auto"
+                  role="dialog"
+                  aria-label="Filter"
+                  className="pop w-[360px] max-w-[92vw] p-3 text-ui"
+                  style={
+                    {
+                      positionAnchor: "--gallery-filter",
+                      positionArea: "bottom span-right",
+                      marginTop: 6,
+                    } as React.CSSProperties
                   }
                 >
-                  Clear
+                  {/* TakeDialogs G2: From as radio rows, Starred a switch, Place searched with counts, Clear */}
+                  <div className="flex flex-col gap-2.5">
+                    <span className="px-1 text-micro text-t2">From</span>
+                    <div role="group" aria-label="From" className="grid grid-cols-2 gap-0.5">
+                      {[[undefined, "Any"] as const, ...SOURCES].map(([v, label]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={filter.source === v}
+                          onClick={() => setFilter((f) => ({ ...f, source: v }))}
+                          className="flex h-8 items-center gap-2 rounded-lg bg-transparent px-2 text-left hover:bg-s2"
+                        >
+                          <span
+                            aria-hidden
+                            className={`size-3.5 shrink-0 rounded-full ${filter.source === v ? "border-4 border-a1" : "border border-t2"}`}
+                          />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      aria-pressed={!!filter.starred}
+                      onClick={() => setFilter((f) => ({ ...f, starred: !f.starred || undefined }))}
+                      className="flex h-11 items-center border-t border-s4 bg-transparent px-2 text-left"
+                    >
+                      Starred
+                      <span aria-hidden className="dk-tog ml-auto" data-on={!!filter.starred} />
+                    </button>
+                    <span className="px-1 text-micro text-t2">Place</span>
+                    <SearchField
+                      value={placeQ}
+                      onChange={setPlaceQ}
+                      label="Search"
+                      className="h-8"
+                    />
+                    <ul
+                      role="list"
+                      aria-label="Places"
+                      className="m-0 flex max-h-48 list-none flex-col gap-0.5 overflow-y-auto p-0"
+                    >
+                      {places?.map((p) => (
+                        <li key={p.id}>
+                          <button
+                            type="button"
+                            aria-pressed={filter.place === p.id}
+                            onClick={() =>
+                              setFilter((f) => ({
+                                ...f,
+                                place: f.place === p.id ? undefined : p.id,
+                              }))
+                            }
+                            onContextMenu={(e) => placeMenu(e, p)}
+                            className="flex h-8 w-full items-center gap-2 rounded-lg bg-transparent px-2 text-left aria-pressed:bg-s3 hover:bg-s2"
+                          >
+                            <span className="min-w-0 flex-1 truncate">{p.title}</span>
+                            <span className="mono text-micro text-t2">{p.count}</span>
+                          </button>
+                        </li>
+                      ))}
+                      {places?.length === 0 && (
+                        <li className="px-2 py-4 text-center text-meta text-t2">No places</li>
+                      )}
+                    </ul>
+                    <div className="border-t border-s4 pt-2">
+                      <button
+                        type="button"
+                        className="ghost h-8"
+                        disabled={!narrowed}
+                        onClick={() =>
+                          setFilter((f) => ({
+                            ...f,
+                            source: undefined,
+                            starred: undefined,
+                            session_id: undefined,
+                            place: undefined,
+                          }))
+                        }
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  className="chip"
+                  onClick={(e) =>
+                    openMenu(e, {
+                      title: "View",
+                      items: GROUPS.map(([g, label]) => ({
+                        label,
+                        checked: group === g,
+                        onPick: () => toGroup(g),
+                      })),
+                    })
+                  }
+                >
+                  <span className="text-t2">View</span>
+                  {GROUPS.find(([g]) => g === group)?.[1]}
+                  <ChevronDown size={13} aria-hidden />
                 </button>
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  className="chip"
+                  onClick={(e) =>
+                    openMenu(e, {
+                      title: "Sort",
+                      items: SORTS.map((o) => ({
+                        label: SORT_LABEL[o],
+                        checked: (filter.order ?? "newest") === o,
+                        onPick: () =>
+                          setFilter((f) => ({ ...f, order: o === "newest" ? undefined : o })),
+                      })),
+                    })
+                  }
+                >
+                  <span className="text-t2">Sort</span>
+                  {SORT_LABEL[filter.order ?? "newest"]}
+                  <ChevronDown size={13} aria-hidden />
+                </button>
+                <span className="grow" />
+                {(narrowed > 0 || filter.batch_id || inStack) && (
+                  <div
+                    role="group"
+                    aria-label="Filters on"
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    {inStack && (
+                      <OnChip
+                        label={`Stack · ${opened?.name || "Versions"}`}
+                        name="Close stack"
+                        onClear={closeStack}
+                      />
+                    )}
+                    {filter.source && (
+                      <OnChip
+                        label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
+                        onClear={() => setFilter((f) => ({ ...f, source: undefined }))}
+                      />
+                    )}
+                    {filter.starred && (
+                      <OnChip
+                        label="Starred"
+                        onClear={() => setFilter((f) => ({ ...f, starred: undefined }))}
+                      />
+                    )}
+                    {filter.session_id && (
+                      <OnChip
+                        label="Project"
+                        onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
+                      />
+                    )}
+                    {filter.place && (
+                      <OnChip
+                        label={placeTitle(filter.place)}
+                        name={`Clear place ${placeTitle(filter.place)}`}
+                        onClear={() => setFilter((f) => ({ ...f, place: undefined }))}
+                      />
+                    )}
+                    {filter.batch_id && (
+                      <OnChip
+                        label={`Batch · ${batch?.title || filter.batch_id.slice(0, 8)}`}
+                        name={`Clear batch ${batch?.title || ""}`.trim()}
+                        onClear={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
+                      />
+                    )}
+                  </div>
+                )}
               </div>
             </div>
-            <button
-              type="button"
-              aria-label="Stack"
-              title="Stack"
-              aria-pressed={stacked && !byName}
-              // one choice with Stack names (owner, 2026-12-06): Stack switches names off; the lit one turns grouping off
-              onClick={() => {
-                const on = stacked && !byName;
-                setByName(false);
-                setStacked(!on);
-              }}
-              className="chip bevel"
-            >
-              <Layers size={13} aria-hidden />
-            </button>
-            <button
-              type="button"
-              aria-label="Stack names"
-              title="Stack names"
-              aria-pressed={byName}
-              onClick={() => {
-                setStacked(false);
-                setByName(!byName);
-              }}
-              className="chip bevel"
-            >
-              <Tag size={13} aria-hidden />
-            </button>
-          </div>
 
-          {(narrowed > 0 ||
-            (filter.order && filter.order !== "newest") ||
-            filter.batch_id ||
-            inStack) && (
-            <div role="group" aria-label="Filters on" className="flex flex-wrap items-center gap-2">
-              {inStack && (
-                <OnChip
-                  label={`Stack · ${opened?.name || "Versions"}`}
-                  name="Close stack"
-                  onClear={closeStack}
-                />
-              )}
-              {filter.source && (
-                <OnChip
-                  label={SOURCES.find(([v]) => v === filter.source)?.[1] ?? filter.source}
-                  onClear={() => setFilter((f) => ({ ...f, source: undefined }))}
-                />
-              )}
-              {filter.starred && (
-                <OnChip
-                  label="Starred"
-                  onClear={() => setFilter((f) => ({ ...f, starred: undefined }))}
-                />
-              )}
-              {filter.session_id && (
-                <OnChip
-                  label="Project"
-                  onClear={() => setFilter((f) => ({ ...f, session_id: undefined }))}
-                />
-              )}
-              {filter.place && (
-                <OnChip
-                  label={placeTitle(filter.place)}
-                  name={`Clear place ${placeTitle(filter.place)}`}
-                  onClear={() => setFilter((f) => ({ ...f, place: undefined }))}
-                />
-              )}
-              {filter.order && filter.order !== "newest" && (
-                <OnChip
-                  label={`Sort · ${ORDERS[filter.order]}`}
-                  name={`Clear sort ${ORDERS[filter.order]}`}
-                  onClear={() => setFilter((f) => ({ ...f, order: undefined }))}
-                />
-              )}
-              {filter.batch_id && (
-                <OnChip
-                  label={`Batch · ${batch?.title || filter.batch_id.slice(0, 8)}`}
-                  name={`Clear batch ${batch?.title || ""}`.trim()}
-                  onClear={() => setFilter((f) => ({ ...f, batch_id: undefined }))}
-                />
-              )}
+            {added && <AddedNote {...added} />}
+            {actionError && <ErrorNote>{actionError}</ErrorNote>}
+            {error && (
+              <ErrorNote onRetry={() => fetchPage(takes?.length ? next : null)}>{error}</ErrorNote>
+            )}
+
+            <div
+              role="list"
+              aria-label="Takes"
+              aria-busy={loading}
+              ref={grid}
+              style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}
+              className={
+                rows
+                  ? "grid grid-cols-1 gap-1"
+                  : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+              }
+            >
+              {uploads.slice(win.start, win.end).map((u) => (
+                // TakeDialogs G4: a card in the grid while it uploads, "Uploads · now" under its name
+                <div key={u.id} role="listitem" className="flex flex-col gap-1.5">
+                  <i
+                    className={`relative flex flex-col items-center justify-center gap-1 rounded-field border border-dashed border-dash bg-s1 p-2 text-center text-micro not-italic ${rows ? "min-h-11" : `aspect-[16/10] ${selecting ? "" : "mt-2.5"}`} ${u.error ? "text-bad" : "text-t2"}`}
+                  >
+                    {u.error ? (
+                      <span role="alert">{u.error}</span>
+                    ) : (
+                      <span className="flex w-3/5 flex-col items-center gap-1">
+                        <UploadStatus p={u.p} name={u.name} />
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={u.error ? `Dismiss ${u.name}` : `Cancel the upload of ${u.name}`}
+                      className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-s3 text-t1"
+                      onClick={() => {
+                        u.stop.abort();
+                        setUploads((list) => list.filter((x) => x.id !== u.id));
+                      }}
+                    >
+                      <X size={12} aria-hidden />
+                    </button>
+                  </i>
+                  <b className="truncate px-2 text-meta font-semibold">{u.name}</b>
+                  <small className="mono px-2 text-micro text-t2">Uploads · now</small>
+                </div>
+              ))}
+              {visible?.slice(...sliceFrom(win, uploads.length)).map((t) => {
+                const on = selecting ? picked.has(t.id) : t.id === current?.id;
+                return (
+                  <div
+                    key={t.id}
+                    role="listitem"
+                    className="min-w-0"
+                    onContextMenu={(e) => takeMenu(e, t)}
+                  >
+                    {rows && t.kind === "audio" ? (
+                      <AudioRow
+                        take={t}
+                        on={on}
+                        selecting={selecting}
+                        onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+                        onPlay={() => {
+                          setCurrentId(t.id);
+                          setPlay(t.id);
+                        }}
+                      />
+                    ) : (
+                      <TakeCard
+                        take={t}
+                        on={on}
+                        selecting={selecting}
+                        onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+                        // a double-click opens a stack, else the full preview, as the expand button (item 31)
+                        onDoubleClick={
+                          selecting
+                            ? undefined
+                            : stackCount(t)
+                              ? () => openStack(t)
+                              : () => {
+                                  setCurrentId(t.id);
+                                  setFull(true);
+                                }
+                        }
+                        onOpen={selecting ? undefined : () => openStack(t)}
+                        onMore={(e) => takeMenu(e, t)}
+                        sub={inStack ? memberLine(t) : undefined}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
 
-          {selecting && (
-            <div role="group" aria-label="Selection" className="flex flex-wrap items-center gap-2">
-              <span className="mr-1 text-[13px] text-t2" aria-live="polite">
-                {picked.size} selected
-              </span>
-              <button
-                type="button"
-                className="chip bevel"
-                disabled={!picked.size}
-                onClick={() =>
-                  void bulk(
-                    (id) => patch(id, { starred: true }),
-                    (ids) =>
-                      setTakes(
-                        (list) =>
-                          list &&
-                          list.map((t) => (ids.includes(t.id) ? { ...t, starred: true } : t)),
-                      ),
+            {takes === null && !error && (
+              // plan 49: skeleton tiles, no text (the status is for screen readers)
+              <div
+                role="status"
+                aria-label="Loading"
+                className={
+                  rows
+                    ? "grid gap-1"
+                    : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+                }
+              >
+                {Array.from({ length: rows ? 8 : 12 }, (_, i) => (
+                  <span
+                    key={i}
+                    aria-hidden
+                    className={`sk block rounded-field ${rows ? "h-11" : "aspect-[16/10]"}`}
+                  />
+                ))}
+              </div>
+            )}
+            {visible?.length === 0 && !uploads.length && !error && (
+              // RedesignCreate S10: Nothing yet · Create · Upload; a filter with nothing: No match · Clear
+              <EmptyState
+                action={
+                  filtered ? (
+                    <button
+                      type="button"
+                      className="chip"
+                      onClick={() => {
+                        setFilter({});
+                        setQ("");
+                      }}
+                    >
+                      Clear
+                    </button>
+                  ) : (
+                    <span className="flex gap-2">
+                      <Link href="/" className="key flex h-key items-center px-5">
+                        Create
+                      </Link>
+                      <button
+                        type="button"
+                        className="chip"
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        Upload
+                      </button>
+                    </span>
                   )
                 }
               >
-                <Star size={14} aria-hidden /> Star
-              </button>
-              <AddToTimeline takeIds={[...picked]} className="chip bevel" />
-              <button
-                type="button"
-                className="chip bevel"
-                title="An element takes 1 to 4 images"
-                disabled={!madeFrom || madeFrom.length !== picked.size || picked.size > 4}
-                onClick={() => setMaking(madeFrom ?? null)}
+                {filtered ? "No match" : "Nothing yet"}
+              </EmptyState>
+            )}
+            {takes !== null && next && loading && (
+              <p
+                role="status"
+                aria-label="Loading more"
+                className="grid place-items-center text-t2"
               >
-                Save as element
-              </button>
-              <button
-                type="button"
-                className="chip danger"
-                disabled={!picked.size}
-                onClick={() => setModal("bulk-delete")}
+                <Loader2 size={16} aria-hidden className="animate-spin" />
+              </p>
+            )}
+            <div ref={sentinel} aria-hidden className="h-px shrink-0" />
+            {selecting && (
+              // RedesignCreate S8: the selection bar floats at the bottom of the grid
+              <div
+                role="group"
+                aria-label="Selection"
+                className="pop sticky bottom-4 z-10 mx-auto flex items-center gap-2 p-2 pl-4"
               >
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
-
-        {added && <AddedNote {...added} />}
-        {actionError && <ErrorNote>{actionError}</ErrorNote>}
-        {error && (
-          <ErrorNote onRetry={() => fetchPage(takes?.length ? next : null)}>{error}</ErrorNote>
-        )}
-
-        <div
-          role="list"
-          aria-label="Takes"
-          aria-busy={loading}
-          ref={grid}
-          style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}
-          className={
-            rows
-              ? "grid grid-cols-1 gap-1"
-              : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
-          }
-        >
-          {uploads.slice(win.start, win.end).map((u) => (
-            <div key={u.id} role="listitem" className="flex flex-col gap-1.5">
-              <i
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-field border border-dashed border-dash bg-s1 p-2 text-center text-[11px] not-italic ${rows ? "min-h-11" : "aspect-[16/10]"} ${u.error ? "text-bad" : "text-t2"}`}
-              >
-                {u.error ? (
-                  <span role="alert">{u.error}</span>
-                ) : (
-                  <span className="flex w-3/5 flex-col items-center gap-1">
-                    <UploadStatus p={u.p} name={u.name} />
-                  </span>
-                )}
+                <span className="mr-1 text-ui text-t2" aria-live="polite">
+                  {picked.size} selected
+                </span>
                 <button
                   type="button"
-                  aria-label={u.error ? `Dismiss ${u.name}` : `Cancel the upload of ${u.name}`}
-                  className="absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-full bg-s3 text-t1"
-                  onClick={() => {
-                    u.stop.abort();
-                    setUploads((list) => list.filter((x) => x.id !== u.id));
-                  }}
+                  className="chip"
+                  disabled={!picked.size}
+                  onClick={() => starAll([...picked])}
                 >
-                  <X size={12} aria-hidden />
+                  <Star size={14} aria-hidden /> Star
                 </button>
-              </i>
-              <b className="truncate text-[12px] font-semibold">{u.name}</b>
-              <small className="mono text-[11px] text-t2">Upload</small>
-            </div>
-          ))}
-          {takes?.slice(...sliceFrom(win, uploads.length)).map((t) => {
-            const on = selecting ? picked.has(t.id) : t.id === current?.id;
-            return (
-              <div
-                key={t.id}
-                role="listitem"
-                className="min-w-0"
-                onContextMenu={(e) => takeMenu(e, t)}
-              >
-                {rows && t.kind === "audio" ? (
-                  <AudioRow
-                    take={t}
-                    on={on}
-                    selecting={selecting}
-                    onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                    onPlay={() => {
-                      setCurrentId(t.id);
-                      setPlay(t.id);
-                    }}
-                  />
-                ) : (
-                  <TakeCard
-                    take={t}
-                    on={on}
-                    selecting={selecting}
-                    onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                    // a double-click opens a stack, else the full preview, as the expand button (item 31)
-                    onDoubleClick={
-                      selecting
-                        ? undefined
-                        : stackCount(t)
-                          ? () => openStack(t)
-                          : () => {
-                              setCurrentId(t.id);
-                              setFull(true);
-                            }
-                    }
-                    onOpen={selecting ? undefined : () => openStack(t)}
-                    sub={inStack ? memberLine(t) : undefined}
-                  />
-                )}
+                <AddToTimeline takeIds={[...picked]} className="chip" />
+                <button
+                  type="button"
+                  className="chip"
+                  disabled={!madeFrom || madeFrom.length !== picked.size || picked.size > 4}
+                  onClick={() => setMaking(madeFrom ?? null)}
+                >
+                  Save as element
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => (setSelecting(false), setPicked(new Set()))}
+                >
+                  Done
+                </button>
+                <span aria-hidden className="mx-1 h-6 w-px bg-s5" />
+                <button
+                  type="button"
+                  className="danger"
+                  disabled={!picked.size}
+                  onClick={() => deleteLater([...picked])}
+                >
+                  <Trash2 size={14} aria-hidden /> Delete
+                </button>
               </div>
-            );
-          })}
-        </div>
+            )}
+          </main>
 
-        {takes === null && !error && (
-          // plan 49: skeleton tiles, no text (the status is for screen readers)
-          <div
-            role="status"
-            aria-label="Loading"
-            className={
-              rows ? "grid gap-1" : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
-            }
+          <aside
+            aria-label="Selected take"
+            className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-[18px] px-[18px] pt-4 pb-6 md:ml-0"
           >
-            {Array.from({ length: rows ? 8 : 12 }, (_, i) => (
-              <span
-                key={i}
-                aria-hidden
-                className={`block animate-pulse rounded-field bg-s1 ${rows ? "h-11" : "aspect-[16/10]"}`}
-              />
-            ))}
-          </div>
-        )}
-        {takes?.length === 0 && !uploads.length && !error && (
-          <EmptyState
-            action={
-              <button
-                type="button"
-                className="chip"
-                onClick={() => {
-                  if (!filtered) return fileInput.current?.click();
-                  setFilter({});
-                  setQ("");
+            {current ? (
+              <TakePanel
+                take={current}
+                onStar={() =>
+                  void act(async () =>
+                    replace(await patch(current.id, { starred: !current.starred })),
+                  )
+                }
+                onRename={() => setModal("rename")}
+                onFull={() => setFull(true)}
+                onPlace={placeMenu}
+                onMore={(e) => panelMenu(e, current, "more")}
+                onUseIn={(e) => panelMenu(e, current, "use")}
+                onError={setActionError}
+                frameStart={frameAt?.id === current.id ? frameAt.at : undefined}
+                play={play === current.id}
+                onPlayed={() => setPlay(null)}
+                onPick={(t) => {
+                  if ("url" in t) remember([t]);
+                  setCurrentId(t.id);
                 }}
-              >
-                {filtered ? "Clear" : "Upload"}
-              </button>
-            }
-          >
-            {filtered ? "No match" : "Nothing yet"}
-          </EmptyState>
-        )}
-        {takes !== null && next && loading && (
-          <p role="status" aria-label="Loading more" className="grid place-items-center text-t2">
-            <Loader2 size={16} aria-hidden className="animate-spin" />
-          </p>
-        )}
-        <div ref={sentinel} aria-hidden className="h-px shrink-0" />
-      </main>
-
-      <aside
-        aria-label="Selected take"
-        className="aside m-3.5 flex flex-[1_1_340px] flex-col gap-[18px] px-[18px] pt-4 pb-6 md:ml-0"
-      >
-        {current && editing === current.id && canEdit(tools, current) ? (
-          <EditPanel
-            key={current.id}
-            take={current}
-            saving={!!saved?.saving}
-            error={editError}
-            onCancel={() => setEditing(null)}
-            onSave={(tool, input) => void saveNew(current, tool, input)}
-          />
-        ) : current ? (
-          <TakePanel
-            take={current}
-            onStar={() =>
-              void act(async () => replace(await patch(current.id, { starred: !current.starred })))
-            }
-            onRename={() => setModal("rename")}
-            onDelete={() => setModal("delete")}
-            onFull={() => setFull(true)}
-            onMakeElement={() => setMaking([current])}
-            onPlace={placeMenu}
-            frameStart={frameAt?.id === current.id ? frameAt.at : undefined}
-            play={play === current.id}
-            onPlayed={() => setPlay(null)}
-            onSaveLook={() => setLookOf(current)}
-            onEdit={
-              canEdit(tools, current)
-                ? () => {
-                    setEditError("");
-                    setEditing(current.id);
-                  }
-                : undefined
-            }
-            onPick={(t) => {
-              if ("url" in t) remember([t]);
-              setCurrentId(t.id);
-            }}
-          />
-        ) : (
-          <p className="text-[13px] text-t2">{selecting ? "Pick takes" : "Pick a take"}</p>
-        )}
-      </aside>
+              />
+            ) : (
+              <p className="text-ui text-t2">{selecting ? "Pick takes" : "Pick a take"}</p>
+            )}
+          </aside>
+        </>
+      )}
+      {undoable && (
+        <Toast
+          key={undoable.join()}
+          tone="ok"
+          undo
+          onClose={() => sendRef.current()}
+          actions={
+            <button type="button" className="chip h-chip-sm" onClick={undoDelete}>
+              Undo
+            </button>
+          }
+        >
+          {undoable.length === 1 ? "Deleted" : `Deleted ${undoable.length}`}
+        </Toast>
+      )}
       {saved && (
         <SavedToast
           state={saved.saving ? saved : { saving: false, title: saved.take.title }}
@@ -1816,13 +2081,13 @@ export function Gallery({
           }}
         />
       )}
-      {full && current && takes && (
+      {full && current && visible && (
         <FullScreen
           take={current}
           onClose={() => setFull(false)}
           onStep={(d) => {
-            const i = takes.findIndex((t) => t.id === current.id) + d;
-            if (i >= 0 && i < takes.length) setCurrentId(takes[i].id);
+            const i = visible.findIndex((t) => t.id === current.id) + d;
+            if (i >= 0 && i < visible.length) setCurrentId(visible[i].id);
           }}
         />
       )}
@@ -1867,31 +2132,28 @@ export function Gallery({
         open={!!stackDel}
         onClose={() => setStackDel(null)}
         title={`Delete ${stackDel?.stack?.count ?? ""} takes?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key"
+              onClick={() => {
+                const t = stackDel;
+                setStackDel(null);
+                if (t)
+                  void act(async () =>
+                    bulk(del, remove, await membersOf(t.stack_id, filter, query)),
+                  );
+              }}
+            >
+              Delete
+            </button>
+          ),
+        }}
       >
-        <p className="mb-4 text-[13px] text-t2">They leave the gallery and Create for good.</p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setStackDel(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => {
-              const t = stackDel;
-              setStackDel(null);
-              if (t)
-                void act(async () => bulk(del, remove, await membersOf(t.stack_id, filter, query)));
-            }}
-          >
-            Delete
-          </button>
-        </div>
+        <p className="m-0 text-ui text-t2">They leave the gallery and Create for good.</p>
       </Modal>
-      <Modal
-        open={modal === "rename" && !!current}
-        onClose={() => setModal(null)}
-        title="Rename take"
-      >
+      <Modal open={modal === "rename" && !!current} onClose={() => setModal(null)} title="Rename">
         {current && (
           <RenameForm
             title={current.title}
@@ -1903,63 +2165,106 @@ export function Gallery({
           />
         )}
       </Modal>
-      <Modal
-        open={modal === "delete" || modal === "bulk-delete"}
-        onClose={() => setModal(null)}
-        title={modal === "bulk-delete" ? `Delete ${picked.size} takes?` : "Delete this take?"}
-      >
-        <p className="mb-4 text-[13px] text-t2">
-          {modal === "bulk-delete" ? "They leave" : "It leaves"} the gallery and Create for good.
-        </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setModal(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => {
-              setModal(null);
-              if (modal === "bulk-delete")
-                void bulk(del, (ids) => {
-                  remove(ids);
-                  setPicked((p) => new Set([...p].filter((id) => !ids.includes(id))));
-                });
-              else if (current)
-                void act(async () => {
-                  await del(current.id);
-                  remove([current.id]);
-                  setCurrentId(null);
-                });
-            }}
-          >
-            Delete
-          </button>
-        </div>
-      </Modal>
     </>
   );
 }
 
-/** The side panel: the take large, how it was made, and its actions. */
+/** A take's line under its title (TakeDialogs G1, G3, G6): its kind, length and model ("Video · 5 s · LTX 2.3",
+ * "Music · 3:30 · ACE-Step", "Video · 60 s · Uploaded"). */
+export function metaLine(t: Take): string {
+  const sound = soundOf(t);
+  const kind = sound
+    ? sound[0].toUpperCase() + sound.slice(1)
+    : t.kind[0].toUpperCase() + t.kind.slice(1);
+  const length = t.video
+    ? `${+t.video.duration_s.toFixed(1)} s`
+    : t.audio
+      ? clock(t.audio.duration_s)
+      : t.width && t.height
+        ? `${t.width} × ${t.height}`
+        : "";
+  const m = t.made_with;
+  const from = m
+    ? templateLine(m).split(" · ")[0]
+    : t.source === "tool"
+      ? "Edited"
+      : t.source === "upload"
+        ? "Uploaded"
+        : "";
+  return [kind, length, from].filter(Boolean).join(" · ");
+}
+
+/** A fold of the take panel (TakeDialogs G1, G5): its name, an optional Copy, ▸ / ▾; Made with open and the rest
+ * shut by default, the choice kept per viewer. */
+function Fold({
+  name,
+  id,
+  copy,
+  peek,
+  first,
+  children,
+}: {
+  name: string;
+  id?: string;
+  /** open until the viewer shuts it (Made with); the rest start shut */
+  first?: boolean;
+  /** a Copy key in the head (the prompt, the lyrics) */
+  copy?: string;
+  /** shut, the first lines show under the head (the lyrics) */
+  peek?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  // a stored flag is on by default: Made with's says open, the others' say shut
+  const [flag, setFlag] = useStoredFlag(
+    `helm.gallery.fold.${name.toLowerCase().replace(/ /g, "-")}${first ? "" : ".shut"}`,
+  );
+  const shut = first ? !flag : flag;
+  return (
+    <details
+      id={id}
+      open={!shut}
+      onToggle={(e) => {
+        const open = (e.currentTarget as HTMLDetailsElement).open;
+        if (open === shut) setFlag(first ? open : !open);
+      }}
+      className="group/f flex scroll-mt-2 flex-col gap-1.5"
+    >
+      <summary className="heading flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        {name}
+        <span className="grow" />
+        {copy && <CopyKey text={copy} what={name.toLowerCase()} />}
+        <ChevronRight
+          size={14}
+          aria-hidden
+          className="text-t2 transition-transform group-open/f:rotate-90"
+        />
+      </summary>
+      <div className="mt-1.5 flex flex-col gap-1.5">{children}</div>
+      {shut && peek}
+    </details>
+  );
+}
+
+/** The side panel (TakeDialogs G1, G3, G5, G6; RedesignCreate S9): the take large, its title and line, Use in ›,
+ * Reuse settings and Add to timeline, then Star, Rename, Download and ⋯ (the rest of its menu), and the folds: Made with
+ * (an upload's file and length shown as they are), Lyrics, Lineage, Versions. */
 function TakePanel({
   take: t,
   onStar,
   onRename,
-  onDelete,
   onFull,
-  onMakeElement,
-  onSaveLook,
-  onEdit,
   onPick,
   onPlace,
+  onMore,
+  onUseIn,
+  onError,
   frameStart,
   play,
   onPlayed,
 }: {
   /** a place's right-click menu (API 1.126) */
   onPlace?: (e: React.MouseEvent, p: S<"TakePlace">) => void;
-  /** a menu's Last / First frame in…: opens it */
+  /** a menu's Last / First frame in…: opens its offers */
   frameStart?: "first" | "last";
   /** a menu's Play: plays the take now (then onPlayed) */
   play?: boolean;
@@ -1967,16 +2272,14 @@ function TakePanel({
   take: Take;
   onStar: () => void;
   onRename: () => void;
-  onDelete: () => void;
   onFull: () => void;
-  /** opens the element editor with this take */
-  onMakeElement: () => void;
-  /** opens Save as look with this take */
-  onSaveLook: () => void;
-  /** opens Edit (Media tools on and running), else undefined */
-  onEdit?: () => void;
   /** selects a take of its lineage */
   onPick: (t: Take | S<"TakeRef">) => void;
+  /** ⋯: the take's menu without what the panel shows */
+  onMore: (e: React.MouseEvent) => void;
+  /** Use in ›: its rows as a menu */
+  onUseIn: (e: React.MouseEvent) => void;
+  onError: (msg: string) => void;
 }) {
   const url = safeUrl(t.url);
   const m = t.made_with;
@@ -1989,32 +2292,16 @@ function TakePanel({
     let stop = false;
     ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: t.id } } }))
       .then((d) => !stop && setChildren({ id: t.id, list: d.children ?? [] }))
-      .catch(() => undefined);
+      .catch(() => !stop && setChildren({ id: t.id, list: [] }));
     return () => {
       stop = true;
     };
   }, [t.id]);
-  const used = children?.id === t.id ? children.list : [];
+  const used = children?.id === t.id ? children.list : null;
   const session = t.session_id ? `s=${encodeURIComponent(t.session_id)}&` : "";
-  // Save as pipeline: the lineage as a chain of steps; the new pipeline opens, or the 422 says why not
-  const router = useRouter();
-  const [saving, setSaving] = useState<{ id: string; error: string } | null>(null);
-  async function saveAsPipeline() {
-    setSaving({ id: t.id, error: "" });
-    try {
-      const p = await pipelineOf(t.id);
-      router.push(`/pipelines/${p.id}`);
-    } catch (e) {
-      setSaving({ id: t.id, error: message(e) });
-    }
-  }
-  const saveError = saving?.id === t.id ? saving.error : "";
-  const offers = useUses(t.id);
-  const { edits, rest } = splitOffers(t, offers ?? []);
   const sound = soundOf(t);
   const song = sound === "music" ? songLine(t) : "";
   const lyrics = sound === "music" ? lyricsOf(t) : "";
-  const plain = sound === "music" || sound === "sound";
   const media = useRef<HTMLMediaElement>(null);
   const [long, setLong] = useState<string | null>(null);
   // Play from the menu, and Space while the grid (or nothing) has the focus: plays or pauses the take shown
@@ -2037,12 +2324,14 @@ function TakePanel({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [t.kind]);
+  const lineage = t.parents.length > 0 || (used?.length ?? 0) > 0 || !!m?.elements?.length;
+  const icon = "grid size-9 place-items-center rounded-field bg-s3 text-t1 hover:bg-s4";
   return (
     <>
       {t.kind === "audio" ? (
         // docs/mock/CreateMusicSound.dc.html frame 6: the cover or orb large, the player under it
         <div className="flex shrink-0 flex-col gap-2">
-          <Thumb take={t} imgClassName="block aspect-video w-full rounded-[18px_18px_18px_8px]" />
+          <Thumb take={t} imgClassName="block aspect-video w-full rounded-pop" />
           <audio
             ref={media as React.Ref<HTMLAudioElement>}
             key={t.id}
@@ -2052,7 +2341,7 @@ function TakePanel({
           />
         </div>
       ) : (
-        <div className="relative flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded-[18px_18px_18px_8px] text-[13px] text-t2">
+        <div className="relative flex aspect-video shrink-0 items-center justify-center overflow-hidden rounded-pop text-ui text-t2">
           <Media
             key={t.id}
             take={t}
@@ -2072,240 +2361,242 @@ function TakePanel({
         </div>
       )}
 
-      <Versions take={t} onPick={onPick} />
-
-      <div id="made-with" className="flex scroll-mt-2 flex-col gap-1.5">
-        <h2 className="heading flex items-center">
-          {m ? "Made with" : t.source === "tool" ? "Edited" : "Uploaded"}
-          {t.code && (
-            // plan 59 phase 4: a code shot's mark (docs/mock/CodeShots.dc.html frame 4)
-            <>
-              <span className="grow" />
-              <CodeMark />
-            </>
-          )}
-        </h2>
-        {m?.prompt && (
-          // plan 49: three lines; a click shows it whole
-          <p
-            className={`m-0 cursor-pointer text-[13px] break-words ${long === t.id ? "" : "line-clamp-3"}`}
-            onClick={() => setLong((x) => (x === t.id ? null : t.id))}
-          >
-            {m.prompt}
-          </p>
-        )}
-        <Inputs sent={m?.sent} />
-        {t.place && (
-          // API 1.126: where it was made, a link to it
-          <div className="flex justify-between gap-2.5 text-[13px]">
-            <span>Place</span>
-            <Link
-              href={placeHref(t.place)}
-              onContextMenu={(e) => onPlace?.(e, t.place!)}
-              className="mono truncate text-right text-[12px] text-t2 underline-offset-2 hover:text-t1 hover:underline"
-            >
-              {t.place.title}
-            </Link>
-          </div>
-        )}
-        {m && <Row label="Template" value={templateLine(m)} />}
-        {t.code && codeRows(t).map(([k, v]) => <Row key={k} label={k} value={v} />)}
-        {m?.host && <Row label="Host" value={m.host} />}
-        {!!m?.looks?.length && (
-          <Row
-            label="Looks"
-            value={m.looks
-              .map((x) => {
-                const g = looks?.find((l) => l.id === x.id)?.group;
-                return g ? `${x.name} (${lookGroupLabel(g).toLowerCase()})` : x.name;
-              })
-              .join(" · ")}
-          />
-        )}
-        {!!m?.loras?.length && (
-          <Row label="LoRAs" value={m.loras.map((l) => madeWithLine(l, loras)).join("\n")} />
-        )}
-        {!m && <Row label="File" value={`${t.content_type} · ${mb(t.bytes)} MB`} />}
-        {size && <Row label={m?.seed != null ? "Size · seed" : "Size"} value={size} />}
-        {m?.render_s != null && <Row label="Render time" value={renderTime(m.render_s)} />}
-        {t.video && <Row label="Length" value={videoLine(t.video)} />}
-        {t.code && <CodeButtons take={t} />}
-        {song ? (
-          <Row label="Song" value={song} />
-        ) : (
-          t.audio && (
-            <Row
-              label="Kind · length"
-              value={`${t.source === "upload" ? `Upload · ${t.content_type === "audio/mpeg" ? "mp3" : "wav"}` : sound === "sound" ? "Sound" : "Voice"} · ${t.audio.duration_s.toFixed(1)} s`}
-            />
-          )
-        )}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 className="m-0 truncate font-display text-title">{shortName(t.title)}</h2>
+        <span className="mono truncate text-meta text-t2">{metaLine(t)}</span>
       </div>
 
-      {lyrics && (
-        <details className="flex flex-col gap-1.5">
-          <summary className="heading cursor-pointer">Lyrics</summary>
-          <p className="mono m-0 mt-1.5 text-[12px] break-words whitespace-pre-line text-t2">
-            {lyrics}
-          </p>
-        </details>
-      )}
-
-      {(t.parents.length > 0 || used.length > 0 || !!m?.elements?.length) && (
-        <div className="flex flex-col gap-1.5">
-          <h2 className="heading">Lineage</h2>
-          {t.parents.length > 0 && (
-            <div className="flex justify-between gap-2.5 text-[13px]">
-              <span>Made from</span>
-              <RefThumbs ids={t.parents} onPick={onPick} />
-            </div>
-          )}
-          {!!m?.elements?.length && (
-            <Row
-              label={t.parents.length ? "" : "Elements"}
-              value={m.elements.map((e) => `@${e.handle}`).join(" · ")}
-            />
-          )}
-          {used.length > 0 && (
-            <div className="flex justify-between gap-2.5 text-[13px]">
-              <span className="shrink-0">Used in</span>
-              <span className="mono flex flex-wrap justify-end gap-x-1 text-right text-[12px] text-t2">
-                {used.map((c, i) => (
-                  <span key={c.id}>
-                    <button
-                      type="button"
-                      className="underline-offset-2 hover:text-t1 hover:underline"
-                      onClick={() => onPick(c)}
-                    >
-                      {c.title}
-                    </button>
-                    {i < used.length - 1 && " ·"}
-                  </span>
-                ))}
-              </span>
-            </div>
-          )}
-        </div>
-      )}
-
-      {!!rest.length && (
-        <div className="flex flex-col gap-2">
-          <h2 className="heading flex items-center">
-            Use in…
-            <Info>
-              The same actions appear on this take wherever it shows up: under a stage, in a
-              pipeline step, on a timeline clip. Every image, video or audio input in the app is
-              picked from here.
-            </Info>
-          </h2>
-          {rest.map((o, i) => (
-            <Link
-              key={`${o.workflow_id} ${o.param}`}
-              href={`/?${session}use=${encodeURIComponent(t.id)}&w=${encodeURIComponent(o.workflow_id)}`}
-              className={`act ${i === 0 && t.kind === "image" ? "bg-a1 font-semibold text-on1" : ""}`}
-            >
-              {offerLabel(o)}
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {onEdit && (
-        // alpha.2 item 11 (docs/mock/TakeActions.dc.html): Edit under Use in…, while Media tools runs
-        <button type="button" className="act" onClick={onEdit}>
-          Edit
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          aria-haspopup="menu"
+          className="key flex h-chip items-center px-4 text-ui"
+          onClick={onUseIn}
+        >
+          Use in ›
         </button>
-      )}
-
-      {t.kind === "video" && (
-        // API 1.37 (docs/mock/H3Options.dc.html frame 7): a video's first or last frame as another workflow's input
-        <div className="flex flex-col gap-2">
-          <FrameIn
-            takeId={t.id}
-            start={frameStart}
-            href={(id, o) =>
-              `/?${session}use=${encodeURIComponent(id)}&w=${encodeURIComponent(o.workflow_id)}`
-            }
-          />
-        </div>
-      )}
-
-      {!!edits.length && (
-        // a music or sound take's edits (frame 6): Repaint, Cover or Vary, Extend open Create with the offer
-        <div className="grid grid-cols-3 gap-2">
-          {edits.map((o) => (
-            <Link
-              key={o.workflow_id}
-              href={`/?${session}use=${encodeURIComponent(t.id)}&w=${encodeURIComponent(o.workflow_id)}`}
-              className="act"
-            >
-              {o.action}
-            </Link>
-          ))}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-2">
-        {/* an audio take goes on an audio track (API 1.32) */}
-        <AddToTimeline key={t.id} takeIds={[t.id]} audio={t.kind === "audio"} />
         {m && (
-          <Link href={`/?${session}reuse=${encodeURIComponent(t.id)}`} className="act">
+          <Link href={`/?${session}reuse=${encodeURIComponent(t.id)}`} className="chip">
             Reuse settings
           </Link>
         )}
-        <button type="button" className="act" aria-pressed={t.starred} onClick={onStar}>
-          {t.starred ? "Unstar" : "Star"}
+        {/* an audio take goes on an audio track (API 1.32) */}
+        <AddToTimeline key={t.id} takeIds={[t.id]} audio={t.kind === "audio"} className="chip" />
+      </div>
+
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          aria-label={t.starred ? "Unstar" : "Star"}
+          title={t.starred ? "Unstar (S)" : "Star (S)"}
+          aria-pressed={t.starred}
+          className={icon}
+          onClick={onStar}
+        >
+          <Star size={16} aria-hidden className={t.starred ? "fill-a1 text-a1" : ""} />
         </button>
-        <button type="button" className="act" onClick={onRename}>
-          Rename
+        <button
+          type="button"
+          aria-label="Rename"
+          title="Rename"
+          className={icon}
+          onClick={onRename}
+        >
+          <Pencil size={16} aria-hidden />
         </button>
-        {t.kind === "image" && (
-          <button type="button" className="act" onClick={onMakeElement}>
-            Save as element
-          </button>
-        )}
-        {m && !plain && (
-          <button type="button" className="act" onClick={onSaveLook}>
-            Save as look
-          </button>
-        )}
-        {m && !plain && (
-          <button
-            type="button"
-            className="act"
-            disabled={saving?.id === t.id && !saving.error}
-            onClick={() => void saveAsPipeline()}
-          >
-            Save as pipeline
-          </button>
-        )}
         {t.kind === "audio" ? (
           <button
             type="button"
-            className="act"
+            aria-label="Download"
+            title="Download"
+            aria-haspopup="menu"
+            className={icon}
             onClick={(e) =>
               openMenu(e, {
-                title: "Export file",
+                title: "Download",
                 items: audioDownloadItem(
-                  { id: "take.export_file", label: "Export file" },
+                  { id: "take.export_file", label: "Download" },
                   t.id,
-                  (x) => setSaving({ id: t.id, error: x }),
+                  onError,
                 ).items!,
               })
             }
           >
-            Export file
+            <Download size={16} aria-hidden />
           </button>
         ) : (
-          <a href={url} download={t.title} className="act">
-            Export file
+          <a href={url} download={t.title} aria-label="Download" title="Download" className={icon}>
+            <Download size={16} aria-hidden />
           </a>
         )}
-        <button type="button" className="act text-bad" onClick={onDelete}>
-          Delete
+        <button
+          type="button"
+          aria-label="More"
+          title="More"
+          aria-haspopup="menu"
+          className={icon}
+          onClick={onMore}
+        >
+          <MoreHorizontal size={16} aria-hidden />
         </button>
       </div>
-      {saveError && <ErrorNote>{saveError}</ErrorNote>}
+
+      {t.kind === "video" && (
+        // API 1.37 (docs/mock/H3Options.dc.html frame 7): the menu's Last / First frame in… lists its offers here
+        <FrameIn
+          takeId={t.id}
+          start={frameStart}
+          buttons={false}
+          href={(id, o) =>
+            `/?${session}use=${encodeURIComponent(id)}&w=${encodeURIComponent(o.workflow_id)}`
+          }
+        />
+      )}
+
+      {m || t.source !== "upload" ? (
+        <Fold name="Made with" id="made-with" first copy={m?.prompt || undefined}>
+          {t.code && (
+            // plan 59 phase 4: a code shot's mark (docs/mock/CodeShots.dc.html frame 4)
+            <CodeMark />
+          )}
+          {m?.prompt && (
+            // plan 49: three lines; a click shows it whole
+            <p
+              className={`m-0 cursor-pointer text-ui break-words ${long === t.id ? "" : "line-clamp-3"}`}
+              onClick={() => setLong((x) => (x === t.id ? null : t.id))}
+            >
+              {m.prompt}
+            </p>
+          )}
+          <Inputs sent={m?.sent} />
+          {t.place && (
+            // API 1.126: where it was made, a link to it
+            <div className="flex justify-between gap-2.5 text-ui">
+              <span>Place</span>
+              <Link
+                href={placeHref(t.place)}
+                onContextMenu={(e) => onPlace?.(e, t.place!)}
+                className="mono truncate text-right text-meta text-t2 underline-offset-2 hover:text-t1 hover:underline"
+              >
+                {t.place.title}
+              </Link>
+            </div>
+          )}
+          {m && <Row label="Template" value={templateLine(m)} />}
+          {t.code && codeRows(t).map(([k, v]) => <Row key={k} label={k} value={v} />)}
+          {m?.host && <Row label="Host" value={m.host} />}
+          {!!m?.looks?.length && (
+            <Row
+              label="Looks"
+              value={m.looks
+                .map((x) => {
+                  const g = looks?.find((l) => l.id === x.id)?.group;
+                  return g ? `${x.name} (${lookGroupLabel(g).toLowerCase()})` : x.name;
+                })
+                .join(" · ")}
+            />
+          )}
+          {!!m?.loras?.length && (
+            <Row label="LoRAs" value={m.loras.map((l) => madeWithLine(l, loras)).join("\n")} />
+          )}
+          {!m && <Row label="File" value={`${t.content_type} · ${mb(t.bytes)} MB`} />}
+          {size && <Row label={m?.seed != null ? "Size · seed" : "Size"} value={size} />}
+          {m?.render_s != null && <Row label="Render time" value={renderTime(m.render_s)} />}
+          {t.video && <Row label="Length" value={videoLine(t.video)} />}
+          {t.code && <CodeButtons take={t} />}
+          {song ? (
+            <Row label="Song" value={song} />
+          ) : (
+            t.audio && (
+              <Row
+                label="Kind · length"
+                value={`${sound === "sound" ? "Sound" : "Voice"} · ${t.audio.duration_s.toFixed(1)} s`}
+              />
+            )
+          )}
+        </Fold>
+      ) : (
+        // TakeDialogs G6: an upload's file and length, shown as they are
+        <div id="made-with" className="flex flex-col gap-1.5">
+          <Row label="File" value={`${t.content_type} · ${mb(t.bytes)} MB`} />
+          {size && <Row label="Size" value={size} />}
+          {t.video && (
+            <Row
+              label="Length"
+              value={`${t.video.duration_s.toFixed(1)} s · ${+t.video.fps.toFixed(3)} fps`}
+            />
+          )}
+          {t.audio && (
+            <Row
+              label="Length"
+              value={`${t.content_type === "audio/mpeg" ? "mp3" : "wav"} · ${t.audio.duration_s.toFixed(1)} s`}
+            />
+          )}
+        </div>
+      )}
+
+      {lyrics && (
+        <Fold
+          name="Lyrics"
+          copy={lyrics}
+          peek={
+            <p className="mono m-0 mt-1.5 line-clamp-3 text-meta break-words whitespace-pre-line text-t2">
+              {lyrics}
+            </p>
+          }
+        >
+          <p className="mono m-0 text-meta break-words whitespace-pre-line text-t2">{lyrics}</p>
+        </Fold>
+      )}
+
+      {(lineage || used === null) && (
+        <Fold name="Lineage">
+          {used === null && !lineage ? (
+            // TakeDialogs G6: lineage loading
+            <span role="status" aria-label="Loading lineage" className="flex gap-1.5">
+              {Array.from({ length: 4 }, (_, i) => (
+                <span key={i} className="sk size-10 rounded-md" />
+              ))}
+            </span>
+          ) : (
+            <>
+              {t.parents.length > 0 && (
+                <div className="flex justify-between gap-2.5 text-ui">
+                  <span>Made from</span>
+                  <RefThumbs ids={t.parents} onPick={onPick} />
+                </div>
+              )}
+              {!!m?.elements?.length && (
+                <Row
+                  label={t.parents.length ? "" : "Elements"}
+                  value={m.elements.map((e) => `@${e.handle}`).join(" · ")}
+                />
+              )}
+              {!!used?.length && (
+                <div className="flex justify-between gap-2.5 text-ui">
+                  <span className="shrink-0">Used in</span>
+                  <span className="mono flex flex-wrap justify-end gap-x-1 text-right text-meta text-t2">
+                    {used.map((c, i) => (
+                      <span key={c.id}>
+                        <button
+                          type="button"
+                          className="underline-offset-2 hover:text-t1 hover:underline"
+                          onClick={() => onPick(c)}
+                        >
+                          {c.title}
+                        </button>
+                        {i < used.length - 1 && " ·"}
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              )}
+            </>
+          )}
+        </Fold>
+      )}
+
+      <Versions take={t} onPick={onPick} />
     </>
   );
 }
@@ -2345,15 +2636,12 @@ function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }
     };
   }, [t.stack_id, t.id]);
   const list = stack?.id === t.stack_id ? stack.list : [];
-  // plan 56: Compare with original beside Versions
+  // plan 56: Compare with original beside Versions (else in ⋯)
   const compare = takeActions(t).filter((x) => x.id === "take.compare_original");
-  if (list.length < 2) return <TakeButtons items={compare} />;
+  if (list.length < 2) return null;
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="heading">Versions</h2>
-        <TakeButtons items={compare} />
-      </div>
+    <Fold name="Versions">
+      <TakeButtons items={compare} />
       <div role="group" aria-label="Versions" className="flex gap-2 overflow-x-auto pb-1">
         {list.map((v) => (
           <button
@@ -2369,11 +2657,11 @@ function Versions({ take: t, onPick }: { take: Take; onPick: (t: Take) => void }
               badge={false}
               imgClassName={`block aspect-square w-14 rounded-md bg-s1 object-cover ${v.id === t.id ? "outline-2 -outline-offset-2 outline-a1" : ""}`}
             />
-            <span className="truncate text-[11px] text-t2">{versionLabel(v)}</span>
+            <span className="truncate text-micro text-t2">{versionLabel(v)}</span>
           </button>
         ))}
       </div>
-    </div>
+    </Fold>
   );
 }
 
@@ -2389,7 +2677,7 @@ function Row({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The rename dialog's form: the title, trimmed; blank can't be saved. */
+/** The Rename dialog's form (TakeDialogs G14): the title, trimmed; blank can't be saved. */
 function RenameForm({
   title,
   onSave,
@@ -2418,11 +2706,9 @@ function RenameForm({
         }
       }}
     >
-      <label htmlFor="take-title" className="label">
-        Title
-      </label>
       <input
         id="take-title"
+        aria-label="Title"
         className="in"
         value={value}
         maxLength={200}
@@ -2430,16 +2716,14 @@ function RenameForm({
         onFocus={(e) => e.target.select()}
         onChange={(e) => setValue(e.target.value)}
       />
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onCancel}>
+      {/* TakeDialogs G14: the field and the shared footer (RedesignDialogs 4.1) */}
+      <div className="mfoot">
+        {error && <span className="mfoot-st text-bad">{error}</span>}
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onCancel}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          disabled={busy || !value.trim()}
-        >
+        <button type="submit" className="key" disabled={busy || !value.trim()}>
           Save
         </button>
       </div>
