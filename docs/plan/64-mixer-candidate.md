@@ -166,8 +166,13 @@ MIDI in this plan).
 8. Output: one mixed (and mastered) take; Send stems to Timeline as a second action.
 9. Copy: design only, our own code.
 
-The board needs small additions for 3, 4 and 6 (delay and limiter popups, a reference-track control on the master,
-send automation lanes) before the build.
+10. 6-stem model (owner, 2026-12-08): BS-Roformer-SW, run with our own code on the runner's torch (~0.7 GB to the T9,
+    linked into ~/GenAI/models; `rotary-embedding-torch` added); htdemucs stays the default. The download waits for the
+    build and the owner's OK at that time.
+11. Reference mastering (owner, 2026-12-08): our own matcher (tone curve clamped ±9 dB with a strength slider, width,
+    loudness) rendered by ffmpeg (firequalizer, stereotools, loudnorm two-pass, alimiter −1 dBTP).
+
+Board additions for 3, 4 and 6 are drawn (39265a4b). 
 
 ## Alternatives (2026-12-08)
 
