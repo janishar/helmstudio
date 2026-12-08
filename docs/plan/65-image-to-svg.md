@@ -196,3 +196,4 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 4. Where an SVG lives: **an image take with `format: svg` and a PNG poster** (owner, 2026-12-08: "Image take + svg").
    A new take kind not picked.
 5. Detail chip: **Exact (0) / Loose (0.6), Exact by default** (owner, 2026-12-08: "Exact / Loose").
+6. Menu place: **top level "To SVG…" after Upscale…** (owner, 2026-12-08: "Top, after Upscale").
