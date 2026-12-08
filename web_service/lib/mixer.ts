@@ -539,11 +539,12 @@ export function regenEstimate(
   if (variant === "base-2b")
     return Math.round(0.76 * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
   let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0 }[variant];
+  let heardS = songS;
   if (mode === "repaint") {
     perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26 }[variant];
-    songS = Math.min(songS, rangeS + 60);
+    heardS = Math.min(songS, rangeS + 60);
   }
-  let s = perS * songS;
+  let s = perS * heardS; // the split runs on the whole song
   if (split === "htdemucs") s += 0.037 * songS;
   else if (split === "bs-roformer-sw") s += 0.46 * songS;
   return Math.round(s);

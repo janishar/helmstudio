@@ -515,7 +515,7 @@ describe("regenerate (plan 66 phase 5)", () => {
   });
 
   it("estimates as studio does: a 30 s window each side for a repaint, the whole song for a cover", () => {
-    expect(regenEstimate("repaint", "xl-turbo", "htdemucs", 210, 32)).toBe(16);
+    expect(regenEstimate("repaint", "xl-turbo", "htdemucs", 210, 32)).toBe(21); // the split on all 210 s
     expect(regenEstimate("cover", "xl-sft", "", 210, 210)).toBe(210);
     expect(regenEstimate("new_take", "xl-turbo", "bs-roformer-sw", 100, 100)).toBe(61);
   });

@@ -297,6 +297,12 @@ def test_cover_follows_the_source(tiny, monkeypatch):
     lat = ace.cover(ctx, {"source": media_of(src), "strength": 0.5, "steps": 1},
                     {"model": tiny.model, "song": song(), "text": "jazz", "seed": 3})["latent"]  # fmt: skip
     assert lat.latents.shape == (1, 50, 4) and lat.keep is None
+    # plan 66: a cover lasts exactly as long as its source (the VAE's 1920-sample frames rounded off)
+    odd = src[:, : 2 * 48000 - 700]
+    lat = ace.cover(ctx, {"source": media_of(odd), "strength": 0.5, "steps": 1},
+                    {"model": tiny.model, "song": song(), "text": "jazz", "seed": 3})["latent"]  # fmt: skip
+    assert lat.length == odd.shape[1]
+    assert len(wav_of(ace.decode(ctx, {}, {"model": tiny.model, "latent": lat})["audio"])) == odd.shape[1]
 
 
 def test_an_empty_style_is_refused(tiny, monkeypatch):

@@ -104,6 +104,7 @@ class Latent:
     # plan 66: a windowed repaint's whole source (the window goes back in at `offset` samples, no levelling)
     full: np.ndarray | None = None
     offset: int = 0
+    length: int = 0  # plan 66: samples the output lasts exactly (a cover: its source's; the VAE rounds to 1920)
 
 
 # --- components
@@ -507,7 +508,7 @@ def repaint(ctx, params: dict, inputs: dict) -> dict:
 def cover(ctx, params: dict, inputs: dict) -> dict:
     src = source_audio(ctx, params["source"])
     latents, sections = _dit(ctx, params, inputs, "cover", src, audio_cover_strength=float(params["strength"]))
-    return {"latent": Latent(latents, sections)}
+    return {"latent": Latent(latents, sections, length=len(src[0]))}
 
 
 def extend(ctx, params: dict, inputs: dict) -> dict:
@@ -595,6 +596,8 @@ def decode(ctx, params: dict, inputs: dict) -> dict:
         n = min(wav.shape[1], whole.shape[1] - latent.offset)
         whole[:, latent.offset : latent.offset + n] = wav[:, :n]
         wav = np.clip(whole, -1, 1)
+    if latent.length:  # padded with silence or cut to the source's length (a version must line up with its clip)
+        wav = np.pad(wav[:, : latent.length], ((0, 0), (0, max(0, latent.length - wav.shape[1]))))
     pcm = media.pcm16(wav.T)
     audio = {
         "wav": pcm,

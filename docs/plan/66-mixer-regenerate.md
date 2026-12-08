@@ -315,6 +315,26 @@ yet** (open point below). Files: scratchpad, not kept.
 2. XL base (~9 GB) after the owner's OK on its download (not downloaded).
 3. New part on a song that is not split hears the whole song, its own part included (fine for a part it lacks).
 
+### Review fixes (2026-12-09)
+
+A read-only review of phases 2-7 found nine points; fixed on feat/mixer-lego:
+
+1. A cover (and New take, which runs a cover) lasts exactly its source's samples (decode pads or cuts; the VAE rounds
+   to 1920-sample frames, up to 40 ms off, more than the 10 ms a version may differ).
+2. Takes 2: a failed run no longer fails the regenerate while the other take can still place; a chain that fails
+   cancels the open runs; a placed one whose other take failed is done (it leaves the list).
+3. A refused placement keeps the filing: the take is a version, the split's other stems are deleted.
+4. The estimate costs the re-split on the whole song (studio and page).
+5. A stem split from a regenerated song keeps that song as `audio.song_now` (stem_of stays the shared original, for
+   siblings); the next Via song repaints song_now when all clips agree, so the model hears what plays.
+6. Lego's context: one take per part, the clip under most of the range (a stem cut into pieces still counts).
+7. Stop cancels the runs before locking the regenerate (the projector's order: a run, then the row); the chain's
+   cancel skips runs Stop holds.
+8. Via lego splits at any edge over 10 ms (Lego is silent outside the range); song and stem keep 50 ms.
+9. Call: `base-2b` stays in Create's Model chooser (the base does every task upstream: compose, repaint, cover,
+   extend; slower, 50 steps). The Assistant card's Time is the estimate times takes (the phase 7 report said the
+   reverse).
+
 ## Open points
 
 1. **Default route for a stem.** **A Via song** (mix, split, swap; ≈ 1:10) · B Stem only (≈ 30 s, may drift) · C hide

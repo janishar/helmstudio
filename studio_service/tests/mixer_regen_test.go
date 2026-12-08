@@ -137,6 +137,15 @@ func TestRegenerate(t *testing.T) {
 	for _, i := range []int{0, 2, 3} {
 		e.call(userA, "GET", "/v1/studio/takes/"+newIDs[i], nil, 404) // the split's other stems are gone
 	}
+	// the version keeps its new song as song_now: the next Via song on it repaints that song, not the first
+	newSong := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)["outputs"].([]any)[0].(map[string]any)["take_id"].(string)
+	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, newSong) // the fake's repaint makes a voice take
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 2, "clips": []string{"c5"}}), 202)
+	if fi := flatInputs(e.call(userA, "GET", "/v1/studio/runs/"+g["run_ids"].([]any)[0].(string), nil, 200)); fi !=
+		"prompt.text=Hill theme repaint.source=map[take_id:"+newSong+"] repaint.span=map[end:14 start:10]" {
+		t.Fatal(fi)
+	}
+	e.call(userA, "DELETE", regen+"/"+g["id"].(string), nil, 204)
 	revs := e.call(userA, "GET", base+"/revisions", nil, 200)["revisions"].([]any)
 	if rv := revs[0].(map[string]any); rv["by"] != "studio" || rv["ops_summary"] != "regenerate" {
 		t.Fatal(rv)
@@ -190,6 +199,28 @@ func TestRegenerate(t *testing.T) {
 	if r := m["regens"].([]any)[0].(map[string]any); r["state"] != "failed" || r["error"] != "Clip changed · in Gallery" || m["revision"].(float64) != 6 {
 		t.Fatal(r, m["revision"])
 	}
+	// … but filed: the drums a version of the clip's take, the split's others gone
+	if n := e.count(`SELECT count(*) FROM takes t JOIN take_parents p ON p.take_id = t.id WHERE t.run_id = $1
+		AND t.deleted_at IS NULL AND p.parent_id = $2`, sp, drums); n != 1 ||
+		e.count(`SELECT count(*) FROM takes WHERE run_id = $1 AND deleted_at IS NULL`, sp) != 1 {
+		t.Fatal(n)
+	}
+	e.call(userA, "DELETE", regen+"/"+r["id"].(string), nil, 204)
+
+	// takes 2: one failing leaves the other running, which places; a chain that fails stops the other take
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 6, "clips": []string{"c3"}, "takes": 2}), 202)
+	two := g["run_ids"].([]any)
+	e.relay()
+	e.emit(userA, session, two[0].(string), "status", 1, map[string]any{"status": "failed", "host": "fake", "error": "out of memory"})
+	if r := e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any); r["state"] != "running" {
+		t.Fatal(r)
+	}
+	finish(two[1].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	r = e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any)
+	finish(r["run_ids"].([]any)[2].(string), stems(30)...)
+	if m = e.call(userA, "GET", base, nil, 200); m["revision"].(float64) != 7 || len(m["regens"].([]any)) != 0 {
+		t.Fatal(m["revision"], m["regens"])
+	}
 
 	// a whole song (not a stem): its own take, a voice is refused
 	voice := e.audioTake(userA, 8)
@@ -209,22 +240,32 @@ func TestRegenerate(t *testing.T) {
 	if c1["take_id"] == song || !slices.Contains(m2["versions"].(map[string]any)[c1["take_id"].(string)].([]any), any(song)) {
 		t.Fatal(c1, m2["versions"])
 	}
+	// takes 2 whose chain fails (the clip gone): the other take is stopped
+	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, c1["take_id"])
+	g = e.call(userA, "POST", b2, map[string]any{"base_revision": 2, "clips": []string{"c1"}, "mode": "new_take", "takes": 2}, 202)
+	two = g["run_ids"].([]any)
+	e.call(userA, "POST", "/v1/studio/mixer/mixes/"+m2["id"].(string)+"/edits", map[string]any{"base_revision": 2, "ops": []any{
+		map[string]any{"op": "clip_delete", "ids": []string{"c1"}}}}, 200)
+	finish(two[0].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	if st := e.call(userA, "GET", "/v1/studio/runs/"+two[1].(string), nil, 200)["status"]; st != "cancelled" {
+		t.Fatal(st)
+	}
 
 	// the Assistant: the generate card's preview, then the Yes queues it
 	e.assistantOn()
 	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
-	args, _ := json.Marshal(map[string]any{"mix_id": mixID, "clips": []string{"c3"}, "mode": "repaint", "from": 4, "to": 12})
+	args, _ := json.Marshal(map[string]any{"mix_id": mixID, "clips": []string{"c3"}, "mode": "repaint", "from": 2, "to": 8})
 	call := &message.ToolsRequest{OwnerID: userA, ThreadID: thread, CallID: thread + ":1:1", Tool: "regenerate_part", Args: args}
 	p := e.service.Tool(context.Background(), call)
 	raw, _ := json.Marshal(p.Preview)
-	if p.Code != "" || string(raw) != `{"rows":[{"label":"Part","value":"Bass · 0:04–0:12"},{"label":"Mode","value":"Repaint"},`+
+	if p.Code != "" || string(raw) != `{"rows":[{"label":"Part","value":"Bass · 0:02–0:08"},{"label":"Mode","value":"Repaint"},`+
 		`{"label":"Route","value":"Via song"},{"label":"Model","value":"XL turbo"},{"label":"Time","value":"about 5 s"}],"title":"Regenerate?"}` {
 		t.Fatal(p.Code, p.Error, string(raw))
 	}
 	call.Confirmed = true
 	p = e.service.Tool(context.Background(), call)
 	raw, _ = json.Marshal(p.Result)
-	if p.Code != "" || !json.Valid(raw) || len(e.call(userA, "GET", base, nil, 200)["regens"].([]any)) != 2 {
+	if p.Code != "" || !json.Valid(raw) || len(e.call(userA, "GET", base, nil, 200)["regens"].([]any)) != 1 {
 		t.Fatal(p.Code, p.Error, string(raw))
 	}
 }

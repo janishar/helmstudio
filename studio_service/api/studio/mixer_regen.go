@@ -94,18 +94,18 @@ type regenPath struct {
 // repaint of 92 s 12.7 s on XL turbo, 116 s on XL sft; a whole-song XL turbo pass 32 s for 210 s; htdemucs 7.8 s and
 // BS-Roformer-SW 97 s for 210 s). ponytail: linear in the seconds heard, the 2B turbo guessed at 0.7x XL turbo.
 func regenEstimate(mode, variant, split string, songS, rangeS float64) float64 {
-	perS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0}[variant]
+	perS, heardS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0}[variant], songS
 	switch {
 	case variant == "base-2b": // Lego (plan 66 phase 7): measured on the seconds heard, a range's window or the whole
 		perS = legoPerS
 		if rangeS > 0 {
-			songS = min(songS, rangeS+2*regenWindow)
+			heardS = min(songS, rangeS+2*regenWindow)
 		}
 	case mode == "repaint":
 		perS = map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26}[variant]
-		songS = min(songS, rangeS+2*regenWindow)
+		heardS = min(songS, rangeS+2*regenWindow)
 	}
-	s := perS * songS
+	s := perS * heardS // the split runs on the whole song
 	switch split {
 	case "htdemucs":
 		s += 0.037 * songS
@@ -309,6 +309,21 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 			return refuse("Source deleted")
 		}
 		plan.Song = *first.StemOf
+		// the newest song the clips' takes were cut from (a version's song_now, still there), so a range heard around
+		// is what plays on the clip; clips that disagree keep their shared song
+		var now []string
+		ids := make([]string, len(clips))
+		for i, c := range clips {
+			ids[i] = c.TakeID
+		}
+		if err := tx.QueryRow(ctx, `SELECT coalesce(array_agg(DISTINCT coalesce(s.id::text, '')), '{}') FROM takes t
+			LEFT JOIN takes s ON s.id::text = t.audio->>'song_now' AND s.deleted_at IS NULL WHERE t.id = ANY($1::uuid[])`,
+			ids).Scan(&now); err != nil {
+			return plan, nil, w, err
+		}
+		if len(now) == 1 && now[0] != "" {
+			plan.Song = now[0]
+		}
 		var workflow string
 		if err := tx.QueryRow(ctx, `SELECT coalesce(r.workflow_id, '') FROM takes t LEFT JOIN runs r ON r.id = t.run_id
 			WHERE t.id = $1`, clips[0].TakeID).Scan(&workflow); err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -375,7 +390,7 @@ func rangeOf(body *dto.MixRegenerate) float64 {
 }
 
 // legoContext is what Lego plays against for clip c over mix seconds heard (API 1.154): a stem's song's stems on the
-// mix, each clip that covers heard (its take; in line with c, else `Clips out of line`), without c's own part when
+// mix, a take per part, the clip under most of heard (in line with c, else `Clips out of line`), without c's own part when
 // `others` (via lego: the part made anew, not copied); a take that is not a stem, itself. None: `No other parts on
 // the mix`.
 func legoContext(doc mixer.Doc, takes map[string]dto.MixTake, c *mixer.Clip, heard [2]float64, others bool) ([]string, error) {
@@ -383,20 +398,26 @@ func legoContext(doc mixer.Doc, takes map[string]dto.MixTake, c *mixer.Clip, hea
 	if t.Stem == nil || t.StemOf == nil {
 		return []string{c.TakeID}, nil
 	}
-	var out []string
+	var out, stems []string
+	most := map[string]float64{}
 	for _, tr := range doc.Tracks {
 		for _, x := range tr.Clips {
 			xt, ok := takes[x.TakeID]
+			over := min(x.End(), heard[1]) - max(x.At, heard[0])
 			switch {
-			case !ok || xt.Stem == nil || xt.StemOf == nil || *xt.StemOf != *t.StemOf,
-				x.At > heard[0]+0.0005 || x.End() < heard[1]-0.0005,
-				others && *xt.Stem == *t.Stem,
-				slices.Contains(out, x.TakeID):
+			case !ok || xt.Stem == nil || xt.StemOf == nil || *xt.StemOf != *t.StemOf, over <= 0.0005,
+				others && *xt.Stem == *t.Stem:
 				continue
 			case math.Abs((x.In-x.At)-(c.In-c.At)) > 0.001:
 				return nil, network.NewUnprocessableError("Clips out of line", nil)
 			}
-			out = append(out, x.TakeID)
+			// one take a part: the clip under most of heard (a stem cut by an earlier regenerate is in pieces)
+			if i := slices.Index(stems, *xt.Stem); i < 0 {
+				stems, out = append(stems, *xt.Stem), append(out, x.TakeID)
+				most[*xt.Stem] = over
+			} else if over > most[*xt.Stem] {
+				out[i], most[*xt.Stem] = x.TakeID, over
+			}
 		}
 	}
 	if len(out) == 0 {
@@ -536,7 +557,8 @@ func mixRegens(ctx context.Context, tx pgx.Tx, mixID string) ([]dto.MixRegen, er
 		if err != nil {
 			return out, err
 		}
-		done := 0
+		done, dead := 0, map[string]bool{}
+		var why *string
 		for _, id := range r.RunIDs {
 			i := slices.IndexFunc(runs, func(x runRow) bool { return x.ID == id })
 			if i < 0 {
@@ -545,8 +567,9 @@ func mixRegens(ctx context.Context, tx pgx.Tx, mixID string) ([]dto.MixRegen, er
 			x := runs[i]
 			switch x.Status {
 			case "failed", "cancelled":
-				if g.State == "running" {
-					g.State, g.Error = "failed", cmp.Or(x.Error, ptrTo("The run was stopped."))
+				dead[id] = true
+				if why == nil {
+					why = cmp.Or(x.Error, ptrTo("The run was stopped."))
 				}
 			case "succeeded":
 				done++
@@ -558,6 +581,13 @@ func mixRegens(ctx context.Context, tx pgx.Tx, mixID string) ([]dto.MixRegen, er
 				g.Progress = min(1, *x.Step / *x.Of)
 			}
 		}
+		// takes 2: failed once no path can still place; a placed one whose other take failed is done
+		if g.State == "running" && why != nil && !slices.ContainsFunc(p.Paths, func(q regenPath) bool { return regenOpen(q, dead) }) {
+			if p.Placed {
+				continue
+			}
+			g.State, g.Error = "failed", why
+		}
 		if done == len(r.RunIDs) && g.State == "running" {
 			g.Step, g.Progress = "place", 1
 		}
@@ -568,6 +598,11 @@ func mixRegens(ctx context.Context, tx pgx.Tx, mixID string) ([]dto.MixRegen, er
 
 func ptrTo[T any](v T) *T { return &v }
 
+// regenOpen: q can still place (nothing filed yet, none of its runs failed or cancelled).
+func regenOpen(q regenPath, dead map[string]bool) bool {
+	return len(q.Filed) == 0 && !dead[q.Song] && !dead[q.Split]
+}
+
 // StopRegenerate is DELETE …/regenerate/{regen_id}: its open runs cancelled, the row gone; takes made stay.
 func (s *Service) StopRegenerate(ctx context.Context, caller common.Caller, mixID, regenID string) error {
 	if !utility.IsUUID(regenID) {
@@ -577,26 +612,46 @@ func (s *Service) StopRegenerate(ctx context.Context, caller common.Caller, mixI
 		if _, err := readMix(ctx, tx, mixID, false); err != nil { // no lock: the chain locks the row, then the mix
 			return err
 		}
-		r, err := one[regenRow](ctx, tx, `SELECT `+regenCols+` FROM mix_regens WHERE id = $1 AND mix_id = $2 FOR UPDATE`,
-			regenID, mixID)
+		q := `SELECT ` + regenCols + ` FROM mix_regens WHERE id = $1 AND mix_id = $2`
+		r, err := one[regenRow](ctx, tx, q, regenID, mixID)
 		if err != nil {
 			return err
 		}
-		for _, id := range r.RunIDs {
-			run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND status IN ('queued', 'running')
-				FOR UPDATE`, id)
-			if errors.Is(err, errNotFound) {
-				continue
-			} else if err != nil {
-				return err
-			}
-			if _, err := s.cancelRun(ctx, tx, run); err != nil {
-				return err
-			}
+		// the runs before the row, as the projector (a run, then the row in chainRegen); then any it queued meanwhile
+		if err := s.cancelRegenRuns(ctx, tx, r.RunIDs, false); err != nil {
+			return err
+		}
+		if r, err = one[regenRow](ctx, tx, q+` FOR UPDATE`, regenID, mixID); errors.Is(err, errNotFound) {
+			return nil // the chain finished it
+		} else if err != nil {
+			return err
+		}
+		if err := s.cancelRegenRuns(ctx, tx, r.RunIDs, false); err != nil {
+			return err
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM mix_regens WHERE id = $1`, r.ID)
 		return err
 	})
+}
+
+// cancelRegenRuns cancels ids' open runs; skip: those another transaction holds (Stop, cancelling them itself).
+func (s *Service) cancelRegenRuns(ctx context.Context, tx pgx.Tx, ids []string, skip bool) error {
+	lock := "FOR UPDATE"
+	if skip {
+		lock += " SKIP LOCKED"
+	}
+	for _, id := range ids {
+		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 AND status IN ('queued', 'running') `+lock, id)
+		if errors.Is(err, errNotFound) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if _, err := s.cancelRun(ctx, tx, run); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // chainRegen moves a regenerate on when one of its runs succeeded (the projector's transaction, as System): a song
@@ -619,22 +674,28 @@ func (s *Service) chainRegen(ctx context.Context, tx pgx.Tx, run model.Run) erro
 	}
 	why, err := s.regenNext(ctx, sp, common.Caller{ID: run.OwnerID}, &r, run.ID)
 	var refused *network.APIError
+	keep := true // regenNext's own why comes after nothing or the filing (kept: the takes are versions, extras gone)
 	if errors.As(err, &refused) && refused.Code < 500 {
-		why, err = refused.Message, nil
+		why, err, keep = refused.Message, nil, false
 	}
 	if err != nil {
 		return err
 	}
-	if why != "" {
-		if err := sp.Rollback(ctx); err != nil {
-			return err
+	if keep {
+		if err = sp.Commit(ctx); err == nil {
+			_, err = tx.Exec(ctx, `SELECT set_config('app.user_id', '', true), set_config('app.role', 'system', true)`)
 		}
-		log.Printf("mixer: regenerate %s failed: %s", r.ID, why)
-		_, err = tx.Exec(ctx, `UPDATE mix_regens SET state = 'failed', error = $2 WHERE id = $1`, r.ID, why)
-	} else if err = sp.Commit(ctx); err == nil {
-		_, err = tx.Exec(ctx, `SELECT set_config('app.user_id', '', true), set_config('app.role', 'system', true)`)
+	} else {
+		err = sp.Rollback(ctx)
 	}
-	return err
+	if err != nil || why == "" {
+		return err
+	}
+	log.Printf("mixer: regenerate %s failed: %s", r.ID, why)
+	if _, err := tx.Exec(ctx, `UPDATE mix_regens SET state = 'failed', error = $2 WHERE id = $1`, r.ID, why); err != nil {
+		return err
+	}
+	return s.cancelRegenRuns(ctx, tx, r.RunIDs, true) // nothing more can place: the other take stops
 }
 
 // regenNext is chainRegen's step as the owner: "" or why it stops.
@@ -717,7 +778,12 @@ func (s *Service) regenNext(ctx context.Context, tx pgx.Tx, caller common.Caller
 			p.Part = path.Filed[p.Clips[0].ID]
 		}
 	}
-	if slices.ContainsFunc(p.Paths, func(q regenPath) bool { return len(q.Filed) == 0 }) {
+	var dead map[string]bool
+	if err := tx.QueryRow(ctx, `SELECT coalesce(jsonb_object_agg(id::text, true), '{}') FROM runs WHERE id = ANY($1::uuid[])
+		AND status IN ('failed', 'cancelled')`, r.RunIDs).Scan(&dead); err != nil {
+		return "", err
+	}
+	if slices.ContainsFunc(p.Paths, func(q regenPath) bool { return regenOpen(q, dead) }) {
 		return "", s.saveRegen(ctx, tx, r, p) // a second take still runs
 	}
 	_, err = tx.Exec(ctx, `DELETE FROM mix_regens WHERE id = $1`, r.ID)
@@ -730,14 +796,16 @@ func (s *Service) saveRegen(ctx context.Context, tx pgx.Tx, r *regenRow, p regen
 	return err
 }
 
-// fileVersion makes take a version of old: old's stack, stem part, song and title, old added to its parents.
+// fileVersion makes take a version of old: old's stack, stem part, song and title, old added to its parents; a stem
+// split from a new song keeps that song as song_now (the next Via song repaints it; stem_of stays the shared one).
 func fileVersion(ctx context.Context, tx pgx.Tx, ownerID, take, old string) error {
 	if take == old {
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `UPDATE takes n SET stack_id = o.stack_id, title = o.title,
-		audio = coalesce(n.audio, '{}'::jsonb) - 'stem' - 'stem_of'
-			|| jsonb_strip_nulls(jsonb_build_object('stem', o.audio->'stem', 'stem_of', o.audio->'stem_of'))
+		audio = coalesce(n.audio, '{}'::jsonb) - 'stem' - 'stem_of' - 'song_now'
+			|| jsonb_strip_nulls(jsonb_build_object('stem', o.audio->'stem', 'stem_of', o.audio->'stem_of',
+				'song_now', CASE WHEN n.audio->'stem_of' IS DISTINCT FROM o.audio->'stem_of' THEN n.audio->'stem_of' END))
 		FROM takes o WHERE n.id = $1 AND o.id = $2`, take, old); err != nil {
 		return err
 	}
@@ -807,13 +875,16 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string) ([]mixer.Op, bo
 		if a < c.At-0.0005 || b > c.End()+0.0005 {
 			return nil, false
 		}
-		mid, left, right := c.ID, "", ""
-		if a > c.At+regenEdge {
+		mid, left, right, edge := c.ID, "", "", regenEdge
+		if p.Via == "lego" { // Lego is silent outside the range: split at any edge a split can make (10 ms)
+			edge = 0.01
+		}
+		if a > c.At+edge {
 			left, mid = c.ID, d.FreshID("c", taken...)
 			taken = append(taken, mid)
 			add(map[string]any{"op": "clip_split", "id": c.ID, "at": a, "new_id": mid})
 		}
-		if b < c.End()-regenEdge {
+		if b < c.End()-edge {
 			right = d.FreshID("c", taken...)
 			taken = append(taken, right)
 			add(map[string]any{"op": "clip_split", "id": mid, "at": b, "new_id": right})
