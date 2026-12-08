@@ -262,7 +262,9 @@ describe("MediaRows: the composer's chips", () => {
     const id = `media:${videos.key}:1`;
     const m = mediaMenus.get(id)!();
     expect(m.title).toBe("<Video 1>");
-    const show = m.items.find((x) => typeof x === "object" && x.id === "media.show_in_gallery");
+    const show = m.items.find(
+      (x) => !!x && typeof x === "object" && x.id === "media.show_in_gallery",
+    );
     (show as { onPick: () => void }).onPick();
     expect(open).toHaveBeenCalledWith(`/gallery?take=${a.id}`, "_self");
     cleanup();
