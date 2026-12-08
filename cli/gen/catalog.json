@@ -1641,7 +1641,7 @@
               "set"
             ],
             "additionalProperties": false,
-            "description": "clip: a clip's level and fades (0 or null takes one off)",
+            "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade and its version (take_id)",
             "properties": {
               "op": {
                 "const": "clip"
@@ -1691,6 +1691,24 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "crossfade": {
+                    "oneOf": [
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "seconds into the clip starting at its end (0 or null takes it off)"
+                  },
+                  "take_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "another of its versions (show_mix versions)"
                   }
                 }
               }
@@ -3900,6 +3918,151 @@
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/Run",
         "description": "the split run (from API 1.150, contracts/README.md Stems); its takes are the stems in order, each with audio.stem and audio.stem_of"
+      }
+    },
+    "regenerate_part": {
+      "description": "Make part of a mix's clip again with ACE-Step: repaint a 3-90 s range, cover or new_take (a stem via song, stem or lego), placed as its own clip, a version (one undo); or new_part: a track made by Lego to fit the song in the range, on a new track. Uses GPU: the card shows the estimate.",
+      "mcp_description": "Make part of a mix's clip again (repaint a 3-90 s range, cover, new_take; a stem via song, stem or lego), placed in one revision; or new_part: a track (strings, brass…) made by Lego to fit the song in the range, on a new track. Returns the regen; wait: true waits for the end.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/mixer/mixes/{mix_id}/regenerate",
+        "GET /v1/studio/mixer/mixes/{mix_id}"
+      ],
+      "card": "generate",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "clips",
+          "mode"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "show_mix's (absent: the current one)"
+          },
+          "clips": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,40}$"
+            },
+            "description": "one clip id, or clips of stems of one song for one range"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "repaint",
+              "cover",
+              "new_take",
+              "new_part"
+            ],
+            "description": "repaint: the range made again; cover: a new style at keep; new_take: the same style, another take; new_part: track made by Lego to fit the song in the range (one clip), on a new track"
+          },
+          "from": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600,
+            "description": "mix seconds, with to: 3-90 s inside every clip (repaint needs it; absent: the whole clip)"
+          },
+          "to": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3600
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "what the part should be, in the style's words (absent: the song's own caption); BPM and key never here"
+          },
+          "keep": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "cover only: 1 stays close, ~0.2 a new style (absent: 0.6)"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "song",
+              "stem",
+              "lego"
+            ],
+            "description": "a stem: song (default), stem, or lego (its part made anew against the song's other stems; repaint and new_take)"
+          },
+          "variant": {
+            "type": "string",
+            "enum": [
+              "turbo-2b",
+              "xl-turbo",
+              "xl-sft"
+            ],
+            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego always the 2B base"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "vocals",
+              "backing_vocals",
+              "drums",
+              "bass",
+              "guitar",
+              "keyboard",
+              "percussion",
+              "strings",
+              "synth",
+              "fx",
+              "brass",
+              "woodwinds"
+            ],
+            "description": "new_part only: the part (a piano is keyboard)"
+          },
+          "count": {
+            "type": "integer",
+            "enum": [
+              1,
+              2
+            ],
+            "description": "takes at once (absent: 1): the other kept as a version"
+          },
+          "wait": {
+            "type": "boolean",
+            "description": "mcp only: wait until it is placed or fails"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "regen"
+        ],
+        "properties": {
+          "regen": {
+            "$ref": "../openapi.yaml#/components/schemas/MixRegen"
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "wait: the mix's revision once placed"
+          }
+        }
       }
     },
     "code_styles": {
@@ -9394,7 +9557,7 @@
       }
     },
     "show_mix": {
-      "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects and automation, the master, sections, bpm, and its takes (title, seconds).",
+      "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects and automation, the master, sections, bpm, and its takes (title, seconds); from 1.155 versions (a clip take's versions) and regens (running or failed).",
       "surfaces": [
         "assistant",
         "mcp"

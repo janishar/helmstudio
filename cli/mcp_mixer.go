@@ -99,6 +99,33 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 			raw, err := s.renderMix(ctx, in, body)
 			return map[string]any{"job": raw}, err
 		}),
+		// API 1.155 (plan 66): no card over MCP; count is the body's takes; wait polls the mix until it is placed; API
+		// 1.156: track (new_part, Lego)
+		"regenerate_part": plain(func(ctx context.Context, in args) (any, error) {
+			body := in.pick("revision", "clips", "mode", "from", "to", "text", "keep", "via", "variant", "track")
+			if n, ok := in["count"]; ok {
+				body["takes"] = n
+			}
+			var m struct {
+				Revision int `json:"revision"`
+			}
+			if rev, ok := body["revision"]; ok {
+				body["base_revision"] = rev
+			} else if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio"+mix(in), nil, http.StatusOK, &m); err != nil {
+				return nil, err
+			} else {
+				body["base_revision"] = m.Revision
+			}
+			delete(body, "revision")
+			var g struct {
+				ID string `json:"id"`
+			}
+			raw, err := s.send(ctx, http.MethodPost, mix(in)+"/regenerate", body, http.StatusAccepted)
+			if err != nil || json.Unmarshal(raw, &g) != nil || in["wait"] != true {
+				return map[string]any{"regen": raw}, err
+			}
+			return s.waitRegen(ctx, mix(in), g.ID, raw)
+		}),
 		"mix_frame": plain(func(ctx context.Context, in args) (any, error) {
 			at, _ := in["at"].(float64)
 			return s.get(ctx, mix(in)+"/frame?at="+strconv.FormatFloat(at, 'f', -1, 64))
@@ -176,6 +203,44 @@ func (s *mcpServer) waitMix(ctx context.Context, raw json.RawMessage, out string
 		var err error
 		if raw, err = s.get(tool, "/media-jobs/"+url.PathEscape(j.ID)); err != nil {
 			return nil, err
+		}
+	}
+}
+
+// waitRegen polls the mix until regenerate id leaves its regens (placed: the mix's revision) or fails (its error),
+// at most waitMax; then the regen as last seen.
+func (s *mcpServer) waitRegen(ctx context.Context, path, id string, last json.RawMessage) (any, error) {
+	ctx, cancel := context.WithTimeout(ctx, waitMax)
+	defer cancel()
+	for {
+		select {
+		case <-ctx.Done():
+			return map[string]any{"regen": last}, nil
+		case <-time.After(pollEvery):
+		}
+		var m struct {
+			Revision int               `json:"revision"`
+			Regens   []json.RawMessage `json:"regens"`
+		}
+		if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio"+path, nil, http.StatusOK, &m); err != nil {
+			return nil, err
+		}
+		found := false
+		for _, r := range m.Regens {
+			var g struct {
+				ID    string  `json:"id"`
+				State string  `json:"state"`
+				Error *string `json:"error"`
+			}
+			if json.Unmarshal(r, &g) == nil && g.ID == id {
+				found, last = true, r
+				if g.State == "failed" && g.Error != nil {
+					return nil, fmt.Errorf("regenerate failed: %s", *g.Error)
+				}
+			}
+		}
+		if !found {
+			return map[string]any{"regen": last, "revision": m.Revision}, nil
 		}
 	}
 }

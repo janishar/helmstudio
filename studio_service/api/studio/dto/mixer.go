@@ -24,10 +24,94 @@ type Mix struct {
 	Doc       mixer.Doc          `json:"doc"`
 	DurationS float64            `json:"duration_s"`
 	Takes     map[string]MixTake `json:"takes"`
-	CanUndo   bool               `json:"can_undo"`
-	CanRedo   bool               `json:"can_redo"`
-	CreatedAt time.Time          `json:"created_at"`
-	UpdatedAt time.Time          `json:"updated_at"`
+	// API 1.155 (plan 66): a clip take's versions (oldest first; only with more than itself) and the regenerates
+	// running or failed
+	Versions  map[string][]string `json:"versions,omitempty"`
+	Regens    []MixRegen          `json:"regens"`
+	CanUndo   bool                `json:"can_undo"`
+	CanRedo   bool                `json:"can_redo"`
+	CreatedAt time.Time           `json:"created_at"`
+	UpdatedAt time.Time           `json:"updated_at"`
+}
+
+// MixRegenerate is POST /mixer/mixes/{id}/regenerate (API 1.155, plan 66).
+type MixRegenerate struct {
+	BaseRevision int      `json:"base_revision"`
+	Clips        []string `json:"clips"`
+	Mode         string   `json:"mode"`
+	From         *float64 `json:"from"`
+	To           *float64 `json:"to"`
+	Text         *string  `json:"text"`
+	Keep         *float64 `json:"keep"`
+	Via          *string  `json:"via"`
+	Variant      *string  `json:"variant"`
+	Takes        *int     `json:"takes"`
+	Track        *string  `json:"track"` // API 1.156: new_part's part (Lego)
+}
+
+// RegenModes, RegenVias, RegenVariants and LegoTracks are MixRegenerate's values.
+var (
+	RegenModes    = []string{"repaint", "cover", "new_take", "new_part"}
+	RegenVias     = []string{"song", "stem", "lego"}
+	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft"}
+	LegoTracks    = []string{"vocals", "backing_vocals", "drums", "bass", "guitar", "keyboard", "percussion", "strings",
+		"synth", "fx", "brass", "woodwinds"}
+)
+
+// Validate checks the shape (the rules that need the mix are the service's).
+func (b *MixRegenerate) Validate() string {
+	switch {
+	case b.BaseRevision < 1:
+		return "base_revision is required"
+	case len(b.Clips) == 0 || len(b.Clips) > mixer.MaxTracks:
+		return "clips must have 1 to 16 items"
+	case !slices.Contains(RegenModes, b.Mode):
+		return "mode is repaint, cover, new_take or new_part"
+	case b.Mode == "new_part" && b.Track == nil:
+		return "Name the part"
+	case b.Track != nil && b.Mode != "new_part":
+		return "track is for new_part"
+	case b.Track != nil && !slices.Contains(LegoTracks, *b.Track):
+		return "track is one of ACE-Step's twelve parts"
+	case (b.From == nil) != (b.To == nil):
+		return "from and to go together"
+	case b.Keep != nil && (*b.Keep < 0 || *b.Keep > 1):
+		return "keep is 0 to 1"
+	case b.Keep != nil && b.Mode != "cover":
+		return "keep is for a cover"
+	case b.Via != nil && !slices.Contains(RegenVias, *b.Via):
+		return "via is song, stem or lego"
+	case b.Variant != nil && !slices.Contains(RegenVariants, *b.Variant):
+		return "variant is turbo-2b, xl-turbo or xl-sft"
+	case b.Takes != nil && *b.Takes != 1 && *b.Takes != 2:
+		return "takes is 1 or 2"
+	case b.Text != nil && len([]rune(*b.Text)) > 2000:
+		return "text is at most 2000 characters"
+	}
+	for i, c := range b.Clips {
+		if slices.Contains(b.Clips[:i], c) {
+			return "clips are clip ids, each once"
+		}
+	}
+	return ""
+}
+
+// MixRegen is one regenerate as it goes (API 1.155).
+type MixRegen struct {
+	ID        string    `json:"id"`
+	State     string    `json:"state"` // running | failed
+	Step      string    `json:"step"`  // repaint | split | place
+	Progress  float64   `json:"progress"`
+	Mode      string    `json:"mode"`
+	Via       string    `json:"via"`
+	Clips     []string  `json:"clips"`
+	Track     *string   `json:"track,omitempty"` // API 1.156: the part Lego makes
+	From      *float64  `json:"from"`
+	To        *float64  `json:"to"`
+	RunIDs    []string  `json:"run_ids"`
+	EstimateS float64   `json:"estimate_s"`
+	Error     *string   `json:"error,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // MixTake is a take the document names, as the mixer reads it.

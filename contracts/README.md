@@ -6295,6 +6295,87 @@ An image take redrawn as an editable SVG by Unlimited-SVG (owner, 2026-12-08: "U
 - **The web** (board SV1-SV6): the Create template `Image → SVG`; "To SVG…" (the offer, `take.offer.<workflow>.<param>`)
   at the top level of an image take's menu after Upscale…, never on an SVG take; an SVG take shows an SVG badge, its
   view Preview · Code (read-only, Copy SVG) · Original, and Download › SVG · PNG.
+### Mixer: regenerate (API 1.155; alpha.13 row 7, plan 66 phases 2-4, board docs/mock/MixerRegenerateBoard.dc.html; normative)
+
+A part of a mix's clip made again by ACE-Step, the result placed as its own clip (owner, 2026-12-08: "Approve, build
+it"; plan 66's "Decided by the owner").
+
+- **The route**: `POST /v1/studio/mixer/mixes/{mix_id}/regenerate` (`MixRegenerate {base_revision, clips, mode, from?,
+  to?, text?, keep?, via?, variant?, takes?}`) → 202 `MixRegen`. `mode`: `repaint` (the range made again; needs
+  `from`/`to`), `cover` (a new style at `keep`, default 0.6), `new_take` (a cover at Keep 0.9 with the source's own
+  caption and lyrics). `from`/`to` are mix seconds, 3-90 s apart, inside every clip; absent (cover, new_take) the
+  whole clip. `variant` turbo-2b, xl-turbo (default), xl-sft; `takes` 1 (default) or 2. `text` absent: the source
+  song's own caption (its `made_with` prompt). The song's lyrics, BPM, key, time and language come from the source's
+  `made_with` when ACE-Step made it; BPM else the mix's `bpm`.
+- **Routes**: a clip whose take is a **stem** (`audio.stem`) goes **Via song** by default: its `stem_of` song is
+  repainted or covered, the new song split again by the model that made the stem (`split`/`split-6`, the fakes'
+  `echo-split`/`echo-split-6`), and the split's take of the stem's part kept. `via: stem` (Stem only), and any clip
+  whose take is not a stem, works on the clip's take itself. A repaint runs `ace-step-repaint` with `repaint.context_s
+  30` (the DiT hears the range plus 30 s each side; the window goes back into the whole song unlevelled, so outside the
+  range the samples are the source's); a cover `ace-step-cover`; the fake `echo-repaint` stands in for both (a cover:
+  its span the whole take). Several `clips` must be stems of one song (Via song only): one run and one split serve
+  them all.
+- **Refusals**: 409 `mix changed since you opened it (now revision <n>)`; 409 `Can't regenerate: no runner that can make
+  regenerate is on; start the Mac's runner and ask again.`, `Can't regenerate: <ACE-Step XL turbo> is not on this Mac; download it in
+  Models and ask again.` (the split's own, as Split stems). 422 `That clip is gone.`, `Music only` (a take of class
+  voice or sound), `Range 3-90 s` (also a repaint without one), `Outside the clip`, `Source deleted` (Via song: the
+  stem's song is gone), `Clips of different songs` (several clips not stems of one song, or Stem only with several),
+  `Clips out of line` (stems whose clips put the range at different take times).
+- **As it goes** (`MixRegen {id, state, step, progress, mode, via, clips, from, to, run_ids, estimate_s, error?,
+  created_at}`): `step` repaint (the ACE-Step runs), split, place; `progress` the current run's step/of. Studio chains
+  the runs on their `evt.run.status` succeeded (the projector's Chain, as a draft's upscale), as the mix's owner. A run
+  that fails or is cancelled shows the regenerate `failed` with its error. `Mix.regens` lists the running and failed
+  ones (oldest first); a done one leaves the list. `DELETE …/regenerate/{regen_id}` stops a running one (its open runs
+  cancelled) or clears a failed one: 204; takes already made stay. `estimate_s`: the warm GPU seconds from plan 66's
+  measured rates (a 30 s window repaint, the split, the whole song for a cover).
+- **What it makes**: the repainted (or covered) full song is a version of its source (Stacks: an offered action given
+  the take directly). The kept stem is filed as a **version of the clip's take**: it joins that take's stack, its
+  `audio.stem` and `stem_of` set to the old take's, the old take added to its parents, its title the old take's. The
+  split's other stems are deleted (soft). `takes: 2`: each run goes on alone; the first filed is placed, the other
+  stays a version.
+- **Placing** (one revision by studio, `ops_summary` `regenerate`; ⌘Z takes it back): at the mix's latest revision,
+  when every clip is still there with the take it had and still covers the range; else nothing is placed, the
+  takes stay in the Gallery and the regenerate fails with `Clip changed · in Gallery`. A range: the clip is split at
+  `from` and `to` (an edge within 50 ms of the clip's own is not split), the middle clip takes the new take
+  (`take_id`; the same take-time mapping: both takes are full length and aligned) and a 30 ms `crossfade` goes on
+  each cut. The whole clip: its take is swapped.
+- **Versions** (`Mix.versions`): for each clip take with more than itself, its stack's ready audio takes of the same
+  `audio.stem` (both none, or equal) and a length within 10 ms, oldest first; each is in `Mix.takes`. The `clip` op's
+  `set.take_id` picks one (another take: 422 `Not a version of this clip`).
+- **Crossfades** (`MixClip.crossfade`, 0 < d ≤ 1 s; the `clip` op's `set.crossfade`, 0 or null removes it): an
+  **equal-power** crossfade into the clip of its track that starts at its end (within 1 ms), centred on the cut: the
+  outgoing clip plays on to end + d/2 fading out (cos), the next starts at its start − d/2 fading in (sin), each from
+  its own take (so the next clip's `in` must be at least d/2: else it is dropped, as it is when no clip starts there
+  any more after an edit). The outgoing take must have d/2 of sound past the clip's `out` (else 422 `<clip>'s
+  crossfade runs past its take's end.`). While a crossfade plays, the outgoing clip's `fade_out` and the next one's
+  `fade_in` are kept but do not play. A split clip's crossfade stays on its second part. Render: the clips' `atrim`
+  widened by d/2 at each such edge and `afade` `curve=qsin` (in) and `curve=qsin` out over d; the live engine the
+  same span and curves (Web Audio value curves).
+- **Tools**: `regenerate_part {mix_id, revision?, clips, mode, from?, to?, text?, keep?, via?, variant?, count?, track?}`
+  (`count`: the body's `takes`)
+  (surfaces assistant and mcp, served by studio). The Assistant's **generate card** first (Part, Mode, Route, Model,
+  Time: the estimate), the Yes runs it; over helm mcp at once, `wait: true` waits until it is placed (its `revision`)
+  or fails. Answers `{regen}`. `show_mix` carries `versions` and `regens`; `edit_mix` `clip` `set.take_id` picks a
+  version, `set.crossfade` sets one.
+- **Fake**: echo-repaint makes the range (or the whole take) a tone of the text; echo-split splits it again.
+- **Lego** (API 1.156; plan 66 phase 7, owner 2026-12-08: "Now (download base)"): ACE-Step's lego task on the **2B
+  base** (the ace-step variant `base-2b`, `ace-step-lego`: its `lego` stage takes `track`, the `context` rows summed
+  from 0 s, `span` and `context_s`; the part comes out alone, as long as the context, silent outside the range, at its
+  own level; never listed, never an offer). `variant` is ignored: Lego always runs on the base (409 `Can't
+  regenerate: ACE-Step 2B base is not on this Mac; …`).
+  - `mode: new_part` with `track` (LegoTrack: ACE-Step's twelve parts) on **one** clip and a 3-90 s range inside it:
+    the context is the song the clip plays: for a stem, every track's clip of that song covering the range (its take,
+    each in line: else `Clips out of line`), else the clip's own take. The text is the part's character (absent: the
+    part's name). Placed as a **new track** after the clip's (named by the part: "Strings"), one clip on the range
+    (the same take-time mapping); a second take is a version of the first. 422 `Name the part` (no `track`; `track`
+    on another mode: `track is for new_part`), `One clip for a new part`, `Range 3-90 s`, `16 tracks at most`.
+  - `via: lego` on a stem (repaint with a range, new_take on the whole clip): its part (`piano` → keyboard) made again
+    against the **other** stems of its song on the mix covering the range; filed and placed as Via song's result.
+    422 `Lego can't cover`, `Lego can't make other`, `No other parts on the mix`.
+  - The song's lyrics go only with a vocals or backing_vocals part; BPM and key are not sent (upstream's Lego sets
+    none). `MixRegen.via` is `lego` and `track` the part for both. The estimate: the base's measured rate on the
+    seconds heard (the range plus 30 s each side).
+  - Fake: echo-repaint stands in (its source the first context take, its span the range).
 
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 

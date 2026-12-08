@@ -103,7 +103,7 @@ STEPS = {
     "list_mixes": "Finding mixes…", "create_mix": "Making the mix…", "show_mix": "Reading the mix…",
     "try_mix_edit": "Trying the edits…", "mix_revisions": "Reading the history…", "render_mix": "Rendering the mix…",
     "send_mix_to_timeline": "Sending to the Timeline…", "mix_frame": "Looking at the mix…",
-    "split_stems": "Splitting stems…",
+    "split_stems": "Splitting stems…", "regenerate_part": "Regenerating…",
     "frame_take": "Taking the frame…", "mux_take": "Saving with the video…", "edit_take": "Changing the take…",
     "rename_session": "Renaming the session…", "add_to_timeline": "Adding to the sequence…",
 }  # fmt: skip

@@ -28,11 +28,15 @@ import {
   DEFAULTS,
   sectionSpans,
   undoMix,
+  snapTime,
+  clockTenths,
+  regenEstimate,
   type MixDoc,
   type Track,
 } from "@/lib/mixer";
 import {
   clipEnvelope,
+  xfades,
   compressorFilter,
   dbToGain,
   delaySeconds,
@@ -571,6 +575,23 @@ describe("mapping (the render's twin)", () => {
     ]);
   });
 
+  it("crossfades equal power, centred on the cut, over the clip's own fades (API 1.155)", () => {
+    const a = { id: "a", take_id: T, at: 0, in: 0, out: 4, fade_out: 1, crossfade: 0.4 };
+    const b = { id: "b", take_id: T, at: 4, in: 4, out: 8, fade_in: 1 };
+    const far = { id: "f", take_id: T, at: 9, in: 0, out: 1 };
+    expect(xfades([a, b, far], 0)).toEqual([0, 0.4]);
+    expect(xfades([a, b, far], 1)).toEqual([0.4, 0]);
+    expect(xfades([b, far], 0)).toEqual([0, 0]); // nothing starts at its end
+    const out = clipEnvelope(a, 0, 0, 0.4);
+    expect(out[0]).toEqual([0, 1]);
+    expect(out.at(-1)).toEqual([4.2, expect.closeTo(0, 9)]); // half of it past the cut
+    expect(out.find(([t]) => Math.abs(t - 4) < 1e-9)?.[1]).toBeCloseTo(Math.SQRT1_2); // its own fade out does not play
+    const inn = clipEnvelope(b, 0, 0.4, 0);
+    expect(inn[0]).toEqual([3.8, 0]);
+    expect(inn.find(([t]) => Math.abs(t - 4) < 1e-9)?.[1]).toBeCloseTo(Math.SQRT1_2);
+    expect(inn.at(-1)).toEqual([8, 1]);
+  });
+
   it("brings the measured loudness to the target, within ±24 dB", () => {
     expect(loudnessOffset(-14, -20)).toBe(6);
     expect(loudnessOffset(-14, -60)).toBe(24);
@@ -592,5 +613,21 @@ describe("bands (strip and master spectrum)", () => {
     const dc = new Float32Array(128).fill(-120);
     dc[0] = 0;
     expect(bands(dc, 14).every((x) => x === 0)).toBe(true);
+  });
+});
+
+describe("regenerate (plan 66 phase 5)", () => {
+  it("snaps a range edge to the beat with a bpm, else to 0.1 s", () => {
+    expect(snapTime(48.2, 120)).toBe(48);
+    expect(snapTime(48.3, 120)).toBe(48.5);
+    expect(snapTime(48.26)).toBe(48.3);
+    expect(clockTenths(48)).toBe("0:48.0");
+    expect(clockTenths(80.04)).toBe("1:20.0");
+  });
+
+  it("estimates as studio does: a 30 s window each side for a repaint, the whole song for a cover", () => {
+    expect(regenEstimate("repaint", "xl-turbo", "htdemucs", 210, 32)).toBe(21); // the split on all 210 s
+    expect(regenEstimate("cover", "xl-sft", "", 210, 210)).toBe(210);
+    expect(regenEstimate("new_take", "xl-turbo", "bs-roformer-sw", 100, 100)).toBe(61);
   });
 });

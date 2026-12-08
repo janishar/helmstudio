@@ -7,7 +7,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Repeat } from "lucide-react";
 import { useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
+import { allItems } from "@/lib/menu-press";
 import { clock } from "@/lib/format";
+import { xfades } from "@/lib/mixer-engine";
+import { stepWord } from "@/components/mixer/regen";
 import {
   LANES,
   LANE_RANGE,
@@ -24,12 +27,16 @@ import {
   sectionHue,
   sectionSpans,
   stemVars,
+  versionsOf,
   type Clip,
   type Lane,
   type Mix,
   type MixDoc,
   type Op,
   type Point,
+  type Range,
+  type Regen,
+  type RegenMode,
   type Track,
 } from "@/lib/mixer";
 import { followDetail, peakAt, peaksOf } from "@/lib/timeline-detail";
@@ -58,6 +65,15 @@ export type TracksAct = {
   zoom: (pps: number) => void;
   /** the playhead now (s): a zoom with no pointer keeps it still */
   time: () => number;
+  /** plan 66: the range (RG1), drawn with ⌥ on a clip, its edges dragged; snapped as the page snaps */
+  range: Range | null;
+  setRange: (r: Range | null) => void;
+  snap: (t: number) => number;
+  /** opens Regenerate (RG2) on the range */
+  ask: (mode: RegenMode, clips: string[]) => void;
+  /** Mix.regens (RG3): running ones hatched on the lane with their step and ×, failed ones with why */
+  regens: Regen[];
+  stopRegen: (id: string) => void;
 };
 
 export function Tracks({
@@ -147,7 +163,14 @@ export function Tracks({
                     } as React.CSSProperties
                   }
                   onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => a.seek(from)}
+                  onClick={(e) => {
+                    // ⌥ click: the section as the range, Regenerate open (RG1), as its Repaint section
+                    const it = e.altKey
+                      ? allItems(a.menu(`section:${s.id}`)).find((i) => i.id === "section.repaint")
+                      : null;
+                    if (it && !it.off) it.onPick?.();
+                    else a.seek(from);
+                  }}
                   onContextMenu={(e) =>
                     openMenu(e, { title: s.name, items: a.menu(`section:${s.id}`) })
                   }
@@ -235,8 +258,114 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
         {t.clips.map((c) => (
           <ClipPill key={c.id} c={c} t={t} a={a} />
         ))}
+        {t.clips.map((c, k) =>
+          xfades(t.clips, k)[1] ? (
+            <svg
+              key={`x${c.id}`}
+              className="rg-xf"
+              style={{ left: clipEnd(c) * a.pps - 6 }}
+              width={12}
+              height={LANE_H}
+              aria-hidden
+            >
+              <path
+                d="M1 6L11 40M11 6L1 40"
+                stroke="#fff"
+                strokeWidth={1.6}
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : null,
+        )}
+        <RangeMark t={t} a={a} />
+        {a.regens.map((g) => (
+          <RegenMark key={g.id} g={g} t={t} a={a} />
+        ))}
       </div>
     </div>
+  );
+}
+
+/** The range on this lane's clip (RG1): a ringed span with two edge handles, and above the first lane it is on, its
+ * times and Regenerate. Right-click: the range menu. */
+function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
+  const r = a.range;
+  const c = r && t.clips.find((x) => r.clips.includes(x.id));
+  if (!r || !c) return null;
+  const top = a.doc.tracks.find((x) => x.clips.some((y) => r.clips.includes(y.id)))?.id === t.id;
+  // an edge stays inside every clip of the range
+  const all = a.doc.tracks.flatMap((x) => x.clips).filter((y) => r.clips.includes(y.id));
+  const lo = Math.max(...all.map((x) => x.at));
+  const hi = Math.min(...all.map(clipEnd));
+  const edge = (e: React.PointerEvent, side: "from" | "to") => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const box = el.closest(".mx-lt")!.getBoundingClientRect();
+    const mv = (ev: PointerEvent) => {
+      const v = Math.min(hi, Math.max(lo, a.snap((ev.clientX - box.left) / a.pps)));
+      a.setRange(
+        side === "from"
+          ? { ...r, from: Math.min(v, r.to - 0.1) }
+          : { ...r, to: Math.max(v, r.from + 0.1) },
+      );
+    };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", () => el.removeEventListener("pointermove", mv), {
+      once: true,
+    });
+  };
+  return (
+    <>
+      <span
+        className="rg-rng"
+        style={{ left: r.from * a.pps, width: (r.to - r.from) * a.pps }}
+        onPointerDown={(e) => e.stopPropagation()}
+        onContextMenu={(e) => openMenu(e, { title: "Range", items: a.menu("range") })}
+      >
+        <i className="l" aria-label="Range start" onPointerDown={(e) => edge(e, "from")} />
+        <i className="r" aria-label="Range end" onPointerDown={(e) => edge(e, "to")} />
+      </span>
+      {top && (
+        <span className="rg-bar" style={{ left: Math.max(0, r.from * a.pps - 10) }}>
+          <span className="mono">
+            {clock(r.from)} – {clock(r.to)}
+          </span>
+          <button type="button" className="key" onClick={() => a.ask("repaint", r.clips)}>
+            Regenerate
+          </button>
+        </span>
+      )}
+    </>
+  );
+}
+
+/** A regenerate on this lane (RG3): its span hatched, "Repaint 42%" and × (Stop); a failed one its reason and ×. */
+function RegenMark({ g, t, a }: { g: Regen; t: Track; a: TracksAct }) {
+  const c = t.clips.find((x) => g.clips.includes(x.id));
+  if (!c) return null;
+  const from = g.from ?? c.at;
+  const to = g.to ?? clipEnd(c);
+  const failed = g.state === "failed";
+  return (
+    <span
+      className={`rg-run${failed ? " bad" : ""}`}
+      role="status"
+      style={{ left: from * a.pps, width: Math.max(24, (to - from) * a.pps) }}
+    >
+      <b>{failed ? (g.error ?? "Failed") : `${stepWord(g)} ${Math.round(g.progress * 100)}%`}</b>
+      <span className="grow" />
+      <button
+        type="button"
+        className="rg-x"
+        aria-label={failed ? "Clear" : "Stop"}
+        onClick={() => a.stopRegen(g.id)}
+      >
+        ×
+      </button>
+      {!failed && <span className="bar" style={{ width: `${g.progress * 100}%` }} />}
+    </span>
   );
 }
 
@@ -288,10 +417,28 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
       { once: true },
     );
   };
+  const vs = versionsOf(a.mix, c.take_id);
+  /** ⌥ drag on the clip draws a range on it (RG1), snapped */
+  const drawRange = (e: React.PointerEvent) => {
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const box = el.parentElement!.getBoundingClientRect();
+    const tAt = (x: number) => Math.min(clipEnd(c), Math.max(c.at, a.snap((x - box.left) / pps)));
+    const t0 = tAt(e.clientX);
+    const mv = (ev: PointerEvent) => {
+      const t1 = tAt(ev.clientX);
+      if (t1 !== t0) a.setRange({ clips: [c.id], from: Math.min(t0, t1), to: Math.max(t0, t1) });
+    };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener("pointerup", () => el.removeEventListener("pointermove", mv), {
+      once: true,
+    });
+  };
   const move = (e: React.PointerEvent, kind: "move" | "head" | "tail") => {
     if (e.button !== 0) return;
     e.stopPropagation();
     if (!sel) a.select([c.id]);
+    if (kind === "move" && e.altKey) return drawRange(e);
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
@@ -343,6 +490,7 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
       ))}
       <div
         className={`mx-cl${sel ? " sel" : ""}`}
+        data-clip={c.id}
         role="button"
         tabIndex={0}
         aria-label={`${name}, ${clock(c.at)} to ${clock(clipEnd(c))}`}
@@ -377,6 +525,11 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
         )}
         {c.fade_in ? <span className="mx-fi in" style={{ width: c.fade_in * pps }} /> : null}
         {c.fade_out ? <span className="mx-fi out" style={{ width: c.fade_out * pps }} /> : null}
+        {vs.length > 1 && (
+          <span className="rg-vb" title="Versions">
+            {vs.indexOf(c.take_id) + 1}/{vs.length}
+          </span>
+        )}
         {/* no text over the waveform: the lane head names the track (owner, 2026-12-08) */}
         {sel && (
           <>

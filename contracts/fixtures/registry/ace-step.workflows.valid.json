@@ -187,6 +187,7 @@
           "params": {
             "source": null,
             "span": null,
+            "context_s": 0,
             "steps": 0,
             "guidance": 7
           }
@@ -413,6 +414,101 @@
               "seed.seed",
               "extend.steps",
               "extend.guidance"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ace-step-lego",
+      "title": "ACE-Step Lego",
+      "action": "New part",
+      "family": "ace-step",
+      "env": "torch",
+      "media": "audio",
+      "nodes": {
+        "prompt": {
+          "kind": "prompt",
+          "params": {
+            "text": ""
+          }
+        },
+        "seed": {
+          "kind": "seed",
+          "params": {
+            "seed": -1
+          }
+        },
+        "model": {
+          "kind": "ace-step/model",
+          "params": {
+            "variant": "base-2b",
+            "precision": "bf16"
+          }
+        },
+        "song": {
+          "kind": "ace-step/song",
+          "params": {
+            "lyrics": "",
+            "instrumental": true,
+            "seconds": 0,
+            "bpm": 0,
+            "key": "auto",
+            "time": "auto",
+            "language": "auto"
+          }
+        },
+        "lego": {
+          "kind": "ace-step/lego",
+          "in": {
+            "model": "model.model",
+            "song": "song.song",
+            "text": "prompt.text",
+            "seed": "seed.seed"
+          },
+          "params": {
+            "track": "strings",
+            "context": [],
+            "span": null,
+            "context_s": 0,
+            "steps": 0,
+            "guidance": 7
+          }
+        },
+        "decode": {
+          "kind": "ace-step/decode",
+          "in": {
+            "model": "model.model",
+            "latent": "lego.latent"
+          },
+          "params": {}
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "decode.audio"
+          }
+        }
+      },
+      "studio": {
+        "composer": [
+          "prompt.text",
+          "lego.context",
+          "lego.span"
+        ],
+        "quick": [
+          "lego.track",
+          "song.instrumental"
+        ],
+        "inspector": [
+          {
+            "title": "Advanced",
+            "items": [
+              "seed.seed",
+              "song.lyrics",
+              "lego.context_s",
+              "lego.steps",
+              "lego.guidance"
             ]
           }
         ]

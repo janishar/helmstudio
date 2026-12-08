@@ -14,8 +14,10 @@ compose / repaint / cover / extend: the pipeline's __call__ with output_type lat
   XL sft and 2B base: 50 steps, the pipeline's APG at the Guidance scale, as the authors' sampler runs SFT),
   a cancel point and a progress step per step. Text to music with the plan's codes is the repo's cover task (the
   pipeline switches itself, as the repo's handler does). Extend is a repaint of silence past the song's edge.
+lego (plan 66 phase 7, the 2B base only): one named part against a context, the part alone (silent outside its range).
 decode: the VAE (float16, tiled past 512 latent frames), the pipeline's two-stage levelling (peak > 1 divided out,
-  then -1 dBFS peak); a repaint's or extend's outside part is the source's own samples (10 ms crossfades). A song
+  then -1 dBFS peak); a repaint's or extend's outside part is the source's own samples (10 ms crossfades). A repaint
+  with context_s (plan 66) runs on the range plus that much each side and goes back into the whole source unlevelled. A song
   with tagged lyrics carries sections: each tag's line, timed by the DiT's lyric cross-attention
   (lyric_timestamp.py's heads, its bidirectional consensus and DTW, ported in `sections`)."""
 
@@ -99,6 +101,10 @@ class Latent:
     sections: list = field(default_factory=list)
     keep: np.ndarray | None = None  # the source, float32 [2, n] at 48 kHz, where the output keeps it
     window: tuple[float, float] | None = None  # the generated seconds of the output
+    # plan 66: a windowed repaint's whole source (the window goes back in at `offset` samples, no levelling)
+    full: np.ndarray | None = None
+    offset: int = 0
+    length: int = 0  # plan 66: samples the output lasts exactly (a cover: its source's; the VAE rounds to 1920)
 
 
 # --- components
@@ -488,14 +494,21 @@ def repaint(ctx, params: dict, inputs: dict) -> dict:
     a, b = float(span["start"]), min(float(span["end"]), end)
     if not 0 <= a < b:
         raise RunError(f"{ctx.node}.span: start must be before end")
-    latents, _ = _dit(ctx, params, inputs, "repaint", src, repainting_start=a, repainting_end=b)
-    return {"latent": Latent(latents, [], src, (a, b))}
+    around = float(params.get("context_s") or 0)
+    if around <= 0:
+        latents, _ = _dit(ctx, params, inputs, "repaint", src, repainting_start=a, repainting_end=b)
+        return {"latent": Latent(latents, [], src, (a, b))}
+    # plan 66: the DiT hears the range and `around` seconds each side; decode puts the window back into the source
+    lo, hi = max(0, round((a - around) * SAMPLE_RATE)), min(len(src[0]), round((b + around) * SAMPLE_RATE))
+    win, off = np.ascontiguousarray(src[:, lo:hi]), lo / SAMPLE_RATE
+    latents, _ = _dit(ctx, params, inputs, "repaint", win, repainting_start=a - off, repainting_end=b - off)
+    return {"latent": Latent(latents, [], win, (a - off, b - off), full=src, offset=lo)}
 
 
 def cover(ctx, params: dict, inputs: dict) -> dict:
     src = source_audio(ctx, params["source"])
     latents, sections = _dit(ctx, params, inputs, "cover", src, audio_cover_strength=float(params["strength"]))
-    return {"latent": Latent(latents, sections)}
+    return {"latent": Latent(latents, sections, length=len(src[0]))}
 
 
 def extend(ctx, params: dict, inputs: dict) -> dict:
@@ -509,6 +522,33 @@ def extend(ctx, params: dict, inputs: dict) -> dict:
     a, b = (have, have + add) if end else (0.0, add)
     latents, _ = _dit(ctx, params, inputs, "repaint", padded, repainting_start=a, repainting_end=b)
     return {"latent": Latent(latents, [], padded, (a, b))}
+
+
+def lego(ctx, params: dict, inputs: dict) -> dict:
+    """Plan 66 phase 7: one part against the context (its rows summed from 0 s), ACE-Step's lego task (INFERENCE.md
+    "Lego (Base Model Only)": the instruction names the track, the caption its character, no BPM or key). The DiT
+    hears the range plus context_s each side; the part comes out alone, as long as the context, silent outside the
+    range (10 ms ramps), at its own level."""
+    if inputs["model"].variant != "base-2b":
+        raise RunError(f"{ctx.node}: Lego runs on the 2B base model")
+    rows = [source_audio(ctx, r["audio"], f"context[{i + 1}].audio") for i, r in enumerate(params["context"])]
+    if not rows:
+        raise RunError(f"{ctx.node}.context: give the song or its parts")
+    src = np.zeros((2, max(len(r[0]) for r in rows)), np.float32)
+    for r in rows:
+        src[:, : len(r[0])] += r
+    span, end = params["span"], len(src[0]) / SAMPLE_RATE
+    a, b = (float(span["start"]), min(float(span["end"]), end)) if span else (0.0, end)
+    if not 0 <= a < b:
+        raise RunError(f"{ctx.node}.span: start must be before end")
+    around = float(params.get("context_s") or 0)
+    lo, hi = (max(0, round((a - around) * SAMPLE_RATE)), min(len(src[0]), round((b + around) * SAMPLE_RATE))) if around > 0 else (0, len(src[0]))  # fmt: skip
+    win, off = np.ascontiguousarray(src[:, lo:hi]), lo / SAMPLE_RATE
+    song = replace(inputs["song"], bpm=0, key="auto", time="auto")  # upstream's Lego sets no metas
+    latents, _ = _dit(ctx, params, inputs | {"song": song}, "lego", win, repainting_start=a - off,
+                      repainting_end=b - off, track_name=params["track"])  # fmt: skip
+    silent = np.zeros_like(win)
+    return {"latent": Latent(latents, [], silent, (a - off, b - off), full=np.zeros_like(src), offset=lo)}
 
 
 # --- decode
@@ -549,7 +589,15 @@ def decode(ctx, params: dict, inputs: dict) -> dict:
         wav = wav / peak
     if latent.keep is not None:
         wav = splice(wav, latent.keep, latent.window)
-    wav = level(wav)
+    if latent.full is None:
+        wav = level(wav)
+    else:  # plan 66: a window goes back unlevelled, so the source outside the range stays sample for sample
+        whole = latent.full.copy()
+        n = min(wav.shape[1], whole.shape[1] - latent.offset)
+        whole[:, latent.offset : latent.offset + n] = wav[:, :n]
+        wav = np.clip(whole, -1, 1)
+    if latent.length:  # padded with silence or cut to the source's length (a version must line up with its clip)
+        wav = np.pad(wav[:, : latent.length], ((0, 0), (0, max(0, latent.length - wav.shape[1]))))
     pcm = media.pcm16(wav.T)
     audio = {
         "wav": pcm,

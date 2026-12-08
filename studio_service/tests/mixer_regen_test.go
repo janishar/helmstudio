@@ -1,0 +1,271 @@
+package tests
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"testing"
+
+	"github.com/helmstudio/studio_service/api/studio/message"
+)
+
+// Regenerate part (API 1.155, contracts/README.md "Mixer: regenerate"; plan 66 phases 2-4) in fake mode: a drum
+// stem's range Via song (echo-repaint of its song, echo-split again, the drums filed as a version of the clip's take,
+// the other stems deleted), placed as its own clip with crossfades in one studio revision (undo takes it back); the
+// version swap's rule; the refusals; Stop; a failed run; a clip changed meanwhile; the Assistant's card.
+func TestRegenerate(t *testing.T) {
+	e := setup(t)
+	song := e.audioTake(userA, 30)
+	e.exec(`UPDATE takes SET title = 'Hill theme', sound = 'music' WHERE id = $1`, song)
+	session := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
+	seq := map[string]int{}
+	finish := func(runID string, outs ...map[string]any) {
+		t.Helper()
+		e.relay()
+		prefix := "u/" + userA + "/runs/" + runID + "/1/"
+		next := func() int { seq[runID]++; return seq[runID] }
+		e.emit(userA, session, runID, "status", next(), map[string]any{"status": "running", "host": "fake"})
+		for i, a := range outs {
+			key := fmt.Sprintf("%s%d.wav", prefix, i) // its object, so a run may read it
+			if err := e.store.Put(context.Background(), key, bytes.NewReader(make([]byte, 100)), 100, "audio/wav"); err != nil {
+				t.Fatal(err)
+			}
+			e.emit(userA, session, runID, "output", next(), map[string]any{"index": i, "key": key,
+				"kind": "audio", "bytes": 100, "audio": a})
+		}
+		e.emit(userA, session, runID, "status", next(), map[string]any{"status": "succeeded", "host": "fake"})
+	}
+	stems := func(n float64) []map[string]any {
+		var out []map[string]any
+		for _, s := range []string{"vocals", "drums", "bass", "other"} {
+			out = append(out, map[string]any{"duration_s": n, "sample_rate": 44100, "channels": 2, "stem": s})
+		}
+		return out
+	}
+	split := e.call(userA, "POST", "/v1/studio/takes/"+song+"/stems", map[string]any{}, 202)["id"].(string)
+	finish(split, stems(30)...)
+	var ids []string
+	for _, o := range e.call(userA, "GET", "/v1/studio/runs/"+split, nil, 200)["outputs"].([]any) {
+		ids = append(ids, o.(map[string]any)["take_id"].(string))
+	}
+	drums := ids[1]
+	mix := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": ids}, 201)
+	mixID := mix["id"].(string)
+	base := "/v1/studio/mixer/mixes/" + mixID
+	regen := base + "/regenerate"
+	detail := func(body map[string]any, want int) string {
+		t.Helper()
+		return fmt.Sprint(e.call(userA, "POST", regen, body, want)["detail"])
+	}
+	ask := func(over map[string]any) map[string]any {
+		b := map[string]any{"base_revision": 1, "clips": []string{"c2"}, "mode": "repaint", "from": 10, "to": 14}
+		for k, v := range over {
+			b[k] = v
+		}
+		return b
+	}
+
+	// refusals
+	for _, c := range []struct {
+		body map[string]any
+		want int
+		why  string
+	}{
+		{ask(map[string]any{"base_revision": 2}), 409, "mix changed since you opened it (now revision 1)"},
+		{ask(map[string]any{"to": 12}), 422, "Range 3-90 s"},
+		{ask(map[string]any{"from": nil, "to": nil}), 422, "Range 3-90 s"},
+		{ask(map[string]any{"from": 28, "to": 32}), 422, "Outside the clip"},
+		{ask(map[string]any{"clips": []string{"c9"}}), 422, "That clip is gone."},
+		{ask(map[string]any{"clips": []string{"c2", "c3"}, "via": "stem"}), 422, "Clips of different songs"},
+		{ask(map[string]any{"keep": 0.5}), 422, "keep is for a cover"},
+	} {
+		if got := detail(c.body, c.want); got != c.why {
+			t.Fatalf("%v: %q, want %q", c.body, got, c.why)
+		}
+	}
+	e.call(userB, "POST", regen, ask(nil), 404)
+
+	// Via song: the song repainted at the range in take time (the fake has no window), its style the song's title
+	g := e.call(userA, "POST", regen, ask(nil), 202)
+	runID := g["run_ids"].([]any)[0].(string)
+	run := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)
+	if g["state"] != "running" || g["via"] != "song" || g["step"] != "repaint" || run["workflow_id"] != "echo-repaint" ||
+		flatInputs(run) != "prompt.text=Hill theme repaint.source=map[take_id:"+song+"] repaint.span=map[end:14 start:10]" {
+		t.Fatal(g, run["workflow_id"], flatInputs(run))
+	}
+	got := e.call(userA, "GET", base, nil, 200)["regens"].([]any)
+	if len(got) != 1 || got[0].(map[string]any)["id"] != g["id"] {
+		t.Fatal(got)
+	}
+	finish(runID, map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	r := e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any)
+	runs := r["run_ids"].([]any)
+	if r["step"] != "split" || len(runs) != 2 {
+		t.Fatal(r)
+	}
+	split2 := runs[1].(string)
+	if w := e.call(userA, "GET", "/v1/studio/runs/"+split2, nil, 200)["workflow_id"]; w != "echo-split" {
+		t.Fatal(w)
+	}
+	finish(split2, stems(30)...)
+	var newIDs []string
+	for _, o := range e.call(userA, "GET", "/v1/studio/runs/"+split2, nil, 200)["outputs"].([]any) {
+		newIDs = append(newIDs, o.(map[string]any)["take_id"].(string))
+	}
+	m := e.call(userA, "GET", base, nil, 200)
+	if m["revision"].(float64) != 2 || len(m["regens"].([]any)) != 0 {
+		t.Fatal(m["revision"], m["regens"])
+	}
+	clips := m["doc"].(map[string]any)["tracks"].([]any)[1].(map[string]any)["clips"].([]any)
+	shape := ""
+	for _, c := range clips {
+		c := c.(map[string]any)
+		shape += fmt.Sprintf("%v@%v-%v/%v x%v ", c["id"], c["at"], c["in"], c["take_id"] == newIDs[1], c["crossfade"])
+	}
+	if shape != "c2@0-0/false x0.03 c5@10-10/true x0.03 c6@14-14/false x<nil> " {
+		t.Fatal(shape)
+	}
+	if v := m["versions"].(map[string]any)[drums].([]any); len(v) != 2 || v[0] != drums || v[1] != newIDs[1] {
+		t.Fatal(m["versions"])
+	}
+	take := e.call(userA, "GET", "/v1/studio/takes/"+newIDs[1], nil, 200)
+	if a := take["audio"].(map[string]any); take["title"] != "Hill theme · Drums" || a["stem"] != "drums" || a["stem_of"] != song {
+		t.Fatal(take["title"], a)
+	}
+	for _, i := range []int{0, 2, 3} {
+		e.call(userA, "GET", "/v1/studio/takes/"+newIDs[i], nil, 404) // the split's other stems are gone
+	}
+	// the version keeps its new song as song_now: the next Via song on it repaints that song, not the first
+	newSong := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)["outputs"].([]any)[0].(map[string]any)["take_id"].(string)
+	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, newSong) // the fake's repaint makes a voice take
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 2, "clips": []string{"c5"}}), 202)
+	if fi := flatInputs(e.call(userA, "GET", "/v1/studio/runs/"+g["run_ids"].([]any)[0].(string), nil, 200)); fi !=
+		"prompt.text=Hill theme repaint.source=map[take_id:"+newSong+"] repaint.span=map[end:14 start:10]" {
+		t.Fatal(fi)
+	}
+	e.call(userA, "DELETE", regen+"/"+g["id"].(string), nil, 204)
+	revs := e.call(userA, "GET", base+"/revisions", nil, 200)["revisions"].([]any)
+	if rv := revs[0].(map[string]any); rv["by"] != "studio" || rv["ops_summary"] != "regenerate" {
+		t.Fatal(rv)
+	}
+
+	// the version swap: a version only; back to the original and undo
+	edit := func(set map[string]any, rev float64, want int) map[string]any {
+		return e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": rev, "ops": []any{
+			map[string]any{"op": "clip", "id": "c5", "set": set}}}, want)
+	}
+	if d := edit(map[string]any{"take_id": ids[0]}, 2, 422)["detail"]; d != "Not a version of this clip" {
+		t.Fatal(d)
+	}
+	edit(map[string]any{"take_id": drums}, 2, 200)
+	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 3}, 200)
+	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 4}, 200)
+	if n := len(e.call(userA, "GET", base, nil, 200)["doc"].(map[string]any)["tracks"].([]any)[1].(map[string]any)["clips"].([]any)); n != 1 {
+		t.Fatal(n)
+	}
+
+	// Stop cancels its run; a failed run shows; Clear takes it off
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 5, "mode": "cover", "keep": 0.7, "from": nil, "to": nil}), 202)
+	stopped := g["run_ids"].([]any)[0].(string)
+	if fi := flatInputs(e.call(userA, "GET", "/v1/studio/runs/"+stopped, nil, 200)); fi !=
+		"prompt.text=Hill theme repaint.source=map[take_id:"+song+"] repaint.span=map[end:30 start:0]" {
+		t.Fatal(fi)
+	}
+	e.call(userA, "DELETE", regen+"/"+g["id"].(string), nil, 204)
+	if st := e.call(userA, "GET", "/v1/studio/runs/"+stopped, nil, 200)["status"]; st != "cancelled" {
+		t.Fatal(st)
+	}
+	e.call(userA, "DELETE", regen+"/"+g["id"].(string), nil, 404)
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 5}), 202)
+	failing := g["run_ids"].([]any)[0].(string)
+	e.relay()
+	e.emit(userA, session, failing, "status", 1, map[string]any{"status": "failed", "host": "fake", "error": "out of memory"})
+	if r := e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any); r["state"] != "failed" || r["error"] != "out of memory" {
+		t.Fatal(r)
+	}
+	e.call(userA, "DELETE", regen+"/"+g["id"].(string), nil, 204)
+
+	// the clip changed meanwhile: nothing placed, the takes stay
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 5}), 202)
+	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": 5, "ops": []any{
+		map[string]any{"op": "clip_delete", "ids": []string{"c2"}}}}, 200)
+	finish(g["run_ids"].([]any)[0].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	r = e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any)
+	sp := r["run_ids"].([]any)[1].(string)
+	finish(sp, stems(30)...)
+	m = e.call(userA, "GET", base, nil, 200)
+	if r := m["regens"].([]any)[0].(map[string]any); r["state"] != "failed" || r["error"] != "Clip changed · in Gallery" || m["revision"].(float64) != 6 {
+		t.Fatal(r, m["revision"])
+	}
+	// … but filed: the drums a version of the clip's take, the split's others gone
+	if n := e.count(`SELECT count(*) FROM takes t JOIN take_parents p ON p.take_id = t.id WHERE t.run_id = $1
+		AND t.deleted_at IS NULL AND p.parent_id = $2`, sp, drums); n != 1 ||
+		e.count(`SELECT count(*) FROM takes WHERE run_id = $1 AND deleted_at IS NULL`, sp) != 1 {
+		t.Fatal(n)
+	}
+	e.call(userA, "DELETE", regen+"/"+r["id"].(string), nil, 204)
+
+	// takes 2: one failing leaves the other running, which places; a chain that fails stops the other take
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 6, "clips": []string{"c3"}, "takes": 2}), 202)
+	two := g["run_ids"].([]any)
+	e.relay()
+	e.emit(userA, session, two[0].(string), "status", 1, map[string]any{"status": "failed", "host": "fake", "error": "out of memory"})
+	if r := e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any); r["state"] != "running" {
+		t.Fatal(r)
+	}
+	finish(two[1].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	r = e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any)
+	finish(r["run_ids"].([]any)[2].(string), stems(30)...)
+	if m = e.call(userA, "GET", base, nil, 200); m["revision"].(float64) != 7 || len(m["regens"].([]any)) != 0 {
+		t.Fatal(m["revision"], m["regens"])
+	}
+
+	// a whole song (not a stem): its own take, a voice is refused
+	voice := e.audioTake(userA, 8)
+	e.exec(`UPDATE takes SET sound = 'voice' WHERE id = $1`, voice)
+	m2 := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": []string{song, voice}}, 201)
+	b2 := "/v1/studio/mixer/mixes/" + m2["id"].(string) + "/regenerate"
+	if d := e.call(userA, "POST", b2, map[string]any{"base_revision": 1, "clips": []string{"c2"}, "mode": "new_take"}, 422)["detail"]; d != "Music only" {
+		t.Fatal(d)
+	}
+	g = e.call(userA, "POST", b2, map[string]any{"base_revision": 1, "clips": []string{"c1"}, "mode": "new_take", "text": "x"}, 202)
+	if g["via"] != "stem" {
+		t.Fatal(g)
+	}
+	finish(g["run_ids"].([]any)[0].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	m2 = e.call(userA, "GET", "/v1/studio/mixer/mixes/"+m2["id"].(string), nil, 200)
+	c1 := m2["doc"].(map[string]any)["tracks"].([]any)[0].(map[string]any)["clips"].([]any)[0].(map[string]any)
+	if c1["take_id"] == song || !slices.Contains(m2["versions"].(map[string]any)[c1["take_id"].(string)].([]any), any(song)) {
+		t.Fatal(c1, m2["versions"])
+	}
+	// takes 2 whose chain fails (the clip gone): the other take is stopped
+	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, c1["take_id"])
+	g = e.call(userA, "POST", b2, map[string]any{"base_revision": 2, "clips": []string{"c1"}, "mode": "new_take", "takes": 2}, 202)
+	two = g["run_ids"].([]any)
+	e.call(userA, "POST", "/v1/studio/mixer/mixes/"+m2["id"].(string)+"/edits", map[string]any{"base_revision": 2, "ops": []any{
+		map[string]any{"op": "clip_delete", "ids": []string{"c1"}}}}, 200)
+	finish(two[0].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
+	if st := e.call(userA, "GET", "/v1/studio/runs/"+two[1].(string), nil, 200)["status"]; st != "cancelled" {
+		t.Fatal(st)
+	}
+
+	// the Assistant: the generate card's preview, then the Yes queues it
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	args, _ := json.Marshal(map[string]any{"mix_id": mixID, "clips": []string{"c3"}, "mode": "repaint", "from": 2, "to": 8})
+	call := &message.ToolsRequest{OwnerID: userA, ThreadID: thread, CallID: thread + ":1:1", Tool: "regenerate_part", Args: args}
+	p := e.service.Tool(context.Background(), call)
+	raw, _ := json.Marshal(p.Preview)
+	if p.Code != "" || string(raw) != `{"rows":[{"label":"Part","value":"Bass · 0:02–0:08"},{"label":"Mode","value":"Repaint"},`+
+		`{"label":"Route","value":"Via song"},{"label":"Model","value":"XL turbo"},{"label":"Time","value":"about 5 s"}],"title":"Regenerate?"}` {
+		t.Fatal(p.Code, p.Error, string(raw))
+	}
+	call.Confirmed = true
+	p = e.service.Tool(context.Background(), call)
+	raw, _ = json.Marshal(p.Result)
+	if p.Code != "" || !json.Valid(raw) || len(e.call(userA, "GET", base, nil, 200)["regens"].([]any)) != 1 {
+		t.Fatal(p.Code, p.Error, string(raw))
+	}
+}

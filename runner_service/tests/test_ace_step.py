@@ -242,12 +242,67 @@ def test_repaint_and_extend_keep_the_source_outside_the_window(tiny, monkeypatch
         ace.extend(ctx, {"source": media_of(src), "seconds": 598, "where": "end", "steps": 1}, ins)
 
 
+def test_a_windowed_repaint_hears_its_context_and_keeps_the_rest_sample_for_sample(tiny, monkeypatch):
+    """Plan 66: context_s cuts the range plus that much each side, repaints its middle and puts it back into the
+    whole source unlevelled, so outside the window (and outside the range's 10 ms ramps) the samples are the source's."""
+    ctx = ctx_of(tiny, monkeypatch, "repaint")
+    src = np.random.default_rng(2).uniform(-0.3, 0.3, (2, 6 * 48000)).astype(np.float32)
+    ins = {"model": tiny.model, "song": song(), "text": "rock", "seed": 3}
+    params = {"source": media_of(src), "span": {"start": 3.0, "end": 4.0}, "context_s": 1, "steps": 1}
+    lat = ace.repaint(ctx, params, ins)["latent"]
+    assert (lat.window, lat.offset, lat.keep.shape, lat.latents.shape[1]) == ((1.0, 2.0), 2 * 48000, (2, 3 * 48000), 75)
+    out = ace.decode(ctx, {}, {"model": tiny.model, "latent": lat})["audio"]
+    assert out["duration_s"] == 6.0
+    got, kept = wav_of(out).astype(np.int32), np.round(src.T * 32767).astype(np.int32)
+    outside = np.r_[0 : int(2.99 * 48000), int(4.01 * 48000) : 6 * 48000]
+    assert np.abs(got[outside] - kept[outside]).max() <= 1  # the source's own samples (16-bit rounding)
+    assert np.abs(got[3 * 48000 + 100 : 4 * 48000 - 100] - kept[3 * 48000 + 100 : 4 * 48000 - 100]).max() > 100
+
+
+def test_lego_makes_the_part_alone_against_its_summed_context(tiny, monkeypatch):
+    """Plan 66 phase 7: the context rows summed, the DiT on the range plus context_s each side (the lego task, the
+    track named), the part as long as the context and silent outside the range's 10 ms ramps; the base model only."""
+    ctx = ctx_of(tiny, monkeypatch, "lego")
+    ctx.component = lambda model, c: tiny.loaded["transformer" if c == "transformer_base" else c]
+    seen = []
+    base = ace._pipe_class()
+
+    class Spy(base):
+        def __call__(self, **kw):
+            seen.append((kw["task_type"], kw["track_name"], kw["bpm"], kw["src_audio"].shape[-1]))
+            return super().__call__(**kw)
+
+    monkeypatch.setattr(ace, "_pipe_class", lambda: Spy)
+    rng = np.random.default_rng(4)
+    a, b = (rng.uniform(-0.2, 0.2, (2, n * 48000)).astype(np.float32) for n in (6, 5))
+    model = types.SimpleNamespace(variant="base-2b", folder=tiny.model.folder)
+    ins = {"model": model, "song": song(bpm=120), "text": "warm string section", "seed": 3}
+    params = {"track": "strings", "context": [{"audio": media_of(a)}, {"audio": media_of(b)}],
+              "span": {"start": 3.0, "end": 4.0}, "context_s": 1, "steps": 1}  # fmt: skip
+    lat = ace.lego(ctx, params, ins)["latent"]
+    assert seen == [("lego", "strings", None, 3 * 48000)]  # no BPM: upstream's Lego sets no metas
+    assert (lat.window, lat.offset, lat.full.shape) == ((1.0, 2.0), 2 * 48000, (2, 6 * 48000))
+    out = ace.decode(ctx, {}, {"model": model, "latent": lat})["audio"]
+    got = wav_of(out)
+    assert out["duration_s"] == 6.0
+    assert not got[: int(2.99 * 48000)].any() and not got[int(4.01 * 48000) :].any()
+    assert np.abs(got[3 * 48000 + 100 : 4 * 48000 - 100]).max() > 0
+    with pytest.raises(RunError, match=r"^lego: Lego runs on the 2B base model$"):
+        ace.lego(ctx, params, ins | {"model": tiny.model})
+
+
 def test_cover_follows_the_source(tiny, monkeypatch):
     ctx = ctx_of(tiny, monkeypatch, "cover")
     src = np.random.default_rng(2).uniform(-0.3, 0.3, (2, 2 * 48000)).astype(np.float32)
     lat = ace.cover(ctx, {"source": media_of(src), "strength": 0.5, "steps": 1},
                     {"model": tiny.model, "song": song(), "text": "jazz", "seed": 3})["latent"]  # fmt: skip
     assert lat.latents.shape == (1, 50, 4) and lat.keep is None
+    # plan 66: a cover lasts exactly as long as its source (the VAE's 1920-sample frames rounded off)
+    odd = src[:, : 2 * 48000 - 700]
+    lat = ace.cover(ctx, {"source": media_of(odd), "strength": 0.5, "steps": 1},
+                    {"model": tiny.model, "song": song(), "text": "jazz", "seed": 3})["latent"]  # fmt: skip
+    assert lat.length == odd.shape[1]
+    assert len(wav_of(ace.decode(ctx, {}, {"model": tiny.model, "latent": lat})["audio"])) == odd.shape[1]
 
 
 def test_an_empty_style_is_refused(tiny, monkeypatch):

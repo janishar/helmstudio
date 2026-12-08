@@ -6,6 +6,7 @@
 # encoder and VAE are the 2B repo's, shared. XL sft (alpha.10 row 51): the XL's 50-step SFT DiT with APG guidance,
 # the authors' best quality (owner: "do the integration then"). 2B base (alpha.13): the 2B's base DiT, 50 steps with
 # APG as XL sft, in the 2B's folder (acestep-v15-base/) (owner: "also allow step 2b base for music generation").
+# Lego (plan 66 phase 7) runs on it only: one part made to fit a song, the Mixer's New part.
 # Measured on the M5 Pro 64 GB (tests/test_ace_step_golden.py).
 # Generates exactly the canonical ace-step fixtures (contracts/fixtures/registry/ace-step.*.valid.json).
 id: ace-step-1.5
@@ -19,7 +20,7 @@ licences:
   mit: {title: MIT License, url: https://opensource.org/license/mit}
 model:
   help: Which DiT makes the song; the planner, text encoder and VAE are shared.
-  variant: {label: Model, help: "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied. About 24 GB for 30 s (26 GB for 2 min)."}
+  variant: {label: Model, help: "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied; the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."}
   precision: {label: Precision, help: "Fixed: the 2B DiTs run in float32, XL's in bf16; the planner and text encoder in float32, the VAE in float16."}
 variants:
   turbo-2b:
@@ -147,6 +148,8 @@ stages:
       source: {type: media, label: Song, default: null, accepts: [audio], max_s: 600,
                help: "The song to repaint."}
       span: {type: span, label: Repaint, default: null, help: "The part to make again, in the song's seconds."}
+      context_s: {type: float, label: Context, default: 0, min: 0, max: 120, step: 1,
+                  help: "Seconds of the song each side of the range the model hears (0: the whole song); the rest is kept sample for sample."}
       steps: *steps
       guidance: *guidance
     peak_gb: *dit_peak
@@ -182,10 +185,39 @@ stages:
       guidance: *guidance
     peak_gb: *dit_peak
     stall_s: 300
+  lego:
+    title: Lego
+    component: transformer
+    help: "Makes one part (strings, drums, a vocal…) to fit a song: the song, or its other parts summed, is what it plays against; the part comes out alone, as long as the song, silent outside the range. 2B base only."
+    uses: [transformer, transformer_base, transformer_xl, text_encoder, vae]
+    inputs: {model: Model, song: Conditioning, text: Text, seed: Seed}
+    outputs: {latent: Latent}
+    params:
+      track: {type: enum, label: Part, default: strings,
+              enum: [vocals, backing_vocals, drums, bass, guitar, keyboard, percussion, strings, synth, fx, brass,
+                     woodwinds],
+              help: "The part to make (ACE-Step's twelve tracks)."}
+      context:
+        type: rows
+        label: Context
+        default: []
+        min: 0
+        max: 8
+        item:
+          audio: {type: media, label: Part, default: null, accepts: [audio], max_s: 600,
+                  help: "A song or one of its parts; the rows are summed from 0 s."}
+        help: "What the new part plays against: the song, or its other parts (summed from 0 s)."
+      span: {type: span, label: Range, default: null, help: "Where the part plays, in the context's seconds."}
+      context_s: {type: float, label: Around, default: 0, min: 0, max: 120, step: 1,
+                  help: "Seconds of the context each side of the range the model hears (0: all of it)."}
+      steps: *steps
+      guidance: *guidance
+    peak_gb: *dit_peak
+    stall_s: 300
   decode:
     title: Decode
     component: vae
-    help: "Turns the latent into 48 kHz stereo with the VAE (tiled past 20 s), levelled to -1 dBFS peak; a repaint's or extend's kept parts are the source's own samples. A song with tagged lyrics carries its sections."
+    help: "Turns the latent into 48 kHz stereo with the VAE (tiled past 20 s), levelled to -1 dBFS peak; a repaint's or extend's kept parts are the source's own samples; a Lego part keeps its own level. A song with tagged lyrics carries its sections."
     uses: [vae]
     inputs: {model: Model, latent: Latent}
     outputs: {audio: Audio}

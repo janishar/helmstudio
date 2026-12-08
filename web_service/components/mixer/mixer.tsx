@@ -63,22 +63,35 @@ import {
   type Mix,
   type MixDoc,
   type Op,
+  type Range,
+  regensOn,
   renderMix,
   sendToMagic,
+  snapTime,
   splitStems,
+  stopRegen,
+  versionsOf,
 } from "@/lib/mixer";
 import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
 import {
-  NOT_YET,
   addMenu,
   masterMenu,
   mixMenu,
   mixerMenu,
   mixerPress,
   panelItems,
+  regenItem,
   type Act,
   type Panels,
 } from "@/components/mixer/menus";
+import {
+  RangeRows,
+  RegenPopover,
+  RegenRows,
+  VersionRows,
+  type Asking,
+  type Snap,
+} from "@/components/mixer/regen";
 import { ItemButton, useItemKeys } from "@/components/item-button";
 import { ZoomGroup, zoomItems } from "@/components/timeline/tools";
 import { spanText } from "@/lib/timeline-tools";
@@ -325,6 +338,13 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   );
   const [playing, setPlaying] = useState(false);
   const [said, setSaid] = useState<React.ReactNode>("");
+  // plan 66: the range on a lane (RG1), Regenerate open on clips (RG2), the snap, a version heard not saved (RG4) and
+  // each clip's B (the newest, or the last version heard that is not the original)
+  const [rangeSet, setRange] = useState<Range | null>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  const [snap, setSnap] = useState<Snap>("beat");
+  const [heard, setHeard] = useState<{ clip: string; take: string } | null>(null);
+  const [bOf, setBOf] = useState<Record<string, string>>({});
   // the Inspector and the console, shown or hidden, remembered (board MX9); the Inspector shows only once a track
   // or clip is selected (owner, 2026-12-08: "its shoudl come later after selection")
   const [inspector, setInspector] = useStoredFlag("mixer-inspector");
@@ -364,6 +384,15 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   useEffect(() => {
     if (ready && mix) void engine.current?.load(mix.takes);
   }, [ready, mix]);
+  // a regenerate running (RG3): the mix read again every 2 s until it is placed or fails
+  // ponytail: polling, the run events' SSE if 2 s feels slow
+  const running = !!mix?.regens?.some((g) => g.state === "running");
+  const reloadMix = m.reload;
+  useEffect(() => {
+    if (!running) return;
+    const t = setInterval(() => void reloadMix(), 2000);
+    return () => clearInterval(t);
+  }, [running, reloadMix]);
   const bus = useMemo<LevelBus>(() => new Map(), []);
   const ph = useRef<HTMLDivElement>(null);
   const timeText = useRef<HTMLSpanElement>(null);
@@ -514,6 +543,38 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     ).then((n) => n && rename(what, id, n));
   };
 
+  // the range while its clips are still there
+  const range = rangeSet && rangeSet.clips.every((id) => find(doc, id).clip) ? rangeSet : null;
+  const snapT = useCallback(
+    (t: number) => snapTime(t, snap === "beat" ? doc.bpm : undefined),
+    [snap, doc.bpm],
+  );
+  // the picked clip's versions (RG4): the one heard (a preview, not saved), A the original, B the newest or the last
+  // heard that is not the original
+  const selClip = sel.length === 1 ? find(doc, sel[0]).clip : undefined;
+  const selTake = selClip?.take_id;
+  const vs = useMemo(() => (selTake && mix ? versionsOf(mix, selTake) : []), [mix, selTake]);
+  const heardTake = (selClip && heard?.clip === selClip.id && heard.take) || selClip?.take_id;
+  const bTake =
+    selClip && vs.length > 1
+      ? (bOf[selClip.id] ?? (selClip.take_id !== vs[0] ? selClip.take_id : vs[vs.length - 1]))
+      : "";
+  const hearVersion = useCallback(
+    (clip: string, take: string) => {
+      setHeard({ clip, take });
+      if (mix && take !== versionsOf(mix, find(doc, clip).clip?.take_id ?? "")[0])
+        setBOf((b) => ({ ...b, [clip]: take }));
+    },
+    [mix, doc],
+  );
+  useEffect(() => {
+    const e = engine.current;
+    if (!e || !selClip || !heardTake) return;
+    const take = heardTake === selClip.take_id ? null : heardTake;
+    e.preview(selClip.id, take);
+    return () => e.preview(selClip.id, null);
+  }, [ready, selClip?.id, selClip?.take_id, heardTake]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const act: Act | null = useMemo(
     () =>
       mix
@@ -550,10 +611,16 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
               setDialog("split");
             },
             panels,
+            range,
+            setRange,
+            regen: (mode, clips, span) => {
+              setRange(span && { clips, ...span });
+              setAsking({ mode, clips });
+            },
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, doc, sel, lane, loop, ab, copied, inspector, consoleOn, pps, atFit, zoomTo],
+    [mix, doc, sel, lane, loop, ab, copied, inspector, consoleOn, pps, atFit, zoomTo, range],
   );
   const actRef = useRef<Act | null>(null);
   useLayoutEffect(() => {
@@ -592,12 +659,16 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         effects: CHIPS.filter(([fx]) => t[fx]).map(([fx, l]) =>
           `${l}${t[fx]!.on ? "" : " (bypassed)"} ${chipValue(t, fx)}`.trim(),
         ),
-        clips: t.clips.map((c) => ({
-          id: c.id,
-          at: c.at,
-          end: clipEnd(c),
-          take: mix?.takes[c.take_id]?.title,
-        })),
+        clips: t.clips.map((c) => {
+          const v = mix ? versionsOf(mix, c.take_id) : [];
+          return {
+            id: c.id,
+            at: c.at,
+            end: clipEnd(c),
+            take: mix?.takes[c.take_id]?.title,
+            ...(v.length > 1 && { version: `${v.indexOf(c.take_id) + 1}/${v.length}` }),
+          };
+        }),
         ...(t.automation && { automation: Object.keys(t.automation) }),
       })),
       sections: doc.sections.map((s) => ({ on: `section:${s.id}`, name: s.name, at: s.at })),
@@ -608,6 +679,20 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         reference: !!doc.master.reference,
       },
       selection: sel,
+      ...(range && { range: { on: "range", ...range } }),
+      ...(mix?.regens?.length && {
+        regens: mix.regens.map((g) => ({
+          id: g.id,
+          state: g.state,
+          step: g.step,
+          progress: g.progress,
+          mode: g.mode,
+          clips: g.clips,
+          from: g.from,
+          to: g.to,
+          ...(g.error && { error: g.error }),
+        })),
+      }),
       playhead_s: Math.round(timeNow.current * 100) / 100,
       ab,
       ...(lane && { lane }),
@@ -686,6 +771,11 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         const at = timeNow.current;
         if (at > c.at && at < clipEnd(c))
           edit([{ op: "clip_split", id: c.id, at: Math.round(at * 1000) / 1000 }]);
+      } else if (e.key === "Escape" && range && !asking) {
+        setRange(null);
+      } else if (!mod && e.key.toLowerCase() === "b" && selClip && vs.length > 1) {
+        // A/B (RG4): B plays the pick, again the original
+        hearVersion(selClip.id, heardTake === vs[0] ? bTake : vs[0]);
       } else if ((e.key === "Backspace" || e.key === "Delete") && sel.length) {
         const clips = sel.filter((id) => find(doc, id).clip);
         if (clips.length) edit([{ op: "clip_delete", ids: clips }]);
@@ -695,7 +785,22 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [doc, sel, mix, m, edit, play, pause]);
+  }, [
+    doc,
+    sel,
+    mix,
+    m,
+    edit,
+    play,
+    pause,
+    range,
+    asking,
+    selClip,
+    vs,
+    heardTake,
+    bTake,
+    hearVersion,
+  ]);
   // I and C: the panel toggles' keys
   useItemKeys(panelItems(panels), true, "input, textarea, select, [contenteditable], dialog");
   // ⌘− ⌘= ⇧Z: the zoom's keys
@@ -742,9 +847,35 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             menu,
             zoom: zoomTo,
             time: () => timeNow.current,
+            range,
+            setRange,
+            snap: snapT,
+            ask: (mode, clips) => setAsking({ mode, clips }),
+            regens: mix.regens ?? [],
+            stopRegen: (id) =>
+              void stopRegen(mix.id, id)
+                .then(() => m.reload())
+                .catch((e) => m.setError(message(e))),
           }
         : null,
-    [mix, doc, pps, length, sel, seek, loop, lane, openLane, onSet, onDrag, menu, zoomTo],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      mix,
+      doc,
+      pps,
+      length,
+      sel,
+      seek,
+      loop,
+      lane,
+      openLane,
+      onSet,
+      onDrag,
+      menu,
+      zoomTo,
+      range,
+      snapT,
+    ],
   );
   const picked = sel[0] ? find(doc, sel[0]) : {};
   const empty = !doc.tracks.length;
@@ -962,6 +1093,16 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         {act && picked.track ? (
           <Inspector
             a={act}
+            now={() => timeNow.current}
+            versions={vs}
+            heard={heardTake ?? ""}
+            b={bTake}
+            hear={hearVersion}
+            stop={(id) =>
+              void stopRegen(act.mix.id, id)
+                .then(() => m.reload())
+                .catch((e) => m.setError(message(e)))
+            }
             menu={menu}
             trackId={picked.track.id}
             clipId={picked.clip?.id}
@@ -999,6 +1140,25 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         </PopupBox>
       )}
 
+      {asking && mix && (
+        <RegenPopover
+          key={asking.clips.join()}
+          mix={mix}
+          doc={doc}
+          ask={asking}
+          range={range}
+          snap={snap}
+          setSnap={setSnap}
+          onMode={(mode) => setAsking({ ...asking, mode })}
+          onClose={() => setAsking(null)}
+          onDone={() => {
+            setAsking(null);
+            setRange(null);
+            setSaid("Regenerating");
+            void m.reload();
+          }}
+        />
+      )}
       <GalleryPicker
         open={!!picking}
         onClose={() => setPicking(null)}
@@ -1203,6 +1363,12 @@ function PopupBox({
  * rows (TrackRows) or the clip's, Regenerate part and Show in Gallery. */
 function Inspector({
   a,
+  now,
+  versions,
+  heard,
+  b,
+  hear,
+  stop,
   menu,
   trackId,
   clipId,
@@ -1213,6 +1379,15 @@ function Inspector({
   onSet,
 }: {
   a: Act;
+  /** the playhead now (Regenerate part's menu) */
+  now: () => number;
+  /** the picked clip's versions (RG4), the one heard, B */
+  versions: string[];
+  heard: string;
+  b: string;
+  hear: (clip: string, take: string) => void;
+  /** stops or clears a regenerate */
+  stop: (id: string) => void;
   menu: (on: string) => Item[];
   trackId: string;
   clipId?: string;
@@ -1228,6 +1403,8 @@ function Inspector({
   const c = (clipId && t.clips.find((x) => x.id === clipId)) || t.clips[0];
   const take = c && a.mix.takes[c.take_id];
   const showClip = tab === "clip" && c;
+  const g = c ? regensOn(a.mix, c.id)[0] : undefined;
+  const rng = c && a.range?.clips.includes(c.id) ? a.range : null;
   const row = (label: string, value: string) => (
     <div key={label} className="zrw">
       <span>{label}</span>
@@ -1300,6 +1477,18 @@ function Inspector({
           >
             Clip ›
           </button>
+          {rng && <RangeRows range={rng} />}
+          {g && <RegenRows g={g} stop={() => stop(g.id)} />}
+          {versions.length > 1 && c.id === clipId && (
+            <VersionRows
+              versions={versions}
+              saved={c.take_id}
+              heard={heard}
+              b={b}
+              hear={(take) => hear(c.id, take)}
+              use={(take) => onSet([{ op: "clip", id: c.id, set: { take_id: take } }])}
+            />
+          )}
         </div>
       ) : (
         <TrackRows
@@ -1313,9 +1502,24 @@ function Inspector({
       )}
       <span className="grow" />
       <div className="col g8">
-        <button type="button" className="chip justify-center" aria-disabled title={NOT_YET}>
-          Regenerate part ›
-        </button>
+        {c &&
+          (() => {
+            const it = regenItem({ ...a, playhead: now() }, "clip", c) as MenuItem;
+            return (
+              <button
+                type="button"
+                className="chip justify-center"
+                aria-haspopup="menu"
+                aria-disabled={!!it.off || undefined}
+                title={it.off}
+                onClick={(e) =>
+                  !it.off && openMenu(e, { title: "Regenerate part", items: it.items ?? [] })
+                }
+              >
+                Regenerate part ›
+              </button>
+            );
+          })()}
         {take && (
           <button
             type="button"

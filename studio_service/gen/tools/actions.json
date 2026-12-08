@@ -5466,6 +5466,7 @@
     "list_mixes",
     "mix_frame",
     "mix_revisions",
+    "regenerate_part",
     "rename_mix",
     "render_mix",
     "restore_mix",
@@ -5666,6 +5667,11 @@
       "clip"
      ]
     },
+    "clip.regenerate.new_part": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.show_in_gallery": {
      "on": [
       "clip"
@@ -5811,6 +5817,11 @@
       "mix"
      ]
     },
+    "mix.new_part": {
+     "on": [
+      "mix"
+     ]
+    },
     "zoom.in": {
      "on": [
       "mix"
@@ -5896,6 +5907,11 @@
       "strip"
      ]
     },
+    "strip.regenerate.new_part": {
+     "on": [
+      "strip"
+     ]
+    },
     "strip.rename": {
      "on": [
       "strip"
@@ -5914,6 +5930,41 @@
     "strip.turn_off": {
      "on": [
       "strip"
+     ]
+    },
+    "clip.versions": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.versions.*": {
+     "on": [
+      "clip"
+     ]
+    },
+    "range.clear": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.cover": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.new_take": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.repaint": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.new_part": {
+     "on": [
+      "range"
      ]
     }
    }

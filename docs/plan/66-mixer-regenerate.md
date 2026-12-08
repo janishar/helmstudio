@@ -110,7 +110,7 @@ style at the edges.
 - Lyrics: the source's own lyrics go with a repaint whose range covers sung words; the caption is the popover's text,
   pre-filled with the source's caption plus nothing else (the user adds the part's wish: "tom fill into the chorus").
 
-## Contracts (API 1.152 → 1.153)
+## Contracts (API 1.154 → 1.155; written as 1.153, renumbered at the merge)
 
 - `POST /v1/studio/mixer/mixes/{mix_id}/regenerate` `MixRegenerate {clips: [MixId] (one, or several stems of one song
   for flow 5), mode: repaint|cover|new_take, from?, to? (mix seconds; absent: the whole clip), text?, keep? (cover
@@ -162,7 +162,7 @@ style at the edges.
 |---|---|---|---|
 | 0 | Plan and board (this) | done | |
 | 1 | Spike: on a 3:12 song, repaint whole vs 15 s and 30 s window (XL turbo, XL sft), split, swap; listen test of Via song vs Stem only on drums, bass, vocals; times and peaks into GOTCHAS | 8 | Window loses the style at the edges |
-| 2 | Contract 1.153: MixRegenerate, MixRegen, `Mix.regens`, `crossfade`, clip `take_id`, the repaint stage's `context_s`, tool `regenerate_part`, actions ids; contracts-check | 8 | |
+| 2 | Contract 1.155: MixRegenerate, MixRegen, `Mix.regens`, `crossfade`, clip `take_id`, the repaint stage's `context_s`, tool `regenerate_part`, actions ids; contracts-check | 8 | |
 | 3 | Runner: windowed repaint (`context_s`); studio: the regen chain (repaint → split → place), stop, rebase onto the latest revision, the crossfade and take_id rules, Go tests in fake mode | 22 | A place edit racing a user edit |
 | 4 | Render and live engine: crossfades (ffmpeg twin and Tone ramps), preview of a version without saving | 10 | Preview vs export mismatch at the edges |
 | 5 | Page: range on a lane (⌥ drag, section chip, snap), the popover (RG2), running lane (RG3), Versions with A/B (RG4), menus, Parchment; design system: Range, Regenerate popover, Versions list | 20 | |
@@ -212,6 +212,127 @@ downbeats), the source's own caption and lyrics, seed 7. Script and outputs: scr
   holds (lag 0 ms) but it adds a band. Via song stays the route; Stem only is kept as the owner's chip with a warning
   (open question to the owner: hide it).
 - Memory: repaint then split one after the other, as planned; ACE-Step resident 23 GB plus a Roformer child 6.5 GB fits.
+
+## Phases 2-4 as built (2026-12-08, branch feat/mixer-regenerate)
+
+Owner: "Approve, build it". API 1.155 (contracts/README.md "Mixer: regenerate"). Calls made while building:
+
+- **Split the whole new song, not the 92 s window** (spike design change 2 not taken). A window split gives a stem as
+  long as the window, so its take would need an offset in the clip mapping and Versions could no longer require one
+  length; the whole song keeps every version full length and aligned. Cost: +3 s with htdemucs, +47 s with
+  BS-Roformer-SW on a 3:30 song. Revisit if the Roformer time matters (an `offset_s` on a stem take).
+- **The window goes back unlevelled** (spike design change 1): `context_s` > 0 skips the pack's -1 dBFS levelling
+  and puts the decoded window into the whole source; a peak over 1 is still divided out of the generated part first.
+  `context_s` defaults to 0 (Create's Repaint unchanged); studio sends 30.
+- **Versions**: the clip take's stack, filtered to the same `audio.stem` and a length within **10 ms** (the plan said
+  1 ms; a 44.1 kHz split of a 48 kHz song can round past it). A split's stems share one stack, hence the stem filter.
+- **The filed stem** joins the old stem's stack with its `stem`, `stem_of` (the original song, so the page still
+  groups it) and title; the old stem is added as a parent. The split's other stems are soft-deleted.
+- **Placing**: an edge within 50 ms of the clip's own is not split; the 30 ms crossfades are centred on the cuts
+  (each side plays 15 ms past). A changed clip fails the regenerate with `Clip changed · in Gallery`.
+- **The fake**: no echo cover; echo-repaint of the whole take stands in for Cover and New take.
+- **Tool arg**: regenerate_part's take count is `count` (create_mix already has a `takes` list in the same args).
+- **Card**: the generate card (Part, Mode, Route, Model, Takes, Time); Stem only notes "may add other instruments".
+- **Estimate**: plan 66's measured rates, linear in the seconds heard; the 2B turbo is a guess (0.7x XL turbo).
+- **Stop** deletes the row after cancelling its runs; a failed one is cleared the same way. No message kinds added.
+- **A failed run** shows the regenerate failed when read (no projector hook on failure).
+- Migration `00091_mix_regens.sql` (00090 is taken by plan 65's branch).
+
+Left for later phases: the page (phase 5: range, popover, running lane, Versions with A/B, menus, design system),
+the ace_step GOTCHAS numbers, Lego (phase 7), a contract test from range to undo (phase 6).
+
+## Phase 5 as built (2026-12-09, branch feat/mixer-regenerate-web)
+
+The page (web_service components/mixer/regen.tsx, tracks.tsx, menus.ts, mixer.tsx; lib/mixer.ts). Calls made:
+
+- **Range**: ⌥ drag on a clip, ⌥ click on a section chip (its Repaint section), or a menu. Edges snap to the beat when
+  the mix has a bpm, else 0.1 s (the popover's Snap chip switches to 0.1 s); the edge handles drag inside the clip.
+  Esc or the range menu's Clear drops it. A menu's Repaint section with no range drawn takes the section under the
+  playhead within the clip (else 16 s from it).
+- **Popover**: the style box starts empty (empty sends no `text`: studio uses the source's caption; the page has no
+  caption to pre-fill). Repaint is greyed without a range. The estimate is studio's `regenEstimate` twin, times the
+  takes; no "· Mac" (the page does not know the host). Via ▾ shows on stems only; Lego greyed "base model" until
+  phase 7. A refusal from studio shows in the foot.
+- **Running**: the page reads the mix every 2 s while a regenerate runs (ponytail: polling; the run events if slow).
+- **Versions**: a row's press plays it at once (MixEngine.preview, not saved); the heard row's faint ✓ saves it (the
+  `clip` op's take_id). The board's per-row mode word ("Repaint") is left out: MixTake has no mode.
+- **Menus**: Regenerate part (clip, strip on the clip under the playhead) greyed "Music only" for a take that is not
+  music and "Running" while one runs on it; Versions › (wildcard `clip.versions.*`); the range menu (`range.*`, `on:
+  range`); Repaint section on a section chip: the picked track's clip under the whole section, else every stem of one
+  song there in line (flow 5), else the first music clip.
+- **Assistant**: the summary adds `range`, `regens` and a clip's `version` ("3/3"); `range` is a menu name. The run card
+  for regenerate_part is studio's generate card (built in phase 4); the page reads the mix again when the chat moves.
+
+## Phase 7 as built: Lego (2026-12-09, branch feat/mixer-lego)
+
+Owner: "Approve, build it" (decision 8: Lego now, the 2B base first). API 1.156 (contracts/README.md "Mixer:
+regenerate", Lego). Official usage followed: ACE-Step 1.5 INFERENCE.md "4. Lego (Base Model Only)", GRADIO_GUIDE.md
+"Lego Mode", constants.py TASK_INSTRUCTIONS / TRACK_NAMES (linked in the pack's assistant.md).
+
+- **Runner**: ace-step variant `base-2b` (row 49's; `ACE-Step/acestep-v15-base` at e432212f, MIT; component `transformer_base`,
+  fp32 as the 2B turbo, 50 steps with APG guidance 7) and stage `lego` (`track` of the twelve, `context` rows summed
+  from 0 s, `span`, `context_s`), workflow `ace-step-lego` (hidden: never listed, never an offer; runs via the Mixer).
+  The part comes out alone, as long as the context, silent outside the range (10 ms ramps), at its own level (no
+  -1 dBFS levelling: it sits in a mix). BPM, key and time are not sent (upstream's Lego sets none); lyrics only for
+  a vocal part. Any other variant: `Lego runs on the 2B base model`.
+- **Weights**: at the merge into alpha.11 (2026-12-09) the variant is alpha.13 row 49's `base-2b` (already built:
+  `ACE-Step-1.5/acestep-v15-base/`, beside the turbo, `ModelRef.files` counting it apart); the branch's own
+  `ACE-Step-1.5-Base` folder was moved back there (same volume, a rename) and its link removed. Lego adds only its stage.
+- **Studio**: `mode: new_part` + `track` on one clip and a 3-90 s range: the context is the clip's song (a stem: every
+  stem of its song on the mix covering the range, in line; else the clip's own take); placed as a new track after the
+  clip's, named by the part ("Strings"), one clip on the range; take titled "<song> · Strings"; a second take is its
+  version. `via: lego` on a stem (repaint, new_take): its part made against the song's other stems (itself left out,
+  so it is made anew, not copied), filed and placed as Via song's result. Refusals: `Name the part`, `One clip for a
+  new part`, `16 tracks at most`, `Lego can't cover`, `Lego can't make other`, `No other parts on the mix`.
+  Estimate: 0.76 s per second heard (measured below). Fake: echo-repaint on the first context take.
+- **Page**: the popover's New part tab (Part ▾ of twelve, the "2B base" chip, Takes, Snap), Via ▾ Lego on a stem
+  (greyed on Cover, for `other`, on several stems), Add + › New part, range › New part, Regenerate part › New part.
+  Board RG6 drawn first; design system MixerRegenerate (and the artifact) updated.
+- **Assistant and helm mcp**: regenerate_part `mode: new_part`, `track`, `via: lego`; the card's Route "Lego ·
+  Strings", Model "2B base".
+- Decided alone: no Lego for `other`; text default the part's name; a whole-clip New take via Lego hears the whole
+  song (no window); the part keeps its own level; Lego never offered in Create (its rows context does not fit Create's
+  one-source span editor).
+
+**Measured** (M5 Pro 64 GB, MPS, torch 2.15, in-process bench, the dev runner idle): a 2:00 instrumental made by the
+pack (XL turbo, plan 83 s + compose 54 s + decode 15 s, 25.4 GB), then Lego "strings" on 48-80 s with 30 s each side
+(92 s heard), 50 steps, guidance 7:
+
+| Lego, 2B base | Lego s | Decode s | Peak | Resident |
+|---|---|---|---|---|
+| first ever load (weights read from the T9) | 139.6 | 10.0 | 22.0 GB | 11.5 GB |
+| cold, files cached | 77.1 | 3.3 | 22.0 GB | 11.5 GB |
+| **warm** (another seed) | **66.4** | **3.3** | 22.6 GB | 11.5 GB |
+
+The part is not a copy of the song (correlation with it in the range -0.01); silent outside the range (peak 0);
+-11 to -18 dB RMS inside; its energy sits in the cello range (seed 7) or the upper mids (seed 8). **No listen test
+yet** (open point below). Files: scratchpad, not kept.
+
+### Open after phase 7
+
+1. Listen test: is it strings, does it fit the song; Lego vs Via song on a stem (plan row 7's "listen test").
+2. XL base (~9 GB) after the owner's OK on its download (not downloaded).
+3. New part on a song that is not split hears the whole song, its own part included (fine for a part it lacks).
+
+### Review fixes (2026-12-09)
+
+A read-only review of phases 2-7 found nine points; fixed on feat/mixer-lego:
+
+1. A cover (and New take, which runs a cover) lasts exactly its source's samples (decode pads or cuts; the VAE rounds
+   to 1920-sample frames, up to 40 ms off, more than the 10 ms a version may differ).
+2. Takes 2: a failed run no longer fails the regenerate while the other take can still place; a chain that fails
+   cancels the open runs; a placed one whose other take failed is done (it leaves the list).
+3. A refused placement keeps the filing: the take is a version, the split's other stems are deleted.
+4. The estimate costs the re-split on the whole song (studio and page).
+5. A stem split from a regenerated song keeps that song as `audio.song_now` (stem_of stays the shared original, for
+   siblings); the next Via song repaints song_now when all clips agree, so the model hears what plays.
+6. Lego's context: one take per part, the clip under most of the range (a stem cut into pieces still counts).
+7. Stop cancels the runs before locking the regenerate (the projector's order: a run, then the row); the chain's
+   cancel skips runs Stop holds.
+8. Via lego splits at any edge over 10 ms (Lego is silent outside the range); song and stem keep 50 ms.
+9. Call: `base-2b` stays in Create's Model chooser (the base does every task upstream: compose, repaint, cover,
+   extend; slower, 50 steps). The Assistant card's Time is the estimate times takes (the phase 7 report said the
+   reverse).
 
 ## Open points
 

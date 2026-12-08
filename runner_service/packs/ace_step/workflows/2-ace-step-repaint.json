@@ -48,6 +48,7 @@
       "params": {
         "source": null,
         "span": null,
+        "context_s": 0,
         "steps": 0,
         "guidance": 7
       }

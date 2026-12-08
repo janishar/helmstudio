@@ -72,3 +72,6 @@
   removes them (download the base again). Measured (M5 Pro 64 GB, MPS, golden music-base-s42: 30 s instrumental,
   seed 42): 60.8 s cold (plan 28.5, compose 30.2) / 35.5 s warm (plan 12.6, compose 21.8), 24.5 GB peak, 18.4 GB
   resident; the compose stage 5.1 GB over resident (CFG's batch of 2), under decode's.
+- Lego (plan 66 phase 7) runs only on the 2B base (base-2b, fp32, 50 steps, APG 7): a 32 s part with 30 s each side
+  (92 s heard) 66.4 s + decode 3.3 s warm, 77 s cold with the files cached, 140 s on the first read from the T9; peak
+  22.6 GB, resident 11.5 GB. Its output is the part alone; no levelling (it sits in a mix).

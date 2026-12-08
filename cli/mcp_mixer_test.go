@@ -154,3 +154,39 @@ func TestMCPMixRender(t *testing.T) {
 		t.Fatalf("bodies:\n%s", strings.Join(bodies, "\n"))
 	}
 }
+
+// API 1.155 (plan 66): regenerate_part at the current revision, count as the body's takes, wait polling the mix until
+// it leaves its regens (placed: the revision then).
+func TestMCPRegenerate(t *testing.T) {
+	defer func(p time.Duration) { pollEvery = p }(pollEvery)
+	pollEvery = time.Millisecond
+	f, cs, _ := mcpSession(t, "")
+	const id = "cccccccc-0000-4000-8000-000000000003"
+	base := "/v1/studio/mixer/mixes/" + id
+	var body map[string]any
+	gets := 0
+	f.extra["GET "+base] = func(w http.ResponseWriter, _ *http.Request) {
+		if gets++; gets < 3 {
+			fmt.Fprint(w, `{"id":"`+id+`","revision":7,"regens":[{"id":"g1","state":"running"}]}`)
+			return
+		}
+		fmt.Fprint(w, `{"id":"`+id+`","revision":8,"regens":[]}`)
+	}
+	f.extra["POST "+base+"/regenerate"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"g1","state":"running"}`)
+	}
+	res, got := call(t, cs, "regenerate_part", map[string]any{"mix_id": id, "clips": []any{"c2"}, "mode": "repaint",
+		"from": 10, "to": 14, "count": 2, "wait": true})
+	if res.IsError || got["revision"] != float64(8) || fmt.Sprint(body) != "map[base_revision:7 clips:[c2] from:10 mode:repaint takes:2 to:14]" {
+		t.Fatalf("%s %v %v", text(res), got, body)
+	}
+	// API 1.156: a new part by Lego, its track passed on
+	body = nil
+	res, _ = call(t, cs, "regenerate_part", map[string]any{"mix_id": id, "clips": []any{"c2"}, "mode": "new_part",
+		"track": "strings", "from": 10, "to": 14})
+	if res.IsError || fmt.Sprint(body) != "map[base_revision:8 clips:[c2] from:10 mode:new_part to:14 track:strings]" {
+		t.Fatalf("%s %v", text(res), body)
+	}
+}

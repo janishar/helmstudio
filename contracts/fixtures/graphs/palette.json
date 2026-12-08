@@ -6717,10 +6717,10 @@
                 "id",
                 "yue"
               ],
-              "when": "instrumental == false",
               "option_help": {
                 "auto": "from the lyrics"
               },
+              "when": "instrumental == false",
               "help": "The language the lyrics are sung in. Auto: the plan tells it from the lyrics."
             }
           ],
@@ -6752,7 +6752,7 @@
               ],
               "default": "turbo-2b",
               "label": "Model",
-              "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied. About 24 GB for 30 s (26 GB for 2 min)."
+              "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied; the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."
             },
             {
               "name": "precision",
@@ -6851,6 +6851,7 @@
               "type": "int",
               "label": "Steps",
               "default": 0,
+              "auto": true,
               "min": 1,
               "max": 100,
               "step": 1,
@@ -6923,10 +6924,21 @@
               "help": "The part to make again, in the song's seconds."
             },
             {
+              "name": "context_s",
+              "type": "float",
+              "label": "Context",
+              "default": 0,
+              "min": 0,
+              "max": 120,
+              "step": 1,
+              "help": "Seconds of the song each side of the range the model hears (0: the whole song); the rest is kept sample for sample."
+            },
+            {
               "name": "steps",
               "type": "int",
               "label": "Steps",
               "default": 0,
+              "auto": true,
               "min": 1,
               "max": 100,
               "step": 1,
@@ -7006,6 +7018,7 @@
               "type": "int",
               "label": "Steps",
               "default": 0,
+              "auto": true,
               "min": 1,
               "max": 100,
               "step": 1,
@@ -7095,6 +7108,7 @@
               "type": "int",
               "label": "Steps",
               "default": 0,
+              "auto": true,
               "min": 1,
               "max": 100,
               "step": 1,
@@ -7144,6 +7158,123 @@
           ]
         },
         {
+          "kind": "ace-step/lego",
+          "title": "Lego",
+          "family": "ace-step",
+          "params": [
+            {
+              "name": "track",
+              "type": "enum",
+              "label": "Part",
+              "default": "strings",
+              "enum": [
+                "vocals",
+                "backing_vocals",
+                "drums",
+                "bass",
+                "guitar",
+                "keyboard",
+                "percussion",
+                "strings",
+                "synth",
+                "fx",
+                "brass",
+                "woodwinds"
+              ],
+              "help": "The part to make (ACE-Step's twelve tracks)."
+            },
+            {
+              "name": "context",
+              "type": "rows",
+              "label": "Context",
+              "default": [],
+              "min": 0,
+              "max": 8,
+              "item": {
+                "audio": {
+                  "type": "media",
+                  "label": "Part",
+                  "default": null,
+                  "accepts": [
+                    "audio"
+                  ],
+                  "max_s": 600,
+                  "help": "A song or one of its parts; the rows are summed from 0 s."
+                }
+              },
+              "help": "What the new part plays against: the song, or its other parts (summed from 0 s)."
+            },
+            {
+              "name": "span",
+              "type": "span",
+              "label": "Range",
+              "default": null,
+              "help": "Where the part plays, in the context's seconds."
+            },
+            {
+              "name": "context_s",
+              "type": "float",
+              "label": "Around",
+              "default": 0,
+              "min": 0,
+              "max": 120,
+              "step": 1,
+              "help": "Seconds of the context each side of the range the model hears (0: all of it)."
+            },
+            {
+              "name": "steps",
+              "type": "int",
+              "label": "Steps",
+              "default": 0,
+              "auto": true,
+              "min": 1,
+              "max": 100,
+              "step": 1,
+              "help": "Auto: 8 turbo, 50 XL sft and 2B base."
+            },
+            {
+              "name": "guidance",
+              "type": "float",
+              "label": "Guidance",
+              "default": 7,
+              "min": 1,
+              "max": 15,
+              "step": 0.5,
+              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
+              "help": "Higher follows the style more closely."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "song",
+              "type": "Conditioning"
+            },
+            {
+              "name": "text",
+              "type": "Text"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "component": "transformer",
+          "help": "Makes one part (strings, drums, a vocal…) to fit a song: the song, or its other parts summed, is what it plays against; the part comes out alone, as long as the song, silent outside the range. 2B base only.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
           "kind": "ace-step/decode",
           "title": "Decode",
           "family": "ace-step",
@@ -7165,7 +7296,7 @@
             }
           ],
           "component": "vae",
-          "help": "Turns the latent into 48 kHz stereo with the VAE (tiled past 20 s), levelled to -1 dBFS peak; a repaint's or extend's kept parts are the source's own samples. A song with tagged lyrics carries its sections.",
+          "help": "Turns the latent into 48 kHz stereo with the VAE (tiled past 20 s), levelled to -1 dBFS peak; a repaint's or extend's kept parts are the source's own samples; a Lego part keeps its own level. A song with tagged lyrics carries its sections.",
           "sound": "music",
           "envs": [
             "torch"

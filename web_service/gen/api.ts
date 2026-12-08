@@ -4415,6 +4415,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/mixer/mixes/{mix_id}/regenerate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.155: make a range (or the whole) of a clip again: its runs, then the result placed as its own clip
+         * @description contracts/README.md, Mixer: regenerate (plan 66). Repaint, Cover or New take on one clip, or one range on several
+         *     stems of one song (one run serves them all). A stem goes Via song by default (its source song repainted or
+         *     covered, split again, the stem's part kept); Stem only, and a track that is not a stem, work on the clip's take.
+         *     202 `MixRegen` (state running); the result is placed at the mix's latest revision as one revision by studio
+         *     (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)`, `Can't regenerate: …` (no runner
+         *     that can, the model not on this Mac; as Split stems). 422 `Music only`, `Range 3-90 s`, `Outside the clip`,
+         *     `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base): `new_part`
+         *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
+         *     against its song's other stems. 422 `Name the part`, `One clip for a new part`, `16 tracks at most`, `Lego
+         *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`.
+         */
+        post: operations["studioRegenerateMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/regenerate/{regen_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** From 1.155: stop a running regenerate (its open runs cancelled) or clear a failed one; takes already made stay */
+        delete: operations["studioStopRegenerate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/files/{path}": {
         parameters: {
             query?: never;
@@ -11838,6 +11884,11 @@ export interface components {
          */
         MixStem: "vocals" | "drums" | "bass" | "guitar" | "piano" | "other";
         /**
+         * @description from 1.156: a part ACE-Step's Lego makes (its twelve tracks; a piano stem is keyboard)
+         * @enum {string}
+         */
+        LegoTrack: "vocals" | "backing_vocals" | "drums" | "bass" | "guitar" | "keyboard" | "percussion" | "strings" | "synth" | "fx" | "brass" | "woodwinds";
+        /**
          * @description from 1.150: htdemucs 4 stems (vocals, drums, bass, other); bs-roformer-sw 6 (plus guitar, piano)
          * @default htdemucs
          * @enum {string}
@@ -11940,6 +11991,8 @@ export interface components {
             /** @description seconds; both fades within the clip */
             fade_in?: number;
             fade_out?: number;
+            /** @description from 1.155: an equal-power crossfade of this many seconds into the clip that starts at its end on its track, centred on the cut (each plays d/2 past it); dropped when no clip starts there */
+            crossfade?: number;
         };
         /** @description 3 bands: low shelf, peak, high shelf (new: 0 dB at 120 Hz, 1.2 kHz, 8 kHz) */
         MixEQ: {
@@ -12025,16 +12078,96 @@ export interface components {
             doc: components["schemas"]["MixDoc"];
             /** @description its last clip's end */
             duration_s: number;
-            /** @description the takes the document names, by id (one deleted since is left out) */
+            /** @description the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions` */
             takes: {
                 [key: string]: components["schemas"]["MixTake"];
             };
+            /** @description from 1.155: a clip take's versions, oldest first (its stack's audio takes of the same stem part and length within 10 ms), only for a take that has more than itself; the `clip` op's `take_id` picks one */
+            versions?: {
+                [key: string]: string[];
+            };
+            /** @description from 1.155: its regenerates running or failed, oldest first (always sent) */
+            regens?: components["schemas"]["MixRegen"][];
             can_undo: boolean;
             can_redo: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        /** @description from 1.155: what to make again (contracts/README.md, Mixer: regenerate) */
+        MixRegenerate: {
+            /** @description the mix's current revision */
+            base_revision: number;
+            /** @description one clip, or stems of one song (one run serves them all; Via song only) */
+            clips: components["schemas"]["MixId"][];
+            /**
+             * @description repaint: the range made again; cover: in a new style (Keep); new_take: another take in the same style (a cover at Keep 0.9 with the source's own words); new_part (1.156, Lego): `track` made to fit the clip's song in the range, on a new track
+             * @enum {string}
+             */
+            mode: "repaint" | "cover" | "new_take" | "new_part";
+            /** @description mix seconds, with `to` (3-90 s, inside every clip); absent: the whole clip (cover and new_take only) */
+            from?: components["schemas"]["MixSeconds"];
+            to?: components["schemas"]["MixSeconds"];
+            /** @description the style (absent: the source song's own caption); Lego: the part's character (absent: the part's name) */
+            text?: string;
+            /** @description cover only: how close to stay (absent: 0.6) */
+            keep?: number;
+            /**
+             * @description a stem: song (its source repainted, split again; the default), stem (the stem itself; may add other instruments) or lego (1.156: the part made anew against the song's other stems on the mix; repaint and new_take); ignored for a track that is not a stem
+             * @enum {string}
+             */
+            via?: "song" | "stem" | "lego";
+            /**
+             * @description the ACE-Step model (absent: xl-turbo); Lego always runs on the 2B base
+             * @enum {string}
+             */
+            variant?: "turbo-2b" | "xl-turbo" | "xl-sft";
+            /**
+             * @description runs at once (absent: 1): the first done is placed, the other kept as a version
+             * @enum {integer}
+             */
+            takes?: 1 | 2;
+            /** @description from 1.156: new_part's part (required there; else not allowed) */
+            track?: components["schemas"]["LegoTrack"];
+        };
+        /** @description from 1.155: one regenerate as it goes */
+        MixRegen: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description a done one leaves the list (its result is on the mix)
+             * @enum {string}
+             */
+            state: "running" | "failed";
+            /**
+             * @description repaint: the ACE-Step runs (a cover too); split: the new song split again; place: the result going on the mix
+             * @enum {string}
+             */
+            step: "repaint" | "split" | "place";
+            /** @description of the current step's run */
+            progress: number;
+            /** @enum {string} */
+            mode: "repaint" | "cover" | "new_take" | "new_part";
+            /**
+             * @description stem also for a track that is not a stem (its own take); lego for new_part
+             * @enum {string}
+             */
+            via: "song" | "stem" | "lego";
+            /** @description from 1.156: the part Lego makes (new_part, via lego) */
+            track?: components["schemas"]["LegoTrack"];
+            clips: components["schemas"]["MixId"][];
+            /** @description mix seconds; null: the whole clip */
+            from: number | null;
+            to: number | null;
+            /** @description its runs so far, in order */
+            run_ids: string[];
+            /** @description GPU seconds it should take when warm (plan 66's measured rates) */
+            estimate_s: number;
+            /** @description failed: why (a run's error, or `Clip changed · in Gallery` when the clip moved on: its takes stay) */
+            error?: string;
+            /** Format: date-time */
+            created_at: string;
         };
         /** @description from 1.149: what to render (contracts/README.md, Mixer: render) */
         MixRender: {
@@ -12190,6 +12323,13 @@ export interface components {
                 gain_db?: components["schemas"]["MixGain"] | null;
                 fade_in?: number | null;
                 fade_out?: number | null;
+                /** @description from 1.155: seconds into the clip starting at its end (0 or null takes it off) */
+                crossfade?: number | null;
+                /**
+                 * Format: uuid
+                 * @description from 1.155: another of its versions (Mix.versions; else 422 `Not a version of this clip`)
+                 */
+                take_id?: string;
             };
         } | {
             /** @constant */
@@ -20010,6 +20150,64 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioRegenerateMix: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixRegenerate"];
+            };
+        };
+        responses: {
+            /** @description the regenerate (running) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixRegen"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioStopRegenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+                /** @description a MixRegen's id (unknown or malformed = 404) */
+                regen_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description stopped */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             503: components["responses"]["Unavailable"];
         };
     };

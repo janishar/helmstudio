@@ -741,12 +741,14 @@ func (m Model) Plan(variant, precision, workflow string) (MemoryPlan, bool) {
 // no take; only a pipeline's judge, write and decide nodes run it.
 // IsRevoice: a Revoice workflow (API 1.122, contracts/README.md Revoice), a node whose kind ends in /revoice or
 // /revoice_scan or is revoice/scan; from API 1.124 an Upscale workflow too (a seedvr2/upscale or echo/upscale node,
-// never ltx/upscale); from API 1.150 a split (a node whose kind ends in /split: Stems). It runs only through its own
+// never ltx/upscale); from API 1.150 a split (a node whose kind ends in /split: Stems); from API 1.156 a Lego (a node
+// whose kind ends in /lego: the Mixer's New part). It runs only through its own
 // routes and dialog: never listed, never a use.
 func IsRevoice(nodes map[string]Node) bool {
 	for _, node := range nodes {
 		if strings.HasSuffix(node.Kind, "/revoice") || strings.HasSuffix(node.Kind, "/revoice_scan") || node.Kind == "revoice/scan" ||
-			node.Kind == "seedvr2/upscale" || node.Kind == "echo/upscale" || strings.HasSuffix(node.Kind, "/split") {
+			node.Kind == "seedvr2/upscale" || node.Kind == "echo/upscale" || strings.HasSuffix(node.Kind, "/split") ||
+			strings.HasSuffix(node.Kind, "/lego") {
 			return true
 		}
 	}

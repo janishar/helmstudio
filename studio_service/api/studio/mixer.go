@@ -146,13 +146,68 @@ func (s *Service) checkMixTakes(ctx context.Context, tx pgx.Tx, ownerID string, 
 		}
 	}
 	for _, tr := range doc.Tracks {
-		for _, c := range tr.Clips {
-			if t, ok := takes[c.TakeID]; ok && t.DurationS > 0 && c.Out > t.DurationS+0.01 {
+		for k, c := range tr.Clips {
+			t, ok := takes[c.TakeID]
+			if !ok || t.DurationS <= 0 {
+				continue
+			}
+			_, out := mixer.Xfades(tr, k)
+			switch {
+			case c.Out > t.DurationS+0.01:
 				return network.NewUnprocessableError(c.ID+" runs past its take's end.", nil)
+			case c.Out+out/2 > t.DurationS+0.01: // API 1.155: it plays half its crossfade past its out
+				return network.NewUnprocessableError(c.ID+"'s crossfade runs past its take's end.", nil)
 			}
 		}
 	}
+	return checkVersions(ctx, tx, before, doc)
+}
+
+// checkVersions refuses a clip whose take changed (the clip op's take_id, API 1.155) to a take that is not one of
+// its take's versions.
+func checkVersions(ctx context.Context, tx pgx.Tx, before, doc mixer.Doc) error {
+	swaps := map[[2]string]bool{}
+	var olds []string
+	for _, tr := range doc.Tracks {
+		for _, c := range tr.Clips {
+			if was, _ := before.Clip(c.ID); was != nil && was.TakeID != c.TakeID {
+				swaps[[2]string{was.TakeID, c.TakeID}] = true
+				olds = append(olds, was.TakeID)
+			}
+		}
+	}
+	if len(swaps) == 0 {
+		return nil
+	}
+	versions, err := mixVersions(ctx, tx, olds)
+	if err != nil {
+		return err
+	}
+	for pair := range swaps {
+		if !slices.Contains(versions[pair[0]], pair[1]) {
+			return network.NewUnprocessableError("Not a version of this clip", nil)
+		}
+	}
 	return nil
+}
+
+// mixVersions are each take of ids' versions (API 1.155), oldest first, for a take with more than itself: its
+// stack's ready audio takes of the same stem part (both none, or equal) and a length within 10 ms.
+func mixVersions(ctx context.Context, tx pgx.Tx, ids []string) (map[string][]string, error) {
+	type row struct {
+		ID       string
+		Versions []string
+	}
+	rows, err := collect[row](ctx, tx, `SELECT t.id::text, array_agg(v.id::text ORDER BY v.created_at, v.id)
+		FROM takes t JOIN takes v ON v.stack_id = t.stack_id AND v.owner_id = t.owner_id AND v.kind = 'audio' AND v.ready
+			AND v.deleted_at IS NULL AND coalesce(v.audio->>'stem', '') = coalesce(t.audio->>'stem', '')
+			AND abs(coalesce((v.audio->>'duration_s')::float8, 0) - coalesce((t.audio->>'duration_s')::float8, 0)) <= 0.01
+		WHERE t.id = ANY($1::uuid[]) AND t.kind = 'audio' GROUP BY t.id HAVING count(*) > 1`, ids)
+	out := map[string][]string{}
+	for _, r := range rows {
+		out[r.ID] = r.Versions
+	}
+	return out, err
 }
 
 // mixPointers are a revision's undo_to and redo_to.
@@ -188,8 +243,25 @@ func (s *Service) mixDTO(ctx context.Context, tx pgx.Tx, row mixRow, doc mixer.D
 	if err == nil {
 		out.CanRedo, err = mixKept(ctx, tx, row.ID, redo)
 	}
+	ids := mixer.TakeIDs(doc)
 	if err == nil {
-		out.Takes, _, err = s.mixTakes(ctx, tx, row.OwnerID, mixer.TakeIDs(doc))
+		out.Versions, err = mixVersions(ctx, tx, ids) // API 1.155: each version is one of the takes too
+	}
+	for _, vs := range out.Versions {
+		for _, v := range vs {
+			if !slices.Contains(ids, v) {
+				ids = append(ids, v)
+			}
+		}
+	}
+	if len(out.Versions) == 0 {
+		out.Versions = nil
+	}
+	if err == nil {
+		out.Takes, _, err = s.mixTakes(ctx, tx, row.OwnerID, ids)
+	}
+	if err == nil {
+		out.Regens, err = mixRegens(ctx, tx, row.ID)
 	}
 	return out, err
 }
@@ -395,15 +467,8 @@ func (s *Service) EditMix(ctx context.Context, caller common.Caller, id string, 
 			return staleMix(row)
 		}
 		before := row.doc()
-		doc := before
-		for i, op := range body.Ops {
-			r := mixer.Apply(doc, op)
-			if r.Error != "" {
-				return &MagicEditError{Detail: r.Error, OpIndex: i}
-			}
-			doc = r.Doc
-		}
-		if err := s.checkMixTakes(ctx, tx, row.OwnerID, before, doc); err != nil {
+		doc, err := s.applyMix(ctx, tx, row, before, body.Ops)
+		if err != nil {
 			return err
 		}
 		summary := mixer.Describe(before, doc)
@@ -444,6 +509,19 @@ func (s *Service) EditMix(ctx context.Context, caller common.Caller, id string, 
 		return err
 	})
 	return out, err
+}
+
+// applyMix applies ops in order to before (all or nothing) and checks the takes the result names.
+func (s *Service) applyMix(ctx context.Context, tx pgx.Tx, row mixRow, before mixer.Doc, ops []mixer.Op) (mixer.Doc, error) {
+	doc := before
+	for i, op := range ops {
+		r := mixer.Apply(doc, op)
+		if r.Error != "" {
+			return doc, &MagicEditError{Detail: r.Error, OpIndex: i}
+		}
+		doc = r.Doc
+	}
+	return doc, s.checkMixTakes(ctx, tx, row.OwnerID, before, doc)
 }
 
 // ListMixRevisions is the kept revisions below before (nil: all), newest first, at most limit.

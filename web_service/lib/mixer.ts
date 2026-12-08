@@ -596,3 +596,114 @@ export async function sendToMagic(
     throw e;
   }
 }
+// ------------------------------------------------------------------ regenerate (API 1.155, plan 66 phase 5)
+
+export type Regen = S<"MixRegen">;
+export type RegenMode = S<"MixRegenerate">["mode"];
+export type Variant = NonNullable<S<"MixRegenerate">["variant"]>;
+/** A range on one clip, or on stems of one song (a section's Repaint, flow 5): mix seconds. */
+export type Range = { clips: string[]; from: number; to: number };
+
+export const MODE_WORDS: Record<RegenMode, string> = {
+  repaint: "Repaint",
+  cover: "Cover",
+  new_take: "New take",
+  new_part: "New part",
+};
+/** Lego's parts (API 1.156, board RG6 Part ▾): ACE-Step's twelve tracks, in its order. */
+export type LegoTrack = S<"LegoTrack">;
+export const LEGO_TRACKS: LegoTrack[] = [
+  "vocals",
+  "backing_vocals",
+  "drums",
+  "bass",
+  "guitar",
+  "keyboard",
+  "percussion",
+  "strings",
+  "synth",
+  "fx",
+  "brass",
+  "woodwinds",
+];
+/** A part as a track's name (studio's partWord): "Strings", "Backing vocals", "FX". */
+export const partWord = (t: string) =>
+  t === "fx" ? "FX" : t[0].toUpperCase() + t.slice(1).replace(/_/g, " ");
+/** A stem's part as Lego names it (piano is keyboard; `other` has none). */
+export const LEGO_OF: Record<string, LegoTrack> = {
+  vocals: "vocals",
+  drums: "drums",
+  bass: "bass",
+  guitar: "guitar",
+  piano: "keyboard",
+};
+/** Model ▾ (board RG2): the variant, its word, its note. */
+export const VARIANTS: [Variant, string, string?][] = [
+  ["xl-turbo", "XL turbo"],
+  ["xl-sft", "XL sft", "best"],
+  ["turbo-2b", "2B turbo", "fast"],
+];
+
+/** A range edge snapped (plan 66 decision 9): to the beat when the mix has a bpm, else to 0.1 s. */
+export function snapTime(t: number, bpm?: number): number {
+  const step = bpm ? 60 / bpm : 0.1;
+  return Math.round(Math.max(0, Math.round(t / step) * step) * 1000) / 1000;
+}
+
+/** m:ss.t, the Inspector's From and To (board RG1 "0:48.0"). */
+export const clockTenths = (t: number) => {
+  const d = Math.round(Math.max(0, t) * 10);
+  return `${Math.floor(d / 600)}:${String(Math.floor((d % 600) / 10)).padStart(2, "0")}.${d % 10}`;
+};
+
+/** Warm GPU seconds of one run, studio's regenEstimate twin (plan 66's measured rates: a 30 s window repaint, the
+ * whole song for a cover; the split when Via song; Lego on the 2B base on the seconds heard, rangeS 0 the whole). */
+export function regenEstimate(
+  mode: RegenMode,
+  variant: Variant | "base-2b",
+  split: "htdemucs" | "bs-roformer-sw" | "",
+  songS: number,
+  rangeS: number,
+): number {
+  if (variant === "base-2b")
+    return Math.round(0.76 * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
+  let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0 }[variant];
+  let heardS = songS;
+  if (mode === "repaint") {
+    perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26 }[variant];
+    heardS = Math.min(songS, rangeS + 60);
+  }
+  let s = perS * heardS; // the split runs on the whole song
+  if (split === "htdemucs") s += 0.037 * songS;
+  else if (split === "bs-roformer-sw") s += 0.46 * songS;
+  return Math.round(s);
+}
+
+/** A clip take's versions (Mix.versions: oldest first, itself among them), or none. */
+export const versionsOf = (m: Pick<Mix, "versions">, take: string): string[] =>
+  m.versions?.[take] ?? [];
+/** A version's word: the first is the Original, then Take 2, Take 3… (board RG4). */
+export const versionWord = (i: number) => (i ? `Take ${i + 1}` : "Original");
+
+/** The regenerates on a clip (Mix.regens), running or failed. */
+export const regensOn = (m: Pick<Mix, "regens">, clip: string) =>
+  (m.regens ?? []).filter((g) => g.clips.includes(clip));
+
+/** POST …/regenerate at the mix's revision: the regenerate, running (README, Mixer: regenerate). */
+export const regenerate = (
+  m: Pick<Mix, "id" | "revision">,
+  body: Omit<S<"MixRegenerate">, "base_revision">,
+) =>
+  ok(
+    api.POST("/v1/studio/mixer/mixes/{mix_id}/regenerate", {
+      ...path(m.id),
+      body: { ...body, base_revision: m.revision },
+    }),
+  );
+/** DELETE …/regenerate/{id}: stops a running one, or clears a failed one. */
+export const stopRegen = (mixId: string, regenId: string) =>
+  ok(
+    api.DELETE("/v1/studio/mixer/mixes/{mix_id}/regenerate/{regen_id}", {
+      params: { path: { mix_id: mixId, regen_id: regenId } },
+    }),
+  );
