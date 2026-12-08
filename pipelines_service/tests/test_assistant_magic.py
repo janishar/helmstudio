@@ -56,3 +56,27 @@ def test_the_run_blocks_card_adds_them_after_runs():
     # make_views has no code rows
     views = magic_card({**c, "name": "make_views"}, {"plan": PLAN, "rest": rest, "frames": []})["card"]
     assert [r["label"] for r in views["rows"]] == ["Runs"]
+
+
+def test_the_mixer_cards():
+    """API 1.148 (plan 64, MixerBoard MX8): edit_mix and restore_mix ask with mix_edit, delete_mix with delete."""
+    from assistant_magic import magic_done
+
+    mid = "aaaaaaaa-0000-4000-8000-000000000001"
+    ops = [{"op": "track", "id": "t2", "set": {"gain_db": -4.5}}]
+    c = {"id": "c1", "name": "edit_mix", "args": {"mix_id": mid, "base_revision": 3, "ops": ops}}
+    card = magic_card(c, {"revision": 3, "diff": {}, "warnings": [], "summary": "Drums volume −1.5 → −4.5 dB"})["card"]
+    assert card["kind"] == "mix_edit" and card["rows"] == [{"label": "Change", "value": "Drums volume −1.5 → −4.5 dB"}]
+    assert card["mix"] == {"mix_id": mid, "base_revision": 3, "ops": ops} and "note" not in card
+    done = magic_done(c, {"result": {"revision": 4, "summary": "Drums volume −1.5 → −4.5 dB"}})
+    assert done["line"]["text"] == "Changed the mix · Drums volume −1.5 → −4.5 dB"
+    r = {"id": "c2", "name": "restore_mix", "args": {"mix_id": mid, "revision": 4, "to": 2}}
+    card = magic_card(r, {"revision": 4, "to": {"revision": 2, "by": "user", "via": "web", "ops_summary": "eq"}})[
+        "card"
+    ]
+    assert card["kind"] == "mix_edit" and card["mix"] == {"mix_id": mid, "base_revision": 4, "to": 2}
+    assert card["rows"][0]["value"] == "rev 2 · by you · eq"
+    d = {"id": "c3", "name": "delete_mix", "args": {"mix_id": mid}}
+    card = magic_card(d, {"name": "Hill theme mix", "tracks": 6, "duration_s": 192})["card"]
+    assert card["kind"] == "delete" and card["tags"] == ["can't be undone"] and card["rows"][1]["value"] == "6"
+    assert magic_done(d, {"error": "not found"})["line"]["text"] == "Could not delete the mix · not found"

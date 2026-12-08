@@ -298,6 +298,8 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = s.exportTimelineTool(ctx, caller, req.Args)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
+	case isMixTool(req.Tool): // API 1.148: the Mixer's (edit_mix, restore_mix and delete_mix preview first)
+		out = s.mixTool(ctx, caller, req)
 	case isMagicTool(req.Tool):
 		out = s.magicTool(ctx, caller, req, nil)
 	default:

@@ -174,6 +174,27 @@ MIDI in this plan).
 
 Board additions for 3, 4 and 6 are drawn (39265a4b). 
 
+## Built
+
+Phases 1 and 2 (2026-12-08, branch feat/mixer-store; alpha.13 row 7). API 1.148: `/v1/studio/mixer/mixes` (list,
+create empty, from audio takes or a document, get, rename, delete, edits with dry run, revisions, undo, redo,
+restore), `MixDoc` and 23 ops (contracts/README.md, Mixer); studio `api/mixer`, migration 00088; tools list_mixes,
+create_mix, show_mix, try_mix_edit, edit_mix, mix_revisions, restore_mix, delete_mix (assistant and mcp); the
+`mixer` screen's actions and menu ids in tools/actions.json. Decisions taken while building:
+
+- Times are seconds (kept to the ms), not frames: a mix has no fps.
+- Effects are absent (no chip value) or set with `on` (Bypass); an op's `set` merges over what is there, null is
+  Reset. Defaults: EQ 0 dB at 120 Hz, 1.2 kHz, 8 kHz; compressor -18 dB 3:1; reverb send -18 dB; delay 1/8, 35 %,
+  20 %; limiter -1 dB 50 ms; a new mix's master -14 LUFS with its limiter on.
+- One reverb bus: its room (`reverb_kind` room, hall, plate) is the mix's, set with the `mix` op with `bpm`.
+- Automation lanes are set whole (`automation` op); the delay lane automates the delay's mix.
+- Clips are audio takes only (a video's sound waits for a Detach-like step); a clip's out within its take is a 422.
+- Undo and redo routes added (the board's ↶ ↷); snapshots left out (Versions lists revisions).
+- The Assistant's edit_mix and restore_mix ask with a new card `mix_edit` (MX8), delete_mix with `delete`;
+  create_mix needs no card. The card's look on the page comes with phase 3.
+- No fixture replay with the web yet: `lib/mixer.ts` (phase 3) adds `fixtures/mixer/edits.json` as Magic's.
+- No design-system change: nothing on screen changed in these phases.
+
 ## Alternatives (2026-12-08)
 
 Owner: "any other laternaitive to this repo any where similar features". Research only. Copy = can code go into our

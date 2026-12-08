@@ -469,9 +469,10 @@
             "plugin",
             "board_edit",
             "magic_run",
-            "send"
+            "send",
+            "mix_edit"
           ],
-          "description": "from API 1.61 plugin: a plugin tool with a risk flag asks first; from API 1.87 board_edit (edit_board, restore_board), magic_run (run_blocks above the limit) and send (send_to_timeline): Magic: the Assistant"
+          "description": "from API 1.61 plugin: a plugin tool with a risk flag asks first; from API 1.87 board_edit (edit_board, restore_board), magic_run (run_blocks above the limit) and send (send_to_timeline): Magic: the Assistant; from API 1.148 mix_edit (edit_mix, restore_mix): Mixer"
         },
         "title": {
           "type": "string",
@@ -555,6 +556,38 @@
                 "type": "object"
               },
               "description": "MagicOp, as edit_board's"
+            },
+            "to": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "a restore: the revision it brings back"
+            }
+          }
+        },
+        "mix": {
+          "type": "object",
+          "required": [
+            "mix_id",
+            "base_revision"
+          ],
+          "additionalProperties": false,
+          "description": "from API 1.148, mix_edit: the mix the change is set on (the Mixer page with it open applies `ops` and shows them; Apply is Yes, Discard is Not now); a restore names none",
+          "properties": {
+            "mix_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "base_revision": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "ops": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object"
+              },
+              "description": "MixOp, as edit_mix's"
             },
             "to": {
               "type": "integer",
