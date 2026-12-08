@@ -889,10 +889,5 @@
  "docs": {
   "sections": []
  },
- "lastChange": {
-  "by": "Claude",
-  "at": "2026-12-08T18:00:00Z",
-  "via": "Claude Code",
-  "note": "Plan 62 as built (rounds 1-2, alpha.11 4616a2bc): As built sections on 35 component pages (ContextMenu meta, why tip, loading rows, Level slider, menus added; TakeCard, TakeTile, TimelineClip, ExportDialog, CanvasDialog, TimelineTools, PickerShell, PickerTile, Assistant, Settings, Modal, Toast, EmptyState and more); new Crumbs, StateDot, RowsBar, RowList, InspectorRow, ShortcutsSheet, NoticeBar, SettingsNav, SubmitEgress, MagicHeader, PipelineGraph, JudgeReview, Execution, ModelsPage, DesktopScreens; ok token; bundle.css classes for them"
- }
+ "lastChange": {"by": "Claude", "at": "2026-12-08T20:00:00Z", "via": "Claude Code", "note": "Mixer board approved (alpha.13 row 7, plan 64): new StemWaveform, SectionMarkers, MixerPlayhead, ChannelStrip, RotaryKnob, LevelMeter, MasterStrip; mx- classes in bundle.css; Mixer in the README index"}
 }

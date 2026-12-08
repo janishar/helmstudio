@@ -1,0 +1,27 @@
+> approved 2026-12-08, built in alpha.13 row 7
+
+# ChannelStrip
+
+One stem's strip in the console (`mx-st` in the `mx-con` well; board docs/mock/MixerBoard.dc.html, MX1 Mixer page, MX3 states and menus, MX5 automation, MX7 Parchment).
+
+## Anatomy (top to bottom)
+
+- **Well** `mx-con`: `in` ground, 12px padding, 10px gap, inset shadow; ends with the dashed **add** tile `mx-add` (44px, 1.5px `dash` border, "+") and the MasterStrip.
+- **Card** `mx-st`: 104px wide, `s2`, 1px `t1` 7% border, 20/20/20/8 corners, 10px 8px padding, 6px gap, two soft `shd` shadows.
+- **Colour bar** `mx-bar`: 30 × 5 pill in the stem gradient (`--c1`, `--c2`).
+- **Name** `nm`: 12px 700, ellipsis at 86px. **Source** `mx-src`: mono 10px `t2` ("♪ vocals", or the take's short name).
+- **Effect chips** `mx-fx`: EQ, Comp, Rev; 18px rows, 7px corners, 10px 700; off `t1` 5% and `t2`; on `a1` 18% on `s3`, `t1`; the amount on the right in mono 9px ("3:1", "−18"); `hot` (its popup open) a 1.5px `a1` ring. A click opens the effect popup; right-click Bypass, Copy, Paste, Reset.
+- **Pan** RotaryKnob (40px) and its readout.
+- **S M A** `mx-bt`: 24px squares, 8px corners, 11px 800, `t1` 7% and `t2` off. On: Solo `#f59e0b` on `#1c1206`, Mute `#f43f5e` on white, Automation `a2` on `on2`, each with a 2px 8px glow of its colour.
+- **Fader** `mx-fd` (`--fh`, 120px): the dB scale `mx-sc` (mono 8px `t2`, "0" in `t1b` 700; +6, 0, −6, −12, −24, −∞), the 6px track `mx-ft` (`t1` 10%) with the 0 dB tick `un` and the fill `fl` (`a1` 40%) up to the cap, the 18px round cap `mx-th` (`a1`, a 3px `s2` ring, a 12px `a1` glow, a 2px grip line), then the LevelMeter.
+- **dB** `mx-db`: mono 700 11px `t1b`, tabular ("−3.0"; "0.0" in `a1` with `u`; over 0 in `#f43f5e` with `bad`).
+
+## States (MX3)
+
+Normal; **muted** (M on, card `dimd` at .45); **soloed** (S on, the others' pills dimmed); **clipping** (clip light on, dB `bad`); **automated** (A on, the cap `au` in `a2` with its glow; the lane opens under the track, MX5); **selected** `sel` (`0 0 0 2px t1` ring; the Inspector shows it).
+
+Right-click (shared ContextMenu, MX3): Rename, Colour ›, Duplicate, Split stems, Regenerate part › (Repaint section, Cover, New take), Show in Gallery, Delete (red, last).
+
+## Themes
+
+Every surface is a token; the stem colours, S and M colours and LED colours are fixed. Parchment (MX7): white cards on the `in` well, `a1` brick red.
