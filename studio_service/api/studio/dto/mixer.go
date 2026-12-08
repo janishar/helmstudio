@@ -91,6 +91,31 @@ func (b *MixPatch) Validate() string {
 	return boardName(b.Name)
 }
 
+// MixRender is POST /mixer/mixes/{id}/render (API 1.149).
+type MixRender struct {
+	Revision int      `json:"revision"`
+	Mode     string   `json:"mode"`
+	LUFS     *float64 `json:"lufs"`
+	Name     *string  `json:"name"`
+}
+
+// Validate checks the mode, and lufs (master only) and name (send only).
+func (b *MixRender) Validate() string {
+	switch {
+	case b.Revision < 1:
+		return "revision is required"
+	case !slices.Contains(mixer.RenderModes, b.Mode):
+		return "mode is mix, master, stems or send"
+	case b.LUFS != nil && b.Mode != "master":
+		return "lufs is for a master"
+	case b.LUFS != nil && !slices.Contains(mixer.LUFS, *b.LUFS):
+		return "lufs is -14, -16 or -9"
+	case b.Name != nil && b.Mode != "send":
+		return "name is for a send"
+	}
+	return boardName(b.Name)
+}
+
 // MixEdits is POST /mixer/mixes/{id}/edits.
 type MixEdits struct {
 	BaseRevision int        `json:"base_revision"`
