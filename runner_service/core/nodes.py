@@ -1,6 +1,6 @@
 """The core nodes (schemas in core/nodes.yaml): `prompt` (Text), `seed` (Seed: an int, already resolved by
 graph.resolve), `canvas` (Canvas: {"width", "height", "mode"}), `image` (Image: its param, already fetched and
-decoded by core.images), `output` (stores an Image, a Video or an Audio as a run output) and `answer` (a text workflow's
+decoded by core.images), `output` (stores an Image, a Video, an Audio or (API 1.151) an Svg as a run output) and `answer` (a text workflow's
 sink: its text becomes the run's answer, sent on the terminal status)."""
 
 import io
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from core import media
+from core import media, svg
 from core.graph import RunError
 from core.images import thumb
 
@@ -79,6 +79,16 @@ def output(ctx, params: dict, inputs: dict) -> dict:
             height=media.height,
             thumb=thumb(media, len(png)),
         )
+        return {}
+    if "svg" in media:  # API 1.151: an Svg value, sanitised, stored with its PNG poster (README, Image to SVG)
+        try:
+            text = svg.sanitise(media["svg"])
+            pic = svg.poster(text, media["width"], media["height"])
+        except svg.SvgError as e:
+            raise RunError(f"{ctx.node}: the SVG {e}") from None
+        png = _png(pic)
+        ctx.output(png, ext="png", kind="image", width=pic.width, height=pic.height, thumb=thumb(pic, len(png)),
+                   svg=text.encode())  # fmt: skip
         return {}
     if "wav" in media:
         data, audio = _wav(ctx, media)

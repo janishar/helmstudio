@@ -1,0 +1,60 @@
+# Unlimited-SVG (plan 65, API 1.151, contracts/README.md "Image to SVG"): an image take redrawn as an editable SVG.
+# The native runner runs upstream's remote code (vendor/, patched for transformers 5) in a child Python process
+# (child/to_svg.py on the runner's venv with the torch extra, which carries addict and easydict), so the runner loads
+# no component (`uses: []`) and peak_gb is the child's whole peak. Generates exactly the canonical unlimited-svg
+# fixtures (contracts/fixtures/registry/unlimited-svg.*.valid.json; tests/test_unlimited_svg.py).
+id: unlimited-svg-v1
+family: unlimited-svg
+title: Unlimited-SVG (To SVG)
+media: [image]
+runtimes:
+  native: {env: native, devices: [mps, cuda]}   # MPS measured (plan 65 phase 0); CUDA untested (backlog)
+licences:
+  unlimited-svg: {title: "Unlimited-SVG weights and code: MIT", url: https://huggingface.co/baidu/Unlimited-SVG}
+model:
+  help: "Unlimited-SVG redraws an image as an SVG: shapes, paths and real text, few of them."
+  variant: {label: Model}
+  precision:
+    label: Precision
+    default: bf16
+    help: "bf16 on MPS and CUDA: the same drawing as fp32 (phase 0), 1.5x faster, half the memory. Not a choice."
+variants:
+  # baidu/Unlimited-SVG at the Hub's main on 2026-12-08 (the copy on the T9). Byte counts from the files on disk.
+  base:
+    dir: Unlimited-SVG
+    title: Unlimited-SVG
+    source: {repo: baidu/Unlimited-SVG, revision: b639846504cd82058351bd2db65da17c4a848b6c,
+             allow_patterns: [config.json, configuration.json, processor_config.json, special_tokens_map.json,
+                              tokenizer.json, tokenizer_config.json, model.safetensors.index.json,
+                              model-00001-of-000001.safetensors, LICENSE, README.md],
+             licence: unlimited-svg, must_accept: true, gated: false, bytes: 6683931847}
+# presence, bytes and downloads only: the child loads them (native.py hands it the folder)
+components:
+  weights: {files: [model-00001-of-000001.safetensors], dtype: bf16, precision: [bf16]}
+stages:
+  to_svg:
+    title: To SVG
+    component: whole model
+    help: "Redraws the image take as an SVG (Unlimited-SVG): its PNG poster is the take's picture. Exact for logos, text and diagrams; Loose for photos and painted art."
+    uses: []
+    inputs: {model: Model}
+    outputs: {svg: Svg, report: Text}
+    reports: [report]
+    params:
+      source: {type: image, label: Take, default: null, help: "The image take."}
+      detail: {type: enum, label: Detail, default: exact, enum: [exact, loose],
+               option_help: {exact: "logos, text", loose: "photos, art"},
+               help: "exact: temperature 0; loose: 0.6 (the model card's ranges)."}
+      max_tokens: {type: int, label: Length cap, default: 30000, min: 2000, max: 30000, step: 1000,
+                   help: "The most SVG tokens; past it the run fails Incomplete SVG. About 50 a second."}
+    phases: [{id: load, label: Load model}, {id: draw, label: Draw}, {id: check, label: Check}]
+    # measured (plan 65 phase 0, MPS, bf16): 15.2 GB peak (torch's driver memory; the 2048² vision prefill sets it,
+    # whatever the image), the process itself about 1 GB
+    peak_gb: "15.5"
+
+# The assistant's recipes (API 1.71)
+recipes:
+  - {name: to-svg-logo, title: To SVG (logo), workflow: to-svg, params: {to_svg.detail: exact},
+     note: "Logos, icons, title art, text and diagrams: Exact, the same drawing every time."}
+  - {name: to-svg-art, title: To SVG (art), workflow: to-svg, params: {to_svg.detail: loose},
+     note: "Photos and painted art: Loose (temperature 0.6), fewer loops; still heavy."}

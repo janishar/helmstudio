@@ -144,7 +144,8 @@ class Consumer:
             await events.status("running")
             log.info("run %s: running (seed %s)", run_id, ctx.seed)
 
-            async def output(index: int, body: bytes, *, ext: str, poster=None, last=None, thumb=None, **meta) -> None:
+            async def output(index: int, body: bytes, *, ext: str, poster=None, last=None, thumb=None, svg=None,
+                             **meta) -> None:  # fmt: skip
                 key = f"{data['output_prefix']}{index}.{ext}"
 
                 async def upload() -> None:
@@ -153,6 +154,10 @@ class Consumer:
                         tkey, (webp, tw, th) = f"{data['output_prefix']}{index}.thumb.webp", thumb
                         await self.store.put(tkey, webp, "image/webp")
                         meta["thumb"] = {"key": tkey, "width": tw, "height": th, "bytes": len(webp)}
+                    if svg is not None:  # API 1.151: <prefix><n>.svg first (README, Image to SVG)
+                        skey = f"{data['output_prefix']}{index}.svg"
+                        await self.store.put(skey, svg, "image/svg+xml")
+                        meta.update(format="svg", svg={"key": skey, "bytes": len(svg)})
                     # a video: its poster and last frame first, <prefix><n>.{poster,last}.png at the video's size
                     for name, png in (("poster", poster), ("last", last)):
                         if png is not None:

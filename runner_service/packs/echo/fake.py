@@ -513,6 +513,23 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
 
 
+def to_svg(ctx, params: dict, inputs: dict) -> dict:
+    """The fake To SVG (contracts/README.md, Image to SVG): the take's mean colour as a rectangle, a white circle and
+    `<w>x<h>` as text, an SVG at the take's size; the report as the real one's."""
+    img, detail = params["source"], params["detail"]
+    _steps(ctx, params)
+    w, h = img.size
+    r, g, b = img.convert("RGB").resize((1, 1), Image.Resampling.BOX).getpixel((0, 0))
+    text = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">'
+            f'<rect width="{w}" height="{h}" fill="#{r:02x}{g:02x}{b:02x}"/>'
+            f'<circle cx="{w / 2:g}" cy="{h / 2:g}" r="{min(w, h) / 4:g}" fill="#ffffff"/>'
+            f'<text x="{w / 2:g}" y="{h - 8}" text-anchor="middle" font-size="{max(8, min(w, h) // 10)}">{w}x{h}</text>'
+            "</svg>")  # fmt: skip
+    report = {"tokens": 64, "max_tokens": params["max_tokens"], "detail": detail,
+              "temperature": 0.6 if detail == "loose" else 0, "seconds": {}, "total_s": 0, "peak_gb": 0.01}  # fmt: skip
+    return {"svg": {"svg": text, "width": w, "height": h}, "report": json.dumps(report)}
+
+
 STEMS = ("vocals", "drums", "bass", "other", "guitar", "piano")
 
 
