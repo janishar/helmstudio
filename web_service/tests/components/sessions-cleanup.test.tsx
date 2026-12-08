@@ -11,6 +11,7 @@ import h3Nodes from "../../../contracts/fixtures/registry/minimax-h3.nodes.valid
 import h3Workflows from "../../../contracts/fixtures/registry/minimax-h3.workflows.valid.json";
 import { Create, type CreateInitial } from "@/components/create/create";
 import type { S } from "@/lib/api";
+import { why } from "./why";
 import { answer, take } from "./helpers";
 
 const events = vi.hoisted(() => ({ emit: (() => undefined) as (e: unknown) => void }));
@@ -211,20 +212,31 @@ describe("Create: the session menu", () => {
   // the popover (closed in jsdom, so out of the accessibility tree)
   const menu = () => document.getElementById("sessions")!;
 
+  // a row's ⋯ opens the shared menu (RedesignCreateDeep CD12); the menu sits in the popover
+  const press = (title: string, item: string) => {
+    fireEvent.click(
+      within(menu()).getByRole("button", { name: `More for ${title}`, hidden: true }),
+    );
+    const it = within(menu()).getByRole("menuitem", { name: new RegExp(`^${item}`), hidden: true });
+    fireEvent.click(it);
+    return it;
+  };
+  const rename = () => press("Fox in the snow", "Rename");
+
   it("Rename: Enter saves, Esc and blank keep the old title", async () => {
     const { patch } = start();
     const m = within(menu());
-    fireEvent.click(m.getByRole("button", { name: "Rename Fox in the snow", hidden: true }));
+    rename();
     const box = m.getByLabelText("Session title");
     fireEvent.keyDown(box, { key: "Escape" });
     expect(m.queryByLabelText("Session title")).toBeNull();
 
-    fireEvent.click(m.getByRole("button", { name: "Rename Fox in the snow", hidden: true }));
+    rename();
     fireEvent.change(m.getByLabelText("Session title"), { target: { value: "   " } });
     fireEvent.submit(m.getByLabelText("Session title"));
     expect(patch).not.toHaveBeenCalled();
 
-    fireEvent.click(m.getByRole("button", { name: "Rename Fox in the snow", hidden: true }));
+    rename();
     fireEvent.change(m.getByLabelText("Session title"), { target: { value: " Red fox " } });
     fireEvent.submit(m.getByLabelText("Session title"));
     await waitFor(() => expect(screen.getAllByText("Red fox").length).toBeGreaterThan(0));
@@ -237,22 +249,16 @@ describe("Create: the session menu", () => {
   it("Delete is greyed while a run of the session is going", async () => {
     start({}, [run("q1", "running", { session_id: "s2" })]);
     fireEvent.click(screen.getByRole("button", { name: /^Session: Fox in the snow/ }));
-    const d = await within(menu()).findByRole("button", {
-      name: "Delete Neon alley at night",
-      hidden: true,
-    });
-    await waitFor(() => expect(d.getAttribute("aria-disabled")).toBe("true"));
-    expect(d.title).toBe("Stop its runs first");
-    expect(within(menu()).getByText("running")).toBeTruthy();
-    fireEvent.click(d);
+    expect(await within(menu()).findByText("running")).toBeTruthy();
+    const d = press("Neon alley at night", "Delete");
+    expect(d.getAttribute("aria-disabled")).toBe("true");
+    expect(why(d)).toBe("Stop its runs first");
     expect(screen.queryByRole("dialog", { name: "Delete this session?" })).toBeNull();
   });
 
   it("Delete opens its card and Create opens the other session", async () => {
     const { del } = start();
-    fireEvent.click(
-      within(menu()).getByRole("button", { name: "Delete Fox in the snow", hidden: true }),
-    );
+    press("Fox in the snow", "Delete");
     const card = await screen.findByRole("dialog", { name: "Delete this session?" });
     expect(card.textContent).toContain(
       "Fox in the snow: its runs go. Its takes stay in the gallery. This can't be undone.",
