@@ -93,12 +93,19 @@ import {
   type CodeForm,
 } from "@/lib/code";
 import { DeleteCard, SessionMenu, TileMenu, firstHint } from "@/components/create/sessions";
-import { openMenu, type Item } from "@/components/context-menu";
+import { menuGroups, openMenu, type Item } from "@/components/context-menu";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
-import { codeActions, takeActions } from "@/components/take/dialogs";
+import { takeGroups } from "@/components/take/dialogs";
 import { ElementsPicker } from "@/components/create/elements";
-import { AddToTimeline, AddedNote, addToTimeline } from "@/components/timeline/add";
+import {
+  AddToTimeline,
+  AddedNote,
+  addToTimeline,
+  addToTimelineItem,
+  sequencesForMenu,
+  type Seq,
+} from "@/components/timeline/add";
 import { LooksPicker, LooksSection, QuickTiles } from "@/components/create/looks";
 import { LyricsBox, MentionChips, insertAtCaret } from "@/components/create/prompt";
 import { VariationCard, WavePlayer, usePlayer } from "@/components/create/audio";
@@ -1819,103 +1826,109 @@ export function Create({
         (a) => !video || !!uses?.some((o) => o.action === a),
       );
       const by = actionOffers(uses ?? [], acts, takeWorkflow(t)?.family);
-      return [
-        {
-          id: "take.play",
-          label: "Play",
-          icon: Play,
-          keys: "Space",
-          onPick: () => {
-            setSelected(t.id);
-            setSourceView(false);
-            setAutoplay(t.id);
-          },
-        },
-        t.kind === "video" && {
-          id: "take.full_screen",
-          label: "Full screen",
-          icon: Maximize,
-          keys: "F",
-          onPick: () => (setSelected(t.id), setFull(true)),
-        },
-        t.kind === "video" &&
-          pictures.length > 1 && {
-            id: "take.compare",
-            label: "Compare",
-            icon: Columns2,
-            onPick: () => (setSelected(t.id), setComparing(true)),
-          },
-        ...takeActions(t, { onError: setError }), // plan 56; plan 59 phase 4: a code take's rows
-        reuseItem(t),
-        uses === null
-          ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
-          : {
-              id: "take.use_in",
-              label: "Use in",
-              icon: ArrowRight,
-              items: [
-                {
-                  id: "take.use_in.timeline",
-                  label: "Timeline",
-                  onPick: () =>
-                    void addToTimeline([t.id], t.kind === "audio")
-                      .then((r) => setAdded({ ...r, n: 1 }))
-                      .catch((err) => setError(message(err))),
-                },
-                ...uses
-                  .filter((o) => !o.action || !acts.includes(o.action))
-                  .map((o) => ({
-                    id: `take.use_in.${o.workflow_id}.${o.param}`,
-                    label: offerLabel(o),
-                    onPick: () => applyOffer(o),
-                  })),
-              ],
+      const g = takeGroups(t, { onError: setError }); // plan 56; plan 59 phase 4: a code take's rows
+      // the shared group order (Menus 1.2)
+      return menuGroups({
+        open: [
+          {
+            id: "take.play",
+            label: "Play",
+            icon: Play,
+            keys: "Space",
+            onPick: () => {
+              setSelected(t.id);
+              setSourceView(false);
+              setAutoplay(t.id);
             },
-        "-",
-        ...acts.map((a): Item => {
-          const o = by[a];
-          return o
-            ? {
-                id: `take.${a.toLowerCase()}`,
-                label: `${a}…`,
-                onPick: () => {
-                  if (a === "Repaint") return startRepaint(o);
-                  setSelected(t.id);
-                  // the popup over its strip button, once the take is the shown one and its offers are read (a
-                  // strip tile's take is not shown yet: its button comes with them; given up after about 2 s)
-                  const open = (n: number) => {
-                    const el = document.getElementById(`offer-${a.toLowerCase()}`);
-                    if (el?.showPopover) el.showPopover();
-                    else if (n > 0) requestAnimationFrame(() => open(n - 1));
-                  };
-                  requestAnimationFrame(() => open(120));
-                },
-              }
-            : {
-                id: `take.${a.toLowerCase()}`,
-                label: `${a}…`,
-                off: uses === null ? "Reading what it fits" : `Not on ${takeModel(t)}`,
-              };
-        }),
-        cls === "sound" &&
-          !!video && {
-            id: "take.save_with_video",
-            label: muxing === t.id ? "Saving with the video…" : "Save with the video",
-            icon: Film,
-            off: muxing === t.id ? "Saving" : undefined,
-            onPick: () => void saveWithVideo(t, video),
           },
-        t.kind === "video" &&
-          !!sib && {
-            id: "take.sound_only",
-            label: "Sound only",
-            icon: AudioLines,
-            onPick: () => (setSelected(sib.id), setSourceView(false)),
+          t.kind === "video" && {
+            id: "take.full_screen",
+            label: "Full screen",
+            icon: Maximize,
+            keys: "F",
+            onPick: () => (setSelected(t.id), setFull(true)),
           },
-        downloadItem(t),
-        "-",
-        del,
-      ];
+          t.kind === "video" &&
+            pictures.length > 1 && {
+              id: "take.compare",
+              label: "Compare",
+              icon: Columns2,
+              onPick: () => (setSelected(t.id), setComparing(true)),
+            },
+        ],
+        run: [...g.run, reuseItem(t)],
+        take: [
+          ...g.take,
+          ...acts.map((a): Item => {
+            const o = by[a];
+            return o
+              ? {
+                  id: `take.${a.toLowerCase()}`,
+                  label: `${a}…`,
+                  onPick: () => {
+                    if (a === "Repaint") return startRepaint(o);
+                    setSelected(t.id);
+                    // the popup over its strip button, once the take is the shown one and its offers are read (a
+                    // strip tile's take is not shown yet: its button comes with them; given up after about 2 s)
+                    const open = (n: number) => {
+                      const el = document.getElementById(`offer-${a.toLowerCase()}`);
+                      if (el?.showPopover) el.showPopover();
+                      else if (n > 0) requestAnimationFrame(() => open(n - 1));
+                    };
+                    requestAnimationFrame(() => open(120));
+                  },
+                }
+              : {
+                  id: `take.${a.toLowerCase()}`,
+                  label: `${a}…`,
+                  off: uses === null ? "Reading what it fits" : `Not on ${takeModel(t)}`,
+                };
+          }),
+          cls === "sound" &&
+            !!video && {
+              id: "take.save_with_video",
+              label: muxing === t.id ? "Saving with the video…" : "Save with the video",
+              icon: Film,
+              off: muxing === t.id ? "Saving" : undefined,
+              onPick: () => void saveWithVideo(t, video),
+            },
+          t.kind === "video" &&
+            !!sib && {
+              id: "take.sound_only",
+              label: "Sound only",
+              icon: AudioLines,
+              onPick: () => (setSelected(sib.id), setSourceView(false)),
+            },
+        ],
+        links: [
+          {
+            id: "take.use_in",
+            label: "Use in",
+            icon: ArrowRight,
+            items: [
+              {
+                id: "take.use_in.timeline",
+                label: "Timeline",
+                onPick: () =>
+                  void addToTimeline([t.id], t.kind === "audio")
+                    .then((r) => setAdded({ ...r, n: 1 }))
+                    .catch((err) => setError(message(err))),
+              },
+              ...(uses === null
+                ? [{ label: "", loading: true }]
+                : uses
+                    .filter((o) => !o.action || !acts.includes(o.action))
+                    .map((o) => ({
+                      id: `take.use_in.${o.workflow_id}.${o.param}`,
+                      label: offerLabel(o),
+                      onPick: () => applyOffer(o),
+                    }))),
+            ],
+          },
+        ],
+        organise: [downloadItem(t)],
+        end: [del],
+      });
     };
     return {
       title,
@@ -1955,92 +1968,121 @@ export function Create({
       onPick: () => setDeleting(t ? { take: t } : { run: it.run! }),
     };
     const stage = !tile && t?.id === shownTake?.id;
-    const items = (uses: S<"TakeOffer">[] | null): Item[] => [
-      tile && {
-        id: "take.show",
-        label: "Show",
-        icon: Eye,
-        onPick: () => (setSelected(id), setSourceView(false)),
-      },
-      t && {
-        id: "take.full_screen",
-        label: "Full screen",
-        icon: Maximize,
-        keys: "F",
-        onPick: () => (setSelected(t.id), setFull(true)),
-      },
-      stage &&
-        pictures.length > 1 &&
-        pictures.includes(t!) && {
-          id: "take.compare",
-          label: "Compare",
-          icon: Columns2,
-          onPick: () => setComparing((c) => !c),
-        },
-      ...(t ? takeActions(t, { code: false }) : []), // plan 56
-      t && reuseItem(t),
-      stage &&
-        shownWorkflow &&
-        (t?.made_with || shown) && {
-          id: "take.explain_run",
-          label: "Explain run",
-          icon: MessageCircleQuestion,
-          onPick: () => setExplaining(true),
-        },
+    const g = t ? takeGroups(t, { onError: setError }) : { run: [], take: [] }; // plan 56, plan 59 phase 4
+    const add = (to: string) =>
       t &&
-        t.kind !== "audio" && {
-          id: "take.star",
-          label: t.starred ? "Starred" : "Star",
-          icon: Star,
-          checked: t.starred,
-          onPick: () => void star(t),
-        },
-      ...(t ? codeActions(t, { onError: setError }) : []), // plan 59 phase 4: after Star (frame 4)
-      "-",
-      stage &&
-        extendOffer && {
-          id: "take.extend",
-          label: "Extend",
-          icon: StepForward,
-          onPick: () => applyOffer(extendOffer),
-        },
-      t && {
-        id: "take.add_to_timeline",
-        label: "Add to timeline",
-        icon: Plus,
-        onPick: () =>
-          void addToTimeline([t.id], t.kind === "audio")
-            .then((r) => setAdded({ ...r, n: 1 }))
-            .catch((err) => setError(message(err))),
-      },
-      t &&
-        (uses === null
-          ? { id: "take.use_in", label: "Use in", icon: ArrowRight, off: "Reading what it fits" }
-          : uses.length > 0 && {
-              id: "take.use_in",
-              label: "Use in",
-              icon: ArrowRight,
-              items: uses.map((o) => ({
-                id: `take.use_in.${o.workflow_id}.${o.param}`,
-                label: offerLabel(o),
-                onPick: () => applyOffer(o),
-              })),
-            }),
-      "-",
-      del,
-    ];
+      void addToTimeline([t.id], t.kind === "audio", to)
+        .then((r) => setAdded({ ...r, n: 1 }))
+        .catch((err) => setError(message(err)));
+    // the shared group order (Menus 1.2)
+    const items = (uses: S<"TakeOffer">[] | null, seqs: Seq[] | null): Item[] =>
+      menuGroups({
+        open: [
+          tile && {
+            id: "take.show",
+            label: "Show",
+            icon: Eye,
+            onPick: () => (setSelected(id), setSourceView(false)),
+          },
+          t && {
+            id: "take.full_screen",
+            label: "Full screen",
+            icon: Maximize,
+            keys: "F",
+            onPick: () => (setSelected(t.id), setFull(true)),
+          },
+          stage &&
+            pictures.length > 1 &&
+            pictures.includes(t!) && {
+              id: "take.compare",
+              label: "Compare",
+              icon: Columns2,
+              onPick: () => setComparing((c) => !c),
+            },
+        ],
+        run: [
+          ...g.run,
+          t && reuseItem(t),
+          stage &&
+            extendOffer && {
+              id: "take.extend",
+              label: "Extend",
+              icon: StepForward,
+              onPick: () => applyOffer(extendOffer),
+            },
+        ],
+        take: [
+          ...g.take,
+          stage &&
+            shownWorkflow &&
+            (t?.made_with || shown) && {
+              id: "take.explain_run",
+              label: "Explain run",
+              icon: MessageCircleQuestion,
+              onPick: () => setExplaining(true),
+            },
+        ],
+        links: t
+          ? [
+              // Menus 1.3: always a submenu (skeleton rows while read, greyed Nothing fits)
+              {
+                id: "take.use_in",
+                label: "Use in",
+                icon: ArrowRight,
+                items:
+                  uses === null
+                    ? [
+                        { label: "", loading: true },
+                        { label: "", loading: true },
+                      ]
+                    : uses.length
+                      ? uses.map((o) => ({
+                          id: `take.use_in.${o.workflow_id}.${o.param}`,
+                          label: offerLabel(o),
+                          onPick: () => applyOffer(o),
+                        }))
+                      : [
+                          {
+                            id: "take.use_in.none",
+                            label: "Nothing fits",
+                            off: "No workflow takes it",
+                          },
+                        ],
+              },
+              addToTimelineItem(seqs, add),
+            ]
+          : [],
+        organise: [
+          t &&
+            t.kind !== "audio" && {
+              id: "take.star",
+              label: t.starred ? "Starred" : "Star",
+              icon: Star,
+              checked: t.starred,
+              onPick: () => void star(t),
+            },
+        ],
+        end: [del],
+      });
+    const known = t ? (stage ? offers : null) : [];
     return {
       title,
-      items: items(t ? (stage ? offers : null) : []),
-      load:
-        !t || (stage && offers)
-          ? undefined
-          : () =>
-              ok(
-                api.GET("/v1/studio/takes/{take_id}/uses", { params: { path: { take_id: t.id } } }),
-              )
-                .then((r) => items(r.uses))
-                .catch(() => items([])),
+      items: items(known, null),
+      load: !t
+        ? undefined
+        : () =>
+            Promise.all([
+              known
+                ? Promise.resolve(known)
+                : ok(
+                    api.GET("/v1/studio/takes/{take_id}/uses", {
+                      params: { path: { take_id: t.id } },
+                    }),
+                  )
+                    .then((r) => r.uses)
+                    .catch(() => []),
+              sequencesForMenu().catch(() => []),
+            ]).then(([u, q]) => items(u, q)),
     };
   }
   /** Opens a take's menu (as takeMenuOf builds it), then its offers once read. */

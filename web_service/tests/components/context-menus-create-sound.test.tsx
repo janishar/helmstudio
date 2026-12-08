@@ -122,12 +122,12 @@ describe("Create's music and sound menus", () => {
     await waitFor(() => expect(item("Repaint…").getAttribute("aria-disabled")).toBeNull());
     expect(labels()).toEqual([
       "Play",
-      "What went in", // plan 56
       "Reuse settings",
-      "Use in",
+      "What went in", // plan 56
       "Repaint…",
       "Cover…",
       "Extend…",
+      "Use in",
       "Download",
       "Delete",
     ]);
@@ -151,12 +151,12 @@ describe("Create's music and sound menus", () => {
     await waitFor(() => expect(item("Vary…").getAttribute("aria-disabled")).toBeNull());
     expect(labels()).toEqual([
       "Play",
-      "What went in",
       "Reuse settings",
-      "Use in",
+      "What went in",
       "Repaint…",
       "Vary…",
       "Extend…",
+      "Use in",
       "Download",
       "Delete",
     ]);
@@ -186,13 +186,13 @@ describe("Create's music and sound menus", () => {
       },
     });
     rightClick(within(strip()).getByRole("button", { name: "Take, seed 7, 0:05" }));
-    await waitFor(() => expect(item("Use in").getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(labels()).toContain("Save with the video"));
     expect(labels()).toEqual([
       "Play",
-      "What went in",
       "Reuse settings",
-      "Use in",
+      "What went in",
       "Save with the video",
+      "Use in",
       "Download",
       "Delete",
     ]);
@@ -218,7 +218,7 @@ describe("Create's music and sound menus", () => {
     start([vid, fx], [run("f1", "echo-sound-video")]);
     rightClick(within(strip()).getByRole("button", { name: /with sound/ }));
     await waitFor(() => expect(labels()).toContain("Sound only"));
-    expect(labels()).toEqual(["Play", "Full screen", "Use in", "Sound only", "Download", "Delete"]);
+    expect(labels()).toEqual(["Play", "Full screen", "Sound only", "Use in", "Download", "Delete"]);
     fireEvent.click(item("Sound only"));
     expect(await screen.findByRole("group", { name: "Waveform of the take" })).toBeTruthy();
   });
