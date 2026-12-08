@@ -4432,7 +4432,10 @@ export interface paths {
          *     202 `MixRegen` (state running); the result is placed at the mix's latest revision as one revision by studio
          *     (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)`, `Can't regenerate: …` (no runner
          *     that can, the model not on this Mac; as Split stems). 422 `Music only`, `Range 3-90 s`, `Outside the clip`,
-         *     `Source deleted`, `Clips of different songs`, `That clip is gone.`.
+         *     `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.154 Lego (the 2B base): `new_part`
+         *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
+         *     against its song's other stems. 422 `Name the part`, `One clip for a new part`, `16 tracks at most`, `Lego
+         *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`.
          */
         post: operations["studioRegenerateMix"];
         delete?: never;
@@ -11864,6 +11867,11 @@ export interface components {
          */
         MixStem: "vocals" | "drums" | "bass" | "guitar" | "piano" | "other";
         /**
+         * @description from 1.154: a part ACE-Step's Lego makes (its twelve tracks; a piano stem is keyboard)
+         * @enum {string}
+         */
+        LegoTrack: "vocals" | "backing_vocals" | "drums" | "bass" | "guitar" | "keyboard" | "percussion" | "strings" | "synth" | "fx" | "brass" | "woodwinds";
+        /**
          * @description from 1.150: htdemucs 4 stems (vocals, drums, bass, other); bs-roformer-sw 6 (plus guitar, piano)
          * @default htdemucs
          * @enum {string}
@@ -12077,24 +12085,24 @@ export interface components {
             /** @description one clip, or stems of one song (one run serves them all; Via song only) */
             clips: components["schemas"]["MixId"][];
             /**
-             * @description repaint: the range made again; cover: in a new style (Keep); new_take: another take in the same style (a cover at Keep 0.9 with the source's own words)
+             * @description repaint: the range made again; cover: in a new style (Keep); new_take: another take in the same style (a cover at Keep 0.9 with the source's own words); new_part (1.154, Lego): `track` made to fit the clip's song in the range, on a new track
              * @enum {string}
              */
-            mode: "repaint" | "cover" | "new_take";
+            mode: "repaint" | "cover" | "new_take" | "new_part";
             /** @description mix seconds, with `to` (3-90 s, inside every clip); absent: the whole clip (cover and new_take only) */
             from?: components["schemas"]["MixSeconds"];
             to?: components["schemas"]["MixSeconds"];
-            /** @description the style (absent: the source song's own caption) */
+            /** @description the style (absent: the source song's own caption); Lego: the part's character (absent: the part's name) */
             text?: string;
             /** @description cover only: how close to stay (absent: 0.6) */
             keep?: number;
             /**
-             * @description a stem: song (its source repainted, split again; the default) or stem (the stem itself; may add other instruments); ignored for a track that is not a stem
+             * @description a stem: song (its source repainted, split again; the default), stem (the stem itself; may add other instruments) or lego (1.154: the part made anew against the song's other stems on the mix; repaint and new_take); ignored for a track that is not a stem
              * @enum {string}
              */
-            via?: "song" | "stem";
+            via?: "song" | "stem" | "lego";
             /**
-             * @description the ACE-Step model (absent: xl-turbo)
+             * @description the ACE-Step model (absent: xl-turbo); Lego always runs on the 2B base
              * @enum {string}
              */
             variant?: "turbo-2b" | "xl-turbo" | "xl-sft";
@@ -12103,6 +12111,8 @@ export interface components {
              * @enum {integer}
              */
             takes?: 1 | 2;
+            /** @description from 1.154: new_part's part (required there; else not allowed) */
+            track?: components["schemas"]["LegoTrack"];
         };
         /** @description from 1.153: one regenerate as it goes */
         MixRegen: {
@@ -12121,12 +12131,14 @@ export interface components {
             /** @description of the current step's run */
             progress: number;
             /** @enum {string} */
-            mode: "repaint" | "cover" | "new_take";
+            mode: "repaint" | "cover" | "new_take" | "new_part";
             /**
-             * @description stem also for a track that is not a stem (its own take)
+             * @description stem also for a track that is not a stem (its own take); lego for new_part
              * @enum {string}
              */
-            via: "song" | "stem";
+            via: "song" | "stem" | "lego";
+            /** @description from 1.154: the part Lego makes (new_part, via lego) */
+            track?: components["schemas"]["LegoTrack"];
             clips: components["schemas"]["MixId"][];
             /** @description mix seconds; null: the whole clip */
             from: number | null;

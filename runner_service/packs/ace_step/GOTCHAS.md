@@ -62,3 +62,6 @@
   18.7 GB (XL). XL sft (50 steps, APG): 20 s 55.4 s cold / 26.3 s warm (compose 15.7 s), 22.5 GB; 30 s 36.0 s
   warm (compose 23.1 s), 24.6 GB; 2 min 129 s (compose 94 s), 26.9 GB: about 1.2 s of work per second of song, 2.3
   to 2.5 times XL turbo's; Repaint, Cover and Extend of the 6 s song 9.6-10.8 s warm, 15.6 GB. A seed repeats bit for bit (every golden twice in one process).
+- Lego (plan 66 phase 7) runs only on the 2B base (base-2b, fp32, 50 steps, APG 7): a 32 s part with 30 s each side
+  (92 s heard) 66.4 s + decode 3.3 s warm, 77 s cold with the files cached, 140 s on the first read from the T9; peak
+  22.6 GB, resident 11.5 GB. Its output is the part alone; no levelling (it sits in a mix).

@@ -217,6 +217,17 @@ describe("Mixer menus", () => {
     );
   });
 
+  it("New part (Lego, RG6) opens Regenerate on New part: the range, the clip, or Add's picked clip", () => {
+    const a = actOn();
+    mixerPress(a, "range", "range.new_part");
+    expect(a.regen).toHaveBeenCalledWith("new_part", ["c1"], { from: 2, to: 8 });
+    mixerPress(a, "c1", "clip.regenerate.new_part");
+    expect(a.regen).toHaveBeenLastCalledWith("new_part", ["c1"], { from: 2, to: 8 });
+    const b = actOn({ range: null, sel: ["c2"] });
+    mixerPress(b, "mix", "mix.new_part");
+    expect(b.regen).toHaveBeenCalledWith("new_part", ["c2"], expect.objectContaining({}));
+  });
+
   it("the range menu regenerates it or clears it; a section repaints its music", () => {
     const a = actOn();
     mixerPress(a, "range", "range.new_take");

@@ -46,13 +46,16 @@ type MixRegenerate struct {
 	Via          *string  `json:"via"`
 	Variant      *string  `json:"variant"`
 	Takes        *int     `json:"takes"`
+	Track        *string  `json:"track"` // API 1.154: new_part's part (Lego)
 }
 
-// RegenModes, RegenVias and RegenVariants are MixRegenerate's values.
+// RegenModes, RegenVias, RegenVariants and LegoTracks are MixRegenerate's values.
 var (
-	RegenModes    = []string{"repaint", "cover", "new_take"}
-	RegenVias     = []string{"song", "stem"}
+	RegenModes    = []string{"repaint", "cover", "new_take", "new_part"}
+	RegenVias     = []string{"song", "stem", "lego"}
 	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft"}
+	LegoTracks    = []string{"vocals", "backing_vocals", "drums", "bass", "guitar", "keyboard", "percussion", "strings",
+		"synth", "fx", "brass", "woodwinds"}
 )
 
 // Validate checks the shape (the rules that need the mix are the service's).
@@ -63,7 +66,13 @@ func (b *MixRegenerate) Validate() string {
 	case len(b.Clips) == 0 || len(b.Clips) > mixer.MaxTracks:
 		return "clips must have 1 to 16 items"
 	case !slices.Contains(RegenModes, b.Mode):
-		return "mode is repaint, cover or new_take"
+		return "mode is repaint, cover, new_take or new_part"
+	case b.Mode == "new_part" && b.Track == nil:
+		return "Name the part"
+	case b.Track != nil && b.Mode != "new_part":
+		return "track is for new_part"
+	case b.Track != nil && !slices.Contains(LegoTracks, *b.Track):
+		return "track is one of ACE-Step's twelve parts"
 	case (b.From == nil) != (b.To == nil):
 		return "from and to go together"
 	case b.Keep != nil && (*b.Keep < 0 || *b.Keep > 1):
@@ -71,7 +80,7 @@ func (b *MixRegenerate) Validate() string {
 	case b.Keep != nil && b.Mode != "cover":
 		return "keep is for a cover"
 	case b.Via != nil && !slices.Contains(RegenVias, *b.Via):
-		return "via is song or stem"
+		return "via is song, stem or lego"
 	case b.Variant != nil && !slices.Contains(RegenVariants, *b.Variant):
 		return "variant is turbo-2b, xl-turbo or xl-sft"
 	case b.Takes != nil && *b.Takes != 1 && *b.Takes != 2:
@@ -96,6 +105,7 @@ type MixRegen struct {
 	Mode      string    `json:"mode"`
 	Via       string    `json:"via"`
 	Clips     []string  `json:"clips"`
+	Track     *string   `json:"track,omitempty"` // API 1.154: the part Lego makes
 	From      *float64  `json:"from"`
 	To        *float64  `json:"to"`
 	RunIDs    []string  `json:"run_ids"`

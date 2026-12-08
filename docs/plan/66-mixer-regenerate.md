@@ -263,6 +263,58 @@ The page (web_service components/mixer/regen.tsx, tracks.tsx, menus.ts, mixer.ts
 - **Assistant**: the summary adds `range`, `regens` and a clip's `version` ("3/3"); `range` is a menu name. The run card
   for regenerate_part is studio's generate card (built in phase 4); the page reads the mix again when the chat moves.
 
+## Phase 7 as built: Lego (2026-12-09, branch feat/mixer-lego)
+
+Owner: "Approve, build it" (decision 8: Lego now, the 2B base first). API 1.154 (contracts/README.md "Mixer:
+regenerate", Lego). Official usage followed: ACE-Step 1.5 INFERENCE.md "4. Lego (Base Model Only)", GRADIO_GUIDE.md
+"Lego Mode", constants.py TASK_INSTRUCTIONS / TRACK_NAMES (linked in the pack's assistant.md).
+
+- **Runner**: ace-step variant `base-2b` (`ACE-Music/acestep-v15-base` at e432212f, MIT; component `transformer_base`,
+  fp32 as the 2B turbo, 50 steps with APG guidance 7) and stage `lego` (`track` of the twelve, `context` rows summed
+  from 0 s, `span`, `context_s`), workflow `ace-step-lego` (hidden: never listed, never an offer; runs via the Mixer).
+  The part comes out alone, as long as the context, silent outside the range (10 ms ramps), at its own level (no
+  -1 dBFS levelling: it sits in a mix). BPM, key and time are not sent (upstream's Lego sets none); lyrics only for
+  a vocal part. Any other variant: `Lego runs on the 2B base model`.
+- **Weights moved**: the download had landed in `ACE-Step-1.5/acestep-v15-base` on the T9; moved (same volume, a
+  rename) to `/Volumes/ALI T9/models/ACE-Step-1.5-Base`, linked as `~/GenAI/models/ACE-Step-1.5-Base`, so the variant
+  owns its folder like the XL ones (inside the 2B's folder its 4.8 GB counted as the 2B turbo's, and a delete of the
+  turbo would have taken it). No sidecar: hashed once in the background.
+- **Studio**: `mode: new_part` + `track` on one clip and a 3-90 s range: the context is the clip's song (a stem: every
+  stem of its song on the mix covering the range, in line; else the clip's own take); placed as a new track after the
+  clip's, named by the part ("Strings"), one clip on the range; take titled "<song> · Strings"; a second take is its
+  version. `via: lego` on a stem (repaint, new_take): its part made against the song's other stems (itself left out,
+  so it is made anew, not copied), filed and placed as Via song's result. Refusals: `Name the part`, `One clip for a
+  new part`, `16 tracks at most`, `Lego can't cover`, `Lego can't make other`, `No other parts on the mix`.
+  Estimate: 0.76 s per second heard (measured below). Fake: echo-repaint on the first context take.
+- **Page**: the popover's New part tab (Part ▾ of twelve, the "2B base" chip, Takes, Snap), Via ▾ Lego on a stem
+  (greyed on Cover, for `other`, on several stems), Add + › New part, range › New part, Regenerate part › New part.
+  Board RG6 drawn first; design system MixerRegenerate (and the artifact) updated.
+- **Assistant and helm mcp**: regenerate_part `mode: new_part`, `track`, `via: lego`; the card's Route "Lego ·
+  Strings", Model "2B base".
+- Decided alone: no Lego for `other`; text default the part's name; a whole-clip New take via Lego hears the whole
+  song (no window); the part keeps its own level; Lego never offered in Create (its rows context does not fit Create's
+  one-source span editor).
+
+**Measured** (M5 Pro 64 GB, MPS, torch 2.15, in-process bench, the dev runner idle): a 2:00 instrumental made by the
+pack (XL turbo, plan 83 s + compose 54 s + decode 15 s, 25.4 GB), then Lego "strings" on 48-80 s with 30 s each side
+(92 s heard), 50 steps, guidance 7:
+
+| Lego, 2B base | Lego s | Decode s | Peak | Resident |
+|---|---|---|---|---|
+| first ever load (weights read from the T9) | 139.6 | 10.0 | 22.0 GB | 11.5 GB |
+| cold, files cached | 77.1 | 3.3 | 22.0 GB | 11.5 GB |
+| **warm** (another seed) | **66.4** | **3.3** | 22.6 GB | 11.5 GB |
+
+The part is not a copy of the song (correlation with it in the range -0.01); silent outside the range (peak 0);
+-11 to -18 dB RMS inside; its energy sits in the cello range (seed 7) or the upper mids (seed 8). **No listen test
+yet** (open point below). Files: scratchpad, not kept.
+
+### Open after phase 7
+
+1. Listen test: is it strings, does it fit the song; Lego vs Via song on a stem (plan row 7's "listen test").
+2. XL base (~9 GB) after the owner's OK on its download (not downloaded).
+3. New part on a song that is not split hears the whole song, its own part included (fine for a part it lacks).
+
 ## Open points
 
 1. **Default route for a stem.** **A Via song** (mix, split, swap; ≈ 1:10) · B Stem only (≈ 30 s, may drift) · C hide

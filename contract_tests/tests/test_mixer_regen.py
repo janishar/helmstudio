@@ -77,6 +77,27 @@ def test_regenerate_refusals_and_stop(api, api_b, anon):
     assert api.delete(f"{path}/{g['id']}").status_code == 404
 
 
+def test_new_part_by_lego_lands_on_a_new_track(api, anon):
+    """API 1.154 (plan 66 phase 7): a new part made by Lego (the fake: echo-repaint of the first context take) on a new
+    track after the clip's, named by the part, one clip on the range; via lego refused on a cover."""
+    mix, _, stems = stem_mix(api, anon)
+    path = f"{STUDIO}/mixer/mixes/{mix['id']}/regenerate"
+    body = {"base_revision": 1, "clips": ["c2"], "mode": "new_part", "track": "strings", "from": 2, "to": 6}
+    assert detail(api.post(path, json=body | {"track": None}), 422) == "Name the part"
+    cover = {"base_revision": 1, "clips": ["c2"], "mode": "cover", "via": "lego"}
+    assert detail(api.post(path, json=cover), 422) == "Lego can't cover"
+    g = ok(api.post(path, json=body), 202)
+    assert (g["via"], g["track"], g["mode"]) == ("lego", "strings", "new_part")
+    run = ok(api.get(f"{STUDIO}/runs/{g['run_ids'][0]}"))
+    assert run["inputs"]["repaint.source"] == {"take_id": stems[0]} and run["inputs"]["prompt.text"] == "strings"
+    m = placed(api, mix["id"])
+    track = m["doc"]["tracks"][2]
+    assert m["revision"] == 2 and track["name"] == "Strings" and len(m["doc"]["tracks"]) == 5
+    (clip,) = track["clips"]
+    assert (clip["at"], clip["in"], clip["out"]) == (2, 2, 6)
+    assert ok(api.get(f"{STUDIO}/takes/{clip['take_id']}"))["title"] == "Hill theme · Strings"
+
+
 def test_mcp_regenerate_part_waits(mcp, tmp_path):  # noqa: F811
     assert "regenerate_part" in {t["name"] for t in mcp.rpc("tools/list", {})["tools"]}
     wav = tmp_path / "song.wav"

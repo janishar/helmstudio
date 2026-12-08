@@ -19,6 +19,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Wand2,
 } from "lucide-react";
 import { key, type Item } from "@/components/context-menu";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
@@ -125,8 +126,18 @@ const trackOf = (a: Act, id: string) => a.doc.tracks.find((t) => t.id === id);
 
 // ------------------------------------------------------------------ mix and Add
 
-/** The + menu (MX2): Add from Gallery, From Create, Split stems, Empty track. */
+/** New part's clip (API 1.154, board RG6 Add +): the picked music clip, else the first under the playhead, else the
+ * first music clip. */
+function partClip(a: Act): Clip | undefined {
+  const music = (c: Clip | undefined) => !!c && a.mix.takes[c.take_id]?.sound === "music";
+  const picked = a.sel.map((id) => find(a.doc, id).clip).find(music);
+  const all = a.doc.tracks.flatMap((t) => t.clips).filter(music);
+  return picked ?? all.find((c) => c.at <= a.playhead && a.playhead < clipEnd(c)) ?? all[0];
+}
+
+/** The + menu (MX2, RG6): Add from Gallery, From Create, Split stems, New part, Empty track. */
 export function addMenu(a: Act): Item[] {
+  const pc = partClip(a);
   return [
     {
       id: "mix.add_from_gallery",
@@ -143,6 +154,13 @@ export function addMenu(a: Act): Item[] {
       icon: AudioLines,
       off: a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined,
       onPick: () => a.split(),
+    },
+    {
+      id: "mix.new_part",
+      label: "New part",
+      icon: Wand2,
+      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : pc ? undefined : "No music",
+      onPick: () => pc && a.regen("new_part", [pc.id], repaintSpan(a, pc)),
     },
     "-",
     {
@@ -218,15 +236,26 @@ export function repaintSpan(a: Act, c: Clip): { from: number; to: number } {
   return { from, to: Math.min(end, s ? s.to : from + 16, from + 90) };
 }
 
-/** Regenerate part › Repaint section · Cover · New take (RG4), on clip c. */
+/** Regenerate part › Repaint section · Cover · New take · New part (RG4, RG6), on clip c. */
 const regen = (a: Act, p: string, c: Clip | undefined): Item[] => {
   const off = regenOff(a, c);
   const go = (mode: RegenMode) => () =>
-    c && a.regen(mode, [c.id], mode === "repaint" ? repaintSpan(a, c) : rangeOn(a, c));
+    c &&
+    a.regen(
+      mode,
+      [c.id],
+      mode === "repaint" || mode === "new_part" ? repaintSpan(a, c) : rangeOn(a, c),
+    );
   return [
     { id: `${p}.regenerate.repaint`, label: "Repaint section", off, onPick: go("repaint") },
     { id: `${p}.regenerate.cover`, label: "Cover", off, onPick: go("cover") },
     { id: `${p}.regenerate.new_take`, label: "New take", off, onPick: go("new_take") },
+    {
+      id: `${p}.regenerate.new_part`,
+      label: "New part",
+      off: off ?? (a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined),
+      onPick: go("new_part"),
+    },
   ];
 };
 /** The Regenerate part › item itself, greyed with the reason (RG4 "Music only"). */
@@ -403,7 +432,7 @@ function versionsItem(a: Act, c: Clip): Item {
   };
 }
 
-/** The range (RG1): Repaint section · Cover · New take · Clear (Esc). */
+/** The range (RG1, RG6): Repaint section · Cover · New take · New part · Clear (Esc). */
 export function rangeMenu(a: Act): Item[] {
   const r = a.range;
   if (!r) return [];
@@ -412,6 +441,17 @@ export function rangeMenu(a: Act): Item[] {
     { id: "range.repaint", label: "Repaint section", onPick: go("repaint") },
     { id: "range.cover", label: "Cover", onPick: go("cover") },
     { id: "range.new_take", label: "New take", onPick: go("new_take") },
+    {
+      id: "range.new_part",
+      label: "New part",
+      off:
+        r.clips.length > 1
+          ? "One clip"
+          : a.doc.tracks.length >= 16
+            ? "16 tracks at most"
+            : undefined,
+      onPick: go("new_part"),
+    },
     "-",
     { id: "range.clear", label: "Clear", keys: "Esc", onPick: () => a.setRange(null) },
   ];

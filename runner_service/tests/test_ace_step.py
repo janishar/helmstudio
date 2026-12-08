@@ -259,6 +259,38 @@ def test_a_windowed_repaint_hears_its_context_and_keeps_the_rest_sample_for_samp
     assert np.abs(got[3 * 48000 + 100 : 4 * 48000 - 100] - kept[3 * 48000 + 100 : 4 * 48000 - 100]).max() > 100
 
 
+def test_lego_makes_the_part_alone_against_its_summed_context(tiny, monkeypatch):
+    """Plan 66 phase 7: the context rows summed, the DiT on the range plus context_s each side (the lego task, the
+    track named), the part as long as the context and silent outside the range's 10 ms ramps; the base model only."""
+    ctx = ctx_of(tiny, monkeypatch, "lego")
+    ctx.component = lambda model, c: tiny.loaded["transformer" if c == "transformer_base" else c]
+    seen = []
+    base = ace._pipe_class()
+
+    class Spy(base):
+        def __call__(self, **kw):
+            seen.append((kw["task_type"], kw["track_name"], kw["bpm"], kw["src_audio"].shape[-1]))
+            return super().__call__(**kw)
+
+    monkeypatch.setattr(ace, "_pipe_class", lambda: Spy)
+    rng = np.random.default_rng(4)
+    a, b = (rng.uniform(-0.2, 0.2, (2, n * 48000)).astype(np.float32) for n in (6, 5))
+    model = types.SimpleNamespace(variant="base-2b", folder=tiny.model.folder)
+    ins = {"model": model, "song": song(bpm=120), "text": "warm string section", "seed": 3}
+    params = {"track": "strings", "context": [{"audio": media_of(a)}, {"audio": media_of(b)}],
+              "span": {"start": 3.0, "end": 4.0}, "context_s": 1, "steps": 1}  # fmt: skip
+    lat = ace.lego(ctx, params, ins)["latent"]
+    assert seen == [("lego", "strings", None, 3 * 48000)]  # no BPM: upstream's Lego sets no metas
+    assert (lat.window, lat.offset, lat.full.shape) == ((1.0, 2.0), 2 * 48000, (2, 6 * 48000))
+    out = ace.decode(ctx, {}, {"model": model, "latent": lat})["audio"]
+    got = wav_of(out)
+    assert out["duration_s"] == 6.0
+    assert not got[: int(2.99 * 48000)].any() and not got[int(4.01 * 48000) :].any()
+    assert np.abs(got[3 * 48000 + 100 : 4 * 48000 - 100]).max() > 0
+    with pytest.raises(RunError, match=r"^lego: Lego runs on the 2B base model$"):
+        ace.lego(ctx, params, ins | {"model": tiny.model})
+
+
 def test_cover_follows_the_source(tiny, monkeypatch):
     ctx = ctx_of(tiny, monkeypatch, "cover")
     src = np.random.default_rng(2).uniform(-0.3, 0.3, (2, 2 * 48000)).astype(np.float32)
@@ -481,7 +513,7 @@ def test_xl_download_fetches_the_shared_components_into_the_2b_folder(hub_pack, 
 
         run("xl-turbo")
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "partial", "xl-turbo": "present", "xl-sft": "missing"}
+        assert presence == {"turbo-2b": "partial", "xl-turbo": "present", "xl-sft": "missing", "base-2b": "missing"}
         two_b, big = config.MODELS / "ACE-Step-1.5", config.MODELS / "ACE-Step-1.5-XL-Turbo"
         assert (two_b / "acestep-5Hz-lm-1.7B/model.safetensors").is_file() and not (big / "vae").exists()
         assert not (big / "modeling_acestep_v15_xl_turbo.py").exists()
@@ -494,5 +526,5 @@ def test_xl_download_fetches_the_shared_components_into_the_2b_folder(hub_pack, 
         ):
             assert not (two_b / skipped).exists(), skipped
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "present", "xl-turbo": "present", "xl-sft": "missing"}
+        assert presence == {"turbo-2b": "present", "xl-turbo": "present", "xl-sft": "missing", "base-2b": "missing"}
         assert not any(r[3] for r in hub.requests)  # never a token: not gated

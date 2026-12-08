@@ -479,6 +479,34 @@ export const MODE_WORDS: Record<RegenMode, string> = {
   repaint: "Repaint",
   cover: "Cover",
   new_take: "New take",
+  new_part: "New part",
+};
+/** Lego's parts (API 1.154, board RG6 Part ▾): ACE-Step's twelve tracks, in its order. */
+export type LegoTrack = S<"LegoTrack">;
+export const LEGO_TRACKS: LegoTrack[] = [
+  "vocals",
+  "backing_vocals",
+  "drums",
+  "bass",
+  "guitar",
+  "keyboard",
+  "percussion",
+  "strings",
+  "synth",
+  "fx",
+  "brass",
+  "woodwinds",
+];
+/** A part as a track's name (studio's partWord): "Strings", "Backing vocals", "FX". */
+export const partWord = (t: string) =>
+  t === "fx" ? "FX" : t[0].toUpperCase() + t.slice(1).replace(/_/g, " ");
+/** A stem's part as Lego names it (piano is keyboard; `other` has none). */
+export const LEGO_OF: Record<string, LegoTrack> = {
+  vocals: "vocals",
+  drums: "drums",
+  bass: "bass",
+  guitar: "guitar",
+  piano: "keyboard",
 };
 /** Model ▾ (board RG2): the variant, its word, its note. */
 export const VARIANTS: [Variant, string, string?][] = [
@@ -500,14 +528,16 @@ export const clockTenths = (t: number) => {
 };
 
 /** Warm GPU seconds of one run, studio's regenEstimate twin (plan 66's measured rates: a 30 s window repaint, the
- * whole song for a cover; the split when Via song). */
+ * whole song for a cover; the split when Via song; Lego on the 2B base on the seconds heard, rangeS 0 the whole). */
 export function regenEstimate(
   mode: RegenMode,
-  variant: Variant,
+  variant: Variant | "base-2b",
   split: "htdemucs" | "bs-roformer-sw" | "",
   songS: number,
   rangeS: number,
 ): number {
+  if (variant === "base-2b")
+    return Math.round(0.76 * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
   let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0 }[variant];
   if (mode === "repaint") {
     perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26 }[variant];

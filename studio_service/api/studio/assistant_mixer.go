@@ -53,6 +53,7 @@ type mixArgs struct {
 	Variant *string  `json:"variant"`
 	Count   *int     `json:"count"` // its takes (create_mix has a takes of its own)
 	Wait    *bool    `json:"wait"`
+	Track   *string  `json:"track"` // API 1.154: new_part's part
 }
 
 // mixTool answers one Mixer tool call.
@@ -189,7 +190,7 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 		return *refused
 	}
 	body := &dto.MixRegenerate{BaseRevision: cmp.Or(a.Revision, mix.Revision), Clips: a.Clips, Mode: a.Mode, From: a.From,
-		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count}
+		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count, Track: a.Track}
 	if _, ok := top["to"]; ok {
 		body.To = &a.To
 	}
@@ -214,8 +215,10 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 	if g.From != nil {
 		part = fmt.Sprintf("%s · %s–%s", strings.Join(parts, ", "), clock(*g.From), clock(*g.To))
 	}
-	route, note := "", ""
-	if g.Via == "song" {
+	route, note, model := "", "", strings.TrimPrefix(variantTitles[cmp.Or(deref(a.Variant), "xl-turbo")], "ACE-Step ")
+	if g.Via == "lego" { // API 1.154: always the 2B base
+		route, model = "Lego · "+partWord(deref(g.Track)), "2B base"
+	} else if g.Via == "song" {
 		route = "Via song"
 	} else if stemClip(mix, g.Clips[0]) {
 		route, note = "Stem only", "Stem only may add other instruments."
@@ -225,8 +228,8 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 		takes = "2"
 	}
 	return cardPreview("Regenerate?", [][2]string{{"Part", part},
-		{"Mode", map[string]string{"repaint": "Repaint", "cover": "Cover", "new_take": "New take"}[g.Mode]},
-		{"Route", route}, {"Model", strings.TrimPrefix(variantTitles[cmp.Or(deref(a.Variant), "xl-turbo")], "ACE-Step ")},
+		{"Mode", map[string]string{"repaint": "Repaint", "cover": "Cover", "new_take": "New take", "new_part": "New part"}[g.Mode]},
+		{"Route", route}, {"Model", model},
 		{"Takes", takes}, {"Time", secsText(g.EstimateS)}}, note)
 }
 

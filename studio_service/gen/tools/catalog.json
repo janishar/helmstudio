@@ -3921,8 +3921,8 @@
       }
     },
     "regenerate_part": {
-      "description": "Make part of a mix's clip again with ACE-Step: repaint a 3-90 s range (from/to), cover or new_take. A stem goes via song (default) or stem. Placed as its own clip with crossfades, a version of the clip's take (one undo). Uses GPU: the card shows the estimate.",
-      "mcp_description": "Make part of a mix's clip again (repaint a 3-90 s range, cover, new_take; a stem via song or stem; stems of one song in one run), placed as its own clip with crossfades in one revision. Returns the regen; wait: true waits until placed or failed.",
+      "description": "Make part of a mix's clip again with ACE-Step: repaint a 3-90 s range, cover or new_take (a stem via song, stem or lego), placed as its own clip, a version (one undo); or new_part: a track made by Lego to fit the song in the range, on a new track. Uses GPU: the card shows the estimate.",
+      "mcp_description": "Make part of a mix's clip again (repaint a 3-90 s range, cover, new_take; a stem via song, stem or lego), placed in one revision; or new_part: a track (strings, brass…) made by Lego to fit the song in the range, on a new track. Returns the regen; wait: true waits for the end.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -3970,9 +3970,10 @@
             "enum": [
               "repaint",
               "cover",
-              "new_take"
+              "new_take",
+              "new_part"
             ],
-            "description": "repaint: the range made again; cover: a new style at keep; new_take: the same style, another take"
+            "description": "repaint: the range made again; cover: a new style at keep; new_take: the same style, another take; new_part: track made by Lego to fit the song in the range (one clip), on a new track"
           },
           "from": {
             "type": "number",
@@ -4000,9 +4001,10 @@
             "type": "string",
             "enum": [
               "song",
-              "stem"
+              "stem",
+              "lego"
             ],
-            "description": "a stem: song (default) or stem"
+            "description": "a stem: song (default), stem, or lego (its part made anew against the song's other stems; repaint and new_take)"
           },
           "variant": {
             "type": "string",
@@ -4011,7 +4013,25 @@
               "xl-turbo",
               "xl-sft"
             ],
-            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower"
+            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego always the 2B base"
+          },
+          "track": {
+            "type": "string",
+            "enum": [
+              "vocals",
+              "backing_vocals",
+              "drums",
+              "bass",
+              "guitar",
+              "keyboard",
+              "percussion",
+              "strings",
+              "synth",
+              "fx",
+              "brass",
+              "woodwinds"
+            ],
+            "description": "new_part only: the part (a piano is keyboard)"
           },
           "count": {
             "type": "integer",

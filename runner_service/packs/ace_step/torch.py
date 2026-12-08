@@ -14,6 +14,7 @@ compose / repaint / cover / extend: the pipeline's __call__ with output_type lat
   XL sft: 50 steps, the pipeline's APG at the Guidance scale, as the authors' sampler runs SFT),
   a cancel point and a progress step per step. Text to music with the plan's codes is the repo's cover task (the
   pipeline switches itself, as the repo's handler does). Extend is a repaint of silence past the song's edge.
+lego (plan 66 phase 7, the 2B base only): one named part against a context, the part alone (silent outside its range).
 decode: the VAE (float16, tiled past 512 latent frames), the pipeline's two-stage levelling (peak > 1 divided out,
   then -1 dBFS peak); a repaint's or extend's outside part is the source's own samples (10 ms crossfades). A repaint
   with context_s (plan 66) runs on the range plus that much each side and goes back into the whole source unlevelled. A song
@@ -36,10 +37,15 @@ from core.graph import RunError
 
 SAMPLE_RATE = 48000
 LATENT_HZ = 25  # 48000 / 1920
-DIT = {"turbo-2b": "transformer", "xl-turbo": "transformer_xl", "xl-sft": "transformer_xl"}
-AUTO_STEPS = {"xl-sft": 50}  # Auto steps; else 8 (turbo)
+DIT = {
+    "turbo-2b": "transformer",
+    "xl-turbo": "transformer_xl",
+    "xl-sft": "transformer_xl",
+    "base-2b": "transformer_base",
+}
+AUTO_STEPS = {"xl-sft": 50, "base-2b": 50}  # Auto steps; else 8 (turbo)
 # the folder of each DiT's config.json and silence_latent.pt, in its variant's folder
-DIT_DIR = {"transformer": "acestep-v15-turbo", "transformer_xl": ""}
+DIT_DIR = {"transformer": "acestep-v15-turbo", "transformer_xl": "", "transformer_base": ""}
 UNPLANNED_S = 30.0  # Auto length without the plan (the pipeline's metadata default)
 SHIFT = 3.0
 # the planner (llm_inference.py, constants.py)
@@ -515,6 +521,33 @@ def extend(ctx, params: dict, inputs: dict) -> dict:
     a, b = (have, have + add) if end else (0.0, add)
     latents, _ = _dit(ctx, params, inputs, "repaint", padded, repainting_start=a, repainting_end=b)
     return {"latent": Latent(latents, [], padded, (a, b))}
+
+
+def lego(ctx, params: dict, inputs: dict) -> dict:
+    """Plan 66 phase 7: one part against the context (its rows summed from 0 s), ACE-Step's lego task (INFERENCE.md
+    "Lego (Base Model Only)": the instruction names the track, the caption its character, no BPM or key). The DiT
+    hears the range plus context_s each side; the part comes out alone, as long as the context, silent outside the
+    range (10 ms ramps), at its own level."""
+    if inputs["model"].variant != "base-2b":
+        raise RunError(f"{ctx.node}: Lego runs on the 2B base model")
+    rows = [source_audio(ctx, r["audio"], f"context[{i + 1}].audio") for i, r in enumerate(params["context"])]
+    if not rows:
+        raise RunError(f"{ctx.node}.context: give the song or its parts")
+    src = np.zeros((2, max(len(r[0]) for r in rows)), np.float32)
+    for r in rows:
+        src[:, : len(r[0])] += r
+    span, end = params["span"], len(src[0]) / SAMPLE_RATE
+    a, b = (float(span["start"]), min(float(span["end"]), end)) if span else (0.0, end)
+    if not 0 <= a < b:
+        raise RunError(f"{ctx.node}.span: start must be before end")
+    around = float(params.get("context_s") or 0)
+    lo, hi = (max(0, round((a - around) * SAMPLE_RATE)), min(len(src[0]), round((b + around) * SAMPLE_RATE))) if around > 0 else (0, len(src[0]))  # fmt: skip
+    win, off = np.ascontiguousarray(src[:, lo:hi]), lo / SAMPLE_RATE
+    song = replace(inputs["song"], bpm=0, key="auto", time="auto")  # upstream's Lego sets no metas
+    latents, _ = _dit(ctx, params, inputs | {"song": song}, "lego", win, repainting_start=a - off,
+                      repainting_end=b - off, track_name=params["track"])  # fmt: skip
+    silent = np.zeros_like(win)
+    return {"latent": Latent(latents, [], silent, (a - off, b - off), full=np.zeros_like(src), offset=lo)}
 
 
 # --- decode

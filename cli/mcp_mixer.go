@@ -98,9 +98,10 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 			raw, err := s.renderMix(ctx, in, body)
 			return map[string]any{"job": raw}, err
 		}),
-		// API 1.153 (plan 66): no card over MCP; count is the body's takes; wait polls the mix until it is placed
+		// API 1.153 (plan 66): no card over MCP; count is the body's takes; wait polls the mix until it is placed; API
+		// 1.154: track (new_part, Lego)
 		"regenerate_part": plain(func(ctx context.Context, in args) (any, error) {
-			body := in.pick("revision", "clips", "mode", "from", "to", "text", "keep", "via", "variant")
+			body := in.pick("revision", "clips", "mode", "from", "to", "text", "keep", "via", "variant", "track")
 			if n, ok := in["count"]; ok {
 				body["takes"] = n
 			}

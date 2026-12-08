@@ -57,7 +57,10 @@ const mix = {
 
 afterEach(cleanup);
 
-function pop(range: { from: number; to: number } | null, mode: "repaint" | "cover" = "repaint") {
+function pop(
+  range: { from: number; to: number } | null,
+  mode: "repaint" | "cover" | "new_part" = "repaint",
+) {
   const fns = { setSnap: vi.fn(), onMode: vi.fn(), onClose: vi.fn(), onDone: vi.fn() };
   render(
     <RegenPopover
@@ -106,6 +109,38 @@ describe("Regenerate popover", () => {
     expect(screen.getByText("Whole clip · 2:58")).toBeTruthy();
     expect(screen.getByText("Keep")).toBeTruthy();
     expect((screen.getByRole("tab", { name: "Repaint" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("New part (Lego, board RG6)", () => {
+  it("names the part, runs on the 2B base and sends the track, no variant", async () => {
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const f = pop({ from: 48, to: 80 }, "new_part");
+    expect(screen.getByText("Strings")).toBeTruthy();
+    expect(screen.getByText("Part: Strings ▾")).toBeTruthy();
+    expect(screen.getByText("2B base")).toBeTruthy();
+    expect(screen.queryByText("Via song ▾")).toBeNull();
+    expect(screen.getByText("≈ 1:10")).toBeTruthy(); // 0.76 × 92 s heard, as studio
+    fireEvent.change(screen.getByLabelText("Style"), { target: { value: "warm legato strings" } });
+    fireEvent.click(screen.getByRole("button", { name: "New part" }));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    expect(regenerate).toHaveBeenCalledWith(mix, {
+      clips: ["c1"],
+      mode: "new_part",
+      from: 48,
+      to: 80,
+      text: "warm legato strings",
+      track: "strings",
+      takes: 1,
+    });
+  });
+
+  it("needs a range", () => {
+    pop(null, "new_part");
+    expect(screen.getByText("⌥ drag a range")).toBeTruthy();
+    expect((screen.getByRole("tab", { name: "New part" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
   });
 });
 

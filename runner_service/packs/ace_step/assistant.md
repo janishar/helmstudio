@@ -29,6 +29,8 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - **ACE-Step Repaint** (`ace-step-repaint`): a song and a range (span); only the range changes. [pack]
 - **ACE-Step Cover** (`ace-step-cover`): a song in a new style; Keep the song (0..1) is how close to stay. [pack]
 - **ACE-Step Extend** (`ace-step-extend`): Add seconds at the End or Start; the song may last at most 600 s. [pack]
+- **ACE-Step Lego** (`ace-step-lego`, 2B base): one part to fit a song; not listed, run through the Mixer
+  (regenerate_part). [pack]
 
 ## Settings
 - Style (the caption) matters most. Tags or plain sentences both work. Name genre, mood, instruments, timbre
@@ -66,6 +68,20 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
   never in the text (they come from the song). Absent, the song's own caption. [maker] [pack]
 - XL turbo by default (a 30 s window about 13 s warm); XL sft about 9x slower. [plan 66]
 
+## Mixer: Lego (a new part, regenerate_part new_part or via lego)
+- Lego makes one named part against the song: the instruction names the track ("Generate the STRINGS track based
+  on the audio context:"), the text describes only that part's character ("warm legato strings, soft swells",
+  "lead guitar melody with bluesy feel"), never the whole song. [lego]
+- Parts: vocals, backing_vocals, drums, bass, guitar, keyboard, percussion, strings, synth, fx, brass, woodwinds.
+  A piano stem is keyboard; `other` has no part (Lego cannot make it). [lego] [plan 66]
+- The context is what it plays against: for a new part the song's stems on the mix summed raw (or the song); via
+  lego on a stem, the other stems of its song (the stem itself left out, so it is made anew, not copied). [plan 66]
+- BPM and key are not set for Lego (upstream leaves them out); the context carries the time and key. For a vocal
+  part give the lyrics; else it is instrumental. [lego]
+- The 2B base model only (50 steps with guidance 7): about 70 s warm for a 32 s part (92 s heard) on a 64 GB Mac.
+  The part comes out alone, silent outside its range, at its own level; it lands as a new track (new_part) or as a version of the stem (via lego). [pack] [plan 66]
+- Range 3-90 s, the model hearing 30 s each side, as Repaint. [plan 66]
+
 ## Pitfalls
 - Repaint, Cover and Extend keep the source's length; Length on them does nothing. [pack]
 - Extend past 600 s in all is refused. [pack]
@@ -82,3 +98,9 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
   Lyrics, Music Metadata, SFT Model, DiT hyperparameters); model cards https://huggingface.co/ACE-Step/Ace-Step1.5
   and https://huggingface.co/ACE-Step/acestep-v15-xl-sft (50 steps with CFG); docs/en/INFERENCE.md
   (guidance_scale 5-9, shift 3).
+- [lego] ACE-Step 1.5's official Lego usage: docs/en/INFERENCE.md "4. Lego (Base Model Only)"
+  https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/INFERENCE.md (task_type lego, the instruction naming
+  the track, the caption the track's character, repainting_start/end), docs/en/GRADIO_GUIDE.md "Lego Mode (Base Model
+  Only)" https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/GRADIO_GUIDE.md, docs/en/Tutorial.md (base
+  model: extract, lego, complete; 50 steps), acestep/constants.py TASK_INSTRUCTIONS and TRACK_NAMES; the base model
+  card https://huggingface.co/ACE-Music/acestep-v15-base (MIT).

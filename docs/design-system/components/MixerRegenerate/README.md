@@ -2,7 +2,7 @@
 
 # MixerRegenerate
 
-Regenerate part on the Mixer (board docs/mock/MixerRegenerateBoard.dc.html RG1-RG5; web_service
+Regenerate part on the Mixer (board docs/mock/MixerRegenerateBoard.dc.html RG1-RG6; web_service
 components/mixer/regen.tsx, tracks.tsx, menus.ts): the Range on a lane, the Regenerate popover, the running lane, the
 Inspector's Range, Regenerating and Versions, the crossfade mark and the version badge.
 
@@ -13,20 +13,26 @@ Inspector's Range, Regenerating and Versions, the crossfade mark and the version
 - `rg-rng`: absolute in the lane (`top/bottom 2px`), 9px corners, 2px `t1` border, `t1` at 18% fill; handles `i.l` /
   `i.r` 6 × 20 `t1` bars (drag an edge, kept inside the clip).
 - `rg-bar` above the first lane it is on (`top −42px`): a pill `s2`, 1px `s5`, the times in mono 11px `t2`, then a
-  28px `key` "Regenerate". Right-click the range: Repaint section · Cover · New take · Clear (Esc). Esc clears it.
+  28px `key` "Regenerate". Right-click the range: Repaint section · Cover · New take · New part · Clear (Esc). Esc clears it.
 - Inspector, Clip tab: **Range** head (`mx-ih`), From and To rows in m:ss.t (`mx-iv`).
 
 ## Regenerate popover (RG2, RG5)
 
 `mx-pop rg-pop`, 460px, fixed under the range (or the clip); fits one screen, chips for the rest.
 
-- Top: Segmented Repaint · Cover · New take (Repaint greyed without a range), × (`mx-rst`).
+- Top: Segmented Repaint · Cover · New take · New part (Repaint and New part greyed without a range), ×
+  (`mx-rst`).
 - Head row (`zrw`): the track's colour square, its name (several stems: "3 stems"), "0:48 – 1:20 · 32 s" or "Whole
-  clip · 2:58"; Repaint only: "Snap: beat ▾" (Beat greyed "No BPM" · 0.1 s).
-- The style (`rg-ta`, 72px, `s1`, 1px `s4`; empty: the song's own), not on New take. Cover: Keep slider (`rg-sl`,
+  clip · 2:58"; New part: the part's name ("Strings"); Repaint and New part: "Snap: beat ▾" (Beat greyed "No BPM" ·
+  0.1 s).
+- The style (`rg-ta`, 72px, `s1`, 1px `s4`; empty: the song's own; Lego: "The part's sound"), not on New take (but
+  on New take via Lego). Cover: Keep slider (`rg-sl`,
   `a1`) and its value, default 0.6.
-- Chips (`c` ▾ menus): Via ▾ (stems only: Song, then split ✓ · Stem only · Lego greyed "base model"), Model ▾ (XL
-  turbo ✓ · XL sft "best" · 2B turbo "fast"), Takes ▾ (1 take · 2 takes). Stem only adds the `warn` line "May add
+- Chips (`c` ▾ menus): Via ▾ (stems only: Song, then split ✓ · Stem only · Lego "2B base"; Lego greyed "Repaint or
+  New take" on Cover, "Not for other", "One stem"), Model ▾ (XL turbo ✓ · XL sft "best" · 2B turbo "fast"; Lego: a
+  plain `c` "2B base", no menu), Takes ▾ (1 take · 2 takes). New part: Part ▾ (ACE-Step's twelve: Vocals · Backing
+  vocals · Drums · Bass · Guitar · Keyboard · Percussion · Strings ✓ · Synth · FX · Brass · Woodwinds) instead of Via
+  ▾. Stem only adds the `warn` line "May add
   other instruments".
 - Foot: "≈ 0:16" (mono `t2`, studio's estimate twin, × takes), or the refusal in `bad` ("Range 3-90 s", studio's
   answer); ghost Cancel; the `key` named by the mode.
@@ -47,9 +53,16 @@ Inspector's Range, Regenerating and Versions, the crossfade mark and the version
   row per version: `rg-rd` radio (the one heard, at once while the mix plays, not saved), ✓ `a1` on the clip's take; the
   heard row's faint ✓ uses it (saved; ⌘Z takes it back). The clip menu's Versions › does the same.
 
+## New part (RG6, plan 66 phase 7)
+
+Lego on the 2B base: one part made to fit the song in the range, landing on a new track named by the part, after the
+clip's (one clip on the range). Opened from Add + › New part (the picked music clip, else the one under the playhead;
+greyed "16 tracks at most", "No music"), the range menu, or Regenerate part › New part. The popover opens on its New
+part tab; the running lane reads "New part 42%".
+
 ## Menus
 
-Clip: Regenerate part › Repaint section · Cover · New take, Versions › Original · Take n ✓ · Back to original (only
+Clip: Regenerate part › Repaint section · Cover · New take · New part, Versions › Original · Take n ✓ · Back to original (only
 with versions). Strip: the same on the clip under the playhead. Section chip: Repaint section (flow 5: every stem of a
 song there). Voice or sound track: Regenerate part greyed "Music only"; a clip running greyed "Running".
 

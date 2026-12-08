@@ -5642,6 +5642,11 @@
       "clip"
      ]
     },
+    "clip.regenerate.new_part": {
+     "on": [
+      "clip"
+     ]
+    },
     "clip.show_in_gallery": {
      "on": [
       "clip"
@@ -5787,6 +5792,11 @@
       "mix"
      ]
     },
+    "mix.new_part": {
+     "on": [
+      "mix"
+     ]
+    },
     "zoom.in": {
      "on": [
       "mix"
@@ -5872,6 +5882,11 @@
       "strip"
      ]
     },
+    "strip.regenerate.new_part": {
+     "on": [
+      "strip"
+     ]
+    },
     "strip.rename": {
      "on": [
       "strip"
@@ -5918,6 +5933,11 @@
      ]
     },
     "range.repaint": {
+     "on": [
+      "range"
+     ]
+    },
+    "range.new_part": {
      "on": [
       "range"
      ]

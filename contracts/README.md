@@ -6309,13 +6309,31 @@ it"; plan 66's "Decided by the owner").
   `fade_in` are kept but do not play. A split clip's crossfade stays on its second part. Render: the clips' `atrim`
   widened by d/2 at each such edge and `afade` `curve=qsin` (in) and `curve=qsin` out over d; the live engine the
   same span and curves (Web Audio value curves).
-- **Tools**: `regenerate_part {mix_id, revision?, clips, mode, from?, to?, text?, keep?, via?, variant?, count?}`
+- **Tools**: `regenerate_part {mix_id, revision?, clips, mode, from?, to?, text?, keep?, via?, variant?, count?, track?}`
   (`count`: the body's `takes`)
   (surfaces assistant and mcp, served by studio). The Assistant's **generate card** first (Part, Mode, Route, Model,
   Time: the estimate), the Yes runs it; over helm mcp at once, `wait: true` waits until it is placed (its `revision`)
   or fails. Answers `{regen}`. `show_mix` carries `versions` and `regens`; `edit_mix` `clip` `set.take_id` picks a
   version, `set.crossfade` sets one.
 - **Fake**: echo-repaint makes the range (or the whole take) a tone of the text; echo-split splits it again.
+- **Lego** (API 1.154; plan 66 phase 7, owner 2026-12-08: "Now (download base)"): ACE-Step's lego task on the **2B
+  base** (the ace-step variant `base-2b`, `ace-step-lego`: its `lego` stage takes `track`, the `context` rows summed
+  from 0 s, `span` and `context_s`; the part comes out alone, as long as the context, silent outside the range, at its
+  own level; never listed, never an offer). `variant` is ignored: Lego always runs on the base (409 `Can't
+  regenerate: ACE-Step 2B base is not on this Mac; …`).
+  - `mode: new_part` with `track` (LegoTrack: ACE-Step's twelve parts) on **one** clip and a 3-90 s range inside it:
+    the context is the song the clip plays: for a stem, every track's clip of that song covering the range (its take,
+    each in line: else `Clips out of line`), else the clip's own take. The text is the part's character (absent: the
+    part's name). Placed as a **new track** after the clip's (named by the part: "Strings"), one clip on the range
+    (the same take-time mapping); a second take is a version of the first. 422 `Name the part` (no `track`; `track`
+    on another mode: `track is for new_part`), `One clip for a new part`, `Range 3-90 s`, `16 tracks at most`.
+  - `via: lego` on a stem (repaint with a range, new_take on the whole clip): its part (`piano` → keyboard) made again
+    against the **other** stems of its song on the mix covering the range; filed and placed as Via song's result.
+    422 `Lego can't cover`, `Lego can't make other`, `No other parts on the mix`.
+  - The song's lyrics go only with a vocals or backing_vocals part; BPM and key are not sent (upstream's Lego sets
+    none). `MixRegen.via` is `lego` and `track` the part for both. The estimate: the base's measured rate on the
+    seconds heard (the range plus 30 s each side).
+  - Fake: echo-repaint stands in (its source the first context take, its span the range).
 
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 

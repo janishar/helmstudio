@@ -34,21 +34,39 @@ const (
 	regenCrossfade = 0.03 // seconds, equal power, centred on each cut
 	regenEdge      = 0.05 // a range edge this close to the clip's own is not split
 	regenGone      = "Clip changed · in Gallery"
+	legoPerS       = 0.76 // plan 66 phase 7: the 2B base's Lego, warm, per second heard (66.4 + 3.3 s for 92 s on the M5 Pro)
 )
 
 // regenModels: the workflows a mode runs, in order of preference (the pack's, then the fake: a cover's fake is a
 // repaint of the whole take).
 var regenModels = map[string][]string{"repaint": {"ace-step-repaint", "echo-repaint"},
-	"cover": {"ace-step-cover", "echo-repaint"}, "new_take": {"ace-step-cover", "echo-repaint"}}
+	"cover": {"ace-step-cover", "echo-repaint"}, "new_take": {"ace-step-cover", "echo-repaint"},
+	"lego": {"ace-step-lego", "echo-repaint"}} // API 1.154
 
-var variantTitles = map[string]string{"turbo-2b": "ACE-Step 2B turbo", "xl-turbo": "ACE-Step XL turbo", "xl-sft": "ACE-Step XL sft"}
+var variantTitles = map[string]string{"turbo-2b": "ACE-Step 2B turbo", "xl-turbo": "ACE-Step XL turbo", "xl-sft": "ACE-Step XL sft",
+	"base-2b": "ACE-Step 2B base"}
+
+// legoOf is a stem's part as Lego names it (plan 66: piano is keyboard; `other` has none).
+var legoOf = map[string]string{"vocals": "vocals", "drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "keyboard"}
+
+// partWord is a Lego part as a track's name: "Strings", "Backing vocals", "FX".
+func partWord(track string) string {
+	if track == "fx" {
+		return "FX"
+	}
+	w := strings.ReplaceAll(track, "_", " ")
+	return strings.ToUpper(w[:1]) + w[1:]
+}
 
 // regenPlan is a regenerate as asked and resolved (mix_regens.plan).
 type regenPlan struct {
 	Mode     string      `json:"mode"`
-	Via      string      `json:"via"` // song | stem (stem also for a take that is not a stem)
+	Via      string      `json:"via"` // song | stem (stem also for a take that is not a stem) | lego
 	Clips    []regenClip `json:"clips"`
-	From     *float64    `json:"from"` // mix seconds; nil: the whole clip
+	Track    *string     `json:"track,omitempty"` // Lego's part
+	Title    string      `json:"title,omitempty"` // new_part: its take's title
+	Part     string      `json:"part,omitempty"`  // new_part: the take placed (a second take is its version)
+	From     *float64    `json:"from"`            // mix seconds; nil: the whole clip
 	To       *float64    `json:"to"`
 	Song     string      `json:"song"`  // the take repainted or covered
 	Split    string      `json:"split"` // Via song: the split model
@@ -77,7 +95,13 @@ type regenPath struct {
 // BS-Roformer-SW 97 s for 210 s). ponytail: linear in the seconds heard, the 2B turbo guessed at 0.7x XL turbo.
 func regenEstimate(mode, variant, split string, songS, rangeS float64) float64 {
 	perS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0}[variant]
-	if mode == "repaint" {
+	switch {
+	case variant == "base-2b": // Lego (plan 66 phase 7): measured on the seconds heard, a range's window or the whole
+		perS = legoPerS
+		if rangeS > 0 {
+			songS = min(songS, rangeS+2*regenWindow)
+		}
+	case mode == "repaint":
 		perS = map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26}[variant]
 		songS = min(songS, rangeS+2*regenWindow)
 	}
@@ -155,7 +179,7 @@ func (s *Service) regenerate(ctx context.Context, caller common.Caller, id strin
 		if err != nil {
 			return err
 		}
-		out = dto.MixRegen{State: "running", Step: "repaint", Mode: plan.Mode, Via: plan.Via, From: plan.From, To: plan.To,
+		out = dto.MixRegen{State: "running", Step: "repaint", Mode: plan.Mode, Via: plan.Via, Track: plan.Track, From: plan.From, To: plan.To,
 			RunIDs: []string{}, EstimateS: plan.Estimate * float64(cmp.Or(deref(body.Takes), 1)), CreatedAt: time.Now()}
 		for _, c := range plan.Clips {
 			out.Clips = append(out.Clips, c.ID)
@@ -198,15 +222,14 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	doc := row.doc()
 	plan := regenPlan{Mode: body.Mode, From: body.From, To: body.To, Via: "stem"}
 	var clips []*mixer.Clip
-	var ids []string
 	for _, cid := range body.Clips {
 		c, _ := doc.Clip(cid)
 		if c == nil {
 			return refuse("That clip is gone.")
 		}
-		clips, ids = append(clips, c), append(ids, c.TakeID)
+		clips = append(clips, c)
 	}
-	takes, _, err := s.mixTakes(ctx, tx, row.OwnerID, ids)
+	takes, _, err := s.mixTakes(ctx, tx, row.OwnerID, mixer.TakeIDs(doc)) // every take: Lego's context reads the others
 	if err != nil {
 		return plan, nil, w, err
 	}
@@ -223,6 +246,24 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	first := takes[clips[0].TakeID]
 	if first.Stem != nil {
 		plan.Via = cmp.Or(deref(body.Via), "song")
+	}
+	if body.Mode == "new_part" { // API 1.154: Lego's part on a new track
+		plan.Via, plan.Track = "lego", body.Track
+		switch {
+		case len(clips) > 1:
+			return refuse("One clip for a new part")
+		case len(doc.Tracks) >= mixer.MaxTracks:
+			return refuse(fmt.Sprintf("%d tracks at most", mixer.MaxTracks))
+		}
+	} else if plan.Via == "lego" { // a stem's part made again against the song's others
+		part, ok := legoOf[deref(first.Stem)]
+		switch {
+		case body.Mode == "cover":
+			return refuse("Lego can't cover")
+		case !ok:
+			return refuse("Lego can't make " + deref(first.Stem))
+		}
+		plan.Track = &part
 	}
 	// a range: 3-90 s inside every clip, at one take time on all (stems of one song line up)
 	var span [2]float64
@@ -241,7 +282,7 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 			}
 			span = at
 		}
-	} else if body.Mode == "repaint" {
+	} else if body.Mode == "repaint" || body.Mode == "new_part" {
 		return refuse("Range 3-90 s")
 	}
 	if len(clips) > 1 {
@@ -250,6 +291,16 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 			if plan.Via != "song" || t.StemOf == nil || first.StemOf == nil || *t.StemOf != *first.StemOf {
 				return refuse("Clips of different songs")
 			}
+		}
+	}
+	var lego []string
+	if plan.Via == "lego" {
+		heard := [2]float64{clips[0].At, clips[0].End()}
+		if body.From != nil {
+			heard = [2]float64{*body.From, *body.To}
+		}
+		if lego, err = legoContext(doc, takes, clips[0], heard, body.Mode != "new_part"); err != nil {
+			return plan, nil, w, err
 		}
 	}
 	plan.Song = clips[0].TakeID
@@ -272,15 +323,22 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	var session *string
 	var songS float64
 	var title string
-	err = tx.QueryRow(ctx, `SELECT made_with, session_id::text, coalesce((audio->>'duration_s')::float8, 0), title
-		FROM takes WHERE id = $1 AND deleted_at IS NULL AND ready AND kind = 'audio'`, plan.Song).Scan(&made, &session, &songS, &title)
+	// Lego reads the stem's song's made_with (its lyrics, its title) when it is still there, else the clip take's
+	err = tx.QueryRow(ctx, `SELECT coalesce(s.made_with, t.made_with), t.session_id::text,
+		coalesce((t.audio->>'duration_s')::float8, 0), coalesce(s.title, t.title)
+		FROM takes t LEFT JOIN takes s ON $2 AND s.id::text = t.audio->>'stem_of' AND s.deleted_at IS NULL
+		WHERE t.id = $1 AND t.deleted_at IS NULL AND t.ready AND t.kind = 'audio'`, plan.Song, plan.Via == "lego").
+		Scan(&made, &session, &songS, &title)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return refuse("Source deleted")
 	} else if err != nil {
 		return plan, nil, w, err
 	}
-	variant := cmp.Or(deref(body.Variant), "xl-turbo")
-	w, node, why := s.pickRun(regenModels[body.Mode], []string{"/repaint", "/cover"}, variant, "regenerate", variantTitles[variant])
+	variant, model, suffixes := cmp.Or(deref(body.Variant), "xl-turbo"), body.Mode, []string{"/repaint", "/cover"}
+	if plan.Via == "lego" {
+		variant, model, suffixes = "base-2b", "lego", []string{"/lego", "/repaint"}
+	}
+	w, node, why := s.pickRun(regenModels[model], suffixes, variant, "regenerate", variantTitles[variant])
 	if why == "" && plan.Split != "" {
 		_, _, why = s.splitPick(plan.Split)
 	}
@@ -291,9 +349,105 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 		return plan, nil, w, err
 	}
 
-	inputs := regenInputs(w, node, plan, body, made, doc.BPM, title, span, songS)
+	var inputs map[string]any
+	if plan.Via == "lego" {
+		if span == [2]float64{} { // the whole clip (new_take via lego)
+			span = [2]float64{clips[0].In, clips[0].Out}
+		}
+		inputs = legoInputs(w, node, *plan.Track, lego, body, made, span, body.From != nil)
+		plan.Estimate = regenEstimate("lego", variant, "", songS, rangeOf(body))
+		if body.Mode == "new_part" {
+			plan.Title = strings.TrimSpace(title + " · " + partWord(*plan.Track))
+		}
+		return plan, inputs, w, nil
+	}
+	inputs = regenInputs(w, node, plan, body, made, doc.BPM, title, span, songS)
 	plan.Estimate = regenEstimate(body.Mode, variant, plan.Split, songS, span[1]-span[0])
 	return plan, inputs, w, nil
+}
+
+// rangeOf is body's range in seconds, 0 for the whole clip.
+func rangeOf(body *dto.MixRegenerate) float64 {
+	if body.From == nil {
+		return 0
+	}
+	return *body.To - *body.From
+}
+
+// legoContext is what Lego plays against for clip c over mix seconds heard (API 1.154): a stem's song's stems on the
+// mix, each clip that covers heard (its take; in line with c, else `Clips out of line`), without c's own part when
+// `others` (via lego: the part made anew, not copied); a take that is not a stem, itself. None: `No other parts on
+// the mix`.
+func legoContext(doc mixer.Doc, takes map[string]dto.MixTake, c *mixer.Clip, heard [2]float64, others bool) ([]string, error) {
+	t := takes[c.TakeID]
+	if t.Stem == nil || t.StemOf == nil {
+		return []string{c.TakeID}, nil
+	}
+	var out []string
+	for _, tr := range doc.Tracks {
+		for _, x := range tr.Clips {
+			xt, ok := takes[x.TakeID]
+			switch {
+			case !ok || xt.Stem == nil || xt.StemOf == nil || *xt.StemOf != *t.StemOf,
+				x.At > heard[0]+0.0005 || x.End() < heard[1]-0.0005,
+				others && *xt.Stem == *t.Stem,
+				slices.Contains(out, x.TakeID):
+				continue
+			case math.Abs((x.In-x.At)-(c.In-c.At)) > 0.001:
+				return nil, network.NewUnprocessableError("Clips out of line", nil)
+			}
+			out = append(out, x.TakeID)
+		}
+	}
+	if len(out) == 0 {
+		return nil, network.NewUnprocessableError("No other parts on the mix", nil)
+	}
+	return out, nil
+}
+
+// legoInputs are a Lego run's inputs (API 1.154): the context takes, the part, the span in take seconds (a range
+// hears 30 s each side, the whole clip all of it), the text (absent: the part's name), the lyrics only for a sung part
+// (BPM and key never: upstream's Lego sets none), the 2B base. The fake (echo-repaint) repaints the first context
+// take over the span.
+func legoInputs(w registry.Workflow, node, track string, context []string, body *dto.MixRegenerate, made json.RawMessage,
+	span [2]float64, ranged bool) map[string]any {
+	in := map[string]any{node + ".span": map[string]any{"start": span[0], "end": span[1]}}
+	if strings.HasSuffix(w.Nodes[node].Kind, "/lego") {
+		var rows []map[string]any
+		for _, id := range context {
+			rows = append(rows, map[string]any{"audio": map[string]any{"take_id": id}})
+		}
+		in[node+".context"], in[node+".track"] = rows, track
+		if ranged {
+			in[node+".context_s"] = regenWindow
+		}
+	} else {
+		in[node+".source"] = map[string]any{"take_id": context[0]}
+	}
+	text := strings.ReplaceAll(track, "_", " ")
+	if body.Text != nil && strings.TrimSpace(*body.Text) != "" {
+		text = *body.Text
+	}
+	if _, ok := w.Nodes["prompt"]; ok {
+		in["prompt.text"] = text
+	}
+	if _, ok := w.Nodes["song"]; ok {
+		sung := track == "vocals" || track == "backing_vocals"
+		in["song.instrumental"] = !sung
+		var mw struct {
+			Inputs map[string]any `json:"inputs"`
+		}
+		_ = json.Unmarshal(made, &mw)
+		for _, k := range []string{"lyrics", "language"} {
+			if v, ok := mw.Inputs["song."+k]; ok && sung && hasParam(w, "song", k) {
+				in["song."+k] = v
+			}
+		}
+	}
+	if m, ok := w.Nodes["model"]; ok && strings.HasSuffix(m.Kind, "/model") {
+		in["model.variant"] = "base-2b"
+	}
+	return in
 }
 
 // regenInputs are the run's inputs: the source take and span (repaint, with its window; a cover: Keep, its fake a
@@ -367,7 +521,7 @@ func mixRegens(ctx context.Context, tx pgx.Tx, mixID string) ([]dto.MixRegen, er
 	for _, r := range rows {
 		var p regenPlan
 		_ = json.Unmarshal(r.Plan, &p)
-		g := dto.MixRegen{ID: r.ID, State: r.State, Step: "repaint", Mode: p.Mode, Via: p.Via, From: p.From, To: p.To,
+		g := dto.MixRegen{ID: r.ID, State: r.State, Step: "repaint", Mode: p.Mode, Via: p.Via, Track: p.Track, From: p.From, To: p.To,
 			RunIDs: r.RunIDs, EstimateS: p.Estimate * float64(len(p.Paths)), Error: r.Error, CreatedAt: r.CreatedAt}
 		for _, c := range p.Clips {
 			g.Clips = append(g.Clips, c.ID)
@@ -541,7 +695,16 @@ func (s *Service) regenNext(ctx context.Context, tx pgx.Tx, caller common.Caller
 		}
 	}
 	for _, c := range p.Clips { // a version of the clip's take: its stack, part, song and title; the old take a parent
-		if err := fileVersion(ctx, tx, r.OwnerID, path.Filed[c.ID], c.TakeID); err != nil {
+		old := c.TakeID
+		if p.Mode == "new_part" { // a new part is its own take; a second one is a version of the first placed
+			if old = p.Part; old == "" {
+				if _, err := tx.Exec(ctx, `UPDATE takes SET title = $2 WHERE id = $1`, path.Filed[c.ID], p.Title); err != nil {
+					return "", err
+				}
+				continue
+			}
+		}
+		if err := fileVersion(ctx, tx, r.OwnerID, path.Filed[c.ID], old); err != nil {
 			return "", err
 		}
 	}
@@ -550,6 +713,9 @@ func (s *Service) regenNext(ctx context.Context, tx pgx.Tx, caller common.Caller
 			return why, err
 		}
 		p.Placed = true
+		if p.Mode == "new_part" {
+			p.Part = path.Filed[p.Clips[0].ID]
+		}
 	}
 	if slices.ContainsFunc(p.Paths, func(q regenPath) bool { return len(q.Filed) == 0 }) {
 		return "", s.saveRegen(ctx, tx, r, p) // a second take still runs
@@ -614,6 +780,19 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string) ([]mixer.Op, bo
 		ops = append(ops, mixer.Op{Name: v["op"].(string), Raw: raw})
 	}
 	var taken []string
+	if p.Mode == "new_part" { // API 1.154: a new track after the clip's, named by the part, one clip on the range
+		rc := p.Clips[0]
+		c, tr := d.Clip(rc.ID)
+		if c == nil || c.TakeID != rc.TakeID || *p.From < c.At-0.0005 || *p.To > c.End()+0.0005 {
+			return nil, false
+		}
+		tid := d.FreshID("t")
+		in := c.In + *p.From - c.At
+		add(map[string]any{"op": "track_add", "after": tr.ID, "track": map[string]any{"id": tid, "name": partWord(*p.Track)}})
+		add(map[string]any{"op": "clip_add", "track": tid, "clip": map[string]any{"id": d.FreshID("c", tid),
+			"take_id": filed[rc.ID], "at": *p.From, "in": in, "out": in + *p.To - *p.From}})
+		return ops, true
+	}
 	for _, rc := range p.Clips {
 		c, _ := d.Clip(rc.ID)
 		if c == nil || c.TakeID != rc.TakeID {

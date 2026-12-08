@@ -176,4 +176,11 @@ func TestMCPRegenerate(t *testing.T) {
 	if res.IsError || got["revision"] != float64(8) || fmt.Sprint(body) != "map[base_revision:7 clips:[c2] from:10 mode:repaint takes:2 to:14]" {
 		t.Fatalf("%s %v %v", text(res), got, body)
 	}
+	// API 1.154: a new part by Lego, its track passed on
+	body = nil
+	res, _ = call(t, cs, "regenerate_part", map[string]any{"mix_id": id, "clips": []any{"c2"}, "mode": "new_part",
+		"track": "strings", "from": 10, "to": 14})
+	if res.IsError || fmt.Sprint(body) != "map[base_revision:8 clips:[c2] from:10 mode:new_part to:14 track:strings]" {
+		t.Fatalf("%s %v", text(res), body)
+	}
 }

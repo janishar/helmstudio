@@ -1,6 +1,7 @@
 "use client";
-// Regenerate part on the page (plan 66 phase 5; board docs/mock/MixerRegenerateBoard.dc.html RG2-RG4): the popover
-// anchored to the range (Repaint · Cover · New take, the style, Keep, Via ▾, Model ▾, Takes ▾, the estimate), and the
+// Regenerate part on the page (plan 66 phase 5; board docs/mock/MixerRegenerateBoard.dc.html RG2-RG4, RG6): the popover
+// anchored to the range (Repaint · Cover · New take · New part, the style, Keep, Part ▾, Via ▾ with Lego, Model ▾ or
+// the 2B base for Lego, Takes ▾, the estimate), and the
 // Inspector's Range, Regenerating and Versions sections. Studio does the work (lib/mixer.ts regenerate); the page shows
 // Mix.regens as they go and Mix.versions once placed.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -9,8 +10,12 @@ import { openMenu, type Item } from "@/components/context-menu";
 import { message } from "@/lib/api";
 import { clock } from "@/lib/format";
 import {
+  LEGO_OF,
+  LEGO_TRACKS,
   MODE_WORDS,
   VARIANTS,
+  partWord,
+  type LegoTrack,
   clipEnd,
   clockTenths,
   colourOf,
@@ -58,7 +63,8 @@ export function RegenPopover({
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [text, setText] = useState("");
   const [keep, setKeep] = useState(0.6);
-  const [via, setVia] = useState<"song" | "stem">("song");
+  const [via, setVia] = useState<"song" | "stem" | "lego">("song");
+  const [part, setPart] = useState<LegoTrack>("strings");
   const [variant, setVariant] = useState<Variant>("xl-turbo");
   const [takes, setTakes] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
@@ -104,15 +110,33 @@ export function RegenPopover({
   const take = mix.takes[first.clip.take_id];
   const stem = !!take?.stem;
   const ti = doc.tracks.indexOf(first.track);
-  const names = clips.length > 1 ? `${clips.length} stems` : first.track.name;
+  // Lego (API 1.154, board RG6): a new part, or a stem's part made again (not a cover; `other` has no part)
+  const legoPart = take?.stem ? LEGO_OF[take.stem] : undefined;
+  const v = via === "lego" && (mode === "cover" || !legoPart) ? "song" : via;
+  const lego = mode === "new_part" || (stem && v === "lego");
+  const names =
+    mode === "new_part"
+      ? partWord(part)
+      : clips.length > 1
+        ? `${clips.length} stems`
+        : first.track.name;
   const len = span ? span.to - span.from : clipEnd(first.clip) - first.clip.at;
-  const bad = span && (len < 3 - 1e-9 || len > 90 + 1e-9) ? "Range 3-90 s" : "";
+  const bad =
+    span && (len < 3 - 1e-9 || len > 90 + 1e-9)
+      ? "Range 3-90 s"
+      : mode === "new_part" && !span
+        ? "⌥ drag a range"
+        : "";
   // the split the stem came from: BS-Roformer-SW makes guitar and piano, htdemucs does not
   const six = Object.values(mix.takes).some(
     (t) => t.stem_of && t.stem_of === take?.stem_of && (t.stem === "guitar" || t.stem === "piano"),
   );
-  const split = stem && via === "song" ? (six ? "bs-roformer-sw" : "htdemucs") : "";
-  const est = regenEstimate(mode, variant, split, take?.duration_s ?? len, len) * takes;
+  const split = stem && v === "song" ? (six ? "bs-roformer-sw" : "htdemucs") : "";
+  const songS = take?.duration_s ?? len;
+  const est =
+    (lego
+      ? regenEstimate(mode, "base-2b", "", songS, span ? len : 0)
+      : regenEstimate(mode, variant, split, songS, len)) * takes;
   const chip = (label: string, items: Item[], title: string) => (
     <button
       type="button"
@@ -131,10 +155,10 @@ export function RegenPopover({
         clips: ask.clips,
         mode,
         ...(span && { from: ms(span.from), to: ms(span.to) }),
-        ...(mode !== "new_take" && text.trim() && { text: text.trim() }),
+        ...((mode !== "new_take" || lego) && text.trim() && { text: text.trim() }),
         ...(mode === "cover" && { keep }),
-        ...(stem && { via }),
-        variant,
+        ...(mode === "new_part" ? { track: part } : stem && { via: v }),
+        ...(!lego && { variant }),
         takes,
       });
       onDone(g);
@@ -159,8 +183,8 @@ export function RegenPopover({
               type="button"
               role="tab"
               aria-selected={mode === k}
-              disabled={k === "repaint" && !span}
-              title={k === "repaint" && !span ? "⌥ drag a range" : undefined}
+              disabled={(k === "repaint" || k === "new_part") && !span}
+              title={(k === "repaint" || k === "new_part") && !span ? "⌥ drag a range" : undefined}
               onClick={() => onMode(k)}
             >
               {MODE_WORDS[k]}
@@ -183,7 +207,7 @@ export function RegenPopover({
           </small>
         </span>
         <span className="grow" />
-        {mode === "repaint" &&
+        {(mode === "repaint" || mode === "new_part") &&
           chip(
             `Snap: ${snap === "beat" && doc.bpm ? "beat" : "0.1 s"}`,
             [
@@ -204,11 +228,11 @@ export function RegenPopover({
             "Snap",
           )}
       </div>
-      {mode !== "new_take" && (
+      {(mode !== "new_take" || lego) && (
         <textarea
           className="rg-ta"
           aria-label="Style"
-          placeholder="The song's own style"
+          placeholder={lego ? "The part's sound" : "The song's own style"}
           value={text}
           maxLength={2000}
           onChange={(e) => setText(e.target.value)}
@@ -229,37 +253,68 @@ export function RegenPopover({
         </label>
       )}
       <div className="row g8">
-        {stem &&
+        {mode === "new_part" &&
           chip(
-            via === "song" ? "Via song" : "Stem only",
+            `Part: ${partWord(part)}`,
+            LEGO_TRACKS.map((t) => ({
+              id: `part.${t}`,
+              label: partWord(t),
+              checked: t === part,
+              onPick: () => setPart(t),
+            })),
+            "Part",
+          )}
+        {stem &&
+          mode !== "new_part" &&
+          chip(
+            v === "song" ? "Via song" : v === "stem" ? "Stem only" : "Lego",
             [
               {
                 id: "via.song",
                 label: "Song, then split",
-                checked: via === "song",
+                checked: v === "song",
                 onPick: () => setVia("song"),
               },
               {
                 id: "via.stem",
                 label: "Stem only",
-                checked: via === "stem",
+                checked: v === "stem",
                 off: clips.length > 1 ? "One stem" : undefined,
                 onPick: () => setVia("stem"),
               },
-              { id: "via.lego", label: "Lego", off: "base model" },
+              {
+                id: "via.lego",
+                label: "Lego",
+                meta: "2B base",
+                checked: v === "lego",
+                off: !legoPart
+                  ? "Not for other"
+                  : mode === "cover"
+                    ? "Repaint or New take"
+                    : clips.length > 1
+                      ? "One stem"
+                      : undefined,
+                onPick: () => setVia("lego"),
+              },
             ],
             "Via",
           )}
-        {chip(
-          VARIANTS.find(([v]) => v === variant)![1],
-          VARIANTS.map(([v, label, note]) => ({
-            id: `model.${v}`,
-            label,
-            meta: v === variant ? undefined : note,
-            checked: v === variant,
-            onPick: () => setVariant(v),
-          })),
-          "Model",
+        {lego ? (
+          <span className="c" aria-disabled="true">
+            2B base
+          </span>
+        ) : (
+          chip(
+            VARIANTS.find(([x]) => x === variant)![1],
+            VARIANTS.map(([x, label, note]) => ({
+              id: `model.${x}`,
+              label,
+              meta: x === variant ? undefined : note,
+              checked: x === variant,
+              onPick: () => setVariant(x),
+            })),
+            "Model",
+          )
         )}
         {chip(
           takes === 2 ? "2 takes" : "1 take",
@@ -272,7 +327,9 @@ export function RegenPopover({
           "Takes",
         )}
       </div>
-      {via === "stem" && stem && <small className="rg-warn">May add other instruments</small>}
+      {v === "stem" && stem && mode !== "new_part" && (
+        <small className="rg-warn">May add other instruments</small>
+      )}
       <div className="row g8">
         <span className={bad || error ? "rg-err" : "zdim"} role={error ? "alert" : undefined}>
           {bad || error || `≈ ${clock(est)}`}
