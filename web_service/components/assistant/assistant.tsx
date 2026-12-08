@@ -28,13 +28,11 @@ import {
   CircleMinus,
   Clock3,
   Copy,
-  Cpu,
   Ellipsis,
   Eye,
   EyeOff,
   BookText,
   TriangleAlert,
-  Globe,
   ImagePlus,
   LoaderCircle,
   Maximize2,
@@ -1087,7 +1085,7 @@ function Answer({ text, seek, refs }: { text: string; seek?: Seek; refs?: RefsHo
   );
 }
 
-const CHECKED = { matched: "Checked", differs: "Doesn't match", not_checked: "Not checked by eye" };
+const CHECKED = { matched: "Checked", differs: "Doesn't match", not_checked: "Not checked" };
 
 /** The frame a check looked at, 56 × 32; a tap opens it full screen. */
 function CheckFrame({ id }: { id: string }) {
@@ -1145,8 +1143,27 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
   // one line with "…", tap opens it in full, hover shows it (item 21, board frame 10c); a memory line wraps in full
   const long = plain.length > 36 && !/^Remembered\b/.test(plain) && !raw;
   const verb = off ? "Redo" : "Undo";
+  const canToggle =
+    l.undo && (l.status === "done" || off) && a.canUndo(l) && !(off && (l.memory_id || l.take_ids));
   return (
-    <li>
+    <li
+      onContextMenu={(e) => {
+        if (getSelection()?.toString().trim()) return;
+        e.stopPropagation(); // the step's own menu, not the answer's
+        openMenu(e, {
+          title: "Step",
+          items: [
+            {
+              label: verb,
+              icon: off ? Redo2 : Undo2,
+              off: canToggle ? undefined : "Nothing to undo",
+              onPick: () => void a.toggleUndo(l),
+            },
+            { label: "Copy as text", icon: Copy, onPick: () => copyText(plain) },
+          ],
+        });
+      }}
+    >
       <LineIcon status={status} text={l.text} />
       <span
         className={
@@ -1184,21 +1201,18 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
           Undone
         </span>
       )}
-      {l.undo &&
-        (l.status === "done" || off) &&
-        a.canUndo(l) &&
-        !(off && (l.memory_id || l.take_ids)) && (
-          <button
-            type="button"
-            className="un"
-            aria-label={`${verb}: ${undoName(l.text)}`}
-            title={`${verb}: ${undoName(l.text)}`}
-            onClick={() => void a.toggleUndo(l)}
-          >
-            {off ? <Redo2 size={12} aria-hidden /> : <Undo2 size={12} aria-hidden />}
-            {verb}
-          </button>
-        )}
+      {canToggle && (
+        <button
+          type="button"
+          className="un"
+          aria-label={`${verb}: ${undoName(l.text)}`}
+          title={`${verb}: ${undoName(l.text)}`}
+          onClick={() => void a.toggleUndo(l)}
+        >
+          {off ? <Redo2 size={12} aria-hidden /> : <Undo2 size={12} aria-hidden />}
+          {verb}
+        </button>
+      )}
     </li>
   );
 }
@@ -1288,14 +1302,28 @@ const GO: Record<S<"AssistantCard">["kind"], string> = {
   magic_run: "Yes, run",
   send: "Send",
 };
+/** A card once answered (G4): one quiet line, "✓ Yes · Generate Mara on the bus". */
 const CARD_STATE: Record<S<"AssistantCard">["state"], string> = {
   waiting: "",
-  yes: "You said yes.",
-  not_now: "Not now.",
-  cancelled: "Cancelled.",
+  yes: "✓ Yes",
+  not_now: "Not now",
+  cancelled: "Cancelled",
 };
+/** Each card's one tag when it brings none (G4) */
+const KIND_TAG: Record<string, string> = {
+  delete: "Delete",
+  web_search: "Web",
+  plugin: "Plugin",
+  board_edit: "Board",
+  generate: "GPU",
+  magic_run: "GPU",
+};
+/** "GENERATE" → "Generate": a card's Yes in sentence case (G4) */
+const goWord = (go: string) => go[0] + go.slice(1).toLowerCase();
 
-/** One card: the screen's (Yes runs its own button) or the server's (Yes is an answer). */
+/** One card (G4): the question and one tag, its rows, the takes, the estimate, then Yes · Not now · Always allow; a
+ * delete says it can't be undone, a web search that it leaves this machine. The screen's (Yes runs its own button)
+ * or the server's (Yes is an answer). The waiting one pins above the box; answered, it is one line. */
 function Card({
   card,
   waiting,
@@ -1316,13 +1344,61 @@ function Card({
   after?: string;
   takeIds?: string[];
 }) {
+  const what = card.title.replace(/\?$/, "");
+  if (!waiting && after)
+    return (
+      <p className="cf done" aria-label={`Answered: ${card.title}`}>
+        {after} · {what}
+      </p>
+    );
+  const always = card.always && !card.danger && onAlways;
+  const tags = card.tags.length ? card.tags : KIND_TAG[card.kind] ? [KIND_TAG[card.kind]] : [];
+  const fine =
+    card.danger || card.kind === "delete"
+      ? card.fine
+      : card.kind === "web_search"
+        ? (card.note ?? "Leaves this machine")
+        : "";
+  const menu = (e: React.MouseEvent) =>
+    !getSelection()?.toString().trim() &&
+    openMenu(e, {
+      title: "Card",
+      items: [
+        waiting && {
+          label: "Yes",
+          keys: "↵",
+          off: busy || card.off ? (card.off ?? "Working") : undefined,
+          onPick: onYes,
+        },
+        waiting && {
+          label: "Not now",
+          keys: "esc",
+          off: busy ? "Working" : undefined,
+          onPick: onNo,
+        },
+        waiting && always && { label: "Always allow", onPick: onAlways },
+        waiting && "-",
+        {
+          label: "Copy",
+          icon: Copy,
+          onPick: () =>
+            copyText([card.title, ...card.rows.map(([k, v]) => `${k}: ${v}`)].join("\n")),
+        },
+      ],
+    });
   return (
-    <section className={`cf ${card.danger ? "danger" : ""}`} aria-label={`Confirm: ${card.title}`}>
+    <section
+      className={`cf ${card.danger ? "danger" : ""} ${waiting ? "pin" : ""}`}
+      aria-label={`Confirm: ${card.title}`}
+      onContextMenu={menu}
+    >
       <h3>
-        {card.kind === "generate" && <Cpu size={16} aria-hidden />}
         <b>{card.title}</b>
-        {card.tags.map((t) => (
-          <span key={t} className="gpu">
+        {tags.map((t) => (
+          <span
+            key={t}
+            className={`gpu ${card.danger ? "bad" : card.kind === "web_search" ? "web" : ""}`}
+          >
             {t}
           </span>
         ))}
@@ -1345,41 +1421,36 @@ function Card({
         </div>
       )}
       {!!takeIds?.length && <TakeThumbs ids={takeIds} />}
-      {card.est && (
-        <div className="est">
-          <Clock3 size={13} strokeWidth={1.75} aria-hidden />
-          {card.est}
-        </div>
-      )}
       {card.quote && (
         <p className="qt">
           <Text text={card.quote} />
         </p>
       )}
-      {(card.note || card.off) && (
-        <div className="rem items-start">
-          <Globe size={13} strokeWidth={1.75} aria-hidden className="mt-px shrink-0" />
-          <span>{card.off ?? card.note}</span>
-        </div>
+      {card.est && <span className="cmeta">{card.est}</span>}
+      {(card.off ?? (card.kind === "web_search" ? null : card.note)) && (
+        <p className="fine">{card.off ?? card.note}</p>
       )}
-      {waiting ? (
+      {fine && <p className={`fine ${card.kind === "web_search" ? "web" : ""}`}>{fine}</p>}
+      {waiting && (
         <div className="cfb">
           <button type="button" className="go" disabled={busy || !!card.off} onClick={onYes}>
-            {card.go}
+            {goWord(card.go)}
           </button>
           <button type="button" className="no" disabled={busy} onClick={onNo}>
             Not now
           </button>
-          {card.always && !card.danger && onAlways && (
-            <button type="button" className="no" disabled={busy || !!card.off} onClick={onAlways}>
+          {always && (
+            <button
+              type="button"
+              className="ghost"
+              disabled={busy || !!card.off}
+              onClick={onAlways}
+            >
               Always allow
             </button>
           )}
         </div>
-      ) : (
-        after && <p className="fine">{after}</p>
       )}
-      <p className="fine">{card.fine}</p>
     </section>
   );
 }
@@ -1391,18 +1462,7 @@ const serverCard = (c: S<"AssistantCard">): ScreenCard => ({
   tags: c.tags,
   note: c.note,
   go: GO[c.kind],
-  fine:
-    c.kind === "web_search"
-      ? "Off unless your admin turns it on."
-      : c.kind === "delete"
-        ? "This can't be undone."
-        : c.kind === "plugin"
-          ? "Runs a plugin's tool."
-          : c.kind === "board_edit"
-            ? "It's drawn on the board; Undo there takes it back."
-            : c.kind === "send"
-              ? "A new sequence; the board stays as it is."
-              : "Runs on your machines.",
+  fine: c.kind === "delete" ? "Can't be undone" : "",
   danger: c.kind === "delete",
 });
 
@@ -1669,6 +1729,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
           undoable.length > 0 && {
             label: "Undo what it did",
             icon: Undo2,
+            danger: true,
             onPick: async () => {
               for (const l of undoable.toReversed()) await a.toggleUndo(l);
             },
@@ -1732,7 +1793,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             </ol>
           ))}
         {copy && (
-          <div className="ma">
+          <div className="ma hv">
             <CopyButton text={copy} label="Copy the answer">
               Copy
             </CopyButton>
@@ -1762,7 +1823,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             <Said e={e} />
             <small>
               <Clock3 size={11} strokeWidth={2} aria-hidden />
-              at the next step
+              Next step
             </small>
           </div>,
         );
@@ -3071,12 +3132,12 @@ function Drawer({ a }: { a: AssistantApi }) {
               )}
               {a.runsLeft && (
                 <div className="msg think flex-wrap" role="status">
-                  Its {a.runsLeft.going} run{a.runsLeft.going > 1 ? "s are" : " is"} still going.
+                  {a.runsLeft.going} run{a.runsLeft.going > 1 ? "s" : ""} going
                   <button type="button" className="chip" onClick={() => a.stopRuns(true)}>
-                    Stop its runs too
+                    Stop runs
                   </button>
                   <button type="button" className="chip" onClick={() => a.stopRuns(false)}>
-                    Leave them
+                    Leave
                   </button>
                 </div>
               )}

@@ -459,7 +459,7 @@ describe("a turn's actions in this tab", () => {
     await waitFor(() => expect(undo).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole("button", { name: "Redo: Set Lighting: Blue hour" }));
     await waitFor(() => expect(redo).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "GENERATE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(yes).toHaveBeenCalledTimes(1);
     expect({ ...posts[0], screen: undefined }).toEqual({
@@ -709,13 +709,22 @@ describe("other tabs, server cards, limits, memory", () => {
     const c = await screen.findByRole("region", { name: "Confirm: Search the web?" });
     expect(c.textContent).toContain("ltx 2.3 prompt tips");
     expect(c.textContent).toContain("sends to Brave");
-    fireEvent.click(screen.getByRole("button", { name: "SEARCH" }));
+    expect(c.className).toContain("pin"); // G4: the waiting card pins above the box
+    // G4: its right-click, Yes ↵, Not now esc, Copy
+    fireEvent.contextMenu(c);
+    expect(
+      [...document.querySelectorAll('[role="menu"] [role^="menuitem"] .lb')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Yes", "Not now", "Copy"]);
+    closeMenu();
+    fireEvent.click(screen.getByRole("button", { name: "Search" }));
     await waitFor(() =>
       expect(posts).toEqual([{ kind: "answer", client_id: ME, card_id: id(0), answer: "yes" }]),
     );
     act(() => onEvent!({ seq: 20, type: "entry", entry: card("yes") }));
-    expect(screen.queryByRole("button", { name: "SEARCH" })).toBeNull();
-    expect(screen.getByText("You said yes.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Search" })).toBeNull();
+    expect(screen.getByText("✓ Yes · Search the web")).toBeTruthy();
   });
 
   it("the daily limit keeps the message and shuts the composer until it lifts", async () => {
@@ -869,7 +878,7 @@ describe("other tabs, server cards, limits, memory", () => {
         line(
           3,
           { state: "not_checked", text: "no vision model on your machines" },
-          "Not checked by eye · …",
+          "Not checked · …",
         ),
       ],
     });
@@ -880,7 +889,7 @@ describe("other tabs, server cards, limits, memory", () => {
     const dif = screen.getByText("Doesn't match").closest("li")!;
     expect(dif.className).toBe("chk dif");
     expect(within(dif).getByRole("button", { name: "Open Frame 3" })).toBeTruthy();
-    const nc = screen.getByText(/^Not checked by eye · no vision model/).closest("li")!;
+    const nc = screen.getByText(/^Not checked · no vision model/).closest("li")!;
     expect(nc.className).toBe("chk nc");
     expect(within(ok).queryByRole("button")).toBeNull(); // no frame on Checked (owner, 2026-11-29)
   });
@@ -1579,7 +1588,7 @@ describe("steer while it answers (board frame 8)", () => {
       "And make it 16:9",
     ]);
     expect(waiting[0].className).toContain("steer");
-    expect(waiting[0].textContent).toContain("at the next step");
+    expect(waiting[0].textContent).toContain("Next step");
     // under the running line
     const running = screen.getByText("Change…");
     expect(
@@ -1617,7 +1626,7 @@ describe("steer while it answers (board frame 8)", () => {
       }),
     );
     expect(screen.queryByLabelText("Waiting for the next step")).toBeNull();
-    expect(screen.queryByText("at the next step")).toBeNull();
+    expect(screen.queryByText("Next step")).toBeNull();
     const line = screen.getByText("Set model: Qwen Image");
     const read = screen.getByText("Use Turbo instead");
     expect(line.compareDocumentPosition(read) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

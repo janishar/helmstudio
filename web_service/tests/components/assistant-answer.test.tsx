@@ -179,7 +179,7 @@ describe("pick one (frame 11)", () => {
     const cards = within(group).getAllByRole("button");
     expect(cards.map((c) => c.textContent)).toEqual([
       "1Fix a partRepaint the hands in the keyframe",
-      "2Shot 2Best nextElias at the window, Biscuit at his feet",
+      "2Shot 2BestElias at the window, Biscuit at his feet",
       "3Shot 3 keyframeThe empty chair, morning light",
     ]);
     expect(cards[1].className).toContain("rec");
@@ -208,7 +208,7 @@ describe("pick one (frame 11)", () => {
     expect(cards.map((c) => (c as HTMLButtonElement).disabled)).toEqual([true, true, true]);
     expect(cards.map((c) => c.className.includes("on"))).toEqual([false, true, false]);
     expect(cards.map((c) => c.className.includes("fade"))).toEqual([true, false, true]);
-    expect(within(d).queryByText("Best next")).toBeNull();
+    expect(within(d).queryByText("Best")).toBeNull();
   });
 
   it("a block that did not parse shows as text", async () => {

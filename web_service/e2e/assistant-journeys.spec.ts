@@ -378,7 +378,7 @@ test("J3 use this image and create video through ltx 10 sec", async () => {
   await expect(line("duration.frames: no such setting")).toHaveCount(0); // asked after useIn switched
   await expect(card).toHaveAccessibleName(/^Confirm: Generate a 5 s clip\?/); // the form says 5.0 s
 
-  await card.getByRole("button", { name: "GENERATE" }).click();
+  await card.getByRole("button", { name: "Generate" }).click();
   await expect(line(/^You clicked GENERATE · 1 /)).toBeVisible();
   await replied("Your clip is on its way.");
   await expect(
@@ -690,7 +690,7 @@ test("J9 I say Not now to a card, leave while one waits, and say yes to a delete
   const del = drawer().getByRole("region", { name: "Confirm: Delete shot three gulls?" });
   await expect(del).toBeVisible({ timeout: 30_000 });
   await shot("j09-delete-card");
-  await del.getByRole("button", { name: "DELETE" }).click();
+  await del.getByRole("button", { name: "Delete" }).click();
   await replied("Deleted.");
   await expect(line("Deleted shot three gulls")).toBeVisible();
   const r = await page.request.get(`/api/v1/studio/takes/${gull}`);
@@ -959,7 +959,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   await expect(waiting).toContainText("at the next step");
   await shot("j16-steer-waiting");
   await replied("Done: a red bus behind her.");
-  await expect(drawer().getByText("at the next step")).toHaveCount(0);
+  await expect(drawer().getByText("Next step")).toHaveCount(0);
   // read after the first step's line, before the answer that follows it
   const read = drawer().locator(".msg.me").filter({ hasText: "add a red bus behind her" });
   const after = await read.evaluate((el) => {
@@ -1174,7 +1174,7 @@ test("J18 Auto mode: the switch and a generation that runs by itself with Undo (
   await expect(
     drawer().getByText("Auto stops here: no time estimate for this run yet"),
   ).toBeVisible();
-  await card.getByRole("button", { name: "GENERATE" }).click();
+  await card.getByRole("button", { name: "Generate" }).click();
   await replied("Made the first.");
   await expect(
     page.getByRole("group", { name: "Run progress" }).getByRole("img", { name: "done" }).last(),
@@ -1300,10 +1300,10 @@ test("J20 Magic: I stop the Assistant while its runs go, and it offers to stop t
     await drawer().getByRole("button", { name: "Stop" }).click();
     const offer = drawer()
       .getByRole("status")
-      .filter({ hasText: /Its \d+ runs? (are|is) still going/ });
+      .filter({ hasText: /\d+ runs? going/ });
     await expect(offer).toBeVisible();
     await shot("j20-stop-its-runs");
-    await offer.getByRole("button", { name: "Stop its runs too" }).click();
+    await offer.getByRole("button", { name: "Stop runs" }).click();
     await expect(offer).toBeHidden();
     await expect(page.getByRole("button", { name: /^Stop runs \(\d+\)$/ })).toBeHidden({
       timeout: 60_000,

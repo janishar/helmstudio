@@ -9,7 +9,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Book,
-  ChevronDown,
   Play,
   Search,
   Square,
@@ -30,7 +29,7 @@ import { safeUrl } from "@/lib/format";
 import { skillsMatching } from "@/lib/skills";
 import { useLibrary } from "@/lib/library";
 import { offerLabel } from "@/lib/source";
-import { usesOf, useTakes, useUses } from "@/lib/take-cache";
+import { usesOf, useTakes } from "@/lib/take-cache";
 import type { S } from "@/lib/api";
 import type { Filter } from "@/lib/takes";
 
@@ -45,7 +44,7 @@ function only(el: HTMLMediaElement) {
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
-/** A take alone on its answer's line: the take itself, its title, Open and Use in…. */
+/** A take alone on its answer's line: the take itself, its title, Open and Use in › (G3). */
 export function TakeMedia({ id }: { id: string }) {
   const take = useTakes([id])(id);
   const [open, setOpen] = useState(false);
@@ -71,47 +70,53 @@ export function TakeMedia({ id }: { id: string }) {
       .then((tl) => router.push(`/timeline?t=${encodeURIComponent(tl.id)}`))
       .catch((e) => setError(message(e)));
   };
-  // its right-click menu (alpha.5 item 17, board frame 9): Open, Play, Use in › (the Use in… list)
-  const menu = (offers: S<"TakeOffer">[] | null) => {
-    const uses: Item[] = [
-      ...(offers === null
-        ? [{ label: "…", off: "Reading what it fits" }]
-        : offers.map((o) => ({
+  // Use in › (G3, Menus 1.3): always a submenu, skeleton rows while read, greyed Nothing fits when no workflow takes it
+  const uses = (offers: S<"TakeOffer">[] | null): Item[] => [
+    ...(offers === null
+      ? [
+          { label: "", loading: true },
+          { label: "", loading: true },
+        ]
+      : offers.length
+        ? offers.map((o) => ({
             label: offerLabel(o),
             onPick: () =>
               router.push(
                 `/?${session}use=${encodeURIComponent(take.id)}&w=${encodeURIComponent(o.workflow_id)}`,
               ),
-          }))),
-      { label: "Timeline · at the playhead", onPick: toTimeline },
-      take.kind === "image" && { label: "Save as element", onPick: () => setMaking(true) },
-    ];
-    return {
-      title: take.title,
-      items: [
-        take.kind !== "audio" && { label: "Open", icon: ArrowUpRight, onPick: () => setOpen(true) },
-        take.kind !== "image" && {
-          label: "Play",
-          icon: Play,
-          // the take's own Play
-          onPick: () => box.current?.querySelector<HTMLButtonElement>(".ply")?.click(),
-        },
-        { label: "Use in", icon: ArrowRight, items: uses },
-      ],
-    };
+          }))
+        : [{ label: "Nothing fits", off: "No workflow takes it" }]),
+    "-",
+    { label: "Timeline · at the playhead", onPick: toTimeline },
+    take.kind === "image" && { label: "Save as element", onPick: () => setMaking(true) },
+  ];
+  // its right-click menu (G3 Take): Open, Play, Use in ›
+  const menu = (offers: S<"TakeOffer">[] | null) => ({
+    title: take.title,
+    items: [
+      take.kind !== "audio" && { label: "Open", icon: ArrowUpRight, onPick: () => setOpen(true) },
+      take.kind !== "image" && {
+        label: "Play",
+        icon: Play,
+        // the take's own Play
+        onPick: () => box.current?.querySelector<HTMLButtonElement>(".ply")?.click(),
+      },
+      { label: "Use in", icon: ArrowRight, items: uses(offers) },
+    ] as Item[],
+  });
+  /** a menu that fills in once the take's offers are read */
+  const show = (
+    e: React.MouseEvent,
+    m: (o: S<"TakeOffer">[] | null) => { title: string; items: Item[] },
+  ) => {
+    const h = openMenu(e, m(null));
+    if (h)
+      usesOf(take.id)
+        .then((o) => h.update(m(o)))
+        .catch(() => h.update(m([])));
   };
   return (
-    <div
-      ref={box}
-      className="med"
-      onContextMenu={(e) => {
-        const h = openMenu(e, menu(null));
-        if (h)
-          usesOf(take.id)
-            .then((o) => h.update(menu(o)))
-            .catch(() => h.update(menu([])));
-      }}
-    >
+    <div ref={box} className="med" onContextMenu={(e) => show(e, menu)}>
       {take.kind === "image" ? (
         <span
           className="pv pic"
@@ -132,7 +137,15 @@ export function TakeMedia({ id }: { id: string }) {
             Open
           </button>
         )}
-        <UseIn take={take} onMake={() => setMaking(true)} />
+        <button
+          type="button"
+          className="mb"
+          aria-haspopup="menu"
+          aria-expanded={false}
+          onClick={(e) => show(e, (o) => ({ title: "Use in", items: uses(o) }))}
+        >
+          Use in ›
+        </button>
       </div>
       {error && (
         <span role="alert" className="text-[12px] text-bad">
@@ -253,92 +266,6 @@ function Sound({ take }: { take: Take }) {
       <span className="mono" style={{ fontSize: 11 }}>
         {mmss(take.audio?.duration_s ?? 0)}
       </span>
-    </div>
-  );
-}
-
-/** Use in… (frame 12a): the take's offers (the Gallery's Use in…: the workflows it fits, opened on Create in the
- * take's session with it in place), the timeline, and Save as element for an image. */
-function UseIn({ take, onMake }: { take: Take; onMake: () => void }) {
-  const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
-  const session = take.session_id ? `s=${encodeURIComponent(take.session_id)}&` : "";
-  const uses = useUses(open ? take.id : undefined);
-  const router = useRouter();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", off);
-    return () => document.removeEventListener("mousedown", off);
-  }, [open]);
-  return (
-    <div ref={box} className="relative" onKeyDown={(e) => e.key === "Escape" && setOpen(false)}>
-      <button
-        type="button"
-        className="mb"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        Use in…
-        <ChevronDown size={12} strokeWidth={2} aria-hidden />
-      </button>
-      {open && (
-        <div className="pop" role="menu" aria-label="Use in" style={{ width: 190 }}>
-          {uses === null ? (
-            <span className="pr">…</span>
-          ) : (
-            uses.map((o) => (
-              <button
-                key={`${o.workflow_id} ${o.param}`}
-                type="button"
-                role="menuitem"
-                className="pr"
-                onClick={() => {
-                  setOpen(false);
-                  router.push(
-                    `/?${session}use=${encodeURIComponent(take.id)}&w=${encodeURIComponent(o.workflow_id)}`,
-                  );
-                }}
-              >
-                <span>{offerLabel(o)}</span>
-              </button>
-            ))
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className="pr"
-            onClick={() => {
-              setError("");
-              addToTimeline([take.id], take.kind === "audio")
-                .then((tl) => router.push(`/timeline?t=${encodeURIComponent(tl.id)}`))
-                .catch((e) => setError(message(e)));
-            }}
-          >
-            <span>Timeline · at the playhead</span>
-          </button>
-          {take.kind === "image" && (
-            <button
-              type="button"
-              role="menuitem"
-              className="pr"
-              onClick={() => {
-                setOpen(false);
-                onMake();
-              }}
-            >
-              <span>Save as element</span>
-            </button>
-          )}
-          {error && (
-            <span role="alert" className="pr text-bad">
-              {error}
-            </span>
-          )}
-        </div>
-      )}
     </div>
   );
 }

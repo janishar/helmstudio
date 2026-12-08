@@ -203,7 +203,7 @@ describe("the Memory list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     const card = screen.getByRole("region", { name: "Confirm: Clear all memory?" });
     expect(deletes).toHaveLength(1); // the card first
-    fireEvent.click(within(card).getByRole("button", { name: "CLEAR ALL" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Clear all" }));
     await waitFor(() => expect(deletes.at(-1)).toBe("/v1/studio/assistant/memory"));
     expect(await screen.findByText("Nothing here yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close Memory" }));
