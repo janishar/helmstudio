@@ -254,7 +254,7 @@ export function PluginsScreen() {
                   {(() => {
                     const [Glyph, bg] = KIND_TILE[p.kind];
                     return (
-                      <Glyph size={18} aria-hidden className="shrink-0" style={{ color: bg }} />
+                      <Glyph size={18} aria-hidden className="mt-0.5 shrink-0 self-start" style={{ color: bg }} />
                     );
                   })()}
                   <div className="flex min-w-0 flex-auto flex-col gap-0.5">
