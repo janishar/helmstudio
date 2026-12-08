@@ -48,7 +48,7 @@ export default async function SettingsPage({ searchParams }: Props) {
       <SettingsNav tab={tab} />
       <main
         id="main"
-        className="flex min-w-0 flex-[999_1_560px] flex-wrap content-start items-start gap-4 px-5 pt-4 pb-6 md:pl-0 min-[75rem]:flex-nowrap [&>.aside]:sticky [&>.aside]:top-0 [&>.aside]:m-0 [&>.aside]:max-w-[420px] [&>div]:min-w-0 [&>div]:flex-[1_1_560px] [&>div]:max-w-[960px]"
+        className="flex min-w-0 flex-[999_1_560px] flex-wrap content-start items-start gap-4 px-5 pt-4 pb-6 md:pl-0 min-[75rem]:flex-nowrap [&>.aside]:sticky [&>.aside]:top-0 [&>.aside]:m-0 [&>.aside]:max-w-[420px] [&>.aside]:max-h-[calc(100dvh-60px)] [&>.aside]:overflow-y-auto [&>div]:min-w-0 [&>div]:flex-[1_1_560px] [&>div]:max-w-[960px]"
       >
         {body}
       </main>
