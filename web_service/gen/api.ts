@@ -10922,10 +10922,10 @@ export interface components {
                 }[];
             };
             /**
-             * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode
+             * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode (takes from 1.154)
              * @enum {string|null}
              */
-            mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | null;
+            mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | "takes" | null;
             /** @description export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise */
             reason?: string | null;
             /** @description export: frames written of the sequence's frames (a succeeded export: all of them); null before the first progress and for frame jobs */
