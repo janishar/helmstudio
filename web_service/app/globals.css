@@ -3277,7 +3277,12 @@
 .mfoot-st {
   font: 12px var(--font-mono);
   color: var(--t2);
-  white-space: nowrap;
+  /* a long reason wraps inside the dialog; the buttons keep their size (owner, 2026-12-08) */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mfoot > :not(.mfoot-st) {
+  flex-shrink: 0;
 }
 .mfoot .key {
   height: 40px;
