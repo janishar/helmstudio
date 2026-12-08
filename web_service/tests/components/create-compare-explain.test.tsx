@@ -154,16 +154,23 @@ function start() {
 }
 
 describe("Create: Compare and Explain run (Q23)", () => {
-  it("the A/B wipe sets A against the take before it, B can be changed, the wipe moves", () => {
+  it("the wipe sets A against the take before it, A and B are picked from their chips' menus, the wipe moves", () => {
     start();
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
     expect(screen.getByRole("button", { name: "Compare", pressed: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Wipe", pressed: true })).toBeTruthy();
     expect(screen.getByText("A · seed 43")).toBeTruthy();
     expect(screen.getByText("B · seed 42")).toBeTruthy();
-    fireEvent.change(screen.getByRole("combobox", { name: "B" }), {
-      target: { value: takes[2].id },
-    });
+    // CD16: B · take 2 ▾ opens a menu of the other takes, the one now ticked
+    fireEvent.click(screen.getByRole("button", { name: "B · take 2 ▾" }));
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: /take 2/ }).getAttribute("aria-checked"),
+    ).toBe("true");
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /take 1/ }));
     expect(screen.getByText("B · seed 7")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "A · take 3 ▾" }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: /take 2/ }));
+    expect(screen.getByText("A · seed 42")).toBeTruthy();
     fireEvent.change(screen.getByRole("slider", { name: "Wipe" }), { target: { value: 30 } });
     expect(screen.getByAltText("seed 7").getAttribute("style")).toContain("inset(0 0 0 30%)");
   });
@@ -171,7 +178,7 @@ describe("Create: Compare and Explain run (Q23)", () => {
   it("the seed grid shows the takes of the same prompt; a pick becomes the shown take", () => {
     start();
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
-    fireEvent.click(screen.getByRole("button", { name: "Seed grid" }));
+    fireEvent.click(screen.getByRole("button", { name: "Grid" }));
     const grid = screen.getByRole("group", { name: "Seed grid" });
     expect(
       within(grid)
@@ -204,7 +211,8 @@ describe("Create: Compare and Explain run (Q23)", () => {
       "a fox, Mira, a girl in a red coat",
     );
     await waitFor(() => expect(d.textContent).toContain("≈ 21.3 GB"), { timeout: 2000 });
-    expect(within(d).getByRole("region", { name: "Copy as helm run" }).textContent).toContain(
+    expect(within(d).getByRole("region", { name: "Workflow" }).textContent).toContain("mac");
+    expect(within(d).getByRole("region", { name: "helm run" }).textContent).toContain(
       `helm run qwen-image -p prompt.text='a fox @mira' -p sample.steps=20 -p seed.seed=43 --look qwen-image/window-light --lora ${LORA}:0.8`,
     );
     // plan 56: Explain run links to the shared What went in

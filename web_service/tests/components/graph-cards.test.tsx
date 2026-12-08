@@ -98,17 +98,16 @@ describe("Graph inspector", () => {
       />,
     );
 
-  it("says the family, the runtime and the component as the board names them, without the node's help", () => {
+  it("says the family (its tag), the runtime and the component (its i) as the board names them, without the node's help", () => {
     inspect("sample");
-    expect(
-      screen.getByText("Qwen Image · runs on PyTorch MPS · uses the transformer"),
-    ).toBeTruthy();
+    expect(screen.getByText("Qwen Image", { selector: ".tag" })).toBeTruthy();
+    expect(screen.getByText("Runs on PyTorch MPS · uses the transformer")).toBeTruthy();
     expect(screen.queryByText(/Denoises from the seed/)).toBeNull();
   });
 
   it("names no component for a node that loads none", () => {
     inspect("model");
-    expect(screen.getByText("Qwen Image · runs on PyTorch MPS")).toBeTruthy();
+    expect(screen.getByText("Runs on PyTorch MPS")).toBeTruthy();
   });
 
   it("names torch by its hosts' device: CUDA, CPU, else MPS", () => {

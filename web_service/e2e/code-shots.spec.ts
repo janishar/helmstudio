@@ -92,9 +92,8 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
     "aria-pressed",
     "true",
   );
-  await expect(page.getByRole("button", { name: /Change workflow/ })).toContainText(
-    "Code · Cutline",
-  );
+  // CD14: the workflow ▾ names the workflow; the style is the Inspector's
+  await expect(inspector.getByRole("button", { name: "Style: Cutline" })).toBeVisible();
   await inspector.getByLabel("Title").fill("North Pier");
   await inspector.getByRole("button", { name: "Add credit" }).click();
   await inspector.getByLabel("Credits 1, role").fill("Directed by");
@@ -111,9 +110,9 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
   await composer.getByRole("button", { name: "10 s" }).click();
   await page.getByRole("button", { name: "20 min" }).click();
   const key = composer.getByRole("button", { name: /Generate/ });
-  await expect(key).toContainText(/render ≈ .* tokens/);
-  await expect(composer.getByRole("switch", { name: "Stills first" })).toHaveAttribute(
-    "aria-checked",
+  await expect(key).toContainText(/render ≈ /);
+  await expect(composer.getByRole("button", { name: "Stills first" })).toHaveAttribute(
+    "aria-pressed",
     "true",
   );
   await page.screenshot({ path: `${SHOTS}/1-create-code-20min-4k.png` });
@@ -124,12 +123,12 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
   await page.getByRole("button", { name: "24", exact: true }).click();
   await composer.getByRole("button", { name: "20 min" }).click();
   await page.getByRole("button", { name: "5 s", exact: true }).click();
-  await expect(composer.getByRole("switch", { name: "Stills first" })).toHaveAttribute(
-    "aria-checked",
+  await expect(composer.getByRole("button", { name: "Stills first" })).toHaveAttribute(
+    "aria-pressed",
     "false",
   );
-  await composer.getByRole("switch", { name: "Stills first" }).click();
-  await expect(key).toContainText(/^Generate≈ .* tokens$/);
+  await composer.getByRole("button", { name: "Stills first" }).click();
+  await expect(key).toContainText(/^Generate≈ .* · \d+k$/);
   await page.screenshot({ path: `${SHOTS}/1-create-code.png` });
 
   // frames 2-3: Generate; the writer finishes, the run waits at its stills
@@ -156,9 +155,9 @@ test("Create › Code: style, text, stills, fix, render, Made with", async () =>
   await wait.getByRole("button", { name: /Render/ }).click();
   const made = inspector.getByRole("region", { name: "Made with" });
   await expect(made).toBeVisible({ timeout: 120_000 });
-  await expect(made).toContainText("Cutline · 1.1.0");
+  // CD14: one line, style · tokens · render time · host
+  await expect(made).toContainText(/^Made withCutline · \d+k · /);
   await expect(steps).toContainText(/Fixing\s*1 \/ 3/);
-  await expect(made).toContainText("1280 × 720");
   await expect(page.locator(".cs-cm").first()).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/4-done.png` });
 });
@@ -284,8 +283,8 @@ test("Style packs: the Plugins rows, menu and aside; five styles in Create", asy
     await expect(inspector.getByRole("button", { name, exact: true })).toBeVisible();
   await inspector.getByRole("button", { name: "Tabletop", exact: true }).click();
   const composer = page.getByRole("form", { name: "Composer" });
-  await expect(composer.getByRole("switch", { name: "Stills first" })).toHaveAttribute(
-    "aria-checked",
+  await expect(composer.getByRole("button", { name: "Stills first" })).toHaveAttribute(
+    "aria-pressed",
     "true",
   );
   await page.screenshot({ path: `${SHOTS}/p5-create-styles.png` });
@@ -309,10 +308,10 @@ test("Sound: the chip, the Sound step, Made with and Edit", async () => {
   await page.screenshot({ path: `${SHOTS}/p6-sound-chip.png` });
   await pop.getByRole("button", { name: "Music + effects" }).click();
   await expect(composer.getByRole("button", { name: "Music + effects" })).toBeVisible();
-  const stills = composer.getByRole("switch", { name: "Stills first" });
-  if ((await stills.getAttribute("aria-checked")) === "true") await stills.click();
+  const stills = composer.getByRole("button", { name: "Stills first" });
+  if ((await stills.getAttribute("aria-pressed")) === "true") await stills.click();
   const key = composer.getByRole("button", { name: /Generate|Add to queue/ });
-  await expect(key).toContainText(/≈ .* tokens/);
+  await expect(key).toContainText(/≈ /);
   await page.screenshot({ path: `${SHOTS}/p6-create-sound.png` });
   turns("finish");
   await key.click();
@@ -320,7 +319,7 @@ test("Sound: the chip, the Sound step, Made with and Edit", async () => {
   await expect(steps).toContainText("Sound", { timeout: 120_000 });
   await page.screenshot({ path: `${SHOTS}/p6-sound-step.png` });
   const made = inspector.getByRole("region", { name: "Made with" });
-  await expect(made).toContainText("Music + effects", { timeout: 150_000 });
+  await expect(made).toBeVisible({ timeout: 150_000 });
   await page.screenshot({ path: `${SHOTS}/p6-done.png` });
 
   // Edit: its Sound chip starts at the take's

@@ -30,9 +30,10 @@
 .gn[data-bad] {
   border-color: var(--bad);
 }
+/* CD16 (Cards 2.1): selected and focused take the a1 ring */
 .react-flow__node.selected > .gn,
 .react-flow__node:focus-visible > .gn {
-  outline: 2px solid var(--t2);
+  outline: 2px solid var(--a1);
   outline-offset: 2px;
 }
 .react-flow__node:focus-visible {

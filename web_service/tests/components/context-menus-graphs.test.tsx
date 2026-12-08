@@ -112,7 +112,7 @@ describe("Graph view (frame 8)", () => {
       return el;
     });
     rightClick(pane);
-    expect(labels()).toEqual(["Add node…", "Tidy layout", "Undo", "Redo"]);
+    expect(labels()).toEqual(["Add node…", "Tidy layout", "Fit", "Undo", "Redo"]);
     expect(why(item("Undo"))).toBe("Nothing to undo");
     act(closeMenu);
 

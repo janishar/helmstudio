@@ -47,6 +47,8 @@ function shown(v: Value): string {
     return v.length ? `${v.length} ${v.length === 1 ? "item" : "items"}` : "none";
   if (isSpan(v)) return `${v.start}–${v.end} s`;
   if (isRef(v)) return "1 take";
+  // a code shot's options and texts (CD16: was "[object Object]")
+  if (v && typeof v === "object") return JSON.stringify(v);
   return v == null ? "none" : String(v);
 }
 
@@ -61,7 +63,7 @@ function flag(v: Value): string {
       .join(",");
   if (isSpan(v)) return `${v.start}:${v.end}`;
   if (isRef(v)) return "in" in v && v.in != null ? `${v.take_id}:${v.in}:${v.out}` : v.take_id;
-  return quote(String(v));
+  return quote(v && typeof v === "object" ? JSON.stringify(v) : String(v));
 }
 
 /** The helm run command that makes the run again: what it asked (Run.inputs: only what differs from the workflow),
