@@ -111,6 +111,11 @@ export function Tracks({
         ref={scroller}
         className="mx-scroll"
         onScroll={(e) => (left.current = e.currentTarget.scrollLeft)}
+        onContextMenu={(e) => {
+          const el = e.target as HTMLElement;
+          if (el === e.currentTarget || el.classList.contains("mx-in"))
+            openMenu(e, { title: "Add", items: a.menu("add") });
+        }}
       >
         <div ref={phRef} className="mx-in" style={{ width, "--ph": "0px" } as React.CSSProperties}>
           <div
@@ -156,6 +161,20 @@ export function Tracks({
               {a.lane?.track === t.id && <AutoLane t={t} lane={a.lane.lane} a={a} />}
             </div>
           ))}
+          <div className="mx-ln mx-addln">
+            <span className="mx-lh">
+              <button
+                type="button"
+                className="mx-add"
+                aria-label="Add track"
+                title={doc.tracks.length >= 16 ? "16 tracks at most" : "Add"}
+                disabled={doc.tracks.length >= 16}
+                onClick={(e) => openMenu(e, { title: "Add", items: a.menu("add") })}
+              >
+                +
+              </button>
+            </span>
+          </div>
           <span className="mx-ph" aria-hidden />
         </div>
       </div>

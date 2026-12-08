@@ -1497,3 +1497,19 @@
   text-align: left;
   cursor: pointer;
 }
+
+.mx .mx-addln {
+  border-bottom: 0;
+}
+.mx .mx-addln .mx-lh {
+  padding: 5px 8px 5px 12px;
+}
+.mx .mx-addln .mx-add {
+  width: 100%;
+  flex: 1;
+  font-size: 16px;
+  opacity: 0.7;
+}
+.mx .mx-addln .mx-add:hover:not(:disabled) {
+  opacity: 1;
+}
