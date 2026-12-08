@@ -179,3 +179,4 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 4b. EQ: **8-band parametric** (each band any type: bell, low/high shelf, low/high cut, notch; frequency, gain, Q; draggable dots), existing 3-band settings carried over; ~18 h (owner, 2026-12-09: "8-band parametric").
 5. Nesting: **allowed**, a group can feed another group; loops refused (+8 h) (owner, 2026-12-09: "Allow nesting").
 6. Group mute: **silences its tracks and their sends** (owner, 2026-12-09: "Yes, sends too").
+7. Solo: **FX returns stay audible when a track is soloed; a group's solo solos its tracks; FX buses have no solo** (owner, 2026-12-09: "Yes").
