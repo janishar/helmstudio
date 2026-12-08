@@ -3033,6 +3033,10 @@ outline-offset: 2px;
 /* Create's Music and Sound parts (docs/mock/CreateMusicSound.dc.html, plan 38 P0) */
 /* a composer chip that this model cannot use: greyed in place, the reason on hover ("Not on MiniMax Music 3") */
 .chip[aria-disabled="true"], .hs-src[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+/* the composer row (owner, 2026-12-08): every option one same-size cell, 150-200px, wrapping; a seg two cells */
+.hs-crow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 200px)); gap: 8px; }
+.hs-crow > * { min-width: 0; }
+.hs-crow > .seg { grid-column: span 2; }
 /* a source tile in the composer (Reference, From a sound, Match a video); dashed while empty */
 .hs-src { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 6px 12px; border: 0; border-radius: var(--radius-pop) var(--radius-pop) var(--radius-pop) var(--radius-pop-tail); background-color: var(--s3); color: var(--t1); text-align: left; box-shadow: var(--shadow-bevel); }
 .hs-src small { display: block; font-family: var(--font-mono); font-size: 10px; color: var(--t2); }

@@ -269,7 +269,9 @@ export function shaped(groups: Group[]): Group[] {
   return groups.reduce<Group[]>((out, g) => {
     const title = GROUP_AS[g.title] ?? g.title;
     const last = out[out.length - 1];
-    if (last?.title === title && GROUP_AS[g.title])
+    // neighbours of one name merge: a media field's own section and the layout's section of its name ("From a
+    // sound" and its Change) are one, its heading once (owner's Sound screenshot, 2026-12-08)
+    if (last?.title === title)
       out[out.length - 1] = {
         ...last,
         help: last.help ?? g.help,
@@ -676,8 +678,7 @@ export function Inspector({
             (loras[0]
               ? loraHelp(familyTitle ?? loras[0].family ?? "this model", loras[0])
               : (refs[0]?.param.help ??
-                (g.fields.length === 1 &&
-                s.media.includes(g.fields[0]) &&
+                (s.media.includes(g.fields[0]) &&
                 g.fields[0].param.type === "media"
                   ? g.fields[0].param.help
                   : undefined))),

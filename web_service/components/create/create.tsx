@@ -59,7 +59,7 @@ import {
   idOf,
   type KindModel,
 } from "@/components/create/form";
-import { TileWords, tileClass } from "@/components/create/elements";
+import { TileWords, composerRow, composerSeg, tileClass } from "@/components/create/elements";
 import { FirstFrameTile, takeDrop, useRefUploads } from "@/components/create/refs";
 import {
   MediaRows,
@@ -214,7 +214,7 @@ import {
   type RunTrack,
 } from "@/lib/runs";
 import { isDown, onBack, OUTAGE_TEXT, useHealth } from "@/lib/health";
-import { soundOf, soundTakeOf, stripItems } from "@/lib/takes";
+import { kindFits, soundOf, soundTakeOf, stripItems } from "@/lib/takes";
 import { hostMemory } from "@/lib/hosts";
 import { estimateText, Memory, useHosts, usePlan } from "@/components/create/memory-chip";
 import { RunOnChip } from "@/components/create/run-on";
@@ -1585,8 +1585,19 @@ export function Create({
     variations && variations.runs.length > 1
       ? (runs ?? []).filter((r) => variations.runs.includes(r.id))
       : [];
-  // nothing picked yet (a reload): the grid while it is the session's newest Generate
-  const sel = selected ?? (runs?.[0] && variations?.runs.includes(runs[0].id) ? runs[0].id : null);
+  // a tile of the open kind (owner, 2026-12-08: a kind switch shows its own last take, never the kind left's); before
+  // the workflows are read every tile fits
+  const ofKind = (i: { take?: Take; run?: Run }) =>
+    !workflow ||
+    (i.take
+      ? kindFits(i.take, kind)
+      : kindOf(workflows?.find((w) => w.id === i.run?.workflow_id)) === kind);
+  // nothing picked yet (a reload): the grid while it is the session's newest Generate (of the open kind)
+  const sel =
+    selected ??
+    (runs?.[0] && variations?.runs.includes(runs[0].id) && ofKind({ run: runs[0] })
+      ? runs[0].id
+      : null);
   const inGrid =
     gridRuns.length > 0 &&
     (gridRuns.some((r) => r.id === sel) ||
@@ -1594,7 +1605,7 @@ export function Create({
   const picked =
     items.find((i) => (i.take ?? i.run).id === selected) ??
     items.find((i) => i.take?.run_id === selected) ??
-    items[0];
+    items.find(ofKind);
   /** A tile is going: when it is the picked one, the next tile is picked (else the one before). */
   const pickNext = (id: string) => {
     if ((picked?.take ?? picked?.run)?.id !== id) return;
@@ -2221,8 +2232,9 @@ export function Create({
       : textFields[0] &&
         insertAtCaret(idOf(textFields[0].key), texts[0], h, (v) => change(textFields[0].key, v));
   // the reference control and the prompt's @mentions: first in the tiles row (RedesignCreate S1, S2)
-  // a video workflow's composer tiles are cards, label over value (docs/mock/TextToVideo.dc.html)
-  const card = (video || audio) && !empty;
+  // a video or audio workflow's composer tiles are cards, label over value (docs/mock/TextToVideo.dc.html), the empty
+  // screen too: every option one same-size cell of the composer row (owner, 2026-12-08: "same size if possible")
+  const card = video || audio;
   // what opens the first tile's picker (the + chip)
   const firstPicker = useRef<(() => void) | null>(null);
   // Match a video opened the video workflow: its picker opens (the tile's opener is set by then)
@@ -2412,7 +2424,10 @@ export function Create({
             kind={kind}
             onPick={(m) => {
               const id = workflows && workflowFor(workflows, runs ?? [], m, workflow?.id);
-              if (id) switchTo(id);
+              if (!id) return;
+              // the stage shows the new kind's own last take (or its empty stage)
+              if (m !== kind) setSelected(null);
+              switchTo(id);
             }}
           />
           <span className="text-[12px] text-t2" aria-hidden>
@@ -3241,15 +3256,13 @@ export function Create({
                 voiceFields.length > 0 ||
                 !!scriptField ||
                 paramCards.length > 0) && (
-                // RedesignCreate S1: the empty screen's row is compact chips, Add from gallery first; the cards of a
-                // video or audio workflow in equal columns, one width per line however they wrap (alpha.2 item 16)
+                // RedesignCreate S1: an image workflow's row is compact chips, Add from gallery first; a video or audio
+                // workflow's options are cards in the one composer row (composerRow: same-size cells, wrapping)
                 <div
                   // empty:hidden: a row whose tiles all render nothing (a song's, until the prompt has an @mention) takes
                   // no place and no gap (owner, 2026-11-27: "switch between audio, video etc make blank spaces")
                   className={`empty:hidden ${
-                    card
-                      ? "grid grid-cols-[repeat(auto-fill,minmax(150px,200px))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
-                      : "flex flex-wrap items-center gap-2"
+                    card ? composerRow : "flex flex-wrap items-center gap-2"
                   }`}
                 >
                   {/* a family with a voice-over and a dialogue template: the switch between them, first in the
@@ -3281,8 +3294,8 @@ export function Create({
                     // a family with a voice-over and a dialogue template: the switch between them leads the
                     // composer, its Lines or Voice tile beside it (RedesignCreateDeep CD4)
                     return modes ? (
-                      <div className="col-span-full flex flex-wrap items-center gap-2 [&>button]:w-52">
-                        <div role="group" aria-label="Template" className="seg">
+                      <>
+                        <div role="group" aria-label="Template" className={composerSeg}>
                           {(
                             [
                               ["Voice-over", modes.voice],
@@ -3300,7 +3313,7 @@ export function Create({
                           ))}
                         </div>
                         {first}
-                      </div>
+                      </>
                     ) : (
                       first
                     );

@@ -885,6 +885,17 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     });
   });
 
+  it("a kind switch shows that kind's own take, never the song left on the stage (owner, 2026-12-08)", async () => {
+    serveMusic();
+    open([song], [run({ id: "m1", workflow_id: "echo-music" })]);
+    expect(await screen.findByRole("group", { name: "Sections" })).toBeTruthy();
+    const tabs = screen.getByRole("tablist", { name: "Output kind" });
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Sound" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Sections" })).toBeNull());
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
+    expect(await screen.findByRole("group", { name: "Sections" })).toBeTruthy();
+  });
+
   it("Sound: 4 of 8 variations a Generate, a grid on the stage; a click keeps one in the strip, Keep all the rest", async () => {
     serveMusic();
     const bodies: { workflow_id: string; inputs: Record<string, unknown> }[] = [];

@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { closeMenu } from "@/components/context-menu";
 import { why } from "./why";
 import { FirstFrameTile, RowsEditor, type RefUploads } from "@/components/create/refs";
-import { RefChips } from "@/components/create/form";
+import { RefChips, shaped } from "@/components/create/form";
 import { remember } from "@/lib/take-cache";
 import { buildInputs, type Field, type Raw, type Update } from "@/lib/workflow";
 import type { S } from "@/lib/api";
@@ -433,5 +433,21 @@ describe("FirstFrameTile: a frame of a video from the picker", () => {
     await waitFor(() => expect(picked).toEqual(["frame-1"]));
     expect(asked).toEqual([{ params: { path: { take_id: v.id } }, body: { at: "last" } }]);
     expect(kinds).toContain("video");
+  });
+});
+
+describe("the Inspector's sections", () => {
+  it("a media field's own section and the layout's section of its name are one: its heading once (2026-12-08)", () => {
+    const src = { key: "sound.from_sound" } as Field;
+    const change = { key: "sound.change" } as Field;
+    const out = shaped([
+      { title: "Quick", fields: [] },
+      { title: "From a sound", fields: [src] },
+      { title: "From a sound", fields: [change] },
+    ]);
+    expect(out.map((g) => [g.title, g.fields.map((f) => f.key)])).toEqual([
+      ["Shape", []],
+      ["From a sound", ["sound.from_sound", "sound.change"]],
+    ]);
   });
 });

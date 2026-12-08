@@ -231,7 +231,7 @@ export function MediaTile({
       aria-haspopup="dialog"
       aria-label={`${label}: ${name}`}
       onClick={() => setOpen(true)}
-      className="bevel flex min-h-12 max-w-[34ch] flex-[1_1_220px] items-center gap-2 rounded-xl bg-s3 px-3 py-1.5 text-left"
+      className="bevel flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-xl bg-s3 px-3 py-1.5 text-left"
     >
       {thumb ? (
         <img
@@ -308,7 +308,7 @@ export function SpanTile({
     <button
       type="button"
       onClick={onOpen}
-      className="bevel flex min-h-12 flex-[1_1_130px] flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 text-left"
+      className="bevel flex min-h-12 flex-col justify-center rounded-xl bg-s3 px-3 py-1.5 text-left"
     >
       <small className="mono text-[11px] text-t2">{f.param.label ?? f.param.name}</small>
       <b className="text-[13px] font-semibold">
