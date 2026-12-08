@@ -2696,7 +2696,8 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
 
 /** An attachment in the box: an image, audio or (API 1.152) video uploading until it has its take's id (`url` an
  * image's picture or a video's poster, `sub` audio's or video's length, while uploading its step); a text file or PDF
- * reading until it has its text (API 1.146), or `error` when it can't go. `stop` ends a video's conversion. */
+ * reading until it has its text (API 1.146), or `error` when it can't go; a scanned PDF's page pictures uploading
+ * until it has their takes' `ids` (alpha.13 row 50). `stop` ends a video's conversion. */
 type Att = {
   key: string;
   name: string;
@@ -2707,6 +2708,7 @@ type Att = {
   id?: string;
   text?: string;
   pages?: number;
+  ids?: string[];
   error?: string;
 };
 
@@ -2928,8 +2930,15 @@ function Drawer({ a }: { a: AssistantApi }) {
   // the files' text in all is capped (API 1.146): the file that passes 60k characters and those after it are red
   const docs = atts.filter((x) => x.kind === "file");
   const over = overCap(docs.map((x) => x.text?.length ?? 0));
+  // a scanned PDF's page pictures count with images, audio and video (alpha.13 row 50)
+  const nTakes = atts.reduce((n, x) => n + (x.kind === "file" ? (x.ids?.length ?? 0) : 1), 0);
   const badOf = (x: Att) =>
-    x.error ?? (over[docs.indexOf(x)] ? "Files over 60k characters" : undefined);
+    x.error ??
+    (over[docs.indexOf(x)]
+      ? "Files over 60k characters"
+      : x.ids?.length && nTakes > MAX_MEDIA
+        ? `At most ${MAX_MEDIA} images, audio and video`
+        : undefined);
   const attErr = atts.map(badOf).find(Boolean);
   const uploading = atts.some((x) => (x.kind === "file" ? x.text === undefined : !x.id));
   async function submit(e?: React.FormEvent) {
@@ -2944,13 +2953,13 @@ function Drawer({ a }: { a: AssistantApi }) {
     if (
       await a.send(
         said,
-        atts.filter((x) => x.kind !== "file").map((x) => x.id!),
+        atts.flatMap((x) => (x.kind === "file" ? (x.ids ?? []) : [x.id!])),
         docs.map((x) => ({ name: x.name, text: x.text!, ...(x.pages && { pages: x.pages }) })),
       )
     ) {
       setText("");
       setChosen([]);
-      if (atts.some((x) => x.kind === "image")) setTold(true);
+      if (atts.some((x) => x.kind === "image" || x.ids?.length)) setTold(true);
       atts.forEach((x) => x.kind === "image" && x.url && URL.revokeObjectURL(x.url));
       setAtts([]);
     }
@@ -2983,8 +2992,23 @@ function Drawer({ a }: { a: AssistantApi }) {
         // the server takes names of 1-200 characters; macOS allows 255
         const name = [...(f.name || "Pasted text")].slice(0, 200).join("");
         setAtts((l) => [...l, { key, name, kind: "file" }]);
+        // a scanned PDF's first pages upload as pictures (to Uploads) before it can go (alpha.13 row 50)
         readAttached(f, kind)
-          .then((got) => set({ ...got, sub: fileSub(got.text.length || f.size, got.pages) }))
+          .then(async ({ pics, read, ...got }) => {
+            const sub = fileSub(got.text.length || f.size, got.pages, read);
+            if (!pics?.length) return set({ ...got, sub });
+            set({ sub: "uploading…" });
+            const base = name.replace(/\.pdf$/i, "");
+            const takes = await Promise.all(
+              pics.map((b, i) =>
+                uploadFile(
+                  new File([b], `${base} p${i + 1}.jpg`, { type: "image/jpeg" }),
+                  () => undefined,
+                ),
+              ),
+            );
+            set({ ...got, sub, ids: takes.map((t) => t.id) });
+          })
           .catch(() => set({ text: "", error: "Can't read this file" }));
         continue;
       }

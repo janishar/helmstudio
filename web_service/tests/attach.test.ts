@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { attachKind, clock, fileSub, overCap, pdfText, readAttached } from "@/lib/attach";
+import {
+  attachKind,
+  clock,
+  FILE_CHARS,
+  fileSub,
+  fitPages,
+  overCap,
+  pdfText,
+  readAttached,
+} from "@/lib/attach";
 
 /** A PDF of one page per text ("" draws nothing), its xref offsets right. */
 function pdf(pages: string[]): Uint8Array {
@@ -65,13 +74,35 @@ describe("attach", () => {
     });
   });
 
-  it("refuses a PDF with no text and an empty text file", async () => {
-    const scan = new File([pdf([""]) as BlobPart], "scan.pdf", { type: "application/pdf" });
-    expect(await readAttached(scan, "pdf")).toEqual({
-      text: "",
-      pages: 1,
-      error: "No text in this PDF",
+  it("draws a scanned PDF's first pages as pictures (alpha.13 row 50)", async () => {
+    const pic = new Blob(["jpg"]);
+    const drawn: number[] = [];
+    const draw = async (p: { pageNumber: number }) => (drawn.push(p.pageNumber), pic);
+    const got = await pdfText(pdf(["", "", "", "", "", ""]), draw as never);
+    expect(drawn).toEqual([1, 2, 3, 4]);
+    expect(got).toEqual({
+      text: "[Scanned PDF, no text: pages 1-4 of 6 are the attached pictures]",
+      pages: 6,
+      read: 4,
+      pics: [pic, pic, pic, pic],
     });
+    expect((await pdfText(pdf([""]), draw as never)).read).toBeUndefined();
+    expect(fileSub(70, 6, 4)).toBe("4 of 6 pages");
+  });
+
+  it("cuts a long PDF at a page with a note", () => {
+    const page = "x".repeat(25000);
+    const got = fitPages([page, page, page], 9);
+    expect(got.read).toBe(2);
+    expect(got.text.endsWith("\n\n[Cut: only pages 1-2 of 9 fit]")).toBe(true);
+    expect(got.text.length).toBeLessThanOrEqual(FILE_CHARS);
+    const one = fitPages(["y".repeat(90000)], 1); // one huge page: its start
+    expect(one).toMatchObject({ read: 1, pages: 1 });
+    expect(one.text.length).toBe(FILE_CHARS);
+    expect(fitPages(["a", "b"], 2)).toEqual({ text: "a\n\nb", pages: 2 });
+  });
+
+  it("refuses an empty text file", async () => {
     const empty = new File([" \n"], "a.txt", { type: "text/plain" });
     expect((await readAttached(empty, "text")).error).toBe("No text in this file");
     const bad = new File(["not a pdf"], "x.pdf", { type: "application/pdf" });

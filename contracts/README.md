@@ -6491,8 +6491,12 @@ Takes in the chat both ways: you hand the assistant pictures, and its answers sh
   steers joined into one turn keep theirs. From 1.146 an audio take (wav, mp3, m4a; the same upload) is attached the
   same way: the model hears nothing, it reads the take's facts and can `listen`.
 - **Files (API 1.146; board Assistant frame 12g, alpha.12 row 4).** A text file (txt, md, csv, json, srt, fountain,
-  any `text/*`) or a PDF is read in the browser (a PDF's text by pdfjs-dist, loaded only then; one with no text is
-  refused there: "No text in this PDF") and sent as `AssistantPost.files` `[{name, text, pages?}]`: at most 4, 60000
+  any `text/*`) or a PDF is read in the browser (a PDF's text by pdfjs-dist, loaded only then; from alpha.13 row 50,
+  board frame 12i, no API change: a PDF past 60000 characters is cut at a page, its text ending `[Cut: only pages
+  1-N of M fit]`, the chip `N of M pages`; a PDF with no text (a scan) has its first 4 pages drawn as JPEGs (1600 px
+  long side) that upload as image takes in `takes`, counted in the 8, its text `[Scanned PDF, no text: pages 1-N of
+  M are the attached pictures]`, so a vision model sees them and another uses `look_at`) and sent as
+  `AssistantPost.files` `[{name, text, pages?}]`: at most 4, 60000
   characters of text in all (the drawer: "Files over 60k characters"; studio: 422 `files: at most 60000 characters in
   all`). Images, audio and (1.152, board frame 12h) video stay at most 8: a video uploads as a video upload (Takes,
   Video uploads) and goes in `takes`; the model sees its frame grid and reads its facts (`studio.see`). Studio stores them on the entry
