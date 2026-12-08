@@ -1123,20 +1123,19 @@ describe("older chats and a broken answer (board frame 7)", () => {
     return posts;
   }
 
-  it("Chats replaces New chat: newest first, this one Open, a waiting one Waiting, Show older after 5", async () => {
+  it("Chats (G7): New chat on its head, newest first, this one ticked, a waiting one Waiting, Older after 5", async () => {
     serveChats();
     await openDrawer();
     expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Chats" }));
     const menu = await screen.findByRole("menu", { name: "Chats" });
-    expect(within(menu).getByText("newest first")).toBeTruthy();
     expect(within(menu).getAllByRole("menuitem")[0].textContent).toBe("New chat");
     const rows = () => within(menu).getAllByRole("menuitemradio");
     await waitFor(() => expect(rows()).toHaveLength(5));
-    expect(rows()[0].textContent).toBe("Rain still: blue hourtoday · 14:02Open");
+    expect(rows()[0].textContent).toBe("Rain still: blue hour14:02");
     expect(rows()[0].getAttribute("aria-checked")).toBe("true");
     expect(rows()[1].textContent).toContain("Waiting");
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Show older" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Older ›" }));
     expect(rows()).toHaveLength(7);
     // Escape closes the list, not the drawer
     fireEvent.keyDown(menu, { key: "Escape" });
@@ -1161,11 +1160,11 @@ describe("older chats and a broken answer (board frame 7)", () => {
     expect(document.activeElement).toBe(items()[1]);
     fireEvent.keyDown(menu, { key: "ArrowUp" });
     fireEvent.keyDown(menu, { key: "ArrowUp" });
-    expect(document.activeElement).toBe(items().at(-1)); // Show older
+    expect(document.activeElement).toBe(items().at(-1)); // Older
     fireEvent.keyDown(menu, { key: "Home" });
     expect(document.activeElement).toBe(items()[0]);
     fireEvent.keyDown(menu, { key: "End" });
-    expect(document.activeElement?.textContent).toBe("Show older");
+    expect(document.activeElement?.textContent).toBe("Older ›");
     fireEvent.keyDown(menu, { key: "Escape" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chats" }));
   });
@@ -1190,6 +1189,52 @@ describe("older chats and a broken answer (board frame 7)", () => {
     expect((posts[0].body as { screen: S<"AssistantScreen"> }).screen.fields).toMatchObject({
       screen: "create",
     });
+  });
+
+  it("a chat's right-click: Open, Rename (saved as its title), Delete chat… with its confirm (G7)", async () => {
+    serveChats();
+    const patched: unknown[] = [];
+    const deleted: string[] = [];
+    answer("PATCH", {
+      "/v1/studio/assistant/threads/{thread_id}": ({ body }) => {
+        patched.push(body);
+        return { data: thread({ id: tid(3), title: "Bus stop" }) };
+      },
+    });
+    answer("DELETE", {
+      "/v1/studio/assistant/threads/{thread_id}": ({ params }) => {
+        deleted.push((params as { path: { thread_id: string } }).path.thread_id);
+        return { status: 204 };
+      },
+    });
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
+    await openDrawer();
+    fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+    const menu = await screen.findByRole("menu", { name: "Chats" });
+    const row = await within(menu).findByRole("menuitemradio", { name: /^Bus stop scene/ });
+    fireEvent.contextMenu(row);
+    expect(
+      [...document.querySelectorAll('[role="menu"][aria-label="Chat"] [role^="menuitem"] .lb')].map(
+        (b) => b.textContent,
+      ),
+    ).toEqual(["Open", "Rename", "Delete chat…"]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = await screen.findByRole("textbox", { name: "Rename chat" });
+    fireEvent.change(field, { target: { value: "Bus stop" } });
+    fireEvent.submit(field.closest("form")!);
+    await waitFor(() => expect(patched).toEqual([{ title: "Bus stop" }]));
+    fireEvent.contextMenu(row);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Delete chat…" }));
+    const dlg = await screen.findByRole("dialog", { name: "Delete chat?" });
+    expect(dlg.textContent).toContain("Can't be undone");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(deleted).toEqual([tid(3)]));
   });
 
   it("New chat is the list's first row", async () => {

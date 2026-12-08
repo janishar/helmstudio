@@ -12,7 +12,8 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { ModelsLink } from "@/components/kit";
+import { Modal, ModelsLink } from "@/components/kit";
+import { askName } from "@/components/name-dialog";
 import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -73,7 +74,6 @@ import {
   autoText,
   elsewhere,
   capNoticeId,
-  chatTime,
   ASSISTANT_ASK,
   inlineParts,
   limitOf,
@@ -590,6 +590,44 @@ export function useAssistant(me: S<"User"> | null) {
       .then((l) => setChats(l.threads))
       .catch((e) => setError(message(e)));
   }, []);
+  /** Rename a chat (G7): its title from now on; the list reads again. */
+  const renameChat = useCallback(
+    async (id: string, title: string) => {
+      try {
+        await ok(
+          api.PATCH("/v1/studio/assistant/threads/{thread_id}", {
+            params: { path: { thread_id: id } },
+            body: { title },
+          }),
+        );
+        setView((v) => (v?.thread.id === id ? { ...v, thread: { ...v.thread, title } } : v));
+        loadChats();
+      } catch (e) {
+        setError(message(e));
+      }
+    },
+    [loadChats],
+  );
+  /** Delete a chat (G7, after its confirm): the open one leaves the drawer empty. */
+  const deleteChat = useCallback(
+    async (id: string) => {
+      try {
+        await ok(
+          api.DELETE("/v1/studio/assistant/threads/{thread_id}", {
+            params: { path: { thread_id: id } },
+          }),
+        );
+        if (view?.thread.id === id) {
+          leave();
+          setView(null);
+        }
+        loadChats();
+      } catch (e) {
+        setError(message(e));
+      }
+    },
+    [loadChats, leave, view],
+  );
   /** An older chat picked: its whole thread comes back; writing in it works as in the newest one. */
   const openChat = useCallback(
     async (id: string) => {
@@ -793,6 +831,8 @@ export function useAssistant(me: S<"User"> | null) {
     chats,
     loadChats,
     openChat,
+    renameChat,
+    deleteChat,
     answerCard,
     continueHere,
     stopAll,
@@ -1545,20 +1585,34 @@ function Broken({ raw, retry }: { raw: string; retry?: () => void }) {
   );
 }
 
-const SHOWN = 5; // chats before Show older
+const SHOWN = 5; // chats before Older
 
-/** The Chats list (board frame 7): New chat first, then the chats newest first (title from the first message, time
- * of the last), this one Open, one waiting on you Waiting. Esc or a click outside closes it; Delete stays in Memory. */
+/** A chat's time in the list (G7): "14:02" today, the weekday this week, else "21 Nov". */
+function chatWhen(iso: string, now = Date.now()) {
+  const d = new Date(iso);
+  const days = (now - d.getTime()) / 86_400_000;
+  const today = new Date(now).toDateString() === d.toDateString();
+  return today
+    ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`
+    : days < 6
+      ? d.toLocaleString("en-GB", { weekday: "short" })
+      : `${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
+}
+
+/** The Chats list (G7): Chats and New chat, Search, the chats newest first (title, when), the open one ticked, one
+ * waiting on you Waiting, Older ›. A row's right-click: Open, Rename, Delete chat…. Esc or a click outside closes it. */
 function ChatsList({
   a,
   btn,
   close,
   pick,
+  remove,
 }: {
   a: AssistantApi;
   btn: React.RefObject<HTMLButtonElement | null>;
   close: () => void;
   pick: (id: string | null) => void;
+  remove: (t: S<"AssistantThread">) => void;
 }) {
   const [older, setOlder] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -1573,6 +1627,8 @@ function ChatsList({
     ref.current?.querySelector<HTMLElement>("input[type=search], button")?.focus();
     const out = (e: PointerEvent) => {
       const t = e.target as Node;
+      // the row's own menu and the dialogs it opens are not outside
+      if ((t as Element).closest?.(".cm, .cm-in, dialog")) return;
       if (!ref.current?.contains(t) && !btn.current?.contains(t)) close();
     };
     document.addEventListener("pointerdown", out);
@@ -1580,6 +1636,30 @@ function ChatsList({
   }, [btn, close]);
   const list = search.shown;
   const cur = a.view?.thread.id;
+  const rowMenu = (e: React.MouseEvent, t: S<"AssistantThread">) =>
+    openMenu(e, {
+      title: "Chat",
+      items: [
+        { id: "chat.open", label: "Open", keys: "↵", onPick: () => pick(t.id) },
+        {
+          id: "chat.rename",
+          label: "Rename",
+          icon: Pencil,
+          onPick: () =>
+            void askName("Rename chat", t.title, { max: 120 }).then(
+              (n) => n && void a.renameChat(t.id, n),
+            ),
+        },
+        "-",
+        {
+          id: "chat.delete",
+          label: "Delete chat…",
+          icon: Trash2,
+          danger: true,
+          onPick: () => remove(t),
+        },
+      ],
+    });
   return (
     <div
       ref={ref}
@@ -1603,7 +1683,10 @@ function ChatsList({
     >
       <div className="chh">
         <span>Chats</span>
-        <span className="mono">newest first</span>
+        <button type="button" role="menuitem" className="new" onClick={() => pick(null)}>
+          <Plus size={14} strokeWidth={2} aria-hidden />
+          New chat
+        </button>
       </div>
       {search.show && (
         <SearchField
@@ -1612,10 +1695,7 @@ function ChatsList({
           onClose={() => (close(), btn.current?.focus())}
         />
       )}
-      <button type="button" role="menuitem" className="new" onClick={() => pick(null)}>
-        <Plus size={14} strokeWidth={2} aria-hidden />
-        New chat
-      </button>
+      {a.chats?.length === 0 && <p className="fine py-2">No chats</p>}
       {search.q && !list.length && <NoMatch what="chats" onClear={() => search.setQ("")} />}
       {(older || search.q ? list : list.slice(0, SHOWN)).map((t) => (
         <button
@@ -1626,26 +1706,19 @@ function ChatsList({
           aria-checked={t.id === cur}
           className={search.rows[search.active] === t ? "sf-on" : undefined}
           onClick={() => pick(t.id)}
+          onContextMenu={(e) => rowMenu(e, t)}
         >
+          {t.id === cur && <Check size={14} strokeWidth={2.5} aria-hidden className="cho" />}
           <span className="cht">
-            <span>
-              <Marked text={t.title} q={search.q} />
-            </span>
-            <small>{chatTime(t.updated_at)}</small>
+            <Marked text={t.title} q={search.q} />
           </span>
-          {t.id === cur ? (
-            <span className="cho">
-              <Check size={14} strokeWidth={2.5} aria-hidden />
-              Open
-            </span>
-          ) : (
-            t.state === "waiting" && <span className="chw">Waiting</span>
-          )}
+          {t.id !== cur && t.state === "waiting" && <span className="chw">Waiting</span>}
+          <small className="mono">{chatWhen(t.updated_at)}</small>
         </button>
       ))}
       {!older && !search.q && list.length > SHOWN && (
         <button type="button" role="menuitem" className="un" onClick={() => setOlder(true)}>
-          Show older
+          Older ›
         </button>
       )}
     </div>
@@ -2639,6 +2712,8 @@ function Drawer({ a }: { a: AssistantApi }) {
     };
   }, [minimize, pathname, floating]);
   const closeChats = useCallback(() => setChats(false), []);
+  // the chat a Delete chat… asks about (G7, the modal foot of RD 4.1)
+  const [dropChat, setDropping2] = useState<S<"AssistantThread"> | null>(null);
   const openChats = () => {
     a.loadChats();
     setChats(true);
@@ -2702,6 +2777,30 @@ function Drawer({ a }: { a: AssistantApi }) {
   useEffect(() => {
     if (a.stopping) input.current?.focus();
   }, [a.stopping]);
+  const dropDialog = (
+    <Modal
+      open={!!dropChat}
+      onClose={() => setDropping2(null)}
+      title="Delete chat?"
+      foot={{
+        status: "Can't be undone",
+        actions: (
+          <button
+            type="button"
+            className="key danger"
+            onClick={() => {
+              if (dropChat) void a.deleteChat(dropChat.id);
+              setDropping2(null);
+            }}
+          >
+            Delete
+          </button>
+        ),
+      }}
+    >
+      <p className="m-0 truncate text-sm">{dropChat?.title}</p>
+    </Modal>
+  );
   if (!a.open) {
     if (chats) setChats(false); // the list never comes back open with the drawer
     return a.min ? <MinBar a={a} /> : null;
@@ -2943,6 +3042,7 @@ function Drawer({ a }: { a: AssistantApi }) {
           Dock
         </span>
       )}
+      {dropDialog}
       <div
         className={`ast ${phone ? "sheet" : "drw"} ${full ? "full" : ""} ${relaxed ? "relaxed" : ""} ${box ? "float" : ""} ${movable ? "mv" : ""}`}
         role="complementary"
@@ -3075,6 +3175,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                 a={a}
                 btn={chatsBtn}
                 close={closeChats}
+                remove={setDropping2}
                 pick={(id) => {
                   setChats(false);
                   if (id === null) void a.newChat();

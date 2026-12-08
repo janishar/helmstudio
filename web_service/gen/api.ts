@@ -2526,10 +2526,11 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * From 1.68: switch the chat's Auto mode on or off
+         * From 1.68: switch the chat's Auto mode on or off; plan 62 P9: rename it
          * @description Sets the chat's `auto` (contracts/README.md, Assistant: Auto mode) and sends a `thread` event. It applies from
-         *     the chat's next input: a running turn reads it when the tab's results or a card's answer resume it. Another
-         *     user's chat is 404.
+         *     the chat's next input: a running turn reads it when the tab's results or a card's answer resume it. Plan 62 P9
+         *     (the Chats list's Rename): `title`, trimmed (blank: 422), is the chat's title from now on (its first message
+         *     no longer names it). Another user's chat is 404.
          */
         patch: operations["studioPatchAssistantThread"];
         trace?: never;
@@ -8887,9 +8888,10 @@ export interface components {
             /** @description from 1.92: pass as `cursor` for the next page; null on the last page */
             next_cursor: string | null;
         };
-        /** @description from 1.68 */
+        /** @description from 1.68; plan 62 P9: `title` (Rename), auto no longer required (at least one of them) */
         AssistantThreadPatch: {
-            auto: boolean;
+            auto?: boolean;
+            title?: string;
         };
         AssistantThreadCreate: {
             client_id: components["schemas"]["AssistantClientId"];
