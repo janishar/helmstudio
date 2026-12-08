@@ -186,3 +186,4 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 11. Stems and Send: **one file per group and per ungrouped track**, FX returns in each (owner, 2026-12-09: "Per group").
 12. Console fit: **tracks and buses scroll together, master pinned** (owner, 2026-12-09: "Scroll, master pinned").
 13. Bus automation: **volume, a group's pan, sends, plus effect parameters** (reverb size/mix, delay time/feedback, chorus rate/depth); cost to be sized in the plan (owner, 2026-12-09: "Plus effect params").
+14. Send rows: **one LED row per FX bus**, two per row from 3 buses (owner, 2026-12-09: "One row per bus").
