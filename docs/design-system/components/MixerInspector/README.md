@@ -19,6 +19,7 @@ under small heads `mx-ih` (12px 600, 0.04em, `t2`, as Settings' `sub`): **Level*
 - **Hide** (board MX9): the header's two icon toggles, Inspector (`PanelRight`, I) and Console (`PanelBottom`, C),
   Timeline's side panel toggle look (`s4`; open: `s5` with a 1px `a2` inset ring), also ticked items in the mix menu.
   Hidden, the tracks take the width (Inspector) or the height (Console); remembered per browser. The Inspector shows only
-  once a track or clip is selected; with nothing selected it is not drawn (owner, 2026-12-08).
+  once a track or clip is selected; with nothing selected it is not drawn and its toggle shows off; turning it on
+  then selects the first track (owner, 2026-12-08).
 
 > approved 2026-12-08 (owner: "better ui with icons"), built in alpha.13

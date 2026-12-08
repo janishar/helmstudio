@@ -321,10 +321,17 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   // or clip is selected (owner, 2026-12-08: "its shoudl come later after selection")
   const [inspector, setInspector] = useStoredFlag("mixer-inspector");
   const [consoleOn, setConsole] = useStoredFlag("mixer-console");
+  // shown only with a selection; turning it on with nothing selected selects the first track so it opens
+  const inspectorShown = inspector && sel.length > 0;
   const panels: Panels = {
-    inspector,
+    inspector: inspectorShown,
     console: consoleOn,
-    toggle: (p) => (p === "inspector" ? setInspector(!inspector) : setConsole(!consoleOn)),
+    toggle: (p) => {
+      if (p === "console") return setConsole(!consoleOn);
+      if (inspectorShown) return setInspector(false);
+      if (!sel.length && doc.tracks[0]) setSel([doc.tracks[0].id]);
+      setInspector(true);
+    },
   };
 
   // ---------------------------------------------------------------- the engine and the frame loop
