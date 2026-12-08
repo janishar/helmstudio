@@ -192,3 +192,41 @@ Pedalboard (GPL).
 
 Default: our own strips on Tone.js, borrowing waveform-playlist patterns, Go + ffmpeg for the render. Fits the plan's
 "own code" decision; MIT/BSD parts can be copied with credit if the owner wants.
+
+## Reference mastering (2026-12-08)
+
+Owner: match a mix to a reference track (tone, loudness), non-GPL. Research only. Licences checked on GitHub/PyPI
+2026-12-08. Matchering stays out (GPL-3.0); do not read or port its code.
+
+| # | Option | Licence | Matches | Evidence | Maintenance | Run | Size | Verdict |
+|---|---|---|---|---|---|---|---|---|
+| 1 | **Own matcher**: average spectrum of mix vs reference (numpy/scipy `welch`, or librosa STFT), smoothed 1/3-octave ratio, clamped, applied with ffmpeg `firequalizer` (`gain_entry`); mid/side RMS ratio for width via `stereotools`/`pan`; then loudnorm + alimiter | Our code (Apache-2.0); numpy/scipy BSD, librosa ISC | Tone curve, loudness, width, peak | Textbook "average-spectrum match", same idea Matchering uses (a method, not its code); we can unit-test it on synthetic tilt | Ours | Python (runner env, one torch) for analysis; ffmpeg for render. Go-only possible with gonum FFT (BSD) | ~200 lines, no model | **Default** |
+| 2 | ffmpeg only: `loudnorm` (2-pass, target = reference LUFS/LRA from its first pass) + `alimiter` + a fixed tilt/EQ preset | LGPL/GPL build flags: call the binary, no copy | Loudness, peak only (no tone) | Standard EBU R128 | Active | ffmpeg CLI, Go-friendly | 0 | Fallback / "loudness only" mode |
+| 3 | [pyloudnorm](https://github.com/csteinmetz1/pyloudnorm) | MIT | Loudness measure and normalise (BS.1770) | 798 stars, in papers | Last commit 2026-01 | Python | tiny | Use for measuring reference LUFS; ffmpeg `ebur128` is equal |
+| 4 | [libebur128](https://github.com/jiixyj/libebur128) | MIT | Loudness, true peak | Reference C impl | Active (2026-11) | C, via Go cgo or ffmpeg | tiny | Only if we want in-Go metering |
+| 5 | [librosa](https://github.com/librosa/librosa) | ISC | Spectrum analysis (not matching) | 9.8k stars | Active | Python | ~ few MB | Building block for #1 |
+| 6 | [songmatch](https://github.com/jkarenko/songmatch) | MIT label, but requires `matchering` (GPL-3.0), audio-separator, yt-dlp | Per-stem EQ match | 0 stars, young | 2026-03 | Python | heavy deps | No: GPL by dependency |
+| 7 | [Matchering](https://github.com/sergree/matchering) | GPL-3.0 | RMS, EQ curve, peak, width | 2.8k stars, good results | 2026-10 | Python | small | No (owner) |
+| 8 | [Pedalboard](https://github.com/spotify/pedalboard) | GPL-3.0 | Effects only, no matching | 6.5k stars | 2026-11 | Python | ~30 MB | No (GPL); effects covered by ffmpeg |
+| 9 | [ST-ITO](https://github.com/csteinmetz1/st-ito) (+ [dasp-pytorch](https://github.com/csteinmetz1/dasp-pytorch), [automix-toolkit](https://github.com/csteinmetz1/automix-toolkit)) | Apache-2.0 code; checkpoint licence unchecked | Neural style match: EQ, comp, widening via optimised effect params | Paper (ISMIR 2024); research quality, 62 stars | Last commit 2026-07 | Python + torch, GPU/MPS; slow optimisation per song | Hundreds of MB, plus weights | Later upgrade; needs checkpoint licence and a listening test |
+| 10 | [DeepAFx-ST](https://github.com/adobe-research/DeepAFx-ST) | Adobe Research Licence: noncommercial research only | Style transfer of EQ, comp | Paper (ICASSP 2022) | Last commit 2023-05 | Python + torch | ~ 100s MB | No: noncommercial |
+| 11 | ITO-Master (Sony Research) | "Other", unclear | Mastering style transfer | Paper 2025 | New | Python + torch | Large | No until licence clear |
+
+### Pick
+
+**Default: #1 own matcher, with #2's loudnorm + alimiter as the last stage, #3 or ffmpeg `ebur128` for the readout.**
+It is the only option that gives tone, loudness and width with no GPL and no model, and it renders through the same
+ffmpeg graph as the rest of the mixdown (so preview and export stay a twin).
+
+Recipe: analyse reference and mix (loudest 30 s, mid and side) → per-band gain = reference / mix average spectrum in dB,
+smoothed (1/3 octave), clamped to about ±9 dB, strength slider 0-100% → `firequalizer` on the mix → side gain from
+the mid/side RMS ratio (`stereotools`) → `loudnorm` two-pass to the reference's LUFS (or chip) → `alimiter` at -1 dBTP.
+The master shows the target curve and a strength slider; A/B is Mix vs Master as decided.
+
+Cost: about 200 lines (Python analysis in the runner env, or Go with gonum FFT; ffmpeg graph in Go), about 20-24 h
+including tests (synthetic-tilt unit test, a loudness assert), no new dependency beyond what the env has, 0 MB of weights.
+Risks: tone matching can over-brighten a very different genre (clamp + strength slider); full-length spectra are slower
+than the 30 s loudest-section window.
+
+Upgrade path, only if listening tests say the curve match is too crude: ST-ITO, after checking its checkpoint licence;
+owner picks.
