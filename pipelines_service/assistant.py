@@ -54,7 +54,7 @@ import consumer
 import providers
 import remote
 from assistant_check import allowed_handles, check, not_plain, press_unknown, unplanned  # noqa: F401 - tests
-from assistant_magic import MAGIC_CARDS, MAGIC_RUNS, magic_card, magic_done
+from assistant_magic import CREATE_CARDS, MAGIC_CARDS, MAGIC_RUNS, create_card, create_done, magic_card, magic_done
 from messaging import schemas
 from messaging.publisher import envelope, send
 from messaging.responder import request, respond
@@ -104,6 +104,8 @@ STEPS = {
     "try_mix_edit": "Trying the edits…", "mix_revisions": "Reading the history…", "render_mix": "Rendering the mix…",
     "send_mix_to_timeline": "Sending to the Timeline…", "mix_frame": "Looking at the mix…",
     "split_stems": "Splitting stems…",
+    "frame_take": "Taking the frame…", "mux_take": "Saving with the video…", "edit_take": "Changing the take…",
+    "rename_session": "Renaming the session…", "add_to_timeline": "Adding to the sequence…",
 }  # fmt: skip
 
 
@@ -992,6 +994,14 @@ class Assistant:
                     c = c | {"ran": got["ran"]}
                 pending = {"actions": [], "cards": [got["card"]], "call": c}
                 return park(q, pending)
+            if c["name"] in CREATE_CARDS:  # alpha.13: a card only when studio's preview asks one
+                reply = await self.tool({"owner_id": s["owner_id"], "thread_id": s["thread_id"], "call_id": c["id"],
+                                         "tool": c["name"], "args": c["args"]})  # fmt: skip
+                if "preview" in reply:
+                    pending = {"actions": [], "cards": [create_card(c, reply["preview"])], "call": c}
+                    return park(q, pending)
+                took(c, create_done(c, reply))
+                continue
             if c["name"] in CARDS or c["kind"] == "plugin":
                 card, error = await self.card_for(s, c)
                 if card:
@@ -1242,10 +1252,10 @@ class Assistant:
         a, line = c["args"], {"id": c["id"], "undo": False}
         if c.get("kind") == "plugin":
             return await self.plugin_run(s, c)
-        if c["name"] in MAGIC_CARDS:
+        if c["name"] in MAGIC_CARDS or c["name"] in CREATE_CARDS:
             reply = await self.tool({"owner_id": s["owner_id"], "thread_id": s["thread_id"], "call_id": c["id"],
                                      "tool": c["name"], "args": a, "confirmed": True})  # fmt: skip
-            return magic_done(c, reply)
+            return (create_done if c["name"] in CREATE_CARDS else magic_done)(c, reply)
         if c["name"] == "web_search":
             name = s["data"]["settings"]["search"]
             p, who = s["data"]["settings"]["providers"].get(name or ""), (name or "").capitalize()

@@ -148,11 +148,37 @@ func (s *mcpServer) magicHandlers() map[string]toolFunc {
 		}),
 		// alpha.6 (owner, 2026-11-28: "yes add voice tools to mcp as well"): no card here, so design_voice starts at
 		// once and save_voice takes the voice-rights OK as `consent: true` (studio refuses it without, saying why)
+		// alpha.13 row 11: without board_id, a library voice (POST /voices/design, /voices/save)
 		"design_voice": plain(func(ctx context.Context, in args) (any, error) {
+			if in.str("board_id") == "" {
+				if err := boardless(in); err != nil {
+					return nil, err
+				}
+				body := in.pick("name", "design", "line", "language", "voice_id", "session_id")
+				if in.str("name") == "" && in.str("voice_id") != "" { // tried again: the voice keeps its name
+					var v struct {
+						Name string `json:"name"`
+					}
+					if err := s.c.callCtx(ctx, http.MethodGet, "/v1/studio/library/"+in.esc("voice_id"), nil, http.StatusOK, &v); err != nil {
+						return nil, err
+					}
+					body["name"] = v.Name
+				}
+				return s.send(ctx, http.MethodPost, "/voices/design", body, http.StatusAccepted)
+			}
+			if in["name"] != nil || in["session_id"] != nil {
+				return nil, errors.New("name and session_id are for a voice without a board")
+			}
 			return s.send(ctx, http.MethodPost, board(in)+"/assets/"+in.esc("asset")+"/voice/design",
 				in.pick("revision", "design", "line", "language", "voice_id"), http.StatusAccepted)
 		}),
 		"save_voice": plain(func(ctx context.Context, in args) (any, error) {
+			if in.str("board_id") == "" {
+				if err := boardless(in); err != nil {
+					return nil, err
+				}
+				return s.send(ctx, http.MethodPost, "/voices/save", in.pick("take_id", "consent"), http.StatusOK)
+			}
 			return s.send(ctx, http.MethodPost, board(in)+"/assets/"+in.esc("asset")+"/voice",
 				in.pick("revision", "take_id", "consent"), http.StatusOK)
 		}),
@@ -357,3 +383,11 @@ func (s *mcpServer) cancelRuns(ctx context.Context, in args) (any, error) {
 }
 
 func asList(v any) []any { l, _ := v.([]any); return l }
+
+// boardless refuses a board's args without board_id (alpha.13 row 11).
+func boardless(in args) error {
+	if in["revision"] != nil || in["asset"] != nil {
+		return errors.New("revision and asset need board_id")
+	}
+	return nil
+}

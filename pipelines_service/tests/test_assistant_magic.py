@@ -1,7 +1,30 @@
 """run_blocks' card with Code shots (plan 60, API 1.138; MagicCodeShots frame 5): tokens and writing time beside the
 GPU time, writers busy; the other cards unchanged."""
 
-from assistant_magic import code_rows, magic_card, tokens_text
+from assistant_magic import code_rows, create_card, create_done, magic_card, magic_done, tokens_text
+
+
+def test_create_cards_and_lines():
+    """alpha.13: a Create card tool's card is studio's preview with the catalog's kind and tag; its line says what
+    was done; save_voice without a board asks the library card."""
+    c = {"id": "t:1:1", "name": "run_workflow", "args": {"workflow_id": "echo"}}
+    card = create_card(c, {"title": "Generate?", "rows": [{"label": "Runs", "value": "2"}]})
+    assert card == {"id": "t:1:1", "state": "waiting", "kind": "generate", "title": "Generate?",
+                    "rows": [{"label": "Runs", "value": "2"}], "tags": ["uses the GPU"]}  # fmt: skip
+    assert create_done(c, {"result": {"runs": [{}, {}]}})["line"]["text"] == "Started 2 runs"
+    assert create_done(c, {"result": {"id": "r"}})["line"]["text"] == "Started 1 run"
+    lib = {"id": "t:1:2", "name": "edit_library_item", "args": {}}
+    assert create_done(lib, {"result": {"deleted": "x"}})["line"]["text"] == "Deleted it from the library"
+    assert create_done(lib, {"result": {"name": "Mara B"}})["line"]["text"] == "Changed Mara B"
+    assert (
+        create_done(lib, {"error": "not found", "code": "not_found"})["line"]["text"]
+        == "Could not change it · not found"
+    )
+    sv = {"id": "t:1:3", "name": "save_voice", "args": {"take_id": "x"}}
+    got = magic_card(sv, {"voice_id": "v", "name": "Nia"})["card"]
+    assert got["kind"] == "library" and got["tags"] == ["your right to use it"] and "board" not in got
+    assert magic_done(sv, {"result": {"voice_id": "v", "name": "Nia"}})["line"]["text"] == "Saved the voice · Nia"
+
 
 CODE = {"write_s": 140, "render_s": 120, "tokens": 90000, "budget": 300000, "workers": 4, "peak_gb": 1, "fits": None}
 PLAN = {

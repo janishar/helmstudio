@@ -50,6 +50,7 @@ class Tools:
         self.results: dict[str, dict] = {}
         self.errors: dict[str, dict] = {}  # tool → {error, code}: studio's refusal
         self.delete_preview = {"title": "fox", "kind": "image", "place": "Rain project"}  # delete_take's (1.134)
+        self.previews: dict[str, dict] = {}  # alpha.13: a Create card tool's preview, asked without confirmed
 
     async def __call__(self, req: dict) -> dict:
         assert not schemas.tools_errors("request", req), schemas.tools_errors("request", req)
@@ -63,6 +64,8 @@ class Tools:
             if req.get("confirmed"):
                 return {"tool": req["tool"], "result": {"deleted": req["args"]["take_id"]}}
             return {"tool": req["tool"], "preview": self.delete_preview}
+        if req["tool"] in self.previews and not req.get("confirmed"):
+            return {"tool": req["tool"], "preview": self.previews[req["tool"]]}
         if req["tool"] == "look_at":
             res = {"run_id": str(uuid.uuid4()), "session_id": str(uuid.uuid4()), "workflow_id": "qwen-image-ask",
                    "host": "mac", "position": 2}  # fmt: skip
@@ -965,6 +968,30 @@ async def test_the_assistant_deletes_a_take_after_its_card(pool, fake):
     c.script(calls(("delete_take", {"take_id": tid})), {"content": "It is gone already."})
     step = await c.say("delete it")
     assert not step["cards"] and step["done"]
+
+
+async def test_create_tools_ask_a_card_only_when_studio_previews_one(pool, fake):
+    """alpha.13 rows 12-21: a Create card tool asks studio first; its preview becomes the card (the catalog's kind,
+    the card's tag) and the Yes asks again confirmed; answered without a preview, it is done with no card."""
+    c = Chat(pool, fake)
+    c.tool_names = [*TOOLS, "delete_session", "add_to_library"]
+    sid = str(uuid.uuid4())
+    c.tools.previews["delete_session"] = {"title": "Delete this session?", "rows": [{"label": "Session", "value": "Rain"}],
+                                          "note": "Its takes stay in the gallery."}  # fmt: skip
+    c.tools.results["delete_session"] = {"deleted": sid}
+    c.script(calls(("delete_session", {"session_id": sid})), {"content": "Deleted."})
+    step = await c.say("delete the Rain session")
+    card = step["cards"][0]
+    assert card["kind"] == "delete" and card["tags"] == ["can't be undone"] and card["title"] == "Delete this session?"
+    assert card["note"] == "Its takes stay in the gallery." and "confirmed" not in c.tools.asked[-1]
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Deleted the session" and c.tools.asked[-1]["confirmed"] is True
+    # an element is made at once: no preview, no card
+    c.tools.results["add_to_library"] = {"id": str(uuid.uuid4()), "name": "Mara"}
+    c.script(calls(("add_to_library", {"kind": "element", "name": "Mara"})), {"content": "Added."})
+    step = await c.say("make Mara an element")
+    assert not step["cards"] and step["done"]
+    assert [x for x in c.tools.asked if x["tool"] == "add_to_library"][-1].get("confirmed") is None
 
 
 # --- memory

@@ -161,7 +161,7 @@ func newMCPServer(c *client) *mcp.Server {
 	c.app = "mcp" // its timeline edits are labelled via mcp
 	s := &mcpServer{c: c, runs: map[string]bool{}}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "helmstudio", Version: "1"}, &mcp.ServerOptions{
-		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image or sound into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill; set {clip, off: true} turns a clip off (kept in place, black and silence; null turns it on); detach {clip} puts a V1 clip's own sound on an audio track as a linked clip (to fade or move it). Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence; a block op's set {off: true} (or a lane op's) turns it off, skipped in Play, Send and runs; set {mute, gain_db} on a shot is its own sound; detach {id} puts a shot's sound on a Sound block tied to it; a frame's request.panels are its beats (action, line, camera; ids keep takes), run_blocks panels draws or redraws them, a shot from a frame is built from them (show_board's reads); the script lane (the first) holds scenes (request heading, text and refs: its cast, props and places), never run: break one down with asset_add (notes say who or what), its refs, then frames under it (a new frame starts with its scene's refs). Work like a film, each stage before the next and looked at before moving on: script, breakdown, the look_book op (the board's Look), make_views with no views (each asset's sheet, in boxes: a spec drafted from its note and its scenes, one box per pose, state or angle they need, or a layout; get_take to look at it; a freeform asset has no sheet or voice: make_views prompts draw its pictures), frames and panels (run_blocks panels, board_frame to look), the Animatic (the user plays it), then shots from frames; a block's or scene's own Look (request.look_book a Look) only for a style change the story asks for. A Code shot is a video block on the Code model (request.code.style a style from the code styles): run_blocks writes then renders it (with stills_first it waits at its stills for code_shot_go); edit_code_shot with board_id and block changes or re-renders it (a re-render is 0 tokens). Mixes: split_stems cuts a song into stem takes (wait_run; htdemucs 4, bs-roformer-sw 6), list_mixes or create_mix (takes: a track per audio take, a stem's named by its part), show_mix (track, clip and section ids, revision; times in seconds), try_mix_edit then edit_mix with the same ops and base_revision (levels, pan, mute, solo, clips, the effects eq, compressor, reverb, delay and limiter, automation lanes volume, pan, reverb and delay, the master's lufs, limiter and reference, sections); mix_revisions and restore_mix go back; mix_frame looks at a time (levels, loudness); render_mix renders it (mix, master or stems; out saves the file), send_mix_to_timeline makes a sequence of its stems.",
+		Instructions: "helmstudio: find a workflow (list_workflows, get_workflow), run_workflow, wait_run, then get_take to see a take. Inputs are take ids; upload turns a local image or sound into one. To edit a sequence: show_timeline (clip ids, revision), try_timeline_edit, then edit_timeline with the same ops and base_revision; timeline_frame to look at a time; restore_timeline goes back; a canvas op changes a sequence's size, fps or fit, set {clip, fit} or {clip, speed: \"fill\"} a clip's own fit or slow-or-fast to fill; set {clip, off: true} turns a clip off (kept in place, black and silence; null turns it on); detach {clip} puts a V1 clip's own sound on an audio track as a linked clip (to fade or move it). Magic boards: list_boards or create_board, show_board (block ids, revision), try_board_edit then edit_board; plan_board shows the cost before run_blocks (no card here: plan first); board_frame looks at a time; send_to_timeline makes a sequence; a block op's set {off: true} (or a lane op's) turns it off, skipped in Play, Send and runs; set {mute, gain_db} on a shot is its own sound; detach {id} puts a shot's sound on a Sound block tied to it; a frame's request.panels are its beats (action, line, camera; ids keep takes), run_blocks panels draws or redraws them, a shot from a frame is built from them (show_board's reads); the script lane (the first) holds scenes (request heading, text and refs: its cast, props and places), never run: break one down with asset_add (notes say who or what), its refs, then frames under it (a new frame starts with its scene's refs). Work like a film, each stage before the next and looked at before moving on: script, breakdown, the look_book op (the board's Look), make_views with no views (each asset's sheet, in boxes: a spec drafted from its note and its scenes, one box per pose, state or angle they need, or a layout; get_take to look at it; a freeform asset has no sheet or voice: make_views prompts draw its pictures), frames and panels (run_blocks panels, board_frame to look), the Animatic (the user plays it), then shots from frames; a block's or scene's own Look (request.look_book a Look) only for a style change the story asks for. A Code shot is a video block on the Code model (request.code.style a style from the code styles): run_blocks writes then renders it (with stills_first it waits at its stills for code_shot_go); edit_code_shot with board_id and block changes or re-renders it (a re-render is 0 tokens). Mixes: split_stems cuts a song into stem takes (wait_run; htdemucs 4, bs-roformer-sw 6), list_mixes or create_mix (takes: a track per audio take, a stem's named by its part), show_mix (track, clip and section ids, revision; times in seconds), try_mix_edit then edit_mix with the same ops and base_revision (levels, pan, mute, solo, clips, the effects eq, compressor, reverb, delay and limiter, automation lanes volume, pan, reverb and delay, the master's lufs, limiter and reference, sections); mix_revisions and restore_mix go back; mix_frame looks at a time (levels, loudness); render_mix renders it (mix, master or stems; out saves the file), send_mix_to_timeline makes a sequence of its stems. Create: run_workflow takes use (a take into its input), again (a take's settings), preset and count as Generate does; frame_take makes a video's first or last frame an image take (chain keyframes); mux_take saves a sound with a video; add_to_library makes an @element from 1-4 pictures, a look or a cloned voice, edit_library_item changes one (an element's voice_id); design_voice without board_id makes a library voice.",
 	})
 	handlers := s.handlers()
 	for name, t := range mcpCatalog() {
@@ -431,25 +431,13 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 			return s.send(ctx, http.MethodPost, "/timelines/"+in.esc("timeline_id")+"/clips", in.pick("take_ids", "track"), http.StatusOK)
 		}),
 		"export_timeline": s.exportTimeline,
-		"star_take": plain(func(ctx context.Context, in args) (any, error) { // alpha.12 row 5
-			raw, err := s.send(ctx, http.MethodPatch, "/takes/"+in.esc("take_id"), map[string]any{"starred": in["on"]}, http.StatusOK)
-			if err != nil {
-				return nil, err
-			}
-			var t struct {
-				Starred bool `json:"starred"`
-			}
-			if err := json.Unmarshal(raw, &t); err != nil {
-				return nil, err
-			}
-			return map[string]any{"take_id": in.str("take_id"), "starred": t.Starred}, nil
-		}),
-		"delete_take":    del("/takes/", "take_id"),
-		"delete_run":     del("/runs/", "run_id"),
-		"delete_session": del("/sessions/", "session_id"),
+		"delete_take":     del("/takes/", "take_id"),
+		"delete_run":      del("/runs/", "run_id"),
+		"delete_session":  del("/sessions/", "session_id"),
 	}
 	maps.Copy(h, s.magicHandlers())
 	maps.Copy(h, s.mixerHandlers()) // API 1.148
+	maps.Copy(h, s.createHandlers())
 	return h
 }
 
@@ -759,11 +747,16 @@ func (s *mcpServer) image(ctx context.Context, link string, limit int64) ([]byte
 	return b, mime
 }
 
-// runWorkflow starts a run (in a new session unless one is given), at most maxQueued of this process's at once.
+// runWorkflow starts a run (in a new session unless one is given), at most maxQueued of this process's at once;
+// alpha.13 row 17: use, again, preset and count (resolveRun), count runs answered as {runs}.
 func (s *mcpServer) runWorkflow(ctx context.Context, in args) (any, error) {
+	wid, inputs, looks, err := s.resolveRun(ctx, in)
+	if err != nil {
+		return nil, err
+	}
 	s.startMu.Lock()
 	defer s.startMu.Unlock()
-	if err := s.roomForRun(ctx); err != nil {
+	if err := s.roomForRun(ctx, len(inputs)); err != nil {
 		return nil, err
 	}
 	sid := in.str("session_id")
@@ -771,38 +764,52 @@ func (s *mcpServer) runWorkflow(ctx context.Context, in args) (any, error) {
 		var sess struct {
 			ID string `json:"id"`
 		}
-		if err := s.c.callCtx(ctx, http.MethodPost, "/v1/studio/sessions", map[string]string{"title": in.str("workflow_id")}, http.StatusCreated, &sess); err != nil {
+		if err := s.c.callCtx(ctx, http.MethodPost, "/v1/studio/sessions", map[string]string{"title": wid}, http.StatusCreated, &sess); err != nil {
 			return nil, err
 		}
 		sid = sess.ID
 	}
-	body := in.pick("workflow_id", "inputs", "looks", "host")
-	raw, err := s.send(ctx, http.MethodPost, "/sessions/"+url.PathEscape(sid)+"/runs", body, http.StatusAccepted)
-	if err != nil {
-		return nil, err
+	out := []json.RawMessage{}
+	for _, one := range inputs {
+		body := in.pick("host")
+		body["workflow_id"], body["inputs"] = wid, one
+		if looks != nil {
+			body["looks"] = looks
+		}
+		raw, err := s.send(ctx, http.MethodPost, "/sessions/"+url.PathEscape(sid)+"/runs", body, http.StatusAccepted)
+		if err != nil {
+			if len(out) == 0 {
+				return nil, err
+			}
+			return map[string]any{"runs": out, "error": err.Error()}, nil // the runs made stay queued
+		}
+		var r run
+		if json.Unmarshal(raw, &r) == nil && !ended(r.Status) {
+			s.mu.Lock()
+			s.runs[r.ID] = true
+			s.mu.Unlock()
+		}
+		out = append(out, raw)
 	}
-	var r run
-	if json.Unmarshal(raw, &r) == nil && !ended(r.Status) {
-		s.mu.Lock()
-		s.runs[r.ID] = true
-		s.mu.Unlock()
+	if len(out) == 1 {
+		return out[0], nil
 	}
-	return raw, nil
+	return map[string]any{"runs": out}, nil
 }
 
 func ended(status string) bool {
 	return status == "succeeded" || status == "failed" || status == "cancelled"
 }
 
-// roomForRun drops the tracked runs that ended, then refuses when maxQueued are still waiting or running.
-func (s *mcpServer) roomForRun(ctx context.Context) error {
+// roomForRun drops the tracked runs that ended, then refuses when need more would pass maxQueued waiting or running.
+func (s *mcpServer) roomForRun(ctx context.Context, need int) error {
 	s.mu.Lock()
 	ids := make([]string, 0, len(s.runs))
 	for id := range s.runs {
 		ids = append(ids, id)
 	}
 	s.mu.Unlock()
-	if len(ids) < maxQueued {
+	if len(ids)+need <= maxQueued {
 		return nil
 	}
 	live := 0
@@ -818,7 +825,7 @@ func (s *mcpServer) roomForRun(ctx context.Context) error {
 		}
 		live++
 	}
-	if live >= maxQueued {
+	if live+need > maxQueued {
 		return fmt.Errorf("%d runs from this MCP session are still queued or running (at most %d): wait_run or cancel_run one first", live, maxQueued)
 	}
 	return nil
@@ -1064,7 +1071,7 @@ func (s *mcpServer) codeShot(ctx context.Context, path string, body map[string]a
 	}
 	s.startMu.Lock()
 	defer s.startMu.Unlock()
-	if err := s.roomForRun(ctx); err != nil {
+	if err := s.roomForRun(ctx, 1); err != nil {
 		return nil, err
 	}
 	raw, err := s.send(ctx, http.MethodPost, path, body, http.StatusAccepted)

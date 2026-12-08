@@ -806,22 +806,22 @@ func TestAssistantTools(t *testing.T) {
 	if reply := ask(userA, id, "24", "timeline_revisions", map[string]any{"timeline_id": tlID, "revision": 1, "before": 2}); reply.Code != "invalid" {
 		t.Fatal(reply)
 	}
-	// alpha.12 row 5: star_take sets the star (no card) and answers it; another user's take, bad args refuse
-	if got := result(ask(userA, id, "40", "star_take", map[string]any{"take_id": take, "on": true})); got["take_id"] != take ||
+	// alpha.12 row 5 (alpha.13 row 19: edit_take): the star set (no card) and answered; another user's take, bad args refuse
+	if got := result(ask(userA, id, "40", "edit_take", map[string]any{"take_id": take, "starred": true})); got["take_id"] != take ||
 		got["starred"] != true {
 		t.Fatal(got)
 	}
 	if got := e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 200); got["starred"] != true {
 		t.Fatal(got)
 	}
-	if got := result(ask(userA, id, "41", "star_take", map[string]any{"take_id": take, "on": false})); got["starred"] != false {
+	if got := result(ask(userA, id, "41", "edit_take", map[string]any{"take_id": take, "starred": false})); got["starred"] != false {
 		t.Fatal(got)
 	}
-	if reply := ask(userA, id, "42", "star_take", map[string]any{"take_id": other, "on": true}); reply.Code != "not_found" {
+	if reply := ask(userA, id, "42", "edit_take", map[string]any{"take_id": other, "starred": true}); reply.Code != "not_found" {
 		t.Fatal(reply)
 	}
-	for n, args := range []map[string]any{{"take_id": take}, {"on": true}, {"take_id": "x", "on": true}} {
-		if reply := ask(userA, id, fmt.Sprint(43+n), "star_take", args); reply.Code != "invalid" {
+	for n, args := range []map[string]any{{"take_id": take}, {"starred": true}, {"take_id": "x", "starred": true}} {
+		if reply := ask(userA, id, fmt.Sprint(43+n), "edit_take", args); reply.Code != "invalid" {
 			t.Fatal(args, reply)
 		}
 	}

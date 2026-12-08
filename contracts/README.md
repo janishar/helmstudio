@@ -6684,10 +6684,59 @@ the tools' cards plus `delete` (Clear all; from 1.134 `delete_take` wears it too
 kind and place, tag `can't be undone`, and its Yes runs the take's DELETE; owner, alpha.11 row 9: "I can't delete
 takes"; from 1.135 an untitled take's card is its kind and place, never its id, and the Yes is kept with the call as
 Magic's are, so a replayed Yes answers what the first did and deletes nothing twice); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
-`star_take {take_id, on}` (alpha.12 row 5, the Assistant and helm mcp) sets a take's star through `PATCH
-…/takes/{take_id}` `{starred}` with no card (another star undoes it; another user's take is 404) and answers
-`{take_id, starred}`; the menus' `take.star` (Star / Unstar) is on Gallery, Create, Magic (a take), the Timeline (a
-clip) and batches (a Pick tile).
+`edit_take {take_id, title?, starred?}` (alpha.12 row 5's `star_take`, renamed in alpha.13 row 19; the Assistant and
+helm mcp) sets a take's title and star through `PATCH …/takes/{take_id}` with no card (another edit undoes it;
+another user's take is 404) and answers `{take_id, title, starred}`; the menus' `take.star` (Star / Unstar) is on
+Gallery, Create, Magic (a take), the Timeline (a clip) and batches (a Pick tile).
+
+### Assistant: Create tools (alpha.13 rows 11-22; owner, 2026-12-08: "and also see if we are missing other create mcp")
+
+Create's work without its screen, on both surfaces, each through its own routes as the caller (another user's id is
+the route's 404):
+
+- **Library.** `add_to_library {kind, name, group?, handle?, notes?, take_ids?, loras?, from_take?, voice_id?, clip?,
+  language?, consent?}` is `POST /library`: an element (group character, location or prop, its handle, 1-4 image
+  takes, uploads too), a look (words, 0-4 images, LoRAs `{lora_id, strength = 1}`, or `from_take`'s settings), a
+  cloned voice (`clip {take_id, in?, out?}`, 3-30 s; group cloned). `edit_library_item {item_id, name?, notes?,
+  handle?, take_ids?, voice_id?, delete?}` reads the item and `PUT`s it back changed at its `version` (an element's
+  `voice_id` is what a script's `@handle` needs; null clears it), or `DELETE`s it (`delete: true`, alone).
+- **Takes.** `frame_take {take_id, at}` (`POST …/frame`) and `mux_take {take_id: the audio, video_take_id}` (`POST
+  …/mux`) answer `{take_id, job?}`: the new take, or null and the media job while it runs (studio waits up to 3 s,
+  inside studio.tools' 5 s; helm mcp up to a minute); the Assistant then `await {what: "media", id: job.id}`
+  (reads `GET /v1/studio/media-jobs/{id}`). `rename_session {session_id, title}` is `PATCH …/sessions/{id}`.
+- **Runs.** `run_workflow` takes Generate's `use {take_id, param?}` (`POST …/takes/{id}/use`), `again` (a take id:
+  `POST …/reuse`, its workflow, inputs and looks), `preset` (a name of the workflow's `studio.presets`) and `count`
+  (1-4): inputs are again's under use's under the preset under `inputs`; with count > 1 the first seed param (node id
+  order) runs on consecutive seeds from the one set (random stays -1), and the answer is `{runs}` (one run: the Run); a refusal after the first run answers `{runs, error}` (the runs
+  made stay queued). `save_workflow` with `from` and `graph` checks the merged graph first, then makes the copy in
+  one `POST /workflows` (the whole doc with `based_on`), so a refused graph leaves nothing.
+  helm mcp's cap (4 waiting runs a process) counts them all.
+- **Workflows.** `save_workflow {from | workflow_id, title?, graph?, delete?}`: `from` copies (`POST /workflows`
+  `{based_on}`); `workflow_id` alone with `title` renames (`PATCH`); `graph {nodes?, studio?}` is merged over the
+  stored document, checked by `POST /workflows/validate` (refused unless `can_save`, with its problems) and `PUT` at
+  its version; `delete: true` (alone) deletes.
+- **Voices without a board** (row 11): `design_voice {name, design, line, language?, voice_id?, session_id?}` with no
+  `board_id` makes a designed library voice named `name` (with `voice_id`, those words on that voice) and one design
+  run in `session_id` or a new session titled `<name> voice`; it answers `{voice_id, session_id, started, seconds}`.
+  `save_voice {take_id}` with no board keeps the take as its voice's clip and answers `{voice_id, name}`. helm mcp
+  reaches them as `POST /voices/design` and `POST /voices/save` (`consent: true` required). On a board the three
+  board args go together; `name` and `session_id` are refused there.
+- **LoRAs** (helm mcp only): `upload_lora {path, name?}` (`POST /loras`, the signed `PUT`, `…/complete`, then a
+  rename) and `edit_lora {lora_id, name | delete}`.
+- **Reads on helm mcp too** (row 18): `hosts` (no `admin` settings), `models`, `sessions`, `get_run`,
+  `read_model_guide` (row 14).
+
+Cards in the app: studio answers a card tool's `preview` `{title, rows, note?}` only when there is something to ask,
+and pipelines adds the card kind tools/catalog.json names and its tag: `run_workflow` the `generate` card (workflow, runs, machine,
+memory, the prompt: `runs/plan` of the first run, refused when its `reason` says it cannot run), `delete_session`,
+`delete_run`, `edit_library_item` and `save_workflow` with `delete` the `delete` card, `add_to_library` of a voice and
+`save_voice` without a board the `library` card (tag `rights`, `your right to use it`: the Yes is the voice-rights
+OK). An element, a look, an edit, a rename or a copy is done at once. `edit_take`, `rename_session`, `frame_take`,
+`mux_take` and `add_to_timeline` (one revision; restore_timeline undoes it) never ask. Over helm mcp there is no
+card: the deletes are `destructiveHint` and a cloned voice needs `consent: true`.
+
+A voice param's shape refusal says where an id comes from: `<node>.<param>: must be {"voice_id": <id>}: a voice id
+from list_library kind voice, or a new one from design_voice`.
 
 ### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
 

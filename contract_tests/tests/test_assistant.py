@@ -4,6 +4,7 @@ events, and isolation (another user's chat and memory item are 404). The model i
 as a local server, scripted per model (test_director's `fake`); nothing real is ever called."""
 
 import io
+import re
 import uuid
 import wave
 
@@ -440,8 +441,8 @@ def test_the_assistant_deletes_a_take_after_its_card(api, anon, assistant):
 
 
 def test_the_assistant_stars_a_take_with_no_card(api, anon, assistant):
-    """alpha.12 row 5 (owner: "ability to mark any meadi as favourite anywhere"): star_take, a studio-served tool
-    with no card, sets the take's star."""
+    """alpha.12 row 5 (owner: "ability to mark any meadi as favourite anywhere"; alpha.13 row 19: edit_take), a
+    studio-served tool with no card, sets the take's star."""
     take = upload(api, anon, png_bytes(64, 64), filename="fox.png")["id"]
     fake(
         "POST",
@@ -450,7 +451,9 @@ def test_the_assistant_stars_a_take_with_no_card(api, anon, assistant):
             assistant: [
                 {
                     "content": "Starring.",
-                    "tool_calls": [{"tool": "star_take", "args": {"take_id": take, "on": True}}],
+                    "tool_calls": [
+                        {"tool": "edit_take", "args": {"take_id": take, "starred": True}}
+                    ],
                 },
                 {"content": "Starred the fox."},
             ]
@@ -463,4 +466,156 @@ def test_the_assistant_stars_a_take_with_no_card(api, anon, assistant):
     wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
     assert not [e for e in ok(api.get(url))["entries"] if e["kind"] == "card"]
     assert ok(api.get(f"{STUDIO}/takes/{take}"))["starred"] is True
+    ok(api.delete(url), 204)
+
+
+def test_the_assistant_runs_and_deletes_in_create_with_cards(api, api_b, assistant):
+    """alpha.13 row 20: run_workflow asks the generate card, its Yes starts the runs (count 2); delete_session asks
+    the delete card, its Yes deletes; rename_session goes without one; another user's session is the route's 404
+    (the model hears it, no card)."""
+    from helpers import QUICK, new_session
+
+    sid = new_session(api, "Contract create")["id"]
+    theirs = new_session(api_b, "Theirs")["id"]
+    gone = new_session(api, "To delete")["id"]
+    fake("POST", "/__script", {assistant: [
+        {"content": "Running.", "tool_calls": [{"tool": "run_workflow", "args": {
+            "workflow_id": "echo", "inputs": QUICK, "count": 2, "session_id": sid}}]},
+        {"content": "Renaming.", "tool_calls": [
+            {"tool": "rename_session", "args": {"session_id": sid, "title": "Foxes"}},
+            {"tool": "rename_session", "args": {"session_id": theirs, "title": "Mine"}},
+            {"tool": "delete_session", "args": {"session_id": gone}}]},
+        {"content": "Done."},
+    ]})  # fmt: skip
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "two foxes, then tidy up",
+                                         "screen": screen()}), 202)  # fmt: skip
+
+    def waiting(kind):
+        def card():
+            got = [e["card"] for e in ok(api.get(url))["entries"]
+                   if e["kind"] == "card" and e["card"]["state"] == "waiting" and e["card"]["kind"] == kind]  # fmt: skip
+            return got[0] if got else None
+
+        return wait_for(card, timeout=60, what=f"the {kind} card")
+
+    card = waiting("generate")
+    assert card["tags"] == ["uses the GPU"] and {"label": "Runs", "value": "2"} in card["rows"], (
+        card
+    )
+    assert ok(api.get(f"{STUDIO}/sessions/{sid}/runs"))["runs"] == []  # nothing runs before the Yes
+    ok(api.post(f"{url}/messages", json={"kind": "answer", "client_id": TAB, "card_id": card["id"],
+                                         "answer": "yes"}), 202)  # fmt: skip
+    card = waiting("delete")
+    assert len(ok(api.get(f"{STUDIO}/sessions/{sid}/runs"))["runs"]) == 2
+    assert ok(api.get(f"{STUDIO}/sessions/{sid}"))["title"] == "Foxes"
+    assert ok(api_b.get(f"{STUDIO}/sessions/{theirs}"))["title"] == "Theirs"
+    ok(api.get(f"{STUDIO}/sessions/{gone}"))  # nothing goes before the Yes
+    ok(api.post(f"{url}/messages", json={"kind": "answer", "client_id": TAB, "card_id": card["id"],
+                                         "answer": "yes"}), 202)  # fmt: skip
+    wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
+    assert api.get(f"{STUDIO}/sessions/{gone}").status_code == 404
+    ok(api.delete(url), 204)
+
+
+def test_the_assistant_adds_to_the_library_and_clones_a_voice_after_its_card(
+    api, api_b, anon, assistant
+):
+    """alpha.13 rows 12, 13: add_to_library makes an element at once and asks the library card (the voice-rights
+    Yes) for a cloned voice; another user's item is 404 to edit_library_item."""
+    from test_video_source import wav
+
+    pic = upload(api, anon, png_bytes(64, 64), filename="mara.png")["id"]
+    clip = wav(api, anon, seconds=5.0)["id"]
+    theirs = ok(api_b.post(f"{STUDIO}/library", json={"kind": "voice", "group": "designed", "name": "B",
+                                                       "voice": {"design": "low"}}), 201)["id"]  # fmt: skip
+    handle = f"mara-{uuid.uuid4().hex[:6]}"
+    fake("POST", "/__script", {assistant: [
+        {"content": "Adding.", "tool_calls": [
+            {"tool": "add_to_library", "args": {"kind": "element", "group": "character", "name": "Mara",
+                                                "handle": handle, "take_ids": [pic]}},
+            {"tool": "edit_library_item", "args": {"item_id": theirs, "name": "Mine"}},
+            {"tool": "add_to_library", "args": {"kind": "voice", "name": "Nia", "clip": {"take_id": clip}}}]},
+        {"content": "Done."},
+    ]})  # fmt: skip
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "make Mara and clone Nia",
+                                         "screen": screen()}), 202)  # fmt: skip
+
+    def card():
+        got = [
+            e["card"]
+            for e in ok(api.get(url))["entries"]
+            if e["kind"] == "card" and e["card"]["state"] == "waiting"
+        ]
+        return got[0] if got else None
+
+    c = wait_for(card, timeout=60, what="the library card")
+    assert c["kind"] == "library" and c["tags"] == ["your right to use it"], c
+    items = ok(api.get(f"{STUDIO}/library", params={"kind": "element"}))["items"]
+    assert [i["handle"] for i in items if i["handle"] == handle] == [
+        handle
+    ]  # made at once, no card
+    voices = ok(api.get(f"{STUDIO}/library", params={"kind": "voice"}))["items"]
+    assert not [i for i in voices if i["name"] == "Nia"]
+    assert ok(api_b.get(f"{STUDIO}/library/{theirs}"))["name"] == "B"
+    ok(api.post(f"{url}/messages", json={"kind": "answer", "client_id": TAB, "card_id": c["id"],
+                                         "answer": "yes"}), 202)  # fmt: skip
+    wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
+    nia = [
+        i
+        for i in ok(api.get(f"{STUDIO}/library", params={"kind": "voice"}))["items"]
+        if i["name"] == "Nia"
+    ]
+    assert len(nia) == 1 and nia[0]["group"] == "cloned", nia
+    ok(api.delete(url), 204)
+
+
+def test_the_assistant_frames_a_video_and_a_running_job_is_a_media_job(api, api_b, anon, assistant):
+    """alpha.13 row 15 on the Assistant: frame_take waits a few seconds; its answer is the new take, or take_id null
+    and the job, which GET /media-jobs/{id} reads to the take (the web's await {what: "media"}); another user's take
+    is the route's 404."""
+    from helpers import new_session, start_run, take_of_run, wait_run
+    from test_timeline import VIDEO, video_inputs
+
+    run = start_run(api, new_session(api)["id"], video_inputs(), workflow_id=VIDEO)
+    assert wait_run(api, run["id"])["status"] == "succeeded"
+    video = take_of_run(api, run["id"])["id"]
+    theirs = upload(api_b, anon, png_bytes(64, 64), filename="b.png")["id"]
+    fake("POST", "/__script", {assistant: [
+        {"content": "Framing.", "tool_calls": [
+            {"tool": "frame_take", "args": {"take_id": video, "at": "last"}},
+            {"tool": "frame_take", "args": {"take_id": theirs, "at": "first"}}]},
+        {"content": "Done."},
+    ]})  # fmt: skip
+    before = len([r for r in fake("GET", "/__requests") if r["model"] == assistant])
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "its last frame",
+                                         "screen": screen()}), 202)  # fmt: skip
+    wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
+    calls = [r for r in fake("GET", "/__requests") if r["model"] == assistant][before:]
+    heard = str(calls[1]["body"]["messages"]).replace("\\", "")
+    # the two calls' answers, in order
+    mine, theirs_said = (
+        part.split("what came back", 1)[1].split(">>>", 1)[0]
+        for part in heard.split("You called frame_take")[-2:]
+    )
+    m = re.search(r'take_id":\s*(null|"([0-9a-f-]{36})")', mine)
+    assert m, heard[-3000:]
+    frame = m.group(2)
+    if (
+        frame is None
+    ):  # still running after studio's few seconds: the job is a media job (await {what: "media"})
+        jid = re.search(r'"job":\s*\{[^}]*"id":\s*"([0-9a-f-]{36})"', mine).group(1)
+        job = wait_for(lambda: (j := ok(api.get(f"{STUDIO}/media-jobs/{jid}")))["status"]
+                       in ("succeeded", "failed") and j, what="the frame job")  # fmt: skip
+        assert job["status"] == "succeeded", job
+        frame = job["take_id"]
+    assert ok(api.get(f"{STUDIO}/takes/{frame}"))["kind"] == "image"
+    assert re.search(r"not.found|404", theirs_said, re.IGNORECASE), (
+        theirs_said
+    )  # another user's take
     ok(api.delete(url), 204)

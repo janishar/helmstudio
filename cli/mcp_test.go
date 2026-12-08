@@ -125,7 +125,7 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 			t.Errorf("%s: annotations %+v, catalog read_only %v destructive %v", name, a, ct.ReadOnly, ct.Destructive)
 		}
 	}
-	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline"} {
+	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora"} {
 		if a := got[name].Annotations; a.ReadOnlyHint || !*a.DestructiveHint {
 			t.Errorf("%s: not destructive: %+v", name, a)
 		}
@@ -133,11 +133,6 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 	for _, name := range []string{"try_timeline_edit", "timeline_frame", "timeline_revisions", "show_timeline"} { // API 1.49: never asks
 		if a := got[name].Annotations; !a.ReadOnlyHint {
 			t.Errorf("%s: not read-only: %+v", name, a)
-		}
-	}
-	for _, name := range []string{"sessions", "get_run", "models"} { // the assistant's
-		if got[name] != nil {
-			t.Errorf("%s is not an mcp tool", name)
 		}
 	}
 }
@@ -324,7 +319,7 @@ func TestMCPWrites(t *testing.T) {
 		in   map[string]any
 	}{
 		{"delete_take", map[string]any{"take_id": id}},
-		{"star_take", map[string]any{"take_id": id, "on": true}},
+		{"edit_take", map[string]any{"take_id": id, "starred": true}},
 		{"delete_run", map[string]any{"run_id": id}},
 		{"delete_session", map[string]any{"session_id": id}},
 		{"pick", map[string]any{"batch_id": id, "row": 2, "take_ids": []string{id}, "note": "sharper"}},
@@ -355,9 +350,9 @@ func TestMCPWrites(t *testing.T) {
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	// alpha.12 row 5: star_take answers the take's star
-	if res, out := call(t, cs, "star_take", map[string]any{"take_id": id, "on": false}); res.IsError || out["take_id"] != id || out["starred"] != true {
-		t.Fatalf("star_take %v %s", out, text(res)) // the server's answer, not the ask
+	// alpha.12 row 5 (alpha.13 row 19: edit_take): the take's star as the server answers it
+	if res, out := call(t, cs, "edit_take", map[string]any{"take_id": id, "starred": false}); res.IsError || out["take_id"] != id || out["starred"] != true {
+		t.Fatalf("edit_take %v %s", out, text(res)) // the server's answer, not the ask
 	}
 	res, _ := call(t, cs, "pick", map[string]any{"batch_id": id, "row": 5, "reject": true})
 	if !res.IsError || !strings.Contains(text(res), "row 5 is not waiting") {

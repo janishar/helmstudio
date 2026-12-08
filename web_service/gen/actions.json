@@ -9,7 +9,8 @@
   "final": "can't be undone",
   "machine": "uses the machine",
   "disk": "uses disk and network",
-  "board": "changes the board"
+  "board": "changes the board",
+  "rights": "your right to use it"
  },
  "cards": {
   "generate": {
@@ -103,6 +104,12 @@
     "board"
    ],
    "shows": "what the change sets on the mix (strips, clips, automation, master), with Apply and Discard"
+  },
+  "library": {
+   "tags": [
+    "rights"
+   ],
+   "shows": "the item's kind and name; a cloned voice its take and seconds"
   }
  },
  "screens": {
@@ -174,7 +181,7 @@
      }
     },
     "await": {
-     "description": "Wait for a run, model job, download, export or clone in this tab (at most 10 min, then still running).",
+     "description": "Wait for a run, model job, download, export, media job (frame_take, mux_take) or clone in this tab (at most 10 min, then still running).",
      "effect": "line",
      "input": {
       "type": "object",
@@ -186,6 +193,7 @@
          "job",
          "download",
          "export",
+         "media",
          "clone"
         ]
        },

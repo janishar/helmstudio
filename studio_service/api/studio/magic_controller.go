@@ -220,6 +220,23 @@ func (c *controller) mountMagic(group *gin.RouterGroup) {
 		}
 		reply(ctx, http.StatusOK, out, err)
 	})
+	// alpha.13 row 11: the same without a board (a library voice)
+	group.POST("/voices/design", func(ctx *gin.Context) {
+		body, err := strictBody[dto.VoiceDesignRun](ctx, false)
+		var out any
+		if err == nil {
+			out, err = c.service.VoiceDesign(ctx.Request.Context(), common.MustCaller(ctx), body)
+		}
+		reply(ctx, http.StatusAccepted, out, err)
+	})
+	group.POST("/voices/save", func(ctx *gin.Context) {
+		body, err := strictBody[dto.VoiceSave](ctx, false)
+		var out any
+		if err == nil {
+			out, err = c.service.VoiceSave(ctx.Request.Context(), common.MustCaller(ctx), body)
+		}
+		reply(ctx, http.StatusOK, out, err)
+	})
 	group.DELETE("/magic/boards/:id/snapshots/:snapshot_id", func(ctx *gin.Context) {
 		noContent(ctx, c.service.DeleteMagicSnapshot(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"),
 			ctx.Param("snapshot_id")))

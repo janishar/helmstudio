@@ -1357,6 +1357,9 @@ const GO: Record<S<"AssistantCard">["kind"], string> = {
   mix_edit: "Apply",
   magic_run: "Yes, run",
   send: "Send",
+  // alpha.13: run_workflow's generate card, add_to_library's library card (a cloned voice)
+  generate: "GENERATE",
+  library: "Save",
 };
 /** A card once answered (G4): one quiet line, "✓ Yes · Generate Mara on the bus". */
 const CARD_STATE: Record<S<"AssistantCard">["state"], string> = {
@@ -1374,6 +1377,7 @@ const KIND_TAG: Record<string, string> = {
   mix_edit: "Mixer",
   generate: "GPU",
   magic_run: "GPU",
+  library: "Rights",
 };
 /** "GENERATE" → "Generate": a card's Yes in sentence case (G4) */
 const goWord = (go: string) => go[0] + go.slice(1).toLowerCase();

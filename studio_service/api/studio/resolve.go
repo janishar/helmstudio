@@ -343,7 +343,7 @@ func voiceRef(value any) (any, string) {
 		id = strings.ToLower(id) // an own voice's UUID, in any case
 	}
 	if !ok || len(ref) != 1 || !isText || !dto.LookID.MatchString(id) {
-		return nil, `must be {"voice_id": <id>}`
+		return nil, `must be {"voice_id": <id>}: a voice id from list_library kind voice, or a new one from design_voice`
 	}
 	return map[string]any{"voice_id": id}, ""
 }
