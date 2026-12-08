@@ -513,6 +513,17 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
 
 
+STEMS = ("vocals", "drums", "bass", "other", "guitar", "piano")
+
+
+def split(ctx, params: dict, inputs: dict) -> dict:
+    """The fake split (contracts/README.md, Stems): one tone per stem as long as the source, each tagged `stem`."""
+    _steps(ctx, params)
+    seconds = params["source"]["duration_s"]
+    return {s: _audio(_stereo(seconds, SOUND_RATE, 110.0 * (i + 1)), SOUND_RATE, stem=s)["audio"]
+            for i, s in enumerate(STEMS)}  # fmt: skip
+
+
 def code_manifest(ctx, bundle: str, tmp) -> dict:
     """The manifest beside the bundle, as the real render reads it from the bundle; {} when it can't be read."""
     if not bundle.endswith("/bundle.zip"):

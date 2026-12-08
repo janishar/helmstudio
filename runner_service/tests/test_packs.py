@@ -321,8 +321,9 @@ def test_minimax_h3_pack_publishes_the_canonical_fixtures():
         "minimax_h3",
         "revoice",
         "seedvr2",
+        "stems",
         "zonos3",
-    ]  # zonos3, revoice, seedvr2: their own tests
+    ]  # zonos3, revoice, seedvr2, stems: their own tests
     want_nodes = fixture("minimax-h3.nodes.valid.json")["nodes"]
     kinds = {n["kind"] for n in want_nodes}
     assert [n for n in values["nodes"]["nodes"] if n["kind"] in kinds] == want_nodes

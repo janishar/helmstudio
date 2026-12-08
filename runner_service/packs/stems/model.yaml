@@ -1,0 +1,67 @@
+# Stems (plan 64 phase 6, API 1.149, contracts/README.md "Stems"): an audio take split into stems, each a take of
+# the run. htdemucs (4 stems, the default; the weights Revoice already uses) or BS-Roformer-SW (6 stems, our own model
+# code in child/roformer.py). The native runner runs them in a child Python process (child/stems.py on the runner's
+# venv with the revoice extra: demucs, rotary-embedding-torch), so the runner loads no component (`uses: []`) and
+# peak_gb is the child's whole peak. No `sound` here: the source can be any audio take; studio files every stem as
+# music. Generates exactly the canonical stems fixtures (contracts/fixtures/registry/stems.*.valid.json;
+# tests/test_stems.py).
+id: stems-v1
+family: stems
+title: Stems
+media: [audio]
+runtimes:
+  native: {env: native, devices: [mps, cuda]}   # neither model measured on this pack yet (plan 64, Built)
+licences:
+  bs-roformer-sw: {title: "BS-Roformer-SW weights: licence unknown (a mirror of a deleted repo)",
+                   url: https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed}
+model:
+  help: "htdemucs: 4 stems, vocals, drums, bass, other. BS-Roformer-SW: 6, adding guitar and piano; cleaner, slower."
+  variant: {label: Model}
+  precision:
+    label: Precision
+    default: fp16
+    help: "Loaded as stored by the child process, which runs both in float32. Not a choice."
+variants:
+  # htdemucs is not on the Hub (demucs fetches it from its own server): the folder Revoice reads (955717e8-8726e21a.th
+  # and htdemucs.yaml), placed by hand, no download here
+  htdemucs:
+    dir: htdemucs
+    title: htdemucs
+  # the Hub's main on 2026-12-08 (the MVSEP checkpoint, its origin repo deleted; "Fixed" loads in MSST and UVR).
+  # Not downloaded yet: waits for the owner's OK (plan 64, Built)
+  bs-roformer-sw:
+    dir: BS-Roformer-SW
+    title: BS-Roformer-SW
+    source: {repo: enerjazzer/BS-ROFO-SW-Fixed, revision: a443a2985534b3bc815ef54a5d446c6a0390f974,
+             allow_patterns: [BS-Rofo-SW-Fixed.ckpt, BS-Rofo-SW-Fixed.yaml],
+             licence: bs-roformer-sw, must_accept: true, gated: false, bytes: 699416765}
+# memory plans (core/registry.py): a 3 min song
+plan_media:
+  audio: {duration_s: 180, has_audio: true, in: 0, out: 180}
+# presence, bytes and downloads only: the child loads them
+components:
+  htdemucs: {files: "*.th", dtype: stored, precision: [fp16], variants: [htdemucs]}
+  roformer: {files: [BS-Rofo-SW-Fixed.ckpt, BS-Rofo-SW-Fixed.yaml], dtype: stored, precision: [fp16],
+             variants: [bs-roformer-sw]}
+stages:
+  split:
+    title: Split stems
+    component: whole model
+    help: "Splits the take into stems, each a take as long as the source (44.1 kHz stereo): htdemucs vocals, drums, bass, other; BS-Roformer-SW also guitar and piano."
+    uses: []
+    inputs: {model: Model}
+    outputs: {vocals: Audio, drums: Audio, bass: Audio, other: Audio, guitar: Audio, piano: Audio}
+    params:
+      source: {type: media, label: Take, default: null, accepts: [audio], max_s: 600,
+               help: "The audio take, up to 600 s."}
+    phases: [{id: load, label: Load model}, {id: separate, label: Separate}]
+    # ponytail: not measured; htdemucs on a 5 s shot peaked about 2.6 GB with DiariZen beside it (Revoice), a 0.2B
+    # Roformer in float32 on 6 s chunks is planned at the same. Measure with the weights and fix it here
+    peak_gb: "4"
+
+# The assistant's recipes (API 1.71): the Assistant uses the split_stems tool, not these workflows
+recipes:
+  - {name: split-default, title: Split stems (4), workflow: split, params: {model.variant: htdemucs},
+     note: "htdemucs: vocals, drums, bass, other (the split_stems tool)."}
+  - {name: split-six, title: Split stems (6), workflow: split-6, params: {model.variant: bs-roformer-sw},
+     note: "BS-Roformer-SW: adds guitar and piano; download it in Models first."}

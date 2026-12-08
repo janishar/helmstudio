@@ -86,6 +86,8 @@ def output(ctx, params: dict, inputs: dict) -> dict:
             audio["cues"] = media["cues"]
         if media.get("sections"):  # API 1.79: a song's parts (README, Music and sound)
             audio["sections"] = media["sections"]
+        if media.get("stem"):  # API 1.149: a split's stem (README, Stems)
+            audio["stem"] = media["stem"]
         ctx.output(data, ext="wav", kind="audio", audio=audio)
         return {}
     poster: Image.Image = media["poster"]

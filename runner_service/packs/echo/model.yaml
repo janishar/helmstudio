@@ -376,6 +376,14 @@ stages:
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
     uses: []                      # with peak_gb: published, so studio's Upscale plan uses it (SeedVR2's formula is seedvr2's)
     peak_gb: "0.01"
+  # Split stems (API 1.149, contracts/README.md Stems; workflows echo-split, echo-split-6): the fake split (fake.py split)
+  split:
+    title: Split stems (fake)
+    help: "Fake split: six tones as long as the source, one per stem (vocals, drums, bass, other, guitar, piano), 44.1 kHz stereo; a workflow takes 4 or 6."
+    outputs: {vocals: Audio, drums: Audio, bass: Audio, other: Audio, guitar: Audio, piano: Audio}
+    params:
+      source: {type: media, label: Take, default: null, accepts: [audio], max_s: 600, help: "The audio take."}
+      delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
   # Code shots (API 1.136, contracts/README.md Code shots; workflow echo-code): the fake code render (fake.py code), the
   # params of code/render plus fail_chunk; made in two chunks through core.chunks
   code:

@@ -1,0 +1,40 @@
+{
+  "id": "echo-split",
+  "title": "Split stems (fake)",
+  "family": "echo",
+  "env": "fake",
+  "media": "audio",
+  "nodes": {
+    "split": {
+      "kind": "echo/split",
+      "params": {
+        "source": null,
+        "delay_ms": 300
+      }
+    },
+    "vocals": {
+      "kind": "output",
+      "in": {
+        "media": "split.vocals"
+      }
+    },
+    "drums": {
+      "kind": "output",
+      "in": {
+        "media": "split.drums"
+      }
+    },
+    "bass": {
+      "kind": "output",
+      "in": {
+        "media": "split.bass"
+      }
+    },
+    "other": {
+      "kind": "output",
+      "in": {
+        "media": "split.other"
+      }
+    }
+  }
+}

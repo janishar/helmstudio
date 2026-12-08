@@ -1,0 +1,61 @@
+{
+  "id": "split-6",
+  "title": "Split stems (6)",
+  "family": "stems",
+  "env": "native",
+  "media": "audio",
+  "nodes": {
+    "model": {
+      "kind": "stems/model",
+      "params": {
+        "variant": "bs-roformer-sw",
+        "precision": "fp16"
+      }
+    },
+    "split": {
+      "kind": "stems/split",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null
+      }
+    },
+    "vocals": {
+      "kind": "output",
+      "in": {
+        "media": "split.vocals"
+      }
+    },
+    "drums": {
+      "kind": "output",
+      "in": {
+        "media": "split.drums"
+      }
+    },
+    "bass": {
+      "kind": "output",
+      "in": {
+        "media": "split.bass"
+      }
+    },
+    "other": {
+      "kind": "output",
+      "in": {
+        "media": "split.other"
+      }
+    },
+    "guitar": {
+      "kind": "output",
+      "in": {
+        "media": "split.guitar"
+      }
+    },
+    "piano": {
+      "kind": "output",
+      "in": {
+        "media": "split.piano"
+      }
+    }
+  }
+}
