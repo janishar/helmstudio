@@ -6106,7 +6106,10 @@ engine, the render (media job `mix`), stems and Send come in later phases.
 - **Mixes**: `GET /v1/studio/mixer/mixes` (newest `updated_at` first; `q`, `cursor`, `limit`), `POST` (an empty body:
   "Untitled mix", no tracks, the master at −14 LUFS with its limiter on; `takes` makes a track per take, named by its
   title, its clip the whole take at 0:00; `doc` starts it from a whole
-  document), `GET/PATCH/DELETE …/mixes/{mix_id}` (PATCH renames, no revision; DELETE is soft and takes its
+  document; with no `name`, a mix with a take is named from its first take's title, a stem's from its song's
+  "<song> · mix", and an "Untitled mix" names itself so on the first edit that leaves it a take, once; a name the
+  user gave is never replaced; alpha.13, owner 2026-12-08: "auto name"), `GET/PATCH/DELETE …/mixes/{mix_id}` (PATCH
+  renames, no revision; DELETE is soft and takes its
   revisions; the takes stay). **100 mixes** per user: the 101st is the 409 `You have 100 mixes; delete some first.`
   Owner-scoped by `app_can_see` (another user's mix is 404 everywhere). A name is 1-80 characters. `Mix.takes` are the
   document's takes by id (title, signed url, sound class, seconds, a song's sections); `duration_s` its last clip's end.

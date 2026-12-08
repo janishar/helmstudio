@@ -748,18 +748,16 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           >
             <Redo2 size={16} aria-hidden />
           </button>
-          <span className="mx-split">
-            <button
-              type="button"
-              className="key"
-              disabled={empty}
-              onClick={() => setDialog("export")}
-            >
+          {/* one key as the board's (MX1 "Export ▾"): the word opens Export, the ▾ past its divider the menu */}
+          <span
+            className="key mx-split flex h-9 shrink-0 items-center p-0 text-ui"
+            data-off={empty || undefined}
+          >
+            <button type="button" disabled={empty} onClick={() => setDialog("export")}>
               Export
             </button>
             <button
               type="button"
-              className="key"
               aria-label="Export and send"
               disabled={empty || !act}
               onClick={(e) =>

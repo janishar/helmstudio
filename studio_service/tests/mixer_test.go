@@ -191,3 +191,40 @@ func TestMixer(t *testing.T) {
 		t.Fatal(l)
 	}
 }
+
+// A mix with no name given names itself from its first take, once: on create with takes, or on the first edit that
+// adds one while it is still "Untitled mix"; a name the user gave stays (alpha.13, owner 2026-12-08).
+func TestMixerAutoName(t *testing.T) {
+	e := setup(t)
+	song := e.audioTake(userA, 10)
+	e.exec(`UPDATE takes SET title = 'Hill theme' WHERE id = $1`, song)
+	const root = "/v1/studio/mixer/mixes"
+	if got := e.call(userA, "POST", root, map[string]any{"takes": []string{song}}, 201)["name"]; got != "Hill theme" {
+		t.Fatal(got)
+	}
+	if got := e.call(userA, "POST", root, map[string]any{"name": "Mine", "takes": []string{song}}, 201)["name"]; got != "Mine" {
+		t.Fatal(got)
+	}
+	add := func(rev float64) map[string]any {
+		var ops []any
+		_ = json.Unmarshal([]byte(`[{"op":"track_add","track":{"id":"t1","name":"A"}},
+			{"op":"clip_add","track":"t1","clip":{"take_id":"`+song+`","at":0,"out":5}}]`), &ops)
+		return map[string]any{"base_revision": rev, "ops": ops}
+	}
+	base := root + "/" + e.call(userA, "POST", root, nil, 201)["id"].(string)
+	if got := e.call(userA, "POST", base+"/edits", add(1), 200)["mix"].(map[string]any)["name"]; got != "Hill theme" {
+		t.Fatal(got)
+	}
+	base = root + "/" + e.call(userA, "POST", root, nil, 201)["id"].(string)
+	e.call(userA, "PATCH", base, map[string]any{"name": "Kept"}, 200)
+	if got := e.call(userA, "POST", base+"/edits", add(1), 200)["mix"].(map[string]any)["name"]; got != "Kept" {
+		t.Fatal(got)
+	}
+	// a stem's mix is named by its song: "<song> · mix"
+	stem := e.audioTake(userA, 10)
+	e.exec(`UPDATE takes SET audio = audio || jsonb_build_object('stem', 'vocals', 'stem_of', $2::text) WHERE id = $1`,
+		stem, song)
+	if got := e.call(userA, "POST", root, map[string]any{"takes": []string{stem}}, 201)["name"]; got != "Hill theme · mix" {
+		t.Fatal(got)
+	}
+}

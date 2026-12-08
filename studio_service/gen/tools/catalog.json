@@ -9308,7 +9308,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "absent: Untitled mix"
+            "description": "absent: named from its first take (a stem's: <song> · mix), else Untitled mix"
           },
           "takes": {
             "type": "array",
