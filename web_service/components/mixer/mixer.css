@@ -20,11 +20,14 @@
   flex-direction: column;
 }
 .mx .mx-rul {
-  position: relative;
+  /* the ruler and the sections row stay at the top while the tracks scroll up (owner, 2026-12-09) */
+  position: sticky;
+  top: 0;
+  z-index: 4;
   height: 24px;
   flex: 0 0 24px;
   margin-left: 132px;
-  background-color: color-mix(in srgb, var(--t1) 3%, transparent);
+  background-color: color-mix(in srgb, var(--t1) 3%, var(--s1));
   background-repeat: repeat-x;
   background-position: 0 100%;
   background-size: var(--tk) 7px;
@@ -45,7 +48,10 @@
   color: var(--t2);
 }
 .mx .mx-secs {
-  position: relative;
+  position: sticky;
+  top: 24px;
+  z-index: 4;
+  background: var(--s1);
   height: 28px;
   flex: 0 0 28px;
   margin-left: 132px;
@@ -1117,6 +1123,7 @@
 .mx .mx-cor {
   position: sticky;
   left: 0;
+  top: 0;
   z-index: 5;
   width: 132px;
   height: 53px;
