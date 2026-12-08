@@ -182,3 +182,4 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 7. Solo: **FX returns stay audible when a track is soloed; a group's solo solos its tracks; FX buses have no solo** (owner, 2026-12-09: "Yes").
 8. Track delay insert: **kept** beside the Delay bus (owner, 2026-12-09: "Keep it").
 9. A new mix: **starts with FX 1 "Reverb" Room** (owner, 2026-12-09: "Yes, FX 1 Reverb").
+10. Migration: **one pass over all mixes and their revisions** (owner, 2026-12-09: "Once, all mixes").
