@@ -300,3 +300,4 @@ Rule: every band renders with `t=q` and the same Q number the dot shows; the eng
 12. Console fit: **tracks and buses scroll together, master pinned** (owner, 2026-12-09: "Scroll, master pinned").
 13. Bus automation: **volume, a group's pan, sends, plus effect parameters** (reverb size/mix, delay time/feedback, chorus rate/depth); sized at +14 h (Render, Live engine) (owner, 2026-12-09: "Plus effect params").
 14. Send rows: **one LED row per FX bus**, two per row from 3 buses (owner, 2026-12-09: "One row per bus").
+4c. Cut slope: **12 | 48 dB/oct per cut band**, as EQ Eight (+3 h; `slope` on the band; 48 = four cascaded 12 dB biquads live and in render). Owner, 2026-12-09: "make your choice"; chosen to follow the reference.
