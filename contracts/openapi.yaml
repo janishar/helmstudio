@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.153.0
+  version: 1.154.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -10425,6 +10425,7 @@ components:
         revision: {type: [integer, 'null'], minimum: 1, description: 'export: the revision exported; from 1.149 mix: the mix revision rendered'}
         mix_id: {type: string, format: uuid, description: 'from 1.149, mix only (absent otherwise): the mix'}
         url: {type: string, description: 'from 1.149, a mix''s stems once it succeeded (absent otherwise): stems.zip, signed'}
+        take_ids: {type: array, items: {type: string, format: uuid}, description: 'from 1.154, a mix''s send or takes once it succeeded (absent otherwise): the stem takes, in track order'}
         source_take_id: {type: [string, 'null'], format: uuid, description: 'frame: the video take; from 1.79 mux: the audio take; from 1.131 audio: the audio take it converts'}
         video_take_id: {type: [string, 'null'], format: uuid, description: 'from 1.79, mux only (absent otherwise): the video take whose picture it keeps'}
         send_id: {type: [string, 'null'], format: uuid, description: 'from 1.82, bake only (absent otherwise): the Magic send it bakes for'}
@@ -10447,7 +10448,7 @@ components:
                 properties:
                   clip: {$ref: '#/components/schemas/TimelineClipId'}
                   run_id: {type: string, format: uuid}
-        mode: {type: [string, 'null'], enum: [copy, conform, mix, master, stems, send, null], description: 'export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode'}
+        mode: {type: [string, 'null'], enum: [copy, conform, mix, master, stems, send, takes, null], description: 'export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode (takes from 1.154)'}
         reason: {type: [string, 'null'], description: 'export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise'}
         progress:
           oneOf:
@@ -11377,7 +11378,7 @@ components:
       description: 'from 1.149: what to render (contracts/README.md, Mixer: render)'
       properties:
         revision: {type: integer, minimum: 1, description: 'the mix''s current revision'}
-        mode: {type: string, enum: [mix, master, stems, send], description: 'mix: as mixed; master: through the master; stems: a ZIP of each track; send: a new sequence of the stems'}
+        mode: {type: string, enum: [mix, master, stems, send, takes], description: 'mix: as mixed; master: through the master; stems: a ZIP of each track; send: a new sequence of the stems; takes (from 1.154, Send to Magic): the stems as takes only (`MediaJob.take_ids`)'}
         lufs: {oneOf: [{$ref: '#/components/schemas/MixLUFS'}, {type: 'null'}], description: 'master only: the target (absent: the master''s, else the reference''s when it matches; null, alpha.13 row 7: none, as mixed, the reference match and limiters kept)'}
         name: {type: string, minLength: 1, maxLength: 80, description: 'send only: the sequence''s name (absent: <mix>)'}
     MixFrame:

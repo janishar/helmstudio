@@ -20,6 +20,7 @@ import {
   Gauge,
   Music,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
@@ -367,6 +368,99 @@ export function SendDialog({
           <Card
             label="Track"
             value={stems ? "A1… · new" : "A1 · new"}
+            Icon={AudioLines}
+            k="#7cc7f2"
+          />
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** Send to Magic (MX10): the board (recent, or New board), Mix | Stems; music blocks from 0:00. */
+export function MagicDialog({
+  open,
+  onClose,
+  onSend,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSend: (r: { stems: boolean; board: string | null }) => Promise<void>;
+}) {
+  const [stems, setStems] = useState(false);
+  const [list, setList] = useState<S<"MagicBoardSummary">[]>([]);
+  const [to, setTo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const close = () => {
+    setError(""); // a stale error never shows on the next open
+    onClose();
+  };
+  useEffect(() => {
+    if (!open) return;
+    ok(api.GET("/v1/studio/magic/boards", { params: { query: { limit: 8 } } }))
+      .then((r) => setList(r.boards))
+      .catch(() => setList([]));
+  }, [open]);
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Send to Magic"
+      width="w-[min(92vw,460px)]"
+      foot={{
+        status: error ? <span className="text-bad">{error}</span> : "at 0:00",
+        actions: (
+          <button
+            type="button"
+            className="key"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError("");
+              onSend({ stems, board: to })
+                .then(onClose, (e) => setError(message(e)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {busy ? "Sending…" : "Send"}
+          </button>
+        ),
+      }}
+    >
+      <div className="xset flex flex-col gap-3.5">
+        <div className="seg w-full" role="radiogroup" aria-label="What">
+          {[false, true].map((s) => (
+            <button
+              key={String(s)}
+              type="button"
+              role="radio"
+              aria-checked={stems === s}
+              className="flex-1"
+              onClick={() => setStems(s)}
+            >
+              {s ? "Stems" : "Mix"}
+            </button>
+          ))}
+        </div>
+        <div className="sets">
+          <Card
+            label="Board"
+            value={list.find((b) => b.id === to)?.name ?? "New"}
+            Icon={Sparkles}
+            k="#b8abff"
+            items={[
+              { label: "New board", checked: !to, onPick: () => setTo(null) },
+              ...list.map((b) => ({
+                label: b.name,
+                checked: b.id === to,
+                onPick: () => setTo(b.id),
+              })),
+            ]}
+          />
+          <Card
+            label="Lane"
+            value={stems ? "Music… · new" : "Music"}
             Icon={AudioLines}
             k="#7cc7f2"
           />

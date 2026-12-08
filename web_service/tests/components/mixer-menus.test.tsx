@@ -69,6 +69,7 @@ function actOn(over: Partial<Act> = {}): Act {
     create: vi.fn(),
     exportOpen: vi.fn(),
     sendOpen: vi.fn(),
+    magicOpen: vi.fn(),
     versions: vi.fn(),
     showTake: vi.fn(),
     lane: { track: "t1", lane: "volume" },
@@ -155,6 +156,8 @@ describe("Mixer menus", () => {
     );
     expect((mixerPress(a, "t1", "strip.split_stems") as Outcome).status).toBe("done");
     expect(a.split).toHaveBeenCalledWith(T);
+    expect((mixerPress(a, "mix", "mix.send_to_magic") as Outcome).status).toBe("done");
+    expect(a.magicOpen).toHaveBeenCalled();
     expect((mixerPress(a, "master", "master.compare") as Outcome).status).toBe("done");
     expect(a.setAB).toHaveBeenCalledWith("master");
   });

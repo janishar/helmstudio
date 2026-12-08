@@ -133,7 +133,7 @@ func (b *MixRender) Validate() string {
 	case b.Revision < 1:
 		return "revision is required"
 	case !slices.Contains(mixer.RenderModes, b.Mode):
-		return "mode is mix, master, stems or send"
+		return "mode is mix, master, stems, send or takes"
 	case (b.LUFS != nil || b.NoTarget) && b.Mode != "master":
 		return "lufs is for a master"
 	case b.LUFS != nil && !slices.Contains(mixer.LUFS, *b.LUFS):

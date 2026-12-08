@@ -92,3 +92,6 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   ZIP, Master −14; cards Format, Range (Whole only: the render has no range yet), Loudness, Runs on. Export renders
   (a master when a loudness is picked) and saves the file. Send to Timeline: Mix to a new or picked sequence (an
   audio track), Stems to a new sequence only.
+- Send to Magic (MX10; plan 64 "Send to Magic, small"): the same small dialog as Send to Timeline: Mix | Stems, cards
+  Board (New board, then the 8 newest boards) and Lane (Music, or Music… · new for stems), foot "at 0:00", Send
+  (Sending… while it renders). Done: the header's status line "Sent to <board> · Open board" (a link).

@@ -10887,6 +10887,8 @@ export interface components {
             mix_id?: string;
             /** @description from 1.149, a mix's stems once it succeeded (absent otherwise): stems.zip, signed */
             url?: string;
+            /** @description from 1.154, a mix's send or takes once it succeeded (absent otherwise): the stem takes, in track order */
+            take_ids?: string[];
             /**
              * Format: uuid
              * @description frame: the video take; from 1.79 mux: the audio take; from 1.131 audio: the audio take it converts
@@ -10920,10 +10922,10 @@ export interface components {
                 }[];
             };
             /**
-             * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode
+             * @description export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode (takes from 1.154)
              * @enum {string|null}
              */
-            mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | null;
+            mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | "takes" | null;
             /** @description export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise */
             reason?: string | null;
             /** @description export: frames written of the sequence's frames (a succeeded export: all of them); null before the first progress and for frame jobs */
@@ -12039,10 +12041,10 @@ export interface components {
             /** @description the mix's current revision */
             revision: number;
             /**
-             * @description mix: as mixed; master: through the master; stems: a ZIP of each track; send: a new sequence of the stems
+             * @description mix: as mixed; master: through the master; stems: a ZIP of each track; send: a new sequence of the stems; takes (from 1.154, Send to Magic): the stems as takes only (`MediaJob.take_ids`)
              * @enum {string}
              */
-            mode: "mix" | "master" | "stems" | "send";
+            mode: "mix" | "master" | "stems" | "send" | "takes";
             /** @description master only: the target (absent: the master's, else the reference's when it matches; null, alpha.13 row 7: none, as mixed, the reference match and limiters kept) */
             lufs?: components["schemas"]["MixLUFS"] | null;
             /** @description send only: the sequence's name (absent: <mix>) */

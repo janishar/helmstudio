@@ -489,3 +489,110 @@ export async function splitStems(
       : [],
   );
 }
+
+// ------------------------------------------------------------------ Send to Magic (plan 64 "Send to Magic, small")
+
+type Board = S<"MagicBoard">;
+type MagicOp = S<"MagicOp">;
+/** A rendered take to place: its block's name and seconds. */
+export type Placed = { take: string; name: string; seconds: number };
+
+/** The ops that place takes on a board from 0:00 as music blocks: a mix on the first music lane free over its length
+ * (else a new music lane named as the mix), each stem on a new music lane named as its track. */
+export function magicSendOps(
+  doc: Board["doc"],
+  items: Placed[],
+  stems: boolean,
+  laneName: string,
+): MagicOp[] {
+  const fps = doc.target.fps;
+  const taken = new Set([...doc.lanes.map((l) => l.id), ...doc.blocks.map((b) => b.id)]);
+  const fresh = (p: string) => {
+    let n = 1;
+    while (taken.has(`${p}${n}`)) n++;
+    taken.add(`${p}${n}`);
+    return `${p}${n}`;
+  };
+  const ops: MagicOp[] = [];
+  for (const it of items) {
+    const length = Math.max(1, Math.round(it.seconds * fps));
+    let lane = stems
+      ? undefined
+      : doc.lanes.find(
+          (l) =>
+            l.role === "music" &&
+            !l.off &&
+            !doc.blocks.some((b) => b.lane === l.id && b.at < length),
+        )?.id;
+    if (!lane) {
+      lane = fresh("l");
+      const name = (stems ? it.name : laneName).slice(0, 80);
+      ops.push({ op: "lane_add", lane: { id: lane, name, role: "music" } } as MagicOp);
+    }
+    ops.push({
+      op: "add",
+      mode: "overwrite",
+      block: {
+        id: fresh("b"),
+        lane,
+        at: 0,
+        length,
+        kind: "music",
+        name: it.name.slice(0, 60),
+        request: { kind: "music" },
+        takes: [it.take],
+        pinned: it.take,
+        effects: [],
+      },
+    } as MagicOp);
+  }
+  return ops;
+}
+
+/** Send to Magic: the mix rendered as mixed (or each track as a take), then placed on the board (or a new one named as
+ * the mix) from 0:00 in one edit. Answers the board. */
+export async function sendToMagic(
+  m: Mix,
+  to: { board: string | null; stems: boolean },
+  wait = sleep,
+): Promise<Board> {
+  const job = await renderMix(m, { mode: to.stems ? "takes" : "mix" }, wait);
+  const ids = to.stems ? (job.take_ids ?? []) : job.take_id ? [job.take_id] : [];
+  if (!ids.length) throw new Error("Nothing rendered.");
+  const prefix = `${m.name} · `; // a stem take is titled "<mix> · <track>"
+  const items = await Promise.all(
+    ids.map(async (take) => {
+      const t = await ok(
+        api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: take } } }),
+      );
+      const name = to.stems && t.title.startsWith(prefix) ? t.title.slice(prefix.length) : m.name;
+      return { take, name, seconds: t.audio?.duration_s ?? lengthOf(m.doc) };
+    }),
+  );
+  const b = (
+    to.board
+      ? await ok(
+          api.GET("/v1/studio/magic/boards/{board_id}", {
+            params: { path: { board_id: to.board } },
+          }),
+        )
+      : await ok(api.POST("/v1/studio/magic/boards", { body: { name: m.name.slice(0, 80) } }))
+  ) as Board;
+  try {
+    const r = await ok(
+      api.POST("/v1/studio/magic/boards/{board_id}/edits", {
+        params: { path: { board_id: b.id } },
+        headers: { "X-Helm-Client": "web" },
+        body: { base_revision: b.revision, ops: magicSendOps(b.doc, items, to.stems, m.name) },
+      }),
+    );
+    return r.board;
+  } catch (e) {
+    if (!to.board)
+      // the new board stays empty: take it away
+      await api.DELETE("/v1/studio/magic/boards/{board_id}", {
+        params: { path: { board_id: b.id } },
+      });
+    throw e;
+  }
+}

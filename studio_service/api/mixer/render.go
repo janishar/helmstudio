@@ -17,8 +17,12 @@ import (
 const SampleRate = 48000
 
 // Render modes: mix (the tracks and the master fader), master (plus the reference match, the loudness target and the
-// limiters), stems (each track alone through its strip, in one ZIP), send (the stems as takes, then a sequence).
-var RenderModes = []string{"mix", "master", "stems", "send"}
+// limiters), stems (each track alone through its strip, in one ZIP), send (the stems as takes, then a sequence), takes
+// (API 1.154, Send to Magic: send's stems as takes, no sequence).
+var RenderModes = []string{"mix", "master", "stems", "send", "takes"}
+
+// perTrack is a mode that renders each track alone.
+func perTrack(mode string) bool { return mode == "stems" || mode == "send" || mode == "takes" }
 
 // MaxTail is the longest ring-out a render adds after the last clip (reverb and delay tails).
 const MaxTail = 10.0
@@ -82,7 +86,7 @@ func (d Doc) Audible(t *Track) bool {
 func (d Doc) Rendered(mode string) []int {
 	var out []int
 	for i, t := range d.Tracks {
-		if len(t.Clips) > 0 && (mode == "stems" || mode == "send") && !t.Mute && !t.Off || len(t.Clips) > 0 && d.Audible(t) {
+		if len(t.Clips) > 0 && perTrack(mode) && !t.Mute && !t.Off || len(t.Clips) > 0 && d.Audible(t) {
 			out = append(out, i)
 		}
 	}
@@ -92,7 +96,7 @@ func (d Doc) Rendered(mode string) []int {
 // BuildRender plans the render of d in opts.Mode. Refusals are in the mixer's words (a 422).
 func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 	if !slices.Contains(RenderModes, opts.Mode) {
-		return Render{}, errors.New("mode is mix, master, stems or send")
+		return Render{}, errors.New("mode is mix, master, stems, send or takes")
 	}
 	tracks := d.Rendered(opts.Mode)
 	if len(tracks) == 0 {
@@ -105,7 +109,7 @@ func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 	seconds := round(d.Duration() + min(tail, MaxTail))
 	r := Render{Seconds: seconds, SampleRate: SampleRate}
 	total := int(math.Round(seconds * SampleRate))
-	if opts.Mode == "stems" || opts.Mode == "send" {
+	if perTrack(opts.Mode) {
 		for _, i := range tracks {
 			g := newGraph(opts.Inputs)
 			out, send := g.track(d, i, total)

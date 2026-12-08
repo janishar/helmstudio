@@ -318,6 +318,26 @@ The four branches merged in order (store, render, stems, web). Stems took API 1.
   muted track no longer silences the others live (studio's Audible); delay echoes stop at 90 s (aecho's limit);
   `rename_mix` (assistant and mcp, no card).
 
+## Send to Magic, small (2026-12-09; alpha.13 row 52)
+
+Owner, 2026-12-09, on "a small version is about a day … A live link back adds ~4 h": "okay do it". Board
+docs/mock/MixerBoard.dc.html MX10.
+
+- **Dialog** (MX10, a sibling of Send to Timeline): Mix | Stems; Board (New board, then the 8 newest); Lane (shown
+  only); foot "at 0:00"; Send. Done: the header's status "Sent to <board> · Open board".
+- **Mix**: render `mix` (as Send to Timeline's Mix), one music block at 0:00 named as the mix, on the first music
+  lane free over its length, else a new music lane named as the mix.
+- **Stems**: render mode `takes` (API 1.154: send's stem takes without the sequence; `MediaJob.take_ids` in track
+  order; studio sends the runner `mode: send`, so no message or runner change), one new music lane per track named as
+  it, a music block each at 0:00.
+- **New board**: named as the mix. All blocks go in one board edit (`lane_add` + `add`, overwrite) on the board's
+  revision: one undo takes it back.
+- **Kind**: music blocks (the mix's takes are sound `music`; Magic's music lane default), not sound blocks.
+- **Reach**: the menu item `mix.send_to_magic` (mix menu and Export ▾) opens the dialog, so the Assistant's `press`
+  reaches it as Send to Timeline's; `render_mix` gains mode `takes` (helm mcp waits for its take_ids), then
+  `edit_board` places them. No new tool.
+- **Later option**: a live link back (the board's blocks follow the mix: re-send on change, ~4 h) is not built.
+
 ## Render mapping (normative for the web engine, phase 4)
 
 The offline render (`studio_service/api/mixer/render.go`) and the live engine must sound alike: each control maps

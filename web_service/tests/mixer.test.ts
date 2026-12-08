@@ -17,6 +17,8 @@ import {
   lengthOf,
   loopOps,
   loopRoom,
+  magicSendOps,
+  sendToMagic,
   mixZoom,
   rulerLabel,
   rulerStep,
@@ -298,6 +300,93 @@ describe("calls to studio", () => {
       { id: "a", stem: "vocals", title: "Vocals", seconds: 2 },
       { id: "b", stem: "drums", title: "Drums", seconds: 2 },
     ]);
+  });
+
+  it("Send to Magic: a mix on a free music lane from 0:00, stems a new lane each", () => {
+    const board = {
+      target: { fps: 24 },
+      lanes: [
+        { id: "l1", name: "Music", role: "music" },
+        { id: "l0", name: "Off", role: "music", off: true },
+        { id: "l2", name: "Score", role: "music" },
+      ],
+      blocks: [{ id: "b1", lane: "l1", at: 48 }],
+    } as never;
+    const mix = magicSendOps(board, [{ take: "t", name: "Hill", seconds: 10 }], false, "Hill");
+    expect(mix).toEqual([
+      expect.objectContaining({
+        op: "add",
+        block: expect.objectContaining({ id: "b2", lane: "l2", at: 0, length: 240, kind: "music" }),
+      }),
+    ]);
+    const short = magicSendOps(board, [{ take: "t", name: "Hill", seconds: 1 }], false, "Hill");
+    expect(short[0]).toMatchObject({ block: { lane: "l1", length: 24 } });
+    const stems = magicSendOps(
+      board,
+      [
+        { take: "a", name: "Vocals", seconds: 2 },
+        { take: "b", name: "Drums", seconds: 2 },
+      ],
+      true,
+      "Hill",
+    );
+    expect(
+      (stems as { op: string; lane?: { name: string }; block?: { name: string } }[]).map((o) => [
+        o.op,
+        (o.lane ?? o.block)?.name,
+      ]),
+    ).toEqual([
+      ["lane_add", "Vocals"],
+      ["add", "Vocals"],
+      ["lane_add", "Drums"],
+      ["add", "Drums"],
+    ]);
+    expect(stems[3]).toMatchObject({ block: { lane: "l4", takes: ["b"], pinned: "b" } });
+  });
+
+  it("Send to Magic renders takes, makes a board named as the mix and edits it once", async () => {
+    const post = vi.spyOn(api, "POST").mockImplementation(((url: string) =>
+      Promise.resolve(
+        url.endsWith("/render")
+          ? ok({ id: "j1", status: "succeeded", take_ids: ["a", "b"] })
+          : url.endsWith("/edits")
+            ? ok({ board: { id: "B", name: "Hill" } })
+            : ok({
+                id: "B",
+                name: "Hill",
+                revision: 1,
+                doc: { target: { fps: 24 }, lanes: [], blocks: [] },
+              }),
+      )) as never);
+    vi.spyOn(api, "GET").mockImplementation(((
+      _: string,
+      o: { params: { path: { take_id: string } } },
+    ) =>
+      Promise.resolve(
+        ok({
+          title: o.params.path.take_id === "a" ? "Hill · Keys" : "Hill · Bass",
+          audio: { duration_s: 3 },
+        }),
+      )) as never);
+    const m = {
+      id: "m1",
+      revision: 2,
+      name: "Hill",
+      doc: doc([track({ name: "Keys" }), track({ id: "t2", name: "Muted", mute: true })]),
+    } as never;
+    const b = await sendToMagic(m, { board: null, stems: true }, () => Promise.resolve());
+    expect(b.id).toBe("B");
+    expect(post.mock.calls.map((c) => c[0])).toEqual([
+      "/v1/studio/mixer/mixes/{mix_id}/render",
+      "/v1/studio/magic/boards",
+      "/v1/studio/magic/boards/{board_id}/edits",
+    ]);
+    expect(post.mock.calls[0][1]).toMatchObject({ body: { mode: "takes", revision: 2 } });
+    expect(post.mock.calls[1][1]).toMatchObject({ body: { name: "Hill" } });
+    const ops = (post.mock.calls[2][1] as { body: { ops: { lane?: { name: string } }[] } }).body
+      .ops;
+    expect(ops[0].lane?.name).toBe("Keys");
+    expect(ops[2].lane?.name).toBe("Bass");
   });
 });
 

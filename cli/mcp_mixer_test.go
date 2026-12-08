@@ -136,6 +136,12 @@ func TestMCPMixRender(t *testing.T) {
 	if b, _ := os.ReadFile(out); string(b) != "mov" {
 		t.Fatalf("saved %q", b)
 	}
+	// API 1.154: takes waits without out (Send to Magic)
+	polls = 0
+	if res, got = call(t, cs, "render_mix", map[string]any{"mix_id": id, "mode": "takes"}); res.IsError ||
+		got["job"].(map[string]any)["status"] != "succeeded" {
+		t.Fatalf("%s %v", text(res), got)
+	}
 	if res, got = call(t, cs, "send_mix_to_timeline", map[string]any{"mix_id": id, "revision": 6, "name": "Cut"}); res.IsError ||
 		got["job"].(map[string]any)["id"] != "j1" {
 		t.Fatalf("%s %v", text(res), got)
@@ -143,7 +149,7 @@ func TestMCPMixRender(t *testing.T) {
 	if res, got = call(t, cs, "mix_frame", map[string]any{"mix_id": id, "at": 12.5}); res.IsError || got["at_s"] != 12.5 {
 		t.Fatalf("%s %v", text(res), got)
 	}
-	want := "map[mode:stems revision:7]\nmap[mode:send name:Cut revision:6]"
+	want := "map[mode:stems revision:7]\nmap[mode:takes revision:7]\nmap[mode:send name:Cut revision:6]"
 	if strings.Join(bodies, "\n") != want {
 		t.Fatalf("bodies:\n%s", strings.Join(bodies, "\n"))
 	}

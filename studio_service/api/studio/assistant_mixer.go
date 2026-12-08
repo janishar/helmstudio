@@ -140,6 +140,17 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 			}
 			body["revision"] = mix.Revision
 		}
+		if a.Mode == "mix" || a.Mode == "takes" { // Send to Magic: wait for take_id / take_ids, then edit_board
+			var job *mediaJobState
+			if refused := call(http.MethodPost, base+"/render", body, &job); refused != nil {
+				return *refused
+			}
+			job, refused := waitJob(ctx, call, job, jobWait)
+			if refused != nil {
+				return *refused
+			}
+			return message.ToolsReply{Result: map[string]any{"job": job.Raw}}
+		}
 		var job json.RawMessage
 		return orRefused(call(http.MethodPost, base+"/render", body, &job), map[string]any{"job": job})
 	case "mix_frame":
