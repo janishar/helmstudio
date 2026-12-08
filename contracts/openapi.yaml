@@ -1096,7 +1096,8 @@ paths:
         `workflow_id`) or the model id (`made_with.model.id`, which names its family). A `session_id` or (from 1.27)
         `batch_id` that is unknown or another user's just matches nothing. A malformed filter value or cursor is 422.
         From 1.44 `order`: `newest` (the default), `oldest` (`created_at`, then `id`, ascending), `starred` (starred
-        first, each part newest first), `name` (the title, case-insensitively, then newest first). A cursor belongs to
+        first, each part newest first), `name` (the title, case-insensitively, then newest first); from 1.144 `longest`
+        (a video's or audio's `duration_s`, longest first, an image as 0, then newest first). A cursor belongs to
         its order: one from another order is 422. From 1.126 `stack=true` lists one item per stack, its cover with
         `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
         `source=magic` (contracts/README.md, Places). From 1.139 `group=name` lists one item per name group — takes
@@ -1110,7 +1111,7 @@ paths:
         - {name: session_id, in: query, required: false, schema: {type: string, format: uuid}, description: only takes of this session}
         - {name: batch_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.27: only takes of this batch (`Take.batch_id`, its collection)'}
         - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'text search over title, prompt and (from 1.27) element handles, workflow and model; blank = no filter'}
-        - {name: order, in: query, required: false, schema: {type: string, enum: [newest, oldest, starred, name], default: newest}, description: 'from 1.44: the Gallery''s sort'}
+        - {name: order, in: query, required: false, schema: {type: string, enum: [newest, oldest, starred, name, longest], default: newest}, description: 'from 1.44: the Gallery''s sort; longest from 1.144'}
         - {name: stack, in: query, required: false, schema: {type: boolean, default: false}, description: 'from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks)'}
         - {name: group, in: query, required: false, schema: {type: string, enum: [none, name], default: none}, description: 'from 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks)'}
         - {name: name_key, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'from 1.139: only the takes whose title stacks on this name — one name stack''s members, listed exactly, no near matches (the value is a member''s `stack.name`; the rule normalises both sides); sent when a name stack is opened, with its `kind` (contracts/README.md, Name stacks)'}

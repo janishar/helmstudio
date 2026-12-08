@@ -19,6 +19,7 @@ export const ORDERS: Record<Order, string> = {
   oldest: "Oldest",
   starred: "Starred first",
   name: "Name",
+  longest: "Longest",
 };
 /** The filter's kind in the chips' words (API 1.79: the sound classes; `audio` is every class). */
 const KIND: Record<string, string> = {

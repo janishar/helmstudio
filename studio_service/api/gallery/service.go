@@ -130,6 +130,24 @@ type cursor struct {
 	Stack     bool      `json:"stack,omitempty"`
 	Group     string    `json:"group,omitempty"`
 	Kind      string    `json:"kind,omitempty"`
+	Length    float64   `json:"len,omitempty"` // order longest (API 1.144): the last row's lengthSQL
+}
+
+// lengthSQL is a take's length in seconds for order longest (API 1.144; plan 62 P3): its video's or audio's
+// duration_s, 0 for an image. Over takes aliased t.
+const lengthSQL = `coalesce((t.video->>'duration_s')::float8, (t.audio->>'duration_s')::float8, 0)`
+
+// lengthOf is lengthSQL in Go, for a page's cursor.
+func lengthOf(t model.Take) float64 {
+	for _, raw := range []json.RawMessage{t.Video, t.Audio} {
+		var d struct {
+			DurationS *float64 `json:"duration_s"`
+		}
+		if len(raw) > 0 && json.Unmarshal(raw, &d) == nil && d.DurationS != nil {
+			return *d.DurationS
+		}
+	}
+	return 0
 }
 
 // encode makes the opaque next_cursor.
@@ -166,8 +184,8 @@ func decodeCursor(text string) (*cursor, bool) {
 	return &cursor{CreatedAt: at, ID: id, Order: "newest"}, true
 }
 
-// takeOrders are GET /takes's `order` values (API 1.44), the default first.
-var takeOrders = []string{"newest", "oldest", "starred", "name"}
+// takeOrders are GET /takes's `order` values (API 1.44; longest from 1.144), the default first.
+var takeOrders = []string{"newest", "oldest", "starred", "name", "longest"}
 
 // takeKinds are GET /takes's `kind` values: a take kind, or (API 1.79) a sound class (audio takes of that class).
 var takeKinds = []string{"", "image", "video", "audio", "music", "sound", "voice"}
@@ -347,6 +365,8 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 		case "name":
 			where(`(lower(t.title) > lower($?) OR (lower(t.title) = lower($?) AND (t.created_at, t.id) < ($?, $?::uuid)))`, after.Name,
 				after.Name, after.CreatedAt, after.ID)
+		case "longest":
+			where(`(`+lengthSQL+`, t.created_at, t.id) < ($?::float8, $?, $?::uuid)`, after.Length, after.CreatedAt, after.ID)
 		default:
 			where(`(t.created_at, t.id) < ($?, $?::uuid)`, after.CreatedAt, after.ID)
 		}
@@ -358,6 +378,8 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 		order = `t.starred DESC, ` + order
 	case "name":
 		order = `lower(t.title), ` + order
+	case "longest":
+		order = lengthSQL + ` DESC, ` + order
 	}
 	args = append(args, filter.Limit+1)
 	query := `SELECT ` + model.TakeCols + ` FROM takes t WHERE ` + strings.Join(conds, " AND ") +
@@ -370,7 +392,7 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 			rows = rows[:filter.Limit]
 			last := rows[len(rows)-1]
 			next := cursor{CreatedAt: last.CreatedAt, ID: last.ID, Order: cmp.Or(filter.Order, "newest"), Starred: last.Starred,
-				Name: last.Title}.encode()
+				Name: last.Title, Length: lengthOf(last)}.encode()
 			out.NextCursor = &next
 		}
 		for _, row := range rows {
@@ -406,6 +428,8 @@ func (s *Service) stacks(ctx context.Context, caller common.Caller, filter Filte
 		case "name":
 			add(`(lower(t.title) > lower($?) OR (lower(t.title) = lower($?) AND (g.newest, g.stack_id) < ($?, $?::uuid)))`,
 				after.Name, after.Name, after.CreatedAt, after.ID)
+		case "longest":
+			add(`(`+lengthSQL+`, g.newest, g.stack_id) < ($?::float8, $?, $?::uuid)`, after.Length, after.CreatedAt, after.ID)
 		default:
 			add(`(g.newest, g.stack_id) < ($?, $?::uuid)`, after.CreatedAt, after.ID)
 		}
@@ -417,6 +441,8 @@ func (s *Service) stacks(ctx context.Context, caller common.Caller, filter Filte
 		order = `g.starred DESC, ` + order
 	case "name":
 		order = `lower(t.title), ` + order
+	case "longest":
+		order = lengthSQL + ` DESC, ` + order
 	}
 	paged := ""
 	if len(page) > 0 {
@@ -445,7 +471,7 @@ func (s *Service) stacks(ctx context.Context, caller common.Caller, filter Filte
 			list = list[:filter.Limit]
 			last := list[len(list)-1]
 			next := cursor{CreatedAt: last.At, ID: last.StackID, Order: cmp.Or(filter.Order, "newest"), Starred: last.Starred, Name: last.Title,
-				Stack: true}.encode()
+				Length: lengthOf(last.Take), Stack: true}.encode()
 			out.NextCursor = &next
 		}
 		for _, row := range list {

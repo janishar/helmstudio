@@ -21,7 +21,7 @@ export type Filter = {
   place?: string;
   batch_id?: string;
   /** API 1.44: the Gallery's sort (absent = newest) */
-  order?: "newest" | "oldest" | "starred" | "name";
+  order?: "newest" | "oldest" | "starred" | "name" | "longest";
   /** API 1.126: one item per stack (the Stack toggle) */
   stack?: boolean;
   /** API 1.139: one item per name group (the Names switch); sent instead of `stack` */
