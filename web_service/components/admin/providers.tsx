@@ -184,8 +184,8 @@ export function ProvidersAdmin() {
                   key={p.name}
                   className="cursor-pointer"
                   onContextMenu={(e) => openMenu(e, menuOf(p))}
-                  // a click on the row edits it; its ⋯ and the Assistant tag do their own
-                  onClick={(e) => !(e.target as Element).closest("button, a") && edit(formOf(p))}
+                  // a click on the row edits it; its ⋯, the Assistant tag and an open Info popover do their own
+                  onClick={(e) => !(e.target as Element).closest("button, a, [popover]") && edit(formOf(p))}
                 >
                   <div className="flex min-w-0 flex-auto flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-1.5">
@@ -317,15 +317,8 @@ function ProviderPanel({
       }
       width="w-[min(94vw,560px)]"
     >
-      <div
-        className="ed apage flex flex-col"
-        onKeyDown={(e) =>
-          // not an Escape from a dialog inside this one (KeyArea's "Remove … key?")
-          e.key === "Escape" &&
-          (e.target as Element).closest("dialog") === e.currentTarget.closest("dialog") &&
-          onClose()
-        }
-      >
+      {/* Escape is the native dialog's cancel: it closes only the top layer (an Info popover, "Remove … key?") */}
+      <div className="ed apage flex flex-col">
         <ProviderFields {...rest} onCancel={onClose} />
       </div>
     </Modal>

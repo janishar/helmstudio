@@ -680,8 +680,9 @@ describe("the editor dialog", () => {
     fireEvent.click(screen.getByText("fakeai"));
     expect(value("Name")).toBe("fakeai");
     expect((screen.getByLabelText("Name") as HTMLInputElement).readOnly).toBe(true);
-    fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Escape" });
-    expect(screen.queryByLabelText("Preset")).toBeNull();
+    // Escape: the browser cancels and closes the native dialog (jsdom has no Escape on dialogs)
+    (screen.getByRole("dialog", { name: "Provider" }) as HTMLDialogElement).close();
+    await waitFor(() => expect(screen.queryByLabelText("Preset")).toBeNull());
 
     // its ⋯ opens the menu, not the dialog; Edit… opens it
     fireEvent.click(screen.getByRole("button", { name: "Actions for this provider" }));
@@ -700,6 +701,12 @@ describe("the editor dialog", () => {
     expect(
       within(screen.getByRole("list", { name: "Providers" })).getByText("Fake AI"),
     ).toBeTruthy();
+  });
+  it("a click inside the row's off (i) popover does not open it", async () => {
+    serve(false);
+    render(<ProvidersAdmin />);
+    fireEvent.click(await screen.findByText(/Remote models are off on this deployment/));
+    expect(screen.queryByLabelText("Preset")).toBeNull();
   });
 });
 
