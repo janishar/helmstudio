@@ -415,7 +415,7 @@ export function AtPicker({
       <div ref={sentinel} />
       {uploads.length > 0 && <h4>Uploads</h4>}
       {uploads.map((_, j) => row(all[n + takes.length + j], n + takes.length + j))}
-      {all.length === 0 && !loading && <span className="pr">Nothing matches</span>}
+      {all.length === 0 && !loading && <span className="pr text-t2">No match</span>}
     </div>
   );
 }
@@ -433,7 +433,19 @@ export function AttChip({
   onRemove?: () => void;
 }) {
   return (
-    <span className="att-chip" aria-busy={busy || undefined}>
+    <span
+      className="att-chip"
+      aria-busy={busy || undefined}
+      // G10: an attachment's right-click, Remove
+      onContextMenu={
+        onRemove &&
+        ((e) =>
+          openMenu(e, {
+            title: "Attachment",
+            items: [{ label: "Remove", icon: X, danger: true, onPick: onRemove }],
+          }))
+      }
+    >
       <i className="pic" style={url ? { backgroundImage: `url("${url}")` } : undefined} />
       <span className="truncate">{busy ? `${name} · uploading…` : name}</span>
       {onRemove && (

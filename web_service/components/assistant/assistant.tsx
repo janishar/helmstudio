@@ -3603,7 +3603,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                   <small>
                     {a.stopping ? null : atOpen ? (
                       <>
-                        <span className="kbd">↑↓</span> pick
+                        <span className="kbd">↑↓</span> <span className="kbd">↵</span>
                       </>
                     ) : a.steering ? null : picks ? (
                       !phone && (
