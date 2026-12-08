@@ -1718,6 +1718,15 @@ export function TimelineEditor({ id }: { id?: string }) {
               named by {hint}
             </span>
           )}
+          {tl.from_board && (
+            // plan 62 S6: the board it was sent from (Magic ⇄ Timeline, S10)
+            <Link
+              href={`/magic?b=${encodeURIComponent(tl.from_board.board_id)}`}
+              className="truncate text-ui text-t2 hover:text-t1"
+            >
+              from {tl.from_board.name}
+            </Link>
+          )}
           <button
             type="button"
             className="chip h-chip-sm mono text-[12px] text-t2"

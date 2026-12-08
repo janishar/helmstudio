@@ -75,6 +75,10 @@ func TestMagicSend(t *testing.T) {
 	if len(v1) != 2 || len(a2) != 1 || a2[0].(map[string]any)["link"] != v1[1].(map[string]any)["id"] {
 		t.Fatal(tracks)
 	}
+	// plan 62 S6: the sequence names its board
+	if from, _ := tl["from_board"].(map[string]any); from["board_id"] != id || from["name"] != "Tide" {
+		t.Fatal(tl["from_board"])
+	}
 	// its sequence deleted: a send makes a new one
 	e.exec(`UPDATE timelines SET deleted_at = now() WHERE id = $1`, tlID)
 	if again := send(userA, map[string]any{"revision": rev}, 201)["send"].(map[string]any); again["id"] == sent["id"] ||

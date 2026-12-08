@@ -9821,6 +9821,12 @@ export interface components {
             title_source?: components["schemas"]["TitleSource"];
             /** @description from 1.76: the model that wrote the name while `title_source` is model; null otherwise */
             named_by?: string | null;
+            /** @description plan 62 S6: the Magic board this sequence was sent from (its latest send), absent when none or that board is deleted */
+            from_board?: {
+                /** Format: uuid */
+                board_id: string;
+                name: string;
+            };
         } & components["schemas"]["TimelineNormalized"];
         TimelineSummary: {
             /** Format: uuid */

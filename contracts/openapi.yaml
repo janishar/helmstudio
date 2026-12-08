@@ -9455,6 +9455,14 @@ components:
         updated_at: {type: string, format: date-time}
         title_source: {$ref: '#/components/schemas/TitleSource', description: 'from 1.76: who wrote `name`, as a session''s title (contracts/README.md, Timeline: names)'}
         named_by: {type: [string, 'null'], maxLength: 60, description: 'from 1.76: the model that wrote the name while `title_source` is model; null otherwise'}
+        from_board:
+          type: object
+          required: [board_id, name]
+          additionalProperties: false
+          description: 'plan 62 S6: the Magic board this sequence was sent from (its latest send), absent when none or that board is deleted'
+          properties:
+            board_id: {type: string, format: uuid}
+            name: {type: string}
     TimelineSummary:
       type: object
       required: [id, name, target, revision, duration_s, clips, thumb_url, updated_at]

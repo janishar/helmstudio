@@ -552,6 +552,14 @@ type Timeline struct {
 	// API 1.76: who wrote the name, as a session's title_source; named_by while it is model
 	TitleSource string  `json:"title_source"`
 	NamedBy     *string `json:"named_by"`
+	// plan 62 S6: the Magic board it was sent from (its latest send); nil when none or the board is deleted
+	FromBoard *TimelineBoard `json:"from_board,omitempty"`
+}
+
+// TimelineBoard is the board a sequence was sent from (plan 62 S6).
+type TimelineBoard struct {
+	BoardID string `json:"board_id"`
+	Name    string `json:"name"`
 }
 
 // TimelineSummary is a list item.

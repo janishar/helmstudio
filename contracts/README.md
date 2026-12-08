@@ -5172,7 +5172,7 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
 ### Magic: Send to Timeline (API 1.82; plan 39 phase G, board MagicBoard frame 9; normative)
 
 - **`POST …/boards/{board_id}/send {revision, name?, dry_run?}`** makes a **new sequence** every time (the Timeline is
-  never changed, and a sequence keeps no link back to its board): `MagicSendResult {plan, send}`. `dry_run`: 200 with
+  never changed; the sequence reads its board back only by `from_board`, plan 62 S6): `MagicSendResult {plan, send}`. `dry_run`: 200 with
   the `plan` only, nothing stored. No bakes: 201, the send `done` with its `timeline_id`. Bakes: 202, the send
   `baking` with its `jobs` (media jobs of kind `bake`, outside the four open media jobs a user may have); the
   projector makes the sequence when the last one succeeds, in the same transaction, and a failed or cancelled one
@@ -5190,6 +5190,9 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   `reused` (never the 409). The Assistant's `send_to_timeline` then asks no card: its result is `Already sent: <name>`
   (`Still sending: <name>` while it bakes) with the send and its `timeline_id`. The web's clapperboard asks the dry run
   before it opens the sequence (a sequence deleted elsewhere: the dialog instead).
+  **Plan 62 S6:** a sequence made by a send reads its board back: `Timeline.from_board {board_id, name}` (the
+  latest send that made it; absent when none or the board is deleted). The Timeline's header links it ("from
+  <board>"); nothing else changes.
 - **The doc builder** (`studio_service/api/magic` `BuildSend`, a pure function of the document, its takes and
   statuses): the board's first `shots` lane goes on V1 in time, each block's shown take (pinned, else latest): a
   video from its start for the block's length (a take shorter than its block leaves the rest an empty slot, with a
