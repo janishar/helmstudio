@@ -175,8 +175,8 @@ same FX 1 "Reverb" Room (open point 9).
 - **BU6 EQ** (ParametricEQ, 366 px, fits one popup; MixerBoard MX4 redrawn to match): curve over 20 Hz-20 kHz and
   ±18 dB, 8 numbered dots in fixed band colours (off: hollow), the selected band's area tinted; a row of 8 band tiles
   (number and type glyph); the selected band: number, type chip (Bell, Low shelf, High shelf, Low cut, High cut,
-  Notch), its switch, knobs Freq, Gain (greyed for cuts and notch), Q. Dot: drag ↕ dB ↔ Hz, wheel Q, double-click
-  resets the band, drag an off band turns it on; keys as today's EQ (arrows, Shift), Tab moves bands. The same popup
+  Notch), its switch, knobs Freq, Gain (greyed for cuts and notch), Q. Dot (EQ Eight's gestures, see EQ reference): drag ↕ dB ↔ Hz (cuts and notch: ↕ Q), Alt-drag or wheel Q, double-click
+  resets the band, a 12 | 48 slope chip on cuts, drag an off band turns it on; keys as today's EQ (arrows, Shift), Tab moves bands. The same popup
   opens from a track, a group, an fx bus's return and the master. Old 3 bands shown beside their migrated form.
 - **BU7 nesting**: group strips show `→ <group>`; a group's Output picker lists Master and the other groups, the one
   that would loop greyed with `Loop`.
@@ -211,6 +211,57 @@ actions ids; `make contracts-check`, then `make gen` in studio, pipelines (catal
 | 5 | Page: bus strips, scroll, `+` menu, Inspector Output/Sends (Pre/Post)/bus panels, ParametricEQ popup (dots, tiles, type picker, keys), master EQ, menus, lane pickers and bus lanes (steps), design system | 40 | 900 px height with 4 send rows on a strip; dot dragging on a log axis |
 | 6 | Assistant + helm mcp: card, e2e contract test; touched contract tests; full `make test` once | 14 | |
 | | **Total** | **~163** | |
+
+## EQ reference (copied, not invented)
+
+Owner, 2026-12-09: "copy 8 band idea from else where don't invent". Maths from the RBJ cookbook; band model and
+gestures from Ableton EQ Eight. Fetched 2026-12-09; only facts the pages state.
+
+**Maths (live = render).** One RBJ biquad per band. Sources: [Audio EQ Cookbook](https://www.musicdsp.org/files/Audio-EQ-Cookbook.txt)
+(cited by ffmpeg's `af_biquads.c`: "2-pole filters designed by Robert Bristow-Johnson"), [W3C Web Audio, BiquadFilterNode](https://webaudio.github.io/web-audio-api/#BiquadFilterNode)
+("inspired by formulas found in the Audio EQ Cookbook"; section "Filters Characteristics" gives the coefficients),
+ffmpeg [equalizer, lowshelf, highshelf, highpass, lowpass, bandreject](https://ffmpeg.org/ffmpeg-filters.html).
+
+| Band type | Web Audio `type` | ffmpeg | freq | gain | Q |
+|---|---|---|---|---|---|
+| bell | `peaking` | `equalizer` | `frequency` = `f` | `gain` = `g` (dB; A = 10^(G/40)) | linear; `t=q:w=Q` |
+| low shelf | `lowshelf` | `lowshelf` | same | same | Web Audio ignores Q (fixed slope S = 1, i.e. Q 0.707); ffmpeg `t=q:w=Q`, so a Q other than 0.707 needs our own RBJ biquad live (the `IIRFilterNode` already planned) |
+| high shelf | `highshelf` | `highshelf` | same | same | same |
+| low cut | `highpass` | `highpass:p=2` | same | none | Web Audio Q is **dB** (`Q_dB = 20·log10(Q)`); ffmpeg `t=q:w=Q` linear (default 0.707 Butterworth) |
+| high cut | `lowpass` | `lowpass:p=2` | same | none | same as low cut |
+| notch | `notch` | `bandreject` | same | none | linear; `t=q:w=Q` |
+
+Rule: every band renders with `t=q` and the same Q number the dot shows; the engine converts only the cut Q to dB.
+
+**Band model (Ableton EQ Eight, [manual: EQ Eight](https://www.ableton.com/en/manual/live-audio-effect-reference/)).**
+- Up to 8 bands; each has its own on/off switch under its type chooser; unused bands off to save CPU.
+- Types: low cut (12 or 48 dB/oct), low shelf, peak, notch, high shelf, high cut (12 or 48 dB/oct).
+- Drag a dot: horizontal = frequency, vertical = gain. Alt/Option + drag = Q. Low cut, notch, high cut have no gain,
+  so vertical drag changes Q there. Arrow keys also move dots; drag-enclose edits several dots together.
+- Click near a band's number to select it; Freq, Gain, Q dials (or typed values) edit the selected band.
+- Extras it has: Adaptive Q, audition (hold a dot to hear only that band), Scale, Stereo / L-R / M-S modes, output
+  Gain, spectrum Analyze, 2x oversampling.
+- A second reference, [LSP Parametric Equalizer x8](https://lsp-plug.in/?page=manuals&section=para_equalizer_x8_mono):
+  per filter type, Freq, Gain (disabled for low/high pass and notch), Q, mute and solo; filter types Bell, Hi-pass,
+  Hi-shelf, Lo-pass, Lo-shelf, Notch (plus others); its APO mode is "textbook" biquads; double-click on the graph
+  adds a band by frequency (below 20 Hz Hi-pass Q 0.5, 20-50 Hz Lo-shelf, 50 Hz-5 kHz Bell Q 2, 5-15 kHz Hi-shelf, above
+  15 kHz Lo-pass).
+- Not in the Ableton manual (so not copied): default band types and frequencies, ranges of freq, gain and Q,
+  double-click reset, any 3-band mapping (EQ Three is a separate device there).
+
+**Where our board differs, and the call** (default: follow the reference; owner decided none of these).
+1. Cut slope: reference 12 or 48 dB/oct; ours 12 only (`p=2`). **Follow:** a `slope` 12 | 48 chip on cut bands (48 = 4
+   biquads in series, Butterworth Qs); +3 h, adds `slope` to `MixEQBand`. Owner to confirm size; migration is unaffected (12).
+2. Cut bands, vertical drag: reference = Q; ours greys the gain only. **Follow:** vertical drag = Q on cuts and notch.
+3. Q gesture: reference Alt/Option + drag; ours wheel only. **Follow:** both (wheel stays, Alt-drag added).
+4. Multi-select drag-enclose: not on our board. **Skip** for now (list item, not in the 163 h).
+5. Adaptive Q, audition, analyser, M/S, oversampling: not on our board. **Skip**: Adaptive Q would break live = render
+   parity; the others are not asked for.
+6. Double-click reset a band: ours; not in the Ableton manual (LSP double-click adds a band). **Keep ours**: bands are
+   fixed at 8, so a reset is the useful meaning.
+7. Default bands (new EQ), ranges (hz 20-20 000, db ±18, q 0.1-18) and the 3-band to 8-band map: ours, no manual
+   gives them. **Keep**; the map is forced by the bit-identical migration test, the ranges are plain DAW values.
+8. Band types: ours has the reference's six; ours order in the picker follows the reference list above.
 
 ## Open points (asked 2026-12-09; answered below)
 
