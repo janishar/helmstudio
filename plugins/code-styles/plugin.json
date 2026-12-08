@@ -1701,6 +1701,113 @@
       }
     },
     {
+      "name": "vector",
+      "title": "Vector",
+      "dim": "2d",
+      "for": "Logos, icons, title type",
+      "options": [
+        {
+          "name": "motion",
+          "type": "enum",
+          "label": "Motion",
+          "default": "Draw",
+          "enum": [
+            "Draw",
+            "Assemble",
+            "Morph",
+            "Pop"
+          ],
+          "option_help": {
+            "Draw": "Strokes draw on, then fills",
+            "Assemble": "Parts fly in by group",
+            "Morph": "Shapes grow into the parts",
+            "Pop": "Groups pop on the beat"
+          }
+        },
+        {
+          "name": "colour",
+          "type": "enum",
+          "label": "Colour",
+          "default": "Keep",
+          "enum": [
+            "Keep",
+            "Mono",
+            "Palette"
+          ],
+          "option_help": {
+            "Keep": "The SVG's own colours",
+            "Mono": "One ink",
+            "Palette": "The palette's inks"
+          }
+        },
+        {
+          "name": "palette",
+          "type": "enum",
+          "label": "Palette",
+          "default": "Paper",
+          "enum": [
+            "Paper",
+            "Night",
+            "Blueprint"
+          ]
+        },
+        {
+          "name": "tempo",
+          "type": "int",
+          "label": "Tempo",
+          "default": 112,
+          "min": 80,
+          "max": 160,
+          "help": "bpm"
+        },
+        {
+          "name": "size",
+          "type": "float",
+          "label": "Size",
+          "default": 0.6,
+          "min": 0.3,
+          "max": 0.9,
+          "step": 0.1
+        }
+      ],
+      "inputs": [
+        {
+          "name": "mark",
+          "label": "SVG",
+          "accepts": "image",
+          "optional": true
+        },
+        {
+          "name": "music",
+          "label": "Music",
+          "accepts": "audio",
+          "optional": true
+        }
+      ],
+      "texts": [
+        {
+          "name": "title",
+          "label": "Title",
+          "max": 40
+        }
+      ],
+      "tokens": {
+        "in": 80000,
+        "out": 20000
+      },
+      "draw_ms": 4,
+      "stills_first": false,
+      "sound": {
+        "music": "clean minimal electronic ident, soft synth plucks, light glassy percussion, warm sub bass, instrumental, modern",
+        "bpm_option": "tempo",
+        "effects": {
+          "hit": "short soft whoosh into a light click",
+          "pop": "short bright bubble pop",
+          "land": "warm low synth hit with a soft shimmer"
+        }
+      }
+    },
+    {
       "name": "free",
       "title": "Free",
       "dim": "2d",

@@ -291,7 +291,7 @@ func TestCodeStylesPackOnFromItsFirstScan(t *testing.T) {
 			row = p.(map[string]any)
 		}
 	}
-	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 16 {
+	if row == nil || row["status"] != "on" || row["licence"] != "Apache-2.0" || len(row["styles"].([]any)) != 17 {
 		t.Fatal("its row:", row)
 	}
 	if st := row["styles"].([]any)[3].(map[string]any); st["name"] != "foldstage" || st["dim"] != "3d" || st["thumb_url"] == nil {
@@ -338,7 +338,7 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 		return nil
 	}
 	styles := func() []any { return e.call(userA, "GET", "/v1/studio/code/styles", nil, 200)["styles"].([]any) }
-	if p := scan(""); p["status"] != "on" || len(styles()) != 16 {
+	if p := scan(""); p["status"] != "on" || len(styles()) != 17 {
 		t.Fatal(p)
 	}
 	if p := scan(user); p["origin"] != "yours" || p["version"] != "9.9.9" || p["status"] != "off" || len(styles()) != 0 {
@@ -348,7 +348,7 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 	if err := os.Remove(filepath.Join(mine, "styles", "cutline", "thumb.webp")); err != nil {
 		t.Fatal(err)
 	}
-	if got := styles(); len(got) != 15 {
+	if got := styles(); len(got) != 16 {
 		t.Fatal(got)
 	}
 	// every thumb gone: no styles and no empty pack (alpha.11 row 18 review)
@@ -367,7 +367,7 @@ func TestYourCodeStylesCopyStartsOff(t *testing.T) {
 
 // the built-in pack's styles in its order (plugins/code-styles/plugin.json)
 var codeStyleNames = []string{"cutline", "brushtale", "hand-crank", "foldstage", "tabletop", "lampshade", "leadlight",
-	"gougework", "blackout", "facetland", "deepfield", "eightfold", "routeworn", "chalkline", "wordbeat", "free"}
+	"gougework", "blackout", "facetland", "deepfield", "eightfold", "routeworn", "chalkline", "wordbeat", "vector", "free"}
 
 // Alpha.11 row 18 (the style picker, docs/mock/CodeShotStyles.dc.html): GET /code/styles lists the built-in pack
 // first, then an added one by name (even one sorting before it), each pack's styles in its own order, `packs` in that

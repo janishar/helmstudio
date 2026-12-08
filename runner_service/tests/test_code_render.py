@@ -63,7 +63,10 @@ STYLE_SHOTS = {
     "routeworn": ("2d", {"title": "The Salt Road", "stops": ["Port Avel", "Merrow", "Kestle"]}, {}),
     "chalkline": ("2d", {"title": "How Rain Forms", "steps": ["Sun warms the sea", "Vapour rises", "Clouds form"]}, {}),
     "wordbeat": ("2d", {"lines": ["Every *light* we chase", "comes home at night"], "by": "Ana Ruiz"}, {}),
+    "vector": ("2d", {"title": "Northfold"}, {"palette": "Night", "colour": "Palette"}),
 }
+# a style's sample inputs (bundle path → file): Vector draws tests/code/mark.svg, an original test mark
+STYLE_INPUTS = {"vector": {"inputs/mark.svg": Path(__file__).parent / "code/mark.svg"}}
 SAMPLES = (0, 47, 95)  # the frames kept, at 160x90
 # API 1.138, any even size: 2.39:1 and 4:5 goldens, kept at their own shape
 ASPECTS = {"2d-239": ({"width": 1920, "height": 804}, (160, 66)), "2d-45": ({"width": 1080, "height": 1350}, (72, 90))}
@@ -296,8 +299,11 @@ def style_bundle(name: str) -> tuple[dict, dict]:
              if p.is_file() and p.name not in ("GUIDE.md", "thumb.webp", "loop.webp")}  # fmt: skip
     if dim == "3d":
         files["lib/three.module.min.js"] = (PAGES / "lib/three.module.min.js").read_bytes()
+    ins = STYLE_INPUTS.get(name, {})
+    files |= {p: f.read_bytes() for p, f in ins.items()}
     m = manifest(files, dim=dim, texts=texts, options=options,
-                 style={"pack": "code-styles", "name": name, "version": "1.1.0"})  # fmt: skip
+                 style={"pack": "code-styles", "name": name, "version": "1.1.0"},
+                 inputs=[{"take_id": "1b4e28ba-2fa1-41d2-883f-0016d3cca427", "path": p, "kind": "image"} for p in ins])  # fmt: skip
     return files, m
 
 
