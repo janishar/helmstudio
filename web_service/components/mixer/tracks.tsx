@@ -98,17 +98,26 @@ export function Tracks({
   // centre; scrollLeft as last scrolled (a zoom out may clamp it before this runs)
   const scroller = useRef<HTMLDivElement>(null);
   const left = useRef(0);
+  // ruler labels whose start is under the sticky corner fade out: no half labels; the heads' edge shows while scrolled
+  const edge = (el: HTMLElement) => {
+    el.classList.toggle("sx", el.scrollLeft > 0);
+    el.querySelectorAll<HTMLElement>(".mx-rul > span").forEach((l) => {
+      l.style.opacity = l.offsetLeft < el.scrollLeft ? "0" : "";
+    });
+  };
   const anchor = useRef<number | null>(null);
   const seen = useRef(pps);
   useLayoutEffect(() => {
     const el = scroller.current;
     const was = seen.current;
     seen.current = pps;
+    if (el) edge(el);
     if (!el || was === pps) return;
     const ph = HEAD + a.time() * was - left.current;
     const x = anchor.current ?? (ph >= HEAD && ph <= el.clientWidth ? ph : el.clientWidth / 2);
     anchor.current = null;
     el.scrollLeft = left.current = zoomAbout(left.current, x, was, pps, HEAD);
+    edge(el);
   });
   useWheelZoom(scroller, (k, x) => {
     anchor.current = x;
@@ -137,7 +146,10 @@ export function Tracks({
       <div
         ref={scroller}
         className="mx-scroll"
-        onScroll={(e) => (left.current = e.currentTarget.scrollLeft)}
+        onScroll={(e) => {
+          left.current = e.currentTarget.scrollLeft;
+          edge(e.currentTarget);
+        }}
         onContextMenu={(e) => {
           const el = e.target as HTMLElement;
           if (el === e.currentTarget || el.classList.contains("mx-in"))

@@ -240,8 +240,10 @@
 }
 .mx .mx-ph::before {
   content: "";
+  box-sizing: border-box;
   position: absolute;
-  left: -6px;
+  left: 50%; /* the line's own centre, whatever its width */
+  transform: translateX(-50%);
   top: 4px;
   width: 10px;
   height: 10px;
@@ -1120,6 +1122,15 @@
   height: 53px;
   margin-bottom: -53px;
   background: var(--s1);
+}
+/* scrolled sideways: a line and a soft shadow on the heads' right edge, clips go under the names */
+.mx .mx-scroll.sx .mx-lh,
+.mx .mx-scroll.sx .mx-cor {
+  box-shadow: 4px 0 8px -3px color-mix(in srgb, var(--shd) 45%, transparent);
+}
+.mx .mx-cor {
+  border-right: 1px solid var(--s3);
+  box-sizing: border-box;
 }
 .mx .mx-ph {
   left: calc(132px + var(--ph));

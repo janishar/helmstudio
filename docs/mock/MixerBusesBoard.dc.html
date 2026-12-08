@@ -446,7 +446,7 @@ a{color:inherit;text-decoration:none}
 .mx-dim .mx-cl{opacity:.3}
 .mx-addln{border-bottom:0}.mx-addln .mx-lh{padding:5px 8px 5px 12px}.mx-addln .mx-add{width:100%;flex:1;font-size:16px;opacity:.7}
 .mx-ph{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#f43f5e;box-shadow:0 0 10px rgba(244,63,94,.55);z-index:4}
-.mx-ph::before{content:"";position:absolute;left:-6px;top:4px;width:10px;height:10px;border-radius:50%;background:#f43f5e;border:2px solid #fff;box-shadow:0 2px 6px rgba(244,63,94,.5)}
+.mx-ph::before{content:"";box-sizing:border-box;position:absolute;left:50%;transform:translateX(-50%);top:4px;width:10px;height:10px;border-radius:50%;background:#f43f5e;border:2px solid #fff;box-shadow:0 2px 6px rgba(244,63,94,.5)}
 /* console: card strips in a sunken well */
 .mx-con{display:flex;gap:10px;padding:12px;border-radius:20px 20px 20px 8px;background:var(--in);box-shadow:inset 0 1px 3px color-mix(in srgb,var(--shd) 30%,transparent);flex:0 0 auto;align-items:stretch;overflow:hidden;position:relative}
 .mx-st{width:104px;flex:0 0 104px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 8px;border-radius:20px 20px 20px 8px;background:var(--s2);border:1px solid color-mix(in srgb,var(--t1) 7%,transparent);box-shadow:0 4px 12px color-mix(in srgb,var(--shd) 22%,transparent),0 2px 4px color-mix(in srgb,var(--shd) 12%,transparent);position:relative}
