@@ -59,6 +59,7 @@ export function WorkflowPicker({
   onError,
   available = () => true,
   why = () => null,
+  onGraph,
 }: {
   workflows: Workflow[];
   current?: Workflow;
@@ -72,6 +73,8 @@ export function WorkflowPicker({
   available?: (w: Workflow) => boolean;
   /** why it cannot run now, in place of "Not downloaded" (Code: "No render runner"); greyed, still opens */
   why?: (w: Workflow) => string | null;
+  /** Mine's empty line links to the Graph view (RedesignCreateDeep CD13) */
+  onGraph?: () => void;
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<Workflow | null>(null);
@@ -180,6 +183,7 @@ export function WorkflowPicker({
       return (
         <div className="flex min-w-0 flex-1 items-center gap-2 pr-3">
           {pick}
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-t2 opacity-55" />
           <span className="shrink-0 text-[12px]" title="Not downloaded">
             <ModelsLink model={w.family} arrow={false} onClick={hide}>
               Get
@@ -242,7 +246,21 @@ export function WorkflowPicker({
           ))}
           {(!search.q || mine.length > 0) && <span className="heading px-3 pt-3">Mine</span>}
           {!search.q && !mine.length && (
-            <span className="px-3 py-1 text-[12px] text-t2">None · edit a template in Graph</span>
+            <span className="px-3 py-1 text-[12px] text-t2">
+              None ·{" "}
+              {onGraph ? (
+                <button
+                  type="button"
+                  className="text-a2 hover:underline"
+                  title="Edit a template in Graph"
+                  onClick={() => (hide(), onGraph())}
+                >
+                  Graph ›
+                </button>
+              ) : (
+                "edit a template in Graph"
+              )}
+            </span>
           )}
           {mine.map((w) =>
             renaming === w.id ? (

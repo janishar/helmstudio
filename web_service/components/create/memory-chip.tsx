@@ -127,6 +127,7 @@ export function estimateText(took: string | null, gb: number | null, upTo = fals
 export function Memory({ memory }: { memory: HostMemory }) {
   const resident = memory.envs.flatMap((e) => e.resident ?? []);
   const gb = (n: number) => +n.toFixed(1);
+  const total = `${gb(memory.used_gb)} / ${gb(memory.budget_gb)} GB`;
   return (
     <>
       <button
@@ -137,14 +138,14 @@ export function Memory({ memory }: { memory: HostMemory }) {
         style={{ anchorName: "--memory" } as React.CSSProperties}
       >
         <Cpu size={16} strokeWidth={1.75} aria-hidden />
-        {Math.round(memory.used_gb)} / {Math.round(memory.budget_gb)} GB
+        {total}
       </button>
       <div
         id="memory"
         popover="auto"
         role="dialog"
         aria-label="Memory"
-        className="pop w-72 text-[13px]"
+        className="pop w-70 text-[13px]"
         style={
           {
             positionAnchor: "--memory",
@@ -153,18 +154,35 @@ export function Memory({ memory }: { memory: HostMemory }) {
           } as React.CSSProperties
         }
       >
-        <div className="flex flex-col gap-2">
-          <span className="heading">
-            {memory.host} · {gb(memory.used_gb)} of {gb(memory.budget_gb)} GB
+        {/* RedesignCreateDeep CD13: the total, each env's used / budget as a bar, then what is loaded */}
+        <div className="flex flex-col gap-3">
+          <b title={memory.host}>
+            {total}
             {memory.busy ? " · busy" : ""}
-          </span>
-          {memory.envs.map((e) => (
-            <div key={e.env} className="flex flex-col gap-1">
-              <span className="text-t2">
-                {e.env} · {e.state}
-              </span>
-              {e.resident?.length ? (
-                e.resident.map((r, i) => (
+          </b>
+          {memory.envs.map((e) => {
+            const m = e.memory ?? (memory.envs.length === 1 ? memory : undefined);
+            return (
+              <div key={e.env} className="flex flex-col gap-1">
+                <div className="flex items-center gap-1.5">
+                  <span>
+                    {e.env} · {e.state}
+                  </span>
+                  {m && (
+                    <span className="mono ml-auto text-[11px] text-t2">
+                      {gb(m.used_gb)} / {gb(m.budget_gb)} GB
+                    </span>
+                  )}
+                </div>
+                {m && (
+                  <span aria-hidden className="block h-1.5 overflow-hidden rounded-full bg-s4">
+                    <i
+                      className="block h-full bg-a1"
+                      style={{ width: `${Math.min(100, (100 * m.used_gb) / (m.budget_gb || 1))}%` }}
+                    />
+                  </span>
+                )}
+                {e.resident?.map((r, i) => (
                   <div key={i} className="flex justify-between gap-3">
                     <span className="min-w-0 truncate">
                       {r.component} · {r.variant} · {r.precision}
@@ -172,12 +190,11 @@ export function Memory({ memory }: { memory: HostMemory }) {
                     </span>
                     <span className="mono text-t2">{gb(r.gb)} GB</span>
                   </div>
-                ))
-              ) : (
-                <span className="text-t2">Nothing loaded.</span>
-              )}
-            </div>
-          ))}
+                ))}
+              </div>
+            );
+          })}
+          {!resident.length && <span className="text-t2">Nothing loaded</span>}
         </div>
       </div>
     </>

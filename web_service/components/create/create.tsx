@@ -2342,6 +2342,7 @@ export function Create({
               ? "No render runner"
               : null
           }
+          onGraph={code ? undefined : () => setView("graph")}
         />
       )}
       {/* a family with a voice-over and a dialogue template: the switch between them (docs/mock/CreateAudio.dc.html) */}
