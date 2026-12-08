@@ -76,8 +76,8 @@ mastered, a "Reference Master" button (-14 LUFS). Screenshot: `assets/screenshot
 
 ## Port approach
 
-- **Rewrite on our stack, copy the layout.** Next/React 19 + design-system tokens; lift structure and small pure parts
-  (knob drag maths, meter decay loop, spectrum drawing, automation interpolation) with attribution. Their audio graph
+- **Rewrite on our stack, copy the layout.** Next/React 19 + design-system tokens; write our own code for every
+  part (knob, meters, spectrum, automation), nothing copied word for word. Their audio graph
   stays behind: we copy the idea, not `SessionWorkspace.tsx`.
 - **Board first:** `docs/mock/MixerBoard.dc.html` in Parchment: page, channel strip, master, effects chip popups,
   stems split, empty and loading states, right-click menus (channel, stem, clip). Owner approves before code.
