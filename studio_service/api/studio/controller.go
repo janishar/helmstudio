@@ -153,6 +153,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.DELETE("/library/:id/:look_id", c.starterLookHandler)
 	c.mountTimelines(group)
 	c.mountMagic(group) // API 1.80
+	c.mountMixer(group) // API 1.148
 	c.mountAssistant(group)
 	c.mountCode(group) // API 1.137: code shots
 }
