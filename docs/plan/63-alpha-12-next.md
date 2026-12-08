@@ -63,3 +63,12 @@ B, C and F build now; D and E wait for their board frames (ContextMenus Star row
 - Phase F (1dd86d7f, 2a559659, aa7f30ff): G12 projector + migration 00086; G17 `.upbar` per model row; TD1 one
   column of `.xset .sc` rows on `s2` as the board's `.lv`; TD2 48 × 27 picture (`safeUrl`, an empty `s4` box
   without one); navigate `/settings` with `tab` (the AI and Studio tabs refused to a non-admin, as `/admin`).
+
+## Decided by the owner (2026-12-08, later)
+
+- Boards approved: "design approved" (ContextMenus frame 29 Star anywhere, Assistant 12g Attach any file). Phases D and E
+  build now.
+- Phase G (row 34): the browser's six connections per host stalled page loads behind Magic's video and live updates
+  (measured: an RSC request waited 3-17 s while the server answered in 20 ms). HTTPS with HTTP/2 on Kong removes the
+  cap. Owner: "do this only for mac app": the Mac app's own stack serves https with http2 and the app trusts its own
+  certificate in code; the dev stack stays http.
