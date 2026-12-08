@@ -23,6 +23,47 @@ MAGIC_CARDS = (
 MAGIC_RUNS = ("run_blocks", "make_views", "design_voice", "revoice", "upscale", "make_code_shot", "edit_code_shot")
 
 
+# alpha.13 rows 12-21 (contracts/README.md "Assistant: Create tools"): studio answers these with a preview
+# {title, rows, note?} only when there is something to ask (a cloned voice, a delete, a run); the card kind is the
+# catalog's, its tag the card's (tools/actions.json); the Yes asks studio again with `confirmed`
+CREATE_CARDS = {"add_to_library": "library", "edit_library_item": "delete", "run_workflow": "generate",
+                "delete_session": "delete", "delete_run": "delete", "save_workflow": "delete"}  # fmt: skip
+TAGS = {"library": "your right to use it", "delete": "can't be undone", "generate": "uses the GPU"}
+
+
+def create_card(c: dict, p: dict) -> dict:
+    """The card of a Create card tool's preview."""
+    kind = CREATE_CARDS[c["name"]]
+    card = {"id": c["id"], "state": "waiting", "kind": kind, "title": p["title"], "rows": p["rows"][:8],
+            "tags": [TAGS[kind]]}  # fmt: skip
+    if p.get("note"):
+        card["note"] = _short(p["note"])
+    return card
+
+
+def create_done(c: dict, reply: dict) -> dict:
+    """A Create card tool's reply (asked without a card, or after the Yes) as the turn keeps it."""
+    line, name = {"id": c["id"], "undo": False}, c["name"]
+    if "error" in reply:
+        what = {"add_to_library": "add it", "edit_library_item": "change it", "run_workflow": "run",
+                "delete_session": "delete the session", "delete_run": "delete the run",
+                "save_workflow": "save the workflow"}[name]  # fmt: skip
+        return {"status": "failed", "error": reply["error"],
+                "line": line | {"status": "failed", "text": _short(f"Could not {what} · {reply['error']}")}}  # fmt: skip
+    r = reply["result"]
+    if "deleted" in r:
+        text = {"edit_library_item": "Deleted it from the library", "delete_session": "Deleted the session",
+                "delete_run": "Deleted the run", "save_workflow": "Deleted the workflow"}[name]  # fmt: skip
+    elif name == "run_workflow":
+        n = len(r.get("runs") or [r])
+        text = f"Started {n} run{'s' * (n != 1)}"
+    elif name == "save_workflow":
+        text = f"Saved {r.get('title') or 'the workflow'}"
+    else:
+        text = f"{'Added' if name == 'add_to_library' else 'Changed'} {r.get('name') or 'it'}"
+    return {"status": "done", "result": r, "line": line | {"status": "done", "text": _short(text)}}
+
+
 def secs_text(seconds: float | None) -> str:
     """GPU time in the board's words: `about 40 s`, `about 6 min`, `no estimate yet`."""
     if seconds is None:
@@ -66,6 +107,12 @@ def magic_card(c: dict, p: dict) -> dict:
     """The card of a Magic card tool's preview, and the lines of what already started: {card, lines}."""
     a, base = c["args"], {"id": c["id"], "state": "waiting"}
     lines = []
+    # alpha.13 row 11: save_voice without a board keeps the clip only (the library card, the voice-rights Yes)
+    if c["name"] == "save_voice" and not a.get("board_id"):
+        card = base | {"kind": "library", "title": "Save the voice?", "rows": [{"label": "Voice", "value": _short(p["name"])}],
+                       "note": "Keeps this take as the voice's clip. Yes means you have the right to use this voice.",
+                       "tags": [TAGS["library"]]}  # fmt: skip
+        return {"card": card, "lines": lines}
     # alpha.6: save_voice keeps the picked take as the voice's clip and sets the voice on the asset
     if c["name"] == "save_voice":
         card = base | {"kind": "board_edit", "title": "Save the voice?",
@@ -180,8 +227,8 @@ def magic_done(c: dict, reply: dict) -> dict:
     r = reply["result"]
     if c["name"] == "edit_board":
         text, status = f"Changed the board · {r['summary']}", "done"
-    elif c["name"] == "save_voice":
-        text, status = f"Saved the voice · {r['summary']}", "done"
+    elif c["name"] == "save_voice":  # alpha.13 row 11: without a board, the voice's name
+        text, status = f"Saved the voice · {r.get('summary') or r['name']}", "done"
     elif c["name"] == "restore_board":
         text, status = f"Restored rev {c['args']['to']} · now rev {r['revision']}", "done"
     elif c["name"] == "upscale" and "started" not in r:  # API 1.124: plan: true, nothing run

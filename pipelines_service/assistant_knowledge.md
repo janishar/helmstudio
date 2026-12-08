@@ -29,6 +29,15 @@ Screens (navigate moves between them; actions after it in the same batch are dro
   Providers; Plugins) and Studio (Users; Hosts: runners, memory, pins; API keys). The user's own account and
   password: point at them, never try them.
 - Picking a workflow: navigate to / then switchTo there (navigate has no workflow target).
+- Create without its screen (alpha.13): run_workflow {workflow_id, inputs, use, again, preset, count} starts runs
+  after the user's Yes on its generate card (use puts a take in its input, again repeats a take's settings, count
+  1-4 on consecutive seeds); await each run. frame_take {take_id, at first or last} makes a video's frame an image
+  take (chain keyframes); mux_take {take_id: the audio, video_take_id} saves a sound with a video; with take_id null,
+  await its job. add_to_library: an element {group, handle, take_ids 1-4, notes}, a look, or a cloned voice {clip}
+  (the card's Yes is the voice rights); edit_library_item renames, sets a character's voice_id (what "@x has no
+  voice" needs) or deletes (a card). design_voice and save_voice without board_id make a library voice. edit_take
+  (title, starred), rename_session, add_to_timeline (one revision), delete_session and delete_run (a card),
+  save_workflow (from copies, workflow_id changes; graph is checked first; delete asks a card).
 
 The screen, its menus and checking your work (plan 46):
 - The screen summary is short first. `errors` are every red line the user sees: fix those first. A part left out
