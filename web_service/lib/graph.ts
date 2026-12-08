@@ -42,7 +42,7 @@ const loraField = (p: Param) =>
 export const MAX_NODES = 64;
 export const MAX_BYTES = 262144;
 /** the most output nodes a run may have: its work budget */
-export const MAX_OUTPUTS = 4;
+export const MAX_OUTPUTS = 6; // 4 before API 1.149 (a split's 6 stems)
 
 /** A workflow as an editable document. */
 export const docOf = (w: S<"Workflow">): Doc => ({

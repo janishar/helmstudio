@@ -29,6 +29,10 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 		})
 	}
 	return map[string]toolFunc{
+		// API 1.149 (contracts/README.md, Stems): the split run; wait_run gives its takes, the stems in order
+		"split_stems": plain(func(ctx context.Context, in args) (any, error) {
+			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/stems", in.pick("model"), http.StatusAccepted)
+		}),
 		"list_mixes": plain(func(ctx context.Context, in args) (any, error) {
 			if q := in.str("q"); q != "" {
 				return s.get(ctx, "/mixer/mixes?q="+url.QueryEscape(q))

@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The Mixer over helm mcp (API 1.148, plan 64 phase 2): each tool's calls, the ops inlined in both edit tools, a
+// The Mixer over helm mcp (API 1.148, plan 64 phase 2; 1.149 split_stems): each tool's calls, the ops inlined in both edit tools, a
 // write applied at once (no card) and its summary answered.
 func TestMCPMixer(t *testing.T) {
 	cat := mcpCatalog()
@@ -36,6 +36,8 @@ func TestMCPMixer(t *testing.T) {
 	f.extra["GET "+base+"/revisions"] = record(200, `{"revisions":[]}`)
 	f.extra["POST "+base+"/restore"] = record(200, `{"revision":5}`)
 	f.extra["DELETE "+base] = record(204, ``)
+	const song = "dddddddd-0000-4000-8000-000000000002"
+	f.extra["POST /v1/studio/takes/"+song+"/stems"] = record(202, `{"id":"eeeeeeee-0000-4000-8000-000000000001","workflow_id":"split-6"}`)
 	ops := []any{map[string]any{"op": "track", "id": "t1", "set": map[string]any{"gain_db": -4.5}}}
 	outs := map[string]map[string]any{}
 	for _, c := range []struct {
@@ -50,6 +52,7 @@ func TestMCPMixer(t *testing.T) {
 		{"mix_revisions", map[string]any{"mix_id": id, "before": 4}},
 		{"restore_mix", map[string]any{"mix_id": id, "revision": 4, "to": 2}},
 		{"delete_mix", map[string]any{"mix_id": id}},
+		{"split_stems", map[string]any{"take_id": song, "model": "bs-roformer-sw"}},
 	} {
 		res, out := call(t, cs, c.tool, c.in)
 		if res.IsError {
@@ -66,6 +69,7 @@ func TestMCPMixer(t *testing.T) {
 		"GET " + base + "/revisions?before=4&limit=10 map[]",
 		"POST " + base + "/restore? map[revision:4 to:2]",
 		"DELETE " + base + "? map[]",
+		"POST /v1/studio/takes/" + song + "/stems? map[model:bs-roformer-sw]",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -81,5 +85,8 @@ func TestMCPMixer(t *testing.T) {
 	}
 	if o := outs["delete_mix"]; o["deleted"] != id {
 		t.Errorf("delete: %v", o)
+	}
+	if o := outs["split_stems"]; o["workflow_id"] != "split-6" { // API 1.149: the run
+		t.Errorf("split: %v", o)
 	}
 }
