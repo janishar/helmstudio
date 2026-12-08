@@ -663,8 +663,14 @@ describe("Add and Run", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
       key: "Enter",
     });
-    const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Generate from board" }));
+    const dlg = screen.getByRole("dialog", { name: /Frame · Frame 3/ });
+    // its ⋯ (MD7): Generate from board, with the dialog's changes first
+    fireEvent.click(within(dlg).getByRole("button", { name: "More" }));
+    fireEvent.click(
+      [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].find((b) =>
+        b.textContent?.startsWith("Generate from board"),
+      )!,
+    );
     await waitFor(() =>
       expect(w.docs[w.at].blocks.find((b) => b.from_frame === "f3")?.request.code).toEqual({
         style: "base/cutline",

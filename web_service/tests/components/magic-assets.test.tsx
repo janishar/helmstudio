@@ -267,17 +267,20 @@ describe("the storyboard", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
       key: "Enter",
     });
-    const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
+    const dlg = screen.getByRole("dialog", { name: /Frame · Frame 3/ });
     expect(
       within(within(dlg).getByRole("list", { name: "Panel list" })).getAllByRole("listitem"),
     ).toHaveLength(6);
-    // Sketch: no panel has a Sketch take yet, Draw makes all six in it
-    fireEvent.click(
-      within(within(dlg).getByRole("group", { name: "Look" })).getByRole("button", {
-        name: "Sketch",
-      }),
-    );
-    fireEvent.click(within(dlg).getByRole("button", { name: "Draw 6" }));
+    // Sketch (the Look chip's popup): no panel has a Sketch take yet, Draw makes all six in it
+    const look = (name: string) =>
+      fireEvent.click(
+        within(within(dlg).getByRole("group", { name: "Look", hidden: true })).getByRole("button", {
+          name,
+          hidden: true,
+        }),
+      );
+    look("Sketch");
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Draw 6/ }));
     await waitFor(() =>
       expect(
         studio.calls.some(
@@ -295,7 +298,14 @@ describe("the storyboard", () => {
     fireEvent.change(within(panel).getByRole("textbox", { name: "Line" }), {
       target: { value: "Mara: Not again." },
     });
-    fireEvent.click(within(dlg).getByRole("button", { name: "Generate from board" }));
+    look("Film");
+    // its ⋯ (MD7): Generate from board, with the dialog's changes first
+    fireEvent.click(within(dlg).getByRole("button", { name: "More" }));
+    fireEvent.click(
+      [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].find((b) =>
+        b.textContent?.startsWith("Generate from board"),
+      )!,
+    );
     // the frame's changes and the new shot, made from it, running
     const shot = screen.getByRole("button", { name: /Video block Shot 4/ });
     expect(await within(shot).findByText(/%/)).toBeTruthy();
@@ -308,10 +318,16 @@ describe("the storyboard", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 1/ }), {
       key: "Enter",
     });
+    // its ⋯ (MD7): Animatic closes the dialog and plays in the player dock
     fireEvent.click(
-      within(screen.getByRole("dialog", { name: /Board · Frame 1/ })).getByRole("button", {
-        name: "Animatic",
+      within(screen.getByRole("dialog", { name: /Frame · Frame 1/ })).getByRole("button", {
+        name: "More",
       }),
+    );
+    fireEvent.click(
+      [...document.querySelectorAll<HTMLElement>(".cm [data-lv]")].find((b) =>
+        b.textContent?.startsWith("Animatic"),
+      )!,
     );
     // MD8: in the player dock while the side panel is open
     const cut = screen.getByRole("group", { name: "Animatic" });
@@ -328,7 +344,7 @@ describe("the storyboard", () => {
     fireEvent.keyDown(screen.getByRole("button", { name: /Board block Frame 3/ }), {
       key: "Enter",
     });
-    const dlg = screen.getByRole("dialog", { name: /Board · Frame 3/ });
+    const dlg = screen.getByRole("dialog", { name: /Frame · Frame 3/ });
     const box = within(dlg).getByRole("textbox", { name: "What happens" }) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "then @um", selectionStart: 8 } });
     box.setSelectionRange(8, 8);
