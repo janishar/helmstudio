@@ -79,9 +79,9 @@ deleted"; Stem only still works.
 | Stem only | repaint/cover the stem take itself | Time and key from the stem's own audio; may add other instruments or drift (untested) | ≈ 30 s | what ships |
 | Lego (phase 7) | base model, context = other stems, instruction names the track | Best: made against the parts actually in the mix | ≈ 1:00-1:30 (32-64 steps, window) | base checkpoint (4.7 GB 2B or ~9 GB XL), a new stage |
 
-Windowed repaint: the runner cuts the source to the range plus **15 s** each side, repaints the middle, and splices the
+Windowed repaint: the runner cuts the source to the range plus **30 s** each side (owner), repaints the middle, and splices the
 window back into the full source (its samples outside the range kept bit for bit, as now), so the take stays full
-length and aligned while the DiT sees about 62 s instead of 192 s. Phase 1 measures whether 15 s of context holds the
+length and aligned while the DiT sees about 92 s instead of the whole song. Phase 1 measured that 30 s holds the
 style at the edges.
 
 ## Where results land
@@ -169,6 +169,49 @@ style at the edges.
 | 6 | Assistant and mcp: `regenerate_part`, show_mix's versions, a contract test (fake mode) from range to A/B to undo; pack guide; release row; full `make test` | 10 | |
 | | **Total (1-6)** | **~78** | |
 | 7 | Lego (after the owner's OK on the base download): base variant, `lego` stage, context sum, "New part to fit", Via Lego; listen test against Via song | 26 | Base quality and speed on the Mac unknown |
+
+## Phase 1 spike (measured 2026-12-08)
+
+M5 Pro 64 GB, MPS, torch 2.15, runner venv, in-process (AceBench) and the stems child; a dev runner's stems split ran
+beside it at the start. Song: made by the pack itself, XL turbo, seed 11, 3:30, 120 BPM, A minor, pop rock with drums,
+bass, guitars, piano, female vocal (plan 74 s + compose 45 s + decode 10 s, 25.9 GB). Range 96-128 s (16 bars, on
+downbeats), the source's own caption and lyrics, seed 7. Script and outputs: scratchpad, not kept.
+
+| Repaint (32 s range) | DiT s data | Repaint + decode, warm | Peak |
+|---|---|---|---|
+| XL turbo, whole song | 210 | 20.5 + 11.8 = **32 s** (cold load 52 s) | 23.5 GB |
+| XL turbo, **30 s window** | 92 | 8.1 + 4.5 = **12.7 s** (twice: 12.5, 12.9) | 23.5 GB |
+| XL turbo, 15 s window | 62 | 5.2 + 2.9 = 8.2 s | 23.7 GB |
+| XL sft, 30 s window | 92 | 112.6 + 3.5 = 116 s | 32.0 GB (both XL DiTs resident) |
+| XL sft, whole song | 210 | 190.7 + 8.2 = 199 s | 32.8 GB |
+
+| Split | 3:30 song | 92 s window |
+|---|---|---|
+| htdemucs | 7.8 s, 2.8 GB | 4.7 s, 2.3 GB |
+| BS-Roformer-SW | 97 s, 6.5 GB | 50 s, 6.1 GB |
+
+- **Via song, warm: about 18 s** (window repaint 12.7 s + htdemucs on the window 4.7 s), 63 s with BS-Roformer-SW;
+  the plan's 1:10 guess was high. Whole-song repaint + whole split: 40 s / 130 s.
+- **Edges hold at 30 s.** Band levels 3 s either side of each range edge change 1.0 / 1.3 dB (15 s: 1.7 / 1.3; whole
+  song: 3.2 / 1.9; the source itself at the same points: 3.2 / 1.4). The repainted range stays on the source's beat
+  grid: onset cross-correlation lag 0 ms in every case; similarity to the source's onsets 0.89 whole, 0.76 at 30 s,
+  0.66 at 15 s, 0.75 XL sft at 30 s. The range comes out about 1.5 dB louder than the source's (whole: 0.4 dB).
+- **The pack's levelling moves the whole output** (-1 dBFS peak): the samples outside the range came back 1.0 dB
+  quieter (0.76 dB on XL sft), whole song or window, not bit for bit. Dividing that gain out leaves them at -83 dB of
+  the source. Phase 3: a windowed repaint skips `level` (or divides the gain out) before the splice.
+- **A re-split changes the stem only near the range**: the new song's htdemucs drums differ from the old by -29 dB 2 s
+  out and -75 to -81 dB (float noise) from 4 s; BS-Roformer-SW -16 to -27 dB up to 8 s, -38 to -59 dB beyond (its
+  chunking). Splitting only the 92 s window instead of the song gives drums within -20 dB (htdemucs) / -24 dB
+  (Roformer) of the whole-song split inside the range, at about half the time. **Split the window** (design change).
+- **Swap, 30 ms equal-power**: the largest sample step inside each fade is 0.4-1.2 times the 99.9th percentile step of
+  the 4 s around it (the old stem: 0.3-0.8), no click; the new drums sit on the old grid (lag 0 ms, onset similarity
+  0.88 htdemucs, 0.86 Roformer). Beat-snapped edges put the fade on a downbeat hit (the exit edge's 1.24): left as is.
+- **Stem only fails on drums.** The isolated htdemucs drum stem repainted (30 s window, caption "punchy acoustic drum
+  kit, solo drums, no other instruments", instrumental): re-split, the range is **67 % not drums** (bass -3.4 dB,
+  other -6.7 dB of the total); the old drum stem and Via song's new one: 0.0 % (bass and other under -42 dB). Timing
+  holds (lag 0 ms) but it adds a band. Via song stays the route; Stem only is kept as the owner's chip with a warning
+  (open question to the owner: hide it).
+- Memory: repaint then split one after the other, as planned; ACE-Step resident 23 GB plus a Roformer child 6.5 GB fits.
 
 ## Open points
 
