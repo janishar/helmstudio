@@ -198,6 +198,7 @@
       "run_blocks",
       "cancel_runs",
       "delete_take",
+      "star_take",
       "make_views",
       "design_voice",
       "save_voice",
@@ -1001,6 +1002,22 @@
        }
       }
      }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "star_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/star_take/input"
+       }
+      }
+     }
     }
    ]
   },
@@ -1117,6 +1134,7 @@
       "run_blocks",
       "cancel_runs",
       "delete_take",
+      "star_take",
       "make_views",
       "design_voice",
       "save_voice",
@@ -2003,6 +2021,22 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/delete_take/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "star_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/star_take/output"
        }
       }
      }

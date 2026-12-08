@@ -22,6 +22,7 @@ import {
 } from "@/lib/magic-off";
 import { FullScreen } from "@/components/media";
 import { safeUrl } from "@/lib/format";
+import { useTakes } from "@/lib/take-cache";
 import { useHosts } from "@/components/create/memory-chip";
 import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
 import { DOWN_KEY, useHealth } from "@/lib/health";
@@ -222,6 +223,7 @@ export function CompareDialog({
 
 function CompareBody({ a, b }: { a: Act; b: Block }) {
   const done = b.takes.filter((id) => a.takes[id]?.status === "done");
+  useTakes(done); // their starred, for Star in their menus (alpha.12 row 5)
   const shownId = shown(b, a.takes)?.id;
   // the shown take, and the newest other one
   const [pair, setPair] = useState<[string, string]>(() => {
@@ -521,6 +523,7 @@ function Body({
   const [req, setReq] = useOpenRequest(b.request);
   const changed = JSON.stringify(req) !== JSON.stringify(b.request);
   const takes = b.takes.filter((id) => a.takes[id]?.status === "done");
+  useTakes(takes); // their starred, for Star in their menus (alpha.12 row 5)
   const running = Object.values(a.takes).filter((t) => t.block === b.id && t.status === "running");
   const [chosen, setPicked] = useState<string | undefined>(shown(b, a.takes)?.id);
   const [tab, setTab] = useState<Tab>("takes");

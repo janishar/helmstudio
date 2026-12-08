@@ -12,12 +12,14 @@ import {
   MoreHorizontal,
   Pause,
   Play,
+  Star,
   X,
 } from "lucide-react";
 import { clock, safeUrl } from "@/lib/format";
 import { thumbOf } from "@/lib/media";
 import { coverOf, soundOf } from "@/lib/takes";
-import type { S } from "@/lib/api";
+import { message, type S } from "@/lib/api";
+import { setStarred, useTakes } from "@/lib/take-cache";
 
 type Take = S<"Take">;
 
@@ -362,9 +364,12 @@ export function FullScreen({
   onStep,
   pos,
   onMenu,
+  onStar,
 }: {
   take: Take;
   onClose: () => void;
+  /** the take starred or unstarred here (★ or S): the list it came from updates */
+  onStar?: (t: Take) => void;
   onStep?: (delta: number) => void;
   /** its place in the list it was opened from: "12 / 48" */
   pos?: string;
@@ -374,6 +379,22 @@ export function FullScreen({
   const ref = useRef<HTMLDialogElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [at, setAt] = useState(0);
+  // ★ (G11, alpha.12 row 5): what was set here, else the take's own, else the one known here (a Magic take has none)
+  const [mine, setMine] = useState<{ id: string; on: boolean } | null>(null);
+  const [starError, setStarError] = useState("");
+  const known = useTakes(take.starred === undefined ? [take.id] : [])(take.id);
+  const starred = mine?.id === take.id ? mine.on : (take.starred ?? known?.starred ?? false);
+  const star = () => {
+    const on = !starred;
+    setMine({ id: take.id, on });
+    setStarError("");
+    setStarred(take.id, on)
+      .then(onStar)
+      .catch((e) => {
+        setMine({ id: take.id, on: !on });
+        setStarError(message(e));
+      });
+  };
   useEffect(() => {
     ref.current?.showModal();
     // the stage or preview copy behind the dialog stops: one copy of the clip (and its audio) plays
@@ -399,6 +420,10 @@ export function FullScreen({
         if (onStep && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
           e.preventDefault();
           onStep(e.key === "ArrowLeft" ? -1 : 1);
+        } else if (e.key.toLowerCase() === "s" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          e.preventDefault();
+          e.stopPropagation(); // the page behind keeps its own S (Split on Magic and Timeline)
+          star();
         }
       }}
       onContextMenu={onMenu}
@@ -440,6 +465,21 @@ export function FullScreen({
             {tc(at)} / {tc(len)}
           </span>
         )}
+        {starError && (
+          <span role="alert" className="shrink-0 text-meta text-bad">
+            {starError}
+          </span>
+        )}
+        <button
+          type="button"
+          aria-label={starred ? "Unstar" : "Star"}
+          aria-pressed={starred}
+          title={starred ? "Unstar · S" : "Star · S"}
+          onClick={star}
+          className={`grid size-8 place-items-center rounded-lg bg-s3 ${starred ? "text-a1 shadow-[inset_0_0_0_1px_var(--a1)]" : "text-t1"}`}
+        >
+          <Star aria-hidden size={16} className={starred ? "fill-current" : undefined} />
+        </button>
         {onMenu && (
           <button
             type="button"

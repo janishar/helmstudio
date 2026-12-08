@@ -34,19 +34,39 @@ export function useTakes(ids: string[]): (id: string) => Take | null | undefined
   }, []);
   const key = ids.join(",");
   useEffect(() => {
-    for (const id of key ? key.split(",") : []) {
-      if (cache.has(id) || pending.has(id)) continue;
-      pending.add(id);
-      ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: id } } }))
-        .then((t) => cache.set(id, t))
-        .catch((e) => e instanceof ApiError && e.status === 404 && cache.set(id, null))
-        .finally(() => {
-          pending.delete(id);
-          notify();
-        });
-    }
+    for (const id of key ? key.split(",") : []) load(id);
   }, [key]);
   return (id) => cache.get(id);
+}
+
+function load(id: string) {
+  if (cache.has(id) || pending.has(id)) return;
+  pending.add(id);
+  ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: id } } }))
+    .then((t) => cache.set(id, t))
+    .catch((e) => e instanceof ApiError && e.status === 404 && cache.set(id, null))
+    .finally(() => {
+      pending.delete(id);
+      notify();
+    });
+}
+
+/** A take known here, outside a component (a menu being built); one not known yet is fetched for next time. */
+export function peekTake(id: string): Take | null | undefined {
+  load(id);
+  return cache.get(id);
+}
+
+/** Star or unstar a take (PATCH starred; alpha.12 row 5): the answer remembered, so every screen here follows. */
+export async function setStarred(id: string, on: boolean): Promise<Take> {
+  const t = await ok(
+    api.PATCH("/v1/studio/takes/{take_id}", {
+      params: { path: { take_id: id } },
+      body: { starred: on },
+    }),
+  );
+  remember([t]);
+  return t;
 }
 
 /** "Use in…" offers of a take (GET /v1/studio/takes/{id}/uses: the workflows it fits, inputs prefilled). */

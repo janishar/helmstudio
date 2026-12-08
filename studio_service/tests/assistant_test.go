@@ -734,6 +734,25 @@ func TestAssistantTools(t *testing.T) {
 	if reply := ask(userA, id, "24", "timeline_revisions", map[string]any{"timeline_id": tlID, "revision": 1, "before": 2}); reply.Code != "invalid" {
 		t.Fatal(reply)
 	}
+	// alpha.12 row 5: star_take sets the star (no card) and answers it; another user's take, bad args refuse
+	if got := result(ask(userA, id, "40", "star_take", map[string]any{"take_id": take, "on": true})); got["take_id"] != take ||
+		got["starred"] != true {
+		t.Fatal(got)
+	}
+	if got := e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 200); got["starred"] != true {
+		t.Fatal(got)
+	}
+	if got := result(ask(userA, id, "41", "star_take", map[string]any{"take_id": take, "on": false})); got["starred"] != false {
+		t.Fatal(got)
+	}
+	if reply := ask(userA, id, "42", "star_take", map[string]any{"take_id": other, "on": true}); reply.Code != "not_found" {
+		t.Fatal(reply)
+	}
+	for n, args := range []map[string]any{{"take_id": take}, {"on": true}, {"take_id": "x", "on": true}} {
+		if reply := ask(userA, id, fmt.Sprint(43+n), "star_take", args); reply.Code != "invalid" {
+			t.Fatal(args, reply)
+		}
+	}
 	// API 1.134 (alpha.11 row 9): delete_take — the card's preview names the take, the Yes deletes it; another
 	// user's take and bad args refuse as everywhere
 	askDel := func(call string, args any, confirmed bool) message.ToolsReply {

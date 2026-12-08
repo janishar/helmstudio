@@ -309,6 +309,7 @@ func TestMCPWrites(t *testing.T) {
 	f.extra["GET /v1/studio/batches/"+id+"/review"] = func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"items":[{"row":2,"gate":"keep","candidates":[]}]}`)
 	}
+	f.extra["PATCH /v1/studio/takes/"+id] = record(`{"id":"`+id+`","starred":true}`, 200)
 	f.extra["POST /v1/studio/batches/"+id+"/rows/2/pick"] = record(`{"row":2,"status":"running"}`, 202)
 	f.extra["POST /v1/studio/batches/"+id+"/chat"] = record(`{"id":"m1"}`, 202)
 	f.extra["POST /v1/studio/timelines"] = record(`{"id":"tl1"}`, 201)
@@ -321,6 +322,7 @@ func TestMCPWrites(t *testing.T) {
 		in   map[string]any
 	}{
 		{"delete_take", map[string]any{"take_id": id}},
+		{"star_take", map[string]any{"take_id": id, "on": true}},
 		{"delete_run", map[string]any{"run_id": id}},
 		{"delete_session", map[string]any{"session_id": id}},
 		{"pick", map[string]any{"batch_id": id, "row": 2, "take_ids": []string{id}, "note": "sharper"}},
@@ -337,6 +339,7 @@ func TestMCPWrites(t *testing.T) {
 	}
 	want := []string{
 		"DELETE /v1/studio/takes/" + id + " map[]",
+		"PATCH /v1/studio/takes/" + id + " map[starred:true]",
 		"DELETE /v1/studio/runs/" + id + " map[]",
 		"DELETE /v1/studio/sessions/" + id + " map[]",
 		"POST /v1/studio/batches/" + id + "/rows/2/pick map[gate:keep note:sharper take_ids:[" + id + "]]",
@@ -349,6 +352,10 @@ func TestMCPWrites(t *testing.T) {
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	// alpha.12 row 5: star_take answers the take's star
+	if res, out := call(t, cs, "star_take", map[string]any{"take_id": id, "on": false}); res.IsError || out["take_id"] != id || out["starred"] != true {
+		t.Fatalf("star_take %v %s", out, text(res)) // the server's answer, not the ask
 	}
 	res, _ := call(t, cs, "pick", map[string]any{"batch_id": id, "row": 5, "reject": true})
 	if !res.IsError || !strings.Contains(text(res), "row 5 is not waiting") {

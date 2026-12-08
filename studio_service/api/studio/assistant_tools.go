@@ -274,6 +274,8 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		return s.magicConfirmed(ctx, caller, req)
 	case req.Tool == "delete_take": // API 1.134: the delete card first, then the take leaves the gallery
 		out = s.deleteTakeTool(ctx, caller, req, false)
+	case req.Tool == "star_take": // alpha.12 row 5: no card (another star undoes it)
+		out = s.starTakeTool(ctx, caller, req.Args)
 	case req.Tool == "listen": // API 1.107: no card; it costs a model run, the director skill says when
 		out = s.listenTool(ctx, caller, req.Args)
 	case req.Tool == "find_speakers": // API 1.122: no card; seconds of GPU, it answers the scan
@@ -388,6 +390,29 @@ func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req 
 		return *failed
 	}
 	return message.ToolsReply{Result: map[string]any{"deleted": a.TakeID}}
+}
+
+// starTakeTool is star_take (alpha.12 row 5, owner: "ability to mark any meadi as favourite anywhere"): the take's
+// star set through its own PATCH (another user's or a gone take: a 404 as everywhere).
+func (s *Service) starTakeTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
+	var a struct {
+		TakeID string `json:"take_id"`
+		On     *bool  `json:"on"`
+	}
+	if err := json.Unmarshal(raw, &a); err != nil || !utility.IsUUID(a.TakeID) || a.On == nil {
+		return toolErr("invalid", "args: take_id and on are required")
+	}
+	body, failed := s.localCall(ctx, caller, http.MethodPatch, "/v1/studio/takes/"+a.TakeID, map[string]any{"starred": *a.On})
+	if failed != nil {
+		return *failed
+	}
+	var t struct {
+		Starred bool `json:"starred"`
+	}
+	if json.Unmarshal(body, &t) != nil {
+		return toolErr("internal", "the take did not read")
+	}
+	return message.ToolsReply{Result: map[string]any{"take_id": a.TakeID, "starred": t.Starred}}
 }
 
 // readTool runs one read tool through its routes.

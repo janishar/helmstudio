@@ -6134,6 +6134,56 @@
       },
       "destructive": true
     },
+    "star_take": {
+      "description": "Star or unstar a take (on: true stars it, false unstars it), as the menus' Star; the Gallery's Starred filter and sort read it.",
+      "mcp_description": "Star or unstar a take (on: true stars it, false unstars it). Search starred ones with search_takes starred: true.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/takes/{take_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the take"
+          },
+          "on": {
+            "type": "boolean",
+            "description": "true stars it, false unstars it"
+          }
+        },
+        "required": [
+          "take_id",
+          "on"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "starred": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "take_id",
+          "starred"
+        ]
+      }
+    },
     "delete_run": {
       "description": "Delete a finished run (its takes stay in the gallery). Cannot be undone.",
       "surfaces": [
