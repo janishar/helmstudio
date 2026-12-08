@@ -1,0 +1,1294 @@
+/* The Mixer (plan 64; board docs/mock/MixerBoard.dc.html, its own rules ported as drawn: StemWaveform, SectionMarkers,
+   MixerPlayhead, ChannelStrip, RotaryKnob, LevelMeter, MasterStrip in the design system). Scoped under .mx; loaded only
+   with the page. The stem, S, M, LED and playhead colours are fixed; every surface is a token. */
+.mx .mx-tr {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  border-radius: 20px 20px 20px 8px;
+  background: var(--s1);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.mx .mx-rul {
+  position: relative;
+  height: 24px;
+  flex: 0 0 24px;
+  margin-left: 132px;
+  background-color: color-mix(in srgb, var(--t1) 3%, transparent);
+  background-repeat: repeat-x;
+  background-position: 0 100%;
+  background-size: var(--tk) 7px;
+  background-image: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--t2) 45%, transparent) 0 1px,
+    transparent 1px
+  );
+  border-bottom: 1px solid var(--s3);
+}
+.mx .mx-rul span {
+  position: absolute;
+  top: 4px;
+  padding-left: 4px;
+  font:
+    700 10px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+}
+.mx .mx-secs {
+  position: relative;
+  height: 28px;
+  flex: 0 0 28px;
+  margin-left: 132px;
+  border-bottom: 1px solid var(--s3);
+}
+.mx .mx-sec {
+  position: absolute;
+  top: 4px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--h) 40%, transparent);
+  background: color-mix(in srgb, var(--h) 15%, transparent);
+  color: color-mix(in srgb, var(--h) 50%, var(--t1));
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mx .mx-sec em {
+  margin-left: auto;
+  font:
+    normal 600 9px "JetBrains Mono",
+    monospace;
+  opacity: 0.75;
+}
+.mx .mx-sec.ch {
+  background: color-mix(in srgb, var(--h) 22%, transparent);
+}
+.mx .mx-sec.on {
+  box-shadow: 0 0 0 1px var(--t1);
+}
+.mx .mx-sec.lp {
+  box-shadow: 0 0 0 2px var(--a1);
+}
+.mx .mx-ln {
+  display: flex;
+  height: 46px;
+  flex: 0 0 46px;
+  border-bottom: 1px solid color-mix(in srgb, var(--s3) 70%, transparent);
+}
+.mx .mx-lh {
+  flex: 0 0 132px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 12px;
+  border-right: 1px solid var(--s3);
+}
+.mx .mx-lh .lt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.mx .mx-lh b {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mx .mx-lh small {
+  font:
+    10px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+}
+.mx .mx-q {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--t1) 7%, transparent);
+  color: var(--t2);
+  font-size: 10px;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+.mx .mx-q.m.on {
+  background: #f43f5e;
+  color: #fff;
+}
+.mx .mx-q.s.on {
+  background: #f59e0b;
+  color: #1c1206;
+}
+.mx .mx-q.a.on {
+  background: var(--a2);
+  color: var(--on2);
+}
+.mx .mx-lt {
+  position: relative;
+  flex: 1;
+}
+.mx .mx-cl {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--c1), var(--c2));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  opacity: 0.94;
+}
+.mx .mx-cl > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.mx .mx-cl > b {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  z-index: 1;
+  white-space: nowrap;
+}
+.mx .mx-cl > em {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  font:
+    normal 600 9px "JetBrains Mono",
+    monospace;
+  color: rgba(255, 255, 255, 0.75);
+  z-index: 1;
+}
+.mx .mx-cl.sel {
+  box-shadow:
+    0 0 0 2px var(--t1),
+    0 4px 10px rgba(0, 0, 0, 0.25);
+}
+.mx .mx-cl.sel::before,
+.mx .mx-cl.sel::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: rgba(0, 0, 0, 0.24);
+  z-index: 2;
+}
+.mx .mx-cl.sel::before {
+  left: 0;
+}
+.mx .mx-cl.sel::after {
+  right: 0;
+}
+.mx .mx-fi {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.32);
+  z-index: 1;
+}
+.mx .mx-fi.in {
+  left: 0;
+  clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.mx .mx-fi.out {
+  right: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%);
+}
+.mx .mx-dim .mx-cl {
+  opacity: 0.3;
+}
+.mx .mx-ph {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #f43f5e;
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.55);
+  z-index: 4;
+}
+.mx .mx-ph::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f43f5e;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 6px rgba(244, 63, 94, 0.5);
+}
+/* console: card strips in a sunken well */
+.mx .mx-con {
+  display: flex;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 20px 20px 20px 8px;
+  background: var(--in);
+  box-shadow: inset 0 1px 3px color-mix(in srgb, var(--shd) 30%, transparent);
+  flex: 0 0 auto;
+  align-items: stretch;
+  overflow: hidden;
+  position: relative;
+}
+.mx .mx-st {
+  width: 104px;
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  border-radius: 20px 20px 20px 8px;
+  background: var(--s2);
+  border: 1px solid color-mix(in srgb, var(--t1) 7%, transparent);
+  box-shadow:
+    0 4px 12px color-mix(in srgb, var(--shd) 22%, transparent),
+    0 2px 4px color-mix(in srgb, var(--shd) 12%, transparent);
+  position: relative;
+}
+.mx .mx-st.sel {
+  box-shadow:
+    0 0 0 2px var(--t1),
+    0 4px 12px color-mix(in srgb, var(--shd) 22%, transparent);
+}
+.mx .mx-st.dimd {
+  opacity: 0.45;
+}
+.mx .mx-bar {
+  width: 30px;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--c1), var(--c2));
+  flex: 0 0 auto;
+}
+.mx .mx-st .nm {
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 86px;
+  margin-top: -2px;
+}
+.mx .mx-src {
+  font:
+    10px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+  white-space: nowrap;
+  max-width: 86px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: -6px;
+}
+.mx .mx-fx {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+}
+.mx .mx-fx > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 15px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--t1) 5%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--t2);
+}
+.mx .mx-fx > button.on {
+  background: color-mix(in srgb, var(--a1) 18%, var(--s3));
+  color: var(--t1);
+}
+.mx .mx-fx > button em {
+  font:
+    normal 9px "JetBrains Mono",
+    monospace;
+  opacity: 0.8;
+}
+.mx .mx-fx > button.hot {
+  box-shadow: 0 0 0 1.5px var(--a1);
+}
+.mx .mx-kn {
+  display: block;
+  flex: 0 0 auto;
+}
+.mx .mx-kn .va {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--a1) 65%, transparent));
+}
+.mx .mx-kv {
+  font:
+    700 10px "JetBrains Mono",
+    monospace;
+  color: var(--t1b);
+  margin-top: -6px;
+}
+.mx .mx-bt {
+  display: flex;
+  gap: 5px;
+}
+.mx .mx-bt > button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--t1) 7%, transparent);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--t2);
+}
+.mx .mx-bt .m.on {
+  background: #f43f5e;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.35);
+}
+.mx .mx-bt .s.on {
+  background: #f59e0b;
+  color: #1c1206;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+}
+.mx .mx-bt .a.on {
+  background: var(--a2);
+  color: var(--on2);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--a2) 40%, transparent);
+}
+/* fader: dB scale, track with its fill, round cap; meter: LED segments, peak hold */
+.mx .mx-fd {
+  display: flex;
+  gap: 5px;
+  align-items: stretch;
+  height: var(--fh, 120px);
+  flex: 0 0 auto;
+  position: relative;
+}
+.mx .mx-sc {
+  position: relative;
+  width: 16px;
+}
+.mx .mx-sc span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font:
+    8px/1 "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.mx .mx-sc span.u {
+  color: var(--t1b);
+  font-weight: 700;
+}
+.mx .mx-ft {
+  position: relative;
+  width: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--t1) 10%, transparent);
+  margin: 0 6px;
+}
+.mx .mx-ft .fl {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--a1) 40%, transparent);
+}
+.mx .mx-ft .un {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  top: var(--u);
+  height: 1px;
+  background: color-mix(in srgb, var(--t2) 60%, transparent);
+}
+.mx .mx-th {
+  position: absolute;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: var(--a1);
+  box-shadow:
+    0 0 0 3px var(--s2),
+    0 2px 6px color-mix(in srgb, var(--shd) 55%, transparent),
+    0 0 12px color-mix(in srgb, var(--a1) 45%, transparent);
+  z-index: 1;
+}
+.mx .mx-th::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--on1) 55%, transparent);
+}
+.mx .mx-th.au {
+  background: var(--a2);
+  box-shadow:
+    0 0 0 3px var(--s2),
+    0 2px 6px color-mix(in srgb, var(--shd) 55%, transparent),
+    0 0 12px color-mix(in srgb, var(--a2) 45%, transparent);
+}
+.mx .mx-th.au::after {
+  background: color-mix(in srgb, var(--on2) 55%, transparent);
+}
+.mx .mx-mt {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  width: 16px;
+  border-radius: 999px;
+  background: var(--in);
+  border: 1px solid color-mix(in srgb, var(--t1) 9%, transparent);
+}
+.mx .mx-mt.w {
+  width: 22px;
+}
+.mx .mx-mt i {
+  position: relative;
+  flex: 1;
+  border-radius: 2px;
+  overflow: hidden;
+  background: repeating-linear-gradient(
+    to top,
+    color-mix(in srgb, var(--t1) 9%, transparent) 0 3px,
+    transparent 3px 5px
+  );
+}
+.mx .mx-mt i b {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-image:
+    repeating-linear-gradient(to top, transparent 0 3px, var(--in) 3px 5px),
+    linear-gradient(to top, #10b981 0, #2dd4bf 55%, #f59e0b 78%, #f43f5e 94%);
+  background-position: 0 100%;
+  background-repeat: repeat, no-repeat;
+}
+.mx .mx-mt i em {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 3px;
+  border-radius: 1px;
+}
+.mx .mx-led {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  width: 10px;
+  height: 4px;
+  margin-left: -5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--t1) 10%, transparent);
+}
+.mx .mx-led.on {
+  background: #f43f5e;
+  box-shadow: 0 0 8px #f43f5e;
+}
+.mx .mx-db {
+  font:
+    700 11px "JetBrains Mono",
+    monospace;
+  color: var(--t1b);
+  font-variant-numeric: tabular-nums;
+}
+.mx .mx-db.u {
+  color: var(--a1);
+}
+.mx .mx-db.bad {
+  color: #f43f5e;
+}
+.mx .mx-add {
+  width: 44px;
+  flex: 0 0 44px;
+  border-radius: 20px 20px 20px 8px;
+  border: 1.5px dashed var(--dash);
+  display: grid;
+  place-items: center;
+  color: var(--t2);
+  font-size: 20px;
+}
+/* master */
+.mx .mx-ms {
+  width: 212px;
+  flex: 0 0 212px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 20px 20px 20px 8px;
+  background: var(--s2);
+  border: 2px solid color-mix(in srgb, var(--a1) 45%, transparent);
+  box-shadow:
+    0 12px 32px color-mix(in srgb, var(--shd) 30%, transparent),
+    0 4px 12px color-mix(in srgb, var(--shd) 16%, transparent);
+  margin-left: auto;
+}
+.mx .mx-ms .mx-bar {
+  width: 44px;
+  background: linear-gradient(90deg, var(--a1), var(--a2));
+}
+.mx .mx-ms .nm {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--a1);
+  margin-top: -2px;
+}
+.mx .mx-mb {
+  display: flex;
+  gap: 10px;
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.mx .mx-mc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.mx .mx-lufs {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--a1) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--a1) 28%, transparent);
+  color: var(--a1);
+  line-height: 28px;
+}
+.mx .mx-lufs b {
+  font:
+    700 17px "JetBrains Mono",
+    monospace;
+}
+.mx .mx-lufs small {
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+  opacity: 0.85;
+}
+.mx .mx-ab {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--t1) 6%, transparent);
+}
+.mx .mx-ab > button {
+  flex: 1;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.mx .mx-ab .a.on {
+  background: #f59e0b;
+  color: #1c1206;
+}
+.mx .mx-ab .b.on {
+  background: var(--a1);
+  color: var(--on1);
+}
+.mx .mx-spc {
+  height: 52px;
+  flex: 0 0 52px;
+  padding: 4px 4px 3px;
+  border-radius: 10px;
+  background: var(--in);
+  border: 1px solid color-mix(in srgb, var(--t1) 7%, transparent);
+}
+.mx .mx-spc svg {
+  display: block;
+}
+.mx .mx-kv2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+}
+.mx .mx-kv2 b {
+  font-weight: 700;
+  color: var(--t1b);
+}
+/* transport */
+.mx .mx-pl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+  flex: 0 0 52px;
+  padding: 0 10px 0 8px;
+  border-radius: 18px 18px 18px 8px;
+  background: var(--s1);
+}
+.mx .mx-pb {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--a1);
+  color: var(--on1);
+  font-size: 14px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 6px 14px -4px color-mix(in srgb, var(--a1) 55%, transparent);
+}
+.mx .mx-tm {
+  font:
+    700 13px "JetBrains Mono",
+    monospace;
+  color: var(--a1);
+}
+.mx .mx-tm span {
+  color: var(--t2);
+  font-weight: 500;
+}
+/* player / preview waveform: a filled mirrored envelope, the played part solid */
+.mx .mx-wv {
+  position: relative;
+  height: 56px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--t1) 3%, transparent);
+  border: 1px solid color-mix(in srgb, var(--t1) 8%, transparent);
+  padding: 4px 8px;
+  overflow: hidden;
+}
+.mx .mx-wv svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* popups */
+.mx-pop {
+  position: absolute;
+  z-index: 8;
+  width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px 14px;
+  border-radius: 20px 20px 20px 8px;
+  background: var(--s2);
+  border: 1px solid var(--s5);
+  box-shadow: 0 24px 40px -12px color-mix(in srgb, var(--shd) 85%, transparent);
+}
+.mx-pop.sx {
+  position: relative;
+}
+.mx-pop .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+}
+.mx-pop .hd b {
+  font-size: 14px;
+}
+.mx .mx-eq {
+  position: relative;
+  height: 110px;
+  border-radius: 12px;
+  background: var(--in);
+  overflow: hidden;
+}
+.mx .mx-eq svg {
+  position: absolute;
+  inset: 0;
+}
+.mx .mx-kr {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mx .mx-kc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  padding: 8px 4px;
+  border-radius: 12px;
+  background: var(--s1);
+}
+.mx .mx-kc small {
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--t2);
+}
+.mx .mx-kc b {
+  font:
+    700 11px "JetBrains Mono",
+    monospace;
+  color: var(--t1b);
+}
+.mx .mx-gr {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+}
+.mx .mx-gr i {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--in);
+  position: relative;
+  overflow: hidden;
+}
+.mx .mx-gr i b {
+  position: absolute;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #f59e0b, #f43f5e);
+}
+.mx .mx-tgl {
+  display: inline-block;
+  width: 34px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--a1);
+  position: relative;
+  flex: 0 0 auto;
+}
+.mx .mx-tgl::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--on1);
+}
+.mx .mx-tgl.off {
+  background: var(--s4);
+}
+.mx .mx-tgl.off::after {
+  right: auto;
+  left: 3px;
+  background: var(--t2);
+}
+.mx .mx-al {
+  position: relative;
+  height: 96px;
+  flex: 0 0 96px;
+  border-bottom: 1px solid var(--s3);
+  display: flex;
+  background: color-mix(in srgb, var(--a2) 5%, transparent);
+}
+.mx .mx-al svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.mx .mx-tip {
+  position: absolute;
+  z-index: 4;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: var(--t1);
+  color: var(--p0);
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  white-space: nowrap;
+}
+.mx .mx-emp {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.mx .mx-tiles {
+  display: flex;
+  gap: 12px;
+}
+.mx .mx-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 180px;
+  height: 132px;
+  border-radius: 20px 20px 20px 8px;
+  background: var(--s2);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 20px -12px color-mix(in srgb, var(--shd) 80%, transparent);
+}
+.mx .mx-tile small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--t2);
+}
+.mx .mx-orb {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #14201a;
+  background: radial-gradient(
+    circle at 34% 30%,
+    color-mix(in srgb, var(--k) 30%, #fff) 0,
+    var(--k) 42%,
+    color-mix(in srgb, var(--k) 45%, #000) 100%
+  );
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--k) 16%, transparent),
+    0 0 14px 2px color-mix(in srgb, var(--k) 34%, transparent);
+}
+.mx .mx-orb.sm {
+  width: 30px;
+  height: 30px;
+}
+.mx .mx-stm {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mx .mx-stm > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 6px;
+  border-radius: 14px 14px 14px 6px;
+  background: var(--s3);
+  font-size: 12px;
+  font-weight: 600;
+  position: relative;
+}
+.mx .mx-stm > span.on {
+  box-shadow: inset 0 0 0 1.5px var(--a1);
+}
+.mx .mx-stm > span > .tick {
+  left: auto;
+  right: 6px;
+  top: 6px;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+}
+.mx .mx-stm .mx-bar {
+  width: 40px;
+  height: 6px;
+}
+.mx .mx-skl {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--t1) 6%, transparent);
+  overflow: hidden;
+  animation: mxp 1.6s ease-in-out infinite;
+}
+.mx .mx-skl svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* ---- the page (built on the board's rules) */
+.mx .mx-tr {
+  min-height: 160px;
+}
+.mx .mx-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.mx .mx-in {
+  position: relative;
+  min-width: 100%;
+  padding-bottom: 6px;
+}
+.mx .mx-lh {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--s1);
+}
+.mx .mx-ph {
+  left: calc(132px + var(--ph));
+  pointer-events: none;
+}
+.mx .mx-rul,
+.mx .mx-secs {
+  cursor: col-resize;
+}
+.mx .mx-sec {
+  border-width: 1px;
+  border-style: solid;
+  cursor: pointer;
+}
+.mx .mx-cl {
+  cursor: grab;
+  touch-action: none;
+}
+.mx .mx-cl > .lit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  width: clamp(0px, calc(var(--ph) - var(--l)), 100%);
+}
+.mx .mx-cl > .lit > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.mx .mx-hd {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  z-index: 3;
+  cursor: ew-resize;
+}
+.mx .mx-hd.l {
+  left: 0;
+}
+.mx .mx-hd.r {
+  right: 0;
+}
+.mx .mx-q,
+.mx .mx-bt > button,
+.mx .mx-ab > button,
+.mx .mx-fx > button,
+.mx .mx-tgl {
+  border: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.mx .mx-fx > button {
+  font-size: 10px;
+  font-weight: 700;
+  width: 100%;
+}
+.mx .mx-bt > button {
+  font-size: 11px;
+  font-weight: 800;
+}
+.mx .mx-ab > button {
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+}
+.mx .mx-tgl.sm {
+  width: 28px;
+  height: 16px;
+}
+.mx .mx-tgl.sm::after {
+  width: 10px;
+  height: 10px;
+}
+.mx .mx-al .mx-lh {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+}
+.mx .mx-alb {
+  position: relative;
+  flex: 1;
+  cursor: crosshair;
+  touch-action: none;
+}
+.mx .mx-alb > svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.mx .mx-pt {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: var(--a2);
+  box-shadow: 0 0 0 2px var(--s1);
+  cursor: grab;
+  z-index: 2;
+}
+.mx .seg.sm button {
+  height: 24px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+.mx .mx-con {
+  min-height: 0;
+}
+.mx .mx-strips {
+  display: flex;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  align-items: stretch;
+  padding: 2px;
+}
+.mx .mx-st {
+  cursor: default;
+}
+.mx .mx-add {
+  background: none;
+  cursor: pointer;
+}
+.mx .mx-add:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.mx .mx-ms .c {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--s3);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  align-self: stretch;
+}
+.mx .mx-ms .c:first-of-type {
+  margin-top: auto;
+}
+.mx .mx-ms .c.on {
+  background: var(--s5);
+}
+.mx .mx-pb {
+  border: 0;
+  cursor: pointer;
+}
+.mx .mx-pb:disabled {
+  filter: saturate(0.3) brightness(0.8);
+  cursor: default;
+}
+.mx-split {
+  display: inline-flex;
+  gap: 1px;
+}
+.mx-split > .key:first-child {
+  border-top-right-radius: 4px;
+  border-bottom-right-radius: 4px;
+}
+.mx-split > .key:last-child {
+  padding: 0 10px;
+  border-top-left-radius: 4px;
+  border-bottom-left-radius: 4px;
+}
+.mx .mx-emp {
+  background: var(--s1);
+}
+.mx .mx-tile {
+  border: 0;
+  color: var(--t1);
+  cursor: pointer;
+}
+.mx .mx-tile[aria-disabled] {
+  opacity: 0.55;
+  cursor: default;
+}
+.mx-skl-page {
+  animation: mxp 1.6s ease-in-out infinite;
+}
+@keyframes mxp {
+  50% {
+    opacity: 0.55;
+  }
+}
+.mx .mx-xth {
+  background: var(--s2);
+}
+.mx .mx-bpm {
+  width: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--s1);
+  color: var(--t1);
+  font:
+    700 11px "JetBrains Mono",
+    monospace;
+  text-align: right;
+  padding: 2px 4px;
+}
+
+/* ---- popups (fixed at their chip) */
+.mx.mx-pop {
+  position: fixed;
+  z-index: 40;
+}
+.mx.mx-pop .zdim,
+.mx .zdim {
+  font:
+    11px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+}
+.mx .grow {
+  flex: 1 1 auto;
+}
+.mx .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mx .col {
+  display: flex;
+  flex-direction: column;
+}
+.mx .g8 {
+  gap: 8px;
+}
+.mx.mx-pop .c {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--s3);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.mx.mx-pop .c[aria-pressed="true"] {
+  background: var(--s5);
+}
+.mx .zlb {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--t2);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- the Inspector */
+.mx-side .zsh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mx-side .ttl {
+  font:
+    700 18px "Bricolage Grotesque",
+    Inter,
+    sans-serif;
+}
+.mx-side .mx-bar.sq {
+  width: 14px;
+  height: 14px;
+  border-radius: 5px;
+  flex: 0 0 auto;
+}
+.mx .zrw {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--s2);
+  color: var(--t1);
+  font-size: 13px;
+  text-align: left;
+  width: 100%;
+}
+.mx .zrw:not(:disabled) {
+  cursor: pointer;
+}
+.mx .zrw:not(:disabled):hover {
+  background: var(--s3);
+}
+.mx .zrw.on {
+  background: var(--s4);
+}
+.mx .zrw small {
+  color: var(--t2);
+  font-size: 12px;
+}
+.mx .zrw .mono {
+  font-size: 12px;
+  color: var(--t2);
+}
+.mx-pop .zrw {
+  background: var(--s1);
+}
+.mx .mx-xth .mx-wv {
+  position: absolute;
+  inset: 10px;
+  height: auto;
+  border: 0;
+  background: none;
+}

@@ -1,0 +1,1212 @@
+"use client";
+// The Mixer page (plan 64 phases 3 and 4; board docs/mock/MixerBoard.dc.html MX1-MX8): the mix's name and Versions,
+// Undo, Redo, Export ▾; the tracks with their stem pills, sections and playhead; the console of card strips and the
+// master; the transport; the Inspector. Mixes live in studio (lib/mixer.ts): every change is a named op, shown at once
+// while a control is dragged and saved when it is let go. The sound is the live engine (lib/mixer-engine.ts).
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  AudioLines,
+  ChevronDown,
+  Library,
+  Minus,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Plus,
+  Redo2,
+  RefreshCw,
+  Sparkles,
+  Undo2,
+} from "lucide-react";
+import { openMenu, type Item } from "@/components/context-menu";
+import { askName } from "@/components/name-dialog";
+import { ErrorNote, Modal } from "@/components/kit";
+import { GalleryPicker } from "@/components/gallery/picker";
+import { useRegistry, useScreenTools, type ServerCards } from "@/components/assistant/tools";
+import { noSubscribe } from "@/lib/hydrated";
+import { message } from "@/lib/api";
+import { clock } from "@/lib/format";
+import { done, failed } from "@/lib/assistant";
+import {
+  CHIPS,
+  LANES,
+  addTakesOps,
+  chipValue,
+  clipEnd,
+  colourOf,
+  createMix,
+  dbText,
+  deleteMix,
+  editMix,
+  eqText,
+  find,
+  getMix,
+  lengthOf,
+  listMixes,
+  panText,
+  preview,
+  renameMix,
+  restoreMix,
+  sectionSpans,
+  stale,
+  stemVars,
+  undoMix,
+  type Effect,
+  type Lane,
+  type Mix,
+  type MixDoc,
+  type Op,
+} from "@/lib/mixer";
+import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
+import {
+  NOT_YET,
+  addMenu,
+  masterMenu,
+  mixMenu,
+  mixerMenu,
+  mixerPress,
+  type Act,
+} from "@/components/mixer/menus";
+import {
+  EffectPopup,
+  LevelsContext,
+  MasterStrip,
+  MixerDefs,
+  ReferencePopup,
+  Strip,
+  type LevelBus,
+  type StripAct,
+} from "@/components/mixer/strips";
+import { HEAD, MiniWave, Tracks, type TracksAct } from "@/components/mixer/tracks";
+import { ExportDialog, SendDialog, Versions } from "@/components/mixer/dialogs";
+import "./mixer.css";
+
+const OPEN_KEY = "mixer-open";
+const NONE: ServerCards = { cards: [], key: "", answer: () => undefined };
+
+// ------------------------------------------------------------------ the mix from studio
+
+/** The open mix: listed, read, edited one call after another (each on the revision the last one answered). */
+function useMix() {
+  const params = useSearchParams();
+  const want = params.get("m");
+  const [mixes, setMixes] = useState<Awaited<ReturnType<typeof listMixes>> | null>(null);
+  const [mix, setMix] = useState<Mix | null>(null);
+  const [error, setError] = useState("");
+  const [loaded, setLoaded] = useState(false);
+  const cur = useRef<Mix | null>(null);
+  useLayoutEffect(() => {
+    cur.current = mix;
+  });
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  const open = useCallback(async (id: string | null) => {
+    try {
+      const list = await listMixes();
+      setMixes(list);
+      const pick =
+        id ?? (typeof localStorage !== "undefined" ? localStorage.getItem(OPEN_KEY) : null);
+      const target = list.find((m) => m.id === pick) ?? list[0];
+      const m = target ? await getMix(target.id) : null;
+      setMix(m);
+      if (m) localStorage.setItem(OPEN_KEY, m.id);
+      setError("");
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setLoaded(true);
+    }
+  }, []);
+  useEffect(() => {
+    // after the effect: open sets state once studio answers
+    const t = setTimeout(() => void open(want));
+    return () => clearTimeout(t);
+  }, [open, want]);
+
+  const reload = useCallback(async () => {
+    const m = cur.current;
+    if (!m) return;
+    try {
+      setMix(await getMix(m.id));
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+
+  /** Sends ops after the calls before it; a 409 reads the mix again and tries once more. The mix studio answers. */
+  const edit = useCallback((ops: Op[]) => {
+    const run = queue.current.then(async () => {
+      const m = cur.current;
+      if (!m) return null;
+      try {
+        const r = await editMix(m, ops).catch(async (e) => {
+          if (!stale(e)) throw e;
+          const fresh = await getMix(m.id);
+          cur.current = fresh;
+          return editMix(fresh, ops);
+        });
+        cur.current = r.mix;
+        setMix(r.mix);
+        setError("");
+        return r.summary;
+      } catch (e) {
+        setError(message(e));
+        return null;
+      }
+    });
+    queue.current = run;
+    return run;
+  }, []);
+  const step = useCallback(
+    (redo: boolean) =>
+      (queue.current = queue.current.then(async () => {
+        const m = cur.current;
+        if (!m) return;
+        try {
+          const r = await undoMix(m, redo);
+          cur.current = r;
+          setMix(r);
+        } catch (e) {
+          setError(message(e));
+        }
+      })),
+    [],
+  );
+  const restore = useCallback(
+    (to: number) =>
+      void (queue.current = queue.current.then(async () => {
+        const m = cur.current;
+        if (!m) return;
+        try {
+          const r = await restoreMix(m, to);
+          cur.current = r;
+          setMix(r);
+        } catch (e) {
+          setError(message(e));
+        }
+      })),
+    [],
+  );
+  const create = useCallback(async (takes?: string[]) => {
+    try {
+      const m = await createMix(takes ? { takes } : {});
+      localStorage.setItem(OPEN_KEY, m.id);
+      setMix(m);
+      setMixes(await listMixes());
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+  const rename = useCallback(async (name: string) => {
+    const m = cur.current;
+    if (!m) return;
+    try {
+      const r = await renameMix(m.id, name);
+      setMix(r);
+      setMixes(await listMixes());
+    } catch (e) {
+      setError(message(e));
+    }
+  }, []);
+  const remove = useCallback(async () => {
+    const m = cur.current;
+    if (!m) return;
+    try {
+      await deleteMix(m.id);
+      localStorage.removeItem(OPEN_KEY);
+      setMix(null);
+      await open(null);
+    } catch (e) {
+      setError(message(e));
+    }
+  }, [open]);
+  return {
+    mixes,
+    mix,
+    error,
+    setError,
+    loaded,
+    open,
+    reload,
+    edit,
+    step,
+    restore,
+    create,
+    rename,
+    remove,
+  };
+}
+
+// ------------------------------------------------------------------ the page
+
+export function MixerPage() {
+  const m = useMix();
+  if (!m.loaded)
+    return (
+      <main id="main" className="mx flex-1 px-5 pt-4" aria-busy>
+        <div className="mx-tr mx-skl-page" />
+      </main>
+    );
+  if (m.error && !m.mix && m.mixes === null)
+    return (
+      <main id="main" className="mx flex-1 px-5 pt-4">
+        <ErrorNote onRetry={() => void m.open(null)}>{m.error}</ErrorNote>
+      </main>
+    );
+  return <Mixer key={m.mix?.id ?? "new"} m={m} />;
+}
+
+type Popup = { track: string; fx: Effect | "reference" } | null;
+
+function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
+  const router = useRouter();
+  const mix = m.mix;
+  // a drag's values over the mix until studio answers
+  const [draft, setDraft] = useState<Op[] | null>(null);
+  const base = mix?.doc;
+  const doc: MixDoc = useMemo(
+    () =>
+      base && draft
+        ? preview(base, draft)
+        : (base ?? {
+            tracks: [],
+            sections: [],
+            master: { gain_db: 0, lufs: -14 },
+            reverb_kind: "hall",
+          }),
+    [base, draft],
+  );
+  const length = Math.max(lengthOf(doc), 10);
+  const [sel, setSel] = useState<string[]>([]);
+  const [popup, setPopup] = useState<Popup>(null);
+  const [popAt, setPopAt] = useState<DOMRect | null>(null);
+  const [lane, setLane] = useState<{ track: string; lane: Lane } | null>(null);
+  const [loop, setLoop] = useState<string | null>(null);
+  const [ab, setAB] = useState<"mix" | "master">("mix");
+  const [hear, setHear] = useState(false);
+  const [copied, setCopied] = useState<{ fx: Effect; value: unknown } | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [tab, setTab] = useState<"track" | "clip">("track");
+  const [dialog, setDialog] = useState<null | "export" | "send" | "stems" | "versions" | "delete">(
+    null,
+  );
+  const [picking, setPicking] = useState<null | "add" | "reference" | "upload">(null);
+  const [playing, setPlaying] = useState(false);
+  const [said, setSaid] = useState("");
+
+  // ---------------------------------------------------------------- the engine and the frame loop
+  const engine = useRef<MixEngine | null>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void MixEngine.create().then((e) => {
+      if (!live) return e.dispose();
+      engine.current = e;
+      setReady(true);
+    });
+    return () => {
+      live = false;
+      engine.current?.dispose();
+      engine.current = null;
+    };
+  }, []);
+  useEffect(() => {
+    if (ready) engine.current?.set(planOf(doc));
+  }, [ready, doc]);
+  useEffect(() => {
+    if (ready && mix) void engine.current?.load(mix.takes);
+  }, [ready, mix]);
+  const bus = useMemo<LevelBus>(() => new Map(), []);
+  const ph = useRef<HTMLDivElement>(null);
+  const timeText = useRef<HTMLSpanElement>(null);
+  const timeNow = useRef(0);
+  const [wrapW, setWrapW] = useState(900);
+  const tracksBox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = tracksBox.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWrapW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const pps = (Math.max(200, wrapW - HEAD - 40) / length) * zoom;
+  const loopSpan = useMemo(
+    () => sectionSpans(doc, length).find((s) => s.s.id === loop) ?? null,
+    [doc, length, loop],
+  );
+  const frame = useRef<{ pps: number; loopSpan: typeof loopSpan; length: number } | null>(null);
+  useLayoutEffect(() => {
+    frame.current = { pps, loopSpan, length };
+  });
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const e = engine.current;
+      if (!e) return;
+      const l: Levels = e.read();
+      const f = frame.current;
+      if (!f) return;
+      if (e.isPlaying && f.loopSpan && l.time >= f.loopSpan.to) e.seek(f.loopSpan.from);
+      else if (e.isPlaying && l.time >= f.length + 0.5) {
+        e.pause();
+        e.seek(0);
+        setPlaying(false);
+      }
+      timeNow.current = l.time;
+      ph.current?.style.setProperty("--ph", `${l.time * f.pps}px`);
+      if (timeText.current) timeText.current.textContent = clock(l.time);
+      bus.get("all")?.forEach((fn) => fn(l));
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [bus]);
+  const play = useCallback(async (at?: number) => {
+    const e = engine.current;
+    if (!e) return;
+    await e.play(at ?? e.time);
+    setPlaying(true);
+  }, []);
+  const pause = useCallback(() => {
+    engine.current?.pause();
+    setPlaying(false);
+  }, []);
+  const seek = useCallback((t: number) => engine.current?.seek(t), []);
+  // A/B and Hear the reference follow their state (the engine made later picks them up too)
+  useEffect(() => {
+    engine.current?.setAB(ab);
+    engine.current?.setRef(hear);
+  }, [ab, hear, ready]);
+
+  // ---------------------------------------------------------------- edits
+  const onDrag = useCallback((ops: Op[]) => setDraft(ops), []);
+  const onSet = useCallback(
+    (ops: Op[]) => {
+      setDraft(ops);
+      void m.edit(ops).then((s) => {
+        setDraft(null);
+        if (s) setSaid(s);
+      });
+    },
+    [m],
+  );
+  const edit = useCallback((ops: Op[]) => void m.edit(ops).then((s) => s && setSaid(s)), [m]);
+
+  // the Assistant's changes: read the mix again whenever the chat moves on
+  const reg = useRegistry();
+  const server = useSyncExternalStore(
+    reg ? (f: () => void) => reg.subscribe(f) : noSubscribe,
+    () => reg?.server ?? NONE,
+    () => NONE,
+  );
+  const reload = useRef<(() => Promise<void>) | null>(null);
+  useLayoutEffect(() => {
+    reload.current = m.reload;
+  });
+  useEffect(() => {
+    if (server.key) void reload.current?.();
+  }, [server.key]);
+
+  const openLane = useCallback(
+    (track: string, l: Lane | null) => setLane(l ? { track, lane: l } : null),
+    [],
+  );
+  const rename = (what: "mix" | "track" | "section", id: string, name: string) =>
+    what === "mix"
+      ? void m.rename(name)
+      : edit([
+          what === "track"
+            ? { op: "track", id, set: { name } }
+            : { op: "section", id, set: { name } },
+        ]);
+  const askRename = (what: "mix" | "track" | "section", id: string) => {
+    const was =
+      what === "mix"
+        ? (mix?.name ?? "")
+        : what === "track"
+          ? (find(doc, id).track?.name ?? "")
+          : (doc.sections.find((s) => s.id === id)?.name ?? "");
+    void askName(
+      what === "mix" ? "Mix name" : what === "track" ? "Track name" : "Section name",
+      was,
+      { max: what === "section" ? 40 : 80 },
+    ).then((n) => n && rename(what, id, n));
+  };
+
+  const act: Act | null = useMemo(
+    () =>
+      mix
+        ? {
+            mix,
+            doc,
+            // read when a menu is built (menu, press): the frame loop's time
+            playhead: 0,
+            sel,
+            edit,
+            select: setSel,
+            rename,
+            askRename,
+            remove: (now) => (now ? void m.remove() : setDialog("delete")),
+            gallery: () => setPicking("add"),
+            create: () => router.push("/"),
+            exportOpen: () => setDialog("export"),
+            sendOpen: (stems) => setDialog(stems ? "stems" : "send"),
+            versions: () => setDialog("versions"),
+            showTake: (take) => router.push(`/gallery?take=${encodeURIComponent(take)}`),
+            lane,
+            openLane,
+            loop,
+            setLoop,
+            ab,
+            setAB,
+            copied,
+            copy: (fx, value) => setCopied({ fx, value }),
+          }
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mix, doc, sel, lane, loop, ab, copied],
+  );
+  const actRef = useRef<Act | null>(null);
+  useLayoutEffect(() => {
+    actRef.current = act;
+  });
+  /** A thing's menu, built now (the shared ContextMenu; the Assistant's `menu` too). */
+  const menu = useCallback((on: string): Item[] => {
+    const a = actRef.current;
+    if (!a) return [];
+    return mixerMenu({ ...a, playhead: timeNow.current }, on)?.items ?? [];
+  }, []);
+
+  // ---------------------------------------------------------------- the Assistant (tools/actions.json `mixer`)
+  useScreenTools({
+    screen: "mixer",
+    sees: ["Mixer", mix?.name ?? "New mix"],
+    ids: mix ? { mix: mix.id } : {},
+    summary: () => ({
+      mix: mix
+        ? {
+            id: mix.id,
+            name: mix.name,
+            revision: mix.revision,
+            seconds: Math.round(lengthOf(doc) * 10) / 10,
+          }
+        : null,
+      tracks: doc.tracks.map((t, i) => ({
+        id: t.id,
+        name: t.name,
+        colour: colourOf(t, i),
+        gain_db: t.gain_db,
+        pan: t.pan,
+        ...(t.mute && { mute: true }),
+        ...(t.solo && { solo: true }),
+        effects: CHIPS.filter(([fx]) => t[fx]).map(([fx, l]) =>
+          `${l}${t[fx]!.on ? "" : " (bypassed)"} ${chipValue(t, fx)}`.trim(),
+        ),
+        clips: t.clips.map((c) => ({
+          id: c.id,
+          at: c.at,
+          end: clipEnd(c),
+          take: mix?.takes[c.take_id]?.title,
+        })),
+        ...(t.automation && { automation: Object.keys(t.automation) }),
+      })),
+      sections: doc.sections.map((s) => ({ on: `section:${s.id}`, name: s.name, at: s.at })),
+      master: {
+        gain_db: doc.master.gain_db,
+        lufs: doc.master.lufs ?? "as mixed",
+        limiter: !!doc.master.limiter?.on,
+        reference: !!doc.master.reference,
+      },
+      selection: sel,
+      playhead_s: Math.round(timeNow.current * 100) / 100,
+      ab,
+      ...(lane && { lane }),
+      ...(loop && { loop }),
+    }),
+    menu: (on) => {
+      const a = actRef.current;
+      return a ? mixerMenu({ ...a, playhead: timeNow.current }, on) : null;
+    },
+    press: (on, id, value) => {
+      const a = actRef.current;
+      return a
+        ? mixerPress({ ...a, playhead: timeNow.current }, on, id, value)
+        : failed("Press · no mix open: create one first");
+    },
+    selected: () => (sel.length > 1 ? "selection" : (sel[0] ?? null)),
+    actions: {
+      selectStrip: (x) => {
+        const ids = x.ids as string[];
+        if (ids.some((id) => !find(doc, id).track)) return failed("Select · no such track or clip");
+        setSel(ids);
+        if (ids.length) setTab(find(doc, ids[0]).clip ? "clip" : "track");
+        return done(ids.length ? `Selected ${ids.join(", ")}` : "Cleared the selection");
+      },
+      playMix: async (x) => {
+        if (x.ab) setAB(x.ab as "mix" | "master");
+        if (x.pause) {
+          pause();
+          return done("Paused");
+        }
+        await play(x.at_s === undefined ? undefined : Number(x.at_s));
+        return done(x.at_s === undefined ? "Playing" : `Playing from ${clock(Number(x.at_s))}`);
+      },
+      scrubMix: (x) => {
+        seek(Number(x.at_s));
+        return done(`Playhead at ${clock(Number(x.at_s))}`);
+      },
+      openLane: (x) => {
+        const t = find(doc, String(x.track)).track;
+        if (!t) return failed("Lane · no such track");
+        openLane(t.id, x.lane === "none" ? null : (x.lane as Lane));
+        return done(
+          x.lane === "none" ? `Closed ${t.name}'s lane` : `Opened ${t.name}'s ${x.lane} lane`,
+        );
+      },
+    },
+    examples: [
+      { text: "Lower the drums 3 dB", sub: "a card, then Apply" },
+      { text: "Master to −14", sub: "the master's target" },
+    ],
+  });
+
+  // ---------------------------------------------------------------- keys
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, [contenteditable], dialog")) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (e.key === " ") {
+        e.preventDefault();
+        if (engine.current?.isPlaying) pause();
+        else void play();
+      } else if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey ? mix?.can_redo : mix?.can_undo) void m.step(e.shiftKey);
+      } else if (mod && e.key.toLowerCase() === "g") {
+        e.preventDefault();
+        setPicking("add");
+      } else if (
+        !mod &&
+        e.key.toLowerCase() === "s" &&
+        sel.length === 1 &&
+        find(doc, sel[0]).clip
+      ) {
+        const c = find(doc, sel[0]).clip!;
+        const at = timeNow.current;
+        if (at > c.at && at < clipEnd(c))
+          edit([{ op: "clip_split", id: c.id, at: Math.round(at * 1000) / 1000 }]);
+      } else if ((e.key === "Backspace" || e.key === "Delete") && sel.length) {
+        const clips = sel.filter((id) => find(doc, id).clip);
+        if (clips.length) edit([{ op: "clip_delete", ids: clips }]);
+        else if (find(doc, sel[0]).track) edit([{ op: "track_delete", id: sel[0] }]);
+        setSel([]);
+      }
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [doc, sel, mix, m, edit, play, pause]);
+
+  // ---------------------------------------------------------------- pieces
+  const stripAct: StripAct = {
+    doc,
+    sel,
+    popup,
+    openPopup: (p, at) => {
+      setPopup(p);
+      setPopAt(at ?? null);
+    },
+    lane: lane?.track ?? null,
+    onDrag,
+    onSet,
+    select: (id) => {
+      setSel([id]);
+      setTab("track");
+    },
+    toggleLane: (track) => setLane((l) => (l?.track === track ? null : { track, lane: "volume" })),
+    menu,
+  };
+  const tracksAct: TracksAct | null = useMemo(
+    () =>
+      mix
+        ? {
+            mix,
+            doc,
+            pps,
+            length,
+            sel,
+            select: (ids) => {
+              setSel(ids);
+              if (ids.length) setTab(find(doc, ids[0]).clip ? "clip" : "track");
+            },
+            seek,
+            loop,
+            lane,
+            openLane,
+            onSet,
+            onDrag,
+            menu,
+          }
+        : null,
+    [mix, doc, pps, length, sel, seek, loop, lane, openLane, onSet, onDrag, menu],
+  );
+  const picked = sel[0] ? find(doc, sel[0]) : {};
+  const empty = !doc.tracks.length;
+  const name = mix?.name ?? "New mix";
+
+  return (
+    <LevelsContext value={bus}>
+      <MixerDefs />
+      <main
+        id="main"
+        className="mx relative flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-3.5 pt-4 pb-5 md:px-5"
+      >
+        <h1 className="sr-only">Mixer: {name}</h1>
+        <header className="flex min-h-header items-center gap-2.5">
+          <button
+            type="button"
+            className="flex h-10 min-w-0 items-center gap-2 rounded-field px-3 font-display text-lg font-bold"
+            aria-haspopup="menu"
+            onClick={(e) =>
+              openMenu(e, {
+                title: "Mixes",
+                items: [
+                  { id: "mixes.new", label: "New mix", icon: Plus, onPick: () => void m.create() },
+                  "-",
+                  ...(m.mixes ?? []).map((x) => ({
+                    id: `mixes.open.${x.id}`,
+                    label: x.name,
+                    meta: clock(x.duration_s),
+                    checked: x.id === mix?.id,
+                    onPick: () => router.push(`/mixer?m=${x.id}`),
+                  })),
+                ],
+              })
+            }
+            onContextMenu={(e) => act && openMenu(e, { title: name, items: mixMenu(act) })}
+          >
+            <span className="truncate">{name}</span>
+            <ChevronDown size={16} aria-hidden />
+          </button>
+          <span className="mono text-meta text-t2">{clock(lengthOf(doc))}</span>
+          {said && (
+            <span role="status" className="truncate text-meta text-t2">
+              {said}
+            </span>
+          )}
+          <span className="grow" />
+          <button
+            type="button"
+            className="chip bevel"
+            disabled={!mix}
+            onClick={() => setDialog("versions")}
+          >
+            Versions
+          </button>
+          <button
+            type="button"
+            className="chip bevel h-9 w-9 justify-center rounded-full px-0"
+            aria-label="Undo"
+            disabled={!mix?.can_undo}
+            onClick={() => void m.step(false)}
+          >
+            <Undo2 size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="chip bevel h-9 w-9 justify-center rounded-full px-0"
+            aria-label="Redo"
+            disabled={!mix?.can_redo}
+            onClick={() => void m.step(true)}
+          >
+            <Redo2 size={16} aria-hidden />
+          </button>
+          <span className="mx-split">
+            <button
+              type="button"
+              className="key"
+              disabled={empty}
+              onClick={() => setDialog("export")}
+            >
+              Export
+            </button>
+            <button
+              type="button"
+              className="key"
+              aria-label="Export and send"
+              disabled={empty || !act}
+              onClick={(e) =>
+                act &&
+                openMenu(e, {
+                  title: "Export",
+                  items: mixMenu(act).filter(
+                    (i) => i && i !== "-" && /^mix\.(export|send)/.test(i.id ?? ""),
+                  ),
+                })
+              }
+            >
+              <ChevronDown size={14} aria-hidden />
+            </button>
+          </span>
+        </header>
+        {m.error && <ErrorNote onRetry={() => void m.reload()}>{m.error}</ErrorNote>}
+
+        <div ref={tracksBox} className="flex min-h-0 flex-1 flex-col">
+          {empty || !mix ? (
+            <div className="mx-tr mx-emp">
+              <h2 className="m-0 font-display text-2xl font-bold">Add sound</h2>
+              <div className="mx-tiles">
+                <button type="button" className="mx-tile" onClick={() => setPicking("add")}>
+                  <span className="mx-orb" style={{ "--k": "#ff9a6e" } as React.CSSProperties}>
+                    <Library size={18} aria-hidden />
+                  </span>
+                  Add from Gallery
+                </button>
+                <button type="button" className="mx-tile" onClick={() => router.push("/")}>
+                  <span className="mx-orb" style={{ "--k": "#b8abff" } as React.CSSProperties}>
+                    <Sparkles size={18} aria-hidden />
+                  </span>
+                  From Create
+                </button>
+                <button type="button" className="mx-tile" aria-disabled title={NOT_YET}>
+                  <span className="mx-orb" style={{ "--k": "#d59bf6" } as React.CSSProperties}>
+                    <AudioLines size={18} aria-hidden />
+                  </span>
+                  Split stems
+                  <small>vocals · drums · bass · other</small>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <Tracks a={tracksAct!} phRef={ph} />
+          )}
+        </div>
+
+        {!empty && act && (
+          <div className="mx-con">
+            <div className="mx-strips">
+              {doc.tracks.map((t, i) => (
+                <Strip
+                  key={t.id}
+                  t={t}
+                  colour={colourOf(t, i)}
+                  source={t.stem ? `♪ ${t.stem}` : (mix?.takes[t.clips[0]?.take_id]?.title ?? "")}
+                  a={stripAct}
+                />
+              ))}
+              <button
+                type="button"
+                className="mx-add"
+                aria-label="Add"
+                disabled={doc.tracks.length >= 16}
+                onClick={(e) => openMenu(e, { title: "Add", items: addMenu(act) })}
+              >
+                +
+              </button>
+            </div>
+            <MasterStrip
+              doc={doc}
+              ab={ab}
+              setAB={setAB}
+              a={stripAct}
+              targetMenu={() => (masterMenu(act)[1] as { items: Item[] }).items}
+            />
+          </div>
+        )}
+
+        <div className="mx-pl">
+          <button
+            type="button"
+            className="mx-pb"
+            aria-label={playing ? "Pause" : "Play"}
+            disabled={empty}
+            onClick={() => (playing ? pause() : void play())}
+          >
+            {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+          </button>
+          <button
+            type="button"
+            className="chip h-8 w-8 justify-center rounded-full px-0"
+            aria-label="To the start"
+            onClick={() => seek(loopSpan?.from ?? 0)}
+          >
+            <RefreshCw size={14} aria-hidden />
+          </button>
+          <span className="mx-tm">
+            <span ref={timeText} className="cur">
+              0:00
+            </span>{" "}
+            <span>/ {clock(lengthOf(doc))}</span>
+          </span>
+          <span className="grow" />
+          <button
+            type="button"
+            className="chip h-8 w-8 justify-center px-0"
+            aria-label="Zoom out"
+            disabled={zoom <= 1}
+            onClick={() => setZoom((z) => Math.max(1, z / 1.5))}
+          >
+            <Minus size={14} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="chip h-8 w-8 justify-center px-0"
+            aria-label="Zoom in"
+            disabled={zoom >= 20}
+            onClick={() => setZoom((z) => Math.min(20, z * 1.5))}
+          >
+            <Plus size={14} aria-hidden />
+          </button>
+        </div>
+      </main>
+
+      <aside
+        aria-label="Inspector"
+        className="mx mx-side aside m-3.5 flex flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0"
+      >
+        {act && picked.track ? (
+          <Inspector
+            a={act}
+            menu={menu}
+            trackId={picked.track.id}
+            clipId={picked.clip?.id}
+            tab={tab}
+            setTab={setTab}
+            openPopup={stripAct.openPopup}
+          />
+        ) : (
+          <>
+            <h2 className="m-0 font-display text-lg font-bold">Inspector</h2>
+            <p className="m-0 text-meta text-t2">Nothing selected</p>
+          </>
+        )}
+      </aside>
+
+      {popup && act && (
+        <PopupBox at={popAt} onClose={() => setPopup(null)}>
+          {popup.fx === "reference" ? (
+            <ReferencePopup
+              doc={doc}
+              title={
+                doc.master.reference ? mix?.takes[doc.master.reference.take_id]?.title : undefined
+              }
+              hear={hear}
+              setHear={setHear}
+              pick={(upload) => setPicking(upload ? "upload" : "reference")}
+              onDrag={onDrag}
+              onSet={onSet}
+            />
+          ) : (
+            (() => {
+              const t = doc.tracks.find((x) => x.id === popup.track);
+              return t ? (
+                <EffectPopup t={t} fx={popup.fx} doc={doc} onDrag={onDrag} onSet={onSet} />
+              ) : null;
+            })()
+          )}
+        </PopupBox>
+      )}
+
+      <GalleryPicker
+        open={!!picking}
+        onClose={() => setPicking(null)}
+        kind="audio"
+        max={picking === "add" ? Math.max(1, 16 - doc.tracks.length) : 1}
+        audioUpload={picking === "upload"}
+        title={picking === "add" ? "Add from Gallery" : "Reference"}
+        onPick={(ts) => {
+          const kind = picking;
+          setPicking(null);
+          if (!ts.length) return;
+          if (kind === "add") {
+            if (!mix) return void m.create(ts.map((t) => t.id));
+            edit(
+              addTakesOps(
+                doc,
+                ts.map((t) => ({
+                  id: t.id,
+                  title: t.title ?? "Track",
+                  seconds: t.audio?.duration_s ?? 0,
+                })),
+              ),
+            );
+          } else
+            onSet([
+              {
+                op: "master",
+                set: { reference: { take_id: ts[0].id, strength: 70, match: true } },
+              },
+            ]);
+        }}
+      />
+      {mix && (
+        <>
+          <ExportDialog
+            open={dialog === "export"}
+            onClose={() => setDialog(null)}
+            mix={mix}
+            length={lengthOf(doc)}
+            loop={loopSpan ? { name: loopSpan.s.name, from: loopSpan.from, to: loopSpan.to } : null}
+            wave={(() => {
+              const c = doc.tracks
+                .flatMap((t) => t.clips)
+                .sort((x, y) => y.out - y.in - (x.out - x.in))[0];
+              const tk = c && mix.takes[c.take_id];
+              return tk ? (
+                <MiniWave
+                  take={c.take_id}
+                  url={tk.url}
+                  seconds={tk.duration_s}
+                  from={c.in}
+                  to={c.out}
+                />
+              ) : null;
+            })()}
+          />
+          <SendDialog
+            open={dialog === "send" || dialog === "stems"}
+            stems={dialog === "stems"}
+            onClose={() => setDialog(null)}
+          />
+          <Versions
+            open={dialog === "versions"}
+            onClose={() => setDialog(null)}
+            mix={mix}
+            onRestore={m.restore}
+          />
+          <Modal
+            open={dialog === "delete"}
+            onClose={() => setDialog(null)}
+            title={`Delete ${mix.name}?`}
+            foot={{
+              actions: (
+                <button
+                  type="button"
+                  className="key danger"
+                  onClick={() => (setDialog(null), void m.remove())}
+                >
+                  Delete
+                </button>
+              ),
+            }}
+          >
+            <p className="m-0 text-meta text-t2">Its takes stay.</p>
+          </Modal>
+        </>
+      )}
+    </LevelsContext>
+  );
+}
+
+/** An effect popup at its chip, closed by Esc or a press outside it. */
+function PopupBox({
+  at,
+  onClose,
+  children,
+}: {
+  at: DOMRect | null;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !at) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = at.right + 8 + w > innerWidth ? Math.max(8, at.left - w - 8) : at.right + 8;
+    setPos({ left, top: Math.max(8, Math.min(innerHeight - h - 8, at.top - 40)) });
+  }, [at]);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const t = e.target as Element;
+      if (!ref.current?.contains(t) && !t.closest(".mx-fx, .mx-ms .st, dialog, [role=menu]"))
+        onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("pointerdown", down);
+    addEventListener("keydown", key);
+    return () => {
+      removeEventListener("pointerdown", down);
+      removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  return (
+    <div ref={ref} className="mx mx-pop" role="dialog" style={pos ?? { visibility: "hidden" }}>
+      {children}
+    </div>
+  );
+}
+
+/** The Inspector (MX1): the track's colour and name, Track | Clip, the clip's waveform, the source take, the strip's
+ * values (each opens its popup), Regenerate part and Show in Gallery. */
+function Inspector({
+  a,
+  menu,
+  trackId,
+  clipId,
+  tab,
+  setTab,
+  openPopup,
+}: {
+  a: Act;
+  menu: (on: string) => Item[];
+  trackId: string;
+  clipId?: string;
+  tab: "track" | "clip";
+  setTab: (t: "track" | "clip") => void;
+  openPopup: StripAct["openPopup"];
+}) {
+  const i = a.doc.tracks.findIndex((t) => t.id === trackId);
+  const t = a.doc.tracks[i];
+  if (!t) return null;
+  const c = (clipId && t.clips.find((x) => x.id === clipId)) || t.clips[0];
+  const take = c && a.mix.takes[c.take_id];
+  const showClip = tab === "clip" && c;
+  const row = (label: string, value: string, fx?: Effect, on?: boolean) => (
+    <button
+      key={label}
+      type="button"
+      className={`zrw${on ? " on" : ""}`}
+      onClick={(e) => fx && openPopup({ track: t.id, fx }, e.currentTarget.getBoundingClientRect())}
+      disabled={!fx}
+    >
+      <span>{label}</span>
+      <span className="grow" />
+      <span className="mono">{value}</span>
+    </button>
+  );
+  const lanes = Object.keys(t.automation ?? {}) as Lane[];
+  return (
+    <>
+      <div className="zsh">
+        <span className="mx-bar sq" style={stemVars(colourOf(t, i))} />
+        <h2 className="ttl m-0 truncate">{t.name}</h2>
+        <span className="grow" />
+        <button
+          type="button"
+          className="chip h-8 w-8 justify-center px-0"
+          aria-label="More"
+          onClick={(e) => openMenu(e, { title: t.name, items: menu(t.id) })}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </div>
+      <div className="seg" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "track"}
+          onClick={() => setTab("track")}
+        >
+          Track
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "clip"}
+          disabled={!c}
+          onClick={() => setTab("clip")}
+        >
+          Clip
+        </button>
+      </div>
+      {c && take && (
+        <MiniWave
+          take={c.take_id}
+          url={take.url}
+          seconds={take.duration_s}
+          from={c.in}
+          to={c.out}
+        />
+      )}
+      {take && (
+        <div className="zrw">
+          <span className="col">
+            <b className="font-medium">{take.title}</b>
+            <small>{t.stem ? `Stem · ${t.stem}` : clock(take.duration_s)}</small>
+          </span>
+        </div>
+      )}
+      {showClip ? (
+        <div className="col g8">
+          {row("Start", clock(c.at))}
+          {row("Length", clock(clipEnd(c) - c.at))}
+          {row("Level", `${dbText(c.gain_db ?? 0)} dB`)}
+          {row("Fade in", c.fade_in ? `${c.fade_in} s` : "Off")}
+          {row("Fade out", c.fade_out ? `${c.fade_out} s` : "Off")}
+          <button
+            type="button"
+            className="chip justify-center"
+            onClick={(e) => openMenu(e, { title: take?.title ?? c.id, items: menu(c.id) })}
+          >
+            Clip ›
+          </button>
+        </div>
+      ) : (
+        <div className="col g8">
+          {row("Volume", `${dbText(t.gain_db)} dB`)}
+          {row("Pan", panText(t.pan))}
+          {row("EQ", eqText(t), "eq", !!t.eq?.on)}
+          {row(
+            "Comp",
+            t.compressor ? chipValue(t, "compressor") : "Off",
+            "compressor",
+            !!t.compressor?.on,
+          )}
+          {row(
+            "Reverb",
+            t.reverb ? `${dbText(t.reverb.send_db)} dB` : "Off",
+            "reverb",
+            !!t.reverb?.on,
+          )}
+          {row("Delay", t.delay ? chipValue(t, "delay") : "Off", "delay", !!t.delay?.on)}
+          {row(
+            "Limiter",
+            t.limiter ? `${dbText(t.limiter.ceiling_db)} dB` : "Off",
+            "limiter",
+            !!t.limiter?.on,
+          )}
+          <button
+            type="button"
+            className={`zrw${a.lane?.track === t.id ? " on" : ""}`}
+            onClick={() => a.openLane(t.id, a.lane?.track === t.id ? null : (lanes[0] ?? "volume"))}
+          >
+            <span>Automation</span>
+            <span className="grow" />
+            <span className="mono">
+              {lanes.length
+                ? lanes.map((l) => LANES.find((x) => x[0] === l)![1]).join(" · ")
+                : "Off"}
+            </span>
+          </button>
+        </div>
+      )}
+      <span className="grow" />
+      <div className="col g8">
+        <button type="button" className="chip justify-center" aria-disabled title={NOT_YET}>
+          Regenerate part ›
+        </button>
+        {take && (
+          <button
+            type="button"
+            className="chip justify-center"
+            onClick={() => a.showTake(c.take_id)}
+          >
+            Show in Gallery
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

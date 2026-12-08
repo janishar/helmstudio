@@ -24,7 +24,8 @@
     "pdfjs-dist": "^6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "tone": "^15.1.22"
   },
   "devDependencies": {
     "@playwright/test": "1.64.1",
