@@ -200,11 +200,11 @@ describe("voice dialogs", () => {
     );
     const tick = within(dialog).getByRole("checkbox", { name: /I have the right/ });
     expect((tick as HTMLInputElement).checked).toBe(false);
-    expect(
-      within(dialog).getByRole("button", { name: "Save voice" }).hasAttribute("disabled"),
-    ).toBe(true);
+    expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
+      true,
+    );
     fireEvent.click(tick);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Save voice" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await screen.findByRole("dialog", { name: "Voice" }); // saved: back to the list, picked in Mine
     expect(made[0]).toMatchObject({
       kind: "voice",
@@ -239,12 +239,12 @@ describe("voice dialogs", () => {
     act(() => {
       o = ask({ kind: "design", ctx, text: "Low and warm, slow", name: "Narrator" });
     });
-    const dialog = await screen.findByRole("dialog", { name: "Design a voice" });
+    const dialog = await screen.findByRole("dialog", { name: "New voice" });
     expect(within(dialog).getByDisplayValue("Low and warm, slow")).toBeTruthy();
     expect(within(dialog).getByDisplayValue("Narrator")).toBeTruthy();
-    expect(
-      within(dialog).getByRole("button", { name: "Save as voice" }).hasAttribute("disabled"),
-    ).toBe(true); // a try first: Hear it is the user's click
+    expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
+      true,
+    ); // a try first: Hear it is the user's click
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(await o).toMatchObject({ status: "cancelled", text: "Design a voice · cancelled" });
   });

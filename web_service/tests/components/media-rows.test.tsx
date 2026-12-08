@@ -89,7 +89,7 @@ describe("MediaRows: the inspector's cards", () => {
     expect(within(items[1]).getByText("0:01.000 – 0:03.000")).toBeTruthy();
     expect(within(items[1]).getByText("2.0 s · 2 to 15 s")).toBeTruthy();
     // 8 + 2 seconds of 15
-    expect(screen.getByText("10.0 s of 15.0 s in all").className).toContain("text-t2");
+    expect(screen.getByText("10.0 / 15.0 s").className).toContain("text-t2");
     expect(screen.getByRole("button", { name: "Add video" })).toBeTruthy();
   });
 
@@ -98,7 +98,7 @@ describe("MediaRows: the inspector's cards", () => {
     const b = video(10);
     remember([a, b]);
     mount(videos, rowsOf({ take_id: a.id, in: 0, out: 10 }, { take_id: b.id, in: 0, out: 10 }));
-    expect(screen.getByText("20.0 s of 15.0 s in all").className).toContain("text-bad");
+    expect(screen.getByText("20.0 / 15.0 s").className).toContain("text-bad");
     expect(screen.getByText("the takes last 20.0 s in all; at most 15.0 s")).toBeTruthy();
   });
 
@@ -132,7 +132,7 @@ describe("MediaRows: the inspector's cards", () => {
     expect(screen.getByText("12.5 s · up to 15 s")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     // 12.5 + 2.0 (padded), not 13.4
-    expect(screen.getByText("14.5 s of 15.0 s in all").className).toContain("text-t2");
+    expect(screen.getByText("14.5 / 15.0 s").className).toContain("text-t2");
   });
 
   it("shows a deleted take as gone, with studio's not-found text", async () => {
@@ -215,7 +215,10 @@ describe("MediaRows: the inspector's cards", () => {
     remember([s]);
     const seen = mount(audios, [{ audio: { take_id: s.id, in: 0, out: 6 } }]);
     expect(screen.getByText("wav · 6.0 s")).toBeTruthy();
-    expect(screen.getByText(/Add audio also uploads wav,\s+mp3 or m4a/)).toBeTruthy();
+    // the uploads line is the add button's tooltip (RedesignCreateDeep CD5: fewer words)
+    expect(screen.getByRole("button", { name: "Add audio" }).title).toMatch(
+      /upload wav, mp3 or m4a/,
+    );
     fireEvent.keyDown(screen.getByRole("slider", { name: "In" }), { key: "ArrowRight" });
     const v = (seen.at(-1) as S<"RowItem">[])[0].audio as S<"MediaRef">;
     expect(v.in).toBeCloseTo(0.01, 9);
@@ -240,9 +243,13 @@ describe("MediaRows: the composer's chips", () => {
     remember([a]);
     const seen = mount(videos, rowsOf({ take_id: a.id, in: 0, out: 3 }), true);
     const chip = screen.getByRole("listitem", { name: `<Video 1>: ${a.title}` });
+    // RedesignCreateDeep CD5: the name and the part's length; its menu Play, Replace…, Show in Gallery, Remove
+    expect(within(chip).getByRole("button", { name: "<Video 1> menu" }).textContent).toBe(
+      "<Video 1> · 3.0 s",
+    );
     fireEvent.click(within(chip).getByRole("button", { name: "Remove <Video 1>" }));
     expect(seen.at(-1)).toEqual([]);
-    expect(screen.getByRole("button", { name: "Add video" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Video" })).toBeTruthy();
   });
 });
 
@@ -304,7 +311,7 @@ describe("MediaRows: a replaced sound (API 1.37; its texts the 1.47 rules)", () 
     expect(screen.getByText("3.0 s · cut to the video's 3.0 s")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
     // the total counts the video parts only
-    expect(screen.getByText("3.0 s of 15.0 s in all")).toBeTruthy();
+    expect(screen.getByText("3.0 / 15.0 s")).toBeTruthy();
   });
 
   it("says a soundtrack is read only with Replace, and clears it", () => {

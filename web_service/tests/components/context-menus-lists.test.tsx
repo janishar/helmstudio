@@ -143,7 +143,7 @@ describe("Libraries", () => {
     expect(await screen.findByRole("dialog", { name: "Delete my-sketch-style?" })).toBeTruthy();
   });
 
-  it("Create's Add LoRA: Add puts it on the stack; a LoRA that does not fit is greyed", async () => {
+  it("Create's Add LoRA: Use puts it on the stack; a LoRA that does not fit is greyed", async () => {
     answer("GET", { "/v1/studio/loras": () => ({ data: loraList }) });
     await reloadLoras();
     const onPick = vi.fn();
@@ -151,12 +151,12 @@ describe("Libraries", () => {
     render(
       <LoraPicker open onClose={onClose} family="qwen-image" max={4} taken={[]} onPick={onPick} />,
     );
-    const dialog = await screen.findByRole("dialog", { name: "Add LoRA" });
+    const dialog = await screen.findByRole("dialog", { name: "LoRAs" });
     rightClick((await within(dialog).findByText("new-upload")).closest("li")!);
-    expect(item("Add").getAttribute("aria-disabled")).toBe("true");
+    expect(item("Use").getAttribute("aria-disabled")).toBe("true");
     rightClick(within(dialog).getByText("my-sketch-style").closest("li")!);
-    expect(labels()).toEqual(["Add", "Rename", "Delete"]);
-    pick("Add");
+    expect(labels()).toEqual(["Use", "Rename…", "Delete"]);
+    pick("Use");
     expect(onPick).toHaveBeenCalledWith(["2c4e6a8b-1d3f-4a5b-9c7d-0e2f4a6b8c10"]);
     expect(onClose).toHaveBeenCalled();
   });

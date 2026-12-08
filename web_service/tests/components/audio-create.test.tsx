@@ -165,7 +165,8 @@ describe("Create on an audio workflow", () => {
     fireEvent.click(within(tabs).getByRole("tab", { name: "Voice" }));
     const composer = screen.getByRole("form", { name: "Composer" });
     const tile = await within(composer).findByRole("button", { name: "Voice: Pick a voice" });
-    expect(within(composer).getByRole("button", { name: /^Seed/ }).textContent).toBe("SeedRandom");
+    // the seed is the Inspector's Shape now (RedesignCreateDeep CD2), not a composer tile
+    expect(within(composer).queryByRole("button", { name: /^Seed/ })).toBeNull();
     expect(within(composer).queryByRole("button", { name: /^Elements/ })).toBeNull();
     expect(within(composer).queryByRole("button", { name: "Insert element" })).toBeNull();
     expect(within(composer).getByPlaceholderText("Type the words to speak")).toBeTruthy();
@@ -180,16 +181,18 @@ describe("Create on an audio workflow", () => {
 
     fireEvent.click(tile);
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    expect(within(dialog).getByRole("tab", { name: "Presets · 2" })).toBeTruthy();
-    expect(within(dialog).getByRole("tab", { name: "Mine · 0 fit" })).toBeTruthy();
-    // grouped by family, each with its count; Ryan greyed with the reason, his preview playable
-    expect(within(dialog).getByText("echo · 1 preset")).toBeTruthy();
-    expect(within(dialog).getByText("qwen3-tts · 1 preset")).toBeTruthy();
-    // a family none of whose voices fit is folded to one line with the reason (VoicePickerZonos3.dc.html)
-    const fold = within(dialog).getByRole("button", { name: /^qwen3-tts · 1 preset/ });
-    expect(fold.getAttribute("aria-expanded")).toBe("false");
-    expect(fold.textContent).toContain("Ryan is for qwen3-tts · none of these fit echo");
-    fireEvent.click(fold);
+    // RedesignCards 2.8 (open point 8 a): a tab per family with its count, the one that fits first, and Mine
+    expect(
+      within(dialog)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["echo 1", "qwen3-tts 1", "Mine 0 fit"]);
+    expect(within(dialog).getByRole("tab", { name: "echo 1" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    // a family none of whose voices fit says so once; Ryan greyed with the reason, his preview playable
+    fireEvent.click(within(dialog).getByRole("tab", { name: "qwen3-tts 1" }));
+    expect(within(dialog).getByText("None fit echo")).toBeTruthy();
     const r = within(dialog).getByRole("button", { name: /^Ryan/ });
     // greyed, still focusable, its reason read with it; a click picks nothing
     expect(r.getAttribute("aria-disabled")).toBe("true");
@@ -201,9 +204,10 @@ describe("Create on an audio workflow", () => {
     expect(within(dialog).getByText("0 / 1")).toBeTruthy();
     expect(within(dialog).getByRole("button", { name: "Play the preview of Ryan" })).toBeTruthy();
     expect(within(dialog).queryByRole("button", { name: "Play the preview of Ada" })).toBeNull();
-    // no design template among these workflows that takes only designed voices, but echo's takes them
-    expect(within(dialog).getByRole("button", { name: "Design a voice" })).toBeTruthy();
+    // no design template among these workflows that takes only designed voices, but echo's takes them: + New
+    expect(within(dialog).getByRole("button", { name: "New" })).toBeTruthy();
 
+    fireEvent.click(within(dialog).getByRole("tab", { name: "echo 1" }));
     fireEvent.click(within(dialog).getByRole("button", { name: /^Ada/ }));
     expect(within(dialog).getByText("1 / 1")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Use" }));
@@ -217,6 +221,24 @@ describe("Create on an audio workflow", () => {
       "prompt.text": "Hello there",
       "speak.voice": { voice_id: "echo/ada" },
     });
+  });
+
+  it("a take shown: the Inspector's Take tab is the Gallery's take panel (RedesignCreate S9)", async () => {
+    serve();
+    const t = audio(2, {
+      run_id: "r1",
+      url: "/files/u/x/a.wav",
+      audio: { duration_s: 2, sample_rate: 24000 },
+      made_with: { seed: 12 } as S<"Take">["made_with"],
+    });
+    start([t], [run({ outputs: [] })]);
+    const inspector = await screen.findByRole("complementary", { name: "Inspector" });
+    fireEvent.click(within(inspector).getByRole("tab", { name: "Take" }));
+    expect(within(inspector).getByRole("button", { name: "Use in ›" })).toBeTruthy();
+    expect(within(inspector).getByRole("button", { name: "Rename" })).toBeTruthy();
+    expect(within(inspector).getByRole("button", { name: "More" })).toBeTruthy();
+    fireEvent.click(within(inspector).getByRole("tab", { name: "Settings" }));
+    expect(within(inspector).queryByRole("button", { name: "Use in ›" })).toBeNull();
   });
 
   it("an audio take: the waveform stage, its badge, the sound tile, Add to timeline (API 1.32)", async () => {
@@ -273,17 +295,15 @@ describe("Create on an audio workflow", () => {
     start([], [run({ workflow_id: "echo-voice-over", status: "queued" })]);
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Design a voice" }));
-    const d = await screen.findByRole("dialog", { name: "Design a voice" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "New" }));
+    const d = await screen.findByRole("dialog", { name: "New voice" });
     const hear = within(d).getByRole("button", { name: "Hear it" });
     expect(hear.hasAttribute("disabled")).toBe(true);
-    expect(within(d).getByRole("button", { name: "Save as voice" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(within(d).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
     fireEvent.change(within(d).getByLabelText(/Describe the voice/), {
       target: { value: "Male, about 60" },
     });
-    fireEvent.change(within(d).getByLabelText("A line to hear it say"), {
+    fireEvent.change(within(d).getByLabelText("Line to say"), {
       target: { value: "The tide waits." },
     });
     fireEvent.change(within(d).getByLabelText("Name"), { target: { value: "Old captain" } });
@@ -405,13 +425,13 @@ describe("Create on an audio workflow", () => {
     expect(within(composer).getByRole("button", { name: /^Language/ }).textContent).toBe(
       "LanguageAuto",
     );
-    expect(within(composer).getByRole("button", { name: /^Seed/ }).textContent).toBe("SeedRandom");
+    expect(within(composer).queryByRole("button", { name: /^Seed/ })).toBeNull();
     const inspector = screen.getByRole("complementary", { name: "Inspector" });
     expect(
       within(inspector)
         .getAllByRole("heading")
         .map((h) => h.textContent),
-    ).toEqual(["Preset", "Inputs"]); // the voice leads as Inputs (CD2); Language and Seed are composer tiles only
+    ).toEqual(["Preset", "Inputs", "Shape"]); // the voice leads as Inputs, the seed is Shape (CD2); Language a tile
     expect(within(inspector).getByRole("button", { name: /^Voice/ }).textContent).toMatch(/^Voice/);
     expect(
       within(inspector).getByRole("button", { name: "Steady" }).getAttribute("aria-pressed"),
@@ -445,12 +465,12 @@ describe("Design a voice: closing and tries", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Design a voice" }));
-    const d = await screen.findByRole("dialog", { name: "Design a voice" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "New" }));
+    const d = await screen.findByRole("dialog", { name: "New voice" });
     fireEvent.change(within(d).getByLabelText(/Describe the voice/), {
       target: { value: "Male, about 60" },
     });
-    fireEvent.change(within(d).getByLabelText("A line to hear it say"), {
+    fireEvent.change(within(d).getByLabelText("Line to say"), {
       target: { value: "Hi." },
     });
     fireEvent.change(within(d).getByLabelText("Name"), { target: { value: "Old captain" } });
@@ -554,7 +574,7 @@ describe("Design a voice: closing and tries", () => {
     );
     fireEvent.click(await screen.findByRole("button", { name: "Voice: Pick a voice" }));
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
-    fireEvent.click(await within(dialog).findByRole("tab", { name: "Mine · 1 fit" }));
+    fireEvent.click(await within(dialog).findByRole("tab", { name: "Mine 1 fit" }));
     // the ⋯ opens the shared menu (RedesignCards 2.4), inside the dialog
     const more = within(dialog).getByRole("button", { name: "More for Old captain" });
     more.focus();
@@ -672,9 +692,13 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     expect(dot("Sound").style.background).toBe("var(--kind-sound)");
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const composer = screen.getByRole("form", { name: "Composer" });
-    const style = await within(composer).findByPlaceholderText(
-      "Style: genre, instruments, voice, mood",
-    );
+    // RedesignCreateDeep CD3: the style as tags; a comma ends one, × takes it off
+    const style = await within(composer).findByPlaceholderText("Style");
+    fireEvent.change(style, { target: { value: "lo-fi, piano" } });
+    expect(within(composer).getByRole("button", { name: "Remove lo-fi" })).toBeTruthy();
+    expect((style as HTMLInputElement).value).toBe(" piano");
+    fireEvent.click(within(composer).getByRole("button", { name: "Remove lo-fi" }));
+    fireEvent.change(style, { target: { value: "" } });
     fireEvent.change(style, { target: { value: "Warm lo-fi pop" } });
     // a tag goes in at the caret, on its own line
     const lyrics = within(composer).getByRole("textbox", { name: "Lyrics" }) as HTMLTextAreaElement;
@@ -694,25 +718,23 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     fireEvent.change(bigText, { target: { value: "first line\n[chorus]\nsecond" } });
     expect(lyrics.value).toBe("first line\n[chorus]\nsecond");
     fireEvent.click(within(big).getByRole("button", { name: "Done" }));
-    // Auto length and BPM share one chip ("Length · BPM"), its popup has one Auto for both
+    // Auto length and BPM share one chip ("Length · BPM"); its popup is a slider row each with its own Auto chip
     const chip = within(composer).getByRole("button", { name: "Length · BPM" });
     fireEvent.click(chip);
     const pop = await waitFor(() => popOf("Length · BPM"));
-    const auto = within(pop).getByRole("switch", { name: "Auto", hidden: true });
-    expect(auto.getAttribute("aria-checked")).toBe("true");
-    expect(within(pop).getByText("The plan picks both")).toBeTruthy();
-    fireEvent.click(auto);
+    const autos = () => within(pop).getAllByRole("button", { name: /: Auto$/, hidden: true });
+    expect(autos().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
+    autos().forEach((b) => fireEvent.click(b));
     await waitFor(() => expect(chip.textContent).toBe("0:01 · 30 BPM"));
-    fireEvent.click(within(pop).getByRole("switch", { name: "Auto", hidden: true }));
+    autos().forEach((b) => fireEvent.click(b));
     await waitFor(() => expect(chip.textContent).toBe("Length · BPM"));
     fireEvent.keyDown(document, { key: "Escape" });
     // Instrumental hides the lyrics; the run sends no lyrics then
     fireEvent.click(within(composer).getByRole("switch", { name: "Instrumental" }));
     expect(within(composer).queryByRole("textbox", { name: "Lyrics" })).toBeNull();
-    // one take a Generate (Music has no count of its own)
-    expect(within(composer).getByRole("group", { name: "Seeds to queue" }).textContent).toContain(
-      "1 / 4",
-    );
+    // one take a Generate (Music has no count of its own): "×1", up to 4
+    const seeds = within(composer).getByRole("group", { name: "Seeds to queue" });
+    expect([seeds.textContent, seeds.title]).toEqual(["×1", "Up to 4"]);
     fireEvent.click(composer.querySelector<HTMLButtonElement>('button[type="submit"]')!);
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].workflow_id).toBe("echo-music");
@@ -768,12 +790,12 @@ describe("Create's Music and Sound (frames 1-5)", () => {
       for (const t of within(tabs).getAllByRole("tab"))
         expect(t.getAttribute("aria-selected")).toBe(String(t.textContent === kind));
     }
-    // Music: the style keeps its share (flex-1), the lyrics take twice it
+    // Music: the style is one line of tags (RedesignCreateDeep CD3), the lyrics take the free height
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const lyricsBox = await within(composer).findByRole("textbox", { name: "Lyrics" });
     expect(row(lyricsBox).className).toContain("grow-[2]");
-    const style = within(composer).getByPlaceholderText("Style: genre, instruments, voice, mood");
-    expect(row(style).className).toContain("flex-1");
+    const style = within(composer).getByPlaceholderText("Style");
+    expect(row(style).className).not.toContain("flex-1");
     // Instrumental hides the lyrics: their box no longer grows
     fireEvent.click(within(composer).getByRole("switch", { name: "Instrumental" }));
     await waitFor(() =>
@@ -880,7 +902,7 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     const composer = screen.getByRole("form", { name: "Composer" });
     expect(
       (await within(composer).findByRole("group", { name: "How many variations" })).textContent,
-    ).toContain("4 / 8");
+    ).toContain("×4");
     // Avoid is a line on the composer; Match a video is a tile
     expect(within(composer).getByRole("textbox", { name: "Avoid" })).toBeTruthy();
     expect(within(composer).getByRole("button", { name: /Match a video/ })).toBeTruthy();

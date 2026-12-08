@@ -138,7 +138,7 @@ describe("RowsEditor: the References grid", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add from gallery" }));
     const dialog = screen.getByRole("dialog", { name: "Add from gallery", hidden: true });
     await waitFor(() => within(dialog).getByText(b.title, { selector: "b" }));
-    // docs/mock/GalleryPicker: the help line under the footer
+    // the help in the footer's (i) (RedesignCreateDeep CD11)
     expect(
       within(dialog).getByText(
         "Images only. Picks join the references in the order picked; the limit is what is left of the workflow's maximum (9 here, 1 already added).",
@@ -146,7 +146,7 @@ describe("RowsEditor: the References grid", () => {
     ).toBeTruthy();
     fireEvent.click(within(dialog).getByText(a.title, { selector: "b" }).closest("button")!);
     fireEvent.click(within(dialog).getByText(b.title, { selector: "b" }).closest("button")!);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add 2", hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add", hidden: true }));
     expect(idsOf(seen.at(-1))).toEqual([a.id, b.id]);
   });
 
@@ -214,7 +214,7 @@ describe("RefChips: the composer's image tiles", () => {
       .find((d) => (d as HTMLDialogElement).open)!;
     await waitFor(() => within(dialog).getByText(a.title, { selector: "b" }));
     fireEvent.click(within(dialog).getByText(a.title, { selector: "b" }).closest("button")!);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add 1", hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add", hidden: true }));
     expect(changes).toEqual([[last.key, a.id]]);
   });
 });
@@ -274,7 +274,7 @@ describe("RefChips: the First frame tile of keyframe rows", () => {
       .find((d) => (d as HTMLDialogElement).open)!;
     await waitFor(() => within(dialog).getByText(c.title, { selector: "b" }));
     fireEvent.click(within(dialog).getByText(c.title, { selector: "b" }).closest("button")!);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add 1", hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add", hidden: true }));
     expect(seen.at(-1)).toEqual([
       { image: { take_id: b.id }, seconds: 1 },
       { image: { take_id: c.id }, seconds: 0 },

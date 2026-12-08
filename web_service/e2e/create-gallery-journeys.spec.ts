@@ -430,9 +430,7 @@ test("j15 make a song: Music, a style and tagged lyrics, Generate; its sections 
 
   await page.goto("/");
   await page.getByRole("tab", { name: "Music" }).click();
-  await composer()
-    .getByPlaceholder("Style: genre, instruments, voice, mood")
-    .fill("Warm lo-fi pop");
+  await composer().getByPlaceholder("Style", { exact: true }).fill("Warm lo-fi pop");
   const lyrics = composer().getByRole("textbox", { name: "Lyrics" });
   await lyrics.click();
   await composer().getByRole("button", { name: "[verse]" }).click();

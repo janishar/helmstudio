@@ -455,7 +455,7 @@ describe("Timeline", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Add" })); // plan 62 S9
     fireEvent.click(screen.getByRole("button", { name: "Browse gallery" }));
     fireEvent.click(
-      within(await pick("Lighthouse", "Small waves")).getByRole("button", { name: "Add 2" }),
+      within(await pick("Lighthouse", "Small waves")).getByRole("button", { name: "Add" }),
     );
     await waitFor(() =>
       expect(adds).toEqual([{ take_ids: [pic.id] }, { take_ids: [waves.id], track: "A2" }]),

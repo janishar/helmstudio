@@ -458,6 +458,106 @@ export function insertAtCaret(id: string, value: string, handle: string, set: (v
   typeMention(el, value, s, el?.selectionEnd ?? s, handle, set);
 }
 
+/** The parts of a song's style ("lo-fi, piano, rain"): the words between commas, trimmed, none empty. */
+export const styleTags = (v: string) =>
+  v
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** A song's style as tags (RedesignCreateDeep CD3: "lo-fi × piano × rain|"): each word or phrase a chip with ×, the
+ * one being typed in the line after them; a comma or Enter ends a tag, Backspace on an empty line takes the last one
+ * back. The value stays the plain text the model reads, the tags joined by ", ". ⌘/Ctrl+Enter submits. */
+export function StyleTags({
+  id,
+  value,
+  onChange,
+  maxLength,
+  invalid,
+  describedBy,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  maxLength?: number;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
+  const [draft, setDraft] = useState("");
+  const parts = styleTags(value);
+  // the line being typed is the value's last part (a value set elsewhere is all tags)
+  const tags =
+    draft.trim() && parts[parts.length - 1] === draft.trim() ? parts.slice(0, -1) : parts;
+  const put = (ts: string[], d: string) => {
+    onChange([...ts, d.trim()].filter(Boolean).join(", ").slice(0, maxLength));
+    setDraft(d);
+  };
+  return (
+    <div
+      className="flex min-h-11 flex-wrap items-center gap-1.5"
+      onClick={(e) => e.target === e.currentTarget && document.getElementById(id)?.focus()}
+    >
+      {tags.map((t, i) => (
+        <span
+          key={`${t}-${i}`}
+          className="inline-flex h-7 items-center gap-1 rounded-lg bg-s5 pr-1 pl-2.5 text-[13px]"
+        >
+          {t}
+          <button
+            type="button"
+            aria-label={`Remove ${t}`}
+            onClick={() =>
+              put(
+                tags.filter((_, j) => j !== i),
+                draft,
+              )
+            }
+            className="grid size-5 place-items-center rounded-md text-t2 hover:text-t1"
+          >
+            ×
+          </button>
+        </span>
+      ))}
+      <input
+        id={id}
+        value={draft}
+        placeholder={tags.length ? "" : "Style"}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(e) => {
+          const v = e.target.value;
+          // a comma ends the tag (a pasted list makes several)
+          if (v.includes(",")) {
+            const more = v.split(",");
+            put(
+              [
+                ...tags,
+                ...more
+                  .slice(0, -1)
+                  .map((x) => x.trim())
+                  .filter(Boolean),
+              ],
+              more.pop()!,
+            );
+          } else put(tags, v);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.currentTarget.form?.requestSubmit();
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            if (draft.trim()) setDraft("");
+          } else if (e.key === "Backspace" && !draft && tags.length) {
+            e.preventDefault();
+            put(tags.slice(0, -1), tags[tags.length - 1]);
+          }
+        }}
+        className="h-8 min-w-24 flex-1 border-0 bg-transparent text-[15px] text-t1 outline-0 placeholder:text-t2"
+      />
+    </div>
+  );
+}
+
 /** `[tag]` put into `value` at [start, end), on a line of its own: the text and where the caret goes after it. */
 export function withTag(value: string, start: number, end: number, tag: string) {
   const before = value.slice(0, start);
@@ -526,19 +626,20 @@ export function LyricsBox({
         aria-label={`${label} tags`}
         className="flex flex-wrap items-center gap-1.5"
       >
-        <span className="heading mr-1">{label}</span>
-        {!hidden &&
-          tags.map((t) => (
-            <button
-              key={t}
-              type="button"
-              title={`Put [${t}] at the cursor`}
-              onClick={() => put(t)}
-              className="mono h-[26px] rounded-[7px] border border-dashed border-dash bg-transparent px-2 text-[11px] text-t2"
-            >
-              [{t}]
-            </button>
-          ))}
+        <b className="mr-1 text-[13px]">{label}</b>
+        {tags.map((t) => (
+          <button
+            key={t}
+            type="button"
+            title={`Put [${t}] at the cursor`}
+            aria-label={`[${t}]`}
+            disabled={hidden}
+            onClick={() => put(t)}
+            className="h-[26px] rounded-[7px] bg-s4 px-2 text-[12px] text-t1 disabled:opacity-45"
+          >
+            + {t}
+          </button>
+        ))}
         {instrumental && (
           <label className="ml-auto flex items-center gap-2 text-[13px] text-t2">
             Instrumental
@@ -613,6 +714,11 @@ export function LyricsBox({
             )}
           />
         </div>
+      )}
+      {hidden && instrumental?.on && (
+        <span aria-hidden className="py-1 text-[14px] text-t2">
+          Instrumental
+        </span>
       )}
       {error && <span className="text-[12px] text-bad">{error}</span>}
     </div>

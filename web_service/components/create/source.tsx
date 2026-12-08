@@ -5,12 +5,24 @@
 // the In / Out readouts, keyboard nudges by frame, the stretch the family's frame grid snaps it to). An extension
 // (a node's `seconds` and `direction`) shows what it adds. The numbers come from lib/source (check.py's maps).
 import { useEffect, useRef, useState } from "react";
-import { ImageOff, Pause, Play, Video, X } from "lucide-react";
+import {
+  Eye,
+  ImageOff,
+  Pause,
+  Play,
+  Plus,
+  Replace,
+  Scissors,
+  Trash2,
+  Video,
+  X,
+} from "lucide-react";
+import { key, openMenu, type Item as MenuEntry } from "@/components/context-menu";
 import { Info } from "@/components/kit";
 import { TextArea } from "@/components/expand-text";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { ItemFields } from "@/components/create/rows";
-import { Bars, Sections } from "@/components/create/audio";
+import { Bars, Sections, usePlayer } from "@/components/create/audio";
 import { api, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import type { Opener } from "@/components/create/refs";
@@ -989,16 +1001,22 @@ export function MediaRows({
   onChange,
   compact = false,
   sound,
+  onPart,
 }: {
   f: Field;
   raw: Raw | undefined;
   error?: string;
   onChange: Change;
   compact?: boolean;
+  /** a chip's Set part…: opens the Inspector at this input, where each part is trimmed */
+  onPart?: () => void;
   /** API 1.47: the node's rows of media and clip length, for "3.0 s of 15.0 s sound · 1 of 3 sound inputs" */
   sound?: ReturnType<typeof soundRowsOf>;
 }) {
   const [picking, setPicking] = useState(false);
+  // a chip's Replace…: the row whose take the picker swaps
+  const [replacing, setReplacing] = useState<number | null>(null);
+  const { playing, toggle } = usePlayer();
   const list = useRef<HTMLOListElement>(null);
   const p = f.param;
   const [k, spec] = mediaItem(p)!;
@@ -1038,17 +1056,25 @@ export function MediaRows({
   }, 0);
   const picker = (
     <GalleryPicker
-      open={picking}
-      onClose={() => setPicking(false)}
-      max={Math.max(room, 0)}
-      title={`Add ${noun}`}
+      open={picking || replacing !== null}
+      onClose={() => {
+        setPicking(false);
+        setReplacing(null);
+      }}
+      max={replacing !== null ? 1 : Math.max(room, 0)}
+      title={replacing !== null ? `Replace ${label(replacing)}` : `Add ${noun}`}
       kind={audio ? null : "video"}
       only={(t) => pickable(spec, t)}
       sub={(t) => takeFacts(t, audio)}
       audioUpload={audio}
       onPick={(ts) => {
         remember(ts);
-        set((old) => [...old, ...ts.map((t) => ({ [k]: picked(spec, t) }))].slice(0, max));
+        const at = replacing;
+        if (at !== null)
+          set((old) =>
+            old.map((it, j) => (j === at && ts[0] ? { ...it, [k]: picked(spec, ts[0]) } : it)),
+          );
+        else set((old) => [...old, ...ts.map((t) => ({ [k]: picked(spec, t) }))].slice(0, max));
       }}
     />
   );
@@ -1057,13 +1083,21 @@ export function MediaRows({
       type="button"
       aria-haspopup="dialog"
       onClick={() => setPicking(true)}
+      title={audio ? "Audio takes and videos with sound; or upload wav, mp3 or m4a" : undefined}
       className={
         compact
-          ? "h-8 rounded-lg border border-dashed border-dash bg-transparent px-2.5 text-[12px] text-t2"
+          ? "ghost h-8 px-2.5 text-[12px]"
           : "h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
       }
     >
-      Add {noun}
+      {compact ? (
+        <>
+          <Plus size={12} aria-hidden />
+          {noun[0].toUpperCase() + noun.slice(1)}
+        </>
+      ) : (
+        `Add ${noun}`
+      )}
     </button>
   );
   const remove = (i: number) => set((old) => old.filter((_, j) => j !== i));
@@ -1090,21 +1124,91 @@ export function MediaRows({
     );
   };
 
+  /** A media chip's menu (RedesignCreateDeep CD5): Play, Replace…, Set part… (where a part is trimmed), Show in
+   * Gallery, Remove ⌫. */
+  const chipMenu = (i: number): { title: string; items: MenuEntry[] } => {
+    const v = refs[i];
+    const t = v ? get(v.take_id) : undefined;
+    const url = t ? safeUrl(t.url) : undefined;
+    return {
+      title: label(i),
+      items: [
+        {
+          id: "media.play",
+          label: playing === `m${i}` ? "Pause" : "Play",
+          icon: playing === `m${i}` ? Pause : Play,
+          off: url ? undefined : "Not loaded",
+          onPick: () => url && toggle(`m${i}`, v?.in ? `${url}#t=${v.in},${v.out ?? ""}` : url),
+        },
+        { id: "media.replace", label: "Replace…", icon: Replace, onPick: () => setReplacing(i) },
+        spec.trim &&
+          onPart && {
+            id: "media.set_part",
+            label: "Set part…",
+            icon: Scissors,
+            onPick: onPart,
+          },
+        {
+          id: "media.show_in_gallery",
+          label: "Show in Gallery",
+          icon: Eye,
+          onPick: () => void window.open("/gallery", "_self"),
+        },
+        "-",
+        {
+          id: "media.remove",
+          label: "Remove",
+          icon: Trash2,
+          keys: key("Delete"),
+          danger: true,
+          onPick: () => remove(i),
+        },
+      ],
+    };
+  };
+
   if (compact)
     return (
       <>
         <div role="list" aria-label={p.label ?? p.name} className="contents">
           {refs.map((v, i) => {
             const t = v ? get(v.take_id) : undefined;
+            const part = v && t ? partOf(v, factsOf(t).duration_s ?? 0, spec) : null;
+            const url = t ? safeUrl(t.url) : undefined;
             return (
               <div
                 key={i}
                 role="listitem"
                 aria-label={`${label(i)}: ${t ? t.title : t === null ? "gone" : "loading"}`}
+                onContextMenu={(e) => openMenu(e, chipMenu(i))}
                 className="flex h-8 items-center gap-1.5 rounded-lg bg-s5 pr-1 pl-1 text-[12px]"
               >
-                {thumbOf(t, "h-6 w-9 shrink-0 rounded")}
-                <span className="mono">{label(i)}</span>
+                {audio ? (
+                  <button
+                    type="button"
+                    aria-label={`${playing === `m${i}` ? "Pause" : "Play"} ${label(i)}`}
+                    disabled={!url}
+                    onClick={() => url && toggle(`m${i}`, url)}
+                    className="grid size-6 shrink-0 place-items-center rounded text-t1 disabled:text-t2"
+                  >
+                    {playing === `m${i}` ? (
+                      <Pause size={12} aria-hidden />
+                    ) : (
+                      <Play size={12} aria-hidden className="fill-current" />
+                    )}
+                  </button>
+                ) : null}
+                {thumbOf(t, audio ? "h-5 w-7 shrink-0 rounded" : "h-6 w-9 shrink-0 rounded")}
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-label={`${label(i)} menu`}
+                  onClick={(e) => openMenu(e, chipMenu(i))}
+                  className="mono whitespace-nowrap"
+                >
+                  {label(i)}
+                  {part ? ` · ${(part[1] - part[0]).toFixed(1)} s` : ""}
+                </button>
                 <button
                   type="button"
                   aria-label={`Remove ${label(i)}`}
@@ -1249,17 +1353,11 @@ export function MediaRows({
           <span
             className={`mono text-[12px] ${total > p.max_total_s + 1e-9 ? "text-bad" : "text-t2"}`}
           >
-            {total.toFixed(1)} s of {p.max_total_s.toFixed(1)} s in all
+            {total.toFixed(1)} / {p.max_total_s.toFixed(1)} s
           </span>
         )
       )}
       {addButton}
-      {audio && (
-        <span className="text-[12px] text-t2">
-          Audio takes and videos with sound come from the gallery; Add audio also uploads wav, mp3
-          or m4a.
-        </span>
-      )}
       {(error || (own && !own.startsWith("row "))) && (
         <span
           id={`f-${f.key.replace(/[^a-z0-9_]/gi, "-")}-err`}

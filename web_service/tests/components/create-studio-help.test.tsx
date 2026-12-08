@@ -155,7 +155,7 @@ describe("Create: the Studio block's help, preset order and planned peak", () =>
       .find((d) => (d as HTMLDialogElement).open)!;
     await waitFor(() => within(dialog).getByText(frame.title, { selector: "b" }));
     fireEvent.click(within(dialog).getByText(frame.title, { selector: "b" }).closest("button")!);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Add 1", hidden: true }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add", hidden: true }));
     await waitFor(() =>
       expect(within(composer).getByRole("button", { name: `Frames: ${frame.title}` })).toBeTruthy(),
     );

@@ -72,7 +72,7 @@ export function RunOnChip({
         popover="auto"
         role="menu"
         aria-label="Run on"
-        className="pop w-85 p-2"
+        className="pop min-w-60 p-2"
         style={
           {
             positionAnchor: `--${id}`,
@@ -81,8 +81,8 @@ export function RunOnChip({
           } as React.CSSProperties
         }
       >
+        {/* RedesignCreateDeep CD13: one line a row, the machine's line on the right */}
         <div className="flex flex-col gap-0.5">
-          <span className="heading px-3 pt-1 pb-0.5">Run on</span>
           <button
             type="button"
             role="menuitemradio"
@@ -90,8 +90,8 @@ export function RunOnChip({
             className="mi"
             onClick={() => pick("")}
           >
-            <span>
-              Auto<small>picks a free machine</small>
+            <span className="grow !flex-row items-baseline gap-6">
+              Auto<small className="ml-auto font-sans text-[12px]">picks a free machine</small>
             </span>
             {/* board b1: "no runner for mlx"; e: the busy machine Auto would wait for */}
             {env && list.length > 0 && !list.some((x) => x.envs.includes(env)) ? (
@@ -112,9 +112,9 @@ export function RunOnChip({
                 className="mi"
                 onClick={() => !why && pick(x.host)}
               >
-                <span>
+                <span className="grow !flex-row items-baseline gap-6">
                   {x.label}
-                  <small>{x.sub}</small>
+                  <small className="ml-auto text-[12px]">{x.sub}</small>
                 </span>
                 {why ? <em>{why}</em> : anyBusy && <em>{x.busy ? "busy" : "free"}</em>}
               </button>
