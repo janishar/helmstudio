@@ -12,9 +12,12 @@ Inspector's Range, Regenerating and Versions, the crossfade mark and the version
   section under the playhead within the clip). Edges snap to the beat when the mix has a bpm, else to 0.1 s.
 - `rg-rng`: absolute in the lane (`top/bottom 2px`), 9px corners, 2px `t1` border, `t1` at 18% fill; handles `i.l` /
   `i.r` 6 × 20 `t1` bars (drag an edge, kept inside the clip).
-- `rg-bar` above the first lane it is on (`top −42px`): a pill `s2`, 1px `s5`, the times in mono 11px `t2`, then a
+- `rg-bar` on the first lane it is on, right of the range (`top 4px`, `left` = the range's end + 8px; user test
+  2026-12-09: above, it sat on the lane over): a pill `s2`, 1px `s5`, the times in mono 11px `t2`, then a
   28px `key` "Regenerate". Right-click the range: Repaint section · Cover · New take · New part · Clear (Esc). Esc clears it.
-- Inspector, Clip tab: **Range** head (`mx-ih`), From and To rows in m:ss.t (`mx-iv`).
+- Inspector, Clip tab: one **Range** row, "0:48.0 – 1:20.0" (m:ss.t, `mx-iv`).
+- Lanes (`mx-lt`) are isolated: the range, its bar, clips and badges never draw over the sticky lane heads (z 5); a
+  sticky corner (`mx-cor`) covers the ruler and sections left of the lanes when scrolled sideways.
 
 ## Regenerate popover (RG2, RG5)
 
@@ -34,8 +37,9 @@ Inspector's Range, Regenerating and Versions, the crossfade mark and the version
   vocals · Drums · Bass · Guitar · Keyboard · Percussion · Strings ✓ · Synth · FX · Brass · Woodwinds) instead of Via
   ▾. Stem only adds the `warn` line "May add
   other instruments".
-- Foot: "≈ 0:16" (mono `t2`, studio's estimate twin, × takes), or the refusal in `bad` ("Range 3-90 s", studio's
-  answer); ghost Cancel; the `key` named by the mode.
+- Foot: the Modal footer (`mfoot rg-ft`): "≈ 0:16" (`mfoot-st`, studio's estimate twin, × takes), or the refusal in
+  `bad` ("Range 3-90 s", studio's answer), wrapping inside; ghost Cancel and the `key` named by the mode, both 40px
+  (`h-key`), on one line.
 
 ## Running (RG3)
 

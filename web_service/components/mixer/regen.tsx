@@ -330,12 +330,16 @@ export function RegenPopover({
       {v === "stem" && stem && mode !== "new_part" && (
         <small className="rg-warn">May add other instruments</small>
       )}
-      <div className="row g8">
-        <span className={bad || error ? "rg-err" : "zdim"} role={error ? "alert" : undefined}>
+      {/* the dialog footer (Modal, row 41): a reason wraps inside, Cancel and the key stay on one line at 40 px */}
+      <div className="mfoot rg-ft">
+        <span
+          className={`mfoot-st${bad || error ? " rg-err" : ""}`}
+          role={error ? "alert" : undefined}
+        >
           {bad || error || `≈ ${clock(est)}`}
         </span>
         <span className="grow" />
-        <button type="button" className="ghost" onClick={onClose}>
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
         <button type="button" className="key" disabled={!!bad || busy} onClick={() => void go()}>
@@ -346,21 +350,15 @@ export function RegenPopover({
   );
 }
 
-/** The Inspector's Range (RG1): From and To of the range on the picked clip. */
+/** The Inspector's Range (RG1): from – to of the range on the picked clip, one row. */
 export function RangeRows({ range }: { range: Range }) {
   return (
-    <div className="col g8">
-      <h3 className="mx-ih">Range</h3>
-      <div className="zrw">
-        <span>From</span>
-        <span className="grow" />
-        <span className="mono mx-iv">{clockTenths(range.from)}</span>
-      </div>
-      <div className="zrw">
-        <span>To</span>
-        <span className="grow" />
-        <span className="mono mx-iv">{clockTenths(range.to)}</span>
-      </div>
+    <div className="zrw">
+      <span>Range</span>
+      <span className="grow" />
+      <span className="mono mx-iv">
+        {clockTenths(range.from)} – {clockTenths(range.to)}
+      </span>
     </div>
   );
 }

@@ -148,6 +148,8 @@
 .mx .mx-lt {
   position: relative;
   flex: 1;
+  /* clips, the range, its bar and badges stack inside the lane: never over the sticky heads (user test 2026-12-09) */
+  isolation: isolate;
 }
 .mx .mx-cl {
   position: absolute;
@@ -1106,7 +1108,17 @@
 .mx .mx-lh {
   position: sticky;
   left: 0;
-  z-index: 3;
+  z-index: 5; /* over the playhead (4) when scrolled sideways */
+  background: var(--s1);
+}
+/* the corner left of the ruler and sections: covers their labels and the playhead scrolled under the heads */
+.mx .mx-cor {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  width: 132px;
+  height: 53px;
+  margin-bottom: -53px;
   background: var(--s1);
 }
 .mx .mx-ph {
@@ -1423,6 +1435,18 @@
 }
 
 /* ---- the Inspector */
+/* the Inspector's body under its name and tabs: scrolls in the panel; nothing in it squashes */
+.mx-side .mx-isc {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.mx-side .mx-isc > * {
+  flex-shrink: 0;
+}
 .mx-side .zsh {
   display: flex;
   align-items: center;
@@ -1572,7 +1596,7 @@
 }
 .mx .rg-bar {
   position: absolute;
-  top: -42px;
+  top: 4px; /* on the range's own lane, right of it (user test 2026-12-09: above, it sat on the lane over) */
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1693,6 +1717,11 @@
 .mx .rg-sl input {
   flex: 1;
   accent-color: var(--a1);
+}
+/* the popover's footer: the Modal footer (.mfoot) inside the popover's 14 px padding */
+.mx .rg-ft {
+  margin: 0 -14px -14px;
+  padding: 12px 14px 14px;
 }
 .mx .rg-err {
   font-size: 12px;

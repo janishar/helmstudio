@@ -27,7 +27,7 @@ import {
   sectionHue,
   sectionSpans,
   stemVars,
-  versionsOf,
+  clipVersions,
   type Clip,
   type Lane,
   type Mix,
@@ -137,12 +137,14 @@ export function Tracks({
         }}
       >
         <div ref={phRef} className="mx-in" style={{ width, "--ph": "0px" } as React.CSSProperties}>
+          <div className="mx-cor" aria-hidden />
           <div
             className="mx-rul"
             style={{ "--tk": `${step * pps}px` } as React.CSSProperties}
             onPointerDown={scrub}
           >
-            {Array.from({ length: Math.ceil(a.length / step) + 1 }, (_, i) => (
+            {/* labels to the mix's end, none past it (user test 2026-12-09: 7:00 on a 6:05 mix) */}
+            {Array.from({ length: Math.floor(a.length / step + 1e-9) + 1 }, (_, i) => (
               <span key={i} style={{ left: i * step * pps }}>
                 {rulerLabel(i * step, step)}
               </span>
@@ -286,7 +288,7 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
   );
 }
 
-/** The range on this lane's clip (RG1): a ringed span with two edge handles, and above the first lane it is on, its
+/** The range on this lane's clip (RG1): a ringed span with two edge handles, and right of it on the first lane it is on, its
  * times and Regenerate. Right-click: the range menu. */
 function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
   const r = a.range;
@@ -328,7 +330,7 @@ function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
         <i className="r" aria-label="Range end" onPointerDown={(e) => edge(e, "to")} />
       </span>
       {top && (
-        <span className="rg-bar" style={{ left: Math.max(0, r.from * a.pps - 10) }}>
+        <span className="rg-bar" style={{ left: r.to * a.pps + 8 }}>
           <span className="mono">
             {clock(r.from)} – {clock(r.to)}
           </span>
@@ -417,7 +419,7 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
       { once: true },
     );
   };
-  const vs = versionsOf(a.mix, c.take_id);
+  const vs = clipVersions(a.mix, a.doc, c);
   /** ⌥ drag on the clip draws a range on it (RG1), snapped */
   const drawRange = (e: React.PointerEvent) => {
     const el = e.currentTarget as HTMLElement;

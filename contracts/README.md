@@ -2122,7 +2122,7 @@ unchanged; a video never fills them.
   s` (both `%.1f`; a whole take); `take <id> has <n> frames; this input takes at most <max_frames>`; `the part lasts
   <d> s; this input takes at most <max_s> s` (`%.1f`; out − in with `trim`); `this input takes the whole take (no in or out)` (in/out without `trim`); `in must be
   before out`; `out <x> is past the take's end <d>` (both `%.1f`). A span: `start must be before end`; `end <e> is past
-  the clip's end <d>` (both `%.1f`; d = the source's duration); `this workflow has no single video source`. Reference: `media_fit`
+  the clip's end <d>` (both `%.1f`; d = the source's duration: the one video param, else the one audio param, else (API 1.156) the shortest audio item of a rows param, as Lego's context); `this workflow has no single video source`. Reference: `media_fit`
   (`fixtures/video/uses.json`). In `cmd.run.execute` a media value is defs `media` (key, kind, content type, bytes,
   etag, the video facts or the audio duration, and the snapped `in` / `out` of a trim param); the claim-check rules of
   Image inputs hold. **Lineage**: `parents` add every media value's take (input order); `made_with.inputs` keep the

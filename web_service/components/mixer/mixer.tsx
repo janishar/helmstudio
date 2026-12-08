@@ -70,6 +70,7 @@ import {
   snapTime,
   splitStems,
   stopRegen,
+  clipVersions,
   versionsOf,
 } from "@/lib/mixer";
 import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
@@ -552,8 +553,10 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   // the picked clip's versions (RG4): the one heard (a preview, not saved), A the original, B the newest or the last
   // heard that is not the original
   const selClip = sel.length === 1 ? find(doc, sel[0]).clip : undefined;
-  const selTake = selClip?.take_id;
-  const vs = useMemo(() => (selTake && mix ? versionsOf(mix, selTake) : []), [mix, selTake]);
+  const vs = useMemo(
+    () => (selClip && mix ? clipVersions(mix, doc, selClip) : []),
+    [mix, doc, selClip],
+  );
   const heardTake = (selClip && heard?.clip === selClip.id && heard.take) || selClip?.take_id;
   const bTake =
     selClip && vs.length > 1
@@ -660,7 +663,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           `${l}${t[fx]!.on ? "" : " (bypassed)"} ${chipValue(t, fx)}`.trim(),
         ),
         clips: t.clips.map((c) => {
-          const v = mix ? versionsOf(mix, c.take_id) : [];
+          const v = mix ? clipVersions(mix, doc, c) : [];
           return {
             id: c.id,
             at: c.at,
@@ -1405,11 +1408,14 @@ function Inspector({
   const showClip = tab === "clip" && c;
   const g = c ? regensOn(a.mix, c.id)[0] : undefined;
   const rng = c && a.range?.clips.includes(c.id) ? a.range : null;
-  const row = (label: string, value: string) => (
+  // two values a row (Start · Length, Fade in · out): the clip tab fits the panel (user test 2026-12-09)
+  const row = (label: string, value: string, label2?: string, value2?: string) => (
     <div key={label} className="zrw">
       <span>{label}</span>
-      <span className="grow" />
       <span className="mono">{value}</span>
+      <span className="grow" />
+      {label2 && <span>{label2}</span>}
+      {label2 && <span className="mono">{value2}</span>}
     </div>
   );
   return (
@@ -1446,89 +1452,95 @@ function Inspector({
           Clip
         </button>
       </div>
-      {c && take && (
-        <MiniWave
-          take={c.take_id}
-          url={take.url}
-          seconds={take.duration_s}
-          from={c.in}
-          to={c.out}
-        />
-      )}
-      {take && (
-        <div className="zrw">
-          <span className="col">
-            <b className="font-medium">{take.title}</b>
-            <small>{t.stem ? `Stem · ${t.stem}` : clock(take.duration_s)}</small>
-          </span>
-        </div>
-      )}
-      {showClip ? (
+      {/* the name and tabs stay; the rest scrolls inside the panel, never the page (user test 2026-12-09) */}
+      <div className="mx-isc">
+        {c && take && (
+          <MiniWave
+            take={c.take_id}
+            url={take.url}
+            seconds={take.duration_s}
+            from={c.in}
+            to={c.out}
+          />
+        )}
+        {take && (
+          <div className="zrw">
+            <span className="col">
+              <b className="font-medium">{take.title}</b>
+              <small>{t.stem ? `Stem · ${t.stem}` : clock(take.duration_s)}</small>
+            </span>
+          </div>
+        )}
+        {showClip ? (
+          <div className="col g8">
+            {row("Start", clock(c.at), "Length", clock(clipEnd(c) - c.at))}
+            {row("Level", `${dbText(c.gain_db ?? 0)} dB`)}
+            {row(
+              "Fade in",
+              c.fade_in ? `${c.fade_in} s` : "Off",
+              "Out",
+              c.fade_out ? `${c.fade_out} s` : "Off",
+            )}
+            <button
+              type="button"
+              className="chip justify-center"
+              onClick={(e) => openMenu(e, { title: take?.title ?? c.id, items: menu(c.id) })}
+            >
+              Clip ›
+            </button>
+            {rng && <RangeRows range={rng} />}
+            {g && <RegenRows g={g} stop={() => stop(g.id)} />}
+            {versions.length > 1 && c.id === clipId && (
+              <VersionRows
+                versions={versions}
+                saved={c.take_id}
+                heard={heard}
+                b={b}
+                hear={(take) => hear(c.id, take)}
+                use={(take) => onSet([{ op: "clip", id: c.id, set: { take_id: take } }])}
+              />
+            )}
+          </div>
+        ) : (
+          <TrackRows
+            t={t}
+            lane={a.lane}
+            openLane={a.openLane}
+            openPopup={openPopup}
+            onDrag={onDrag}
+            onSet={onSet}
+          />
+        )}
+        <span className="grow" />
         <div className="col g8">
-          {row("Start", clock(c.at))}
-          {row("Length", clock(clipEnd(c) - c.at))}
-          {row("Level", `${dbText(c.gain_db ?? 0)} dB`)}
-          {row("Fade in", c.fade_in ? `${c.fade_in} s` : "Off")}
-          {row("Fade out", c.fade_out ? `${c.fade_out} s` : "Off")}
-          <button
-            type="button"
-            className="chip justify-center"
-            onClick={(e) => openMenu(e, { title: take?.title ?? c.id, items: menu(c.id) })}
-          >
-            Clip ›
-          </button>
-          {rng && <RangeRows range={rng} />}
-          {g && <RegenRows g={g} stop={() => stop(g.id)} />}
-          {versions.length > 1 && c.id === clipId && (
-            <VersionRows
-              versions={versions}
-              saved={c.take_id}
-              heard={heard}
-              b={b}
-              hear={(take) => hear(c.id, take)}
-              use={(take) => onSet([{ op: "clip", id: c.id, set: { take_id: take } }])}
-            />
+          {c &&
+            (() => {
+              const it = regenItem({ ...a, playhead: now() }, "clip", c) as MenuItem;
+              return (
+                <button
+                  type="button"
+                  className="chip justify-center"
+                  aria-haspopup="menu"
+                  aria-disabled={!!it.off || undefined}
+                  title={it.off}
+                  onClick={(e) =>
+                    !it.off && openMenu(e, { title: "Regenerate part", items: it.items ?? [] })
+                  }
+                >
+                  Regenerate part ›
+                </button>
+              );
+            })()}
+          {take && (
+            <button
+              type="button"
+              className="chip justify-center"
+              onClick={() => a.showTake(c.take_id)}
+            >
+              Show in Gallery
+            </button>
           )}
         </div>
-      ) : (
-        <TrackRows
-          t={t}
-          lane={a.lane}
-          openLane={a.openLane}
-          openPopup={openPopup}
-          onDrag={onDrag}
-          onSet={onSet}
-        />
-      )}
-      <span className="grow" />
-      <div className="col g8">
-        {c &&
-          (() => {
-            const it = regenItem({ ...a, playhead: now() }, "clip", c) as MenuItem;
-            return (
-              <button
-                type="button"
-                className="chip justify-center"
-                aria-haspopup="menu"
-                aria-disabled={!!it.off || undefined}
-                title={it.off}
-                onClick={(e) =>
-                  !it.off && openMenu(e, { title: "Regenerate part", items: it.items ?? [] })
-                }
-              >
-                Regenerate part ›
-              </button>
-            );
-          })()}
-        {take && (
-          <button
-            type="button"
-            className="chip justify-center"
-            onClick={() => a.showTake(c.take_id)}
-          >
-            Show in Gallery
-          </button>
-        )}
       </div>
     </>
   );

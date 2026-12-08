@@ -42,7 +42,7 @@ import {
   resetOp,
   sectionSpans,
   versionWord,
-  versionsOf,
+  clipVersions,
   type Clip,
   type Effect,
   type Lane,
@@ -433,7 +433,7 @@ export function clipMenu(a: Act, clipId: string): Item[] {
 /** Versions › Original · Take n ✓ · Back to original (RG4): only when the clip's take has more than itself; a pick
  * saves it (the `clip` op's take_id; ⌘Z takes it back). */
 function versionsItem(a: Act, c: Clip): Item {
-  const vs = versionsOf(a.mix, c.take_id);
+  const vs = clipVersions(a.mix, a.doc, c);
   if (vs.length < 2) return null;
   const pickV = (v: string) => () => a.edit([{ op: "clip", id: c.id, set: { take_id: v } }]);
   return {

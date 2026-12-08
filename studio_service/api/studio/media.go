@@ -181,13 +181,14 @@ func checkMedia(ctx context.Context, tx pgx.Tx, store storage.Store, ownerID str
 // snaps them in place: the 422 detail of the first bad one, "" when all are good. Each value fits its param
 // (media_fit) and a trim part lies inside the take within min_s..max_s (in 0, out min(d, max_s) when left out); a rows
 // param's items together keep its max_total_s (API 1.22); a span needs the workflow's one video source (a media
-// param, never a rows item), or from API 1.79 without one its one audio source. From API 1.91 a media param (not a rows
+// param, never a rows item), or from API 1.79 without one its one audio source, or from API 1.156 without either the
+// shortest audio item of its rows (Lego's context). From API 1.91 a media param (not a rows
 // item) takes a take by the offers' class rule (gallery.ByClass).
 func mediaRules(nodes map[string]registry.Node, schemas map[string]registry.NodeSchema, takes map[string]gallery.MediaTake) string {
 	slots := mediaSlots(nodes, schemas)
 	class := registry.WorkflowSound(nodes, schemas)
 	// the spans' source: the one media param that accepts video, else (API 1.79) the one that accepts audio
-	var source, heard *gallery.MediaTake
+	var source, heard, part *gallery.MediaTake
 	sources, heards, total := 0, 0, 0.0
 	for i, slot := range slots {
 		id, _ := slot.Value["take_id"].(string)
@@ -207,6 +208,8 @@ func mediaRules(nodes map[string]registry.Node, schemas map[string]registry.Node
 		} else if slot.Rows == "" && slices.Contains(slot.Param.Accepts, "audio") {
 			heards++
 			heard = &take
+		} else if !slot.Extra && slices.Contains(slot.Param.Accepts, "audio") && (part == nil || take.DurationS < part.DurationS) {
+			part = &take // API 1.156: a rows item's sound (Lego's context), the shortest
 		}
 		value, detail := snapMedia(slot.Param, take, slot.Value)
 		if detail != "" {
@@ -234,6 +237,8 @@ func mediaRules(nodes map[string]registry.Node, schemas map[string]registry.Node
 	}
 	if sources == 0 && heards == 1 { // API 1.79: a span on a song (Repaint), snapped to whole milliseconds
 		sources, source = 1, heard
+	} else if sources == 0 && heards == 0 && part != nil { // API 1.156: Lego's span lies inside every context part
+		sources, source = 1, part
 	}
 	for _, path := range slices.Sorted(maps.Keys(paramsOf(nodes, schemas, "span"))) {
 		id, name, _ := strings.Cut(path, ".")
