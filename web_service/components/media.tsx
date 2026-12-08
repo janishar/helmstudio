@@ -399,6 +399,8 @@ export function FullScreen({
   };
   useEffect(() => {
     ref.current?.showModal();
+    // the dialog itself takes focus, not its first button (a song's first section): Space plays and pauses
+    ref.current?.focus();
     // the stage or preview copy behind the dialog stops: one copy of the clip (and its audio) plays
     document.querySelectorAll<HTMLMediaElement>("video, audio").forEach((v) => {
       if (!ref.current?.contains(v)) v.pause();
@@ -416,6 +418,7 @@ export function FullScreen({
   return (
     <dialog
       ref={ref}
+      tabIndex={-1}
       aria-label={take.title}
       onClose={onClose}
       onKeyDown={(e) => {

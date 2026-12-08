@@ -176,6 +176,7 @@
     summary,
     [contenteditable],
     [tabindex]:not([tabindex^="-"]),
+    [aria-keyshortcuts],
     [role="button"],
     [role="link"],
     [role="tab"],

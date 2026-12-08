@@ -2168,6 +2168,8 @@ export function Create({
   // no run and no take yet: the title and the composer under it with the open look group's looks
   // (docs/mock/Direct.dc.html); the first run brings the Stage
   const empty = !runs?.length && !takes.length;
+  // a song with its lyrics showing: in a short window its composer gives way to the stage (alpha.12 row 43)
+  const giveWay = !empty && !!lyricsAll && fields.includes(lyricsAll);
   const lookTiles = tiles.flatMap((t) => tileGroup(t) ?? []);
   // the tile opened last, else the first look tile
   const openGroup =
@@ -3218,9 +3220,9 @@ export function Create({
           </div>
         ) : (
           <div
-            // a short window: the composer gives way to the stage (its lyrics scroll in themselves), so the page
-            // never scrolls (alpha.12 row 43)
-            className={`flex min-h-0 items-stretch gap-2.5 ${empty ? "w-full max-w-[860px] shrink-0 self-center" : ""}`}
+            // a short window: a song's composer gives way to the stage (its lyrics shrink to 2 lines, then the form
+            // scrolls in itself); any other composer keeps its height (alpha.12 row 43)
+            className={`flex items-stretch gap-2.5 ${giveWay ? "min-h-0" : "shrink-0 flex-wrap"} ${empty ? "w-full max-w-[860px] self-center" : ""}`}
           >
             <form
               onSubmit={generate}
@@ -3229,7 +3231,7 @@ export function Create({
               }}
               noValidate
               aria-label="Composer"
-              className="panel flex min-w-0 flex-[1_1_520px] flex-col gap-3 bg-s2 px-4 py-3.5 [box-shadow:0_16px_40px_color-mix(in_srgb,var(--shd)_45%,transparent)]"
+              className={`panel flex min-w-0 flex-[1_1_520px] flex-col gap-3 bg-s2 px-4 py-3.5 ${giveWay ? "min-h-0 overflow-y-auto" : ""} [box-shadow:0_16px_40px_color-mix(in_srgb,var(--shd)_45%,transparent)]`}
             >
               {(refField ||
                 textFields.length > 0 ||

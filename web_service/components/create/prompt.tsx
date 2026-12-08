@@ -617,9 +617,10 @@ export function LyricsBox({
   const text = "text-[14px] leading-[21px] whitespace-pre-wrap break-words";
   return (
     // the lyrics take twice the style's share of the composer's free height (grow-2), 6 lines; in a short window
-    // they give way to the stage down to 2 lines (alpha.12 row 43); not while Instrumental hides them
+    // they give way to the stage down to 2 lines (92 px: tags 26 + gap 6 + 42 + padding and border; it scrolls
+    // in itself if its tags wrap), then the composer scrolls (alpha.12 row 43); not while Instrumental hides them
     <div
-      className={`flex min-h-0 flex-col gap-1.5 rounded-field border border-s4 bg-s1 px-2.5 py-2 ${hidden ? "" : "grow-[2]"}`}
+      className={`flex flex-col gap-1.5 rounded-field border border-s4 bg-s1 px-2.5 py-2 ${hidden ? "" : "min-h-[92px] grow-[2] overflow-y-auto"}`}
     >
       <div
         role="group"
@@ -664,7 +665,7 @@ export function LyricsBox({
         )}
       </div>
       {!hidden && (
-        <div className="group relative flex min-h-0 grow flex-col">
+        <div className="group relative flex min-h-[42px] grow flex-col">
           {/* the tag lines in the accent: a layer under a see-through textarea, same font and gutter so the lines
               wrap alike; it follows the textarea's scroll (up to 10 lines, then it scrolls; Expand opens it big) */}
           <div
