@@ -50,9 +50,10 @@
         "Video",
         "Duration",
         "Media",
-        "Audio"
+        "Audio",
+        "Svg"
       ],
-      "description": "a port's value type; an input accepts an output of the same type, and an input of type Media also accepts Image, Video and (API 1.30) Audio (contracts/README.md, Graph rules: fits). Text, Image, Video (an MP4, may carry audio), Audio (API 1.30: speech, a WAV {wav, sample_rate, duration_s}: PCM 16-bit, mono, the model's own rate), Int, Float, Seed, Canvas, Duration ({frames, fps}) are plain values; Media is an input type only (the output node's `media`), never an output or a param; Model, Conditioning, Latent are family-scoped handles: they only wire nodes of one family inside one workflow and never cross a process (Latent[ltx] carries the video and audio latents together)"
+      "description": "a port's value type; an input accepts an output of the same type, and an input of type Media also accepts Image, Video, (API 1.30) Audio and (API 1.151) Svg (contracts/README.md, Graph rules: fits). Text, Image, Video (an MP4, may carry audio), Audio (API 1.30: speech, a WAV {wav, sample_rate, duration_s}: PCM 16-bit, mono, the model's own rate), Int, Float, Seed, Canvas, Duration ({frames, fps}), Svg (API 1.151: {svg, width, height}, a drawing the output node stores sanitised with its PNG poster; contracts/README.md, Image to SVG) are plain values; Media is an input type only (the output node's `media`), never an output or a param; Model, Conditioning, Latent are family-scoped handles: they only wire nodes of one family inside one workflow and never cross a process (Latent[ltx] carries the video and audio latents together)"
     },
     "port": {
       "type": "object",

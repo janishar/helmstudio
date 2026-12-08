@@ -4720,14 +4720,15 @@ export interface components {
         };
         /**
          * @description An input accepts an output of the same type; an input of type `Media` (the output node's `media`; never an
-         *     output) also accepts `Image`, `Video` and, from 1.30, `Audio` (contracts/README.md, Graph rules: fits). `Video`
-         *     is an MP4 that may carry an audio track; `Audio` (1.30) is speech, a WAV (PCM 16-bit, mono, the model's own
-         *     rate); `Duration` is `{frames, fps}`. Model, Conditioning and Latent are family-scoped handles:
+         *     output) also accepts `Image`, `Video`, from 1.30 `Audio` and from 1.151 `Svg` (contracts/README.md, Graph rules:
+         *     fits). `Video` is an MP4 that may carry an audio track; `Audio` (1.30) is speech, a WAV (PCM 16-bit, mono, the
+         *     model's own rate); `Duration` is `{frames, fps}`; `Svg` (1.151) is a drawing `{svg, width, height}` the output
+         *     node stores as an SVG take (contracts/README.md, Image to SVG). Model, Conditioning and Latent are family-scoped handles:
          *     they wire nodes of one family inside one workflow and never cross a process (`Latent` of ltx carries video and
          *     audio latents together).
          * @enum {string}
          */
-        PortType: "Text" | "Image" | "Int" | "Float" | "Seed" | "Canvas" | "Model" | "Conditioning" | "Latent" | "Video" | "Duration" | "Media" | "Audio";
+        PortType: "Text" | "Image" | "Int" | "Float" | "Seed" | "Canvas" | "Model" | "Conditioning" | "Latent" | "Video" | "Duration" | "Media" | "Audio" | "Svg";
         Port: {
             name: string;
             type: components["schemas"]["PortType"];
@@ -6587,6 +6588,16 @@ export interface components {
         /** @enum {string} */
         TakeKind: "image" | "video" | "audio";
         /**
+         * @description from 1.151 (contracts/README.md, Image to SVG): what an image take holds; svg = an SVG drawing (`Take.svg`) with its PNG poster as the take's file (`url`, `width`, `height`, `content_type` image/png), so everything that reads an image reads the poster; a format on kind image, never a take kind of its own
+         * @enum {string}
+         */
+        TakeFormat: "png" | "svg";
+        /** @description from 1.151, a take of format svg: its SVG file (sanitised by the runner: no scripts, event handlers, foreignObject or outside links), served as image/svg+xml with a strict Content-Security-Policy; show it through <img> only */
+        TakeSvg: {
+            url: components["schemas"]["SignedUrl"];
+            bytes: number;
+        };
+        /**
          * @description from 1.79 (contracts/README.md, Music and sound): what an audio take or workflow is: music (songs), sound (effects, ambience) or voice (speech); a class on kind audio, never a take kind of its own
          * @enum {string}
          */
@@ -6605,6 +6616,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             kind: components["schemas"]["TakeKind"];
+            /** @description from 1.151, kind image only: svg for an SVG take (sent then); absent = png */
+            format?: components["schemas"]["TakeFormat"];
+            /** @description from 1.151, format svg only: the SVG file (Download offers it beside the PNG poster at `url`) */
+            svg?: components["schemas"]["TakeSvg"];
             source: components["schemas"]["TakeSource"];
             title: string;
             /** @description the file: an image, or a video's MP4 (GET /files serves Range requests) */
@@ -6677,7 +6692,7 @@ export interface components {
             facts_note?: string;
             /** @description from 1.137, a code shot's take only (absent otherwise): Made with's style, writer and tokens; the Code mark */
             code?: components["schemas"]["TakeCode"];
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
         TakeCode: {
             style: components["schemas"]["CodeStyleRef"];
             /** @description the style's title when its pack is still there */
@@ -14806,6 +14821,8 @@ export interface operations {
                 source?: "create" | "upload" | "pipeline" | "import" | "export" | "frame" | "tool" | "bake" | "mix" | "magic";
                 /** @description true = only starred, false = only unstarred */
                 starred?: boolean;
+                /** @description from 1.151: only image takes of this format (`Take.format`; png = every image take that is not svg; contracts/README.md, Image to SVG) */
+                format?: components["schemas"]["TakeFormat"];
                 /** @description from 1.126: only the takes of this place (`Take.place.id`: a Create project, a Magic board or a batch); unknown or another user's matches nothing (contracts/README.md, Places) */
                 place?: string;
                 /** @description only takes of this session */
