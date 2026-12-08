@@ -648,12 +648,15 @@ function Hero({
   name,
   setName,
   ext,
+  locked,
 }: {
   thumb?: string;
   plan: S<"ExportPlan"> | null;
   name: string;
   setName: (n: string) => void;
   ext: string;
+  /** a job is running: its name is fixed and the current plan's tiles may not be its settings */
+  locked?: boolean;
 }) {
   const o = plan?.output;
   return (
@@ -667,23 +670,30 @@ function Hero({
       <div className="xhc">
         <label className="fname">
           <FileIcon size={15} aria-hidden />
-          <input aria-label="File name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            aria-label="File name"
+            value={name}
+            readOnly={locked}
+            onChange={(e) => setName(e.target.value)}
+          />
           <span className="ext">{ext}</span>
         </label>
-        <div className="xstats">
-          <span title="Size">
-            <Scan size={13} aria-hidden />
-            <b className="mono">{o ? `${o.width}×${o.height}` : "—"}</b>
-          </span>
-          <span title="Frame rate">
-            <Gauge size={13} aria-hidden />
-            <b className="mono">{o ? `${fpsText(o.fps)} fps` : "—"}</b>
-          </span>
-          <span title="File size" className="big">
-            <FileIcon size={13} aria-hidden />
-            <b className="mono">{plan ? `≈ ${bytes(plan.estimated_bytes)}` : "—"}</b>
-          </span>
-        </div>
+        {!locked && (
+          <div className="xstats">
+            <span title="Size">
+              <Scan size={13} aria-hidden />
+              <b className="mono">{o ? `${o.width}×${o.height}` : "—"}</b>
+            </span>
+            <span title="Frame rate">
+              <Gauge size={13} aria-hidden />
+              <b className="mono">{o ? `${fpsText(o.fps)} fps` : "—"}</b>
+            </span>
+            <span title="File size" className="big">
+              <FileIcon size={13} aria-hidden />
+              <b className="mono">{plan ? `≈ ${bytes(plan.estimated_bytes)}` : "—"}</b>
+            </span>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -872,8 +882,9 @@ function ExportBody({
   setExt: (e: string) => void;
 }) {
   const t = tl.target;
-  // the preview strip's picture: the first V1 shot's take's thumbnail
-  const first = tl.tracks[0]?.clips.find((c) => c.take_id);
+  // the preview strip's picture: the first V1 shot that plays (on, online) with a take's thumbnail
+  // ponytail: ignores the In–out range (needs clip start times); pick from the range start if that matters
+  const first = tl.tracks[0]?.clips.find((c) => c.take_id && !c.off && !c.offline);
   const thumb = safeUrl(first?.take_id ? tl.takes[first.take_id]?.thumb_url : null);
   const [req, setReq] = useState<Settings>(() => ({ preset: lastPreset(t) }));
   const [host, setHost] = useState<string | null>(null);
@@ -965,7 +976,9 @@ function ExportBody({
       })
       .catch((e) => setError(message(e)));
   };
-  const hero = <Hero thumb={thumb} plan={plan} name={name} setName={setName} ext={ext} />;
+  const hero = (
+    <Hero thumb={thumb} plan={plan} name={name} setName={setName} ext={ext} locked={!!job} />
+  );
   if (job) {
     const pr = job.progress;
     return (
@@ -1226,7 +1239,8 @@ function ExportBody({
           label="Frame rate"
           Icon={Gauge}
           k={VID}
-          value={s.fps ? String(s.fps) : `Sequence · ${fpsText(t.fps)}`}>
+          value={s.fps ? String(s.fps) : `Sequence · ${fpsText(t.fps)}`}
+        >
           <Row on={s.fps === null} mono={fpsText(t.fps)} onPick={() => set({ fps: null })}>
             Sequence
           </Row>
@@ -1256,7 +1270,8 @@ function ExportBody({
           label="Audio"
           Icon={AudioLines}
           k="var(--kind-sound)"
-          value={`AAC ${s.audio.kbps}k · ${kHz(s.audio.sample_rate)} kHz`}>
+          value={`AAC ${s.audio.kbps}k · ${kHz(s.audio.sample_rate)} kHz`}
+        >
           <div className="prow">
             <span>Rate</span>
             <Seg
@@ -1308,7 +1323,13 @@ function ExportBody({
             !range && <div className="why">No in–out marks (I, O)</div>
           )}
         </Chip>
-        <Chip label="Runs on" Icon={Cpu} k="var(--ok)" wide value={host ?? `Auto · ${plan.host ?? "none"}`}>
+        <Chip
+          label="Runs on"
+          Icon={Cpu}
+          k="var(--ok)"
+          wide
+          value={host ?? `Auto · ${plan.host ?? "none"}`}
+        >
           <Row
             on={!host}
             mono={host ? undefined : (plan.host ?? undefined)}

@@ -8,7 +8,15 @@ import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
 import cases from "../../../contracts/fixtures/timelines/plan.settings.json";
 import { api, type S } from "@/lib/api";
 import { Export } from "@/components/timeline/dialogs";
-import { bytes, hostsFor, lastPreset, mbps, presetMeta, savePreset, sizeOf } from "@/lib/export-settings";
+import {
+  bytes,
+  hostsFor,
+  lastPreset,
+  mbps,
+  presetMeta,
+  savePreset,
+  sizeOf,
+} from "@/lib/export-settings";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -38,6 +46,7 @@ type Body = { settings?: Record<string, unknown>; host?: string; revision?: numb
 function open({
   hosts = [{ host: "mac", env: "native", encoders: ["h264_videotoolbox", "prores_ks"] }],
   range = null as [number, number] | null,
+  tl = TL,
 } = {}) {
   const plans: Body[] = [];
   const exports: Body[] = [];
@@ -108,7 +117,7 @@ function open({
   }) as never);
   vi.spyOn(api, "GET").mockImplementation(((path: string) =>
     reply(path.endsWith("/exports") ? { jobs: [] } : { id: "j1", status: "queued" })) as never);
-  render(<Export open tl={TL} range={range} onClose={() => undefined} />);
+  render(<Export open tl={tl} range={range} onClose={() => undefined} />);
   return { plans, exports };
 }
 
@@ -154,6 +163,17 @@ describe("Export settings dialog", () => {
     expect(screen.queryByText("Settings")).toBeNull();
     expect(screen.getByText("Shot 1 dissolves")).toBeTruthy();
     expect(screen.getByText(".mp4", { selector: ".ext" })).toBeTruthy();
+  });
+
+  it("no thumb on the first shot: a plain strip, the length still shown", async () => {
+    const takes = Object.fromEntries(
+      Object.entries(TL.takes).map(([k, v]) => [k, { ...v, thumb_url: "" }]),
+    ) as typeof TL.takes;
+    open({ tl: { ...TL, takes } });
+    await screen.findByText("Re-encode");
+    const th = document.querySelector<HTMLElement>(".xth")!;
+    expect(th.style.backgroundImage).toBe("");
+    expect(within(th).getByText("0:03")).toBeTruthy();
   });
 
   it("a preset sends the preset alone; ProRes: .mov, Quality off, the Settings line", async () => {

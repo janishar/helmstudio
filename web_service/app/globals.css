@@ -5733,7 +5733,7 @@ li:is(:hover, :focus-within) > .tmore,
   color: var(--t2);
   flex: 0 0 auto;
 }
-.countline[aria-expanded="true"] svg {
+.countline[aria-expanded="true"] svg:last-child {
   transform: rotate(180deg);
 }
 .countline.upwarn {
