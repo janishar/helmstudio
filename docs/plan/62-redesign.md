@@ -414,3 +414,16 @@ Each has a default the build takes until the owner says otherwise.
 ## Decided by the owner (2026-12-08)
 
 "Take all defaults": every open point above takes its recommended default; the owner may change any later.
+
+## Decided overnight (2026-12-08, owner asleep: "take necessary decisions")
+
+- Round 1 built P2 to P10 in worktrees and merged them on alpha.11 (pushed to alpha.12); one API bump, 1.143 to 1.144 (GET /takes order=longest, PATCH /memory/{item_id}, AssistantError provider_limit, AssistantThreadPatch title).
+- Menus: one generic `menuGroups()` plus `takeGroups()`, not one `takeMenu(t, place)` (each place's rows differ). Greyed reasons show in our own tip (aria-describedby), not the browser title.
+- Level: Louder, Quieter and Reset level became one "Level ›" slider (block.level, sound.level pressed with a dB value).
+- Batch row menu uses place `batch` (the contract pattern rejects `batch_run`); "Copy inputs" copies the first 200 rows as JSON lines.
+- Each Delete in the new menus (Looks, Workflows, Sequences, Memory) opens that place's own confirm.
+- Every Settings link from the Assistant goes to the one Settings page (`/settings?tab=assistant`).
+- Gallery delete runs with Undo: the take hides at once, the DELETE goes when the toast ends.
+- Row 18: Play shows a dissolve, fade or wipe as a dissolve on the cut; a true fade through black or wipe in Play needs a new clip field (left open).
+- G8's "Fit" chip and the card's "↔" mark were not built: the boards do not say what they do.
+- Round 2 builds what each phase left (Create CD2 to CD16, Magic P6b and P6c, Gallery G16 and G8, Timeline TD6 and TD1, Settings H and M frames, Pipelines PD3 and PD5), then the design system and a signed-in browser check on the test stack.
