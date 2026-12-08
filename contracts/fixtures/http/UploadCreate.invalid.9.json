@@ -1,0 +1,14 @@
+{
+  "filename": "long.mp4",
+  "content_type": "video/mp4",
+  "bytes": 1048576,
+  "width": 1920,
+  "height": 1080,
+  "video": {
+    "duration_s": 601,
+    "fps": 30,
+    "frames": 18030,
+    "has_audio": false,
+    "poster": {"content_type": "image/png", "bytes": 4000, "width": 1920, "height": 1080}
+  }
+}

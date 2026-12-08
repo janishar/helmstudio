@@ -1854,7 +1854,7 @@ button { font: inherit; color: inherit; }
   font-size: 10px;
   color: var(--t2);
 }
-.ast .skl {
+.ast .sku {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1868,18 +1868,18 @@ button { font: inherit; color: inherit; }
   font-size: 12px;
   text-align: left;
 }
-.ast .skl span {
+.ast .sku span {
   flex: 1 1 auto;
 }
-.ast .skl small {
+.ast .sku small {
   font-size: 11px;
   color: var(--t2);
 }
-.ast .skl svg {
+.ast .sku svg {
   flex: 0 0 auto;
   color: var(--a2);
 }
-.ast .skl + * {
+.ast .sku + * {
   margin-top: 6px;
 }
 .ast .skb {
@@ -1904,7 +1904,7 @@ button { font: inherit; color: inherit; }
   color: var(--t2);
 }
 /* the phone sheet: every tap is 44 px (item 23) */
-.ast.sheet :is(.ib, .x, .un, .snd, .no, .sum, .pr, .mmore, .skl) {
+.ast.sheet :is(.ib, .x, .un, .snd, .no, .sum, .pr, .mmore, .sku) {
   min-width: 44px;
   min-height: 44px;
 }
@@ -2169,6 +2169,23 @@ font-style: normal;
 }
 .ast .att-chip.bad {
 box-shadow: inset 0 0 0 1px var(--bad);
+}
+/* API 1.152 (board Assistant 12h): a video's poster with a small ▶ */
+.ast .att-chip i.vid {
+position: relative;
+background-size: cover;
+background-position: center;
+}
+.ast .att-chip i.vid::after {
+content: "▶";
+position: absolute;
+inset: 0;
+display: grid;
+place-items: center;
+font-size: 9px;
+font-style: normal;
+color: #fff;
+text-shadow: 0 0 3px rgb(0 0 0 / 0.8);
 }
 .ast .att-err {
 padding: 0 4px;

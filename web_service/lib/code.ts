@@ -41,7 +41,7 @@ export const MAX_S = 1200;
  *  the clip's end. */
 export const clipLength = (s: number) => Math.min(MAX_S, Math.max(MIN_S, Math.floor(s)));
 
-/** A credits line: its two fields (role, name). */
+/** A rows line: a credit's two fields (role, name); a plain line is ["", line]. */
 export type Credit = [string, string];
 export type CodeForm = {
   /** `<pack>/<name>` ("" until the styles are in: the first) */
@@ -203,10 +203,15 @@ export function creditOf(line: string): Credit {
   return i < 0 ? ["", line] : [line.slice(0, i), line.slice(i + 2)];
 }
 
-/** A stored text as the form keeps it: rows as credits (a rows field stored as one string: a credit per line). */
-export function formText(v: string | string[], rows?: number | boolean): string | Credit[] {
-  if (Array.isArray(v)) return v.map(creditOf);
-  return rows ? v.split("\n").filter((l) => l.trim()).map(creditOf) : v;
+/** A stored text as the form keeps it: rows as their lines, a credits text's split "Role: Name", another's whole in
+ * the name slot (API 1.151); a rows field stored as one string (older boards) is a line per line. */
+export function formText(
+  v: string | string[],
+  t?: Pick<Style["texts"][number], "rows" | "credits">,
+): string | Credit[] {
+  const of = t?.credits ? creditOf : (l: string): Credit => ["", l];
+  if (Array.isArray(v)) return v.map(of);
+  return t?.rows ? v.split("\n").filter((l) => l.trim()).map(of) : v;
 }
 
 /** The texts as sent: a line trimmed (left out when empty), rows as their filled lines. */
@@ -359,7 +364,7 @@ export function editForm(m: CodeManifest, s: Style): CodeForm {
     if (m.options && p.name in m.options) options[p.name] = toRaw(m.options[p.name], p);
   const texts: CodeForm["texts"] = {};
   for (const [k, v] of Object.entries(m.texts ?? {}))
-    texts[k] = formText(v, s.texts.find((t) => t.name === k)?.rows);
+    texts[k] = formText(v, s.texts.find((t) => t.name === k));
   return {
     ...NEW_FORM,
     style: `${m.style.pack}/${m.style.name}`,

@@ -657,5 +657,20 @@ export function stepSummary(lines: { text: string; memory_id?: string }[]) {
     .join(" · ");
 }
 
+/** Steps as shown: the same done read (no Undo, no check, no takes) right after itself is one line with its count
+ * ("Reading the board ×2", owner 2026-12-08); each call keeps its own line in the data. */
+export function repeats<
+  L extends { text: string; status: string; undo?: boolean; check?: unknown; take_ids?: unknown },
+>(lines: L[]) {
+  const out: { l: L; n: number }[] = [];
+  for (const l of lines) {
+    const p = out.at(-1);
+    const plain = (x: L) => x.status === "done" && !x.undo && !x.check && !x.take_ids;
+    if (p && plain(l) && plain(p.l) && p.l.text === l.text) p.n++;
+    else out.push({ l, n: 1 });
+  }
+  return out;
+}
+
 /** What a line's Undo names (board frame 14c): its text up to the first " · ". */
 export const undoName = (text: string) => text.replace(/^Auto · /, "").split(" · ")[0];

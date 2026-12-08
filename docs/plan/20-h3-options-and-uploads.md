@@ -593,3 +593,28 @@ The options as put to the owner (kept for the record; point 1's recommendation w
 5. **Strength**: fixed at 1 (recommended; the authors' value) or a Strength param (0-1.5) under LoRA.
 6. **Draft and Fast**: keep both (recommended: no add-on, every host) though Turbo is far sharper for 1.2× the time
    of today's 6-step draft and may be about as quick as Fast.
+
+### 24.13 Video uploads as built (alpha.13 row 3, 2026-12-08; API 1.152)
+
+Built from 24.5 and 24.6 Part B's video lines, with these decisions (owner: "Decide on your own"):
+
+- **Caps**: 2 GB (`MaxVideoBytes`, the import cap; Kong already passes 2048 MB on `/files`) and 600 s, checked by
+  studio; the browser's caps are constants (1920 px a side, 60 fps: the backlog's), not yet `UploadLimits` fields
+  (ponytail: serve them when a family's differ). No crop to `video_grid`: a run fits its input as for imports.
+- **Shape**: `UploadCreate` takes `width`, `height` and `video {duration_s, fps, frames, has_audio, poster}` (the
+  plugin take's shape); `Upload.poster_upload_url`. Studio keeps the facts in `import_wait` until complete and checks
+  the MP4 and poster as an import's (`inspectImport`), then reads the MP4's `moov` box in Go (`gallery/mp4.go`; the
+  whole object streams by to find a moov at the end): H.264 only, 600 s, and the file's facts replace the declared
+  ones (review fix; ponytail: ranged reads if complete gets slow on 2 GB). Both clients PUT the poster first (its link
+  expires 15 minutes after create); helm reads a phone clip's rotation (display size). Key `u/<owner>/uploads/<id>.mp4` (files_service's video rule now
+  takes `uploads/` too); the poster `<id>.poster.<ext>`.
+- **Browser**: Mediabunny, loaded on use. As is: an MP4 with H.264 and AAC or no sound within the caps; else
+  converted (H.264 copied where it can be, `QUALITY_HIGH`, the converted file in memory: ponytail, a StreamTarget if a
+  2 GB conversion runs out of memory). Facts and frame 0 (WebP, else JPEG) read from the file that uploads. A failure
+  refuses: "Can't convert this video here. Use MP4 (H.264)." (no as-is fallback for a non-MP4).
+- **Where**: the Assistant's paperclip, paste and drop (board 12h) and Gallery's Upload and drop. Create's references
+  and the media pickers stay images and audio (video inputs come from takes).
+- **helm**: `helm upload` and helm mcp `upload` send an `.mp4` (or a sniffed MP4) as it is, H.264 only, facts by
+  ffprobe, poster by ffmpeg.
+- **Pipelines**: unchanged. An attached video is a take in `takes`: `studio.see` gives its frame grid and facts (a
+  facts job on demand, any video take), `look_at` works as for any video.

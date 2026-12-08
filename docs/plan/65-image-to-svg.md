@@ -143,7 +143,7 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 
 ## Mac and NVIDIA fit
 
-- **Mac**: own venv under `runner_service/envs/svg` (transformers 4.46.3 clashes with the runner's 5.23: a shown clash,
+- **Mac** (superseded by phase 0: the runner's shared env, bf16, see "Phase 0 results"): own venv under `runner_service/envs/svg` (transformers 4.46.3 clashes with the runner's 5.23: a shown clash,
   so a separate venv is allowed), torch MPS, the child patched `cuda` → the run's device. bf16 on MPS may degrade
   (the sibling Unlimited-OCR fork runs fp32 on MPS): phase 0 measures bf16 vs fp32. Expected peak 8 GB (bf16) to
   15 GB (fp32) on the 64 GB Mac.
@@ -154,7 +154,7 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 
 | # | Phase | Hours | Risk |
 |---|---|---|---|
-| 0 | Spike: scratch venv, device patch, one logo and one photo on MPS, bf16 vs fp32, tok/s, peak, time; write numbers here | 4 | MPS ops missing or bf16 broken (fallback: fp32, then vtracer) |
+| 0 | Spike: scratch venv, device patch, one logo and one photo on MPS, bf16 vs fp32, tok/s, peak, time; write numbers here. **Done 2026-12-08: shared env works, bf16 on MPS (see "Phase 0 results")** | 4 | MPS ops missing or bf16 broken (fallback: fp32, then vtracer) |
 | 1 | Contracts: TakeFormat, Svg output, events, fixtures, API 1.151, `make contracts-check` | 6 | |
 | 2 | Pack: model.yaml, native.py, child, workflow, sanitiser, rasteriser, assistant.md, guide, licence, echo fake, tests | 14 | Runaway outputs (cap and timeout) |
 | 3 | Studio and files: take format, `.svg` serving with CSP, Download, uses offer | 6 | SVG served unsafe |
@@ -163,6 +163,60 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 | 6 | Assistant + helm mcp end to end, contract test, release row, design system parts, full `make test` | 8 | |
 | 7 | SVG style: the built-in code style **Vector** (alpha.13 row 31; see "SVG style" below) | 6 | Built ahead of 0-6 |
 | | **Total** | **~62** | |
+
+## Phase 0 results (2026-12-08)
+
+**Verdict: the runner's shared env works** (transformers 5.23.0, torch 2.15.0, Python 3.14) with a source patch of
+upstream's remote code; no own venv, transformers 4.46.3 not needed (not tried). bf16 on MPS is fine: same logo SVG
+as fp32 (one arc written from another start point), photo output as good, 1.5x faster, half the memory. Use **bf16**.
+
+Setup: scratch venv = the runner's site-packages (a `.pth`) + `addict` 2.4, `easydict` 1.14 (the only new deps;
+everything else, einops, torchvision, safetensors, is already in the runner). Weights loaded from the T9 path, nothing
+downloaded. Input as upstream: flatten alpha on white, `ImageOps.pad` to 2048 × 2048 grey, prompt `<image> SVG:`,
+`base_size=image_size=2048`, `crop_mode=False`, `eval_mode=True`. Scripts and the diff: [65-spike/](65-spike/).
+
+| Run (MPS, M5 Pro 64 GB) | Load | Total | Prefill | Tokens | Decode tok/s | MPS peak | RSS | SVG |
+|---|---|---|---|---|---|---|---|---|
+| Logo 512², bf16, greedy | 3–6 s | 5.2 s | 2.2 s | 171 | 56 | 15.2 GB | 1.0 GB | parses, 4 shapes, exact |
+| Logo 512², fp32, greedy | 3 s | 13.6 s | 9.0 s | 171 | 37 | 29.3 GB | 20.6 GB | parses, 4 shapes, exact |
+| Photo-like 768×512, bf16, greedy | 9 s | 70 s | 2.3 s | 3312 | 49 | 15.2 GB | 1.0 GB | parses, 12 shapes, gradients; one stray stroke |
+| Photo-like 768×512, fp32, greedy | 3 s | 78 s | 4.0 s | 2573 | 35 | 29.3 GB | 20.6 GB | parses, 10 shapes |
+| Photo-like 768×512, bf16, temp 0.6 (Loose) | 15 s | 58 s | 2.2 s | 3073 | 55 | 15.2 GB | 1.0 GB | parses, 13 shapes, cleanest |
+
+MPS peak is `torch.mps.driver_allocated_memory` (the vision prefill at 2048² sets it; the same for both images).
+Load is warm (T9, page cache); a cold first load reads 6.7 GB from the T9.
+
+**What transformers 5 broke, and the patch** (`65-spike/patch.py` copies the 4 `.py` files into a run dir, symlinks
+the rest, patches; 76 changed lines, `65-spike/tf5-mps.patch`):
+
+1. `modeling_deepseekv2.py` imports `is_torch_fx_available` (gone): import removed, its `if` made `if False`.
+2. v5 configs are dataclasses: `DeepseekV2Config.__init__` and its defaults are bypassed, so keys missing from
+   config.json vanish (`hidden_act`, `rms_norm_eps`, `rope_theta`, `pad_token_id`, …): defaults restored as plain
+   class attributes; `config.pad_token_id` read with `getattr`.
+3. `use_mla: false` routes attention to transformers' own `LlamaAttention`, whose v5 signature differs: replaced by
+   a 25-line local MHA (q/k/v/o, rope theta 10000 computed in forward, `Cache.update`, eager softmax).
+4. v5 builds models on the meta device: buffers missing from the checkpoint come back as garbage (CLIP
+   `position_ids` gave "index out of range"): computed with `torch.arange` in forward instead.
+5. Cache API: `get_usable_length` → `get_seq_length`, `seen_tokens` → `get_seq_length()`, `get_max_length()` →
+   `None`, `DynamicCache.from_legacy_cache`/`to_legacy_cache` dropped; `GenerationMixin` added to the CausalLM.
+6. v5 `generate` hands full-length `position_ids` each step: sliced to the new tokens in
+   `prepare_inputs_for_generation`.
+7. `from_pretrained(state_dict=…)` with a path is refused in v5; plain `from_pretrained` loads the metadata-less
+   safetensors fine.
+8. `masked_scatter_` swapped for boolean index assignment (written while chasing 4; harmless, kept).
+
+The device patch needs no source edit: in the child, `torch.Tensor.cuda` → `.to(device)` and
+`torch.autocast("cuda", bf16)` → `torch.autocast(device, bf16)` (fp32: a null context).
+
+**For phase 2**: ship the patched `.py` files in the pack (MIT), assembled at load into a run dir with the weights
+symlinked (the T9 copy stays untouched). The SVG covers only the image's band of the padded square (photo: `M0 171H1024V853`):
+set the `viewBox` from the pad (here `0 171 1024 682`). Upstream's `no_repeat_ngram_size=35` must be overridden to 0,
+as the card does.
+
+**Decision 3 (vtracer) does not trigger**: MPS works and a logo takes 5 s, far under 5 min.
+**Decision 10 (cap)**: keep 30000 (a logo is 171 tokens, a simple photo ~3000; at ~50 tok/s the cap is ~10 min, the
+stage timeout should allow ~12 min). Memory line for the card: ~15 GB (bf16).
+**Open**: NVIDIA path untested (backlog, GCP run); a busy real photo near the cap not yet measured.
 
 ## SVG style (phase 7, built)
 

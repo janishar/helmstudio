@@ -237,10 +237,11 @@ type CodeStyleInput struct {
 
 // CodeStyleText is a style's text field.
 type CodeStyleText struct {
-	Name  string `json:"name"`
-	Label string `json:"label"`
-	Max   int    `json:"max"`
-	Rows  *int   `json:"rows,omitempty"`
+	Name    string `json:"name"`
+	Label   string `json:"label"`
+	Max     int    `json:"max"`
+	Rows    *int   `json:"rows,omitempty"`
+	Credits bool   `json:"credits,omitempty"` // API 1.151: rows of "Role: Name"
 }
 
 // CodeStyle is one style of a code-styles pack that is on.

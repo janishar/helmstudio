@@ -96,6 +96,7 @@ This section owns version numbers; other sections name libraries without them.
 | next-themes, server-only | ^0.4.6, ^0.0.1 |
 | pdfjs-dist (the Assistant reads an attached PDF's text in the browser, loaded only then; plan 63 phase E, alpha.12 row 4) | ^6.5.438 |
 | tone (Tone.js, MIT: the Mixer's live engine, loaded only on the Mixer page in the browser; plan 64 phase 4, alpha.13 row 7) | ^15.1.22 |
+| mediabunny (MPL-2.0: video uploads read, converted to H.264 MP4 over WebCodecs and their poster drawn in the browser, loaded only then; no ffmpeg.wasm; alpha.13 row 3, plan 20 24.5) | ^1.66.5 |
 | three.js (code shots' 3D styles, shipped as a file in the code workspace and every 3D bundle; `code_service/tools/package-lock.json`) | 0.187.0 (exact; a bundle records its version in its manifest) |
 | esbuild (code_service tool set, `/opt/tools`; `code_service/tools/package-lock.json`) | 0.28.2 (exact) |
 
@@ -110,6 +111,15 @@ This section owns version numbers; other sections name libraries without them.
 | uv (shipped in the app) | 0.13.8, as the runner lockfiles require |
 | Docker CLI (shipped in the app) | 29.10.0 (`docker-29.10.0.tgz`, download.docker.com static aarch64, with its `.sha256`) |
 | Docker Compose (shipped in the app) | v5.7.1 (`docker-compose-darwin-aarch64`), the CLI plugin |
+
+**GitHub Actions** (`.github/workflows/release-images.yml`; major tags, all on Node 24, none on retired Node 20; alpha.13 row 8)
+
+| Action | Version |
+|---|---|
+| actions/checkout, setup-go, setup-node, upload-artifact | v7 |
+| actions/download-artifact | v8 (artifact names stay unique per upload; `merge-multiple` as v4) |
+| docker/build-push-action | v7 |
+| docker/login-action, docker/setup-buildx-action | v4 |
 
 ### 18.2 Things that must move together
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"flag"
@@ -104,7 +105,7 @@ func uploadCmd(args []string, stdout io.Writer) error {
 	sound := fs.String("sound", "", "audio: music, sound or voice (default voice)")
 	duration := fs.Float64("duration", 0, "audio: its length in seconds, when helm cannot read it")
 	if err := fs.Parse(args); err != nil || fs.NArg() != 1 {
-		return fmt.Errorf("usage: helm upload [--sound music|sound|voice] [--duration s] <file>")
+		return fmt.Errorf("usage: helm upload [--sound music|sound|voice] [--duration s] <file> (an image, a sound or an H.264 mp4)")
 	}
 	c, err := loggedIn()
 	if err != nil {
@@ -122,9 +123,10 @@ func uploadCmd(args []string, stdout io.Writer) error {
 // a tag or an m4a from a video.
 var audioTypes = map[string]string{".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4"}
 
-// upload stores a png, jpeg or webp image, or a wav, mp3 or m4a sound, as a take: start the upload, PUT the bytes
-// to the signed link, complete it. A sound needs its length: durationS if given, else the WAV header, else ffprobe.
-// sound is its class (absent: voice).
+// upload stores a png, jpeg or webp image, a wav, mp3 or m4a sound, or (API 1.152) an H.264 mp4 video, as a take:
+// start the upload, PUT the bytes to the signed link (a video's poster to its own), complete it. A sound needs its
+// length: durationS if given, else the WAV header, else ffprobe. sound is its class (absent: voice). A video's facts
+// are ffprobe's, its poster frame 0 by ffmpeg.
 func (c *client) upload(ctx context.Context, file string, durationS float64, sound string) (take, error) {
 	var t take
 	f, err := os.Open(file)
@@ -136,6 +138,7 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 	if err != nil {
 		return t, err
 	}
+	var poster fileRef // a video's
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
 	ct := http.DetectContentType(head[:n])
@@ -157,25 +160,65 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 		}
 	} else if sound != "" {
 		return t, fmt.Errorf("%s: only audio has a sound class", file)
+	} else if ct == "video/mp4" || strings.EqualFold(filepath.Ext(file), ".mp4") {
+		ct = "video/mp4"
+		tmp, err := os.MkdirTemp("", "helm-upload-")
+		if err != nil {
+			return t, err
+		}
+		defer os.RemoveAll(tmp)
+		if poster, err = videoBody(file, tmp, body); err != nil {
+			return t, err
+		}
 	} else if ct != "image/png" && ct != "image/jpeg" && ct != "image/webp" {
-		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images and wav, mp3 and m4a sounds can be uploaded", file, ct)
+		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images, wav, mp3 and m4a sounds and mp4 videos can be uploaded", file, ct)
 	}
 	body["content_type"] = ct
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return t, err
 	}
 	var up struct {
-		TakeID    string `json:"take_id"`
-		UploadURL string `json:"upload_url"`
+		TakeID          string `json:"take_id"`
+		UploadURL       string `json:"upload_url"`
+		PosterUploadURL string `json:"poster_upload_url"`
 	}
 	if err := c.callCtx(ctx, http.MethodPost, "/v1/studio/uploads", body, http.StatusCreated, &up); err != nil {
 		return t, err
+	}
+	// The poster goes first: it is small, and its link expires 15 minutes after the upload is created.
+	if poster.path != "" {
+		if err := c.putFile(ctx, up.PosterUploadURL, poster); err != nil {
+			return t, err
+		}
 	}
 	if err := c.put(ctx, up.UploadURL, f, st.Size(), ct); err != nil {
 		return t, err
 	}
 	err = c.callCtx(ctx, http.MethodPost, "/v1/studio/uploads/"+url.PathEscape(up.TakeID)+"/complete", nil, http.StatusOK, &t)
 	return t, err
+}
+
+// videoBody adds a video upload's width, height and video (ffprobe's facts, ffmpeg's frame 0 in tmp as the poster)
+// to body; only H.264 at most 600 s goes (the browser plays it, studio takes no longer).
+func videoBody(file, tmp string, body map[string]any) (fileRef, error) {
+	v, err := probeVideo(file)
+	if err != nil {
+		return fileRef{}, fmt.Errorf("%s: cannot read the video (%v)", file, err)
+	}
+	if v.Codec != "h264" {
+		return fileRef{}, fmt.Errorf("%s is %s: convert it to MP4 (H.264)", file, cmp.Or(v.Codec, "not H.264"))
+	}
+	if v.DurationS > 600 {
+		return fileRef{}, fmt.Errorf("%s: video is longer than 600 s", file)
+	}
+	poster, err := posterFor("", tmp, oldItem{ID: "upload"}, file)
+	if err != nil {
+		return fileRef{}, fmt.Errorf("%s: %v", file, err)
+	}
+	body["width"], body["height"] = v.Width, v.Height
+	body["video"] = map[string]any{"duration_s": v.DurationS, "fps": v.FPS, "frames": v.Frames, "has_audio": v.HasAudio,
+		"poster": map[string]any{"content_type": poster.ct, "bytes": poster.size, "width": poster.width, "height": poster.height}}
+	return poster, nil
 }
 
 // audioLength is a sound's length in seconds: a PCM WAV's from its header, anything else by ffprobe. It must be

@@ -149,8 +149,14 @@ func TestLoraUpload(t *testing.T) {
 	if got := put(video, MaxImportVideo+1, "video/mp4", ""); got != 403 {
 		t.Errorf("video over 2 GiB: %d", got)
 	}
-	if got := put("u/"+owner+"/uploads/"+id+".mp4", 5, "video/mp4", "hello"); got != 415 {
-		t.Errorf("video/mp4 outside imports: %d", got)
+	if got := put("u/"+owner+"/loras/"+id+".mp4", 5, "video/mp4", "hello"); got != 415 {
+		t.Errorf("video/mp4 outside imports and uploads: %d", got)
+	}
+	if got := put("u/"+owner+"/uploads/"+id+".mp4", 5, "video/mp4", "hello"); got != 204 { // API 1.152: a video upload
+		t.Errorf("video upload PUT: %d", got)
+	}
+	if got := put("u/"+owner+"/uploads/"+id+".poster.webp", 5, "image/webp", "hello"); got != 204 {
+		t.Errorf("its poster PUT: %d", got)
 	}
 	if got := put(video, 5, "video/mp4", "hello"); got != 204 {
 		t.Fatalf("import video PUT: %d", got)

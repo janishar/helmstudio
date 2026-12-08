@@ -1269,18 +1269,39 @@
   filter: saturate(0.3) brightness(0.8);
   cursor: default;
 }
-.mx-split {
+/* Export ▾: one key (the .key look on the wrapper), two plain buttons in it, the ▾ past a hairline as the board's */
+.mx-split > button {
   display: inline-flex;
-  gap: 1px;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
 }
-.mx-split > .key:first-child {
-  border-top-right-radius: 4px;
-  border-bottom-right-radius: 4px;
+.mx-split > button:first-child {
+  padding: 0 10px 0 16px;
 }
-.mx-split > .key:last-child {
-  padding: 0 10px;
-  border-top-left-radius: 4px;
-  border-bottom-left-radius: 4px;
+.mx-split > button:last-child {
+  position: relative;
+  padding: 0 12px 0 8px;
+}
+.mx-split > button:last-child::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 25%;
+  bottom: 25%;
+  border-left: 1px solid color-mix(in srgb, var(--on1) 30%, transparent);
+}
+.mx-split > button:disabled {
+  cursor: default;
+}
+.mx-split[data-off] {
+  opacity: 0.55;
+  pointer-events: none;
 }
 .mx .mx-emp {
   background: var(--s1);

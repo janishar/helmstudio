@@ -91,6 +91,41 @@ func takeName(t dto.MixTake) string {
 	return "That take"
 }
 
+// untitledMix is a new mix's name until it names itself (autoMixName) or the user names it.
+const untitledMix = "Untitled mix"
+
+// autoMixName is the name a mix takes from its first take: the take's title, or for a stem its song's
+// ("<song> · mix"); "" when doc has no take or the take no title.
+func (s *Service) autoMixName(ctx context.Context, tx pgx.Tx, ownerID string, doc mixer.Doc) (string, error) {
+	ids := mixer.TakeIDs(doc)
+	if len(ids) == 0 {
+		return "", nil
+	}
+	takes, _, err := s.mixTakes(ctx, tx, ownerID, ids[:1])
+	t, ok := takes[ids[0]]
+	if err != nil || !ok {
+		return "", err
+	}
+	suffix := ""
+	if t.StemOf != nil {
+		songs, _, err := s.mixTakes(ctx, tx, ownerID, []string{*t.StemOf})
+		if err != nil {
+			return "", err
+		}
+		if song, ok := songs[*t.StemOf]; ok {
+			t, suffix = song, " · mix"
+		}
+	}
+	name := strings.TrimSpace(t.Title)
+	if name == "" {
+		return "", nil
+	}
+	if r, max := []rune(name), 80-len([]rune(suffix)); len(r) > max {
+		name = strings.TrimSpace(string(r[:max]))
+	}
+	return name + suffix, nil
+}
+
 // checkMixTakes refuses take ids doc names that before did not unless they are the owner's ready audio takes, and a
 // clip that runs past its take's end (10 ms of slack for rounding).
 func (s *Service) checkMixTakes(ctx context.Context, tx pgx.Tx, ownerID string, before, doc mixer.Doc) error {
@@ -268,9 +303,13 @@ func (s *Service) CreateMix(ctx context.Context, caller common.Caller, body *dto
 				return err
 			}
 		}
-		name := "Untitled mix"
+		name := untitledMix
 		if body.Name != nil {
 			name = strings.TrimSpace(*body.Name)
+		} else if auto, err := s.autoMixName(ctx, tx, caller.ID, doc); err != nil {
+			return err
+		} else if auto != "" {
+			name = auto
 		}
 		data, _ := json.Marshal(doc)
 		row, err := one[mixRow](ctx, tx, `INSERT INTO mixes (id, owner_id, name, doc) VALUES ($1, $2, $3, $4) RETURNING `+mixCols,
@@ -387,6 +426,18 @@ func (s *Service) EditMix(ctx context.Context, caller common.Caller, id string, 
 		undo := row.Revision
 		if err := storeMix(ctx, tx, &row, doc, userWrite(caller, ops), &undo, nil); err != nil {
 			return err
+		}
+		if row.Name == untitledMix { // still untitled: it names itself from its first take, once
+			auto, err := s.autoMixName(ctx, tx, row.OwnerID, doc)
+			if err != nil {
+				return err
+			}
+			if auto != "" {
+				if row, err = one[mixRow](ctx, tx, `UPDATE mixes SET name = $2 WHERE id = $1 RETURNING `+mixCols,
+					row.ID, auto); err != nil {
+					return err
+				}
+			}
 		}
 		out.Revision = row.Revision
 		out.Mix, err = s.mixDTO(ctx, tx, row, doc)

@@ -4951,7 +4951,7 @@
       }
     },
     "upload": {
-      "description": "Upload a local png, jpeg or webp image, or a wav, mp3 or m4a sound (at most 10 minutes), as a take, to use as an input by its take id.",
+      "description": "Upload a local png, jpeg or webp image, a wav, mp3 or m4a sound, or (from API 1.152) an H.264 mp4 video (at most 2 GB; read by ffprobe, its poster by ffmpeg), at most 10 minutes, as a take, to use as an input by its take id.",
       "surfaces": [
         "mcp"
       ],
@@ -9355,7 +9355,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80,
-            "description": "absent: Untitled mix"
+            "description": "absent: named from its first take (a stem's: <song> · mix), else Untitled mix"
           },
           "takes": {
             "type": "array",

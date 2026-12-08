@@ -7,6 +7,7 @@ import (
 	"crypto/md5"
 	"encoding/binary"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"image"
 	_ "image/jpeg" // registers jpeg with image.DecodeConfig
@@ -42,28 +43,38 @@ const headBytes = 1 << 20
 // formats maps an upload's content type to the name image.DecodeConfig reports.
 var formats = map[string]string{"image/png": "png", "image/jpeg": "jpeg", "image/webp": "webp"}
 
-// CreateUpload stores a pending take and signs the PUT link for its key u/<caller>/uploads/<take_id>.<ext>.
+// CreateUpload stores a pending take and signs the PUT link for its key u/<caller>/uploads/<take_id>.<ext>; a video
+// (API 1.152) keeps its declared facts as an import's (import_wait) and gets its poster's link too.
 func (s *Service) CreateUpload(ctx context.Context, caller common.Caller, body *dto.UploadCreate) (dto.Upload, error) {
 	id := utility.NewID()
-	key := common.OwnerPrefix(caller.ID) + "uploads/" + id + "." + dto.UploadTypes[body.ContentType]
+	ext := dto.UploadTypes[body.ContentType]
 	var expiry time.Time
-	kind, audio, sound := "image", (*dto.AudioInfo)(nil), (*string)(nil)
-	if body.Audio() { // API 1.19: its length as declared; the runner reads the file itself
+	kind, audio, sound, wait := "image", (*dto.AudioInfo)(nil), (*string)(nil), (*importWait)(nil)
+	switch {
+	case body.Audio(): // API 1.19: its length as declared; the runner reads the file itself
 		class := cmp.Or(body.Sound, "voice") // API 1.79: the tab's or filter's class
 		kind, audio, sound = "audio", &dto.AudioInfo{DurationS: *body.DurationS}, &class
+	case body.IsVideo():
+		ext, kind, wait = "mp4", "video", &importWait{Width: body.Width, Height: body.Height, Video: body.Video}
 	}
+	key := common.OwnerPrefix(caller.ID) + "uploads/" + id + "." + ext
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, `INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, ready, audio, sound)
-			VALUES ($1, $2, $3, 'upload', $4, $5, $6, $7, false, $8, $9) RETURNING created_at`,
-			id, caller.ID, kind, body.Title(), key, body.ContentType, body.Bytes, audio, sound).Scan(&expiry)
+		err := tx.QueryRow(ctx, `INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, ready, audio, sound,
+			import_wait) VALUES ($1, $2, $3, 'upload', $4, $5, $6, $7, false, $8, $9, $10) RETURNING created_at`,
+			id, caller.ID, kind, body.Title(), key, body.ContentType, body.Bytes, audio, sound, wait).Scan(&expiry)
 		expiry = expiry.Add(UploadLink)
 		return err
 	})
 	if err != nil {
 		return dto.Upload{}, err
 	}
-	return dto.Upload{TakeID: id, UploadURL: s.signer.SignPut(key, body.Bytes, body.ContentType, expiry),
-		ContentType: body.ContentType, Bytes: body.Bytes, ExpiresAt: expiry.UTC()}, nil
+	out := dto.Upload{TakeID: id, UploadURL: s.signer.SignPut(key, body.Bytes, body.ContentType, expiry),
+		ContentType: body.ContentType, Bytes: body.Bytes, ExpiresAt: expiry.UTC()}
+	if wait != nil {
+		p := body.Video.Poster
+		out.PosterUploadURL = s.signer.SignPut(posterKey(key, p), p.Bytes, p.ContentType, expiry)
+	}
+	return out, nil
 }
 
 // CompleteUpload checks the uploaded object (size, a real image of the declared type, at most MaxSide a side and
@@ -74,16 +85,31 @@ func (s *Service) CompleteUpload(ctx context.Context, caller common.Caller, id s
 		return dto.Take{}, errNotFound
 	}
 	var row model.Take
+	var wait importWait
 	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
 		row, err = take(ctx, tx, `SELECT `+model.TakeCols+` FROM takes t WHERE t.id = $1 AND t.source = 'upload'
 			AND t.deleted_at IS NULL AND (t.ready OR t.created_at > clock_timestamp() - make_interval(secs => $2))`,
 			id, UploadTTL.Seconds())
+		if err == nil && row.Kind == "video" { // API 1.152: its declared facts
+			var raw json.RawMessage
+			err = tx.QueryRow(ctx, `SELECT import_wait FROM takes WHERE id = $1`, id).Scan(&raw)
+			_ = json.Unmarshal(raw, &wait)
+		}
 		return err
 	})
 	if err != nil || row.Ready {
 		return s.takeDTO(row), err
 	}
-	width, height, etag, detail, err := s.inspect(ctx, row)
+	var width, height int
+	var etag, detail string
+	if row.Kind == "video" && wait.Video != nil && wait.Video.Poster != nil { // the MP4's ftyp box and its poster, as an import's
+		width, height, etag, detail, err = s.inspectImport(ctx, row, wait)
+		if err == nil && detail == "" { // then its facts, from the file's moov box (the client's are not trusted)
+			width, height, detail, err = s.videoFacts(ctx, row.Key, wait.Video)
+		}
+	} else {
+		width, height, etag, detail, err = s.inspect(ctx, row)
+	}
 	if err != nil {
 		return dto.Take{}, err
 	}
@@ -97,10 +123,15 @@ func (s *Service) CompleteUpload(ctx context.Context, caller common.Caller, id s
 		}
 		return dto.Take{}, err
 	}
+	var video any
+	if v := wait.Video; row.Kind == "video" && v != nil {
+		video = dto.Video{DurationS: v.DurationS, FPS: v.FPS, Frames: v.Frames, HasAudio: v.HasAudio,
+			Poster: dto.Poster{Key: posterKey(row.Key, v.Poster), Width: v.Poster.Width, Height: v.Poster.Height, Bytes: v.Poster.Bytes}}
+	}
 	err = s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
-		row, err = take(ctx, tx, `UPDATE takes t SET ready = true, width = nullif($2, 0), height = nullif($3, 0), etag = $4,
-			created_at = clock_timestamp()
-			WHERE t.id = $1 AND NOT t.ready AND t.deleted_at IS NULL RETURNING `+model.TakeCols, id, width, height, etag)
+		row, err = take(ctx, tx, `UPDATE takes t SET ready = true, width = nullif($2, 0), height = nullif($3, 0),
+			etag = nullif($4, ''), video = $5, import_wait = NULL, created_at = clock_timestamp()
+			WHERE t.id = $1 AND NOT t.ready AND t.deleted_at IS NULL RETURNING `+model.TakeCols, id, width, height, etag, video)
 		if errors.Is(err, errNotFound) { // completed (or deleted) by a call that ran alongside
 			row, err = take(ctx, tx, `SELECT `+model.TakeCols+` FROM takes t WHERE t.id = $1 AND `+visible, id)
 		}
@@ -256,4 +287,29 @@ func exifOrientation(tiff []byte) int {
 		}
 	}
 	return 1
+}
+
+// videoFacts reads an uploaded MP4's moov box into v (duration, fps, frames, sound) and its display size; the 422
+// detail when it is not an H.264 MP4 of at most 600 s.
+func (s *Service) videoFacts(ctx context.Context, key string, v *dto.ImportVideo) (int, int, string, error) {
+	body, err := s.store.Get(ctx, key)
+	if err != nil {
+		return 0, 0, "", network.NewServiceUnavailableError("could not reach the object store; try again", err)
+	}
+	defer body.Close()
+	f, err := readMP4(body)
+	switch {
+	case errors.Is(err, errMP4):
+		return 0, 0, err.Error(), nil
+	case err != nil:
+		return 0, 0, "", network.NewServiceUnavailableError("could not reach the object store; try again", err)
+	case f.Codec != "avc1" && f.Codec != "avc3":
+		return 0, 0, "not an H.264 MP4", nil
+	case f.DurationS > dto.MaxAudioS:
+		return 0, 0, "video is longer than 600 s", nil
+	case f.Width < 1 || f.Height < 1:
+		return 0, 0, errMP4.Error(), nil
+	}
+	v.DurationS, v.FPS, v.Frames, v.HasAudio = f.DurationS, f.FPS, f.Frames, f.HasAudio
+	return f.Width, f.Height, "", nil
 }

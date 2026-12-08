@@ -27,7 +27,7 @@ export function SkillLine({ line, reads }: { line: Line; reads: string[] }) {
     <>
       <button
         type="button"
-        className="skl"
+        className="sku"
         aria-expanded={open}
         aria-label={`Using skill: ${title} · tap to ${open ? "hide" : "see"}`}
         onClick={toggle}

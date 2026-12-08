@@ -81,6 +81,7 @@ import {
   modelName,
   noticeText,
   plainError,
+  repeats,
   stepSummary,
   tabClientId,
   tabOpen,
@@ -115,7 +116,7 @@ import {
   type AtKey,
   type Pick,
 } from "@/components/assistant/media";
-import { AUDIO_ACCEPT, uploadFile } from "@/lib/takes";
+import { AUDIO_ACCEPT, progressText, uploadFile, VIDEO_ACCEPT } from "@/lib/takes";
 import {
   attachKind,
   clock,
@@ -1179,7 +1180,7 @@ function CheckRow({ c }: { c: NonNullable<Line["check"]> }) {
   );
 }
 
-function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
+function LineRow({ l, a, n = 1 }: { l: Line; a: AssistantApi; n?: number }) {
   const [wide, setWide] = useState(false);
   if (l.check) return <CheckRow c={l.check} />;
   const off = !!a.undone[l.id];
@@ -1249,6 +1250,7 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
           text
         )}
         {raw && <RawDetails raw={raw} />}
+        {n > 1 && <span className="text-t2"> ×{n}</span>}
       </span>
       {off && l.take_ids && (
         <span className="text-t2" style={{ flex: "none" }}>
@@ -1284,8 +1286,8 @@ function Lines({
 }) {
   return (
     <ul className="al" aria-label="What it did">
-      {lines.map((l) => (
-        <LineRow key={l.id} l={l} a={a} />
+      {repeats(lines).map(({ l, n }) => (
+        <LineRow key={l.id} l={l} a={a} n={n} />
       ))}
       {more > 0 && (
         <li>
@@ -2692,12 +2694,14 @@ function SetupDrawer({ a, phone }: { a: AssistantApi; phone: boolean }) {
   );
 }
 
-/** An attachment in the box: an image or audio uploading until it has its take's id (`url` an image's picture, `sub`
- * audio's length); a text file or PDF reading until it has its text (API 1.146), or `error` when it can't go. */
+/** An attachment in the box: an image, audio or (API 1.152) video uploading until it has its take's id (`url` an
+ * image's picture or a video's poster, `sub` audio's or video's length, while uploading its step); a text file or PDF
+ * reading until it has its text (API 1.146), or `error` when it can't go. `stop` ends a video's conversion. */
 type Att = {
   key: string;
   name: string;
-  kind: "image" | "audio" | "file";
+  kind: "image" | "audio" | "video" | "file";
+  stop?: AbortController;
   url?: string;
   sub?: string;
   id?: string;
@@ -2706,8 +2710,8 @@ type Att = {
   error?: string;
 };
 
-/** The paperclip's file types (frame 12g): images, audio, text files and PDFs. */
-const ATTACH_ACCEPT = `image/png,image/jpeg,image/webp,${AUDIO_ACCEPT},text/*,application/json,application/pdf,.md,.csv,.json,.srt,.vtt,.fountain,.fdx,.yaml,.yml,.pdf`;
+/** The paperclip's file types (frames 12g, 12h): images, audio, video, text files and PDFs. */
+const ATTACH_ACCEPT = `image/png,image/jpeg,image/webp,${AUDIO_ACCEPT},${VIDEO_ACCEPT},text/*,application/json,application/pdf,.md,.csv,.json,.srt,.vtt,.fountain,.fdx,.yaml,.yml,.pdf`;
 
 /** A ⋯ that owns its shared menu (Menus 1.9): aria-expanded while open, a second press closes it. */
 function MoreButton({ label, items }: { label: string; items: () => Item[] }) {
@@ -2947,13 +2951,14 @@ function Drawer({ a }: { a: AssistantApi }) {
       setText("");
       setChosen([]);
       if (atts.some((x) => x.kind === "image")) setTold(true);
-      atts.forEach((x) => x.url && URL.revokeObjectURL(x.url));
+      atts.forEach((x) => x.kind === "image" && x.url && URL.revokeObjectURL(x.url));
       setAtts([]);
     }
     setSending(false);
   }
-  /** Paperclip, paste or drop (frame 12g): an image or audio uploads at once (to Uploads), the message names it once
-   * it has; a text file or PDF is read here and goes in as text (API 1.146). No video. */
+  /** Paperclip, paste or drop (frames 12g, 12h): an image, audio or video uploads at once (to Uploads; a video
+   * converted first when it is not an H.264 MP4), the message names it once it has; a text file or PDF is read here
+   * and goes in as text (API 1.146). */
   const attach = (files: File[]) => {
     let media = atts.length - docs.length;
     let nDocs = docs.length;
@@ -2961,15 +2966,12 @@ function Drawer({ a }: { a: AssistantApi }) {
     for (const f of files) {
       const kind = attachKind(f);
       const doc = kind === "text" || kind === "pdf";
-      const why =
-        kind === "video"
-          ? "No video"
-          : !kind
-            ? "Attach images, audio, text or PDF"
-            : doc
-              ? nDocs >= MAX_FILES && `At most ${MAX_FILES} files`
-              : media >= MAX_MEDIA && `At most ${MAX_MEDIA} images and audio`;
-      if (why || !kind || kind === "video") {
+      const why = !kind
+        ? "Attach images, audio, video, text or PDF"
+        : doc
+          ? nDocs >= MAX_FILES && `At most ${MAX_FILES} files`
+          : media >= MAX_MEDIA && `At most ${MAX_MEDIA} images, audio and video`;
+      if (why || !kind) {
         if (why) refused.add(why);
         continue;
       }
@@ -2990,12 +2992,27 @@ function Drawer({ a }: { a: AssistantApi }) {
       // a pasted screenshot has no name of its own
       const name = f.name && f.name !== "image.png" ? f.name : "Pasted image";
       const audio = kind === "audio";
-      setAtts((l) => [...l, { key, name, kind, ...(!audio && { url: URL.createObjectURL(f) }) }]);
-      uploadFile(f, () => undefined, undefined, { audio })
-        .then((t) => set({ id: t.id, ...(t.audio && { sub: clock(t.audio.duration_s) }) }))
+      const video = kind === "video";
+      const stop = new AbortController();
+      setAtts((l) => [
+        ...l,
+        { key, name, kind, stop, ...(kind === "image" && { url: URL.createObjectURL(f) }) },
+      ]);
+      uploadFile(f, video ? (p) => set({ sub: progressText(p) }) : () => undefined, undefined, {
+        audio,
+        video,
+        signal: stop.signal,
+      })
+        .then((t) =>
+          set({
+            id: t.id,
+            ...(t.audio && { sub: clock(t.audio.duration_s) }),
+            ...(t.video && { sub: clock(t.video.duration_s), url: safeUrl(t.thumb_url) }),
+          }),
+        )
         .catch((err) => {
           setAtts((l) => l.filter((x) => x.key !== key));
-          a.setError(message(err));
+          if (!stop.signal.aborted) a.setError(message(err));
         });
     }
     if (refused.size) a.setError([...refused].join(" · "));
@@ -3542,12 +3559,14 @@ function Drawer({ a }: { a: AssistantApi }) {
                         key={x.key}
                         name={x.name}
                         url={x.url}
-                        icon={x.kind === "image" ? undefined : x.kind}
+                        icon={x.kind === "image" || x.kind === "video" ? undefined : x.kind}
+                        video={x.kind === "video"}
                         sub={x.sub}
                         busy={x.kind !== "file" && !x.id}
                         bad={!!badOf(x)}
                         onRemove={() => {
-                          if (x.url) URL.revokeObjectURL(x.url);
+                          x.stop?.abort();
+                          if (x.kind === "image" && x.url) URL.revokeObjectURL(x.url);
                           setAtts((l) => l.filter((y) => y.key !== x.key));
                         }}
                       />

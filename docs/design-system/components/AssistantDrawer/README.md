@@ -8,6 +8,7 @@ The Assistant drawer (assistant/assistant.tsx, `ast drw`): a 340px panel on the 
 - Thread `thr`: a column 10px apart that fades in over its top 40px and sticks to the end. Its words `msg`: `s2`, 18 / 6 corners, 13/19, up to 94% wide. Yours `msg me`: right, `s4`, 18 18 6 18. A steer waits dimmed (`steer`). A notice `msg note`: amber text and 1px ring. Working `msg think`: `mono` 12px `t2` with a spinning `a2` loader.
 - Order in a reply (owner, 2026-11-28: "why the action comes before the steps"): the steps it took (lines, folded older ones) first, then its answer text, then the choice cards.
 - Live steps (alpha.6, owner 2026-11-28: "yes show each step in the panel"): while a turn works, each tool call shows its line as it starts, a spinning `run` loader and a short present label ("Making the board…"), and the line turns into its done tick ("Reading the board", or the tool's own words such as "Made board Fox"). `Thinking… N s` starts again at each new line and hides under a running one.
+- Repeated steps (owner, 2026-12-08: "chat ui issue"): the same done read right after itself is one line with `×N` ("Reading the board ×2"); a step with Undo, a check or takes keeps its own line. The Using skill line (`sku`, a2 16% tint, book icon inline, one 30 px row) leads the steps; never the skeleton class `skl`.
 - Stop its runs too (alpha.6, owner 2026-11-27: "yes build it"): after Stop, when the Assistant's runs on the screen still go (a Magic board's runs by Assistant), a `msg think` row says "Its N runs are still going." with chips "Stop its runs too" and "Leave them"; a new message takes it away.
 - Pick-one cards `opts` (alpha.6): while a card after them waits on its Apply / Yes they are disabled (hint "Answer the card first", keys 1–4 off), since a pick sends a message and a message cancels the card; the Assistant also sends no options in a step that asks on a card.
 - What it did `al`: a list on `s1`, 12px corners, 28px rows in `t1b`; icons `ok` `a1`, `run` `a2` (spins), `bad` `#ff8a80`, `wait` amber, `skip` `t2`.
@@ -48,8 +49,15 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 ### Attach any file, 2026-12-08 (alpha.12 row 4; board Assistant 12g; API 1.146)
 
-- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text, at most 4 and 60k characters in all. No video.
+- The paperclip is "Attach a file" (paste and drop the same): images and audio (wav, mp3, m4a) upload as takes, at most 8; text files (txt, md, csv, json, srt, fountain, any `text/*`) and PDFs are read in the browser and go as text, at most 4 and 60k characters in all. Video from alpha.13 row 3 (below).
 - Chips `att-chip` in a wrapping row (`att-row` in your message, 4px apart): an image its 36 × 24 picture; audio `i.ico` "♪" and its length ("rain-loop · 0:12"); a file `i.ico` a page icon (lucide FileText 13px) and its size ("script.fountain · 12 KB", a PDF "brief.pdf · 3 pages"). `i.ico`: `s5`, `t1b`, centred. In the box each has × "Remove <name>".
 - A file the message can't take: the chip `att-chip bad` (1px `bad` ring) and one `att-err` line under the chips (11/15, `bad`, `role="alert"`): "No text in this PDF", "Files over 60k characters" (the file that passes the cap and those after it). Send waits until it is removed.
-- Refused on attach (the drawer's error line): "No video", "Attach images, audio, text or PDF", "At most 4 files", "At most 8 images and audio".
+- Refused on attach (the drawer's error line): "Attach images, audio, video, text or PDF", "At most 4 files", "At most 8 images, audio and video" (video from alpha.13 row 3).
 - "This model can't see images" shows only for an attached image.
+
+### Attach a video, 2026-12-08 (alpha.13 row 3; board Assistant 12h; API 1.152)
+
+- mp4, mov or webm (paperclip, paste, drop), up to 10 min and 2 GB; counts with images and audio (at most 8). Not an H.264 MP4: converted in the browser first.
+- Chip: the poster as the 36 × 24 picture (`i.pic.vid`, cover) with a 9px white "▶" centred (text-shadow), then name and length ("street.mp4 · 0:24"); the same in your message.
+- While busy the chip says its step: "clip.mov · Optimising 40%", "· Uploading 48%"; × stops the conversion or the upload.
+- Can't convert: the drawer's error line "Can't convert this video here. Use MP4 (H.264)."; no chip.

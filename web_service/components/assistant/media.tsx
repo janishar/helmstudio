@@ -448,12 +448,14 @@ export function AtPicker({
   );
 }
 
-/** An attachment: an image's picture, audio's ♪ or a file's page, its name and size; in the box with × to remove it
- * (frames 12e, 12g); `bad` rings it red (a file the message can't take). */
+/** An attachment: an image's picture, a video's poster with ▶ (frame 12h), audio's ♪ or a file's page, its name and
+ * size; in the box with × to remove it (frames 12e, 12g); `bad` rings it red (a file the message can't take). While
+ * busy, `sub` is its step ("Optimising 40%"), else "uploading…". */
 export function AttChip({
   name,
   url,
   icon,
+  video,
   sub,
   busy,
   bad,
@@ -462,6 +464,7 @@ export function AttChip({
   name: string;
   url?: string | null;
   icon?: "audio" | "file";
+  video?: boolean;
   sub?: string;
   busy?: boolean;
   bad?: boolean;
@@ -486,10 +489,13 @@ export function AttChip({
           {icon === "audio" ? "♪" : <FileText size={13} strokeWidth={1.9} />}
         </i>
       ) : (
-        <i className="pic" style={url ? { backgroundImage: `url("${url}")` } : undefined} />
+        <i
+          className={video ? "pic vid" : "pic"}
+          style={url ? { backgroundImage: `url("${url}")` } : undefined}
+        />
       )}
       <span className="truncate">
-        {busy ? `${name} · uploading…` : sub ? `${name} · ${sub}` : name}
+        {busy ? `${name} · ${sub ?? "uploading…"}` : sub ? `${name} · ${sub}` : name}
       </span>
       {onRemove && (
         <button type="button" className="x" aria-label={`Remove ${name}`} onClick={onRemove}>
@@ -505,9 +511,19 @@ export const SentFile = ({ f }: { f: S<"AssistantFileInfo"> }) => (
   <AttChip name={f.name} icon="file" sub={fileSub(f.chars, f.pages)} />
 );
 
-/** An attachment on your sent message: the take's picture (audio: ♪ and its length) and title. */
+/** An attachment on your sent message: the take's picture (audio: ♪ and its length; video: its poster, ▶ and its
+ * length) and title. */
 export function SentAtt({ id }: { id: string }) {
   const take = useTakes([id])(id);
+  if (take?.kind === "video")
+    return (
+      <AttChip
+        name={take.title}
+        url={safeUrl(take.thumb_url)}
+        video
+        sub={take.video ? clock(take.video.duration_s) : undefined}
+      />
+    );
   if (take?.kind === "audio")
     return (
       <AttChip

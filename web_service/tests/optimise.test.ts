@@ -10,10 +10,35 @@ import {
   keepOriginal,
   muxM4a,
   optimise,
+  videoPlan,
   wavFormat,
 } from "@/lib/optimise";
 
 const LIMITS = { image_max_side: 8192 };
+
+describe("a video's plan (API 1.152)", () => {
+  const m = { mp4: true, codec: "avc", audio: "aac", width: 1920, height: 1080, fps: 30 };
+  it("uploads an H.264 MP4 within the caps as it is", () => {
+    expect(videoPlan(m)).toEqual({ asIs: true, size: undefined, fps: undefined });
+    expect(videoPlan({ ...m, audio: null }).asIs).toBe(true);
+  });
+  it("converts another container, codec or sound", () => {
+    expect(videoPlan({ ...m, mp4: false }).asIs).toBe(false); // a mov or webm
+    expect(videoPlan({ ...m, codec: "hevc" }).asIs).toBe(false);
+    expect(videoPlan({ ...m, audio: "opus" }).asIs).toBe(false);
+  });
+  it("scales the long side to 1920 (even sides) and caps the rate at 60", () => {
+    expect(videoPlan({ ...m, width: 3840, height: 2160, fps: 120 })).toEqual({
+      asIs: false,
+      size: { width: 1920, height: 1080 },
+      fps: 60,
+    });
+    expect(videoPlan({ ...m, width: 1080, height: 2400 }).size).toEqual({
+      width: 864,
+      height: 1920,
+    });
+  });
+});
 
 describe("the decisions", () => {
   it("scales only a long side over the cap", () => {
