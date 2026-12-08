@@ -157,7 +157,10 @@ def check_openapi() -> None:
 # 1.122: find_speakers makes a scan run that answers (seconds of GPU, nothing lost or made); 1.140: export_timeline
 # makes an export take with ffmpeg (no model, no tokens; nothing lost; plan 61)
 CARDLESS_WRITES = {"create_board", "cancel_runs", "listen", "find_speakers", "code_shot_go", "export_timeline",
-                   "star_take"}  # alpha.12 row 5: a star is undone by another
+                   "edit_take", "rename_session", "frame_take", "mux_take", "add_to_timeline"}
+# alpha.12 row 5: a star (alpha.13 row 19: edit_take, a title too; rename_session) is undone by another; alpha.13 rows
+# 15, 16: frame_take and mux_take make a take with ffmpeg (nothing lost); row 20: add_to_timeline is one revision
+# (restore_timeline undoes it)
 ASSISTANT_CARD_KINDS = {"delete", "plugin"}  # cards the server asks without a catalog tool: Clear all (a delete card); API 1.61 a plugin tool with a risk flag
 
 

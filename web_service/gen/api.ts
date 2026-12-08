@@ -4074,6 +4074,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/voices/design": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * alpha.13 row 11: design_voice without a board, for helm mcp: a designed library voice and one design run of the line
+         * @description contracts/README.md, Magic: the Assistant (design_voice without a board). As the board's route with no asset:
+         *     a designed voice named `name` (or, with `voice_id`, that voice with these words) and one run of the voice
+         *     design workflow saying `line`, in `session_id` or a new session. It starts at once whatever the estimate (the
+         *     MCP client's own ask is the Yes). 202 {voice_id, session_id, started, seconds}. 409 when no voice design model
+         *     is installed; 404 for another user's voice or session; 422 for a design, line or name out of range.
+         */
+        post: operations["studioDesignVoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/voices/save": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * alpha.13 row 11: save_voice without a board, for helm mcp: the picked take becomes its designed voice's clip
+         * @description contracts/README.md, Magic: the Assistant (save_voice without a board). `consent: true` is the voice-rights OK;
+         *     without it 422 `consent: say you have the right to use this voice (consent: true)`. 200 {voice_id, name}. 404
+         *     for another user's take; 422 for a take not made by design_voice or under 3 s.
+         */
+        post: operations["studioSaveVoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/magic/boards/{board_id}/send": {
         parameters: {
             query?: never;
@@ -8766,10 +8812,10 @@ export interface components {
         AssistantCard: {
             id: components["schemas"]["AssistantCallId"];
             /**
-             * @description from 1.61 plugin: a plugin tool with a risk flag (contracts/README.md, Plugins); from 1.87 board_edit, magic_run and send (contracts/README.md, Magic: the Assistant)
+             * @description from 1.61 plugin: a plugin tool with a risk flag (contracts/README.md, Plugins); from 1.87 board_edit, magic_run and send (contracts/README.md, Magic: the Assistant); from alpha.13 generate (run_workflow) and library (add_to_library's cloned voice, save_voice without a board)
              * @enum {string}
              */
-            kind: "look" | "web_search" | "delete" | "plugin" | "board_edit" | "magic_run" | "send";
+            kind: "look" | "web_search" | "delete" | "plugin" | "board_edit" | "magic_run" | "send" | "generate" | "library";
             title: string;
             rows: {
                 label: string;
@@ -11792,6 +11838,48 @@ export interface components {
             voice_id: string;
             revision: number;
             summary: string;
+        };
+        /** @description alpha.13 row 11: design_voice's input without a board */
+        VoiceDesignRun: {
+            /** @description the voice's name in the library (kept with voice_id) */
+            name: string;
+            design: string;
+            line: string;
+            language?: string;
+            /**
+             * Format: uuid
+             * @description a voice made before: these words, no new voice
+             */
+            voice_id?: string;
+            /**
+             * Format: uuid
+             * @description the run's session; absent: a new one
+             */
+            session_id?: string;
+        };
+        VoiceDesigned: {
+            /** Format: uuid */
+            voice_id: string;
+            /** Format: uuid */
+            session_id: string;
+            started: {
+                /** Format: uuid */
+                run_id: string;
+            }[];
+            /** @description the estimate, GPU seconds (null: unknown) */
+            seconds: number | null;
+        };
+        /** @description alpha.13 row 11: save_voice's input without a board, with the voice-rights OK */
+        VoiceSave: {
+            /** Format: uuid */
+            take_id: string;
+            /** @description true: you have the right to use this voice */
+            consent: boolean;
+        };
+        VoiceSaved: {
+            /** Format: uuid */
+            voice_id: string;
+            name: string;
         };
         MagicViewsCreate: {
             /** @description the board's current revision (409 when stale; from 1.111 not when every revision since only added a run's take) */
@@ -18545,6 +18633,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    studioDesignVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceDesignRun"];
+            };
+        };
+        responses: {
+            /** @description started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceDesigned"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioSaveVoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSave"];
+            };
+        };
+        responses: {
+            /** @description kept */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

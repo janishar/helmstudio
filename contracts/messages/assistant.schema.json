@@ -469,9 +469,11 @@
             "plugin",
             "board_edit",
             "magic_run",
-            "send"
+            "send",
+            "generate",
+            "library"
           ],
-          "description": "from API 1.61 plugin: a plugin tool with a risk flag asks first; from API 1.87 board_edit (edit_board, restore_board), magic_run (run_blocks above the limit) and send (send_to_timeline): Magic: the Assistant"
+          "description": "from API 1.61 plugin: a plugin tool with a risk flag asks first; from API 1.87 board_edit (edit_board, restore_board), magic_run (run_blocks above the limit) and send (send_to_timeline): Magic: the Assistant; from alpha.13 generate (run_workflow) and library (add_to_library's cloned voice, save_voice without a board)"
         },
         "title": {
           "type": "string",

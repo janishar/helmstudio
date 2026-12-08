@@ -9,7 +9,8 @@
   "final": "can't be undone",
   "machine": "uses the machine",
   "disk": "uses disk and network",
-  "board": "changes the board"
+  "board": "changes the board",
+  "rights": "your right to use it"
  },
  "cards": {
   "generate": {
@@ -97,6 +98,12 @@
     "machine"
    ],
    "shows": "the new sequence's name, what goes, the joins baked and their time, the warnings"
+  },
+  "library": {
+   "tags": [
+    "rights"
+   ],
+   "shows": "the item's kind and name; a cloned voice its take and seconds"
   }
  },
  "screens": {

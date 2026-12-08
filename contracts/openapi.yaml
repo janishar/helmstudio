@@ -4144,6 +4144,44 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /v1/studio/voices/design:
+    post:
+      tags: [studio]
+      operationId: studioDesignVoice
+      summary: 'alpha.13 row 11: design_voice without a board, for helm mcp: a designed library voice and one design run of the line'
+      description: |
+        contracts/README.md, Magic: the Assistant (design_voice without a board). As the board's route with no asset:
+        a designed voice named `name` (or, with `voice_id`, that voice with these words) and one run of the voice
+        design workflow saying `line`, in `session_id` or a new session. It starts at once whatever the estimate (the
+        MCP client's own ask is the Yes). 202 {voice_id, session_id, started, seconds}. 409 when no voice design model
+        is installed; 404 for another user's voice or session; 422 for a design, line or name out of range.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/VoiceDesignRun'}}}
+      responses:
+        '202': {description: started, content: {application/json: {schema: {$ref: '#/components/schemas/VoiceDesigned'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /v1/studio/voices/save:
+    post:
+      tags: [studio]
+      operationId: studioSaveVoice
+      summary: 'alpha.13 row 11: save_voice without a board, for helm mcp: the picked take becomes its designed voice''s clip'
+      description: |
+        contracts/README.md, Magic: the Assistant (save_voice without a board). `consent: true` is the voice-rights OK;
+        without it 422 `consent: say you have the right to use this voice (consent: true)`. 200 {voice_id, name}. 404
+        for another user's take; 422 for a take not made by design_voice or under 3 s.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/VoiceSave'}}}
+      responses:
+        '200': {description: kept, content: {application/json: {schema: {$ref: '#/components/schemas/VoiceSaved'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
 
   /v1/studio/magic/boards/{board_id}/send:
     post:
@@ -8511,7 +8549,7 @@ components:
       description: 'twin of assistant.schema.json card: a card the server asks (look_at, web_search, forget); Yes or Not now is a message of kind answer'
       properties:
         id: {$ref: '#/components/schemas/AssistantCallId'}
-        kind: {type: string, enum: [look, web_search, delete, plugin, board_edit, magic_run, send], description: 'from 1.61 plugin: a plugin tool with a risk flag (contracts/README.md, Plugins); from 1.87 board_edit, magic_run and send (contracts/README.md, Magic: the Assistant)'}
+        kind: {type: string, enum: [look, web_search, delete, plugin, board_edit, magic_run, send, generate, library], description: 'from 1.61 plugin: a plugin tool with a risk flag (contracts/README.md, Plugins); from 1.87 board_edit, magic_run and send (contracts/README.md, Magic: the Assistant); from alpha.13 generate (run_workflow) and library (add_to_library''s cloned voice, save_voice without a board)'}
         title: {type: string, minLength: 1, maxLength: 120}
         rows:
           type: array
@@ -11064,6 +11102,40 @@ components:
         voice_id: {type: string, format: uuid}
         revision: {type: integer, minimum: 1}
         summary: {type: string}
+    VoiceDesignRun:
+      type: object
+      required: [name, design, line]
+      additionalProperties: false
+      description: 'alpha.13 row 11: design_voice''s input without a board'
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80, description: 'the voice''s name in the library (kept with voice_id)'}
+        design: {type: string, minLength: 1, maxLength: 2000}
+        line: {type: string, minLength: 1, maxLength: 500}
+        language: {type: string, pattern: '^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$'}
+        voice_id: {type: string, format: uuid, description: 'a voice made before: these words, no new voice'}
+        session_id: {type: string, format: uuid, description: 'the run''s session; absent: a new one'}
+    VoiceDesigned:
+      type: object
+      required: [voice_id, session_id, started, seconds]
+      properties:
+        voice_id: {type: string, format: uuid}
+        session_id: {type: string, format: uuid}
+        started: {type: array, items: {type: object, required: [run_id], properties: {run_id: {type: string, format: uuid}}}}
+        seconds: {type: [number, 'null'], description: 'the estimate, GPU seconds (null: unknown)'}
+    VoiceSave:
+      type: object
+      required: [take_id, consent]
+      additionalProperties: false
+      description: 'alpha.13 row 11: save_voice''s input without a board, with the voice-rights OK'
+      properties:
+        take_id: {type: string, format: uuid}
+        consent: {type: boolean, description: 'true: you have the right to use this voice'}
+    VoiceSaved:
+      type: object
+      required: [voice_id, name]
+      properties:
+        voice_id: {type: string, format: uuid}
+        name: {type: string}
     MagicViewsCreate:
       type: object
       required: [revision]

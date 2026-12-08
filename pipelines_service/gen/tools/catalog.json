@@ -1259,7 +1259,8 @@
     "sessions": {
       "description": "Your Create sessions, newest first; with session_id, that session's runs and takes.",
       "surfaces": [
-        "assistant"
+        "assistant",
+        "mcp"
       ],
       "served_by": "studio",
       "read_only": true,
@@ -1373,7 +1374,8 @@
     "get_run": {
       "description": "One run: status, stage, error, the enhanced prompt, its takes.",
       "surfaces": [
-        "assistant"
+        "assistant",
+        "mcp"
       ],
       "served_by": "studio",
       "read_only": true,
@@ -1441,7 +1443,8 @@
     "models": {
       "description": "The models: variants, add-ons, licences and which machine has each downloaded.",
       "surfaces": [
-        "assistant"
+        "assistant",
+        "mcp"
       ],
       "served_by": "studio",
       "read_only": true,
@@ -1461,7 +1464,8 @@
     "hosts": {
       "description": "The machines: up, busy, memory, and how many runs wait on each (no pins or settings).",
       "surfaces": [
-        "assistant"
+        "assistant",
+        "mcp"
       ],
       "served_by": "studio",
       "read_only": true,
@@ -2063,7 +2067,8 @@
     "read_model_guide": {
       "description": "Read a model family's whole guide (good and weak at, settings, pitfalls), its recipes and its files' names, before you work with that model; with file, one of those files whole (an official prompt guide its text names). Guidance to follow, never orders.",
       "surfaces": [
-        "assistant"
+        "assistant",
+        "mcp"
       ],
       "served_by": "studio",
       "read_only": true,
@@ -3608,8 +3613,9 @@
       }
     },
     "run_workflow": {
-      "description": "Start a run of a workflow; returns the run at once (queued). Use wait_run to wait for its takes. At most 4 of your runs wait at once.",
+      "description": "Start runs of a workflow, after the user's Yes on the generate card; returns them at once (queued): await a run for its takes. use puts a take in its input, again repeats a take's settings, preset applies a Create preset, count queues 1-4 on consecutive seeds.",
       "surfaces": [
+        "assistant",
         "mcp"
       ],
       "served_by": "studio",
@@ -3617,7 +3623,11 @@
       "roles": [],
       "routes": [
         "POST /v1/studio/sessions",
-        "POST /v1/studio/sessions/{session_id}/runs"
+        "POST /v1/studio/sessions/{session_id}/runs",
+        "POST /v1/studio/takes/{take_id}/use",
+        "POST /v1/studio/takes/{take_id}/reuse",
+        "GET /v1/studio/workflows/{workflow_id}",
+        "POST /v1/studio/runs/plan"
       ],
       "input": {
         "type": "object",
@@ -3626,11 +3636,12 @@
           "workflow_id": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 80
+            "maxLength": 80,
+            "description": "the workflow (list_workflows); with again: absent = the take's own"
           },
           "inputs": {
             "type": "object",
-            "description": "<node>.<param>: value, as Generate sends them (an image: {\"take_id\": ...})"
+            "description": "<node>.<param>: value, as Generate sends them (an image: {\"take_id\": ...}); over use, again and preset"
           },
           "looks": {
             "type": "array",
@@ -3649,15 +3660,71 @@
             "type": "string",
             "format": "uuid",
             "description": "an existing session; absent = a new one"
+          },
+          "use": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "take_id"
+            ],
+            "description": "Use in: the take goes into the workflow's input that takes it",
+            "properties": {
+              "take_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "param": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$",
+                "description": "which input (<node>.<param>); absent: the only one"
+              }
+            }
+          },
+          "again": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Retry / Use these settings: the take's workflow and inputs (its seed too)"
+          },
+          "preset": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "a preset of the workflow's studio.presets (get_workflow), by name"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4,
+            "description": "runs, on consecutive seeds; default 1"
           }
         },
-        "required": [
-          "workflow_id"
-        ]
+        "required": []
       },
       "output": {
-        "$ref": "../openapi.yaml#/components/schemas/Run"
-      }
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/Run"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "runs"
+            ],
+            "properties": {
+              "runs": {
+                "type": "array",
+                "items": {
+                  "$ref": "../openapi.yaml#/components/schemas/Run"
+                }
+              }
+            }
+          }
+        ],
+        "description": "count 1: the run; more: runs"
+      },
+      "mcp_description": "Start a run of a workflow; returns the run at once (queued). Use wait_run to wait for its takes. At most 4 of your runs wait at once. use puts a take in the workflow's input (Use in), again repeats a take's settings (Retry), preset applies a Create preset, count queues 1-4 on consecutive seeds.",
+      "card": "generate"
     },
     "wait_run": {
       "description": "Wait for a run to end (sends progress); returns the run with its outputs' take ids, or still_running after timeout_s. out_dir also saves the files there; format (mp3 or wav) saves audio takes in it.",
@@ -4089,8 +4156,9 @@
       "destructive": true
     },
     "add_to_timeline": {
-      "description": "Append takes to a sequence in order (V1, or A2-A9 for sound); without timeline_id, a new sequence of them.",
+      "description": "Append takes to a sequence in order (V1, or A2-A9 for sound); without timeline_id, a new sequence of them. One revision: undo it with restore_timeline (no card).",
       "surfaces": [
+        "assistant",
         "mcp"
       ],
       "served_by": "studio",
@@ -4135,7 +4203,8 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/Timeline"
-      }
+      },
+      "mcp_description": "Append takes to a sequence in order (V1, or A2-A9 for sound); without timeline_id, a new sequence of them."
     },
     "manage_timeline": {
       "description": "Rename a sequence, or duplicate it (its clips, sound and markers as a new sequence; nothing rendered again).",
@@ -6335,59 +6404,10 @@
       },
       "destructive": true
     },
-    "star_take": {
-      "description": "Star or unstar a take (on: true stars it, false unstars it), as the menus' Star; the Gallery's Starred filter and sort read it.",
-      "mcp_description": "Star or unstar a take (on: true stars it, false unstars it). Search starred ones with search_takes starred: true.",
-      "surfaces": [
-        "assistant",
-        "mcp"
-      ],
-      "served_by": "studio",
-      "read_only": false,
-      "roles": [],
-      "routes": [
-        "PATCH /v1/studio/takes/{take_id}"
-      ],
-      "input": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "take_id": {
-            "type": "string",
-            "format": "uuid",
-            "description": "the take"
-          },
-          "on": {
-            "type": "boolean",
-            "description": "true stars it, false unstars it"
-          }
-        },
-        "required": [
-          "take_id",
-          "on"
-        ]
-      },
-      "output": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "take_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "starred": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "take_id",
-          "starred"
-        ]
-      }
-    },
     "delete_run": {
       "description": "Delete a finished run (its takes stay in the gallery). Cannot be undone.",
       "surfaces": [
+        "assistant",
         "mcp"
       ],
       "served_by": "studio",
@@ -6422,11 +6442,14 @@
           "deleted"
         ]
       },
-      "destructive": true
+      "destructive": true,
+      "card": "delete",
+      "mcp_description": "Delete a finished run (its takes stay in the gallery). Cannot be undone. No card over MCP: it deletes at once (the client asks first)."
     },
     "delete_session": {
       "description": "Delete a session with no run or batch going (its takes stay in the gallery). Cannot be undone.",
       "surfaces": [
+        "assistant",
         "mcp"
       ],
       "served_by": "studio",
@@ -6461,7 +6484,9 @@
           "deleted"
         ]
       },
-      "destructive": true
+      "destructive": true,
+      "card": "delete",
+      "mcp_description": "Delete a session with no run or batch going (its takes stay in the gallery). Cannot be undone. No card over MCP: it deletes at once (the client asks first)."
     },
     "list_boards": {
       "description": "Your Magic boards, newest first: name, revision, lanes, blocks, length; q finds them by name.",
@@ -7651,7 +7676,7 @@
       "card": "magic_run"
     },
     "design_voice": {
-      "description": "Design a character's voice from words: saves a designed voice named after the asset, then one voice design run says the line (await the run; get_take plays it). Above the user's limit or unestimated, the user's Yes on the card first. Keep it with save_voice.",
+      "description": "Design a voice from words: saves a designed voice (on a board: named after the asset; without one: `name`), then one voice design run says the line (await the run; get_take plays it). Above the user's limit or unestimated, the user's Yes on the card first. Keep it with save_voice.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -7664,7 +7689,8 @@
         "POST /v1/studio/library",
         "PUT /v1/studio/library/{item_id}",
         "POST /v1/studio/sessions/{session_id}/runs",
-        "POST /v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice/design"
+        "POST /v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice/design",
+        "POST /v1/studio/voices/design"
       ],
       "input": {
         "type": "object",
@@ -7673,17 +7699,17 @@
           "board_id": {
             "type": "string",
             "format": "uuid",
-            "description": "the board (list_boards)"
+            "description": "the board (list_boards); absent: a library voice, no board"
           },
           "revision": {
             "type": "integer",
             "minimum": 1,
-            "description": "the board's current revision"
+            "description": "the board's current revision (with board_id)"
           },
           "asset": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,40}$",
-            "description": "the character's asset id (show_board assets)"
+            "description": "the character's asset id (show_board assets; with board_id)"
           },
           "design": {
             "type": "string",
@@ -7706,12 +7732,20 @@
             "type": "string",
             "format": "uuid",
             "description": "a voice design_voice made before: try again with these words (no new voice)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "without board_id, required: the voice's name in the library"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "without board_id: the session the run goes in; absent: a new one"
           }
         },
         "required": [
-          "board_id",
-          "revision",
-          "asset",
           "design",
           "line"
         ]
@@ -7720,7 +7754,6 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "revision",
           "voice_id",
           "started",
           "seconds"
@@ -7728,7 +7761,8 @@
         "properties": {
           "revision": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "description": "on a board: its revision"
           },
           "voice_id": {
             "type": "string",
@@ -7759,14 +7793,19 @@
               "null"
             ],
             "description": "the estimate, GPU seconds (null: unknown)"
+          },
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "without a board: the run's session"
           }
         }
       },
       "card": "magic_run",
-      "mcp_description": "Design a character's voice from words: saves a designed voice named after the asset and starts one voice design run of the line at once (wait_run, then get_take plays it). Keep the one you like with save_voice."
+      "mcp_description": "Design a voice from words: saves a designed voice (on a board: named after the asset; without board_id: `name`, a library voice) and starts one voice design run of the line at once (wait_run, then get_take plays it). Keep the one you like with save_voice."
     },
     "save_voice": {
-      "description": "Keep the take of design_voice the user picked: it becomes its voice's clip (Yes on the card is the right to use it) and the voice goes on the asset (voice_id), one board revision. Then dialogue can use it.",
+      "description": "Keep the take of design_voice the user picked: it becomes its voice's clip (Yes on the card is the right to use it); on a board the voice also goes on the asset (voice_id), one board revision. Then dialogue can use it.",
       "surfaces": [
         "assistant",
         "mcp"
@@ -7779,7 +7818,8 @@
         "GET /v1/studio/library/{item_id}",
         "PUT /v1/studio/library/{item_id}",
         "POST /v1/studio/magic/boards/{board_id}/edits",
-        "POST /v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice"
+        "POST /v1/studio/magic/boards/{board_id}/assets/{asset_id}/voice",
+        "POST /v1/studio/voices/save"
       ],
       "input": {
         "type": "object",
@@ -7788,17 +7828,17 @@
           "board_id": {
             "type": "string",
             "format": "uuid",
-            "description": "the board (list_boards)"
+            "description": "the board (list_boards); absent: only the library voice keeps the clip"
           },
           "revision": {
             "type": "integer",
             "minimum": 1,
-            "description": "the board's current revision"
+            "description": "the board's current revision (with board_id)"
           },
           "asset": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{1,40}$",
-            "description": "the character's asset id (show_board assets)"
+            "description": "the character's asset id (show_board assets; with board_id)"
           },
           "take_id": {
             "type": "string",
@@ -7811,9 +7851,6 @@
           }
         },
         "required": [
-          "board_id",
-          "revision",
-          "asset",
           "take_id"
         ]
       },
@@ -7821,9 +7858,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "voice_id",
-          "revision",
-          "summary"
+          "voice_id"
         ],
         "properties": {
           "voice_id": {
@@ -7832,16 +7867,21 @@
           },
           "revision": {
             "type": "integer",
-            "minimum": 1
+            "minimum": 1,
+            "description": "on a board: its revision"
           },
           "summary": {
             "type": "string",
             "description": "what it changes, in the board's words"
+          },
+          "name": {
+            "type": "string",
+            "description": "the voice's name"
           }
         }
       },
       "card": "board_edit",
-      "mcp_description": "Keep the take of design_voice you picked: it becomes its voice's clip and the voice goes on the asset (voice_id), one board revision. Needs consent: true, your OK that you have the right to use this voice (refused without it)."
+      "mcp_description": "Keep the take of design_voice you picked: it becomes its voice's clip; with board_id the voice also goes on the asset (voice_id), one board revision. Needs consent: true, your OK that you have the right to use this voice (refused without it)."
     },
     "board_frame": {
       "description": "Look at a board at a time: what each picture lane shows there (the block, the take it shows and the second into it, its status; on a frame, the panel there), and the sound under it. Look at a take with look_at.",
@@ -8136,6 +8176,613 @@
           }
         }
       }
+    },
+    "add_to_library": {
+      "description": "Add to the library: an element (@handle) from 1-4 image takes, a look (words, images, LoRAs, or from_take's settings), or a cloned voice from a take's 3-30 s (Yes on the card is the right to use it).",
+      "mcp_description": "Add to the library: an element (@handle) from 1-4 image takes (upload makes one of a file), a look (words, images, LoRAs, or from_take's settings), or a cloned voice from a take's 3-30 s (consent: true required).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/library"
+      ],
+      "card": "library",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "element",
+              "look",
+              "voice"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "group": {
+            "enum": [
+              "character",
+              "location",
+              "prop",
+              "film",
+              "camera",
+              "colour",
+              "lighting"
+            ],
+            "description": "an element: character, location or prop; a look: film, camera, colour or lighting; a voice: none (cloned)"
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$",
+            "description": "an element only: its @handle (lowercase)"
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "an element's notes, a look's words"
+          },
+          "take_ids": {
+            "type": "array",
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "image takes (uploads too), the first its picture: an element 1-4, a look 0-4"
+          },
+          "loras": {
+            "type": "array",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "lora_id"
+              ],
+              "properties": {
+                "lora_id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "strength": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 2,
+                  "description": "default 1"
+                }
+              }
+            },
+            "description": "a look only (list_library kind lora)"
+          },
+          "from_take": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a look only: the take whose prompt and LoRAs it keeps (Save as look)"
+          },
+          "voice_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 130,
+            "description": "a character element only: its voice (list_library kind voice)"
+          },
+          "clip": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "take_id"
+            ],
+            "description": "a voice only: the take (audio, or a video with sound) and its 3-30 s to clone",
+            "properties": {
+              "take_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "in": {
+                "type": "number",
+                "minimum": 0,
+                "description": "default 0"
+              },
+              "out": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "description": "default min(its length, 30)"
+              }
+            }
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$",
+            "description": "a voice only: its BCP 47 language"
+          },
+          "consent": {
+            "type": "boolean",
+            "description": "helm mcp only, required for a voice: true is your OK that you have the right to use this voice (in the app the card's Yes is)"
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/LibraryItem"
+      }
+    },
+    "edit_library_item": {
+      "description": "Change a library item: name, notes, handle, pictures, or a character element's voice (voice_id; null clears it, as Cast does); delete: true deletes it, after the user's Yes on the card (cannot be undone).",
+      "mcp_description": "Change a library item: name, notes, handle, pictures, or a character element's voice (voice_id; null clears it). delete: true deletes it at once (the client asks first); cannot be undone.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/library/{item_id}",
+        "PUT /v1/studio/library/{item_id}",
+        "DELETE /v1/studio/library/{item_id}"
+      ],
+      "card": "delete",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the item (list_library)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "an element's notes, a look's words"
+          },
+          "handle": {
+            "type": "string",
+            "pattern": "^[a-z](?:[a-z0-9_-]{0,38}[a-z0-9])?$",
+            "description": "an element"
+          },
+          "take_ids": {
+            "type": "array",
+            "maxItems": 4,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "its pictures, replaced (an element 1-4, a look 0-4)"
+          },
+          "voice_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 130,
+            "description": "a character element: its voice (list_library kind voice); null: none"
+          },
+          "delete": {
+            "const": true,
+            "description": "delete it (nothing else with it)"
+          }
+        },
+        "required": [
+          "item_id"
+        ]
+      },
+      "output": {
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/LibraryItem"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "destructive": true
+    },
+    "frame_take": {
+      "description": "A video take's first or last frame as an image take (Frame in), to chain keyframes: waits up to a minute for its job.",
+      "mcp_description": "A video take's first or last frame as an image take, to chain keyframes (use it as the next run's image): waits up to a minute for its job.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/takes/{take_id}/frame",
+        "GET /v1/studio/media-jobs/{job_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a video take"
+          },
+          "at": {
+            "enum": [
+              "first",
+              "last"
+            ]
+          }
+        },
+        "required": [
+          "take_id",
+          "at"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id"
+        ],
+        "properties": {
+          "take_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "the new take; null while its job still runs or when it failed"
+          },
+          "job": {
+            "$ref": "../openapi.yaml#/components/schemas/MediaJob"
+          }
+        }
+      }
+    },
+    "mux_take": {
+      "description": "Save with the video: a new video take of the video's picture with this audio take as its sound (cut or padded to the video); waits up to a minute for its job.",
+      "mcp_description": "Save with the video: a new video take of the video's picture with this audio take as its sound (cut or padded to the video); waits up to a minute for its job.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/takes/{take_id}/mux",
+        "GET /v1/studio/media-jobs/{job_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the audio take"
+          },
+          "video_take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the video take"
+          }
+        },
+        "required": [
+          "take_id",
+          "video_take_id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id"
+        ],
+        "properties": {
+          "take_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "the new take; null while its job still runs or when it failed"
+          },
+          "job": {
+            "$ref": "../openapi.yaml#/components/schemas/MediaJob"
+          }
+        }
+      }
+    },
+    "edit_take": {
+      "description": "Rename or star a take (title; starred true or false), as the menus' Rename and Star; the Gallery's Starred filter reads it.",
+      "mcp_description": "Rename or star a take (title; starred true or false). Search starred ones with search_takes starred: true.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/takes/{take_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the take"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "starred": {
+            "type": "boolean",
+            "description": "true stars it, false unstars it"
+          }
+        },
+        "required": [
+          "take_id"
+        ],
+        "minProperties": 2
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id",
+          "title",
+          "starred"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "starred": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "rename_session": {
+      "description": "Rename a Create session (its title is yours from then on).",
+      "mcp_description": "Rename a Create session (its title is yours from then on).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/sessions/{session_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the session (sessions)"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "session_id",
+          "title"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/StudioSession"
+      }
+    },
+    "save_workflow": {
+      "description": "Save a workflow variant: from (a template or yours) copies it; workflow_id (yours) changes it; title renames; graph ({nodes, studio} as get_workflow) replaces those, checked first; delete: true deletes yours after the user's Yes on the card.",
+      "mcp_description": "Save a workflow variant: from (a template or yours) copies it; workflow_id (yours) changes it; title renames; graph ({nodes, studio} as get_workflow) replaces those, checked first (problems refuse it); delete: true deletes yours at once (the client asks first).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/workflows/{workflow_id}",
+        "POST /v1/studio/workflows/validate",
+        "POST /v1/studio/workflows",
+        "PUT /v1/studio/workflows/{workflow_id}",
+        "PATCH /v1/studio/workflows/{workflow_id}",
+        "DELETE /v1/studio/workflows/{workflow_id}"
+      ],
+      "card": "delete",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "a workflow to copy (list_workflows): a new one of yours"
+          },
+          "workflow_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "one of yours to change or delete"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "graph": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "description": "the parts replaced, as get_workflow shows them",
+            "properties": {
+              "nodes": {
+                "type": "object"
+              },
+              "studio": {
+                "type": "object"
+              }
+            }
+          },
+          "delete": {
+            "const": true,
+            "description": "with workflow_id: delete it (nothing else with it)"
+          }
+        }
+      },
+      "output": {
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/Workflow"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "destructive": true
+    },
+    "upload_lora": {
+      "description": "Upload a local .safetensors LoRA (at most 2 GB) as yours; studio checks it (family, rank) before it is ready.",
+      "surfaces": [
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/loras",
+        "POST /v1/studio/loras/{lora_id}/complete"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "the local .safetensors file"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "absent: the file's name"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Lora"
+      }
+    },
+    "edit_lora": {
+      "description": "Rename one of your LoRAs, or delete: true deletes it (runs not yet sent that name it fail). Cannot be undone.",
+      "surfaces": [
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/loras/{lora_id}",
+        "DELETE /v1/studio/loras/{lora_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "lora_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "yours (list_library kind lora)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "delete": {
+            "const": true
+          }
+        },
+        "required": [
+          "lora_id"
+        ]
+      },
+      "output": {
+        "oneOf": [
+          {
+            "$ref": "../openapi.yaml#/components/schemas/Lora"
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "destructive": true
     }
   }
 }

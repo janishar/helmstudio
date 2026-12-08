@@ -198,12 +198,22 @@
       "run_blocks",
       "cancel_runs",
       "delete_take",
-      "star_take",
+      "edit_take",
       "make_views",
       "design_voice",
       "save_voice",
       "board_frame",
-      "send_to_timeline"
+      "send_to_timeline",
+      "run_workflow",
+      "add_to_timeline",
+      "delete_run",
+      "delete_session",
+      "add_to_library",
+      "edit_library_item",
+      "frame_take",
+      "mux_take",
+      "rename_session",
+      "save_workflow"
      ]
     },
     "args": {
@@ -1007,14 +1017,174 @@
      "if": {
       "properties": {
        "tool": {
-        "const": "star_take"
+        "const": "edit_take"
        }
       }
      },
      "then": {
       "properties": {
        "args": {
-        "$ref": "../tools/catalog.json#/tools/star_take/input"
+        "$ref": "../tools/catalog.json#/tools/edit_take/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "run_workflow"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/run_workflow/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "add_to_timeline"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/add_to_timeline/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "delete_run"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/delete_run/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "delete_session"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/delete_session/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "add_to_library"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/add_to_library/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "edit_library_item"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/edit_library_item/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "frame_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/frame_take/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "mux_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/mux_take/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "rename_session"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/rename_session/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "save_workflow"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/save_workflow/input"
        }
       }
      }
@@ -1134,12 +1304,22 @@
       "run_blocks",
       "cancel_runs",
       "delete_take",
-      "star_take",
+      "edit_take",
       "make_views",
       "design_voice",
       "save_voice",
       "board_frame",
-      "send_to_timeline"
+      "send_to_timeline",
+      "run_workflow",
+      "add_to_timeline",
+      "delete_run",
+      "delete_session",
+      "add_to_library",
+      "edit_library_item",
+      "frame_take",
+      "mux_take",
+      "rename_session",
+      "save_workflow"
      ]
     },
     "result": {
@@ -2029,14 +2209,174 @@
      "if": {
       "properties": {
        "tool": {
-        "const": "star_take"
+        "const": "edit_take"
        }
       }
      },
      "then": {
       "properties": {
        "result": {
-        "$ref": "../tools/catalog.json#/tools/star_take/output"
+        "$ref": "../tools/catalog.json#/tools/edit_take/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "run_workflow"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/run_workflow/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "add_to_timeline"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/add_to_timeline/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "delete_run"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/delete_run/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "delete_session"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/delete_session/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "add_to_library"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/add_to_library/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "edit_library_item"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/edit_library_item/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "frame_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/frame_take/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "mux_take"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/mux_take/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "rename_session"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/rename_session/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "save_workflow"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/save_workflow/output"
        }
       }
      }
