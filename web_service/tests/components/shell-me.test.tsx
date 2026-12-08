@@ -123,10 +123,10 @@ describe("workflow picker", () => {
     );
     const items = screen.getAllByRole("menuitemradio", { hidden: true });
     expect(items.map((i) => i.className.includes("text-t2"))).toEqual([false, true]);
-    const link = screen.getByRole("link", { name: "Models", hidden: true });
+    const link = screen.getByRole("link", { name: "Get", hidden: true }); // CD13: Get on the row
     expect(link.getAttribute("href")).toBe("/models?model=minimax-h3");
     expect(link.className).toBe("lk");
-    expect(link.parentElement?.textContent).toBe("Not downloaded · Models ›");
+    expect(link.parentElement?.getAttribute("title")).toBe("Not downloaded");
     items[1].click();
     expect(onPick).toHaveBeenCalledWith("h3");
   });

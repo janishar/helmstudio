@@ -998,6 +998,41 @@
      "on": [
       "workflow"
      ]
+    },
+    "ref.show": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.replace": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.move_earlier": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.move_later": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.remove": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.pick": {
+     "on": [
+      "ref"
+     ]
+    },
+    "ref.clear": {
+     "on": [
+      "ref"
+     ]
     }
    }
   },

@@ -3,11 +3,12 @@
 // place and Delete behind its card, the "named by …" hint under the chip, a strip tile's ⋯, and the delete card
 // a take, a text answer and a session share.
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
-import { openMenu } from "@/components/context-menu";
+import { ChevronDown, Ellipsis, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { key, openMenu } from "@/components/context-menu";
 import { Modal } from "@/components/kit";
 import { Marked, NoMatch, Older, SearchField, useSearch, useSlashOpens } from "@/components/search";
 import { api, message, ok, type S } from "@/lib/api";
+import { duration } from "@/lib/hosts";
 
 type Session = S<"StudioSession">;
 type Naming = S<"SessionList">["naming"];
@@ -118,6 +119,8 @@ export function SessionMenu({
   // count); an active batch is caught by the delete's 409
   const [busy, setBusy] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState<string | null>(null);
+  // when the menu opened: each row says how long ago it was used ("1 h")
+  const [now, setNow] = useState(0);
   const [draft, setDraft] = useState("");
   const [deleting, setDeleting] = useState<Session | null>(null);
   const session = sessions?.find((s) => s.id === current);
@@ -214,6 +217,27 @@ export function SessionMenu({
       onError(message(e)); // a run started since the menu opened: its 409 detail
     }
   }
+  /** A session's menu: Open, Rename (inline), Delete (its card; greyed while a run of it is going). */
+  const rowMenu = (s: Session, going: boolean) => ({
+    title: s.title,
+    items: [
+      { label: "Open", icon: FolderOpen, onPick: () => pick(s) },
+      {
+        label: "Rename",
+        icon: Pencil,
+        onPick: () => (setDraft(s.title), setRenaming(s.id)),
+      },
+      "-" as const,
+      {
+        label: "Delete",
+        icon: Trash2,
+        keys: key("Delete"),
+        danger: true,
+        off: going ? "Stop its runs first" : undefined,
+        onPick: () => (hide(), setDeleting(s)),
+      },
+    ],
+  });
   const row = (s: Session) => {
     const here = s.id === current;
     const going = busy.has(s.id);
@@ -258,32 +282,8 @@ export function SessionMenu({
       <div
         key={s.id}
         className="group flex items-center gap-1"
-        // its row's buttons as a menu (ContextMenus frame 5)
-        onContextMenu={(e) =>
-          openMenu(e, {
-            title: s.title,
-            items: [
-              {
-                label: "Open",
-                icon: FolderOpen,
-                onPick: () => pick(s),
-              },
-              {
-                label: "Rename",
-                icon: Pencil,
-                onPick: () => (setDraft(s.title), setRenaming(s.id)),
-              },
-              "-",
-              {
-                label: "Delete",
-                icon: Trash2,
-                danger: true,
-                off: going ? "A run is going: stop it first to delete" : undefined,
-                onPick: () => (hide(), setDeleting(s)),
-              },
-            ],
-          })
-        }
+        // its menu (ContextMenus frame 5, RedesignCreateDeep CD12): right-click or its ⋯
+        onContextMenu={(e) => openMenu(e, rowMenu(s, going))}
       >
         <button
           type="button"
@@ -296,45 +296,27 @@ export function SessionMenu({
         </button>
         {going && !here && (
           <span
-            className="px-2 py-1 text-[11px] text-t2 group-focus-within:hidden group-hover:hidden"
+            className="px-1 text-[11px] text-t2"
             title="A run is going: stop it first to delete"
           >
             running
           </span>
         )}
-        <span
-          className={`${here ? "flex" : "hidden group-focus-within:flex group-hover:flex"} shrink-0`}
-        >
-          <button
-            type="button"
-            aria-label={`Rename ${s.title}`}
-            className={small}
-            onClick={() => {
-              setDraft(s.title);
-              setRenaming(s.id);
-            }}
-          >
-            Rename
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${s.title}`}
-            aria-disabled={going || undefined}
-            title={going ? "Stop its runs first" : undefined}
-            className={`${small} aria-disabled:cursor-not-allowed aria-disabled:opacity-45`}
-            onClick={() => {
-              if (going) return;
-              hide();
-              setDeleting(s);
-            }}
-          >
-            Delete
-          </button>
+        <span className="mono shrink-0 px-1 text-[11px] text-t2">
+          {now > 0 && duration(now - Date.parse(s.updated_at))}
         </span>
+        <button
+          type="button"
+          aria-label={`More for ${s.title}`}
+          aria-haspopup="menu"
+          className={`${here ? "" : "opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"} grid size-7 shrink-0 place-items-center rounded-lg text-t2 hover:bg-s3`}
+          onClick={(e) => openMenu(e, rowMenu(s, going))}
+        >
+          <Ellipsis size={14} aria-hidden />
+        </button>
       </div>
     );
   };
-  const small = "shrink-0 rounded-lg px-2 py-1 text-[12px] text-t2 hover:bg-s3 hover:text-t1";
   return (
     <>
       <div className="flex min-w-0 flex-col items-start gap-0.5">
@@ -342,9 +324,10 @@ export function SessionMenu({
           type="button"
           popoverTarget="sessions"
           aria-label={`Session: ${session?.title ?? "new"}. Change session`}
-          className="flex h-10 max-w-[40ch] min-w-0 items-center gap-2 rounded-field px-3 font-display text-lg font-bold"
+          // RedesignCreate S1: the session is the header's first chip
+          className="chip max-w-[32ch] min-w-0 font-semibold"
           style={{ anchorName: "--sessions" } as React.CSSProperties}
-          onClick={() => void readBusy()}
+          onClick={() => (setNow(Date.now()), void readBusy())}
         >
           <span className="truncate">{session?.title ?? "New session"}</span>
           <ChevronDown size={16} strokeWidth={2} aria-hidden className="shrink-0" />

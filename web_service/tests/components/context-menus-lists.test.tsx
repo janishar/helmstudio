@@ -187,7 +187,7 @@ describe("Libraries", () => {
       ...over,
     }) as S<"LibraryItem">;
 
-  it("a voice: Play, Use; yours also Rename and Delete (its inline confirm)", async () => {
+  it("a voice: Play, Use; yours also Rename and Delete (with Undo)", async () => {
     const narrator = lib({
       id: "v1",
       kind: "voice",
@@ -216,13 +216,14 @@ describe("Libraries", () => {
     expect(header()).toBe("Narrator");
     expect(labels()).toEqual(["Play", "Use", "Rename", "Delete"]);
     pick("Delete");
-    expect(within(dialog).getByText("Delete Narrator? Takes made with it keep it.")).toBeTruthy();
-    rightClick(card);
+    expect(within(dialog).queryByText("Narrator")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Undo" }));
+    rightClick((await within(dialog).findByText("Narrator")).closest("li")!);
     pick("Use");
     expect(onPick).toHaveBeenCalledWith("v1");
   });
 
-  it("an element: Put @fox in the prompt, Edit, Delete (its inline confirm)", async () => {
+  it("an element: Put in prompt, Edit…, Delete (with Undo)", async () => {
     answer("GET", {
       "/v1/studio/library": ({ params }) => {
         const k = (params as { query: { kind: string } }).query.kind;
@@ -235,11 +236,13 @@ describe("Libraries", () => {
     const card = (await screen.findByText("@fox")).closest("li")!;
     rightClick(card);
     expect(header()).toBe("@fox · Fox");
-    expect(labels()).toEqual(["Put @fox in the prompt", "Edit", "Delete"]);
+    expect(labels()).toEqual(["Put in prompt", "Edit…", "Delete"]);
     pick("Delete");
-    expect(screen.getByText("Delete @fox? Takes made with it keep it.")).toBeTruthy();
-    rightClick(card);
-    pick("Put @fox in the prompt");
+    expect(screen.queryByText("@fox")).toBeNull();
+    expect(screen.getByText("Deleted Fox")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    rightClick((await screen.findByText("@fox")).closest("li")!);
+    pick("Put in prompt");
     expect(onInsert).toHaveBeenCalledWith("fox");
   });
 });

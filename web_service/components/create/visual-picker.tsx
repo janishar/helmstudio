@@ -3,9 +3,17 @@
 // body for elements, LoRAs and looks: the info and the kind's "new / upload" action, search, group or source filters,
 // a thumbnail grid (arrow keys move between items), greyed items with the reason, and a footer. Each picker is a thin
 // configuration of it; `Tile` is the thumbnail card the LoRA and look grids share.
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { ImageOff, Plus } from "lucide-react";
-import { ErrorNote, Info } from "@/components/kit";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
+import { Ellipsis, ImageOff, Plus } from "lucide-react";
+import { ErrorNote, Info, Toast } from "@/components/kit";
 import { Marked, SearchField } from "@/components/search";
 import { safeUrl } from "@/lib/format";
 
@@ -18,13 +26,15 @@ export type Filter<V extends string> = {
   onChange: (v: V) => void;
 };
 
+/** A tab filter is the header's `.seg` (All / Starter / Mine), a press filter the 28 px group chips under it
+ * (PickerShell, RedesignCreateDeep CD7). */
 function Filters<V extends string>({ f }: { f: Filter<V> }) {
   const tab = f.kind === "tab";
   return (
     <div
       role={tab ? "tablist" : "group"}
       aria-label={f.label}
-      className={tab ? "seg flex-wrap" : "flex gap-1.5"}
+      className={tab ? "seg flex-wrap" : "flex flex-wrap gap-1.5"}
     >
       {f.options.map(([v, text]) => (
         <button
@@ -33,7 +43,7 @@ function Filters<V extends string>({ f }: { f: Filter<V> }) {
           {...(tab
             ? { role: "tab", "aria-selected": f.value === v }
             : { "aria-pressed": f.value === v })}
-          className={tab ? undefined : "chip h-8 px-3 text-[12px]"}
+          className={tab ? undefined : "chip h-chip-sm px-3 text-[12px]"}
           onClick={() => f.onChange(v)}
         >
           {text}
@@ -135,7 +145,7 @@ export function VisualPicker<A extends string, B extends string>({
           {action}
         </div>
       )}
-      {(search || filters[0]) && (
+      {(search || filters.some((f) => f?.kind === "tab")) && (
         <div className="flex flex-wrap items-center gap-2">
           {search && (
             <SearchField
@@ -155,10 +165,12 @@ export function VisualPicker<A extends string, B extends string>({
               }
             />
           )}
-          {filters[0] && <Filters f={filters[0]} />}
-          {filters[1] && <Filters f={filters[1]} />}
+          {filters[0]?.kind === "tab" && <Filters f={filters[0]} />}
+          {filters[1]?.kind === "tab" && <Filters f={filters[1]} />}
         </div>
       )}
+      {filters[0]?.kind === "press" && <Filters f={filters[0]} />}
+      {filters[1]?.kind === "press" && <Filters f={filters[1]} />}
       {error && <ErrorNote>{error}</ErrorNote>}
       <div className={`p-0.5 ${head ? "" : "min-h-32 overflow-y-auto"}`}>
         {status}
@@ -254,4 +266,77 @@ export function Tile({
       </small>
     </button>
   );
+}
+
+/** A tile's ⋯ (RedesignCards 2.4): on hover or focus at its top right, it opens the tile's menu (the right-click one),
+ * replacing the old ✎ and ✕. */
+export function TileMore({ name, onMenu }: { name: string; onMenu: (e: MouseEvent) => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={`More for ${name}`}
+      aria-haspopup="menu"
+      onClick={onMenu}
+      className="tmore absolute top-1.5 right-1.5 grid size-6 place-items-center rounded-lg bg-s2/90 text-t1"
+    >
+      <Ellipsis size={14} aria-hidden />
+    </button>
+  );
+}
+
+/** Delete with Undo (RedesignCards 2.11; plan 62: browser-side, no restore API): `remove` hides the item now and
+ * shows "Deleted <name> · Undo" for 10 s; the DELETE goes when the toast ends, another delete starts, the picker
+ * closes or the page is left. `hidden` is the id to leave out, `toast` goes in the tree, `undo` brings it back. */
+export function useUndoDelete<T extends { id: string; name: string }>(del: (x: T) => unknown) {
+  const [gone, setGone] = useState<T | null>(null);
+  const pending = useRef<T | null>(null);
+  const delRef = useRef(del);
+  useEffect(() => {
+    delRef.current = del;
+  });
+  const commit = () => {
+    const x = pending.current;
+    pending.current = null;
+    setGone(null);
+    if (x) void delRef.current(x);
+  };
+  useEffect(() => {
+    const leave = () => {
+      const x = pending.current;
+      pending.current = null;
+      if (x) void delRef.current(x);
+    };
+    addEventListener("pagehide", leave);
+    return () => {
+      removeEventListener("pagehide", leave);
+      leave();
+    };
+  }, []);
+  const undo = () => {
+    pending.current = null;
+    setGone(null);
+  };
+  return {
+    hidden: gone?.id,
+    remove: (x: T) => {
+      commit();
+      pending.current = x;
+      setGone(x);
+    },
+    undo,
+    toast: gone && (
+      <Toast
+        tone="ok"
+        undo
+        onClose={commit}
+        actions={
+          <button type="button" className="chip h-chip-sm" onClick={undo}>
+            Undo
+          </button>
+        }
+      >
+        Deleted {gone.name}
+      </Toast>
+    ),
+  };
 }

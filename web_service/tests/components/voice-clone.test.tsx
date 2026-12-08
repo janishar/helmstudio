@@ -225,7 +225,7 @@ describe("Clone from a clip on a workflow that clones", () => {
     fireEvent.click(button(d, "Save voice"));
     // the voice saved is picked in Mine
     const list = await screen.findByRole("dialog", { name: "Voice" });
-    await waitFor(() => expect(within(list).getByText("Kai picked")).toBeTruthy());
+    await waitFor(() => expect(within(list).getByText("1 / 1")).toBeTruthy());
     expect(within(list).getByRole("tab", { name: "Mine · 1 fit" })).toBeTruthy();
     expect(made).toHaveLength(1);
   });

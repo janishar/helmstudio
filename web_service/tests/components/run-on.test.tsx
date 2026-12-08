@@ -217,7 +217,8 @@ describe("Create: Run on", () => {
   it("Auto by default: the chip after the model chip, an offline host greyed, no host sent", async () => {
     const { runs, plans, composer } = start("offline");
     const chip = await within(composer).findByRole("button", { name: "Run on Auto" });
-    expect(chip.previousElementSibling?.id).toBe("model-pick"); // right after the model chip and its menu
+    // after the shape chips (RedesignCreate S1: 16:9, 5 s, then Run on)
+    expect(chip.previousElementSibling?.id).toMatch(/^(len-pop|canvas-pop)/);
     // the short label, with Run on in its tooltip
     expect([chip.textContent, chip.title]).toEqual(["Auto", "Run on: Auto picks a free machine"]);
     await waitFor(() => expect(rows()).toHaveLength(3));
@@ -293,7 +294,7 @@ describe("Create: Run on", () => {
       "gcp is offline. Pick Auto, or wait for it to come back.",
     );
     expect(generate(composer).disabled).toBe(true);
-    expect(generate(composer).textContent).toContain("NVIDIA is offline");
+    expect(document.getElementById("gen-why")?.textContent).toContain("NVIDIA is offline");
     fireEvent.submit(composer);
     await new Promise((r) => setTimeout(r, 50));
     expect(runs).toHaveLength(0);

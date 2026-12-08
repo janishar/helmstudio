@@ -10,6 +10,7 @@ import {
   Film,
   Lightbulb,
   Palette,
+  Plus,
   Pencil,
   Trash2,
   X,
@@ -27,7 +28,13 @@ import {
   type TileSize,
 } from "@/components/create/elements";
 import { LoraPicker } from "@/components/create/loras";
-import { Pic, Tile, VisualPicker } from "@/components/create/visual-picker";
+import {
+  Pic,
+  Tile,
+  TileMore,
+  useUndoDelete,
+  VisualPicker,
+} from "@/components/create/visual-picker";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
@@ -247,21 +254,11 @@ function Picker({
   const setPicks = (f: (p: Chosen) => Chosen) => (inline ? onChosen(f(chosen)) : setLocal(f));
   // a look being edited, "new", or "current" (Save current as look: a new look with the prompt as its text)
   const [editing, setEditing] = useState<Item | "new" | "current" | null>(null);
-  const [deleting, setDeleting] = useState("");
   const [error, setError] = useState("");
-  const shown = filterItems(looks ?? [], { group, source, q });
-  // a look deleted or gone from every live host while the picker is open is not counted nor kept
-  const live = liveChosen(picks, looks);
-  const mine = live[group] ?? [];
-  const total = Object.values(live).flat().length;
-  const set = (ids: string[]) => setPicks((p) => ({ ...p, [group]: ids }));
-  const toggle = (id: string) =>
-    set(mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id]);
   async function remove(x: Item) {
     try {
       setError("");
       await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: x.id } } }));
-      setDeleting("");
       setPicks((p) =>
         Object.fromEntries(Object.entries(p).map(([g, ids]) => [g, ids.filter((i) => i !== x.id)])),
       );
@@ -270,6 +267,16 @@ function Picker({
       setError(message(e));
     }
   }
+  // Delete with Undo (RedesignCards 2.11): hidden now, deleted when the toast ends
+  const del = useUndoDelete<Item>((x) => remove(x));
+  const shown = filterItems(looks ?? [], { group, source, q }).filter((x) => x.id !== del.hidden);
+  // a look deleted or gone from every live host while the picker is open is not counted nor kept
+  const live = liveChosen(picks, looks);
+  const mine = live[group] ?? [];
+  const total = Object.values(live).flat().length;
+  const set = (ids: string[]) => setPicks((p) => ({ ...p, [group]: ids }));
+  const toggle = (id: string) =>
+    set(mine.includes(id) ? mine.filter((x) => x !== id) : [...mine, id]);
   async function duplicate(x: Item) {
     try {
       setError("");
@@ -310,7 +317,7 @@ function Picker({
         },
         {
           id: "look.edit",
-          label: "Edit",
+          label: "Edit…",
           icon: Pencil,
           off: own ? undefined : "Starter looks are read-only",
           onPick: () => setEditing(x),
@@ -329,7 +336,7 @@ function Picker({
           keys: key("Delete"),
           danger: true,
           off: own ? undefined : "Starter looks are read-only",
-          onPick: () => setDeleting(x.id),
+          onPick: () => del.remove(x),
         },
       ],
     };
@@ -341,10 +348,8 @@ function Picker({
       return x ? lookMenu(x) : null;
     },
     undefined,
-    { confirms: ["look.delete"], shown: () => shown.map((x) => x.id) },
+    { undoable: ["look.delete"], undo: del.undo, shown: () => shown.map((x) => x.id) },
   );
-  const icon = "grid size-6 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1";
-  const small = "chip h-6 px-2 text-[11px]";
   const info = (
     <>
       A look adds its text after the prompt, its images as references and its LoRAs to the LoRA
@@ -389,12 +394,9 @@ function Picker({
       }
       info={info}
       action={
-        <button
-          type="button"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          onClick={() => setEditing("new")}
-        >
-          New look
+        <button type="button" className="ghost" onClick={() => setEditing("new")}>
+          <Plus size={14} aria-hidden />
+          New
         </button>
       }
       search={
@@ -415,14 +417,14 @@ function Picker({
           : [
               {
                 label: "Group",
-                kind: "tab",
+                kind: "press",
                 options: LOOK_GROUPS,
                 value: group,
                 onChange: setGroup,
               },
               {
                 label: "Source",
-                kind: "press",
+                kind: "tab",
                 options: [
                   ["", "All"],
                   ["starter", "Starter"],
@@ -468,29 +470,28 @@ function Picker({
           editor
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span className="mono mr-auto text-[12px] text-t2" aria-live="polite">
-                {total} chosen · up to {MAX_LOOKS} in all
+            {/* PickerShell's footer (RedesignCreateDeep CD7): picked / limit, Cancel, Use */}
+            <div className="mfoot">
+              <span className="mfoot-st" aria-live="polite">
+                {total} / {MAX_LOOKS}
               </span>
-              <button type="button" className="chip bevel" onClick={onClose}>
+              <span className="grow" />
+              <button type="button" className="ghost h-key" onClick={onClose}>
                 Cancel
               </button>
               <button
                 type="button"
-                className="chip bevel bg-a1 font-semibold text-on1"
+                className="key"
                 onClick={() => {
                   onChosen(live);
                   onClose();
                 }}
               >
-                {total ? `Use ${total}` : "Use none"}
+                Use
               </button>
             </div>
-            <p className="m-0 text-[12px] text-t2">
-              Looks that do not fit this workflow are greyed with the reason. Starter looks are
-              read-only: save your own from a take. Auto adds nothing.
-            </p>
             {editor}
+            {del.toast}
           </>
         )
       }
@@ -509,7 +510,6 @@ function Picker({
       {shown.map((x) => {
         const why = reason(x);
         const n = mine.indexOf(x.id);
-        const own = x.source !== "starter";
         return (
           <li
             key={x.id}
@@ -519,49 +519,13 @@ function Picker({
             <Tile
               pic={<Pic thumb={x.thumb_url} empty="no picture" n={n} />}
               name={x.name}
-              line={deleting === x.id ? "" : (why ?? lookLine(x))}
+              line={why ?? lookLine(x)}
               reason={why}
               pressed={n >= 0}
               disabled={n < 0 && total >= MAX_LOOKS}
               onClick={() => toggle(x.id)}
             />
-            {deleting === x.id && (
-              <>
-                <small className="text-[11px]">Delete {x.name}? Takes made with it keep it.</small>
-                <small className="flex gap-1">
-                  <button type="button" className={small} onClick={() => setDeleting("")}>
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    className={`${small} text-bad`}
-                    onClick={() => void remove(x)}
-                  >
-                    Delete
-                  </button>
-                </small>
-              </>
-            )}
-            {own && deleting !== x.id && (
-              <span className="absolute top-1.5 right-1.5 flex gap-1">
-                <button
-                  type="button"
-                  aria-label={`Edit ${x.name}`}
-                  className={icon}
-                  onClick={() => setEditing(x)}
-                >
-                  <Pencil size={12} aria-hidden />
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${x.name}`}
-                  className={icon}
-                  onClick={() => setDeleting(x.id)}
-                >
-                  <X size={13} aria-hidden />
-                </button>
-              </span>
-            )}
+            <TileMore name={x.name} onMenu={(e) => openMenu(e, lookMenu(x))} />
           </li>
         );
       })}

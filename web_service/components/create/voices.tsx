@@ -6,12 +6,12 @@
 // part, named, with the consent tick, heard through the workflow that clones (ZONOS3) before Save voice. The take
 // action Save as voice opens it with that take. An element's Voice tile comes with API 1.32.
 import { useEffect, useRef, useState } from "react";
-import { ChevronRight, Mic, MoreVertical, Pause, Play, Scissors, Wand2 } from "lucide-react";
+import { ChevronRight, Ellipsis, Mic, Pause, Play, Scissors, Wand2 } from "lucide-react";
 import { Check, Pencil, Trash2, X } from "lucide-react";
-import { openMenu, type Item as Entry } from "@/components/context-menu";
+import { key, openMenu, type Item as Entry } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
 import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
-import { Mark, VisualPicker } from "@/components/create/visual-picker";
+import { Mark, useUndoDelete, VisualPicker } from "@/components/create/visual-picker";
 import { TileWords, tileClass } from "@/components/create/elements";
 import { usePlayer } from "@/components/create/audio";
 import { RangeBar } from "@/components/create/source";
@@ -385,7 +385,7 @@ export function SaveAsVoice({
         type="button"
         aria-haspopup="dialog"
         onClick={() => setOpen(true)}
-        className="chip bevel h-11 shrink-0 rounded-field"
+        className="chip shrink-0"
       >
         Save as voice
       </button>
@@ -431,10 +431,8 @@ function VoiceList({
   const [lang, setLang] = useState<Record<string, string>>({});
   // a family none of whose voices fit starts folded (docs/mock/VoicePickerZonos3.dc.html: Qwen3-TTS on ZONOS3)
   const [unfolded, setUnfolded] = useState<Record<string, boolean>>({});
-  const [menu, setMenu] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
-  const [confirming, setConfirming] = useState<string | null>(null);
   const { playing, toggle } = usePlayer();
   const wf = ctx.workflow;
   // the list may be stale (another tab, a host came or went): read it on each opening, with each voice's fit
@@ -455,7 +453,10 @@ function VoiceList({
     void reloadLibrary();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wf.id]);
-  const all = items ?? [];
+  // Delete with Undo (RedesignCards 2.11): hidden now, deleted when the toast ends
+  const removeRef = useRef<(x: Item) => Promise<void>>(async () => undefined);
+  const del = useUndoDelete<Item>((x) => removeRef.current(x));
+  const all = (items ?? []).filter((x) => x.id !== del.hidden);
   const reason = (x: Item) => (wf.id ? reasonFor(wf, x) : null);
   // the families with a voice that fits first (the open workflow's own), each in the list's order
   const groups = presetGroups(all)
@@ -471,6 +472,44 @@ function VoiceList({
   const pv = all.find((x) => x.id === picked);
   const pickable = pv && !reason(pv) ? pv : undefined;
   const fail = (e: unknown) => setError(message(e));
+  /** the voice's name saved; the reason when it was refused */
+  async function rename(x: Item, name = draft): Promise<string | null> {
+    let no: string | null = null;
+    try {
+      await ok(
+        api.PUT("/v1/studio/library/{item_id}", {
+          params: { path: { item_id: x.id } },
+          body: {
+            group: x.group,
+            name,
+            text: "",
+            images: [],
+            version: x.version,
+            voice: voiceBody(x),
+          },
+        }),
+      );
+      setRenaming(null);
+    } catch (e) {
+      fail(e);
+      no = message(e);
+    }
+    await load();
+    void reloadLibrary();
+    return no;
+  }
+  async function remove(x: Item) {
+    try {
+      await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: x.id } } }));
+    } catch (e) {
+      fail(e);
+    }
+    await load();
+    void reloadLibrary();
+  }
+  useEffect(() => {
+    removeRef.current = remove;
+  });
   /** A Mine card's line: a cloned voice's take and part ("from Interview · 0:04–0:16"), else its words. */
   const mineLine = (x: Item) => {
     const c = x.voice?.source === "cloned" ? x.voice.clip : undefined;
@@ -515,8 +554,6 @@ function VoiceList({
           label: "Rename",
           icon: Pencil,
           onPick: () => {
-            setMenu(null);
-            setConfirming(null);
             setDraft(x.name);
             setRenaming(x.id);
           },
@@ -526,10 +563,11 @@ function VoiceList({
           label: "Delete",
           icon: Trash2,
           danger: true,
+          keys: key("Delete"),
           onPick: () => {
-            setMenu(null);
             setRenaming(null);
-            setConfirming(x.id);
+            if (picked === x.id) setPicked("");
+            del.remove(x);
           },
         },
       );
@@ -550,7 +588,7 @@ function VoiceList({
       if (no) throw new Error(no);
       return name;
     },
-    { confirms: ["voice.delete"], shown: () => all.map((v) => v.id) },
+    { undoable: ["voice.delete"], undo: del.undo, shown: () => all.map((v) => v.id) },
   );
   const voiceMenu = (e: React.MouseEvent, x: Item) => {
     if (renaming !== x.id && openMenu(e, voiceMenuOf(x)) && !reason(x)) setPicked(x.id);
@@ -576,7 +614,6 @@ function VoiceList({
         onClick={() => {
           if (r) return;
           setPicked(x.id);
-          setMenu(null);
         }}
         className="flex min-w-0 flex-auto flex-col gap-0.5 text-left aria-disabled:cursor-not-allowed"
       >
@@ -601,44 +638,6 @@ function VoiceList({
       </button>
     );
   };
-
-  /** the voice's name saved; the reason when it was refused */
-  async function rename(x: Item, name = draft): Promise<string | null> {
-    let no: string | null = null;
-    try {
-      await ok(
-        api.PUT("/v1/studio/library/{item_id}", {
-          params: { path: { item_id: x.id } },
-          body: {
-            group: x.group,
-            name,
-            text: "",
-            images: [],
-            version: x.version,
-            voice: voiceBody(x),
-          },
-        }),
-      );
-      setRenaming(null);
-    } catch (e) {
-      fail(e);
-      no = message(e);
-    }
-    await load();
-    void reloadLibrary();
-    return no;
-  }
-  async function remove(x: Item) {
-    try {
-      await ok(api.DELETE("/v1/studio/library/{item_id}", { params: { path: { item_id: x.id } } }));
-      setConfirming(null);
-      if (picked === x.id) setPicked("");
-    } catch (e) {
-      fail(e);
-    }
-    await load();
-    void reloadLibrary();
-  }
 
   const status = !items ? (
     !error && <p className="text-[13px] text-t2">Loading voices…</p>
@@ -718,30 +717,23 @@ function VoiceList({
               is saved with the clip you heard: {wfTitle} clones that clip, not the words.
             </p>
           )}
-          <div className="flex items-center gap-2">
-            <span className="mono text-[12px] text-t2">
-              {pickable ? `${pickable.name} picked` : "Nothing picked"}
-            </span>
+          {/* PickerShell's footer (RedesignCreateDeep CD10): picked / 1, Cancel, Use */}
+          <div className="mfoot">
+            <span className="mfoot-st">{pickable ? 1 : 0} / 1</span>
             <span className="grow" />
-            <button
-              type="button"
-              onClick={onCancel}
-              className="bevel h-9 rounded-field bg-s4 px-3.5 text-[13px]"
-            >
+            <button type="button" onClick={onCancel} className="ghost h-key">
               Cancel
             </button>
             <button
               type="button"
               disabled={!pickable}
               onClick={() => pickable && onUse(pickable.id)}
-              className="bevel h-9 rounded-field bg-a1 px-4 text-[13px] font-semibold text-on1 disabled:opacity-50"
+              className="key"
             >
-              {pickable ? `Use ${pickable.name}` : "Use"}
+              Use
             </button>
           </div>
-          <p className="m-0 text-[12px] text-t2">
-            Voices that do not fit {wf.title} are greyed with the reason. Presets are read-only.
-          </p>
+          {del.toast}
         </>
       }
     >
@@ -880,29 +872,6 @@ function VoiceList({
                       </button>
                     </span>
                   </span>
-                ) : confirming === x.id ? (
-                  <span className="flex min-w-0 flex-auto flex-col gap-1.5">
-                    <b className="text-[13px] font-semibold">{x.name}</b>
-                    <small className="text-[12px] text-t2">
-                      Delete {x.name}? Takes made with it keep it.
-                    </small>
-                    <span className="flex gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => setConfirming(null)}
-                        className="h-7 rounded-full bg-s3 px-3 text-[12px]"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void remove(x)}
-                        className="chip danger h-7 px-3 text-[12px]"
-                      >
-                        Delete
-                      </button>
-                    </span>
-                  </span>
                 ) : (
                   <>
                     {pickButton(
@@ -911,65 +880,16 @@ function VoiceList({
                       x.group === "cloned" ? "Cloned" : "Designed",
                       clips ? clipFitLine(x) : undefined,
                     )}
-                    {/* the menu closes on Escape (focus back on ⋮) and when focus or a click leaves it */}
-                    <span
-                      className="contents"
-                      onBlur={(e) => {
-                        if (!e.currentTarget.contains(e.relatedTarget as Node | null))
-                          setMenu(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key !== "Escape" || menu !== x.id) return;
-                        e.preventDefault();
-                        e.stopPropagation(); // the dialog stays open
-                        setMenu(null);
-                        e.currentTarget.querySelector<HTMLButtonElement>("button")?.focus();
-                      }}
+                    {/* the ⋯ opens the shared menu (RedesignCards 2.4, Menus 1.9) */}
+                    <button
+                      type="button"
+                      aria-label={`More for ${x.name}`}
+                      aria-haspopup="menu"
+                      onClick={(e) => voiceMenu(e, x)}
+                      className="grid size-7 shrink-0 place-items-center rounded-lg bg-s3 text-t2"
                     >
-                      <button
-                        type="button"
-                        aria-label={`More for ${x.name}`}
-                        aria-haspopup="menu"
-                        aria-expanded={menu === x.id}
-                        onClick={() => setMenu(menu === x.id ? null : x.id)}
-                        className="grid size-7 shrink-0 place-items-center rounded-lg bg-s3 text-t2"
-                      >
-                        <MoreVertical size={14} aria-hidden />
-                      </button>
-                      {menu === x.id && (
-                        <div
-                          role="menu"
-                          aria-label={x.name}
-                          className="absolute top-11 right-2 z-10 flex w-[150px] flex-col gap-0.5 rounded-xl bg-s4 p-1.5 shadow-lg"
-                        >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenu(null);
-                              setConfirming(null);
-                              setDraft(x.name);
-                              setRenaming(x.id);
-                            }}
-                            className="h-9 rounded-lg px-2.5 text-left text-[13px] hover:bg-s5"
-                          >
-                            Rename
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenu(null);
-                              setRenaming(null);
-                              setConfirming(x.id);
-                            }}
-                            className="h-9 rounded-lg px-2.5 text-left text-[13px] text-bad hover:bg-s5"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      )}
-                    </span>
+                      <Ellipsis size={14} aria-hidden />
+                    </button>
                   </>
                 )}
               </li>

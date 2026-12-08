@@ -162,7 +162,7 @@ describe("Create: settings in popups", () => {
     await vi.waitFor(() =>
       expect(
         within(inspector()!)
-          .getByRole("region", { name: "Duration" })
+          .getByRole("region", { name: "Shape" })
           .contains(document.activeElement),
       ).toBe(true),
     );

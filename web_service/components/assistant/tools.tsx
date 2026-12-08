@@ -343,10 +343,15 @@ export function useMenuTools(
    * delete card first. `screen`: the screen it sits on (Create's by default) */
   {
     confirms = [],
+    undoable = [],
+    undo,
     screen = "create",
     shown,
   }: {
     confirms?: string[];
+    /** danger items that delete with Undo (RedesignCards 2.11): pressed at once, the line's Undo calls `undo` */
+    undoable?: string[];
+    undo?: () => void;
     screen?: keyof typeof SCREENS;
     /** the ids of the things it shows, for its menu in the summary */
     shown?: () => string[];
@@ -388,6 +393,11 @@ export function useMenuTools(
           return failed(`${line} · ${message(e)}`);
         }
         if (saved) return done(`${line} · ${saved}`);
+      }
+      // Delete with Undo (RedesignCards 2.11): hidden at once, the line's Undo brings it back
+      if (f!.item.danger && undoable.includes(id)) {
+        pick(f!.item, value);
+        return done(`Deleted · ${line}`, undo ? { undo: { undo } } : {});
       }
       if (f!.item.danger && !confirms.includes(id))
         return deleteCard(

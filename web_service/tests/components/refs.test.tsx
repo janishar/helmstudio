@@ -2,7 +2,9 @@
 // The reference grid (components/create/refs.tsx RowsEditor), the composer's image tiles (form.tsx RefChips: First
 // frame, the optional Last frame, References as chips) and keyframe cards on the clip.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { closeMenu } from "@/components/context-menu";
+import { why } from "./why";
 import { FirstFrameTile, RowsEditor, type RefUploads } from "@/components/create/refs";
 import { RefChips } from "@/components/create/form";
 import { remember } from "@/lib/take-cache";
@@ -93,6 +95,29 @@ describe("RowsEditor: the References grid", () => {
     expect(idsOf(seen.at(-1))).toEqual([a.id, c.id]);
     fireEvent.click(screen.getByRole("button", { name: "Remove <Picture 2>" }));
     expect(idsOf(seen.at(-1))).toEqual([a.id]);
+  });
+
+  it("a reference's menu (CD6): Show, Replace…, Move left (greyed on the first), Move right, Remove", () => {
+    const [a, b] = [take(), take()];
+    remember([a, b]);
+    const seen = grid(refs, rowsOf(a.id, b.id));
+    fireEvent.contextMenu(screen.getByRole("listitem", { name: `<Picture 1>: ${a.title}` }), {
+      button: 2,
+      clientX: 5,
+      clientY: 5,
+    });
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((x) => x.textContent?.replace(/⌫|Del$/, ""))).toEqual([
+      "Show",
+      "Replace…",
+      "Move left",
+      "Move right",
+      "Remove",
+    ]);
+    expect(why(screen.getByRole("menuitem", { name: /Move left/ }))).toBe("First");
+    fireEvent.click(screen.getByRole("menuitem", { name: /Move right/ }));
+    expect(idsOf(seen.at(-1))).toEqual([b.id, a.id]);
+    act(closeMenu);
   });
 
   it("hides Add and Upload when full", () => {
