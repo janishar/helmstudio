@@ -4,6 +4,7 @@
 // real peaks, the automation lane under an open track, and the playhead. The playhead's place is one CSS variable
 // (`--ph`, px) the page's frame loop sets, so playing redraws nothing.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Repeat } from "lucide-react";
 import { useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
 import { clock } from "@/lib/format";
@@ -15,6 +16,8 @@ import {
   colourOf,
   dbText,
   laneText,
+  loopOps,
+  loopRoom,
   rulerLabel,
   rulerStep,
   ms,
@@ -260,6 +263,31 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
       );
     }
   const d = bars.join("");
+  // the loop handle: drag right to repeat the clip back to back, whole repeats only (ghosts while dragging)
+  const [reps, setReps] = useState(0);
+  const loopDrag = (e: React.PointerEvent) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const room = loopRoom(a.doc, c.id) - 1;
+    let n = 0;
+    const mv = (ev: PointerEvent) => {
+      n = Math.max(0, Math.min(room, Math.round((ev.clientX - x0) / pps / len)));
+      setReps(n);
+    };
+    el.addEventListener("pointermove", mv);
+    el.addEventListener(
+      "pointerup",
+      () => {
+        el.removeEventListener("pointermove", mv);
+        setReps(0);
+        if (n) a.onSet(loopOps(a.doc, c.id, n + 1));
+      },
+      { once: true },
+    );
+  };
   const move = (e: React.PointerEvent, kind: "move" | "head" | "tail") => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -304,54 +332,71 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
   };
   const name = take?.title ?? t.name;
   return (
-    <div
-      className={`mx-cl${sel ? " sel" : ""}`}
-      role="button"
-      tabIndex={0}
-      aria-label={`${name}, ${clock(c.at)} to ${clock(clipEnd(c))}`}
-      title={`${name} · ${clock(len)}`}
-      aria-pressed={sel}
-      style={
-        {
-          left,
-          width: w,
-          "--l": `${left}px`,
-          transform: off?.dy ? `translateY(${off.dy}px)` : undefined,
-          zIndex: off ? 5 : undefined,
-        } as React.CSSProperties
-      }
-      onPointerDown={(e) => move(e, "move")}
-      onContextMenu={(e) => {
-        if (!sel) a.select([c.id]);
-        openMenu(e, { title: name, items: a.menu(a.sel.length > 1 && sel ? "selection" : c.id) });
-      }}
-    >
-      {d && (
-        <>
-          <svg width={w} height={PILL_H} aria-hidden>
-            <path d={d} stroke="rgba(255,255,255,.42)" strokeWidth={2} strokeLinecap="round" />
-          </svg>
-          <span className="lit" aria-hidden>
-            <svg width={w} height={PILL_H}>
-              <path d={d} stroke="rgba(255,255,255,.8)" strokeWidth={2} strokeLinecap="round" />
+    <>
+      {Array.from({ length: reps }, (_, i) => (
+        <span
+          key={i}
+          className="mx-gh"
+          aria-hidden
+          style={{ left: (clipEnd(c) + i * len) * pps, width: len * pps }}
+        />
+      ))}
+      <div
+        className={`mx-cl${sel ? " sel" : ""}`}
+        role="button"
+        tabIndex={0}
+        aria-label={`${name}, ${clock(c.at)} to ${clock(clipEnd(c))}`}
+        title={`${name} · ${clock(len)}`}
+        aria-pressed={sel}
+        style={
+          {
+            left,
+            width: w,
+            "--l": `${left}px`,
+            transform: off?.dy ? `translateY(${off.dy}px)` : undefined,
+            zIndex: off ? 5 : undefined,
+          } as React.CSSProperties
+        }
+        onPointerDown={(e) => move(e, "move")}
+        onContextMenu={(e) => {
+          if (!sel) a.select([c.id]);
+          openMenu(e, { title: name, items: a.menu(a.sel.length > 1 && sel ? "selection" : c.id) });
+        }}
+      >
+        {d && (
+          <>
+            <svg width={w} height={PILL_H} aria-hidden>
+              <path d={d} stroke="rgba(255,255,255,.42)" strokeWidth={2} strokeLinecap="round" />
             </svg>
-          </span>
-        </>
-      )}
-      {c.fade_in ? <span className="mx-fi in" style={{ width: c.fade_in * pps }} /> : null}
-      {c.fade_out ? <span className="mx-fi out" style={{ width: c.fade_out * pps }} /> : null}
-      {/* no text over the waveform: the lane head names the track (owner, 2026-12-08) */}
-      {sel && (
-        <>
-          <span
-            className="mx-hd l"
-            aria-label="Trim start"
-            onPointerDown={(e) => move(e, "head")}
-          />
-          <span className="mx-hd r" aria-label="Trim end" onPointerDown={(e) => move(e, "tail")} />
-        </>
-      )}
-    </div>
+            <span className="lit" aria-hidden>
+              <svg width={w} height={PILL_H}>
+                <path d={d} stroke="rgba(255,255,255,.8)" strokeWidth={2} strokeLinecap="round" />
+              </svg>
+            </span>
+          </>
+        )}
+        {c.fade_in ? <span className="mx-fi in" style={{ width: c.fade_in * pps }} /> : null}
+        {c.fade_out ? <span className="mx-fi out" style={{ width: c.fade_out * pps }} /> : null}
+        {/* no text over the waveform: the lane head names the track (owner, 2026-12-08) */}
+        {sel && (
+          <>
+            <span
+              className="mx-hd l"
+              aria-label="Trim start"
+              onPointerDown={(e) => move(e, "head")}
+            />
+            <span
+              className="mx-hd r"
+              aria-label="Trim end"
+              onPointerDown={(e) => move(e, "tail")}
+            />
+            <span className="mx-lp" aria-label="Loop" title="Loop" onPointerDown={loopDrag}>
+              <Repeat size={10} strokeWidth={2.5} />
+            </span>
+          </>
+        )}
+      </div>
+    </>
   );
 }
 

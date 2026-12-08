@@ -33,6 +33,9 @@ import {
   dbText,
   find,
   freshId,
+  lengthOf,
+  loopOps,
+  loopRoom,
   ms,
   resetOp,
   type Effect,
@@ -258,13 +261,14 @@ export function stripMenu(a: Act, t: Track): Item[] {
 
 // ------------------------------------------------------------------ clip
 
-/** A clip (MX3): Split at playhead, Fade ›, Duplicate, Regenerate part ›, Show in Gallery, Delete. */
+/** A clip (MX3): Split at playhead, Fade ›, Duplicate, Loop ›, Regenerate part ›, Show in Gallery, Delete. */
 export function clipMenu(a: Act, clipId: string): Item[] {
   const { clip: c } = find(a.doc, clipId);
   if (!c) return [];
   const inside = a.playhead > c.at + 0.01 && a.playhead < clipEnd(c) - 0.01;
   const len = clipEnd(c) - c.at;
   const max = Math.min(10, Math.floor(len * 10) / 10);
+  const toEnd = loopRoom(a.doc, c.id, lengthOf(a.doc));
   const fade = (side: "in" | "out") => ({
     id: `clip.fade.${side}`,
     label: side === "in" ? "Fade in" : "Fade out",
@@ -307,6 +311,26 @@ export function clipMenu(a: Act, clipId: string): Item[] {
       label: "Duplicate",
       icon: Copy,
       onPick: () => a.edit([{ op: "clip_duplicate", id: c.id }]),
+    },
+    {
+      id: "clip.loop",
+      label: "Loop",
+      icon: Repeat,
+      items: [
+        ...[2, 4, 8].map((n) => ({
+          id: `clip.loop.${n}`,
+          label: `×${n}`,
+          off: loopRoom(a.doc, c.id) < n ? "Next clip in the way" : undefined,
+          onPick: () => a.edit(loopOps(a.doc, c.id, n)),
+        })),
+        {
+          id: "clip.loop.end",
+          label: "To end",
+          meta: toEnd > 1 ? `×${toEnd}` : undefined,
+          off: toEnd > 1 ? undefined : "No room",
+          onPick: () => a.edit(loopOps(a.doc, c.id, toEnd)),
+        },
+      ],
     },
     { id: "clip.regenerate", label: "Regenerate part", items: regen("clip") },
     {

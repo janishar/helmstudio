@@ -1734,7 +1734,7 @@
               "id"
             ],
             "additionalProperties": false,
-            "description": "clip_duplicate: a copy of a clip right after it on its track",
+            "description": "clip_duplicate: a copy of a clip right after it on its track; to loop a clip N times, chain N-1 of them, each from the last copy (`id` the previous `new_id`)",
             "properties": {
               "op": {
                 "const": "clip_duplicate"

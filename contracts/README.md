@@ -6159,7 +6159,7 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   `clip_add`, `clip_move` (`at`, onto `track`), `clip_trim` (`in` moves the head with its start, so the sound stays
   where it plays; `out` the tail), `clip` (`set` gain_db, fade_in, fade_out; 0 or null takes one off),
   `clip_split` (at a mix time inside it: the first keeps the fade in, the second the fade out), `clip_duplicate`
-  (right after it), `clip_delete`; `eq`, `compressor`, `reverb`, `delay`, `limiter` (`track`, `set`: the fields given
+  (right after it; Loop is a chain of them, each from the last copy), `clip_delete`; `eq`, `compressor`, `reverb`, `delay`, `limiter` (`track`, `set`: the fields given
   over what it has, a new one from its defaults; `time_ms` unsyncs a delay, `note` syncs it; null takes the effect
   off: Reset); `automation` (`track`, `lane`, `points` whole; none clears it); `master` (`set` gain_db, lufs,
   limiter, reference: given fields over what it has, null takes it off); `section_add`, `section`, `section_delete`;
