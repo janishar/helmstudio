@@ -26,6 +26,7 @@ import {
 } from "@/lib/magic";
 import { emptyDoc, sampleBoard } from "@/lib/magic-fixture";
 import { playable, soundClips, toSequence } from "@/lib/magic-play";
+import { frameAt } from "@/lib/timeline";
 
 const S = 24; // frames a second
 const ok = (d: Doc, op: Op) => {
@@ -316,11 +317,88 @@ describe("status and undo", () => {
     expect(p.doc.tracks[0].clips[1]).toMatchObject({
       transition_in: { type: "dissolve", frames: 12 },
     });
-    // a fade or a wipe plays as a dissolve too
-    for (const kind of ["fade", "wipe"] as const) {
-      const d = { ...doc, transitions: doc.transitions.map((t) => ({ ...t, kind })) };
-      expect(playable(d, takes)!.doc.tracks[0].clips[1].transition_in?.frames).toBe(12);
-    }
+    // alpha.12 row 18: the Shots lane's fade in lifts Shot 1 from black over 24 frames, its sound with it
+    expect(p.doc.tracks[0].clips[0]).toMatchObject({ play: { black_in: 24 }, fade_in: 1 });
+    // a wipe is the dissolve shown as a wipe; a fade goes through black (no dissolve, half each side)
+    const as = (kind: "fade" | "wipe") => ({
+      ...doc,
+      transitions: doc.transitions.map((t) => (t.between ? { ...t, kind } : t)),
+    });
+    expect(playable(as("wipe"), takes)!.doc.tracks[0].clips[1]).toMatchObject({
+      transition_in: { frames: 12 },
+      play: { look: "wipe" },
+    });
+    const [f1, f2] = playable(as("fade"), takes)!.doc.tracks[0].clips;
+    expect(f2.transition_in).toBeUndefined();
+    expect(f1).toMatchObject({ play: { black_in: 24, black_out: 6 }, fade_out: 0.25 });
+    expect(f2).toMatchObject({ play: { black_in: 6 }, fade_in: 0.25 });
+  });
+
+  it("Play: a morph's take is its own clip centred on the cut, none a cut; a join too long goes alone", () => {
+    const { doc, takes } = sampleBoard();
+    const morph = (ts: string[]) => ({
+      ...doc,
+      transitions: doc.transitions.map((t) =>
+        t.between ? { ...t, kind: "morph" as const, length: 24, takes: ts } : t,
+      ),
+    });
+    const mt = {
+      ...takes,
+      m1: { id: "m1", block: "", status: "done", inputs: "", kind: "video", duration: 0.5 },
+    };
+    const v1 = playable(morph(["m1"]), mt as typeof takes)!.doc.tracks[0].clips;
+    expect(v1.map((c) => c.id)).toEqual(["s1", "morph-t2", "morph-t2.rest", "s2", "s3"]);
+    // Shot 1 gives its last 12 frames, Shot 2 its first 12: every board time stays
+    expect(v1[0]).toMatchObject({ in: 0, out: 7.5 });
+    expect(v1[1]).toMatchObject({ take_id: "m1", at: 7.5, out: 0.5 });
+    expect(v1[3]).toMatchObject({ at: 8.5, in: 0.5, out: 8 });
+    expect(playable(morph([]), takes)!.doc.tracks[0].clips.map((c) => c.id)).toEqual([
+      "s1",
+      "s2",
+      "s3",
+    ]);
+    // a dissolve longer than Shot 1 plays as a cut; the one into Shot 3 stays
+    const two = {
+      ...doc,
+      transitions: [
+        {
+          id: "a",
+          between: ["s1", "s2"] as [string, string],
+          kind: "dissolve" as const,
+          length: 480,
+        },
+        { id: "b", between: ["s2", "s3"] as [string, string], kind: "wipe" as const, length: 12 },
+      ],
+    };
+    const w = playable(two, takes)!.doc.tracks[0].clips;
+    expect(w[1].transition_in).toBeUndefined();
+    expect(w[2]).toMatchObject({ transition_in: { frames: 12 }, play: { look: "wipe" } });
+    // the frame at 7.75 s is the morph's take, a quarter second in
+    const p = playable(morph(["m1"]), mt as typeof takes)!;
+    expect(frameAt(p.doc, 186, p.facts).pictures).toEqual([
+      expect.objectContaining({ clip: "morph-t2", t: 0.25, opacity: 1 }),
+    ]);
+  });
+
+  it("Play's frames: the lane fade from black, a fade through black, a wipe from the right edge", () => {
+    const { doc, takes } = sampleBoard();
+    const pics = (d: Doc, f: number) => {
+      const p = playable(d, takes)!;
+      return frameAt(p.doc, f, p.facts).pictures.map((x) => [x.clip, x.opacity, x.wipe ?? x.lit]);
+    };
+    expect(pics(doc, 12)).toEqual([["s1", 1, 0.5]]);
+    const as = (kind: "fade" | "wipe") => ({
+      ...doc,
+      transitions: doc.transitions.map((t) => (t.between ? { ...t, kind } : t)),
+    });
+    // the cut is at frame 192: Shot 1 halfway to black 3 frames before, Shot 2 halfway up 3 after
+    expect(pics(as("fade"), 189)).toEqual([["s1", 1, 0.5]]);
+    expect(pics(as("fade"), 195)).toEqual([["s2", 1, 0.5]]);
+    // a wipe: Shot 2 at full opacity over Shot 1, a quarter revealed 3 frames into its 12
+    expect(pics(as("wipe"), 189)).toEqual([
+      ["s1", 1, undefined],
+      ["s2", 1, 0.25],
+    ]);
   });
 
   it("with no shots yet, the Storyboard frames play as the rough cut", () => {
@@ -331,7 +409,9 @@ describe("status and undo", () => {
     const frames = noShots.blocks.filter((b) => b.lane === story).map((b) => b.id);
     expect(frames.length).toBeGreaterThan(0);
     const ids = toSequence(noShots, takes).doc.tracks[0].clips.map((c) => c.id);
-    expect(ids.filter((id) => !String(id).startsWith("gap"))).toEqual(expect.arrayContaining(frames));
+    expect(ids.filter((id) => !String(id).startsWith("gap"))).toEqual(
+      expect.arrayContaining(frames),
+    );
     expect(playable(noShots, takes)).not.toBeNull();
   });
 });
@@ -394,20 +474,39 @@ describe("dialogue, Loop and sections", () => {
       ["t0", 1, 1.5],
       ["t1", 2.5, 2.5],
     ]);
-    const rain: Block = { ...b, request: { kind: "sound", loop: true }, kind: "sound", takes: ["t0"] };
+    const rain: Block = {
+      ...b,
+      request: { kind: "sound", loop: true },
+      kind: "sound",
+      takes: ["t0"],
+    };
     expect(soundClips(rain, takes, S).map((c) => c.out)).toEqual([1.5, 1.5, 1]);
     // API 1.90: no Loop on a sound made from a shot's video
-    expect(soundClips({ ...rain, request: { ...rain.request, from: "s1" } }, takes, S)).toHaveLength(1);
+    expect(
+      soundClips({ ...rain, request: { ...rain.request, from: "s1" } }, takes, S),
+    ).toHaveLength(1);
     // API 1.101: the block's level is each clip's gain, so Play sounds as Send
-    expect(soundClips({ ...rain, gain_db: -6 }, takes, S).map((c) => c.gain_db)).toEqual([-6, -6, -6]);
+    expect(soundClips({ ...rain, gain_db: -6 }, takes, S).map((c) => c.gain_db)).toEqual([
+      -6, -6, -6,
+    ]);
   });
   it("a song's sections: its take's, else its lyrics' tags by their lines", () => {
-    const b = { ...dialogue(), kind: "music" as const, request: { kind: "music" as const, lyrics: "[verse]\na\nb\nc\n[chorus]\nd" } };
+    const b = {
+      ...dialogue(),
+      kind: "music" as const,
+      request: { kind: "music" as const, lyrics: "[verse]\na\nb\nc\n[chorus]\nd" },
+    };
     expect(sectionsOf(b, undefined, 8).map((c) => [c.label, c.start_s, c.end_s])).toEqual([
       ["verse", 0, 6],
       ["chorus", 6, 8],
     ]);
-    const take = { id: "m", block: "dl", status: "done" as const, inputs: "", sections: [{ label: "intro", start_s: 0, end_s: 3 }] };
+    const take = {
+      id: "m",
+      block: "dl",
+      status: "done" as const,
+      inputs: "",
+      sections: [{ label: "intro", start_s: 0, end_s: 3 }],
+    };
     expect(sectionsOf(b, take, 8)).toEqual(take.sections);
   });
 });

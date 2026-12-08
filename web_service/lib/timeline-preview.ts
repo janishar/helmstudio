@@ -19,6 +19,8 @@ type Want = {
   gain: number;
   rate?: number;
   fit?: Fit;
+  wipe?: number;
+  lit?: number;
 };
 type Entry = { el: Media; kind: "video" | "image" | "audio"; gain?: GainNode; take: string };
 
@@ -142,7 +144,16 @@ export class Preview {
     const want = new Map<string, Want>();
     pictures.forEach((p, z) => {
       if (!p.offline)
-        want.set(p.clip, { t: p.t, opacity: p.opacity, z, gain: 0, rate: p.rate, fit: p.fit });
+        want.set(p.clip, {
+          t: p.t,
+          opacity: p.opacity,
+          z,
+          gain: 0,
+          rate: p.rate,
+          fit: p.fit,
+          wipe: p.wipe,
+          lit: p.lit,
+        });
     });
     for (const s of sounds) {
       const gain = 10 ** (s.gain_db / 20) * s.fade;
@@ -177,6 +188,10 @@ export class Preview {
     if (e.kind !== "audio") {
       e.el.style.objectFit = this.fitOf?.(e.take, w.fit) ?? "";
       e.el.style.opacity = String(w.opacity);
+      // alpha.12 row 18: a wipe shows the incoming from the right edge leftward, as Send's bake (ffmpeg wipeleft)
+      e.el.style.clipPath = w.wipe === undefined ? "" : `inset(0 0 0 ${(1 - w.wipe) * 100}%)`;
+      // a fade from or to black darkens the picture (opacity would show the stage's still behind it)
+      e.el.style.filter = w.lit === undefined ? "" : `brightness(${w.lit})`;
       e.el.style.zIndex = String(w.z);
       e.el.hidden = w.opacity <= 0;
     }

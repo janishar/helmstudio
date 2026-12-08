@@ -5205,8 +5205,8 @@ studio; from 1.81 the standard request per kind, runs and takes on blocks (phase
   (fps not on the Timeline's table: 24, sample rate not 44100: 48000, each a warning).
 - **Joins on V1.** A cut is a cut. A **dissolve** is the Timeline's own `transition_in` when both takes have the
   media for it (the first runs half its length past its block, the second half past its block, whose clip then starts
-  half the dissolve into its take); else it is baked. **Fade** (through black), **wipe** (left to right) and an
-  unhandled dissolve are **baked**: the clip of `length` frames centred on the cut, from the first block's last half
+  half the dissolve into its take); else it is baked. **Fade** (through black), **wipe** (right to left: the incoming
+  shown from the right edge, ffmpeg `wipeleft`) and an unhandled dissolve are **baked**: the clip of `length` frames centred on the cut, from the first block's last half
   and the second's first half (each side's take past its block where it has it, else its end frame held), takes
   their place, so every time on the board stays the same on the sequence. A lane's **fade in** and **fade out** (on
   the Shots lane) bake its first block's first `length` frames from black, or its last block's last ones to black.
