@@ -203,3 +203,4 @@ part), MIDI or piano roll, Extend inside the Mixer (Create has it).
 3. Default model: **XL turbo**; the chip keeps XL sft and 2B turbo (owner, 2026-12-08: "XL turbo").
 4. Range result: **its own clip with crossfades**, versions per section (owner, 2026-12-08: "Own clip + crossfades").
 5. Takes per run: **1**, a chip for 2 (owner, 2026-12-08: "1 (chip for 2)").
+6. Intermediate takes: **keep the repainted full song** as a version of the source; **drop the split's other stems** after placing (owner, 2026-12-08: "Yes").
