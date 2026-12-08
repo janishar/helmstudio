@@ -78,7 +78,7 @@ const shot = (p: Page, name: string) =>
   p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 
 // ---- what the admin sees
-const panel = () => admin.getByRole("complementary", { name: "Add a model provider" });
+const panel = () => admin.getByRole("complementary", { name: "Provider" });
 const field = (label: string | RegExp) => panel().getByLabel(label, { exact: true });
 const row = (name: string) => admin.getByRole("row").filter({ hasText: name });
 /** A provider's row (plan 62 P5 S4: a list, not a table). */
@@ -95,31 +95,32 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
     "aria-current",
     "page",
   );
-  await expect(panel().getByRole("heading", { name: /Add a model provider/ })).toBeVisible();
+  await expect(panel().getByRole("heading", { name: "Add provider" })).toBeVisible();
   await field("Preset").selectOption({ label: "DeepSeek" });
   // the preset fills the form
   await expect(panel().getByRole("group", { name: "Kind" }).getByRole("button", { name: "Remote" }))
     .toHaveAttribute("aria-pressed", "true"); // prettier-ignore
   await expect(field("Name")).toHaveValue("deepseek");
-  await expect(field("Title users see")).toHaveValue("DeepSeek");
+  await expect(field("Title")).toHaveValue("DeepSeek");
   await expect(field("Base URL")).toHaveValue("https://api.deepseek.com");
   await expect(field("Key file")).toHaveValue("deepseek");
   await expect(panel().getByRole("checkbox", { name: "Use deepseek-flash" })).toBeChecked();
   await expect(panel().getByRole("checkbox", { name: "Use deepseek-v4-pro" })).toBeChecked();
-  await expect(panel().getByRole("radio", { name: "Default for deepseek-flash" })).toBeChecked();
+  await expect(panel().getByRole("radio", { name: "Default for deepseek-flash" })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
   await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
-  await expect(panel().getByText("Add the key to load the full list.")).toBeVisible();
+  await expect(panel().getByText("Add the key to load all")).toBeVisible();
   await expect(panel().getByLabel("API key")).toBeVisible();
   await shot(admin, "a01-preset-filled");
 
   // test stack: never the real DeepSeek (see the file's head)
   await field("Name").fill(PROV);
-  await field("Title users see").fill(TITLE);
+  await field("Title").fill(TITLE);
   await field("Base URL").fill(FAKE_REMOTE);
   await field("Key file").fill(KEYFILE);
-  await expect(
-    panel().getByText("Refresh asks only the preset's or the saved URL. Save first."),
-  ).toBeVisible();
+  await expect(panel().getByText("Save first to refresh")).toBeVisible();
   // my own model, by name
   await panel().getByLabel("Model id").fill(CUSTOM);
   await panel().getByLabel("Model id").press("Enter");
@@ -137,7 +138,7 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
   await think.getByRole("radio", { name: "Low" }).click();
   await expect(think.getByRole("radio", { name: "Low" })).toHaveAttribute("aria-checked", "true");
   await shot(admin, "a01-before-save");
-  await panel().getByRole("button", { name: "Save provider" }).click();
+  await panel().getByRole("button", { name: "Save", exact: true }).click();
 
   const r = prow(PROV);
   await expect(r).toHaveCount(1);
@@ -155,7 +156,7 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
 test("a02 a wrong key gets a plain error, then the right key is saved and the models load", async () => {
   await prow(PROV).getByRole("button", { name: "Actions for this provider" }).click();
   await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit…" }).click();
-  await expect(panel().getByRole("heading", { name: `Edit ${PROV}` })).toBeVisible();
+  await expect(panel().getByRole("heading", { name: TITLE })).toBeVisible();
   await expect(field("Name")).toHaveAttribute("readonly", "");
   await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
   const key = panel().getByLabel("API key", { exact: true });
@@ -165,14 +166,14 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
   await key.fill(`refused-${t}`);
   await saveKey.click();
   await expect(panel().getByRole("alert")).toHaveText("the provider refused this key; not saved");
-  await expect(panel().getByText("Missing", { exact: true })).toBeVisible();
+  await expect(panel().getByText("Refused", { exact: true })).toBeVisible();
   await expect(key).toHaveValue("");
   await shot(admin, "a02-refused");
 
   await key.fill(`down-${t}`);
   await saveKey.click();
-  const amber = panel().getByRole("alert").filter({ hasText: "could not check" });
-  await expect(amber).toContainText("could not check: HTTP 503");
+  await expect(panel().getByText("Couldn't check", { exact: true })).toBeVisible();
+  const amber = panel().getByRole("alert").filter({ hasText: "HTTP 503" });
   await expect(amber.getByRole("button", { name: "Save anyway" })).toBeEnabled();
   await shot(admin, "a02-unreachable");
 
@@ -188,7 +189,7 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
   await expect(panel().getByRole("checkbox", { name: "Use fake-large" })).toBeVisible();
   await shot(admin, "a02-key-found");
   await panel().getByRole("button", { name: "Cancel" }).click();
-  await expect(panel().getByRole("heading", { name: "Add a model provider" })).toBeVisible();
+  await expect(panel().getByRole("heading", { name: "Add provider" })).toBeVisible();
 });
 
 test("a03 test the provider from the list, switch it off and on", async () => {

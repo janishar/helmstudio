@@ -10,7 +10,7 @@
 // never shown again; Replace key and Remove key once Found.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Copy, MoreHorizontal, Pencil, Power, Trash2, Zap } from "lucide-react";
+import { Copy, MoreHorizontal, Pencil, Power, RefreshCw, Star, Trash2, X, Zap } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
 import { matches, SearchField } from "@/components/search";
 import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
@@ -298,6 +298,8 @@ function ProviderPanel({
   const { models: fetched, error: fetchError, tickError, filter } = cur;
   const [fetching, setFetching] = useState(false);
   const [key, setKey] = useState<S<"ProviderKey"> | null>(null);
+  // the key's lookup failed (H8 "Couldn't read key", Retry): the name it failed for
+  const [keyFailed, setKeyFailed] = useState("");
   const [recheck, setRecheck] = useState(0);
   const set = (k: keyof ProviderForm) => (v: string | boolean) => setForm({ ...f, [k]: v });
   const preset = presets.find((p) => p.id === f.preset);
@@ -314,8 +316,16 @@ function ProviderPanel({
           params: { path: { key_secret: keyName } },
         }),
       )
-        .then((k) => live && setKey(k))
-        .catch(() => live && setKey(null));
+        .then((k) => {
+          if (!live) return;
+          setKey(k);
+          setKeyFailed("");
+        })
+        .catch(() => {
+          if (!live) return;
+          setKey(null);
+          setKeyFailed(keyName);
+        });
     }, 500);
     return () => {
       live = false;
@@ -407,31 +417,63 @@ function ProviderPanel({
     </div>
   );
   const group = (kind: Preset["kind"]) => presets.filter((p) => p.kind === kind);
+  const keyArea =
+    showKey && keyName !== "" && keyFailed === keyName ? (
+      <div className="flex flex-col gap-1.5">
+        <span className="label">Key</span>
+        <ReadFailed onRetry={() => setRecheck((n) => n + 1)} />
+      </div>
+    ) : (
+      showKey &&
+      key?.key_secret === keyName && (
+        <div className="flex flex-col gap-1.5">
+          <span className="label">Key</span>
+          <KeyArea
+            key={keyName}
+            status={key}
+            source={from}
+            title={f.title.trim() || f.name.trim() || keyName}
+            onStatus={setKey}
+            onRecheck={() => setRecheck((n) => n + 1)}
+          />
+        </div>
+      )
+    );
   return (
     <aside
-      aria-label="Add a model provider"
+      aria-label="Provider"
       className="aside m-3.5 flex flex-[1_1_340px] flex-col px-[18px] pt-4 pb-6 md:ml-0"
     >
+      {/* HubFull H8: the provider's title, its on switch and × in the head; the fields; Cancel and Save at the foot */}
       <form onSubmit={submit} className="flex flex-col gap-3">
-        <h2 className="flex items-center font-display text-base leading-5 font-bold">
-          {exists ? `Edit ${f.name}` : "Add a model provider"}
-          <Info>
-            Pick a preset to fill the form; every field stays editable. Models load from the
-            provider: tick the ones to use, pick the default and each one&apos;s thinking. A local
-            server is any OpenAI-compatible endpoint you run (Ollama, LM Studio, llama-server,
-            Splash, vLLM…) on a loopback or private address; the host keeps its memory reserved. A
-            remote provider is https and needs the deployment&apos;s remote switch. Paste its key
-            under Key file: it is checked with the provider, saved to that file on the server and
-            never shown again.
-          </Info>
-        </h2>
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <label htmlFor="p-preset" className="label">
-            Preset
-          </label>
+        <div className="flex items-center gap-2">
+          <h2 className="min-w-0 flex-auto truncate font-display text-base leading-5 font-bold">
+            {exists ? f.title.trim() || f.name : "Add provider"}
+          </h2>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={f.enabled}
+            aria-label="Enabled"
+            className="dk-tog"
+            onClick={() => set("enabled")(!f.enabled)}
+          />
+          {exists && (
+            <button
+              type="button"
+              aria-label="Close"
+              className="mo"
+              onClick={() => setForm(blankForm())}
+            >
+              <X size={16} aria-hidden />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
           <select
             id="p-preset"
-            className="in"
+            aria-label="Preset"
+            className="in min-w-0 flex-auto"
             value={f.preset}
             onChange={(e) => {
               const p = presets.find((x) => x.id === e.target.value);
@@ -444,13 +486,7 @@ function ProviderPanel({
                 group(kind).length > 0 && (
                   <optgroup
                     key={kind}
-                    label={
-                      kind === "server"
-                        ? "Local"
-                        : remoteOn
-                          ? "Remote"
-                          : "Remote · remote models are off"
-                    }
+                    label={kind === "server" ? "Local" : remoteOn ? "Remote" : "Remote · off"}
                   >
                     {group(kind).map((p) => (
                       <option key={p.id} value={p.id} disabled={kind === "remote" && !remoteOn}>
@@ -462,26 +498,26 @@ function ProviderPanel({
             )}
           </select>
           {preset && (
-            <span className="text-[12px] text-t2">
-              {preset.note}{" "}
-              <a href={preset.docs} target="_blank" rel="noreferrer" className="underline">
+            <>
+              {preset.note && <Info>{preset.note}</Info>}
+              <a
+                href={preset.docs}
+                target="_blank"
+                rel="noreferrer"
+                className="lk text-[12px] whitespace-nowrap"
+              >
                 Docs
               </a>
-            </span>
+            </>
           )}
         </div>
-        <div
-          role="group"
-          aria-label="Kind"
-          className="flex rounded-field border border-s3 bg-s1 p-[3px]"
-        >
+        <div role="group" aria-label="Kind" className="seg self-start">
           {(["server", "remote"] as const).map((k) => (
             <button
               key={k}
               type="button"
               aria-pressed={f.kind === k}
               disabled={k === "remote" && !remoteOn && f.kind !== "remote"}
-              className="h-[34px] flex-1 rounded-lg border-0 font-medium text-t2 aria-pressed:bg-s5 aria-pressed:text-t1"
               onClick={() => setForm({ ...f, kind: k })}
             >
               {k === "server" ? "Local server" : "Remote"}
@@ -490,11 +526,8 @@ function ProviderPanel({
         </div>
         <div className="grid grid-cols-2 gap-2">
           {field("name", "Name", "ollama", { maxLength: 32, readOnly: exists })}
-          {field("title", "Title users see", "Ollama on the Mac", { maxLength: 60 })}
+          {field("title", "Title", "Ollama on the Mac", { maxLength: 60 })}
         </div>
-        {exists && f.preset && (
-          <span className="text-[12px] text-t2">{f.name} exists: Save replaces it</span>
-        )}
         {field(
           "base_url",
           "Base URL",
@@ -503,6 +536,7 @@ function ProviderPanel({
             : "https://api.example.com/v1",
           { maxLength: 300 },
         )}
+        {keyArea}
         <ModelsArea
           form={f}
           setForm={setForm}
@@ -519,22 +553,18 @@ function ProviderPanel({
           onFetch={() => void fetchModels()}
         />
         {!from && f.base_url.trim() && (
-          <span className="text-[12px] text-t2">
-            Refresh asks only the preset&apos;s or the saved URL. Save first.
-          </span>
+          <span className="text-[12px] text-t2">Save first to refresh</span>
         )}
         {compatLine(f.compat) && (
           <span className="text-[12px] text-t2">{compatLine(f.compat)}</span>
         )}
         {f.kind === "server" ? (
-          <>
-            <div className="grid grid-cols-3 gap-2">
-              {field("host", "GPU host", "mac", { maxLength: 32 })}
-              {field("memory_gb", "Memory, GB", "6.5", { inputMode: "decimal" })}
-              {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
-            </div>
-            {field("key_secret", "Key file (optional)", "none", { maxLength: 64 })}
-          </>
+          <div className="grid grid-cols-4 gap-2">
+            {field("host", "GPU host", "mac", { maxLength: 32 })}
+            {field("memory_gb", "Memory, GB", "6.5", { inputMode: "decimal" })}
+            {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
+            {field("key_secret", "Key file", "none", { maxLength: 64 })}
+          </div>
         ) : (
           <div className="grid grid-cols-3 gap-2">
             {field("key_secret", "Key file", "provider-name", { maxLength: 64 })}
@@ -542,40 +572,15 @@ function ProviderPanel({
             {field("timeout_s", "Timeout, s", "120", { inputMode: "numeric" })}
           </div>
         )}
-        {showKey && key?.key_secret === keyName && (
-          <KeyArea
-            key={keyName}
-            status={key}
-            source={from}
-            title={f.title.trim() || f.name.trim() || keyName}
-            onStatus={setKey}
-            onRecheck={() => setRecheck((n) => n + 1)}
-          />
-        )}
-        {f.kind === "server" && (
-          <span className="text-[12px] text-t2">
-            Remote: the key&apos;s secret file name (in deploy/secrets) and calls in flight at once,
-            instead of host and memory.
-          </span>
-        )}
-        <label className="flex min-h-8 items-center gap-2.5 text-[13px]">
-          <input
-            type="checkbox"
-            className="accent-[var(--a1)]"
-            checked={f.enabled}
-            onChange={(e) => set("enabled")(e.target.checked)}
-          />
-          Enabled
-        </label>
         {error && <ErrorNote>{error}</ErrorNote>}
-        <div className="flex gap-2">
+        <div className="flex items-center justify-end gap-2 border-t border-s5 pt-3">
           {exists && (
-            <button type="button" className="chip bevel h-12" onClick={() => setForm(blankForm())}>
+            <button type="button" className="ghost h-key" onClick={() => setForm(blankForm())}>
               Cancel
             </button>
           )}
-          <button type="submit" className="key h-12 flex-1 text-sm" disabled={busy}>
-            Save provider
+          <button type="submit" className="key h-key px-[18px]" disabled={busy}>
+            Save
           </button>
         </div>
       </form>
@@ -583,15 +588,28 @@ function ProviderPanel({
   );
 }
 
+/** H1, H8 "Lookup failed": the key file could not be read. */
+export function ReadFailed({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div role="alert" className="flex items-center gap-2 text-[12px]">
+      <span className="size-2 rounded-full bg-bad" />
+      <span className="flex-auto font-semibold text-bad">Couldn&apos;t read key</span>
+      <button type="button" className="chip h-chip-sm" onClick={onRetry}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
 /** A key is printable ASCII without spaces (0x21-0x7E): anything else (a "…" from a cut copy, a curly quote, a
  * non-breaking or zero-width space) gets this note at once and no Save key; studio's 422 says the same. */
-export const KEY_CHARS_TEXT =
-  "the key has a character keys never have (like … or a curly quote): copy it again from the provider";
+export const KEY_CHARS_TEXT = "Line breaks, spaces or odd characters · copy it again";
 const badKey = (v: string) => /[^!-~]/.test(v.trim());
 
-/** The key area (plan 27, the Providers board): the key file's line (a dot, Found or Missing, the path, Recheck); while
- * Missing an API key field with Save key; once Found, Replace key and Remove key (asked first). The check's answers:
- * Checking…, Refused (red), Could not check (amber, Save anyway). Not writable: plan 25's note, no field. */
+/** The key area (plan 27, the Providers board; plan 62 HubFull H1, H8): one status line (a dot, its word, the path, ⟳):
+ * Found, Missing, Checking…, Refused (red, the provider's words under it), Couldn't check (amber, Save anyway), Not
+ * writable (where to put it); while Missing an API key field with Save key; once Found, Replace key and Remove key
+ * (a dialog: "Remove X key? X stops working."). */
 export function KeyArea({
   status,
   source,
@@ -626,7 +644,6 @@ export function KeyArea({
   } | null>(null);
   const [skipped, setSkipped] = useState(false);
   const keyPath = { params: { path: { key_secret: status.key_secret } } };
-  const colour = status.found ? "var(--a1)" : "var(--warn)";
   async function save(force: boolean) {
     if (!source) return;
     setBusy(true);
@@ -676,76 +693,80 @@ export function KeyArea({
     setNote(null);
   };
   const field = status.writable && (!status.found || mode === "replace");
-  // the Assistant page's form (board frame 20): only the field until a key is found; its foot says where it goes
+  // the Assistant page's form (board frame 20): only the field until a key is found
   const bare = !!label;
+  const [word, colour] = busy
+    ? ["Checking…", "var(--t2)"]
+    : note?.kind === "refused"
+      ? ["Refused", "var(--bad)"]
+      : note?.kind === "unreachable"
+        ? ["Couldn't check", "var(--warn)"]
+        : !status.writable && !status.found
+          ? ["Not writable", "var(--warn)"]
+          : status.found
+            ? ["Found", "var(--a1)"]
+            : ["Missing", "var(--warn)"];
   return (
     <div className="flex flex-col gap-2">
       <div
-        className={`flex flex-wrap items-center gap-2 text-[12px] ${bare && !status.found && status.writable ? "hidden" : ""}`}
+        className={`flex items-center gap-2 text-[12px] ${bare && !status.found && status.writable && !busy && !note ? "hidden" : ""}`}
       >
         <span className="size-2 rounded-full" style={{ background: colour }} />
         <span className="font-semibold" style={{ color: colour }}>
-          {status.found ? "Found" : "Missing"}
+          {word}
         </span>
-        <span className="mono text-t2">{status.path}</span>
+        <span className="mono min-w-0 truncate text-t2">{status.path}</span>
         <div className="grow" />
-        <button type="button" className="chip h-[26px] text-[12px]" onClick={onRecheck}>
-          Recheck
+        <button
+          type="button"
+          aria-label="Recheck"
+          title="Recheck"
+          className="mo size-6"
+          onClick={onRecheck}
+        >
+          <RefreshCw size={13} aria-hidden />
         </button>
       </div>
       {!status.writable && !status.found && (
         <span className="text-[12px] text-t2">
-          Put the key in this file, then Recheck. The key is never shown here.
+          Put the key in <span className="mono">{status.path}</span> ·{" "}
+          <button type="button" className="lk" onClick={onRecheck}>
+            Recheck
+          </button>
         </span>
       )}
-      {status.writable && status.found && mode === "" && (
+      {status.writable && status.found && mode !== "replace" && (
         <>
-          {skipped && (
-            <span className="text-[12px] text-t2">Saved without a check; tried on first use.</span>
-          )}
+          {skipped && <span className="text-[12px] text-t2">Saved · not checked</span>}
           <div className="flex gap-2">
-            <button
-              type="button"
-              className="chip h-[30px] text-[12px]"
-              onClick={() => setMode("replace")}
-            >
+            <button type="button" className="chip h-chip-sm" onClick={() => setMode("replace")}>
               Replace key
             </button>
-            <button
-              type="button"
-              className="chip h-[30px] text-[12px]"
-              onClick={() => setMode("remove")}
-            >
+            <button type="button" className="chip h-chip-sm" onClick={() => setMode("remove")}>
               Remove key
             </button>
           </div>
         </>
       )}
-      {status.writable && status.found && mode === "remove" && (
-        <div
-          role="alertdialog"
-          aria-label="Remove key"
-          className="flex flex-col gap-2 rounded-xl bg-s2 px-3 py-2.5 text-[12px]"
-        >
-          <span>
-            Remove <span className="mono text-t2">{status.path}</span>? Calls to {title} fail until
-            a key is saved.
-          </span>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="chip h-7 text-[12px]" onClick={cancel}>
-              Cancel
-            </button>
+      <Modal
+        open={status.writable && status.found && mode === "remove"}
+        onClose={cancel}
+        title={`Remove ${title} key?`}
+        foot={{
+          actions: (
             <button
               type="button"
-              className="chip danger h-7 text-[12px] font-semibold"
+              className="danger h-key px-[18px]"
               disabled={busy}
               onClick={() => void remove()}
             >
               Remove
             </button>
-          </div>
-        </div>
-      )}
+          ),
+        }}
+      >
+        <p className="m-0 text-ui text-t2">{title} stops working.</p>
+      </Modal>
       {field && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="p-api-key" className="label">
@@ -792,19 +813,13 @@ export function KeyArea({
         </div>
       )}
       {note?.kind === "refused" && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-2.5 py-2 text-[12px] text-bad"
-        >
-          <span className="flex-auto">{note.text}</span>
-        </div>
+        <span role="alert" className="text-[12px] text-bad">
+          {note.text}
+        </span>
       )}
       {note?.kind === "unreachable" && (
-        <div
-          role="alert"
-          className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] px-2.5 py-2 text-[12px] text-warn"
-        >
-          <span className="flex-auto">could not check: {note.text}</span>
+        <div role="alert" className="flex items-center gap-2 text-[12px] text-warn">
+          <span className="flex-auto">{note.text}</span>
           <button
             type="button"
             className="chip h-[26px] text-[12px] text-t1"
@@ -817,13 +832,6 @@ export function KeyArea({
       )}
       {note?.kind === "error" && <ErrorNote>{note.text}</ErrorNote>}
       {field && bad && <ErrorNote>{KEY_CHARS_TEXT}</ErrorNote>}
-      {field && !note && !bad && !bare && (
-        <span className="text-[12px] text-t2">
-          {status.found
-            ? "The old key stays until the new one is saved."
-            : "Checked with the provider, then saved to this file. Never shown again."}
-        </span>
-      )}
     </div>
   );
 }
@@ -887,33 +895,29 @@ function ModelsArea({
         <span id="p-models" className="label flex-auto">
           Models
         </span>
-        {status && <span className="text-[12px] text-t2">{status}</span>}
+        {status && <span className="mono text-[12px] text-t2">{status}</span>}
         <button
           type="button"
-          className="chip h-[26px] text-[12px] disabled:opacity-50"
+          aria-label="Refresh"
+          title="Refresh"
+          className="mo size-6 disabled:opacity-50"
           disabled={!canFetch || fetching}
           onClick={onFetch}
         >
-          Refresh
+          <RefreshCw size={13} aria-hidden />
         </button>
       </div>
       {fetchError && (
-        <>
-          <div
-            role="alert"
-            className="flex items-center gap-2 rounded-field bg-[color-mix(in_srgb,var(--bad)_14%,transparent)] px-2.5 py-2 text-[12px] text-bad"
-          >
-            <span className="flex-auto">{fetchError}</span>
-            <button type="button" className="chip h-[26px] text-[12px] text-t1" onClick={onFetch}>
-              Retry
-            </button>
-          </div>
-          <span className="text-[12px] text-t2">The list keeps what it had.</span>
-        </>
+        <div role="alert" className="flex items-center gap-2 text-[12px] text-bad">
+          <span className="flex-auto" title={fetchError}>
+            Couldn&apos;t load models
+          </span>
+          <button type="button" className="chip h-chip-sm text-t1" onClick={onFetch}>
+            Retry
+          </button>
+        </div>
       )}
-      {noKey && !fetched && (
-        <span className="text-[12px] text-warn">Add the key to load the full list.</span>
-      )}
+      {noKey && !fetched && <span className="text-[12px] text-warn">Add the key to load all</span>}
       {(rows.length > 8 || !!filter) && (
         <SearchField value={filter} onChange={setFilter} label="Search models" />
       )}
@@ -923,7 +927,7 @@ function ModelsArea({
           role="group"
           aria-labelledby="p-models"
           aria-busy={fetching}
-          className="flex max-h-[260px] flex-col gap-0.5 overflow-auto rounded-xl border border-s3 bg-s1 p-1.5"
+          className="flex max-h-[260px] flex-col gap-0.5 overflow-auto rounded-xl bg-s1 p-1.5"
         >
           {shown.map((m) => (
             <ModelRow
@@ -979,7 +983,8 @@ const LEVEL_WORD: Record<Level, string> = {
   high: "High",
 };
 
-/** One model's row: tick, id, custom tag, Default radio, × (custom); its thinking under it when chosen. */
+/** One model's row on one line (HubFull H8): tick, id, custom tag, its thinking (the levels as a seg, Always, or —),
+ * ☆ for the default; its right-click Make default, Copy id, Remove. */
 function ModelRow({
   form: f,
   id,
@@ -1000,77 +1005,98 @@ function ModelRow({
   const info = f.levels[id];
   const level = levelOf(f, id);
   return (
-    <div className={`flex flex-col gap-1.5 rounded-lg px-2 py-1.5 ${isDefault ? "bg-s2" : ""}`}>
-      <div className="flex items-center gap-2.5 text-[12px]">
-        <input
-          type="checkbox"
-          className="accent-[var(--a1)]"
-          aria-label={`Use ${id}`}
-          checked={chosen}
-          onChange={(e) => onTick(e.target.checked)}
-        />
-        <span className="mono min-w-0 [overflow-wrap:anywhere]" title={id}>
-          {id}
-        </span>
-        {custom && <span className="tag shrink-0">custom</span>}
-        <div className="grow" />
-        {chosen && (
-          <label className={`flex shrink-0 items-center gap-1.5 ${isDefault ? "" : "text-t2"}`}>
-            <input
-              type="radio"
-              name="p-default"
-              aria-label={`Default for ${id}`}
-              className="accent-[var(--a1)]"
-              checked={isDefault}
-              onChange={onDefault}
-            />
-            Default
-          </label>
-        )}
-        {custom && (
-          <button
-            type="button"
-            aria-label={`Remove ${id}`}
-            className="size-[22px] shrink-0 rounded-full border-0 bg-s4 p-0 text-[12px]"
-            onClick={() => onTick(false)}
+    <div
+      className={`flex min-h-8 items-center gap-2 rounded-lg px-2 text-[12px] ${isDefault ? "bg-s2" : ""}`}
+      onContextMenu={(e) =>
+        openMenu(e, {
+          title: id,
+          items: [
+            {
+              id: "provider_model.default",
+              label: "Make default",
+              off: !chosen ? "Not ticked" : isDefault ? "The default" : undefined,
+              onPick: onDefault,
+            },
+            {
+              id: "provider_model.copy_id",
+              label: "Copy id",
+              icon: Copy,
+              onPick: () => void navigator.clipboard?.writeText(id),
+            },
+            "-",
+            {
+              id: "provider_model.remove",
+              label: "Remove",
+              icon: Trash2,
+              danger: true,
+              off: chosen ? undefined : "Not ticked",
+              onPick: () => onTick(false),
+            },
+          ],
+        })
+      }
+    >
+      <input
+        type="checkbox"
+        className="accent-[var(--a1)]"
+        aria-label={`Use ${id}`}
+        checked={chosen}
+        onChange={(e) => onTick(e.target.checked)}
+      />
+      <span className="mono min-w-0 flex-auto truncate" title={id}>
+        {id}
+      </span>
+      {custom && <span className="tag shrink-0">custom</span>}
+      {chosen &&
+        (info?.always ? (
+          <span className="text-t2">Always</span>
+        ) : info && info.levels.length > 0 ? (
+          <div
+            role="radiogroup"
+            aria-label={`Thinking for ${id}`}
+            title={level && level === info.default ? "Provider default" : undefined}
+            className="flex shrink-0 rounded-lg bg-s3 p-0.5"
           >
-            ×
-          </button>
-        )}
-      </div>
-      {chosen && (
-        <div className="flex flex-wrap items-center gap-2 pl-[26px] text-[12px]">
-          {info?.always ? (
-            <span className="text-t2">Always thinks</span>
-          ) : info && info.levels.length > 0 ? (
-            <>
-              <span className="text-t2">Thinking</span>
-              <div
-                role="radiogroup"
-                aria-label={`Thinking for ${id}`}
-                className="flex rounded-lg bg-s1 p-0.5"
+            {info.levels.map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={level === l}
+                className="h-5 rounded-md border-0 px-1.5 text-[11px] text-t2 aria-checked:bg-s5 aria-checked:text-t1"
+                onClick={() => onLevel(l)}
               >
-                {info.levels.map((l) => (
-                  <button
-                    key={l}
-                    type="button"
-                    role="radio"
-                    aria-checked={level === l}
-                    className="h-6 rounded-md border-0 px-2.5 text-[12px] text-t2 aria-checked:bg-s5 aria-checked:text-t1"
-                    onClick={() => onLevel(l)}
-                  >
-                    {LEVEL_WORD[l]}
-                  </button>
-                ))}
-              </div>
-              {level && level === info.default && (
-                <span className="whitespace-nowrap text-t2">provider default</span>
-              )}
-            </>
-          ) : (
-            <span className="text-t2">No thinking setting</span>
-          )}
-        </div>
+                {LEVEL_WORD[l]}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="text-t2" title="No thinking setting">
+            —
+          </span>
+        ))}
+      {chosen && (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isDefault}
+          aria-label={`Default for ${id}`}
+          title={isDefault ? "Default" : "Make default"}
+          className={`grid size-6 shrink-0 place-items-center rounded-full ${isDefault ? "text-a1" : "text-t2 hover:text-t1"}`}
+          onClick={onDefault}
+        >
+          <Star size={13} fill={isDefault ? "currentColor" : "none"} aria-hidden />
+        </button>
+      )}
+      {custom && (
+        <button
+          type="button"
+          aria-label={`Remove ${id}`}
+          className="grid size-6 shrink-0 place-items-center rounded-full text-t2 hover:bg-s4"
+          onClick={() => onTick(false)}
+        >
+          <X size={12} aria-hidden />
+        </button>
       )}
     </div>
   );
