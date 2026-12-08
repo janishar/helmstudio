@@ -144,4 +144,13 @@ describe("Gallery tiles (plan 49)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("kind"));
   });
+
+  it("?take= (Show in Gallery, G3): that take selected, also one not in the page", async () => {
+    const a = take({ title: "First" });
+    const b = take({ title: "Far back" });
+    serve([a], { [b.id]: { ...b, children: [] } as Take });
+    render(<Gallery initial={page(a)} take={b.id} />);
+    const aside = screen.getByRole("complementary", { name: "Selected take" });
+    await waitFor(() => expect(aside.textContent).toContain("Far back"));
+  });
 });

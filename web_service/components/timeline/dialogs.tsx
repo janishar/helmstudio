@@ -39,6 +39,7 @@ import {
   is916,
   lastPreset,
   mbps,
+  presetMeta,
   savePreset,
   sizeOf,
   type Preset,
@@ -1047,12 +1048,15 @@ function ExportBody({
               role="radio"
               aria-checked={s.preset === p}
               aria-disabled={off || undefined}
+              aria-label={label}
               title={off ? "Needs a 9:16 sequence" : undefined}
               className={`pt ${s.preset === p ? "on" : ""} ${off ? "dis" : ""}`}
               onClick={() => !off && setReq({ preset: p, range: s.range })}
             >
               <Icon size={16} aria-hidden />
-              {label}
+              <span className="min-w-0 grow truncate">{label}</span>
+              {/* TD1: what it makes, beside the row */}
+              <small className="mono shrink-0 text-[11px] text-t2">{presetMeta(p, t)}</small>
             </button>
           );
         })}

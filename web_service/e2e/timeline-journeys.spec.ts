@@ -172,7 +172,10 @@ test("j03 trim five frames off the end of the first clip", async () => {
     inspector().getByRole("heading", { name: new RegExp(`${CLIPS[0]}$`) }),
   ).toBeVisible();
   // the clip's take's render time, low text (API 1.60)
-  await expect(inspector()).toContainText(/ · ⏱ \d+:\d\d/);
+  const render = / · ⏱ \d+:\d\d/; // S9: on its thumb (its text when it has none)
+  await expect(
+    inspector().getByRole("img", { name: render }).or(inspector().getByText(render)),
+  ).toBeVisible();
   const out = await inspector().textContent();
   for (let i = 0; i < 5; i++) await page.keyboard.press("]");
   // 49 frames → 44 at 24 fps

@@ -6,14 +6,14 @@ import { initial, serverApi } from "@/lib/server-api";
 export const metadata: Metadata = { title: "Gallery" };
 
 /** Route /gallery: every take of the user, with search, filters, uploads and the take actions; `?batch=<id>` (the
- * Pipelines list's Open collection) starts filtered to that batch. The first page (grouped by name, the default) is read
+ * Pipelines list's Open collection) starts filtered to that batch; `?take=<id>` (Show in Gallery, plan 62 G3) starts with that take selected. The first page (grouped by name, the default) is read
  * here; if that fails, or the viewer's list is another, Gallery loads it itself. */
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ batch?: string }>;
+  searchParams: Promise<{ batch?: string; take?: string }>;
 }) {
-  const { batch } = await searchParams;
+  const { batch, take } = await searchParams;
   const api = await serverApi();
   const [first, b] = await Promise.all([
     initial(
@@ -29,6 +29,7 @@ export default async function Page({
     <Gallery
       initial={first ?? undefined}
       batch={batch ? { id: batch, title: b?.title ?? "" } : undefined}
+      take={take}
     />
   );
 }

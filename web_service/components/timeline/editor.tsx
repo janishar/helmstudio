@@ -51,15 +51,23 @@ import {
   type LucideIcon,
   Download,
 } from "lucide-react";
-import { key, levelItem, menuGroups, mod, openMenu, type Item } from "@/components/context-menu";
+import {
+  key,
+  levelItem,
+  menuGroups,
+  mod,
+  openMenu,
+  type Item,
+  type MenuItem,
+} from "@/components/context-menu";
 import { RevoiceDialog, RevoiceIcon, useRevoiceFlows } from "@/components/gallery/revoice";
 import { clipRevoiceOff } from "@/lib/revoice";
 import { UpscaleDialog, UpscaleIcon, useUpscaleFlows } from "@/components/gallery/upscale";
 import { clipUpscaleOff } from "@/lib/upscale";
 import { FullScreen } from "@/components/media";
 import { DipWarn, DuckRow, clipFadeItems, sText } from "@/components/fades";
-import { EditorSkeleton, ErrorNote, Info, Modal, Toast } from "@/components/kit";
-import { OffBadge } from "@/components/fit";
+import { EditorSkeleton, ErrorNote, Modal, Toast } from "@/components/kit";
+import { FIT_LABEL, OffBadge } from "@/components/fit";
 import { ActionsNote, ClipActions } from "@/components/timeline/actions";
 import { timelineTools } from "@/components/timeline/assistant";
 import { useTimelineEdits } from "@/components/timeline/use-timeline-edits";
@@ -1718,6 +1726,15 @@ export function TimelineEditor({ id }: { id?: string }) {
               named by {hint}
             </span>
           )}
+          {tl.from_board && (
+            // plan 62 S6: the board it was sent from (Magic ⇄ Timeline, S10)
+            <Link
+              href={`/magic?b=${encodeURIComponent(tl.from_board.board_id)}`}
+              className="truncate text-ui text-t2 hover:text-t1"
+            >
+              from {tl.from_board.name}
+            </Link>
+          )}
           <button
             type="button"
             className="chip h-chip-sm mono text-[12px] text-t2"
@@ -2473,7 +2490,7 @@ function Cell({ label, children }: { label: string; children: React.ReactNode })
 }
 
 const DISSOLVES = [0, 6, 12, 24, 48];
-const num = "mono w-full bg-transparent font-medium text-t1 outline-0";
+const num = "mono min-w-0 bg-transparent text-t1 outline-0";
 
 /** The inspector for one clip: its trims, dissolve, gain and mute, Replace, Redo, Re-render, gap and remove. */
 function ClipPanel({
@@ -2558,6 +2575,14 @@ function ClipPanel({
       ? rangeInTake(range, { at: c.at ?? 0, in: c.in ?? 0, out: c.out ?? 0 }, fps)
       : null;
   const clipRange = inTake && range ? range : null;
+  // S9: the clip's Fit › and Speed › rows (the menu's), opened from their chips
+  const [fit, speed] = (() => {
+    if (!c.take_id || c.offline) return [null, null];
+    const rows = fitSpeedRows(doc, c, ti, facts, onCommit, () => undefined).filter(
+      (x): x is MenuItem => !!x && x !== "-",
+    );
+    return [rows.find((x) => x.id === "fit") ?? null, rows.find((x) => x.id === "speed") ?? null];
+  })();
   const setGainDb = () => {
     const v = Math.max(-60, Math.min(12, Number(gain)));
     if (Number.isFinite(v) && v !== (c.gain_db ?? 0))
@@ -2571,6 +2596,9 @@ function ClipPanel({
           <h2 className="m-0 min-w-0 grow truncate font-display text-base font-bold tracking-[0.03em]">
             {title}
           </h2>
+          {/* TD6 (a): a code shot says so */}
+          {take && isCodeTake(take) && <span className="tag">Code</span>}
+          {c.off && <OffBadge />}
           {/* plan 62 S9: the clip's menu */}
           <button
             type="button"
@@ -2582,214 +2610,264 @@ function ClipPanel({
             <MoreHorizontal size={16} aria-hidden />
           </button>
         </div>
-        <span className="text-[12px] text-t2">{sub}</span>
+        {/* S9: a picture's thumb (its facts on hover); a sound's line */}
+        {ti === 0 && safeUrl(take?.thumb_url) ? (
+          <span
+            role="img"
+            aria-label={sub}
+            title={sub}
+            className="mt-2 block h-[162px] rounded-[14px] bg-s2 bg-cover bg-center"
+            style={{ backgroundImage: `url("${safeUrl(take?.thumb_url)}")` }}
+          />
+        ) : (
+          <span className="text-[12px] text-t2">{sub}</span>
+        )}
       </div>
+      {/* plan 62 S9, TD6: the clip's facts as one key and value list (the numbers stay typed in place) */}
+      <dl className="ikv">
+        {kind === "audio" ? (
+          // an audio take (API 1.32, docs/mock/TimelineAudio.dc.html): in / out to the ms (the sample on hover); its
+          // model and sound first (TimelineAudioZonos3.dc.html)
+          <>
+            {take?.workflow_title && (
+              <>
+                <dt>Model</dt>
+                <dd>{take.workflow_title}</dd>
+              </>
+            )}
+            {take?.audio?.sample_rate && (
+              <>
+                <dt>Sound</dt>
+                <dd>{+(take.audio.sample_rate / 1000).toFixed(1)} kHz mono</dd>
+              </>
+            )}
+            <dt>In</dt>
+            <dd className="mono" title={`sample ${samples(g.smp(c.in ?? 0))}`}>
+              {ms(c.in ?? 0)}
+            </dd>
+            <dt>Out</dt>
+            <dd className="mono" title={`sample ${samples(g.smp(c.out ?? 0))}`}>
+              {ms(c.out ?? 0)}
+            </dd>
+            <dt>At</dt>
+            <dd className="mono">{timecode(c.at ?? 0)}</dd>
+          </>
+        ) : kind === "video" ? (
+          <>
+            <dt>In</dt>
+            <dd className="mono">
+              {timecode(c.in ?? 0)}
+              {/* plan 62 TD10: the slip so far, while slipping */}
+              {slip && (
+                <span className="ml-2 text-a1" aria-live="polite">
+                  {slip}
+                </span>
+              )}
+            </dd>
+            <dt>Out</dt>
+            <dd className="mono">{timecode(c.out ?? 0)}</dd>
+          </>
+        ) : (
+          <>
+            <dt>{kind === "image" ? "Duration" : "Length"}</dt>
+            <dd className="mono">
+              <input
+                aria-label="Duration in seconds"
+                className={num}
+                size={Math.max(2, hold.length)}
+                inputMode="decimal"
+                value={hold}
+                disabled={busy}
+                onChange={(e) => setHold(e.target.value)}
+                onBlur={() => {
+                  const v = Number(hold);
+                  if (Number.isFinite(v) && v > 0 && g.f(v) !== g.f(c.hold ?? 0))
+                    onCommit({ op: "set", clip: c.id, hold: g.snap(v) });
+                  else setHold((c.hold ?? 0).toFixed(2));
+                }}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />{" "}
+              s
+            </dd>
+          </>
+        )}
+        {ti === 0 && (
+          <>
+            <dt>Transition</dt>
+            <dd>
+              <select
+                aria-label="Transition in"
+                className="w-full bg-transparent text-t1 outline-0"
+                disabled={first || busy}
+                value={c.transition_in?.frames ?? 0}
+                onChange={(e) => {
+                  const f = Number(e.target.value);
+                  onCommit({
+                    op: "set",
+                    clip: c.id,
+                    transition_in: f ? { type: "dissolve", frames: f } : null,
+                  });
+                }}
+              >
+                {[...new Set([...DISSOLVES, c.transition_in?.frames ?? 0])].map((f) => (
+                  <option key={f} value={f} className="bg-s2">
+                    {f ? `Dissolve · ${f} f` : first ? "None" : "Cut"}
+                  </option>
+                ))}
+              </select>
+            </dd>
+          </>
+        )}
+        {inTake && (
+          <>
+            <dt>Range</dt>
+            <dd
+              className="mono"
+              title={`frames ${Math.round(inTake[0] * fps)} – ${Math.round(inTake[1] * fps)}`}
+            >
+              {timecode(inTake[0])}–{timecode(inTake[1])}
+            </dd>
+          </>
+        )}
+        {(kind === "video" || ti > 0) && (
+          <>
+            <dt>Gain</dt>
+            <dd className="mono">
+              <input
+                aria-label="Gain in decibels"
+                className={num}
+                size={Math.max(1, gain.length)}
+                inputMode="decimal"
+                value={gain}
+                onChange={(e) => setGain(e.target.value)}
+                onBlur={setGainDb}
+                onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              />{" "}
+              dB
+            </dd>
+          </>
+        )}
+        {(kind === "video" || kind === "audio") && !!c.take_id && !c.offline && (
+          // 1.106 (AudioFades frame 1): the clip's sound fades, typed in seconds (0 to 10 each)
+          <>
+            <dt>Fades</dt>
+            <dd className="mono" title="0–10 s each">
+              <FadeInput label="Fade in" clip={c} k="fade_in" onCommit={onCommit} disabled={busy} />
+              {" s · "}
+              <FadeInput
+                label="Fade out"
+                clip={c}
+                k="fade_out"
+                onCommit={onCommit}
+                disabled={busy}
+              />
+              {" s"}
+            </dd>
+          </>
+        )}
+        {fit && (
+          <>
+            <dt>Fit</dt>
+            <dd>{c.fit ? FIT_LABEL[c.fit] : "Sequence"}</dd>
+          </>
+        )}
+        {speed && (
+          <>
+            <dt>Time</dt>
+            <dd>{c.speed === "fill" ? "Fill" : "Trim"}</dd>
+          </>
+        )}
+        {ti > 0 && (
+          // 1.50, linked sound (plan 23 §27.5): a sound clip that follows a V1 clip's edits
+          <>
+            <dt>Linked to</dt>
+            <dd>
+              <select
+                aria-label="Linked to"
+                className="w-full bg-transparent text-t1 outline-0"
+                disabled={busy}
+                value={c.link ?? ""}
+                onChange={(e) => onCommit({ op: "set", clip: c.id, link: e.target.value || null })}
+              >
+                <option value="" className="bg-s2">
+                  None
+                </option>
+                {doc.tracks[0].clips.map((v) => (
+                  <option key={v.id} value={v.id} className="bg-s2">
+                    {shotName(v, v.take_id ? tl.takes[v.take_id]?.title : "Empty slot")}
+                  </option>
+                ))}
+              </select>
+            </dd>
+          </>
+        )}
+      </dl>
+      {c.speed === "fill" && !!c.take_id && !c.offline && (
+        // 1.113: a fill clip's length and its rate (ClipFit frame 3)
+        <FitTime
+          key={`${c.id}:${c.hold ?? ""}`}
+          doc={doc}
+          c={c}
+          ti={ti}
+          facts={facts}
+          commit={onCommit}
+          disabled={busy}
+          lengthOnly
+        />
+      )}
+      {/* S9: Fit, Speed, Mute, Off as chips (Fit and Speed open their menus) */}
+      <div className="flex flex-wrap gap-2">
+        {fit && (
+          <button
+            type="button"
+            className="chip h-chip-sm"
+            aria-haspopup="menu"
+            disabled={busy}
+            onClick={(e) => openMenu(e, { title: "Fit", items: fit.items ?? [] })}
+          >
+            Fit
+          </button>
+        )}
+        {speed && (
+          <button
+            type="button"
+            className="chip h-chip-sm"
+            aria-haspopup="menu"
+            disabled={busy}
+            onClick={(e) => openMenu(e, { title: "Speed", items: speed.items ?? [] })}
+          >
+            Speed
+          </button>
+        )}
+        {(kind === "video" || ti > 0) && (
+          <button
+            type="button"
+            aria-pressed={!!c.mute}
+            className="chip h-chip-sm aria-pressed:bg-a2 aria-pressed:text-[var(--on2)]"
+            onClick={() => onCommit({ op: "set", clip: c.id, mute: !c.mute })}
+          >
+            Mute
+          </button>
+        )}
+        <button
+          type="button"
+          aria-pressed={!!c.off}
+          title={
+            c.off
+              ? `Plays black and silence for ${g.s(lenOf(c, kind, g, ti > 0)).toFixed(1)} s`
+              : undefined
+          }
+          className="chip h-chip-sm aria-pressed:bg-a2 aria-pressed:text-[var(--on2)]"
+          onClick={() => onCommit({ op: "set", clip: c.id, off: c.off ? null : true })}
+        >
+          Off
+        </button>
+      </div>
+
       {take && !c.offline && (
         // row 17: a code shot's Re-render… is the Clip row's one
         <TakeButtons items={takeActions(take).filter((x) => x.id !== "take.code_rerender")} />
       )}
-
-      {c.off && (
-        // 1.115 (SoundAndDisable frame 5b): off, with Turn on
-        <div className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2.5">
-          <OffBadge />
-          <span className="grow text-[12px] text-t2">
-            plays black and silence for {g.s(lenOf(c, kind, g, ti > 0)).toFixed(1)} s
-          </span>
-          <button
-            type="button"
-            className="chip h-7 rounded-lg px-2 text-[12px]"
-            onClick={() => onCommit({ op: "set", clip: c.id, off: null })}
-          >
-            Turn on
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-2">
-        {kind === "audio" ? (
-          // an audio take (API 1.32, docs/mock/TimelineAudio.dc.html): in / out to the ms with their samples; its
-          // model and sound first (TimelineAudioZonos3.dc.html)
-          <>
-            {take?.workflow_title && (
-              <Cell label="Model">
-                <span className="font-semibold">{take.workflow_title}</span>
-              </Cell>
-            )}
-            {take?.audio?.sample_rate && (
-              <Cell label="Sound">
-                <span className="font-semibold">
-                  {+(take.audio.sample_rate / 1000).toFixed(1)} kHz mono
-                </span>
-              </Cell>
-            )}
-            <Cell label="In">
-              <span className="mono font-medium">{ms(c.in ?? 0)}</span>
-              <span className="mono block text-[11px] text-t2">
-                sample {samples(g.smp(c.in ?? 0))}
-              </span>
-            </Cell>
-            <Cell label="Out">
-              <span className="mono font-medium">{ms(c.out ?? 0)}</span>
-              <span className="mono block text-[11px] text-t2">
-                sample {samples(g.smp(c.out ?? 0))}
-              </span>
-            </Cell>
-            <Cell label="At">
-              <span className="mono font-medium">{timecode(c.at ?? 0)}</span>
-            </Cell>
-            <Cell label="Track">
-              <span className="font-semibold">{doc.tracks[ti]?.name}</span>
-            </Cell>
-            <span className="col-span-2 text-[12px] text-t2">
-              Trim snaps to the {+(doc.target.sample_rate / 1000).toFixed(1)} kHz sample grid
-              {take?.audio?.sample_rate && take.audio.sample_rate !== doc.target.sample_rate
-                ? `; the ${+(take.audio.sample_rate / 1000).toFixed(1)} kHz take is resampled on export`
-                : ""}
-              .
-            </span>
-          </>
-        ) : kind === "video" ? (
-          <>
-            <Cell label="In">
-              <span className="mono font-medium">{timecode(c.in ?? 0)}</span>
-              {/* plan 62 TD10: the slip so far, while slipping */}
-              {slip && (
-                <span className="mono block text-[12px] text-a1" aria-live="polite">
-                  {slip}
-                </span>
-              )}
-            </Cell>
-            <Cell label="Out">
-              <span className="mono font-medium">{timecode(c.out ?? 0)}</span>
-            </Cell>
-          </>
-        ) : (
-          <Cell label={kind === "image" ? "Duration (s)" : "Length (s)"}>
-            <input
-              aria-label="Duration in seconds"
-              className={num}
-              inputMode="decimal"
-              value={hold}
-              disabled={busy}
-              onChange={(e) => setHold(e.target.value)}
-              onBlur={() => {
-                const v = Number(hold);
-                if (Number.isFinite(v) && v > 0 && g.f(v) !== g.f(c.hold ?? 0))
-                  onCommit({ op: "set", clip: c.id, hold: g.snap(v) });
-                else setHold((c.hold ?? 0).toFixed(2));
-              }}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            />
-          </Cell>
-        )}
-        {ti === 0 && (
-          <Cell label="Transition in">
-            <select
-              aria-label="Transition in"
-              className="w-full bg-transparent font-semibold text-t1 outline-0"
-              disabled={first || busy}
-              value={c.transition_in?.frames ?? 0}
-              onChange={(e) => {
-                const f = Number(e.target.value);
-                onCommit({
-                  op: "set",
-                  clip: c.id,
-                  transition_in: f ? { type: "dissolve", frames: f } : null,
-                });
-              }}
-            >
-              {[...new Set([...DISSOLVES, c.transition_in?.frames ?? 0])].map((f) => (
-                <option key={f} value={f} className="bg-s2">
-                  {f ? `Dissolve · ${f} f` : first ? "None (first clip)" : "Cut"}
-                </option>
-              ))}
-            </select>
-          </Cell>
-        )}
-        {inTake && (
-          <div className="col-span-2 flex justify-between gap-2 rounded-xl bg-s2 px-3 py-2.5">
-            <span className="text-[12px] text-t2">Range in the take</span>
-            <span className="mono text-[12px]">
-              {timecode(inTake[0])} – {timecode(inTake[1])} · frames {Math.round(inTake[0] * fps)} –{" "}
-              {Math.round(inTake[1] * fps)}
-            </span>
-          </div>
-        )}
-        {(kind === "video" || ti > 0) && (
-          <Cell label="Gain">
-            <div className="flex items-center gap-2">
-              {/* the board's tile reads "0 dB": the number stays editable */}
-              <span className="mono flex grow items-baseline gap-1 font-medium">
-                <input
-                  aria-label="Gain in decibels"
-                  className="mono min-w-0 bg-transparent font-medium text-t1 outline-0"
-                  size={Math.max(1, gain.length)}
-                  inputMode="decimal"
-                  value={gain}
-                  onChange={(e) => setGain(e.target.value)}
-                  onBlur={setGainDb}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                />
-                dB
-              </span>
-              <button
-                type="button"
-                aria-pressed={!!c.mute}
-                className="chip h-7 rounded-lg px-2 text-[12px] aria-pressed:bg-a2 aria-pressed:text-[var(--on2)]"
-                onClick={() => onCommit({ op: "set", clip: c.id, mute: !c.mute })}
-              >
-                Mute
-              </button>
-            </div>
-          </Cell>
-        )}
-        {(kind === "video" || kind === "audio") && !!c.take_id && !c.offline && (
-          // 1.106 (AudioFades frame 1): the clip's sound fades, typed in seconds
-          <>
-            <FadeCell label="Fade in" clip={c} k="fade_in" onCommit={onCommit} disabled={busy} />
-            <FadeCell label="Fade out" clip={c} k="fade_out" onCommit={onCommit} disabled={busy} />
-            <span className="col-span-2 text-[12px] text-t2">
-              0 to 10 s each.{ti > 0 ? " Drag a top corner of the clip, or type here." : ""}
-            </span>
-          </>
-        )}
-        {!!c.take_id && !c.offline && (
-          // 1.113 (ClipFit frame 3): the clip's own Fit and Time
-          <div className="col-span-2 flex flex-col gap-3">
-            <FitTime
-              key={`${c.id}:${c.hold ?? ""}`}
-              doc={doc}
-              c={c}
-              ti={ti}
-              facts={facts}
-              commit={onCommit}
-              disabled={busy}
-            />
-          </div>
-        )}
-        {ti > 0 && (
-          // 1.50, linked sound (plan 23 §27.5): a sound clip that follows a V1 clip's edits
-          <Cell label="Linked to">
-            <select
-              aria-label="Linked to"
-              className="w-full bg-transparent font-semibold text-t1 outline-0"
-              disabled={busy}
-              value={c.link ?? ""}
-              onChange={(e) => onCommit({ op: "set", clip: c.id, link: e.target.value || null })}
-            >
-              <option value="" className="bg-s2">
-                None
-              </option>
-              {doc.tracks[0].clips.map((v) => (
-                <option key={v.id} value={v.id} className="bg-s2">
-                  {shotName(v, v.take_id ? tl.takes[v.take_id]?.title : "Empty slot")}
-                </option>
-              ))}
-            </select>
-          </Cell>
-        )}
-      </div>
 
       {ti > 0 && c.link !== undefined && (
         // 1.115 (SoundAndDisable frame 4b): a detached sound goes back, or is unlinked
@@ -2856,14 +2934,8 @@ function ClipPanel({
       )}
 
       {ti === 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="heading flex items-center">
-            Generate from this clip
-            <Info>
-              Each one queues a normal run. The result drops into the sequence and keeps its lineage
-              to this clip.
-            </Info>
-          </h3>
+        <div className="acts">
+          <h3 className="heading">Generate from this clip</h3>
           {c.take_id && !c.offline && (
             <ClipActions
               tl={tl}
@@ -2896,7 +2968,7 @@ function ClipPanel({
               disabled={busy}
               onClick={() => onReplacing(!replacing)}
             >
-              Replace with another take
+              Replace
             </button>
           )}
           {take?.workflow_id && !c.offline && (
@@ -2953,9 +3025,9 @@ function ClipPanel({
         </div>
       )}
 
-      <div className="flex flex-col gap-2">
+      <div className="acts">
         <h3 className="heading">Clip</h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="contents">
           {ti === 0 && take?.workflow_id && !c.offline && (
             <button
               type="button"
@@ -3132,39 +3204,26 @@ function AudioClip({
     );
   return (
     <>
-      {kind === "audio" && (
-        <div className="flex flex-col gap-2">
-          <h3 className="heading">Lines</h3>
+      {kind === "audio" && cues.length > 0 && (
+        // TD6 (b): each line's number, who, its time on the sequence and its words
+        <ol className="m-0 flex list-none flex-col gap-1.5 p-0" aria-label="Lines">
           {cues.map((q) => (
-            <div key={q.line} className="flex flex-col gap-0.5 rounded-xl bg-s2 px-3 py-2">
-              <div className="flex justify-between gap-2 text-[13px]">
-                <span>
-                  <b>{q.line}</b>
-                  {who(q.voice_id) ? ` · ${who(q.voice_id)}` : ""}
-                </span>
+            <li key={q.line} className="flex flex-col gap-0.5 rounded-xl bg-s2 px-3 py-2">
+              <div className="flex items-baseline gap-2 text-[13px]">
+                <b>{q.line}</b>
+                <span className="min-w-0 grow truncate">{who(q.voice_id)}</span>
                 <span className="mono text-[12px] text-t2">
                   {onSeq(q.start_s)}–{onSeq(Math.min(q.end_s, c.out ?? q.end_s))}
                 </span>
               </div>
               <span className="text-[12px] text-t2">{q.text}</span>
-            </div>
+            </li>
           ))}
-          <span className="text-[12px] text-t2">
-            {cues.length
-              ? "Times on the sequence. The cues move with the clip."
-              : "A voice-over is one line: no cues."}
-          </span>
-        </div>
+        </ol>
       )}
       {!c.offline && (
-        <div className="flex flex-col gap-2">
-          <h3 className="heading flex items-center">
-            Generate from this clip
-            <Info>
-              Each one queues a normal run. The result drops into the sequence and keeps its lineage
-              to this clip.
-            </Info>
-          </h3>
+        // TD6 (b): Make shot, Replace, Use in ›, Save as voice… as chips
+        <div className="acts">
           <ClipActions
             key={opened ?? ""}
             tl={tl}
@@ -3184,7 +3243,7 @@ function AudioClip({
               disabled={busy}
               onClick={() => onReplacing(!replacing)}
             >
-              Replace with another take
+              Replace
             </button>
           )}
           {!!offers?.length && (
@@ -3194,23 +3253,27 @@ function AudioClip({
               aria-expanded={opened === "use"}
               onClick={() => onOpened(opened === "use" ? null : "use")}
             >
-              Use in…
+              Use in ›
             </button>
           )}
-          {opened === "use" &&
-            offers?.map((o) => (
-              <Link
-                key={`${o.workflow_id} ${o.param}`}
-                href={`/?${tl.session_id ? `s=${encodeURIComponent(tl.session_id)}&` : ""}use=${encodeURIComponent(c.take_id!)}&w=${encodeURIComponent(o.workflow_id)}`}
-                className="act ml-3"
-              >
-                {offerLabel(o)}
-              </Link>
-            ))}
+          {opened === "use" && (
+            <div role="menu" aria-label="Use in" className="flex flex-col gap-1 pl-3">
+              {offers?.map((o) => (
+                <Link
+                  key={`${o.workflow_id} ${o.param}`}
+                  role="menuitem"
+                  href={`/?${tl.session_id ? `s=${encodeURIComponent(tl.session_id)}&` : ""}use=${encodeURIComponent(c.take_id!)}&w=${encodeURIComponent(o.workflow_id)}`}
+                  className="act"
+                >
+                  {offerLabel(o)}
+                </Link>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             className="act"
-            title="Opens Clone from a clip with this clip's take (3 – 30 s)"
+            title="Clone from a clip (3 – 30 s)"
             onClick={() => onSaveVoice(c.take_id!)}
           >
             Save as voice…
@@ -3372,8 +3435,8 @@ function MarkerPanel({
   );
 }
 
-/** 1.106: a Fade in / Fade out tile, typed in seconds (0 to 10; 0 removes). */
-function FadeCell({
+/** 1.106: a Fade in or Fade out value, typed in seconds (0 to 10; 0 removes). */
+function FadeInput({
   label,
   clip: c,
   k,
@@ -3394,22 +3457,17 @@ function FadeCell({
     else setV(String(+(c[k] ?? 0).toFixed(2)));
   };
   return (
-    <Cell label={label}>
-      <span className="mono flex items-baseline gap-1 font-medium">
-        <input
-          aria-label={`${label} in seconds`}
-          className="mono min-w-0 bg-transparent font-medium text-t1 outline-0"
-          size={Math.max(1, v.length)}
-          inputMode="decimal"
-          value={v}
-          disabled={disabled}
-          onChange={(e) => setV(e.target.value)}
-          onBlur={set}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-        />
-        s
-      </span>
-    </Cell>
+    <input
+      aria-label={`${label} in seconds`}
+      className={num}
+      size={Math.max(1, v.length)}
+      inputMode="decimal"
+      value={v}
+      disabled={disabled}
+      onChange={(e) => setV(e.target.value)}
+      onBlur={set}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
   );
 }
 

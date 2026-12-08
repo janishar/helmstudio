@@ -152,6 +152,14 @@ describe("a clip's Fit and Time (frames 3, 4)", () => {
     expect(commit).toHaveBeenLastCalledWith({ op: "set", clip: "a", hold: 5 });
   });
 
+  it("lengthOnly (plan 62 S9, Fit and Speed as chips): a fill clip's Length and rate alone", () => {
+    const c = { ...doc.tracks[0].clips[0], speed: "fill" as const, hold: 3.75 };
+    render(<FitTime doc={doc} c={c} ti={0} facts={takes} commit={vi.fn()} lengthOnly />);
+    expect(screen.queryByRole("radio", { name: "Fill" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Time" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Length, s" })).toBeTruthy();
+  });
+
   it("the menu: Fit › on a V1 picture, Speed › on video and audio; Fill to the next clip", () => {
     const commit = vi.fn();
     const inspect = vi.fn();

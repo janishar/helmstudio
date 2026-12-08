@@ -1,7 +1,7 @@
 "use client";
 // The shortcuts sheet (plan 62, RedesignDialogs 4.7): opens with ?; the keys in groups as the shared menu order
 // (Menus 1.2), each key a cap; Mac or Windows forms (Menus 1.6), the viewer's own first. Magic's groups are here; the
-// Timeline keeps its own sheet (timeline/tools.tsx) until its phase moves it onto this one.
+// Timeline's (TD11) are timeline/tools.tsx's, shown on this same sheet.
 import { useState } from "react";
 import { Modal } from "@/components/kit";
 
@@ -16,6 +16,7 @@ const FORMS: Record<string, [mac: string, win: string]> = {
   Delete: ["⌫", "Delete"],
   Enter: ["↵", "Enter"],
   Escape: ["⎋", "Esc"],
+  Control: ["⌃", "Ctrl"],
 };
 /** A key's cap on a Mac or elsewhere. */
 export const cap = (k: string, mac: boolean) => FORMS[k]?.[mac ? 0 : 1] ?? k;

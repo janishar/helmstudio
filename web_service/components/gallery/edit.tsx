@@ -323,6 +323,77 @@ export function dragBox(
   };
 }
 
+/** Where a handle sits on the box (G8): 0 its left or top edge, 50 the middle, 100 its right or bottom; [50, 50] is
+ * the box itself (a move). */
+export type Handle = [0 | 50 | 100, 0 | 50 | 100];
+
+/** The box `b` with handle `hd` dragged by (dx, dy) on a w × h picture, of `ratio` (0: free), inside the picture: a
+ * corner or edge moves that side (the other side stays; a ratio keeps its shape, an edge growing both ways from the
+ * middle), the box itself moves whole. */
+export function editBox(
+  b: Box,
+  hd: Handle,
+  dx: number,
+  dy: number,
+  w: number,
+  h: number,
+  ratio: number,
+): Box {
+  const [hx, hy] = hd;
+  if (hx === 50 && hy === 50)
+    return {
+      ...b,
+      x: Math.round(Math.min(w - b.width, Math.max(0, b.x + dx))),
+      y: Math.round(Math.min(h - b.height, Math.max(0, b.y + dy))),
+    };
+  let [l, r, t, u] = [b.x, b.x + b.width, b.y, b.y + b.height];
+  if (hx === 0) l = Math.min(r - 1, Math.max(0, l + dx));
+  if (hx === 100) r = Math.max(l + 1, Math.min(w, r + dx));
+  if (hy === 0) t = Math.min(u - 1, Math.max(0, t + dy));
+  if (hy === 100) u = Math.max(t + 1, Math.min(h, u + dy));
+  let [bw, bh] = [r - l, u - t];
+  if (ratio) {
+    if (hx === 50) bw = bh * ratio;
+    else bh = bw / ratio;
+    // the side that stays (a middle handle: the centre) and the room from it
+    const ax = hx === 0 ? r : hx === 100 ? l : b.x + b.width / 2;
+    const ay = hy === 0 ? u : hy === 100 ? t : b.y + b.height / 2;
+    const roomX = hx === 0 ? ax : hx === 100 ? w - ax : 2 * Math.min(ax, w - ax);
+    const roomY = hy === 0 ? ay : hy === 100 ? h - ay : 2 * Math.min(ay, h - ay);
+    const k = Math.min(1, roomX / bw, roomY / bh);
+    [bw, bh] = [bw * k, bh * k];
+    l = hx === 0 ? ax - bw : hx === 100 ? ax : ax - bw / 2;
+    t = hy === 0 ? ay - bh : hy === 100 ? ay : ay - bh / 2;
+  }
+  return {
+    x: Math.round(l),
+    y: Math.round(t),
+    width: Math.max(1, Math.round(bw)),
+    height: Math.max(1, Math.round(bh)),
+  };
+}
+
+const HANDLES: Handle[] = [
+  [0, 0],
+  [50, 0],
+  [100, 0],
+  [0, 50],
+  [100, 50],
+  [0, 100],
+  [50, 100],
+  [100, 100],
+];
+const CURSOR: Record<string, string> = {
+  "0 0": "nwse-resize",
+  "100 100": "nwse-resize",
+  "100 0": "nesw-resize",
+  "0 100": "nesw-resize",
+  "50 0": "ns-resize",
+  "50 100": "ns-resize",
+  "0 50": "ew-resize",
+  "100 50": "ew-resize",
+};
+
 function ImageEdit({ take: t, ...shared }: { take: Take } & Shared) {
   const w = t.width ?? 1;
   const h = t.height ?? 1;
@@ -337,7 +408,8 @@ function ImageEdit({ take: t, ...shared }: { take: Take } & Shared) {
   const [clear, setClear] = useState(false);
   const [format, setFormat] = useState<string | null>(null);
   const pic = useRef<HTMLDivElement>(null);
-  const from = useRef<[number, number] | null>(null);
+  // a drag on the picture: a new box from a point, or a handle (or the box) of the box it started on
+  const from = useRef<{ at: [number, number]; hd?: Handle; box: Box } | null>(null);
   const cropped = crop.width !== w || crop.height !== h;
 
   const input: Input = { take_id: t.id };
@@ -537,18 +609,29 @@ function ImageEdit({ take: t, ...shared }: { take: Take } & Shared) {
             aria-label={t.title}
             onPointerDown={(e) => {
               if (open !== "Crop") return;
-              from.current = at(e);
+              // G8: a handle resizes the box, the box moves, the picture outside it draws a new one
+              const hd = (e.target as HTMLElement).dataset.hd?.split(" ").map(Number) as
+                Handle | undefined;
+              from.current = { at: at(e), hd, box: crop };
               e.currentTarget.setPointerCapture?.(e.pointerId);
             }}
             onPointerMove={(e) => {
-              if (from.current) setCrop(dragBox(from.current, at(e), w, h, ratio));
+              const f = from.current;
+              if (!f) return;
+              const p = at(e);
+              setCrop(
+                f.hd
+                  ? editBox(f.box, f.hd, p[0] - f.at[0], p[1] - f.at[1], w, h, ratio)
+                  : dragBox(f.at, p, w, h, ratio),
+              );
             }}
             onPointerUp={() => (from.current = null)}
           >
-            {cropped && (
+            {(open === "Crop" || cropped) && (
               <div
                 aria-label="Crop box"
-                className="pointer-events-none absolute rounded-[4px] border-2 border-a1 shadow-[0_0_0_999px_color-mix(in_srgb,var(--g)_55%,transparent)]"
+                data-hd="50 50"
+                className="absolute cursor-move rounded-[4px] border-2 border-a1 shadow-[0_0_0_999px_color-mix(in_srgb,var(--g)_55%,transparent)]"
                 style={{
                   left: `${(crop.x / w) * 100}%`,
                   top: `${(crop.y / h) * 100}%`,
@@ -556,19 +639,17 @@ function ImageEdit({ take: t, ...shared }: { take: Take } & Shared) {
                   height: `${(crop.height / h) * 100}%`,
                 }}
               >
-                {/* the eight handles (G8) */}
-                {[0, 50, 100].flatMap((x) =>
-                  [0, 50, 100]
-                    .filter((y) => x !== 50 || y !== 50)
-                    .map((y) => (
-                      <span
-                        key={`${x} ${y}`}
-                        aria-hidden
-                        className="absolute size-2.5 -translate-1/2 rounded-sm bg-a1"
-                        style={{ left: `${x}%`, top: `${y}%` }}
-                      />
-                    )),
-                )}
+                {/* the eight handles (G8): each drags its side or corner */}
+                {open === "Crop" &&
+                  HANDLES.map(([x, y]) => (
+                    <span
+                      key={`${x} ${y}`}
+                      aria-hidden
+                      data-hd={`${x} ${y}`}
+                      className="absolute size-3 -translate-1/2 rounded-sm bg-a1"
+                      style={{ left: `${x}%`, top: `${y}%`, cursor: CURSOR[`${x} ${y}`] }}
+                    />
+                  ))}
               </div>
             )}
           </div>

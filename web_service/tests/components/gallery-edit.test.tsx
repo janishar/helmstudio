@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { closeMenu } from "@/components/context-menu";
 import type { S } from "@/lib/api";
-import { dragBox, fitBox } from "@/components/gallery/edit";
+import { dragBox, editBox, fitBox } from "@/components/gallery/edit";
 import { answer, audio, take, video } from "./helpers";
 
 vi.mock("next/navigation", () => ({
@@ -227,6 +227,35 @@ describe("Gallery: Edit", () => {
 });
 
 describe("crop boxes", () => {
+  it("G8: a handle moves its side, the box moves whole, a ratio keeps its shape, all inside the picture", () => {
+    const b = { x: 100, y: 100, width: 400, height: 200 };
+    // the right edge, free
+    expect(editBox(b, [100, 50], 50, 30, 1000, 1000, 0)).toEqual({ ...b, width: 450 });
+    // the top-left corner past the picture's edge stops at it
+    expect(editBox(b, [0, 0], -500, -50, 1000, 1000, 0)).toEqual({
+      x: 0,
+      y: 50,
+      width: 500,
+      height: 250,
+    });
+    // the box itself, kept inside
+    expect(editBox(b, [50, 50], 900, -500, 1000, 1000, 0)).toEqual({ ...b, x: 600, y: 0 });
+    // 2:1 from the bottom-right corner: width leads, the top-left stays
+    expect(editBox(b, [100, 100], 100, 0, 1000, 1000, 2)).toEqual({
+      x: 100,
+      y: 100,
+      width: 500,
+      height: 250,
+    });
+    // 2:1 from the bottom edge: the width grows both ways from the middle, shrunk to fit
+    expect(editBox(b, [50, 100], 0, 300, 1000, 1000, 2)).toEqual({
+      x: 0,
+      y: 100,
+      width: 600,
+      height: 300,
+    });
+  });
+
   it("fits the largest box of a ratio, centred", () => {
     expect(fitBox(1920, 1080, 0)).toEqual({ x: 0, y: 0, width: 1920, height: 1080 });
     expect(fitBox(1920, 1080, 1)).toEqual({ x: 420, y: 0, width: 1080, height: 1080 });

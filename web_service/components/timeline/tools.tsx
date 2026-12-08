@@ -3,9 +3,9 @@
 // (icon, short name, key; a radio group with one tab stop, arrows move inside), the snap and hover-scrub toggles, the
 // zoom field with −, + and Fit on the right, and the ? button; the shortcut sheet (the board's dialog); Slip's source
 // window (the shared state "Slip with the source window").
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { ChevronDown, Clapperboard, Mic, Plus, Scissors, SlidersHorizontal } from "lucide-react";
-import { Modal } from "@/components/kit";
+import { ShortcutsSheet, type ShortcutGroup } from "@/components/shortcuts";
 import { mod, openMenu, type Item, type MenuItem } from "@/components/context-menu";
 import { ItemButton } from "@/components/item-button";
 import { TOOLS, type Tool } from "@/lib/timeline-tools";
@@ -337,18 +337,7 @@ export const SHEET: [string, [string, string][]][] = [
 /** The sheet's order on screen (TD11). */
 const ORDER = ["Play", "Edit", "Mark", "Tools", "View", "Sequence"];
 
-/** A Mac key as Windows says it: ⌘ Ctrl, ⌥ Alt, ⇧ Shift, ⌫ Del, ⌃ Ctrl. */
-export const winKey = (k: string) =>
-  k
-    .replace(/⌘/g, "Ctrl ")
-    .replace(/⌃/g, "Ctrl ")
-    .replace(/⌥/g, "Alt ")
-    .replace(/⇧/g, "Shift ")
-    .replace(/⌫/g, "Del")
-    .replace(/ {2,}/g, " ")
-    .trim();
-
-/** The shortcut sheet (? or the ? button, TD11): Mac or Windows keys, a modal dialog, focus on Close, Esc closes. */
+/** The shortcut sheet (? or the ? button, TD11): the shared sheet (RedesignDialogs 4.7), Mac or Windows keys. */
 export function ShortcutSheet({
   open,
   onClose,
@@ -359,29 +348,15 @@ export function ShortcutSheet({
   /** plan 46 phase 4: the tool row's items (the Assistant's `toolbar`): the Tools group is listed from them */
   tools?: Item[];
 }) {
-  const [win, setWin] = useState(
-    () => typeof navigator !== "undefined" && !/Mac|iPhone|iPad/.test(navigator.userAgent),
+  return <ShortcutsSheet open={open} onClose={onClose} groups={timelineGroups(tools)} />;
+}
+
+/** The Timeline's groups in the sheet's order (TD11), each key as the shared sheet's caps. */
+export function timelineGroups(tools?: Item[]): ShortcutGroup[] {
+  const shown = [...(tools ? sheetOf(tools) : SHEET)].sort(
+    (a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]),
   );
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Shortcuts"
-      width="w-[min(94vw,940px)]"
-      tools={
-        <div className="seg w-fit" role="group" aria-label="Keys for">
-          <button type="button" aria-pressed={!win} onClick={() => setWin(false)}>
-            Mac
-          </button>
-          <button type="button" aria-pressed={win} onClick={() => setWin(true)}>
-            Windows
-          </button>
-        </div>
-      }
-    >
-      <Sheet groups={tools ? sheetOf(tools) : SHEET} win={win} />
-    </Modal>
-  );
+  return shown.map(([h, rows]) => [h, rows.map(([k, d]) => [d, keysOf(k)])]);
 }
 
 /** The sheet with its Tools group listed from the tool row's items (their keys, the board's words for a key it
@@ -403,32 +378,23 @@ export function sheetOf(tools: Item[]): [string, [string, string][]][] {
   return [["Tools", [...rows, ...rest]], ...SHEET.slice(1)];
 }
 
-function Sheet({ groups, win }: { groups: [string, [string, string][]][]; win: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.closest("dialog")?.querySelector<HTMLElement>("[data-close]")?.focus();
-  }, []);
-  const shown = [...groups].sort((a, b) => ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]));
-  return (
-    <div ref={ref} className="tl-ks">
-      {shown.map(([h, rows]) => (
-        <div key={h}>
-          <h3 className="heading">{h}</h3>
-          <dl>
-            {rows.map(([k, d]) => (
-              <div key={k}>
-                <dd>{d}</dd>
-                <dt>
-                  <kbd>{win ? winKey(k) : k}</kbd>
-                </dt>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-    </div>
-  );
-}
+const MODS: Record<string, string> = {
+  "⌘": "Mod",
+  "⇧": "Shift",
+  "⌥": "Option",
+  "⌫": "Delete",
+  "⌃": "Control",
+};
+/** "⇧⌘Z" → Shift Mod Z, "⌥[ ⌥]" → Option [ Option ], "Ctrl+B" → Mod B; a word ("Space", "Esc") stays whole. */
+export const keysOf = (k: string): string[] =>
+  k
+    .replace(/Ctrl\+/g, "⌘")
+    .replace(/Shift\+/g, "⇧")
+    .replace(/Alt\+/g, "⌥")
+    .split(" ")
+    .flatMap((w) =>
+      w === "Esc" ? ["Escape"] : /^[A-Za-z]{2,}$/.test(w) ? [w] : [...w].map((c) => MODS[c] ?? c),
+    );
 
 /** Slip's source window: the new in and out frames side by side and the part of the take used (board "Slip"). */
 export function SlipSource({

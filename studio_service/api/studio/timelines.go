@@ -416,6 +416,18 @@ func (s *Service) timelineDTO(ctx context.Context, tx pgx.Tx, row timelineRow) (
 	if out.Defaults, err = s.liveDefaults(ctx, tx, row); err != nil {
 		return out, err
 	}
+	// plan 62 S6: the board it was sent from, the latest send that made it
+	// ponytail: magic_sends has no index on timeline_id; a user's sends are few (RLS-scoped), add one if that grows
+	var from dto.TimelineBoard
+	switch err = tx.QueryRow(ctx, `SELECT b.id, b.name FROM magic_sends s JOIN magic_boards b ON b.id = s.board_id
+		WHERE s.timeline_id = $1 AND b.deleted_at IS NULL ORDER BY s.made_at DESC LIMIT 1`, row.ID).Scan(&from.BoardID, &from.Name); {
+	case err == nil:
+		out.FromBoard = &from
+	case errors.Is(err, pgx.ErrNoRows):
+		err = nil
+	default:
+		return out, err
+	}
 	undo, redo, err := pointers(ctx, tx, row.ID, row.Revision)
 	if err == nil {
 		out.CanUndo, err = kept(ctx, tx, row.ID, undo)

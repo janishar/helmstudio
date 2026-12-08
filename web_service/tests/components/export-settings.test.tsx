@@ -8,7 +8,7 @@ import fixture from "../../../contracts/fixtures/http/Timeline.valid.json";
 import cases from "../../../contracts/fixtures/timelines/plan.settings.json";
 import { api, type S } from "@/lib/api";
 import { Export } from "@/components/timeline/dialogs";
-import { bytes, hostsFor, lastPreset, mbps, savePreset, sizeOf } from "@/lib/export-settings";
+import { bytes, hostsFor, lastPreset, mbps, presetMeta, savePreset, sizeOf } from "@/lib/export-settings";
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -261,6 +261,15 @@ describe("Export settings dialog", () => {
 });
 
 describe("export settings maths", () => {
+  it("TD1: what each preset makes, beside its row", () => {
+    const t = { width: 1280, height: 720, fps: 24 };
+    expect(presetMeta("match", t)).toBe("1280×720 · 24");
+    expect(presetMeta("youtube_1080p", t)).toBe("1920×1080");
+    expect(presetMeta("youtube_4k", t)).toBe("3840×2160");
+    expect(presetMeta("reel", t)).toBe("9:16 only");
+    expect(presetMeta("prores_master", t)).toBe(".mov");
+  });
+
   type Case = {
     document: { target: { width: number; height: number; fps: number } };
     expect: {
