@@ -17,6 +17,8 @@ import {
   lengthOf,
   panText,
   preview,
+  resetOp,
+  DEFAULTS,
   sectionSpans,
   undoMix,
   type MixDoc,
@@ -168,6 +170,27 @@ describe("doc model", () => {
     expect(p.bpm).toBe(90);
     expect(d.tracks[0].gain_db).toBe(-3); // the mix itself is untouched
     expect(preview(p, [{ op: "eq", track: "t1", set: null }]).tracks[0].eq).toBeUndefined();
+  });
+
+  it("resets an effect to its defaults in one op, its switch kept; none when off or already there", () => {
+    const d = doc([
+      track({ delay: { on: false, time_ms: 300, feedback: 35, mix: 20, ping_pong: false } }),
+    ]);
+    const op = resetOp(d.tracks[0], "delay")!;
+    expect(op).toEqual({
+      op: "delay",
+      track: "t1",
+      set: { on: false, note: "1/8", feedback: 35, mix: 20, ping_pong: false },
+    });
+    const back = preview(d, [op]).tracks[0];
+    expect(back.delay).toEqual({ on: false, note: "1/8", feedback: 35, mix: 20, ping_pong: false });
+    expect(resetOp(back, "delay")).toBeNull();
+    expect(resetOp(track(), "eq")).toBeNull();
+    expect(resetOp(track({ eq: { ...DEFAULTS.eq, mid_db: 3 } }), "eq")).toEqual({
+      op: "eq",
+      track: "t1",
+      set: DEFAULTS.eq,
+    });
   });
 });
 

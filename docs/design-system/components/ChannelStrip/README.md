@@ -20,7 +20,9 @@ Look C · Studio: hardware depth, every readout in a sunken `in` screen.
 
 ## Effect popups (MX4)
 
-`mx-pop`: 300px, `s2`, 20/20/20/8 corners; header name, track (`zdim`), on/off `mx-tgl`; knobs `mx-kc` (RotaryKnob 44px); fits one popup.
+`mx-pop`: 300px, `s2`, 20/20/20/8 corners; header name, track (`zdim`), Reset `mx-rst`, on/off `mx-tgl`; knobs `mx-kc` (RotaryKnob 44px); fits one popup.
+
+- **Reset** `mx-rst` (every popup, Reference too): lucide RotateCcw 14px in a 24px ghost button, no fill or border, `t2`, `t1` on hover, focus ring on keys only; tooltip "Reset", label "Reset EQ". One edit back to the effect's defaults, its switch kept (Reference: Amount 70); greyed at defaults. Quieter than the popup's own controls. The chip menu's Reset does the same.
 
 - **EQ**: curve, Low, Mid, High (dB) and their Hz. Each dot is a slider: drag ↕ dB (0.5 steps, ±18), ↔ Hz (log; Low 20–500, Mid 200–8k, High 2k–20k), live, one edit on release; arrows ↑ ↓ 0.5 dB, ← → ⅙ octave (Shift 5 dB, 1 octave); double-click resets to 0 dB at 120 Hz, 1.2 kHz, 8 kHz; focus ring `a1`; "Mid +2.0 dB at 1.2 kHz" to screen readers.
 - **Comp**: Thresh, Ratio, Makeup; GR meter `mx-gr`; Gentle, Vocal, Punch.

@@ -842,6 +842,26 @@
 .mx-pop .hd b {
   font-size: 14px;
 }
+/* a popup's Reset (MX4): icon only, no fill or border, quieter than the popup's own controls */
+.mx-rst {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--t2);
+  cursor: pointer;
+}
+.mx-rst:not(:disabled):hover {
+  color: var(--t1);
+}
+.mx-rst:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
 .mx .mx-eq {
   position: relative;
   height: 110px;
