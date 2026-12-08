@@ -158,8 +158,10 @@ def check_openapi() -> None:
 # makes an export take with ffmpeg (no model, no tokens; nothing lost; plan 61)
 # 1.149: render_mix and send_mix_to_timeline make takes (and a sequence) with ffmpeg, as export_timeline (nothing lost)
 # 1.150: split_stems makes stem takes (seconds of GPU, nothing lost)
+# alpha.13 row 7: rename_mix, as the page's Rename (another rename undoes it, nothing lost)
 CARDLESS_WRITES = {"create_board", "create_mix", "cancel_runs", "listen", "find_speakers", "split_stems", "code_shot_go",
-                   "export_timeline", "star_take", "render_mix", "send_mix_to_timeline"}  # alpha.12 row 5: a star is undone by another
+                   "export_timeline", "star_take", "render_mix", "send_mix_to_timeline",
+                   "rename_mix"}  # alpha.12 row 5: a star is undone by another
 ASSISTANT_CARD_KINDS = {"delete", "plugin"}  # cards the server asks without a catalog tool: Clear all (a delete card); API 1.61 a plugin tool with a risk flag
 
 

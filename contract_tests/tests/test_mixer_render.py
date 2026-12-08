@@ -59,6 +59,8 @@ def test_render_mix_master_stems_and_send(mixer, anon, api_b):
         "detail"
     ].startswith("mix changed since you opened it")
     ok(mixer.post(f"{url}/render", json={"revision": 2, "mode": "mix", "lufs": -14}), 422)
+    # lufs null is a master's
+    ok(mixer.post(f"{url}/render", json={"revision": 2, "mode": "mix", "lufs": None}), 422)
     ok(mixer.post(f"{url}/render", json={"revision": 2, "mode": "stems", "name": "x"}), 422)
     ok(api_b.post(f"{url}/render", json={"revision": 2, "mode": "mix"}), 404)
 
@@ -83,6 +85,12 @@ def test_render_mix_master_stems_and_send(mixer, anon, api_b):
     assert take["audio"]["sections"][0]["label"] == "Intro" and len(take["parents"]) == 3
     wav = anon.get(take["url"])
     assert wav.status_code == 200 and wav.content[:4] == b"RIFF"
+
+    # alpha.13 row 7: a master with lufs null (as mixed, the limiters kept)
+    done = wait_job(
+        mixer, render(mixer, url, {"revision": 2, "mode": "master", "lufs": None})["id"]
+    )
+    assert done["status"] == "succeeded", done
 
     # the mix as mixed
     done = wait_job(mixer, render(mixer, url, {"revision": 2, "mode": "mix"})["id"])

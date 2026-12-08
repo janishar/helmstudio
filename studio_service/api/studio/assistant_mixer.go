@@ -130,8 +130,8 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 			if a.Name != nil {
 				body["name"] = *a.Name
 			}
-		} else if a.LUFS != nil {
-			body["lufs"] = *a.LUFS
+		} else if raw, ok := top["lufs"]; ok { // null: as mixed (alpha.13 row 7)
+			body["lufs"] = raw
 		}
 		if a.Revision == 0 {
 			var mix dto.Mix
@@ -145,6 +145,10 @@ func (s *Service) mixTool(ctx context.Context, caller common.Caller, req *messag
 	case "mix_frame":
 		var out json.RawMessage
 		return orRefused(call(http.MethodGet, fmt.Sprintf("%s/frame?at=%g", base, a.At), nil, &out), out)
+	case "rename_mix": // alpha.13 row 7: no card (another rename undoes it)
+		var mix dto.Mix
+		return orRefused(call(http.MethodPatch, base, map[string]any{"name": a.Name}, &mix),
+			map[string]any{"mix_id": mix.ID, "name": mix.Name})
 	case "delete_mix":
 		if !req.Confirmed { // the delete card's preview: its name and size
 			var mix dto.Mix

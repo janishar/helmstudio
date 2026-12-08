@@ -170,6 +170,11 @@ func TestMixer(t *testing.T) {
 	}
 	created := ask("create_mix", false, "", map[string]any{"name": "Stems", "takes": []string{rain}})
 	other := asMap(created.Result)["mix_id"].(string)
+	// alpha.13 row 7: rename_mix, no card
+	if r := ask("rename_mix", false, "", map[string]any{"mix_id": other, "name": "Stems"}); r.Code != "" ||
+		asMap(r.Result)["name"] != "Stems" || asMap(r.Result)["mix_id"] != other {
+		t.Fatal(r)
+	}
 	if p := ask("delete_mix", false, "93", map[string]any{"mix_id": other}); p.Preview == nil ||
 		asMap(p.Preview)["name"] != "Stems" {
 		t.Fatal(p)

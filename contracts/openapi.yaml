@@ -11286,7 +11286,7 @@ components:
       properties:
         revision: {type: integer, minimum: 1, description: 'the mix''s current revision'}
         mode: {type: string, enum: [mix, master, stems, send], description: 'mix: as mixed; master: through the master; stems: a ZIP of each track; send: a new sequence of the stems'}
-        lufs: {$ref: '#/components/schemas/MixLUFS', description: 'master only: the target (absent: the master''s, else the reference''s when it matches)'}
+        lufs: {oneOf: [{$ref: '#/components/schemas/MixLUFS'}, {type: 'null'}], description: 'master only: the target (absent: the master''s, else the reference''s when it matches; null, alpha.13 row 7: none, as mixed, the reference match and limiters kept)'}
         name: {type: string, minLength: 1, maxLength: 80, description: 'send only: the sequence''s name (absent: <mix>)'}
     MixFrame:
       type: object

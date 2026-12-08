@@ -12,7 +12,7 @@ from test_mcp import helm, mcp, structured  # noqa: F401  (helm and mcp are fixt
 
 TOOLS = {
     "list_mixes", "create_mix", "show_mix", "try_mix_edit", "edit_mix", "mix_revisions", "restore_mix",
-    "delete_mix", "mix_frame", "render_mix", "send_mix_to_timeline", "split_stems",
+    "delete_mix", "rename_mix", "mix_frame", "render_mix", "send_mix_to_timeline", "split_stems",
 }  # fmt: skip
 PARTS = ["vocals", "drums", "bass", "other"]
 

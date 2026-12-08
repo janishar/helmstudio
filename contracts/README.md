@@ -6148,7 +6148,8 @@ engine, the render (media job `mix`), stems and Send come in later phases.
 - **Tools** (tools/catalog.json, surfaces assistant and mcp, served by studio): `list_mixes`, `create_mix`,
   `show_mix` (the document, its takes, revision), `try_mix_edit` (a dry run: diff, warnings, summary), `edit_mix`
   (the Assistant's card `mix_edit`: the change drawn with Apply; over helm mcp at once, destructive), `mix_revisions`,
-  `restore_mix` (card `mix_edit`), `delete_mix` (card `delete`; destructive). The page's menu items are
+  `restore_mix` (card `mix_edit`), `delete_mix` (card `delete`; destructive), `rename_mix` (`PATCH …/{mix_id}
+  {name}`, no card: another rename undoes it; alpha.13 row 7). The page's menu items are
   tools/actions.json screen `mixer` (`mix.*`, `strip.*`, `clip.*`, `section.*`, `master.*`, `chip.*`, `point.*`,
   `lane.*`), pressed through the shell's `press` like every screen's.
 
@@ -6163,7 +6164,8 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   the loudness target, the master's limiter and a last limiter at −1 dB), `stems` (each unmuted track with clips
   alone through its strip, its own reverb return in it, no master: one WAV each in `stems.zip`), `send` (the stems as
   audio takes, then a new sequence: V1 a hold of the mix's length, each stem on its own audio track named as its
-  track, at 0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target; `name` (send only) the
+  track, at 0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target, null
+  (alpha.13 row 7) renders none (as mixed, the reference match and limiters kept); `name` (send only) the
   sequence's (absent: the mix's name). 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
   `Nothing plays: add a clip, or unmute a track.`, `The reference take is gone.`, `A take this mix plays is gone or not
   ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is for a

@@ -1,6 +1,8 @@
 package dto
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -104,6 +106,25 @@ type MixRender struct {
 	Mode     string   `json:"mode"`
 	LUFS     *float64 `json:"lufs"`
 	Name     *string  `json:"name"`
+	// NoTarget is lufs given as null (alpha.13 row 7): a master with no loudness step, as mixed.
+	NoTarget bool `json:"-"`
+}
+
+// UnmarshalJSON decodes the body strictly, telling lufs null (NoTarget) from lufs absent.
+func (b *MixRender) UnmarshalJSON(data []byte) error {
+	type plain MixRender
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode((*plain)(b)); err != nil {
+		return err
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(data, &keys); err != nil {
+		return err
+	}
+	raw, ok := keys["lufs"]
+	b.NoTarget = ok && string(bytes.TrimSpace(raw)) == "null"
+	return nil
 }
 
 // Validate checks the mode, and lufs (master only) and name (send only).
@@ -113,7 +134,7 @@ func (b *MixRender) Validate() string {
 		return "revision is required"
 	case !slices.Contains(mixer.RenderModes, b.Mode):
 		return "mode is mix, master, stems or send"
-	case b.LUFS != nil && b.Mode != "master":
+	case (b.LUFS != nil || b.NoTarget) && b.Mode != "master":
 		return "lufs is for a master"
 	case b.LUFS != nil && !slices.Contains(mixer.LUFS, *b.LUFS):
 		return "lufs is -14, -16 or -9"

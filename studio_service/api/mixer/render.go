@@ -29,6 +29,9 @@ var Rooms = map[string]struct{ Decay, PreDelay float64 }{"room": {0.8, 0.005}, "
 // MaxTaps is the most echoes one delay renders (a feedback that would ring longer is cut there).
 const MaxTaps = 32
 
+// MaxEcho is the latest echo, seconds: aecho refuses a delay over 90 000 ms.
+const MaxEcho = 90.0
+
 // Render is a mix job's plan (cmd.media.job `mix`).
 type Render struct {
 	Seconds    float64   `json:"seconds"`
@@ -59,9 +62,11 @@ type Match struct {
 // RenderOptions are a render's choices: its mode, a master's target (nil: the document's, or the reference's
 // loudness when it matches), and each take's index in the job's inputs.
 type RenderOptions struct {
-	Mode   string
-	LUFS   *float64
-	Inputs map[string]int
+	Mode string
+	LUFS *float64
+	// NoTarget: a master with no loudness step (as mixed; the reference match and limiters kept)
+	NoTarget bool
+	Inputs   map[string]int
 }
 
 // Audible is whether track t plays in a mix or master: not muted, and soloed when any track is.
@@ -144,7 +149,7 @@ func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 		if opts.LUFS != nil {
 			target = opts.LUFS
 		}
-		if target != nil || r.Match != nil {
+		if !opts.NoTarget && (target != nil || r.Match != nil) {
 			r.Loudness = &Loudness{LUFS: target}
 			steps = append(steps, "{loudness}")
 		}
@@ -175,7 +180,7 @@ func (d Doc) tail(t *Track) float64 {
 }
 
 // echoes are a delay's step in seconds and each echo's level: the first at full, each next one × feedback, down to
-// -60 dB, at most MaxTaps.
+// -60 dB, at most MaxTaps, none later than MaxEcho.
 func (d Doc) echoes(g *Delay) (float64, []float64) {
 	step := 0.0
 	if g.TimeMS != nil {
@@ -189,7 +194,7 @@ func (d Doc) echoes(g *Delay) (float64, []float64) {
 	}
 	fb := g.Feedback / 100
 	decays := []float64{1}
-	for len(decays) < MaxTaps && fb > 0 && decays[len(decays)-1]*fb >= 0.001 {
+	for len(decays) < MaxTaps && fb > 0 && decays[len(decays)-1]*fb >= 0.001 && float64(len(decays)+1)*step <= MaxEcho {
 		decays = append(decays, decays[len(decays)-1]*fb)
 	}
 	return step, decays

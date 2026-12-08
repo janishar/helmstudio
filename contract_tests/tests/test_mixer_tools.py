@@ -23,6 +23,7 @@ TOOLS = {
     "mix_revisions",
     "restore_mix",
     "delete_mix",
+    "rename_mix",
 }
 
 
@@ -68,6 +69,11 @@ def test_mcp_mixes_a_song_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
     back = structured(mcp.tool("restore_mix", {"mix_id": mid, "revision": 2, "to": 1}))
     assert back == {"revision": 3}
     assert structured(mcp.tool("show_mix", {"mix_id": mid}))["mix"]["doc"]["master"]["lufs"] == -14
+    # alpha.13 row 7: rename_mix, as the page's Rename
+    assert structured(mcp.tool("rename_mix", {"mix_id": mid, "name": "Tool mix 2"})) == {
+        "mix_id": mid,
+        "name": "Tool mix 2",
+    }
     assert structured(mcp.tool("delete_mix", {"mix_id": mid})) == {"deleted": mid}
     gone = mcp.tool("show_mix", {"mix_id": mid})
     assert gone.get("isError") and "404" in gone["content"][0]["text"]

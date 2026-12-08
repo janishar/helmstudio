@@ -589,7 +589,10 @@ class MediaJobs:
                     target = await asyncio.to_thread(facts.loudness, ref)
                 pre.unlink(missing_ok=True)
             if "{loudness}" in graph and target is not None:
-                fill["{loudness}"] = f"loudnorm=I={target:g}:TP=-1:LRA=50:print_format=json"
+                # loudnorm outputs 192 kHz; back to 48 kHz so the graph's sample-count trim measures the whole mix
+                fill["{loudness}"] = (
+                    f"loudnorm=I={target:g}:TP=-1:LRA=50:print_format=json,aresample={mx['sample_rate']}"
+                )
                 err = await render(o["args"], tmp / "pass.wav", fill, "info")
                 measured = _measured(err)
                 fill["{loudness}"] = f"volume={round(target - measured, 2):g}dB" if measured is not None else "anull"

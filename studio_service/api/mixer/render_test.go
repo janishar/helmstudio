@@ -72,6 +72,20 @@ func TestRenderGolden(t *testing.T) {
 	if r, _ = BuildRender(d, RenderOptions{Mode: "master", LUFS: &lufs, Inputs: inputs}); *r.Loudness.LUFS != -9 {
 		t.Fatal(r.Loudness)
 	}
+	// alpha.13 row 7: lufs null, no loudness step; the limiters stay
+	r, _ = BuildRender(d, RenderOptions{Mode: "master", NoTarget: true, Inputs: inputs})
+	if g := graphOf(r.Outputs[0]); strings.Contains(g, "{loudness}") || !strings.Contains(g, "alimiter") || r.Loudness != nil {
+		t.Fatalf("%s %+v", g, r)
+	}
+}
+
+// TestEchoesStop: no echo later than aecho's 90 s (a quarter at 20 bpm, feedback 90 %).
+func TestEchoesStop(t *testing.T) {
+	bpm, note := 20.0, "1/4"
+	step, decays := Doc{BPM: &bpm}.echoes(&Delay{On: true, Note: &note, Feedback: 90})
+	if step != 3 || len(decays) != 30 || float64(len(decays))*step > MaxEcho {
+		t.Fatal(step, len(decays))
+	}
 }
 
 // TestRenderEffects pins each effect's filter.

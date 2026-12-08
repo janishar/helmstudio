@@ -102,6 +102,16 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 			at, _ := in["at"].(float64)
 			return s.get(ctx, mix(in)+"/frame?at="+strconv.FormatFloat(at, 'f', -1, 64))
 		}),
+		"rename_mix": plain(func(ctx context.Context, in args) (any, error) { // alpha.13 row 7
+			var m struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			}
+			if err := s.c.callCtx(ctx, http.MethodPatch, "/v1/studio"+mix(in), in.pick("name"), http.StatusOK, &m); err != nil {
+				return nil, err
+			}
+			return map[string]any{"mix_id": m.ID, "name": m.Name}, nil
+		}),
 		"delete_mix": plain(func(ctx context.Context, in args) (any, error) {
 			if err := s.c.callCtx(ctx, http.MethodDelete, "/v1/studio"+mix(in), nil, http.StatusNoContent, nil); err != nil {
 				return nil, err

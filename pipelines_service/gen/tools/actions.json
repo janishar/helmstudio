@@ -5458,6 +5458,7 @@
     "list_mixes",
     "mix_frame",
     "mix_revisions",
+    "rename_mix",
     "render_mix",
     "restore_mix",
     "send_mix_to_timeline",

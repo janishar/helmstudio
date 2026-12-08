@@ -148,9 +148,9 @@ export function eqText(t: Track): string {
   return top[0] ? `${top[0] > 0 ? "+" : MINUS}${Math.abs(top[0])} ${top[1]}` : "Flat";
 }
 
-/** A track plays: not muted, and soloed when any track is. */
+/** A track plays: not muted, and soloed when any unmuted track is (studio's Doc.Audible). */
 export const audible = (d: MixDoc, t: Track) =>
-  !t.mute && (!d.tracks.some((x) => x.solo) || t.solo);
+  !t.mute && (!d.tracks.some((x) => x.solo && !x.mute) || t.solo);
 
 /** What an effect starts at (studio's defaults, plan 64 Built): shown before one is set. */
 export const DEFAULTS = {

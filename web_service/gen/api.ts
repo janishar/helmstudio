@@ -11946,8 +11946,8 @@ export interface components {
              * @enum {string}
              */
             mode: "mix" | "master" | "stems" | "send";
-            /** @description master only: the target (absent: the master's, else the reference's when it matches) */
-            lufs?: components["schemas"]["MixLUFS"];
+            /** @description master only: the target (absent: the master's, else the reference's when it matches; null, alpha.13 row 7: none, as mixed, the reference match and limiters kept) */
+            lufs?: components["schemas"]["MixLUFS"] | null;
             /** @description send only: the sequence's name (absent: <mix>) */
             name?: string;
         };

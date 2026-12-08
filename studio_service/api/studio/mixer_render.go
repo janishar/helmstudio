@@ -110,7 +110,7 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 			}
 			inputs = append(inputs, timeline.MediaInput{Key: rows[t].Key, Kind: "audio"})
 		}
-		render, err := mixer.BuildRender(doc, mixer.RenderOptions{Mode: body.Mode, LUFS: body.LUFS, Inputs: index})
+		render, err := mixer.BuildRender(doc, mixer.RenderOptions{Mode: body.Mode, LUFS: body.LUFS, NoTarget: body.NoTarget, Inputs: index})
 		if err != nil {
 			return network.NewUnprocessableError(err.Error(), nil)
 		}

@@ -48,18 +48,43 @@ export function eqBands(e: NonNullable<Track["eq"]>): Band[] {
 export const eqFilter = (e: NonNullable<Track["eq"]>) =>
   `lowshelf=f=${e.low_hz}:t=s:w=1:g=${e.low_db},equalizer=f=${e.mid_hz}:t=q:w=${EQ_Q}:g=${e.mid_db},highshelf=f=${e.high_hz}:t=s:w=1:g=${e.high_db}`;
 
+/** Web Audio's DynamicsCompressorNode adds make-up gain of its own, (1 / its curve's gain at 0 dBFS)^0.6 (the spec,
+ * Chromium's kernel and its knee curve); ffmpeg's acompressor and alimiter add none. This is the gain that takes it
+ * back out: the curve's gain at 0 dBFS, to the 0.6. */
+export function autoMakeupUndo(threshold: number, ratio: number, knee: number): number {
+  const lin = (db: number) => 10 ** (db / 20);
+  const db = (x: number) => 20 * Math.log10(x);
+  const lt = lin(threshold);
+  const kneeCurve = (x: number, k: number) => (x < lt ? x : lt + (1 - Math.exp(-k * (x - lt))) / k);
+  const slopeAt = (x: number, k: number) =>
+    x < lt ? 1 : (db(kneeCurve(x * 1.001, k)) - db(kneeCurve(x, k))) / (db(x * 1.001) - db(x));
+  const kneeEnd = lin(threshold + knee);
+  let [lo, hi, k] = [0.1, 10000, 5];
+  for (let i = 0; i < 15; i++) {
+    if (slopeAt(kneeEnd, k) < 1 / ratio) hi = k;
+    else lo = k;
+    k = Math.sqrt(lo * hi);
+  }
+  const atFull =
+    1 < kneeEnd ? kneeCurve(1, k) : lin(db(kneeCurve(kneeEnd, k)) + (0 - threshold - knee) / ratio);
+  return atFull ** 0.6;
+}
+
 /** The compressor as the render's (plan 64 Render mapping, normative): threshold, ratio, a fixed 3 ms attack, 250 ms
- * release, then make-up gain; ffmpeg's knee 8 is a ratio around the threshold, 20·log10(8) ≈ 18 dB wide here.
+ * release, then make-up gain; ffmpeg's knee 8 is a ratio around the threshold, 20·log10(8) ≈ 18 dB wide, centred on
+ * it, so the live knee (which starts at its threshold) starts half a knee lower. `makeup` also takes Web Audio's own
+ * make-up back out (autoMakeupUndo).
  * ffmpeg: `acompressor=threshold=<amp>:ratio=<r>:attack=3:release=250:makeup=<amp>:knee=8:link=maximum:detection=peak`. */
 export const COMP = { attack: 0.003, release: 0.25, knee: 18.0618 };
 export function compressorParams(c: NonNullable<Track["compressor"]>) {
+  const threshold = c.threshold_db - COMP.knee / 2;
   return {
-    threshold: c.threshold_db,
+    threshold,
     ratio: c.ratio,
     knee: COMP.knee,
     attack: COMP.attack,
     release: COMP.release,
-    makeup: dbToGain(c.makeup_db),
+    makeup: dbToGain(c.makeup_db) * autoMakeupUndo(threshold, c.ratio, COMP.knee),
   };
 }
 export const compressorFilter = (c: NonNullable<Track["compressor"]>) =>
@@ -67,7 +92,8 @@ export const compressorFilter = (c: NonNullable<Track["compressor"]>) =>
 
 /** A limiter (a track's and the master's): ratio 20, hard knee, 5 ms attack, its release, its ceiling as the
  * threshold. ffmpeg: `alimiter=limit=<amp>:attack=5:release=<ms>:level=false:latency=true`. The live one is a fast compressor
- * (no look-ahead): it may let a transient through that the render's catches. */
+ * (no look-ahead): it may let a transient through that the render's catches; `undo` is the gain after it that takes
+ * Web Audio's own make-up back out. */
 export function limiterParams(l: { ceiling_db: number; release_ms: number }) {
   return {
     threshold: l.ceiling_db,
@@ -75,6 +101,7 @@ export function limiterParams(l: { ceiling_db: number; release_ms: number }) {
     knee: 0,
     attack: 0.005,
     release: l.release_ms / 1000,
+    undo: autoMakeupUndo(l.ceiling_db, 20, 0),
   };
 }
 export const limiterFilter = (l: { ceiling_db: number; release_ms: number }) =>
@@ -86,14 +113,16 @@ export function delaySeconds(d: NonNullable<Track["delay"]>, bpm = 120): number 
   return d.note ? (60 / bpm) * BEATS[d.note] : (d.time_ms ?? 250) / 1000;
 }
 /** The delay's echoes: a feedback line is the sum of taps at n × time, each `feedback`^(n−1) of the input, down to
- * −60 dB (at most 32, the render's MaxTaps); ping-pong puts odd taps left and even taps right. The live engine runs the feedback line (the
- * same sum); the render writes these taps (`adelay` + `volume` per tap, `amix normalize=0`), the wet sum at `mix`
- * and the dry at 1 − `mix`. */
+ * −60 dB (at most 32, the render's MaxTaps, and none past 90 s, aecho's longest delay); ping-pong puts the mono sum's
+ * odd taps left and even taps right. The live engine runs the feedback line (the same sum; ping-pong as two delays
+ * crossing, fed the mono sum on the left); the render writes these taps (`aecho=0:1:<ms|…>:<gain|…>`; ping-pong
+ * `pan=mono|c0=0.5*c0+0.5*c1` then one aecho per side, joined), the wet sum at `mix` and the dry at 1 − `mix`. */
+export const MAX_ECHO = 90;
 export function delayTaps(d: NonNullable<Track["delay"]>, bpm = 120) {
   const t = delaySeconds(d, bpm);
   const fb = d.feedback / 100;
   const taps: { at: number; gain: number; side: "both" | "left" | "right" }[] = [];
-  for (let n = 1, g = 1; n <= 32 && g >= 0.001; n++, g *= fb)
+  for (let n = 1, g = 1; n <= 32 && g >= 0.001 && n * t <= MAX_ECHO; n++, g *= fb)
     taps.push({ at: n * t, gain: g, side: d.ping_pong ? (n % 2 ? "left" : "right") : "both" });
   return taps;
 }
@@ -117,7 +146,8 @@ function rng(seed: number) {
 }
 /** The reverb's impulse response: stereo noise (mulberry32, seed 1 left and 2 right, uniform −1..1) under an
  * exponential fall to −60 dB at `decay`, after `pre` of silence, scaled so its energy is 1 per channel. The render
- * writes the same impulse to a WAV and convolves with `afir=gtype=none` (the bus at 100 % wet). */
+ * draws the same envelope over ffmpeg's noise (`aevalsrc`) and convolves with `afir=irnorm=2` (energy 1 per
+ * channel; the bus at 100 % wet). */
 export function reverbImpulse(
   kind: keyof typeof ROOMS,
   rate: number,
@@ -160,12 +190,21 @@ export const laneMap: Record<Lane, (v: number) => number> = {
   reverb: dbToGain,
   delay: (v) => v / 100,
 };
-/** The lane from `from` for `dur` seconds as a curve of `rate` values a second, mapped (setValueCurveAtTime). */
-export function laneCurve(points: Point[], lane: Lane, from: number, dur: number, rate = 50) {
-  const n = Math.max(2, Math.ceil(dur * rate) + 1);
-  return Float32Array.from({ length: n }, (_, i) =>
-    laneMap[lane](laneValueAt(points, from + (i * dur) / (n - 1))),
+/** The lane from `from` for `dur` seconds as [seconds after from, mapped value] corners to ramp linearly between:
+ * one per point (exact for pan and delay, linear in their own units), and for the dB lanes (volume, reverb) `steps`
+ * more inside each segment, so the amplitude follows the dB line closely with a few events per point. */
+export function laneRamps(points: Point[], lane: Lane, from: number, dur: number, steps = 8) {
+  const end = from + dur;
+  const ts = [from, ...points.map((p) => p.t).filter((t) => t > from && t < end), end];
+  const db = lane === "volume" || lane === "reverb";
+  const all = ts.flatMap((t, i) =>
+    i && db
+      ? Array.from({ length: steps }, (_, k) => ts[i - 1] + ((k + 1) * (t - ts[i - 1])) / steps)
+      : [t],
   );
+  return all
+    .filter((t, i) => !i || t > all[i - 1])
+    .map((t) => [t - from, laneMap[lane](laneValueAt(points, t))] as [number, number]);
 }
 
 /** A clip's level over time from `t0`: [seconds after t0, amplitude] corners of its fades (linear, as `afade`'s
@@ -188,7 +227,7 @@ export function clipEnvelope(c: Clip, t0: number): [number, number][] {
 }
 
 /** The master's live loudness: the gain that brings the measured loudness to the target, within ±24 dB (null target,
- * or nothing measured yet: none). The render runs two-pass `loudnorm=I=<target>:TP=-1:LRA=11` instead. */
+ * or nothing measured yet: none). The render measures with `loudnorm=I=<target>:TP=-1:LRA=50` and applies the gain to the target instead. */
 export const loudnessOffset = (target: number | null | undefined, measured: number | null) =>
   target == null || measured == null ? 0 : Math.max(-24, Math.min(24, target - measured));
 
@@ -263,21 +302,21 @@ export function planOf(d: MixDoc): GraphPlan {
   };
 }
 
-/** What needs the graph built again (anything else is a value set on a live node): the tracks, their inserts and
- * sends by kind, their clips and lanes, the room, the master's limiter and reference. */
+/** What needs the graph built again (anything else is a value set on a live node, or a restart of the players and
+ * lanes): the tracks, their inserts and sends by kind, the room, the master's limiter. */
 export const shapeOf = (p: GraphPlan) =>
   JSON.stringify([
     p.tracks.map((t) => [
       t.id,
       t.chain.map((f) => f.kind + (f.kind === "delay" ? +f.pingPong : "")),
       t.send != null,
-      t.clips,
-      t.lanes,
     ]),
     p.room,
     !!p.master.limiter,
-    p.master.reference,
   ]);
+/** What needs the players and lanes started again while playing: the clips, the lanes, the reference. */
+export const motionOf = (p: GraphPlan) =>
+  JSON.stringify([p.tracks.map((t) => [t.clips, t.lanes]), p.master.reference]);
 
 // ------------------------------------------------------------------ the engine
 
@@ -318,7 +357,7 @@ type Built = {
     }
   >;
   masterGain: import("tone").Gain;
-  limiter: import("tone").Compressor | null;
+  limiter: { c: import("tone").Compressor; undo: import("tone").Gain } | null;
   loud: import("tone").Gain;
   a: import("tone").Gain;
   b: import("tone").Gain;
@@ -329,6 +368,15 @@ type Built = {
   kMeter: import("tone").Analyser;
 };
 
+/** The controls a track's lanes move. */
+const laneParams = (n: Built["tracks"] extends Map<string, infer V> ? V : never) => [
+  n.fader.gain,
+  n.panner.pan,
+  n.send?.gain,
+  n.delayMix?.wet.gain,
+  n.delayMix?.dry.gain,
+];
+
 /** The live mix: build from a plan, play from a time, read the meters. */
 export class MixEngine {
   private buffers = new Map<string, AudioBuffer>();
@@ -336,6 +384,8 @@ export class MixEngine {
   private built: Built | null = null;
   private plan: GraphPlan | null = null;
   private shape = "";
+  private motion = "";
+  private irs = new Map<string, AudioBuffer>();
   private players: { stop: (t?: number) => void; dispose: () => void }[] = [];
   private playing = false;
   private from = 0;
@@ -363,6 +413,7 @@ export class MixEngine {
   /** Fetches and decodes the takes not yet held; a take that fails stays silent. */
   async load(takes: Record<string, { url: string }>) {
     const ctx = this.T.getContext();
+    let added = false;
     await Promise.all(
       Object.entries(takes).map(([id, t]) => {
         if (this.buffers.has(id)) return;
@@ -371,21 +422,29 @@ export class MixEngine {
           p = fetch(t.url)
             .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
             .then((b) => ctx.decodeAudioData(b))
-            .then((b) => void this.buffers.set(id, b))
+            .then((b) => {
+              this.buffers.set(id, b);
+              added = true;
+            })
             .catch(() => undefined);
           this.loading.set(id, p);
         }
         return p;
       }),
     );
-    if (this.plan) this.rebuild();
+    // a new take only changes what the players play: start them again where play is (the graph stays)
+    if (added && this.playing) this.start(this.time);
   }
 
-  /** The document now: values set on the live nodes, or the graph built again when its shape changed. */
+  /** The document now: values set on the live nodes, the players and lanes started again when the clips or lanes
+   * changed, or the graph built again when its shape changed. */
   set(plan: GraphPlan) {
     const shape = shapeOf(plan);
+    const motion = motionOf(plan);
     this.plan = plan;
     if (!this.built || shape !== this.shape) return this.rebuild();
+    if (motion !== this.motion && this.playing) this.start(this.time);
+    this.motion = motion;
     for (const t of plan.tracks) {
       const n = this.built.tracks.get(t.id);
       if (!n) continue;
@@ -394,6 +453,11 @@ export class MixEngine {
       if (!t.lanes.pan) n.panner.pan.rampTo(t.pan, 0.02);
       if (n.send && t.send != null && !t.lanes.reverb) n.send.gain.rampTo(t.send, 0.02);
       t.chain.forEach((f, i) => n.fx[i]?.set(f));
+      const dl = t.chain.find((f) => f.kind === "delay");
+      if (n.delayMix && dl?.kind === "delay" && !t.lanes.delay) {
+        n.delayMix.dry.gain.rampTo(1 - dl.mix, 0.02);
+        n.delayMix.wet.gain.rampTo(dl.mix, 0.02);
+      }
     }
     this.masterValues();
   }
@@ -404,8 +468,9 @@ export class MixEngine {
     if (!b || !m) return;
     b.masterGain.gain.rampTo(m.gain, 0.02);
     if (b.limiter && m.limiter) {
-      b.limiter.threshold.value = m.limiter.threshold;
-      b.limiter.release.value = m.limiter.release;
+      b.limiter.c.threshold.value = m.limiter.threshold;
+      b.limiter.c.release.value = m.limiter.release;
+      b.limiter.undo.gain.value = m.limiter.undo;
     }
     const master = this.ab === "master";
     b.loud.gain.rampTo(master ? dbToGain(this.offset()) : 1, 0.2);
@@ -455,11 +520,14 @@ export class MixEngine {
     sum.connect(masterGain);
     masterGain.connect(a);
     a.connect(out);
-    let limiter: import("tone").Compressor | null = null;
+    let limiter: Built["limiter"] = null;
     masterGain.connect(loud);
     if (plan.master.limiter) {
-      limiter = keep(new T.Compressor(plan.master.limiter));
-      loud.chain(limiter, b);
+      limiter = {
+        c: keep(new T.Compressor(plan.master.limiter)),
+        undo: gain(plan.master.limiter.undo),
+      };
+      loud.chain(limiter.c, limiter.undo, b);
     } else loud.connect(b);
     b.connect(out);
     const meter = keep(new T.Analyser({ type: "waveform", size: 1024, channels: 2 }));
@@ -476,10 +544,14 @@ export class MixEngine {
     // the reverb bus: the room's impulse, 100 % wet, into the sum
     const busIn = gain();
     const rate = T.getContext().sampleRate;
-    const [l, r] = reverbImpulse(plan.room, rate);
-    const ir = T.getContext().createBuffer(2, l.length, rate);
-    ir.copyToChannel(l as Float32Array<ArrayBuffer>, 0);
-    ir.copyToChannel(r as Float32Array<ArrayBuffer>, 1);
+    let ir = this.irs.get(plan.room);
+    if (!ir) {
+      const [l, r] = reverbImpulse(plan.room, rate);
+      ir = T.getContext().createBuffer(2, l.length, rate);
+      ir.copyToChannel(l as Float32Array<ArrayBuffer>, 0);
+      ir.copyToChannel(r as Float32Array<ArrayBuffer>, 1);
+      this.irs.set(plan.room, ir);
+    }
     const conv = keep(new T.Convolver({ url: new T.ToneAudioBuffer(ir), normalize: false }));
     busIn.chain(conv, sum);
 
@@ -521,39 +593,67 @@ export class MixEngine {
             gr: () => c.reduction,
           });
         } else if (f.kind === "delay") {
-          const o = { delayTime: f.seconds, feedback: f.feedback, wet: 1, maxDelay: 2 };
-          const d = keep(f.pingPong ? new T.PingPongDelay(o) : new T.FeedbackDelay(o));
+          // maxDelay 3 s: the longest note (a quarter at 20 bpm) or time
           const dry = gain(1 - f.mix);
           const wet = gain(f.mix);
           const join = gain();
           at.connect(dry);
-          at.chain(d, wet);
+          let setDelay: (seconds: number, feedback: number) => void;
+          if (f.pingPong) {
+            // the render's taps: the mono sum left at t, 3t…, right at 2t, 4t…, each × feedback
+            const mono = gain();
+            mono.channelCount = 1; // the speakers down-mix: (L + R) / 2
+            mono.channelCountMode = "explicit";
+            const l = keep(new T.Delay(f.seconds, 3));
+            const r = keep(new T.Delay(f.seconds, 3));
+            const lr = gain(f.feedback);
+            const rl = gain(f.feedback);
+            const merge = keep(new T.Merge());
+            at.chain(mono, l);
+            l.chain(lr, r);
+            r.chain(rl, l);
+            l.connect(merge, 0, 0);
+            r.connect(merge, 0, 1);
+            merge.connect(wet);
+            setDelay = (seconds, feedback) => {
+              l.delayTime.value = r.delayTime.value = seconds;
+              lr.gain.value = rl.gain.value = feedback;
+            };
+          } else {
+            const fd = keep(
+              new T.FeedbackDelay({
+                delayTime: f.seconds,
+                feedback: f.feedback,
+                wet: 1,
+                maxDelay: 3,
+              }),
+            );
+            at.chain(fd, wet);
+            setDelay = (seconds, feedback) => {
+              fd.delayTime.value = seconds;
+              fd.feedback.value = feedback;
+            };
+          }
           dry.connect(join);
           wet.connect(join);
           at = join;
           delayMix = { dry, wet };
           fx.push({
             f,
-            set: (n) => {
-              if (n.kind !== "delay") return;
-              d.delayTime.value = n.seconds;
-              d.feedback.value = n.feedback;
-              if (!t.lanes.delay) {
-                dry.gain.value = 1 - n.mix;
-                wet.gain.value = n.mix;
-              }
-            },
+            set: (n) => n.kind === "delay" && setDelay(n.seconds, n.feedback),
           });
         } else {
           const c = keep(new T.Compressor(f.p));
-          at.connect(c);
-          at = c;
+          const undo = gain(f.p.undo);
+          at.chain(c, undo);
+          at = undo;
           fx.push({
             f,
             set: (n) => {
               if (n.kind !== "limiter") return;
               c.threshold.value = n.p.threshold;
               c.release.value = n.p.release;
+              undo.gain.value = n.p.undo;
             },
             gr: () => c.reduction,
           });
@@ -562,7 +662,8 @@ export class MixEngine {
       const fader = gain(t.gain);
       const mute = gain(t.on ? 1 : 0);
       const panner = keep(new T.Panner(t.pan));
-      const tm = keep(new T.Analyser({ type: "waveform", size: 256, channels: 2 }));
+      // 1024 samples (~21 ms at 48 kHz) covers a frame's worth between reads, so peaks are not missed
+      const tm = keep(new T.Analyser({ type: "waveform", size: 1024, channels: 2 }));
       at.chain(fader, mute, panner, sum);
       panner.connect(tm);
       let send: import("tone").Gain | null = null;
@@ -587,6 +688,7 @@ export class MixEngine {
       kMeter,
     };
     this.shape = shapeOf(plan);
+    this.motion = motionOf(plan);
     this.masterValues();
     if (was != null) this.start(was);
   }
@@ -633,7 +735,13 @@ export class MixEngine {
           dispose: () => (p.dispose(), g.dispose()),
         });
       }
-      // automation: the rest of each lane as one curve on its control
+      // automation: the rest of each lane as linear ramps between its corners (a few events per point); a control
+      // whose lane is gone keeps its static value (set() puts it back)
+      laneParams(n).forEach((p) => p?.cancelScheduledValues(0));
+      const ramp = (param: Param, pts: [number, number][], f = (v: number) => v) =>
+        pts.forEach(([dt, v], i) =>
+          i ? param.linearRampToValueAtTime(f(v), now + dt) : param.setValueAtTime(f(v), now),
+        );
       const lanes: [Lane, Param | undefined][] = [
         ["volume", n.fader.gain],
         ["pan", n.panner.pan],
@@ -641,21 +749,13 @@ export class MixEngine {
       ];
       for (const [lane, param] of lanes) {
         const pts = t.lanes[lane];
-        if (!pts || !param) continue;
-        param.cancelScheduledValues(0);
-        param.setValueCurveAtTime(Array.from(laneCurve(pts, lane, t0, dur)), now, dur);
+        if (pts && param) ramp(param, laneRamps(pts, lane, t0, dur));
       }
       const dl = t.lanes.delay;
       if (dl && n.delayMix) {
-        const wet = laneCurve(dl, "delay", t0, dur);
-        n.delayMix.wet.gain.cancelScheduledValues(0);
-        n.delayMix.dry.gain.cancelScheduledValues(0);
-        n.delayMix.wet.gain.setValueCurveAtTime(Array.from(wet), now, dur);
-        n.delayMix.dry.gain.setValueCurveAtTime(
-          Array.from(wet, (w) => 1 - w),
-          now,
-          dur,
-        );
+        const wet = laneRamps(dl, "delay", t0, dur);
+        ramp(n.delayMix.wet.gain, wet);
+        ramp(n.delayMix.dry.gain, wet, (w) => 1 - w);
       }
     }
     const refBuf = plan.master.reference && this.buffers.get(plan.master.reference);
@@ -685,19 +785,8 @@ export class MixEngine {
     this.playing = false;
     this.stopPlayers();
     // the lanes' curves stop where they are: the static values back
-    this.built?.tracks.forEach((n) =>
-      [
-        n.fader.gain,
-        n.panner.pan,
-        n.send?.gain,
-        n.delayMix?.wet.gain,
-        n.delayMix?.dry.gain,
-      ].forEach((p) => p?.cancelScheduledValues(0)),
-    );
-    if (this.plan) {
-      this.shape = "";
-      this.set(this.plan);
-    }
+    this.built?.tracks.forEach((n) => laneParams(n).forEach((p) => p?.cancelScheduledValues(0)));
+    if (this.plan) this.set(this.plan); // the static values back
   }
 
   seek(t: number) {
@@ -733,7 +822,7 @@ export class MixEngine {
         if (x.gr && (x.f.kind === "compressor" || x.f.kind === "limiter"))
           (gr[id] ??= {})[x.f.kind] = this.playing ? x.gr() : 0;
     });
-    if (b.limiter) gr.master = { limiter: this.playing ? b.limiter.reduction : 0 };
+    if (b.limiter) gr.master = { limiter: this.playing ? b.limiter.c.reduction : 0 };
     b.tracks.forEach((n, id) => (tracks[id] = this.playing ? peak(n.meter) : [0, 0]));
     const master = this.playing ? peak(b.meter) : ([0, 0] as [number, number]);
     if (this.playing) {

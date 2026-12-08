@@ -179,7 +179,7 @@ Board additions for 3, 4 and 6 are drawn (39265a4b).
 Phases 1 and 2 (2026-12-08, branch feat/mixer-store; alpha.13 row 7). API 1.148: `/v1/studio/mixer/mixes` (list,
 create empty, from audio takes or a document, get, rename, delete, edits with dry run, revisions, undo, redo,
 restore), `MixDoc` and 23 ops (contracts/README.md, Mixer); studio `api/mixer`, migration 00088; tools list_mixes,
-create_mix, show_mix, try_mix_edit, edit_mix, mix_revisions, restore_mix, delete_mix (assistant and mcp); the
+create_mix, show_mix, try_mix_edit, edit_mix, mix_revisions, restore_mix, delete_mix, rename_mix (assistant and mcp); the
 `mixer` screen's actions and menu ids in tools/actions.json. Decisions taken while building:
 
 - Times are seconds (kept to the ms), not frames: a mix has no fps.
@@ -305,7 +305,18 @@ The four branches merged in order (store, render, stems, web). Stems took API 1.
   `tools` allows 128 (the Mixer's tools made 69 > 64, every turn was rejected), and check_api.py now checks the cap;
   two contract tests' user names had spaces (invalid e-mails).
 - Left: the ≈ time line under Split (no estimate yet), per-stem progress lanes (one percent for the run), Export's
-  range, Send's stems into an existing sequence.
+  range, Send's stems into an existing sequence; MX2's pulsing "Splitting" placeholder clips in the tracks (the
+  Split dialog stays open over the page with its percentage while the run goes, so they would sit under it).
+- Fixed after the merge review (2026-12-08): the loudness pass measured a quarter of the mix (loudnorm's 192 kHz
+  against the 48 kHz trim: `aresample=48000` after it); the live compressor and limiters divide out Web Audio's own
+  make-up gain and centre the compressor's knee (preview was 5–7 dB louder than export); ping-pong built by hand to
+  the render's taps (Tone's sent the right side at full level); a saved edit no longer rebuilds the graph (a new
+  take restarts only the players, clips and lanes restart the players and lanes, the impulse is kept per room);
+  lanes as linear ramps per point instead of 50 values a second; track meters read 1024 samples; Export's "As
+  mixed" renders `master` with `lufs: null` (no loudness step, API: lufs null) when the reference match or the master
+  limiter is on; Export resets with the mix; a split's tracks use the mix as it is when the split ends; a soloed
+  muted track no longer silences the others live (studio's Audible); delay echoes stop at 90 s (aecho's limit);
+  `rename_mix` (assistant and mcp, no card).
 
 ## Render mapping (normative for the web engine, phase 4)
 
@@ -319,16 +330,16 @@ last; a lane replaces the control it automates.
 | Clip | take `in`..`out` at `at`; `gain_db`; `fade_in`, `fade_out` | `atrim=start:end,asetpts,aresample=48000,aformat=fltp:stereo`, `volume=<g>dB`, `afade=t=in:st=0:d:curve=tri`, `afade=t=out:st=len-d:d:curve=tri`, `adelay=delays=<at·48000>S:all=1` | AudioBufferSourceNode `start(at, in, out-in)`; GainNode with linear ramps over the fades; a mono buffer at 0.7071 into both sides |
 | Track sum | the track's clips | `amix=inputs=n:normalize=0:duration=longest`, `apad=whole_len=<total>` | the clips into one GainNode |
 | EQ | `low_db`@`low_hz`, `mid_db`@`mid_hz`, `high_db`@`high_hz`; bands at 0 dB skipped | `lowshelf=f:t=s:w=1:g`, `equalizer=f:t=q:w=1:g`, `highshelf=f:t=s:w=1:g` (RBJ biquads) | BiquadFilterNode lowshelf, peaking (Q 1), highshelf |
-| Compressor | `threshold_db`, `ratio`, `makeup_db` | `acompressor=threshold=<lin>:ratio:attack=3:release=250:makeup=<lin>:knee=8:link=maximum:detection=peak` | DynamicsCompressorNode (attack 0.003, release 0.25, knee 18 dB: 20·log10 of ffmpeg's knee ratio 8), its own make-up gain divided out, then a GainNode of `makeup_db` |
-| Delay | step = `time_ms`, or `note` at `bpm` (120 absent): 1/4 = 60/bpm s, 1/8 half, 1/8. three quarters, 1/16 a quarter; `feedback` %; `mix` % (lane `delay`) | `asplit` → dry `volume=1-m`; wet `aecho=0:1:<step·k>…:<fb^(k-1)>…` (echo k at k·step, level fb^(k-1), down to -60 dB, at most 32); ping-pong: the wet from `pan=mono|c0=0.5*c0+0.5*c1`, odd echoes left, even right, `join`; wet `volume=m`; `amix` | DelayNode + feedback GainNode (fb) → wet GainNode (m), dry GainNode (1-m); ping-pong: two delays crossing L/R |
-| Limiter (track) | `ceiling_db`, `release_ms` | `alimiter=limit=<lin>:attack=5:release:level=false:latency=true` | DynamicsCompressorNode ratio 20, knee 0, attack 0.005, threshold the ceiling |
-| Fader | `gain_db` (lane `volume`) | `volume=<g>dB`; a lane: `volume=eval=frame:volume='pow(10,(<lane>)/20)'` | GainNode; a lane: ramps in dB sampled every 20 ms |
+| Compressor | `threshold_db`, `ratio`, `makeup_db` | `acompressor=threshold=<lin>:ratio:attack=3:release=250:makeup=<lin>:knee=8:link=maximum:detection=peak` | DynamicsCompressorNode (attack 0.003, release 0.25, knee 18 dB: 20·log10 of ffmpeg's knee ratio 8, its threshold 9 dB lower so the knee is centred as ffmpeg's), its own make-up gain divided out ((gain at 0 dBFS)^0.6, the spec's), then a GainNode of `makeup_db` |
+| Delay | step = `time_ms`, or `note` at `bpm` (120 absent): 1/4 = 60/bpm s, 1/8 half, 1/8. three quarters, 1/16 a quarter; `feedback` %; `mix` % (lane `delay`) | `asplit` → dry `volume=1-m`; wet `aecho=0:1:<step·k>…:<fb^(k-1)>…` (echo k at k·step, level fb^(k-1), down to -60 dB, at most 32, none past 90 s: aecho's longest); ping-pong: the wet from `pan=mono|c0=0.5*c0+0.5*c1`, odd echoes left, even right, `join`; wet `volume=m`; `amix` | DelayNode (max 3 s) + feedback GainNode (fb) → wet GainNode (m), dry GainNode (1-m); ping-pong: the mono sum ((L+R)/2) into the left delay only, two delays crossing L→R→L each × fb, merged L/R |
+| Limiter (track) | `ceiling_db`, `release_ms` | `alimiter=limit=<lin>:attack=5:release:level=false:latency=true` | DynamicsCompressorNode ratio 20, knee 0, attack 0.005, threshold the ceiling, then a GainNode dividing out its own make-up |
+| Fader | `gain_db` (lane `volume`) | `volume=<g>dB`; a lane: `volume=eval=frame:volume='pow(10,(<lane>)/20)'` | GainNode; a lane: linear ramps between its points, 8 more inside each segment (dB lanes) |
 | Pan | `pan` -100..100 (lane `pan`) | StereoPannerNode's law for stereo: p ≤ 0: L' = L + R·cos((p+1)π/2), R' = R·sin((p+1)π/2); p > 0: L' = L·cos(pπ/2), R' = R + L·sin(pπ/2). Fixed: `pan=stereo|c0=a*c0+b*c1|c1=e*c0+c*c1`; a lane: `channelsplit`, the four gains as `volume=eval=frame` expressions, `amix`, `join` | StereoPannerNode |
 | Reverb send | `send_db` (lane `reverb`), post-fader, post-pan | `asplit`, `volume=<s>dB` (a lane: `pow(10,…/20)`) into the bus | GainNode into the bus |
 | Reverb bus | the mix's `reverb_kind`: room 0.8 s, plate 1.6 s, hall 2.5 s decay (-60 dB); pre-delay room 5 ms, plate 0, hall 20 ms | the sends `amix`ed, `afir=irnorm=2:irfmt=input` with the impulse `aevalsrc`: stereo white noise (two decorrelated sequences of ffmpeg's `random`) × `exp(-6.907755·(t-pre)/decay)` after the pre-delay, scaled to unit energy | ConvolverNode (`normalize: false`) with the same impulse made in JS (any seeded noise) scaled to unit energy (Σh² = 1 per channel) |
 | Master fader | `gain_db` | `volume=<g>dB` after the sum (tracks and the reverb return) | GainNode |
 | Reference match (master) | `reference.take_id`, `strength` %, `match` | `{match}` = `firequalizer=gain_entry='entry(<Hz>,<dB>);…',stereotools=slev=<s>` (README, Mixer: render) | the runner's curve and side level, read back from the master take; live A/B plays the rendered Master |
-| Loudness (master) | `lufs` (-14, -16, -9; the render's own; or the reference's) | pass 1 `loudnorm=I:TP=-1:LRA=50:print_format=json` reads `input_i`; pass 2 `volume=<target − input_i>dB` | the gain from the last render; live A/B plays the rendered Master |
+| Loudness (master) | `lufs` (-14, -16, -9; the render's own; or the reference's) | pass 1 `loudnorm=I:TP=-1:LRA=50:print_format=json,aresample=48000` (loudnorm outputs 192 kHz; the last `atrim` counts 48 kHz samples) reads `input_i`; pass 2 `volume=<target − input_i>dB` | the gain from the last render; live A/B plays the rendered Master |
 | Master limiter | `limiter.ceiling_db`, `release_ms` | `alimiter` as a track's | as a track's |
 | Last stage (master) | — | `alimiter=limit=0.891251` (-1 dB), then `atrim=end_sample=<total>` | DynamicsCompressorNode ratio 20 at -1 dB |
 | Length | the last clip's end + the longest ring-out of what plays (reverb decay + pre-delay; the delay's last echo), at most 10 s | every chain padded to it, the output cut to it | the transport's end |

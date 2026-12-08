@@ -146,17 +146,19 @@ function useMix() {
     }
   }, []);
 
-  /** Sends ops after the calls before it; a 409 reads the mix again and tries once more. The mix studio answers. */
-  const edit = useCallback((ops: Op[]) => {
+  /** Sends ops after the calls before it; a 409 reads the mix again and tries once more. The mix studio answers.
+   * Ops as a function are built from the mix as it is when they are sent (ids picked then). */
+  const edit = useCallback((ops: Op[] | ((m: Mix) => Op[])) => {
+    const of = (m: Mix) => (typeof ops === "function" ? ops(m) : ops);
     const run = queue.current.then(async () => {
       const m = cur.current;
       if (!m) return null;
       try {
-        const r = await editMix(m, ops).catch(async (e) => {
+        const r = await editMix(m, of(m)).catch(async (e) => {
           if (!stale(e)) throw e;
           const fresh = await getMix(m.id);
           cur.current = fresh;
-          return editMix(fresh, ops);
+          return editMix(fresh, of(fresh));
         });
         cur.current = r.mix;
         setMix(r.mix);
@@ -407,7 +409,10 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     },
     [m],
   );
-  const edit = useCallback((ops: Op[]) => void m.edit(ops).then((s) => s && setSaid(s)), [m]);
+  const edit = useCallback(
+    (ops: Op[] | ((m: Mix) => Op[])) => void m.edit(ops).then((s) => s && setSaid(s)),
+    [m],
+  );
 
   // the Assistant's changes: read the mix again whenever the chat moves on
   const reg = useRegistry();
@@ -983,12 +988,14 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             (t) => !t.stem || keep.includes(t.stem),
           );
           if (!mix) return void (await m.create(stems.map((t) => t.id)));
-          edit(addTakesOps(mix.doc, stems));
+          // the mix as it is when the split ends (it can take minutes; ids picked then)
+          edit((now) => addTakesOps(now.doc, stems));
         }}
       />
       {mix && (
         <>
           <ExportDialog
+            key={`${mix.id}:${mix.doc.master.lufs ?? ""}`}
             open={dialog === "export"}
             onClose={() => setDialog(null)}
             mix={mix}
@@ -1001,7 +1008,10 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
                   ? { mode: "stems" }
                   : r.lufs != null
                     ? { mode: "master", lufs: r.lufs as S<"MixLUFS"> }
-                    : { mode: "mix" },
+                    : // As mixed: through the master still when its reference match or limiter is on
+                      mix.doc.master.reference?.match || mix.doc.master.limiter?.on
+                      ? { mode: "master", lufs: null }
+                      : { mode: "mix" },
               );
               const f = job.take_id
                 ? await audioFile(job.take_id, r.format)

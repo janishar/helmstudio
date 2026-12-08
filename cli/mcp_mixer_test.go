@@ -39,6 +39,7 @@ func TestMCPMixer(t *testing.T) {
 	f.extra["GET "+base+"/revisions"] = record(200, `{"revisions":[]}`)
 	f.extra["POST "+base+"/restore"] = record(200, `{"revision":5}`)
 	f.extra["DELETE "+base] = record(204, ``)
+	f.extra["PATCH "+base] = record(200, `{"id":"`+id+`","name":"Hill 2","revision":3}`)
 	const song = "dddddddd-0000-4000-8000-000000000002"
 	f.extra["POST /v1/studio/takes/"+song+"/stems"] = record(202, `{"id":"eeeeeeee-0000-4000-8000-000000000001","workflow_id":"split-6"}`)
 	ops := []any{map[string]any{"op": "track", "id": "t1", "set": map[string]any{"gain_db": -4.5}}}
@@ -54,6 +55,7 @@ func TestMCPMixer(t *testing.T) {
 		{"edit_mix", map[string]any{"mix_id": id, "base_revision": 3, "ops": ops}},
 		{"mix_revisions", map[string]any{"mix_id": id, "before": 4}},
 		{"restore_mix", map[string]any{"mix_id": id, "revision": 4, "to": 2}},
+		{"rename_mix", map[string]any{"mix_id": id, "name": "Hill 2"}},
 		{"delete_mix", map[string]any{"mix_id": id}},
 		{"split_stems", map[string]any{"take_id": song, "model": "bs-roformer-sw"}},
 	} {
@@ -71,6 +73,7 @@ func TestMCPMixer(t *testing.T) {
 		"POST " + base + "/edits? map[base_revision:3 dry_run:false ops:[map[id:t1 op:track set:map[gain_db:-4.5]]]]",
 		"GET " + base + "/revisions?before=4&limit=10 map[]",
 		"POST " + base + "/restore? map[revision:4 to:2]",
+		"PATCH " + base + "? map[name:Hill 2]",
 		"DELETE " + base + "? map[]",
 		"POST /v1/studio/takes/" + song + "/stems? map[model:bs-roformer-sw]",
 	}
@@ -85,6 +88,9 @@ func TestMCPMixer(t *testing.T) {
 	}
 	if o := outs["show_mix"]; o["mix"].(map[string]any)["revision"] != float64(3) {
 		t.Errorf("show: %v", o)
+	}
+	if o := outs["rename_mix"]; o["mix_id"] != id || o["name"] != "Hill 2" {
+		t.Errorf("rename: %v", o)
 	}
 	if o := outs["delete_mix"]; o["deleted"] != id {
 		t.Errorf("delete: %v", o)

@@ -9662,6 +9662,57 @@
       },
       "card": "delete"
     },
+    "rename_mix": {
+      "description": "Rename a mix (the Mixer's name; its history and takes stay).",
+      "mcp_description": "Rename a mix (its history and takes stay).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PATCH /v1/studio/mixer/mixes/{mix_id}"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "name"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "the mix (list_mixes)"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mix_id",
+          "name"
+        ],
+        "properties": {
+          "mix_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "render_mix": {
       "description": "Render a mix: mix (as mixed), master (through the master: reference match, loudness target, limiters), or stems (a ZIP of each track). Takes a minute or so; answers the job (a mix or master lands in the Gallery as a music take).",
       "mcp_description": "Render a mix: mix (as mixed), master (reference match, loudness target, limiters) or stems (a ZIP of each track). With out, waits for it and saves the WAV (or the ZIP) there; else answers the job.",
@@ -9704,13 +9755,17 @@
             "description": "absent: the current one"
           },
           "lufs": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "enum": [
               -14,
               -16,
-              -9
+              -9,
+              null
             ],
-            "description": "master only: the target (absent: the master's)"
+            "description": "master only: the target (absent: the master's; null: none, as mixed, the reference match and limiters kept)"
           },
           "out": {
             "type": "string",

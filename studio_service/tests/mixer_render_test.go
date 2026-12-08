@@ -142,15 +142,22 @@ func TestMixRender(t *testing.T) {
 	// the Assistant: render_mix at the current revision, send_mix_to_timeline, mix_frame
 	e.assistantOn()
 	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	n := 0
 	ask := func(tool string, args map[string]any) message.ToolsReply {
 		raw, _ := json.Marshal(args)
+		n++
 		return e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread,
-			CallID: fmt.Sprintf("%s:1:%d", thread, len(tool)), Tool: tool, Args: raw})
+			CallID: fmt.Sprintf("%s:1:%d", thread, n), Tool: tool, Args: raw})
 	}
 	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 3}, 200)
 	if r := ask("render_mix", map[string]any{"mix_id": mix["id"], "mode": "mix"}); r.Code != "" {
 		t.Fatal(r)
 	}
+	// alpha.13 row 7: lufs null renders a master as mixed; null is for a master only
+	if r := ask("render_mix", map[string]any{"mix_id": mix["id"], "mode": "master", "lufs": nil}); r.Code != "" {
+		t.Fatal(r)
+	}
+	e.call(userA, "POST", base+"/render", map[string]any{"revision": 3, "mode": "mix", "lufs": nil}, 422)
 	if r := ask("send_mix_to_timeline", map[string]any{"mix_id": mix["id"], "revision": 1}); r.Code != "conflict" {
 		t.Fatal(r)
 	}

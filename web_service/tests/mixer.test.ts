@@ -29,7 +29,10 @@ import {
   delaySeconds,
   delayTaps,
   eqFilter,
-  laneCurve,
+  laneRamps,
+  autoMakeupUndo,
+  limiterParams,
+  compressorParams,
   laneValueAt,
   limiterFilter,
   loudnessOffset,
@@ -270,6 +273,11 @@ describe("engine graph", () => {
     expect(p.end).toBe(12);
   });
 
+  it("plays a soloed track that is muted as no solo (studio's Audible)", () => {
+    const d = doc([track(), track({ id: "t2", solo: true, mute: true, clips: [] })]);
+    expect(planOf(d).tracks[0].on).toBe(true);
+  });
+
   it("builds again only when the shape changes, not a value", () => {
     const d = doc();
     const a = shapeOf(planOf(d));
@@ -328,6 +336,22 @@ describe("mapping (the render's twin)", () => {
     ]);
     expect(taps.at(-1)!.gain).toBeGreaterThanOrEqual(0.001);
     expect(taps).toHaveLength(10);
+    // none past aecho's 90 s
+    const slow = delayTaps({ ...d, note: "1/4", feedback: 90 }, 20);
+    expect(slow.at(-1)!.at).toBeLessThanOrEqual(90);
+  });
+
+  it("takes Web Audio's own make-up gain back out", () => {
+    // the limiter at −12 dB: 0 dBFS comes out at −11.4 dB, so Web Audio adds 0.6 × 11.4 dB
+    expect(20 * Math.log10(limiterParams({ ceiling_db: -12, release_ms: 50 }).undo)).toBeCloseTo(
+      -6.84,
+      2,
+    );
+    expect(autoMakeupUndo(0, 20, 0)).toBeCloseTo(1, 6);
+    // the compressor's knee centred on its threshold, as the render's
+    const c = compressorParams({ on: true, threshold_db: -18, ratio: 3, makeup_db: 0 });
+    expect(c.threshold).toBeCloseTo(-27.03, 2);
+    expect(20 * Math.log10(c.makeup)).toBeLessThan(-6);
   });
 
   it("makes the same reverb impulse every time, energy 1 per channel", () => {
@@ -347,9 +371,33 @@ describe("mapping (the render's twin)", () => {
     expect(laneValueAt(pts, 0)).toBe(-6);
     expect(laneValueAt(pts, 2)).toBe(-3);
     expect(laneValueAt(pts, 9)).toBe(0);
-    const c = laneCurve(pts, "volume", 1, 2, 2);
-    expect(Array.from(c).map((x) => +x.toFixed(3))).toEqual([0.501, 0.596, 0.708, 0.841, 1]);
-    expect(Array.from(laneCurve([{ t: 0, v: -100 }], "pan", 0, 1, 1))).toEqual([-1, -1]);
+    const c = laneRamps(pts, "volume", 0, 5, 2);
+    expect(c.map(([t, v]) => [t, +v.toFixed(3)])).toEqual([
+      [0, 0.501],
+      [0.5, 0.501],
+      [1, 0.501],
+      [2, 0.708],
+      [3, 1],
+      [4, 1],
+      [5, 1],
+    ]);
+    // pan: one corner per point, linear in its own units
+    expect(
+      laneRamps(
+        pts.map((p) => ({ ...p, v: p.v * 10 })),
+        "pan",
+        2,
+        5,
+      ),
+    ).toEqual([
+      [0, -0.3],
+      [1, 0],
+      [5, 0],
+    ]);
+    expect(laneRamps([{ t: 0, v: -100 }], "pan", 0, 1)).toEqual([
+      [0, -1],
+      [1, -1],
+    ]);
   });
 
   it("shapes a clip's fades from where play starts", () => {

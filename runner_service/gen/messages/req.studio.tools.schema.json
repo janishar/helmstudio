@@ -207,6 +207,7 @@
       "send_to_timeline",
       "create_mix",
       "delete_mix",
+      "rename_mix",
       "render_mix",
       "send_mix_to_timeline",
       "mix_frame",
@@ -1051,6 +1052,22 @@
      "if": {
       "properties": {
        "tool": {
+        "const": "rename_mix"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/rename_mix/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
         "const": "render_mix"
        }
       }
@@ -1347,6 +1364,7 @@
       "send_to_timeline",
       "create_mix",
       "delete_mix",
+      "rename_mix",
       "render_mix",
       "send_mix_to_timeline",
       "mix_frame",
@@ -2272,6 +2290,22 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/delete_mix/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "rename_mix"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/rename_mix/output"
        }
       }
      }
