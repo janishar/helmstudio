@@ -1,6 +1,6 @@
 """The core nodes (schemas in core/nodes.yaml): `prompt` (Text), `seed` (Seed: an int, already resolved by
 graph.resolve), `canvas` (Canvas: {"width", "height", "mode"}), `image` (Image: its param, already fetched and
-decoded by core.images), `output` (stores an Image, a Video, an Audio or (API 1.151) an Svg as a run output) and `answer` (a text workflow's
+decoded by core.images), `output` (stores an Image, a Video, an Audio or (API 1.153) an Svg as a run output) and `answer` (a text workflow's
 sink: its text becomes the run's answer, sent on the terminal status)."""
 
 import io
@@ -80,7 +80,7 @@ def output(ctx, params: dict, inputs: dict) -> dict:
             thumb=thumb(media, len(png)),
         )
         return {}
-    if "svg" in media:  # API 1.151: an Svg value, sanitised, stored with its PNG poster (README, Image to SVG)
+    if "svg" in media:  # API 1.153: an Svg value, sanitised, stored with its PNG poster (README, Image to SVG)
         try:
             text = svg.sanitise(media["svg"])
             pic = svg.poster(text, media["width"], media["height"])

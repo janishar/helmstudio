@@ -145,7 +145,7 @@ func TestParseFilter(t *testing.T) {
 		filter.BatchID != "" || filter.Limit != 60 {
 		t.Fatal("session_id read where it is not a filter", filter)
 	}
-	if filter, detail := ParseFilter(url.Values{"format": {"svg"}}, true); detail != "" || filter.Format != "svg" { // API 1.151
+	if filter, detail := ParseFilter(url.Values{"format": {"svg"}}, true); detail != "" || filter.Format != "svg" { // API 1.153
 		t.Fatal(filter, detail)
 	}
 	for _, bad := range []url.Values{{"format": {"gif"}}, {"kind": {"gif"}}, {"source": {"timeline"}}, {"starred": {"1"}}, {"session_id": {"x"}}, {"batch_id": {"x"}},
@@ -696,7 +696,7 @@ func TestSweep(t *testing.T) {
 	}
 }
 
-// API 1.151 (contracts/README.md, Image to SVG): an SVG output is an image take with format svg and its .svg signed;
+// API 1.153 (contracts/README.md, Image to SVG): an SVG output is an image take with format svg and its .svg signed;
 // the format filter lists it or the plain images; the sweep deletes its .svg with it.
 func TestSvgTakes(t *testing.T) {
 	f := setup(t)

@@ -139,7 +139,7 @@ var lookThumb = regexp.MustCompile(`^packs/[a-z0-9][a-z0-9_-]{0,63}/looks/[a-z0-
 var voicePreview = regexp.MustCompile(`^packs/[a-z0-9][a-z0-9_-]{0,63}/voices/[a-z0-9][a-z0-9-]{0,63}-[0-9a-f]{16}\.wav$`)
 
 // svgType is an SVG take's .svg (the runner PUTs it sanitised) and svgCSP its Content-Security-Policy: no script, no
-// outside fetch, inline styles and data: images only (API 1.151).
+// outside fetch, inline styles and data: images only (API 1.153).
 const (
 	svgType = "image/svg+xml"
 	svgCSP  = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox"
@@ -173,7 +173,7 @@ func (c *controller) serveHandler(ctx *gin.Context) {
 		return
 	}
 	// uploaded documents bring arbitrary files (.html, .svg): never run them as active content on this origin; an SVG
-	// take's drawing (API 1.151, contracts/README.md "Image to SVG") opened on its own also loads nothing from outside
+	// take's drawing (API 1.153, contracts/README.md "Image to SVG") opened on its own also loads nothing from outside
 	csp := "sandbox"
 	if strings.HasPrefix(info.ContentType, svgType) {
 		csp = svgCSP

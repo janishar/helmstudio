@@ -63,7 +63,7 @@ export const paletteFrom = (w: S<"Workflow">): Palette =>
 
 /** What an input of type Media accepts (README, Graph rules: fits). */
 const MEDIA = new Set(["Image", "Video", "Audio", "Svg"]);
-/** Whether a wire of type `got` fits a key of type `want`: equal, or `want` is Media and `got` an Image, Video, (API 1.30) Audio or (1.151) Svg. */
+/** Whether a wire of type `got` fits a key of type `want`: equal, or `want` is Media and `got` an Image, Video, (API 1.30) Audio or (1.153) Svg. */
 export const fits = (got: string | null | undefined, want: string | null | undefined) =>
   !!got && !!want && (got === want || (want === "Media" && MEDIA.has(got)));
 

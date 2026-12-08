@@ -7,7 +7,7 @@ import (
 	"github.com/helmstudio/studio_service/api/studio/message"
 )
 
-// API 1.151 (contracts/README.md, Image to SVG): an SVG output is an image whose key is <prefix><n>.png, with format
+// API 1.153 (contracts/README.md, Image to SVG): an SVG output is an image whose key is <prefix><n>.png, with format
 // svg and its <prefix><n>.svg; anything else carrying either is dropped. A plain output has neither.
 func TestBadSvg(t *testing.T) {
 	prefix, w := "u/a/runs/r/1/", 64

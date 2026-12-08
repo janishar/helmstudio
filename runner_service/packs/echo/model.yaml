@@ -376,7 +376,7 @@ stages:
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
     uses: []                      # with peak_gb: published, so studio's Upscale plan uses it (SeedVR2's formula is seedvr2's)
     peak_gb: "0.01"
-  # Image to SVG (API 1.151, contracts/README.md Image to SVG; workflow echo-to-svg): the fake drawing (fake.py to_svg)
+  # Image to SVG (API 1.153, contracts/README.md Image to SVG; workflow echo-to-svg): the fake drawing (fake.py to_svg)
   to_svg:
     title: To SVG (fake)
     help: "Fake To SVG: the take's mean colour as a rectangle, a white circle and its size as text, an SVG at the take's size; the report as the real one's."

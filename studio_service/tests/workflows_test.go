@@ -71,7 +71,7 @@ func TestUserWorkflowCRUD(t *testing.T) {
 
 	// list: templates by title (from plan 59 phase 3 Code (fake), then Echo, Echo audio to video, Echo dialogue, Echo
 	// extend, Echo image to video, Echo retake, Echo tiny, Echo video, Echo voice-over and, from 1.79, the six music and
-	// sound fakes and, from 1.151, To SVG (fake)), then mine newest first; never problems
+	// sound fakes and, from 1.153, To SVG (fake)), then mine newest first; never problems
 	list := e.call(userA, "GET", path, nil, 200)["workflows"].([]any)
 	if len(list) != 20 || list[16].(map[string]any)["source"] != "template" || list[17].(map[string]any)["title"] != "Two" {
 		t.Fatal(list)

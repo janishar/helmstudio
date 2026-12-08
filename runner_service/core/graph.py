@@ -190,7 +190,7 @@ class Ctx:
         last frame; PNG bytes), and `source_map` when it was made from a media take (README, Media inputs); an
         audio output passes `audio` ({duration_s, sample_rate}) and no width or height (README, Voices); an image or
         a video `thumb` (API 1.48, README Thumbnails: (WebP bytes, width, height) from core.images.thumb, or None);
-        an SVG image (API 1.151) its PNG poster as `data` and the sanitised SVG bytes as `svg`."""
+        an SVG image (API 1.153) its PNG poster as `data` and the sanitised SVG bytes as `svg`."""
         index, self.outputs = self.outputs, self.outputs + 1
         extra = {"video": video, "poster": poster, "last": last} if video is not None else {}
         if audio is not None:
@@ -199,7 +199,7 @@ class Ctx:
             extra["source_map"] = source_map
         if thumb is not None:
             extra["thumb"] = thumb
-        if svg is not None:  # API 1.151: an SVG image's sanitised text, stored beside its PNG poster
+        if svg is not None:  # API 1.153: an SVG image's sanitised text, stored beside its PNG poster
             extra["svg"] = svg
         if video is not None and self.auto:  # auto length: the clip's real frames (README, Video)
             self.resolved |= dict.fromkeys(self.auto, video["frames"])
@@ -386,7 +386,7 @@ def voice_fields(spec: dict) -> list[str]:
 
 LORA_ID = re.compile(r"^([0-9a-f]{64}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")
 HANDLES = {"Model", "Conditioning", "Latent"}  # family-scoped: Model[f] is not Model[g]
-MEDIA = {"Image", "Video", "Audio", "Svg"}  # what an input of type Media takes (Svg: API 1.151)
+MEDIA = {"Image", "Video", "Audio", "Svg"}  # what an input of type Media takes (Svg: API 1.153)
 WIREABLE = {
     "int": "Int",
     "float": "Float",

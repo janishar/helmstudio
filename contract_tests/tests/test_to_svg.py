@@ -1,4 +1,4 @@
-"""Image to SVG (API 1.151, plan 65; contracts/README.md "Image to SVG"): an uploaded image offered To SVG (the fake
+"""Image to SVG (API 1.153, plan 65; contracts/README.md "Image to SVG"): an uploaded image offered To SVG (the fake
 echo-to-svg), run through its offer: the take is an image with format svg, its file the PNG poster at the source's
 size, its .svg sanitised and served as image/svg+xml with the strict CSP; the format filter; B sees none of it;
 helm mcp through run_workflow (phase 6). A code shot with it as input: test_code_writer. Fake mode, no GPU."""

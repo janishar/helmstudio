@@ -10,7 +10,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pyyaml>=6.0.3",
     "huggingface-hub>=2.4.0,<3",  # model downloads (core/download.py)
-    "resvg-py==0.5.0",  # API 1.151: an SVG output's PNG poster (core/svg.py; MIT, abi3 wheels, no system libs)
+    "resvg-py==0.5.0",  # API 1.153: an SVG output's PNG poster (core/svg.py; MIT, abi3 wheels, no system libs)
 ]
 
 [project.optional-dependencies]

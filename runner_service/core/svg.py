@@ -1,4 +1,4 @@
-"""SVG outputs (API 1.151, contracts/README.md "Image to SVG"): the `Svg` value {svg, width, height} is sanitised here
+"""SVG outputs (API 1.153, contracts/README.md "Image to SVG"): the `Svg` value {svg, width, height} is sanitised here
 before it is stored, and its PNG poster drawn from the sanitised text (resvg: no scripts, no network).
 
 The sanitiser is an allow-by-default tree walk over the stdlib parser with every active or outward part removed: a

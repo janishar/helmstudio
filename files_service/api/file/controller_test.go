@@ -46,7 +46,7 @@ func TestServe(t *testing.T) {
 	if w := serve(http.MethodHead, link(key)); w.Code != 200 {
 		t.Fatalf("HEAD: %d", w.Code)
 	}
-	// API 1.151: an SVG take's drawing loads nothing from outside even when opened on its own
+	// API 1.153: an SVG take's drawing loads nothing from outside even when opened on its own
 	svg := "u/a/run/0.svg"
 	if err := store.Put(context.Background(), svg, strings.NewReader("<svg/>"), 6, svgType); err != nil {
 		t.Fatal(err)

@@ -116,7 +116,7 @@ Out (backlog unless the owner pulls them in): SVG uploads, an SVG editor, text-t
 
 ## Contracts
 
-API **1.151** (from 1.150):
+API **1.153** (from 1.152; 1.151 and 1.152 went to alpha.13 rows 1 and 3):
 
 - `openapi.yaml`: `TakeFormat` enum `[png, svg]` and `Take.format` (absent = png on image; never on audio or video);
   the take list filter `format`; Download offers `.svg` and `.png` on an SVG take.
@@ -155,7 +155,7 @@ On an SVG take: "Download › SVG · PNG" and "Copy SVG" replace the image Downl
 | # | Phase | Hours | Risk |
 |---|---|---|---|
 | 0 | Spike: scratch venv, device patch, one logo and one photo on MPS, bf16 vs fp32, tok/s, peak, time; write numbers here. **Done 2026-12-08: shared env works, bf16 on MPS (see "Phase 0 results")** | 4 | MPS ops missing or bf16 broken (fallback: fp32, then vtracer) |
-| 1 | Contracts: TakeFormat, Svg output, events, fixtures, API 1.151, `make contracts-check`. **Built 2026-12-08 (feat/image-to-svg)** | 6 | |
+| 1 | Contracts: TakeFormat, Svg output, events, fixtures, API 1.153, `make contracts-check`. **Built 2026-12-08 (feat/image-to-svg)** | 6 | |
 | 2 | Pack: model.yaml, native.py, child, workflow, sanitiser, rasteriser, assistant.md, guide, licence, echo fake, tests. **Built 2026-12-08** | 14 | Runaway outputs (cap and timeout) |
 | 3 | Studio and files: take format, `.svg` serving with CSP, Download, uses offer. **Built 2026-12-08** (Download's buttons are phase 4) | 6 | SVG served unsafe |
 | 4 | Web: Create tile and form, result view (preview, Code tab, Copy), "To SVG…" in menus, SVG badge | 12 | |

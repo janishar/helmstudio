@@ -6253,7 +6253,7 @@ picked per split"; the 6-stem model BS-Roformer-SW "with our own code").
 - **Fake**: `echo/split` makes six tones as long as the source, one per stem, each tagged; `echo-split` wires four,
   `echo-split-6` six.
 
-## Image to SVG (API 1.151; alpha.13 row 2, plan 65, board docs/mock/ImageToSvgBoard.dc.html; normative)
+## Image to SVG (API 1.153; alpha.13 row 2, plan 65, board docs/mock/ImageToSvgBoard.dc.html; normative)
 
 An image take redrawn as an editable SVG by Unlimited-SVG (owner, 2026-12-08: "Unlimited-SVG"; "Image take + svg").
 

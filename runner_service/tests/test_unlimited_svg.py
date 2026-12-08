@@ -1,4 +1,4 @@
-"""Image to SVG (plan 65, API 1.151, contracts/README.md "Image to SVG"): the unlimited_svg pack's registry values
+"""Image to SVG (plan 65, API 1.153, contracts/README.md "Image to SVG"): the unlimited_svg pack's registry values
 equal the canonical fixtures; the sanitiser and the poster (core/svg.py); the viewBox cut to the take's band; the
 to_svg stage end to end with a fake child (the job, the model folder, the Svg value and report) and its refusals;
 the output node storing a sanitised SVG beside its PNG poster; the fake echo/to_svg. With UNLIMITED_SVG_REAL=1 (the

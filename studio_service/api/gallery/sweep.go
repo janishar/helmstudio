@@ -62,7 +62,7 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			Poster, Last, Thumb *string
 			Grid                *string // API 1.104: a video's frame grid (Take facts)
 			WaitPoster          *string // a pending video import's poster type (import_wait)
-			Svg                 *string // API 1.151: an SVG take's .svg
+			Svg                 *string // API 1.153: an SVG take's .svg
 		}])
 		if err != nil {
 			return err
@@ -88,7 +88,7 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			if row.Grid != nil { // API 1.104: its frame grid, never shared either
 				keys = append(keys, *row.Grid)
 			}
-			if row.Svg != nil { // API 1.151: its .svg, never shared either
+			if row.Svg != nil { // API 1.153: its .svg, never shared either
 				keys = append(keys, *row.Svg)
 			}
 			if row.Poster == nil && row.WaitPoster != nil && dto.UploadTypes[*row.WaitPoster] != "" &&

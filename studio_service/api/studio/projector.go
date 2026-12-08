@@ -336,7 +336,7 @@ func badVideo(data message.Output, prefix string) bool {
 		strings.Contains(video.Poster.Key, "//")
 }
 
-// badSvg reports whether an output's SVG part breaks evt.run.output (API 1.151, contracts/README.md Image to SVG): an
+// badSvg reports whether an output's SVG part breaks evt.run.output (API 1.153, contracts/README.md Image to SVG): an
 // SVG is an image whose key is <prefix><index>.png (its poster) with format svg and its <prefix><index>.svg; anything
 // else has neither.
 func badSvg(data message.Output, prefix string) bool {

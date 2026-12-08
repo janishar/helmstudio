@@ -154,7 +154,7 @@ class Consumer:
                         tkey, (webp, tw, th) = f"{data['output_prefix']}{index}.thumb.webp", thumb
                         await self.store.put(tkey, webp, "image/webp")
                         meta["thumb"] = {"key": tkey, "width": tw, "height": th, "bytes": len(webp)}
-                    if svg is not None:  # API 1.151: <prefix><n>.svg first (README, Image to SVG)
+                    if svg is not None:  # API 1.153: <prefix><n>.svg first (README, Image to SVG)
                         skey = f"{data['output_prefix']}{index}.svg"
                         await self.store.put(skey, svg, "image/svg+xml")
                         meta.update(format="svg", svg={"key": skey, "bytes": len(svg)})

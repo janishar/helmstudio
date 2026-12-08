@@ -1,4 +1,4 @@
-# Unlimited-SVG (plan 65, API 1.151, contracts/README.md "Image to SVG"): an image take redrawn as an editable SVG.
+# Unlimited-SVG (plan 65, API 1.153, contracts/README.md "Image to SVG"): an image take redrawn as an editable SVG.
 # The native runner runs upstream's remote code (vendor/, patched for transformers 5) in a child Python process
 # (child/to_svg.py on the runner's venv with the torch extra, which carries addict and easydict), so the runner loads
 # no component (`uses: []`) and peak_gb is the child's whole peak. Generates exactly the canonical unlimited-svg

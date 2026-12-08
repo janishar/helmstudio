@@ -34,7 +34,7 @@ type Output struct {
 	Audio                     *dto.AudioInfo // API 1.30: an audio output's length and sample rate
 	Thumb                     *dto.Poster    // API 1.48: an image's or a video's thumbnail
 	Sound                     string         // API 1.79, kind audio: its workflow's class ("" is voice)
-	Svg                       *dto.SvgFile   // API 1.151: an SVG image's .svg (Key is its PNG poster)
+	Svg                       *dto.SvgFile   // API 1.153: an SVG image's .svg (Key is its PNG poster)
 	// API 1.126: a version of its first parent (Upscale, Revoice, Make views, an offered edit): it joins that parent's
 	// stack when of the same kind; otherwise its run's first take of its kind's (the takes_stack_new trigger)
 	Version bool

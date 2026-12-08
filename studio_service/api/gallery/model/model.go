@@ -37,7 +37,7 @@ type Take struct {
 	StackID     string          // API 1.126: its stack (contracts/README.md, Stacks)
 	Place       json.RawMessage // API 1.126: {kind, id, title} or null (contracts/README.md, Places; PlaceCol)
 	Code        json.RawMessage // API 1.137: a code shot's {style, dim, writer, tokens, run_id} or null (CodeCol)
-	Svg         json.RawMessage // API 1.151: an SVG take's {key, bytes} (its .svg; Key is the PNG poster) or null
+	Svg         json.RawMessage // API 1.153: an SVG take's {key, bytes} (its .svg; Key is the PNG poster) or null
 }
 
 // TakeCols are the columns Take scans, in order, from takes aliased t.
