@@ -477,7 +477,7 @@ describe("the Timeline's actions", () => {
       ]);
       fireEvent.click(screen.getByRole("button", { name: /^Export/ }));
       const dlg = await screen.findByRole("dialog", { name: "Export" });
-      await waitFor(() => expect(dlg.textContent).toMatch(/about 0\.05 MB/));
+      await waitFor(() => expect(dlg.textContent).toMatch(/≈ 0\.05 MB/)); // row 42: the File size tile
     } finally {
       plan.estimated_bytes = was;
     }

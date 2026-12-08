@@ -142,7 +142,15 @@ describe("Export settings dialog", () => {
     expect(chip("Audio").textContent).toContain("AAC 192k · 48 kHz");
     expect(chip("Range").textContent).toContain("Whole · 0:03.00");
     expect(chip("Runs on").textContent).toContain("Auto · mac");
-    expect(screen.getByText("0:03.00 · about 440 MB")).toBeTruthy();
+    // T1b A's preview strip: the first shot's picture with its length, then size, rate and ≈ file size as tiles
+    const th = document.querySelector<HTMLElement>(".xth")!;
+    expect(th.style.backgroundImage).toContain("0.poster.png");
+    expect(within(th).getByText("0:03")).toBeTruthy();
+    expect(screen.getByTitle("Size").textContent).toBe("256×128");
+    expect(screen.getByTitle("Frame rate").textContent).toBe("24 fps");
+    expect(screen.getByTitle("File size").textContent).toBe("≈ 440 MB");
+    // the foot: the host it runs on
+    expect(document.querySelector(".xct")?.textContent).toBe("mac");
     expect(screen.queryByText("Settings")).toBeNull();
     expect(screen.getByText("Shot 1 dissolves")).toBeTruthy();
     expect(screen.getByText(".mp4", { selector: ".ext" })).toBeTruthy();
