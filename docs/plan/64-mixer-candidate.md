@@ -473,4 +473,5 @@ Recommendation:
 - Cost: download ~0.7 GB (to the T9, linked into `~/GenAI/models`); new deps `einops` (already in the torch extra) and `rotary-embedding-torch`; with audio-separator add onnx, onnxruntime, librosa, pydub (avoid). No new torch.
 - Risk for the owner: SW weights licence is unknown, possibly non-commercial; mirror only, origin deleted. Licence is not a filter per the owner's rule, so noted, not blocking. The pack should show a licence note and keep the checkpoint out of the app bundle (download on demand).
 - Not worth it: 2-stem Roformers and 4-stem SCNet (htdemucs already gives 4 stems at 80 MB; SCNet XL gains ~1 dB).
+- Downloaded 2026-12-08 to the T9: `/Volumes/ALI T9/models/bs-roformer-sw/` (linked at `~/GenAI/models/bs-roformer-sw`; the pack's `BS-Roformer-SW` dir resolves to it), `BS-Rofo-SW-Fixed.ckpt` 699412152 bytes, sha256 `24e7d35ee9c64415673d3fd33e06a67cac2c103c5df6267ba1576459c775916e` (matches the Hub's LFS hash); licence still unknown.
 - Unverified, measure at build: MPS speed and memory of SW on the 64 GB Mac, and fp16 on CUDA. Open: pick runner (own code vs audio-separator).
