@@ -29,7 +29,7 @@ jobs:
       release: ${{ steps.v.outputs.release }}
       on_main: ${{ steps.main.outputs.on_main }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: {fetch-depth: 0}
       - name: the tagged commit is on main (otherwise every other job is skipped)
         id: main
@@ -67,9 +67,9 @@ jobs:
           - {arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
@@ -81,7 +81,7 @@ jobs:
           outputs: type=docker,dest=${{ runner.temp }}/${{ matrix.image }}.tar
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: image-${{ matrix.image }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/${{ matrix.image }}.tar
@@ -94,7 +94,7 @@ jobs:
     if: needs.meta.outputs.on_main == 'true'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: shellcheck -s sh deploy/release/setup.sh
       - run: |
           mkdir out && sed "s/HELMSTUDIO_VERSION:-[^}]*}/HELMSTUDIO_VERSION:-${{ needs.meta.outputs.version }}}/" \
@@ -102,7 +102,7 @@ jobs:
           ! grep -n 'build:' out/compose.yml
           [ "$(grep -c "helmstudio-[a-z-]*:\${HELMSTUDIO_VERSION:-${{ needs.meta.outputs.version }}}" out/compose.yml)" -ge 14 ]
           cd out && docker compose config -q
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: {name: compose, path: out/compose.yml}
 
   # the release compose.yml as a user runs it, on this run's images (loaded, never pulled from the registry), on each
@@ -125,9 +125,9 @@ jobs:
     steps:
       - run: mkdir -p /home/runner/hs
         working-directory: /home/runner
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {pattern: 'image-*-${{ matrix.arch }}', path: /home/runner/images, merge-multiple: true}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {name: compose, path: /home/runner/hs}
       - run: docker version --format 'docker {{.Server.Version}}'; docker compose version; for f in ../images/*.tar; do docker load -q -i "$f" && rm "$f"; done
       - name: first up (with the admin)
@@ -172,10 +172,10 @@ jobs:
     env:
       VERSION: ${{ needs.meta.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: {node-version: '26.13.1'}
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with: {go-version-file: cli/go.mod, cache-dependency-path: cli/go.sum}
       - run: make -C desktop node_modules
       - name: the release's version and image tags
@@ -202,7 +202,7 @@ jobs:
             otool -L "$r/$b" | tail -n +2 | grep -v -e '/System/Library/' -e '/usr/lib/' && { echo "$b links outside the system"; exit 1; } || true
           done
       - run: mkdir dmg && mv desktop/dist.noindex/helmstudio.dmg "dmg/helmstudio-$VERSION.dmg" && ls -l dmg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dmg
           path: dmg/
@@ -222,7 +222,7 @@ jobs:
       ARCHS: 75-real;80-real;86-real;89-real;90-real;120a-real
     steps:
       - run: apt-get update && apt-get install -y --no-install-recommends cmake make g++ git curl ca-certificates
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: |
           curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.88.0
           echo "$HOME/.cargo/bin" >>"$GITHUB_PATH"
@@ -244,7 +244,7 @@ jobs:
           ! grep '=> /' ldd.txt | grep -v -e "=> $PWD/t/lib/" -e '=> /lib/' -e '=> /usr/lib/' -e '=> /lib64/' || exit 1
           mkdir stub && ln -s /usr/local/cuda/lib64/stubs/libcuda.so stub/libcuda.so.1
           LD_LIBRARY_PATH=$PWD/stub t/zonos3-server --help
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: {name: zonos3-cuda, path: out/, compression-level: 0}
 
   # ---------- a tag only, after both smoke tests: push each image by digest (from this run's cache), then one tag
@@ -273,12 +273,12 @@ jobs:
           - {arch: arm64, runner: ubuntu-24.04-arm}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
       - id: build
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context }}
           file: ${{ matrix.file }}
@@ -290,7 +290,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
       - run: mkdir digests && touch "digests/${DIGEST#sha256:}"
         env: {DIGEST: '${{ steps.build.outputs.digest }}'}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: digest-${{ matrix.image }}-${{ matrix.arch }}
           path: digests/*
@@ -306,12 +306,12 @@ jobs:
         image: [kong, auth, studio, pipelines, files, web, seaweedfs, media-tools, setup, code, code-exec]
     steps:
       # by exact name: a pattern digest-code-* would also take code-exec's digests
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {name: 'digest-${{ matrix.image }}-amd64', path: digests}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {name: 'digest-${{ matrix.image }}-arm64', path: digests}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
         with: {registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}'}
       - run: |
           img=${REGISTRY}${{ matrix.image }}
@@ -328,15 +328,15 @@ jobs:
     env:
       VERSION: ${{ needs.meta.outputs.version }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {name: compose, path: files}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: {name: dmg, path: files}
       - if: false  # alpha.7: with the zonos3-cuda job
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with: {name: zonos3-cuda, path: files}
       - run: cd files && sha256sum ./*.dmg ./compose.yml $(ls ./zonos3-server-*.tar.gz 2>/dev/null) | sed 's| \./| |' >SHA256SUMS && cat SHA256SUMS && ls -l
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ env.VERSION }}
           path: files/
