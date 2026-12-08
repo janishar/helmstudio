@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1254,6 +1255,59 @@ func TestMCPUploadAudio(t *testing.T) {
 	}
 	if fmt.Sprint(bodies) != "["+strings.Join(want, " ")+"]" {
 		t.Fatalf("bodies %v\nwant %v", bodies, want)
+	}
+}
+
+// alpha.12 row 36 review: a WAV's data size past the file's end goes to ffprobe; a length of 0 or over 10 minutes
+// is helm's own error; an extensionless WAV is a sound; a sound class on an image is refused.
+func TestAudioLengthChecks(t *testing.T) {
+	hdr := func(data uint32) []byte { // 16-bit mono 48 kHz: byte rate 96000, 1 s of data follows
+		b := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x80\xbb\x00\x00\x00\x77\x01\x00\x02\x00\x10\x00data")
+		b = binary.LittleEndian.AppendUint32(b, data)
+		return append(b, make([]byte, 96000)...)
+	}
+	defer func(p func(string) (float64, error)) { probeLength = p }(probeLength)
+	probed := 0.0
+	probeLength = func(string) (float64, error) { return probed, nil }
+	for _, c := range []struct {
+		data   uint32
+		probed float64
+		want   string
+	}{{96000, 9, "1"}, {960000, 1.25, "1.25"}, {0x7ffff000, 2, "2"}, {960000, 0, "give its duration"}, {960000, 601, "longer than 10 minutes"}} {
+		probed = c.probed
+		b := hdr(c.data)
+		d, err := audioLength(bytes.NewReader(b), int64(len(b)), "x.wav")
+		if got := fmt.Sprint(d); err != nil {
+			got = err.Error()
+			if !strings.Contains(got, c.want) {
+				t.Fatalf("data %d: %s, want %s", c.data, got, c.want)
+			}
+		} else if got != c.want {
+			t.Fatalf("data %d: %s, want %s", c.data, got, c.want)
+		}
+	}
+	f, _, _ := mcpSession(t, "")
+	var ct string
+	f.extra["POST /v1/studio/uploads"] = func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		ct = b["content_type"].(string)
+		w.WriteHeader(422)
+		fmt.Fprint(w, `{"detail":"stop"}`)
+	}
+	dir := t.TempDir()
+	wav, png := filepath.Join(dir, "song"), filepath.Join(dir, "pic.png")
+	_ = os.WriteFile(wav, hdr(96000), 0o600)
+	_ = os.WriteFile(png, []byte("\x89PNG\r\n\x1a\n"), 0o600)
+	c, err := loggedIn()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.upload(context.Background(), wav, 0, ""); ct != "audio/wav" {
+		t.Fatalf("extensionless wav: %q %v", ct, err)
+	}
+	if _, err := c.upload(context.Background(), png, 0, "music"); err == nil || !strings.Contains(err.Error(), "only audio has a sound class") {
+		t.Fatalf("sound on an image: %v", err)
 	}
 }
 

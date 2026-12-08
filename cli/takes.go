@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -139,10 +140,14 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 	n, _ := io.ReadFull(f, head)
 	ct := http.DetectContentType(head[:n])
 	body := map[string]any{"filename": filepath.Base(file), "bytes": st.Size()}
-	if a, ok := audioTypes[strings.ToLower(filepath.Ext(file))]; ok {
+	a, ok := audioTypes[strings.ToLower(filepath.Ext(file))]
+	if !ok && ct == "audio/wave" { // a WAV with no or another extension
+		a, ok = "audio/wav", true
+	}
+	if ok {
 		ct = a
 		if durationS <= 0 {
-			if durationS, err = audioLength(f, file); err != nil {
+			if durationS, err = audioLength(f, st.Size(), file); err != nil {
 				return t, err
 			}
 		}
@@ -150,6 +155,8 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 		if sound != "" {
 			body["sound"] = sound
 		}
+	} else if sound != "" {
+		return t, fmt.Errorf("%s: only audio has a sound class", file)
 	} else if ct != "image/png" && ct != "image/jpeg" && ct != "image/webp" {
 		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images and wav, mp3 and m4a sounds can be uploaded", file, ct)
 	}
@@ -171,20 +178,28 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 	return t, err
 }
 
-// audioLength is a sound's length in seconds: a PCM WAV's from its header, anything else by ffprobe.
-func audioLength(f io.ReadSeeker, file string) (float64, error) {
-	if d, ok := wavLength(f); ok {
-		return d, nil
+// audioLength is a sound's length in seconds: a PCM WAV's from its header, anything else by ffprobe. It must be
+// above 0 and at most 10 minutes (studio's limit).
+func audioLength(f io.ReadSeeker, total int64, file string) (float64, error) {
+	d, ok := wavLength(f, total)
+	if !ok {
+		var err error
+		if d, err = probeLength(file); err != nil {
+			return 0, fmt.Errorf("%s: cannot read its length (%v): give its duration", file, err)
+		}
 	}
-	d, err := probeLength(file)
-	if err != nil {
-		return 0, fmt.Errorf("%s: cannot read its length (%v): give its duration", file, err)
+	if d <= 0 || math.IsNaN(d) {
+		return 0, fmt.Errorf("%s: cannot read its length: give its duration", file)
+	}
+	if d > 600 {
+		return 0, fmt.Errorf("%s is longer than 10 minutes", file)
 	}
 	return d, nil
 }
 
-// wavLength reads a RIFF WAVE's chunks: the data chunk's bytes over fmt's byte rate.
-func wavLength(f io.ReadSeeker) (float64, bool) {
+// wavLength reads a RIFF WAVE's chunks: the data chunk's bytes over fmt's byte rate. A data size past the file's
+// end (truncated, or a placeholder written to a pipe) is not trusted: ffprobe reads it.
+func wavLength(f io.ReadSeeker, total int64) (float64, bool) {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return 0, false
 	}
@@ -212,6 +227,9 @@ func wavLength(f io.ReadSeeker) (float64, bool) {
 			size -= 16
 		case "data":
 			if byteRate == 0 || size == 0 || size == 0xFFFFFFFF { // no fmt yet, or a streamed or RF64 file: ffprobe
+				return 0, false
+			}
+			if pos, err := f.Seek(0, io.SeekCurrent); err != nil || size > total-pos {
 				return 0, false
 			}
 			return float64(size) / float64(byteRate), true

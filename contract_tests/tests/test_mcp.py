@@ -301,7 +301,7 @@ def test_mcp_designs_a_voice_and_keeps_it_with_consent(mcp):
     assert assets[0]["voice_id"] == made["voice_id"]
 
 
-def test_mcp_alpha12_coverage(mcp, tmp_path):
+def test_mcp_alpha12_coverage(mcp, api_b, tmp_path):
     """alpha.12 row 36: upload takes a sound (its length read from the WAV), search_takes sorts by longest,
     a sequence is renamed, duplicated and deleted, and a batch's controls are tools (stop and delete destructive)."""
     tools = {t["name"]: t for t in mcp.rpc("tools/list", {})["tools"]}
@@ -342,3 +342,13 @@ def test_mcp_alpha12_coverage(mcp, tmp_path):
     for name, args in (("batch_control", {"action": "pause"}), ("stop_batch", {})):
         res = mcp.tool(name, {"batch_id": NO_SUCH_ID} | args)
         assert res.get("isError") and "404" in res["content"][0]["text"], res
+    # another user's sequence is a 404, as is one that does not exist
+    theirs = ok(api_b.post(f"{STUDIO}/timelines", json={}), 201)["id"]
+    for tid in (theirs, NO_SUCH_ID):
+        for name, args in (
+            ("manage_timeline", {"action": "rename", "name": "Mine"}),
+            ("delete_timeline", {}),
+        ):
+            res = mcp.tool(name, {"timeline_id": tid} | args)
+            assert res.get("isError") and "404" in res["content"][0]["text"], res
+    assert ok(api_b.get(f"{STUDIO}/timelines/{theirs}"))["name"] != "Mine"
