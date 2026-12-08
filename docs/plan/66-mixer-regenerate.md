@@ -202,3 +202,4 @@ part), MIDI or piano roll, Extend inside the Mixer (Create has it).
 2. Repaint window: **30 s each side** of the range; phase 1 measures the time (owner, 2026-12-08: "30 s each side").
 3. Default model: **XL turbo**; the chip keeps XL sft and 2B turbo (owner, 2026-12-08: "XL turbo").
 4. Range result: **its own clip with crossfades**, versions per section (owner, 2026-12-08: "Own clip + crossfades").
+5. Takes per run: **1**, a chip for 2 (owner, 2026-12-08: "1 (chip for 2)").
