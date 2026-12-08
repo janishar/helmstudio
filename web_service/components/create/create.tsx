@@ -3248,7 +3248,7 @@ export function Create({
                   // no place and no gap (owner, 2026-11-27: "switch between audio, video etc make blank spaces")
                   className={`empty:hidden ${
                     card
-                      ? "grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
+                      ? "grid grid-cols-[repeat(auto-fill,minmax(150px,200px))] gap-2 [&>*]:max-w-none [&>*]:min-w-0"
                       : "flex flex-wrap items-center gap-2"
                   }`}
                 >
