@@ -17,7 +17,7 @@ import {
   whenUp,
 } from "@/lib/health";
 import { ApiError, api, errorText, message } from "@/lib/api";
-import { failDetails, failWords, followSession, waitText } from "@/lib/runs";
+import { failDetails, failWords, followSession, progressText, waitText } from "@/lib/runs";
 import {
   drivesOf,
   machineReason,
@@ -246,6 +246,20 @@ describe("c · runner lost mid-run", () => {
       tile: ["Trying again", "2 of 2"],
       retry: true,
     });
+  });
+
+  it("To SVG (plan 65, SV4): its tokens while drawing; cut off at the cap, Incomplete SVG", () => {
+    const r = {
+      workflow_id: "to-svg",
+      progress: { phase: "drawing", step: 1290, of: 30000 },
+    } as unknown as Parameters<typeof progressText>[0];
+    expect(progressText(r)).toBe("1,290 tokens");
+    expect(progressText({ ...r, workflow_id: "qwen-image" })).toBe("4%");
+    expect(
+      failWords(
+        "to_svg: Incomplete SVG: the drawing stopped at the length cap; try Loose or a crop",
+      ),
+    ).toBe("Incomplete SVG · try Loose or crop");
   });
 
   it("the failure in plain words, the raw text under Show details", () => {

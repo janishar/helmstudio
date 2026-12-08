@@ -144,6 +144,10 @@ The components here are static renditions of the app's own classes in `component
 - **Export dialog without scrolling** (alpha.11 row 8, plan 58; docs/mock/TimelineDialogs.dc.html, Export): the export plan's reasons group by (code, detail) — 139 shots at one size are one line, "139 shots 480 × 864 · canvas 720 × 1280", at one rate "139 shots 30 fps, sequence 24" — and every counted line (a grouped reason, the below-canvas warning "139 shots below canvas") opens its shot numbers in a CountPopup; the dialog fits one screen at any count. Board first; the web build follows (plan 58 P1). See CountPopup and UpscaleDialog.
 - **Export settings** (alpha.11 row 10, plan 61; docs/mock/ExportSettings.dc.html; built in web_service `components/timeline/dialogs.tsx` and `lib/export-settings.ts`, classes `fname` and `.xset` in `app/globals.css`): ExportDialog (file name in the title row; preset tiles Match sequence, YouTube 1080p, YouTube 4K, Reel 9:16 (greyed off a 9:16 sequence), ProRes master; seven setting chips with popups (ChipPopup): Video, Size, Frame rate, Quality, Audio, Range, Runs on; the facts card with a Settings line, CountPopup lines and Upscale them first) and the Export key's line "<preset> · <plan line>" (Magic's Export key opens this same dialog over the board, on the board's sequence (owner, 2026-12-07)). Job states and blocked lines as TimelineDialogs Export. See ExportDialog.
 - **A step's run report** (alpha.12 row 41; web_service `components/create/create.tsx` `stepReport`): a resolved text that is a JSON run report (`total_s` or `peak_gb`, e.g. LTX upscale) shows under its node's title as one `mono` line "5:22 · peak 46.9 GB · mps"; opened, label and value rows Time, Memory, Made.
+- **Image → SVG** (alpha.13 row 2, plan 65, built; docs/mock/ImageToSvgBoard.dc.html): the SVG badge (TakeCard,
+  TakeTile), the SVG view with Preview · Code · Original, Copy SVG and Download › SVG · PNG (TakeDialogs), To SVG…
+  after Upscale… (ContextMenu), a drawing run's tokens and Incomplete SVG (TakeTile); Create's form is the derived
+  one (Take in the composer, Detail and Length cap in Settings).
 
 ## Plan 63 as built (phase H)
 

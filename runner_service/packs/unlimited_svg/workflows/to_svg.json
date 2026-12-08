@@ -1,6 +1,6 @@
 {
   "id": "to-svg",
-  "title": "To SVG",
+  "title": "Image → SVG",
   "family": "unlimited-svg",
   "env": "native",
   "media": "image",

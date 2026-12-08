@@ -86,3 +86,11 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 ### Star anywhere (alpha.12 row 5, ContextMenus frame 29)
 
 - One shared Star / Unstar row (`take.star`, the Star glyph, as Gallery's) in every take menu, under Organise: a Magic shot's take (before Download and Copy take id), a Timeline clip (after Use in), a Pick tile (`S`, before Download) and a take in the Assistant (after a separator). No key on Magic and the Timeline: S is Split there. A take not read yet shows Star, and Star sets it starred.
+
+### Image → SVG (alpha.13 row 2, plan 65; docs/mock/ImageToSvgBoard.dc.html SV3)
+
+- **To SVG…** (`take.offer.<workflow>.<param>`, the Wand glyph): an image take's To SVG offer lifted out of Use in to
+  the take section, after Upscale… in the Gallery and after What went in in Create; never on an SVG take (the
+  poster). It opens Create's Image → SVG form with the take as its Take (as Repaint… on audio).
+- On an SVG take: **Copy SVG** (`take.copy_svg`) in the take section; **Download ›** SVG · PNG (`take.download.svg`,
+  `take.download.png`); Full screen opens the SVG view (TakeDialogs).

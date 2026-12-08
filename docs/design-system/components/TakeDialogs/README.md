@@ -36,3 +36,13 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - Edit code shot's options stay the same controls, not chips (G18 dropped as built). What went in shows a code shot's
   prompt (`made_with.prompt`, G12; takes made before are backfilled).
+
+### Image → SVG (alpha.13 row 2, plan 65; docs/mock/ImageToSvgBoard.dc.html SV2, SV3)
+
+- **SVG view** (`openTakeDialog({svg, title})`, a Modal 960px): the title with the SVG badge (`svg-badge static`),
+  three chips at the title's right, Preview · Code · Original (`chip` 28px, `aria-pressed`). Preview: the `.svg`
+  through `<img>` on the checker stage (`svg-stage`: `in` with an `s1` checker, 20px squares, 14px corners). Code:
+  the text read-only, `mono` 12px `t1b` on `inset`, its own scroll. Original: the take it was drawn from. Footer:
+  "Exact · 18 KB" (Detail · size of the `.svg`), Copy SVG, Download ›. Opened by Full screen (F) on an SVG take.
+- **Rows** (`svgActions`, in `takeActions`): Copy SVG on an SVG take. `svgDownload(t, base)` turns a Download row into
+  Download › SVG · PNG on an SVG take (the `.svg`, the poster); any other take keeps its own.

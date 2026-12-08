@@ -6265,6 +6265,12 @@ An image take redrawn as an editable SVG by Unlimited-SVG (owner, 2026-12-08: "U
 - **Serving**: files_service serves an `.svg` object as `image/svg+xml` with `Content-Security-Policy: default-src
   'none'; img-src data:; style-src 'unsafe-inline'; sandbox` and `X-Content-Type-Options: nosniff` (every other
   object keeps `sandbox`); the web shows it only through `<img>`.
+- **Code shots**: an SVG take picked as a code shot's input is copied as its `.svg` (`…/in/<name>.svg`, so the
+  bundle's `inputs/<name>.svg` and helm.json's `inputs.<name>` path end `.svg`: that is its format, no field of its
+  own); the poster is not copied. The styles' GUIDE.md says how to inline it.
+- **The web** (board SV1-SV6): the Create template `Image → SVG`; "To SVG…" (the offer, `take.offer.<workflow>.<param>`)
+  at the top level of an image take's menu after Upscale…, never on an SVG take; an SVG take shows an SVG badge, its
+  view Preview · Code (read-only, Copy SVG) · Original, and Download › SVG · PNG.
 
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 

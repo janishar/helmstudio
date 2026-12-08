@@ -42,7 +42,14 @@ import { RefThumbs } from "@/components/create/refs";
 import { Inputs } from "@/components/gallery/inputs";
 import { MoreText } from "@/components/expand-text";
 import { CopyKey } from "@/components/take/what-went-in";
-import { saveAsItem, takeActions, takeGroups, TakeButtons } from "@/components/take/dialogs";
+import {
+  openTakeDialog,
+  saveAsItem,
+  svgDownload,
+  takeActions,
+  takeGroups,
+  TakeButtons,
+} from "@/components/take/dialogs";
 import { ElementEditor } from "@/components/create/elements";
 import {
   AddToTimeline,
@@ -104,6 +111,7 @@ import {
   soundOf,
   soundTakeOf,
   splitOffers,
+  isSvg,
   placeHref,
   placeLine,
   placeOpen,
@@ -501,6 +509,7 @@ export function TakeCard({
               className={`absolute top-2 right-2 z-[4] fill-a1 text-a1 drop-shadow ${onMore ? "group-hover/c:invisible" : ""}`}
             />
           )}
+          {isSvg(t) && !selecting && <span className="svg-badge z-[4]">SVG</span>}
           <Marks take={t} className="absolute bottom-2 left-2 z-[4]" />
           {(length || count > 0) && (
             <span className="mono absolute right-2 bottom-2 z-[4] flex items-center gap-1 rounded-md bg-s2/90 px-1.5 text-micro leading-[18px] text-t1">
@@ -786,7 +795,12 @@ export function Gallery({
     if (current && !kindFits(current, filter.kind)) setCurrentId(null);
     if (isAudioKind(filter.kind) !== isAudioKind(shownKind)) setTakes(null);
   }
-  useFullScreenKey(!!current && !modal && !full, () => setFull(true));
+  // plan 65 (SV2): an SVG take's full view is its Preview · Code · Original
+  const openFull = () =>
+    current && isSvg(current)
+      ? openTakeDialog({ svg: current.id, title: current.title })
+      : setFull(true);
+  useFullScreenKey(!!current && !modal && !full, openFull);
   // Esc closes an opened stack (Gallery2 frame 2)
   useEffect(() => {
     if (!inStack || modal || full) return;
@@ -1142,7 +1156,8 @@ export function Gallery({
             t.id,
             setActionError,
           )
-        : {
+        : // plan 65 (SV3): an SVG take's Download › SVG · PNG
+          svgDownload(t, {
             id: "take.export_file",
             yours: true, // a file saved to your machine: yours (plan 18 decision 6)
             label: "Download",
@@ -1153,7 +1168,7 @@ export function Gallery({
               a.download = t.title;
               a.click();
             },
-          });
+          }));
     // plan 54 (Gallery2 frame 8D): What went in is its panel at Made with; plan 56: Compare with original
     const g = takeGroups(t, {
       onError: setActionError,
@@ -1186,7 +1201,9 @@ export function Gallery({
             label: "Full screen",
             icon: Maximize,
             keys: "F",
-            onPick: () => setFull(true),
+            // plan 65 (SV2): an SVG take opens its view (Preview · Code · Original)
+            onPick: () =>
+              isSvg(t) ? openTakeDialog({ svg: t.id, title: t.title }) : setFull(true),
           },
         ],
         run: [
@@ -2040,7 +2057,7 @@ export function Gallery({
                   )
                 }
                 onRename={() => setModal("rename")}
-                onFull={() => setFull(true)}
+                onFull={openFull}
                 onPlace={placeMenu}
                 onMore={(e) => panelMenu(e, current, "more")}
                 onUseIn={(e) => panelMenu(e, current, "use")}
@@ -2334,6 +2351,7 @@ export function TakePanel({
             videoRef={media as React.Ref<HTMLVideoElement>}
             className="max-h-full max-w-full rounded-field object-contain"
           />
+          {isSvg(t) && <span className="svg-badge">SVG</span>}
           <button
             type="button"
             aria-label="Full screen"

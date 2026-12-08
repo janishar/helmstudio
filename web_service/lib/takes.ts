@@ -297,9 +297,32 @@ export function coverFor(text: string): string {
 /** The edits an audio take's offers carry as their `action` (API 1.79, offers by class), in the menu's order. */
 const EDITS = ["Repaint", "Cover", "Vary", "Extend"];
 
-/** An audio take's offers split for its menu and panel (docs/mock/CreateMusicSound.dc.html frame 6): its edits
- * (Repaint, Cover or Vary, Extend: one offer per action) and the rest, under Use in. Other kinds: all under Use in. */
+/** Plan 65: an SVG take (an image with `format: svg`: its sanitised .svg beside the PNG poster, Take.svg). */
+export const isSvg = (t: { format?: string | null }) => t.format === "svg";
+
+/** An SVG take's text (its signed .svg link, read same-origin). */
+export async function svgText(t: Pick<Take, "svg">): Promise<string> {
+  const u = safeUrl(t.svg?.url);
+  if (!u) throw new Error("No SVG");
+  const r = await fetch(u);
+  if (!r.ok) throw new Error(`SVG: ${r.status}`);
+  return r.text();
+}
+
+/** The image action lifted to the top level (ImageToSvgBoard SV3: To SVG… after Upscale…). */
+export const TO_SVG = "To SVG";
+
+/** A take's offers split for its menu and panel: an audio take's edits (docs/mock/CreateMusicSound.dc.html frame 6:
+ * Repaint, Cover or Vary, Extend: one offer per action), an image's To SVG (plan 65; none on an SVG take), and the
+ * rest, under Use in. Video: all under Use in. */
 export function splitOffers(t: Take, offers: S<"TakeOffer">[]) {
+  if (t.kind === "image") {
+    const svg = offers.find((o) => o.action === TO_SVG);
+    return {
+      edits: svg && !isSvg(t) ? [svg] : [],
+      rest: offers.filter((o) => o.action !== TO_SVG),
+    };
+  }
   if (t.kind !== "audio") return { edits: [], rest: offers };
   const edits = EDITS.flatMap((a) => offers.find((o) => o.action === a) ?? []);
   // every edit offer stays out of Use in (a second family's Repaint too), as on Create's menu
