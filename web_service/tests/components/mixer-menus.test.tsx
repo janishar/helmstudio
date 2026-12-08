@@ -79,6 +79,7 @@ function actOn(over: Partial<Act> = {}): Act {
     copied: { fx: "eq", value: {} },
     copy: vi.fn(),
     split: vi.fn(),
+    panels: { inspector: true, console: false, toggle: vi.fn() },
     ...over,
   };
 }
@@ -106,6 +107,12 @@ describe("Mixer menus", () => {
     expect(c.noId).toEqual([]);
     expect(c.unlisted).toEqual([]);
     expect(c.stale).toEqual([]);
+  });
+
+  it("press toggles a panel at once, no card", () => {
+    const a = actOn();
+    expect(asked(mixerPress(a, "mix", "mix.console"))).toBe(false);
+    expect(a.panels.toggle).toHaveBeenCalledWith("console");
   });
 
   it("press holds an edit for the mix_edit card; its Yes applies it", async () => {

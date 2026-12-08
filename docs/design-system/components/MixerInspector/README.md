@@ -16,5 +16,8 @@ under small heads `mx-ih` (12px 600, 0.04em, `t2`, as Settings' `sub`): **Level*
 - **Automation**: one row "Lanes" with the lanes it has ("Vol · Pan") or Off; `on` while its lane is open; a click
   opens or closes the lane.
 - The Clip tab keeps plain rows: Start, Length, Level, Fade in, Fade out, then Clip ›.
+- **Hide** (board MX9): the header's two icon toggles, Inspector (`PanelRight`, I) and Console (`PanelBottom`, C),
+  Timeline's side panel toggle look (`s4`; open: `s5` with a 1px `a2` inset ring), also ticked items in the mix menu.
+  Hidden, the tracks take the width (Inspector) or the height (Console); remembered per browser.
 
 > approved 2026-12-08 (owner: "better ui with icons"), built in alpha.13

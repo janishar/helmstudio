@@ -5776,6 +5776,16 @@
       "mix"
      ]
     },
+    "mix.inspector": {
+     "on": [
+      "mix"
+     ]
+    },
+    "mix.console": {
+     "on": [
+      "mix"
+     ]
+    },
     "point.clear_lane": {
      "on": [
       "point"
@@ -5857,6 +5867,11 @@
      ]
     },
     "strip.split_stems": {
+     "on": [
+      "strip"
+     ]
+    },
+    "strip.turn_off": {
      "on": [
       "strip"
      ]

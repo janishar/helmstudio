@@ -1,5 +1,5 @@
 "use client";
-// The Mixer page (plan 64 phases 3 and 4; board docs/mock/MixerBoard.dc.html MX1-MX8): the mix's name and Versions,
+// The Mixer page (plan 64 phases 3 and 4; board docs/mock/MixerBoard.dc.html MX1-MX9): the mix's name and Versions,
 // Undo, Redo, Export ▾; the tracks with their stem pills, sections and playhead; the console of card strips and the
 // master; the transport; the Inspector. Mixes live in studio (lib/mixer.ts): every change is a named op, shown at once
 // while a control is dragged and saved when it is let go. The sound is the live engine (lib/mixer-engine.ts).
@@ -27,12 +27,12 @@ import {
   Sparkles,
   Undo2,
 } from "lucide-react";
-import { openMenu, type Item } from "@/components/context-menu";
+import { openMenu, type Item, type MenuItem } from "@/components/context-menu";
 import { askName } from "@/components/name-dialog";
 import { ErrorNote, Modal } from "@/components/kit";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useRegistry, useScreenTools, type ServerCards } from "@/components/assistant/tools";
-import { noSubscribe } from "@/lib/hydrated";
+import { noSubscribe, useStoredFlag } from "@/lib/hydrated";
 import { message, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
@@ -73,8 +73,11 @@ import {
   mixMenu,
   mixerMenu,
   mixerPress,
+  panelItems,
   type Act,
+  type Panels,
 } from "@/components/mixer/menus";
+import { ItemButton, useItemKeys } from "@/components/item-button";
 import {
   EffectPopup,
   LevelsContext,
@@ -310,6 +313,14 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   );
   const [playing, setPlaying] = useState(false);
   const [said, setSaid] = useState("");
+  // the Inspector and the console, shown or hidden, remembered (board MX9)
+  const [inspector, setInspector] = useStoredFlag("mixer-inspector");
+  const [consoleOn, setConsole] = useStoredFlag("mixer-console");
+  const panels: Panels = {
+    inspector,
+    console: consoleOn,
+    toggle: (p) => (p === "inspector" ? setInspector(!inspector) : setConsole(!consoleOn)),
+  };
 
   // ---------------------------------------------------------------- the engine and the frame loop
   const engine = useRef<MixEngine | null>(null);
@@ -486,10 +497,11 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
               setSplitOf(tk ? { id: take!, title: tk.title, seconds: tk.duration_s } : null);
               setDialog("split");
             },
+            panels,
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, doc, sel, lane, loop, ab, copied],
+    [mix, doc, sel, lane, loop, ab, copied, inspector, consoleOn],
   );
   const actRef = useRef<Act | null>(null);
   useLayoutEffect(() => {
@@ -632,6 +644,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [doc, sel, mix, m, edit, play, pause]);
+  // I and C: the panel toggles' keys
+  useItemKeys(panelItems(panels), true, "input, textarea, select, [contenteditable], dialog");
 
   // ---------------------------------------------------------------- pieces
   const stripAct: StripAct = {
@@ -721,6 +735,17 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             </span>
           )}
           <span className="grow" />
+          {/* Timeline's side panel toggle (its icon and pressed look), one per panel (board MX9) */}
+          {(panelItems(panels) as MenuItem[]).map((it) => (
+            <ItemButton
+              key={it.id}
+              item={it}
+              iconOnly
+              toggle="expanded"
+              aria-controls={it.id === "mix.inspector" ? "mixer-inspector" : "mixer-console"}
+              className="chip bevel grid w-9 place-items-center rounded-field bg-s4 px-0 aria-expanded:bg-s5 aria-expanded:shadow-[inset_0_0_0_1px_var(--a2)]"
+            />
+          ))}
           <button
             type="button"
             className="chip bevel"
@@ -812,8 +837,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           )}
         </div>
 
-        {!empty && act && (
-          <div className="mx-con">
+        {!empty && act && consoleOn && (
+          <div id="mixer-console" className="mx-con">
             <div className="mx-strips">
               {doc.tracks.map((t, i) => (
                 <Strip
@@ -891,8 +916,9 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       </main>
 
       <aside
+        id="mixer-inspector"
         aria-label="Inspector"
-        className="mx mx-side aside m-3.5 flex flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0"
+        className={`mx mx-side aside m-3.5 ${inspector ? "flex" : "hidden"} flex-[1_1_320px] flex-col gap-3.5 px-[18px] pt-4 pb-6 max-md:hidden md:ml-0`}
       >
         {act && picked.track ? (
           <Inspector
