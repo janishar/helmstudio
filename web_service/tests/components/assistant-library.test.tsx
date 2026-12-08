@@ -200,9 +200,9 @@ describe("voice dialogs", () => {
     );
     const tick = within(dialog).getByRole("checkbox", { name: /I have the right/ });
     expect((tick as HTMLInputElement).checked).toBe(false);
-    expect(
-      within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled"),
-    ).toBe(true);
+    expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
+      true,
+    );
     fireEvent.click(tick);
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await screen.findByRole("dialog", { name: "Voice" }); // saved: back to the list, picked in Mine
@@ -242,9 +242,9 @@ describe("voice dialogs", () => {
     const dialog = await screen.findByRole("dialog", { name: "New voice" });
     expect(within(dialog).getByDisplayValue("Low and warm, slow")).toBeTruthy();
     expect(within(dialog).getByDisplayValue("Narrator")).toBeTruthy();
-    expect(
-      within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled"),
-    ).toBe(true); // a try first: Hear it is the user's click
+    expect(within(dialog).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
+      true,
+    ); // a try first: Hear it is the user's click
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(await o).toMatchObject({ status: "cancelled", text: "Design a voice · cancelled" });
   });

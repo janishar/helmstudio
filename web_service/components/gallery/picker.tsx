@@ -250,9 +250,7 @@ export function Picker({
         </div>
       </div>
       {/* a later page that failed keeps the takes and says so; a first read that failed is the empty state's */}
-      {error && !!takes?.length && (
-        <ErrorNote onRetry={() => fetchPage(next)}>{error}</ErrorNote>
-      )}
+      {error && !!takes?.length && <ErrorNote onRetry={() => fetchPage(next)}>{error}</ErrorNote>}
       <div className="min-h-40 flex-1 overflow-y-auto p-0.5">
         <div
           role="list"
@@ -292,7 +290,10 @@ export function Picker({
           </div>
         )}
         {error && !takes?.length && (
-          <div className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2" title={error}>
+          <div
+            className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2"
+            title={error}
+          >
             Didn&apos;t load
             <button type="button" className="chip" onClick={() => fetchPage(null)}>
               Retry

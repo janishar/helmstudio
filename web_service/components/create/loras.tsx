@@ -170,9 +170,7 @@ export function LoraRows({
                     >
                       <div className="flex flex-col gap-2">
                         <span className="flex justify-between text-[12px] text-t2">
-                          <label htmlFor={sid}>
-                            {strengthCaption(l).replace(/ · $/, "")}
-                          </label>
+                          <label htmlFor={sid}>{strengthCaption(l).replace(/ · $/, "")}</label>
                           <span className="mono text-t1">{s.toFixed(2)}</span>
                         </span>
                         <Range
@@ -190,7 +188,12 @@ export function LoraRows({
                           className="w-full accent-a1"
                         />
                         {mode && m && (
-                          <div role="group" aria-label="Mode" className="seg self-start" title={mode[1].help}>
+                          <div
+                            role="group"
+                            aria-label="Mode"
+                            className="seg self-start"
+                            title={mode[1].help}
+                          >
                             {(mode[1].enum ?? []).map((o) => (
                               <button
                                 key={o}
@@ -313,10 +316,12 @@ function Picker({
   function upload(files: File[], again?: number) {
     for (const file of files) {
       const key = again ?? ++seq.current;
-      const first = { key, file, state: { phase: "sending", name: file.name, progress: 0 } as const };
-      setUploads((u) =>
-        again ? u.map((x) => (x.key === key ? first : x)) : [...u, first],
-      );
+      const first = {
+        key,
+        file,
+        state: { phase: "sending", name: file.name, progress: 0 } as const,
+      };
+      setUploads((u) => (again ? u.map((x) => (x.key === key ? first : x)) : [...u, first]));
       void uploadLora(file, (state) => {
         if (state.phase === "done") {
           setUploads((u) => u.filter((x) => x.key !== key));
@@ -616,7 +621,10 @@ export function UploadTile({
 }) {
   const pct = u.phase === "sending" ? `${Math.round(u.progress * 100)}%` : "";
   return (
-    <li className="relative flex min-w-0 flex-col gap-1.5" title={u.phase === "failed" ? u.error : u.name}>
+    <li
+      className="relative flex min-w-0 flex-col gap-1.5"
+      title={u.phase === "failed" ? u.error : u.name}
+    >
       <i className="flex aspect-[16/10] flex-col items-center justify-center gap-1.5 rounded-field border border-dashed border-dash bg-s1 px-2 text-center text-[12px] text-t2 not-italic">
         {u.phase === "sending" ? (
           <>

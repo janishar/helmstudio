@@ -181,11 +181,11 @@ describe("Create on an audio workflow", () => {
     fireEvent.click(tile);
     const dialog = await screen.findByRole("dialog", { name: "Voice" });
     // RedesignCards 2.8 (open point 8 a): a tab per family with its count, the one that fits first, and Mine
-    expect(within(dialog).getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "echo 1",
-      "qwen3-tts 1",
-      "Mine 0 fit",
-    ]);
+    expect(
+      within(dialog)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["echo 1", "qwen3-tts 1", "Mine 0 fit"]);
     expect(within(dialog).getByRole("tab", { name: "echo 1" }).getAttribute("aria-selected")).toBe(
       "true",
     );
@@ -280,9 +280,7 @@ describe("Create on an audio workflow", () => {
     const d = await screen.findByRole("dialog", { name: "New voice" });
     const hear = within(d).getByRole("button", { name: "Hear it" });
     expect(hear.hasAttribute("disabled")).toBe(true);
-    expect(within(d).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(within(d).getByRole("button", { name: "Save" }).hasAttribute("disabled")).toBe(true);
     fireEvent.change(within(d).getByLabelText(/Describe the voice/), {
       target: { value: "Male, about 60" },
     });

@@ -3,7 +3,7 @@
 // insert at the caret, New element, edit, delete with Undo) and the editor (name, handle, group, text, 1-4
 // images from the gallery picker). Saved through /v1/studio/library.
 import { useEffect, useRef, useState } from "react";
-import { AtSign, Mic, Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
+import { AtSign, ChevronDown, Mic, Pencil, Plus, Trash2, UsersRound, X } from "lucide-react";
 import { key, openMenu, type Item as Entry } from "@/components/context-menu";
 import { useMenuTools } from "@/components/assistant/tools";
 import { Skeleton, EmptyState, ErrorNote, Info, Modal } from "@/components/kit";
@@ -99,9 +99,30 @@ export function ElementsPicker({
   onInsert: (handle: string) => void;
   inPrompt: string[];
 }) {
+  // RedesignCreateDeep CD8: New element and Edit element are the dialog's step 2, Back to the list
+  const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const close = () => {
+    setEditing(null);
+    onClose();
+  };
   return (
-    <Modal open={open} onClose={onClose} title="Elements" width="w-[min(94vw,700px)]">
-      <Picker onClose={onClose} onInsert={onInsert} inPrompt={inPrompt} />
+    <Modal
+      open={open}
+      onClose={close}
+      title={editing === "new" ? "New element" : editing ? "Edit element" : "Elements"}
+      back={editing ? () => setEditing(null) : undefined}
+      width="w-[min(94vw,700px)]"
+    >
+      <div hidden={!!editing}>
+        <Picker onClose={close} onInsert={onInsert} inPrompt={inPrompt} onEdit={setEditing} />
+      </div>
+      {editing && (
+        <Editor
+          key={editing === "new" ? "new" : editing.id}
+          item={editing === "new" ? undefined : editing}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </Modal>
   );
 }
@@ -110,10 +131,13 @@ function Picker({
   onClose,
   onInsert,
   inPrompt,
+  onEdit,
 }: {
   onClose: () => void;
   onInsert: (handle: string) => void;
   inPrompt: string[];
+  /** New element and Edit… open as the dialog's step 2 */
+  onEdit: (x: Item | "new") => void;
 }) {
   const lib = useLibrary();
   // elements and own looks share the 200 library items
@@ -122,7 +146,7 @@ function Picker({
   useEffect(() => void reloadLibrary(), []);
   const [group, setGroup] = useState<S<"LibraryGroup"> | "">("");
   const [q, setQ] = useState("");
-  const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const setEditing = onEdit;
   const [error, setError] = useState("");
   async function remove(e: Item) {
     try {
@@ -183,13 +207,6 @@ function Picker({
       the prompt.
     </>
   );
-  const editor = (
-    <ElementEditor
-      open={editing !== null}
-      onClose={() => setEditing(null)}
-      item={editing === "new" ? undefined : (editing ?? undefined)}
-    />
-  );
   return (
     <VisualPicker
       info={info}
@@ -241,7 +258,6 @@ function Picker({
               Cancel
             </button>
           </div>
-          {editor}
           {del.toast}
         </>
       }
@@ -405,6 +421,7 @@ function Editor({
             className={box}
             value={name}
             maxLength={80}
+            placeholder="Name"
             autoFocus
             onChange={(e) => setName(e.target.value)}
           />
@@ -444,61 +461,66 @@ function Editor({
           ))}
         </div>
       </div>
-      <div className="label flex flex-col gap-1.5">
-        <span className="flex justify-between">
-          Images
-          <span className="mono">
-            {images.length} / {MAX_IMAGES}
-          </span>
-        </span>
-        <ol aria-label="Images, in order" className="m-0 grid list-none grid-cols-4 gap-1.5 p-0">
-          {images.map((im, i) => (
-            <li
-              key={im.take_id}
-              className="relative aspect-square overflow-hidden rounded-lg bg-s1"
-            >
-              <img
-                loading="lazy"
-                decoding="async"
-                src={safeUrl(im.thumb_url)}
-                alt=""
-                className="size-full object-cover"
-              />
+      {/* RedesignCreateDeep CD8: Images | Voice side by side, then Text (i) */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="label flex flex-col gap-1.5">
+          <span className="flex items-center gap-2">
+            Images
+            <span className="mono">
+              {images.length} / {MAX_IMAGES}
+            </span>
+            <span className="grow" />
+            {images.length < MAX_IMAGES && (
               <button
                 type="button"
-                aria-label={`Remove image ${i + 1}`}
-                className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-s4 text-[12px] text-t1"
-                onClick={() => setImages(images.filter((x) => x.take_id !== im.take_id))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-          {images.length < MAX_IMAGES && (
-            <li>
-              <button
-                type="button"
-                className="aspect-square w-full rounded-lg border border-dashed border-dash text-[12px] text-t2"
+                aria-label="Add from gallery"
+                title="Add from gallery"
                 onClick={() => setPicking(true)}
+                className="grid size-7 place-items-center rounded-lg bg-s4 text-t1"
               >
-                Add
+                <Plus size={14} aria-hidden />
               </button>
-            </li>
+            )}
+          </span>
+          {images.length > 0 && (
+            <ol
+              aria-label="Images, in order"
+              className="m-0 grid list-none grid-cols-4 gap-1.5 p-0"
+            >
+              {images.map((im, i) => (
+                <li
+                  key={im.take_id}
+                  className="relative aspect-square overflow-hidden rounded-lg bg-s1"
+                >
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={safeUrl(im.thumb_url)}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove image ${i + 1}`}
+                    className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-s4 text-[12px] text-t1"
+                    onClick={() => setImages(images.filter((x) => x.take_id !== im.take_id))}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ol>
           )}
-        </ol>
+        </div>
+        {group === "character" && <ElementVoice value={voiceId} onChange={setVoiceId} handle={h} />}
       </div>
-      {group === "character" && (
-        <ElementVoice
-          value={voiceId}
-          onChange={setVoiceId}
-          handle={h}
-          name={name.trim() || "Name"}
-        />
-      )}
       <label className="label flex flex-col gap-1.5">
-        <span className="flex justify-between">
+        <span className="flex items-center">
           Text
-          <span className="mono">{[...text.trim()].length} / 2000</span>
+          <Info>
+            Words after the prompt, as &quot;Name, …&quot;: how it looks, what it wears. Takes
+            already made keep the version they used. {[...text.trim()].length} / 2000
+          </Info>
         </span>
         <TextArea
           expand="Text"
@@ -506,7 +528,7 @@ function Editor({
           rows={3}
           maxLength={2000}
           value={text}
-          placeholder="Words after the prompt"
+          placeholder="Words"
           onChange={(e) => setText(e.target.value)}
           className="resize-none rounded-field bg-s4 px-3 py-2 text-[13px] text-t1"
         />
@@ -558,12 +580,10 @@ function ElementVoice({
   value,
   onChange,
   handle,
-  name,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
   handle: string;
-  name: string;
 }) {
   const [open, setOpen] = useState(false);
   const voices = useVoices();
@@ -577,54 +597,37 @@ function ElementVoice({
       <span className="flex items-center">
         Voice
         <Info>
-          Characters only. In a dialogue script, each @handle line is spoken in its element&apos;s
-          voice. A deleted voice leaves the element with none.
+          Characters only. In a dialogue script, @{handle} speaks in this voice. A deleted voice
+          leaves the element with none.
         </Info>
       </span>
-      {value ? (
-        <div className="flex items-center gap-2 rounded-xl bg-s3 px-3 py-1.5 text-t1">
-          <span aria-hidden className="wave h-7 w-11 shrink-0 rounded-md" />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <small className="mono text-[11px] text-t2">Voice</small>
-            <b className="truncate text-[13px] font-semibold">
-              {name} · {v ? v.name : voices ? "gone" : "…"}
-            </b>
-            {sub && <small className="truncate text-[11px] text-t2">{sub}</small>}
-          </span>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className="chip h-7 rounded-lg"
-            onClick={() => setOpen(true)}
-          >
-            Change
-          </button>
-          <button
-            type="button"
-            aria-label="Remove the voice"
-            className="grid size-7 place-items-center rounded-lg text-t2"
-            onClick={() => onChange(null)}
-          >
-            <X size={16} aria-hidden />
-          </button>
-        </div>
-      ) : (
+      <span className="flex items-center gap-1.5">
         <button
           type="button"
           aria-haspopup="dialog"
+          title={sub || undefined}
           onClick={() => setOpen(true)}
-          className="flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-dash text-[13px] text-t1"
+          className="chip min-w-0 grow justify-between"
         >
-          <Mic size={16} aria-hidden />
-          Pick a voice
+          <span className="flex min-w-0 items-center gap-1.5">
+            <Mic size={14} aria-hidden className="shrink-0" />
+            <span className="truncate">
+              {value ? (v ? v.name : voices ? "gone" : "…") : "Pick"}
+            </span>
+          </span>
+          <ChevronDown size={12} aria-hidden className="shrink-0" />
         </button>
-      )}
-      <p className="m-0 text-[12px] text-t2">
-        In a dialogue script, @{handle} speaks in this voice:
-      </p>
-      <p className="mono m-0 rounded-field bg-s1 px-2.5 py-2 text-[12px] leading-[18px] text-t1">
-        @{handle} (quiet): You said you&apos;d be back by noon.
-      </p>
+        {value && (
+          <button
+            type="button"
+            aria-label="Remove the voice"
+            className="grid size-7 shrink-0 place-items-center rounded-lg text-t2"
+            onClick={() => onChange(null)}
+          >
+            <X size={14} aria-hidden />
+          </button>
+        )}
+      </span>
       <VoicePicker
         open={open}
         onClose={() => setOpen(false)}

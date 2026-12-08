@@ -211,16 +211,41 @@ export function LooksPicker({
   onChosen: (c: Chosen) => void;
   reason: (x: Item) => string | null;
 }) {
+  // RedesignCreateDeep CD8: New look and Edit look are the dialog's step 2, Back to the list (kept as it was)
+  const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const close = () => {
+    setEditing(null);
+    onClose();
+  };
   return (
-    <Modal open={!!group} onClose={onClose} title="Looks" width="w-[min(94vw,880px)]">
+    <Modal
+      open={!!group}
+      onClose={close}
+      title={editing === "new" ? "New look" : editing ? "Edit look" : "Looks"}
+      back={editing ? () => setEditing(null) : undefined}
+      width="w-[min(94vw,880px)]"
+    >
       {group && (
-        <Picker
-          start={group}
-          chosen={chosen}
-          onClose={onClose}
-          onChosen={onChosen}
-          reason={reason}
-        />
+        <>
+          <div hidden={!!editing}>
+            <Picker
+              start={group}
+              chosen={chosen}
+              onClose={close}
+              onChosen={onChosen}
+              reason={reason}
+              onEdit={setEditing}
+            />
+          </div>
+          {editing && (
+            <Editor
+              key={editing === "new" ? "new" : editing.id}
+              item={editing === "new" ? undefined : editing}
+              group={group}
+              onClose={() => setEditing(null)}
+            />
+          )}
+        </>
       )}
     </Modal>
   );
@@ -233,12 +258,15 @@ function Picker({
   onChosen,
   reason,
   inline,
+  onEdit,
 }: {
   start: Group;
   chosen: Chosen;
   onClose: () => void;
   onChosen: (c: Chosen) => void;
   reason: (x: Item) => string | null;
+  /** in a dialog: New look and Edit look open as its step 2 (else their own dialog) */
+  onEdit?: (x: Item | "new") => void;
   /** in the page (LooksSection): `start` is the group, picks apply at once; `prompt` fills Save current as look */
   inline?: { prompt: string };
 }) {
@@ -253,7 +281,9 @@ function Picker({
   const picks = inline ? chosen : local;
   const setPicks = (f: (p: Chosen) => Chosen) => (inline ? onChosen(f(chosen)) : setLocal(f));
   // a look being edited, "new", or "current" (Save current as look: a new look with the prompt as its text)
-  const [editing, setEditing] = useState<Item | "new" | "current" | null>(null);
+  const [editing, setEditingHere] = useState<Item | "new" | "current" | null>(null);
+  const setEditing = (x: Item | "new" | "current" | null) =>
+    onEdit && x && x !== "current" ? onEdit(x) : setEditingHere(x);
   const [error, setError] = useState("");
   async function remove(x: Item) {
     try {
@@ -360,7 +390,7 @@ function Picker({
   const editor = (
     <LookEditor
       open={editing !== null}
-      onClose={() => setEditing(null)}
+      onClose={() => setEditingHere(null)}
       item={typeof editing === "object" ? (editing ?? undefined) : undefined}
       group={group}
       text={editing === "current" ? inline?.prompt : undefined}
@@ -669,6 +699,18 @@ function Editor({
       setBusy(false);
     }
   }
+  const plus = (label: string, onClick: () => void) => (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={onClick}
+      className="grid size-7 place-items-center rounded-lg bg-s4 text-t1"
+    >
+      <Plus size={14} aria-hidden />
+    </button>
+  );
+  // RedesignCreateDeep CD8: Name, Group, Images | LoRAs with their +, Text (i), Cancel and Save
   return (
     <form onSubmit={save} noValidate className="flex flex-col gap-3.5">
       <label className="label flex flex-col gap-1.5">
@@ -677,15 +719,109 @@ function Editor({
           className={box}
           value={name}
           maxLength={80}
+          placeholder="Name"
           autoFocus
           onChange={(e) => setName(e.target.value)}
         />
       </label>
       <GroupButtons value={group} onChange={setGroup} />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="label flex flex-col gap-1.5">
+          <span className="flex items-center gap-2">
+            Images
+            <span className="mono">
+              {images.length} / {MAX_IMAGES}
+            </span>
+            <span className="grow" />
+            {images.length < MAX_IMAGES && plus("Add from gallery", () => setPicking("images"))}
+          </span>
+          {images.length > 0 && (
+            <ol
+              aria-label="Images, in order"
+              className="m-0 grid list-none grid-cols-4 gap-1.5 p-0"
+            >
+              {images.map((im, i) => (
+                <li
+                  key={im.take_id}
+                  className="relative aspect-square overflow-hidden rounded-lg bg-s1"
+                >
+                  <img
+                    loading="lazy"
+                    decoding="async"
+                    src={safeUrl(im.thumb_url)}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    aria-label={`Remove image ${i + 1}`}
+                    className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-s4 text-[12px] text-t1"
+                    onClick={() => setImages(images.filter((x) => x.take_id !== im.take_id))}
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+        <div className="label flex flex-col gap-1.5">
+          <span className="flex items-center gap-2">
+            LoRAs
+            <span className="mono">
+              {loras.length} / {MAX_LORAS}
+            </span>
+            <span className="grow" />
+            {loras.length < MAX_LORAS && plus("Add LoRA", () => setPicking("loras"))}
+          </span>
+          {loras.map((l) => (
+            <div
+              key={l.id}
+              className="flex flex-col gap-1 rounded-field bg-s1 px-2.5 py-1.5 text-t1"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-[12px]">{l.name}</span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <span className="mono text-[11px] text-t2">{l.strength.toFixed(2)}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${l.name}`}
+                    onClick={() => setLoras(loras.filter((x) => x.id !== l.id))}
+                    className="grid size-5 place-items-center rounded-md text-t2 hover:text-t1"
+                  >
+                    <X size={12} aria-hidden />
+                  </button>
+                </span>
+              </div>
+              <Range
+                min={0}
+                max={2}
+                step={0.05}
+                value={l.strength}
+                aria-label={`Strength of ${l.name}`}
+                aria-valuetext={l.strength.toFixed(2)}
+                onChange={(e) =>
+                  setLoras(
+                    loras.map((x) =>
+                      x.id === l.id
+                        ? { ...x, strength: Number(Number(e.target.value).toFixed(2)) }
+                        : x,
+                    ),
+                  )
+                }
+                className="w-full accent-a1"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
       <label className="label flex flex-col gap-1.5">
-        <span className="flex justify-between">
+        <span className="flex items-center">
           Text
-          <span className="mono">{[...text.trim()].length} / 2000</span>
+          <Info>
+            Words added after the prompt when the look is chosen. Takes already made keep the
+            version they used. {[...text.trim()].length} / 2000
+          </Info>
         </span>
         <TextArea
           expand="Text"
@@ -693,122 +829,25 @@ function Editor({
           rows={2}
           maxLength={2000}
           value={text}
-          placeholder="Words added after the prompt when the look is chosen"
+          placeholder="Words"
           onChange={(e) => setText(e.target.value)}
           className="resize-none rounded-field bg-s4 px-3 py-2 text-[13px] text-t1"
         />
       </label>
-      <div className="label flex flex-col gap-1.5">
-        <span className="flex justify-between">
-          Images
-          <span className="mono">
-            {images.length} / {MAX_IMAGES}
-          </span>
-        </span>
-        <ol aria-label="Images, in order" className="m-0 grid list-none grid-cols-4 gap-1.5 p-0">
-          {images.map((im, i) => (
-            <li
-              key={im.take_id}
-              className="relative aspect-square overflow-hidden rounded-lg bg-s1"
-            >
-              <img
-                loading="lazy"
-                decoding="async"
-                src={safeUrl(im.thumb_url)}
-                alt=""
-                className="size-full object-cover"
-              />
-              <button
-                type="button"
-                aria-label={`Remove image ${i + 1}`}
-                className="absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-s4 text-[12px] text-t1"
-                onClick={() => setImages(images.filter((x) => x.take_id !== im.take_id))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
-          {images.length < MAX_IMAGES && (
-            <li>
-              <button
-                type="button"
-                className="aspect-square w-full rounded-lg border border-dashed border-dash text-[12px] text-t2"
-                onClick={() => setPicking("images")}
-              >
-                Add from gallery
-              </button>
-            </li>
-          )}
-        </ol>
-      </div>
-      <div className="label flex flex-col gap-1.5">
-        <span className="flex justify-between">
-          LoRAs
-          <span className="mono">
-            {loras.length} / {MAX_LORAS}
-          </span>
-        </span>
-        {loras.map((l) => (
-          <div
-            key={l.id}
-            className="flex flex-col gap-2 rounded-field border border-s3 bg-s1 px-3 py-2.5 text-t1"
+      <div className="mfoot">
+        {(error || (problem && (name || item))) && (
+          <span
+            role={error ? "alert" : undefined}
+            className={`mfoot-st truncate ${error ? "text-bad" : ""}`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate">{l.name}</span>
-              <span className="flex shrink-0 items-center gap-1.5">
-                <span className="mono text-[12px] text-t2">{l.strength.toFixed(2)}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${l.name}`}
-                  onClick={() => setLoras(loras.filter((x) => x.id !== l.id))}
-                  className="grid size-[22px] place-items-center rounded-lg bg-s3 text-t2 hover:text-t1"
-                >
-                  <X size={12} aria-hidden />
-                </button>
-              </span>
-            </div>
-            <Range
-              min={0}
-              max={2}
-              step={0.05}
-              value={l.strength}
-              aria-label={`Strength of ${l.name}`}
-              aria-valuetext={l.strength.toFixed(2)}
-              onChange={(e) =>
-                setLoras(
-                  loras.map((x) =>
-                    x.id === l.id
-                      ? { ...x, strength: Number(Number(e.target.value).toFixed(2)) }
-                      : x,
-                  ),
-                )
-              }
-              className="w-full accent-a1"
-            />
-          </div>
-        ))}
-        {loras.length < MAX_LORAS && (
-          <button
-            type="button"
-            onClick={() => setPicking("loras")}
-            className="h-9 rounded-field border border-dashed border-dash bg-transparent text-[13px] text-t1"
-          >
-            Add LoRA
-          </button>
+            {error || problem}
+          </span>
         )}
-      </div>
-      <p className="m-0 text-[12px] text-t2">Takes already made keep the version they used.</p>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      {!error && problem && (name || item) && <p className="m-0 text-[12px] text-t2">{problem}</p>}
-      <div className="flex items-center justify-end gap-2">
-        <button type="button" className="chip bevel" onClick={onClose}>
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="chip bevel bg-a1 font-semibold text-on1"
-          disabled={!!problem || busy}
-        >
+        <button type="submit" className="key" disabled={!!problem || busy}>
           {busy ? "Saving…" : "Save"}
         </button>
       </div>

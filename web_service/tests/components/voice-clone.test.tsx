@@ -325,11 +325,11 @@ describe("The fit on ZONOS3", () => {
     const chips = await within(list).findByRole("group", { name: "Language" });
     expect(within(chips).getByRole("button", { name: "English" })).toBeTruthy();
     // RedesignCards 2.8: a tab per family with its count, the one that fits first
-    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "ZONOS3 10",
-      "Qwen3-TTS 1",
-      "Mine 0 fit",
-    ]);
+    expect(
+      within(list)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["ZONOS3 10", "Qwen3-TTS 1", "Mine 0 fit"]);
     expect(within(chips).getByRole("button", { name: "French" })).toBeTruthy();
     // the chips by their names, as the board
     expect(
@@ -343,9 +343,9 @@ describe("The fit on ZONOS3", () => {
     expect(within(list).queryByRole("button", { name: /^Ryan/ })).toBeNull();
     fireEvent.click(within(list).getByRole("tab", { name: "Qwen3-TTS 1" }));
     expect(within(list).getByText("None fit ZONOS3")).toBeTruthy();
-    expect(
-      within(list).getByRole("button", { name: /^Ryan/ }).getAttribute("aria-disabled"),
-    ).toBe("true");
+    expect(within(list).getByRole("button", { name: /^Ryan/ }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 
   it("Mine · N fit, why each fits, and the reason of one that does not", async () => {

@@ -676,7 +676,10 @@ function VoiceList({
   // RedesignCreateDeep CD10: a read that failed is the empty state's "Voices didn't load · Retry"
   const status = !items ? (
     error ? (
-      <div className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2" title={error}>
+      <div
+        className="flex min-h-25 flex-col items-center justify-center gap-2 text-t2"
+        title={error}
+      >
         Voices didn&apos;t load
         <button type="button" className="chip" onClick={() => void load()}>
           Retry
@@ -720,7 +723,9 @@ function VoiceList({
           label: "Voices",
           kind: "tab",
           options: [
-            ...groups.map((g) => [g.family, `${ctx.familyTitle(g.family)} ${g.voices.length}`] as const),
+            ...groups.map(
+              (g) => [g.family, `${ctx.familyTitle(g.family)} ${g.voices.length}`] as const,
+            ),
             ["mine", clips ? `Mine ${mineFit} fit` : `Mine ${mine.length}`] as const,
           ],
           value: tab,
@@ -769,9 +774,7 @@ function VoiceList({
             return (
               <li key={g.family} className="flex flex-col gap-2">
                 {/* a family none of whose voices fit says so once (each voice keeps its reason) */}
-                {!g.fits && (
-                  <span className="mono text-[11px] text-t2">None fit {wfTitle}</span>
-                )}
+                {!g.fits && <span className="mono text-[11px] text-t2">None fit {wfTitle}</span>}
                 {many && (
                   <div role="group" aria-label="Language" className="flex flex-wrap gap-1">
                     {[["", "All"], ...langs.map((l) => [l, languageName(l, g.family)])].map(
@@ -1358,9 +1361,7 @@ function Cloner({
         </span>
         {list.error && <ErrorNote>{list.error}</ErrorNote>}
         {list.takes && !takes.length && !up ? (
-          <p className="m-0 text-[13px] text-t2">
-            No clips yet
-          </p>
+          <p className="m-0 text-[13px] text-t2">No clips yet</p>
         ) : (
           <ul
             aria-label="Takes"
@@ -1486,7 +1487,6 @@ function Cloner({
             </div>
           </div>
           {err && <span className="mono text-[12px] text-bad">{err}</span>}
-
         </div>
       )}
       <label className="flex items-start gap-2.5 text-[13px]">
