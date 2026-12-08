@@ -425,6 +425,60 @@
       "peak_gb": "0.01"
     },
     {
+      "kind": "echo/split",
+      "title": "Split stems (fake)",
+      "family": "echo",
+      "params": [
+        {
+          "name": "source",
+          "type": "media",
+          "label": "Take",
+          "default": null,
+          "accepts": [
+            "audio"
+          ],
+          "max_s": 600,
+          "help": "The audio take."
+        },
+        {
+          "name": "delay_ms",
+          "type": "int",
+          "label": "Delay per step (ms)",
+          "default": 300,
+          "min": 0,
+          "max": 10000
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "vocals",
+          "type": "Audio"
+        },
+        {
+          "name": "drums",
+          "type": "Audio"
+        },
+        {
+          "name": "bass",
+          "type": "Audio"
+        },
+        {
+          "name": "other",
+          "type": "Audio"
+        },
+        {
+          "name": "guitar",
+          "type": "Audio"
+        },
+        {
+          "name": "piano",
+          "type": "Audio"
+        }
+      ],
+      "help": "Fake split: six tones as long as the source, one per stem (vocals, drums, bass, other, guitar, piano), 44.1 kHz stereo; a workflow takes 4 or 6."
+    },
+    {
       "kind": "echo/code",
       "title": "Code shot (fake)",
       "family": "echo",

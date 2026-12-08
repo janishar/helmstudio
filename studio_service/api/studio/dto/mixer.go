@@ -36,6 +36,13 @@ type MixTake struct {
 	Sound     *string                `json:"sound,omitempty"`
 	DurationS float64                `json:"duration_s"`
 	Sections  []gallery.AudioSection `json:"sections,omitempty"`
+	Stem      *string                `json:"stem,omitempty"`    // API 1.150: a stem's part
+	StemOf    *string                `json:"stem_of,omitempty"` // and its source take (the page groups by it)
+}
+
+// StemSplit is POST /takes/{id}/stems (API 1.150, contracts/README.md Stems): htdemucs (absent) or bs-roformer-sw.
+type StemSplit struct {
+	Model *string `json:"model"`
 }
 
 // MixSummary is a mix in the list.

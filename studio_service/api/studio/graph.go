@@ -22,7 +22,7 @@ const (
 	MaxDocBytes = 262144
 	// MaxOutputs is the most output nodes a workflow may run: a run's work budget, as each output pulls its own chain.
 	// ponytail: a node count, not GPU time; a per-run wall-clock limit if a kind ever chains heavy stages behind one output
-	MaxOutputs = 4
+	MaxOutputs = 6 // 4 before API 1.150 (a split's 6 stems)
 )
 
 // runOnly are the codes that block running only; every other code blocks saving (and running).

@@ -1,0 +1,119 @@
+{
+ "schema_version": 1,
+ "host": "mac",
+ "env": "native",
+ "published_at": "2026-11-21T10:00:00Z",
+ "published_by": "runner native 0.3.0",
+ "workflows": [
+  {
+   "id": "split",
+   "title": "Split stems",
+   "family": "stems",
+   "env": "native",
+   "media": "audio",
+   "nodes": {
+    "model": {
+     "kind": "stems/model",
+     "params": {
+      "variant": "htdemucs",
+      "precision": "fp16"
+     }
+    },
+    "split": {
+     "kind": "stems/split",
+     "in": {
+      "model": "model.model"
+     },
+     "params": {
+      "source": null
+     }
+    },
+    "vocals": {
+     "kind": "output",
+     "in": {
+      "media": "split.vocals"
+     }
+    },
+    "drums": {
+     "kind": "output",
+     "in": {
+      "media": "split.drums"
+     }
+    },
+    "bass": {
+     "kind": "output",
+     "in": {
+      "media": "split.bass"
+     }
+    },
+    "other": {
+     "kind": "output",
+     "in": {
+      "media": "split.other"
+     }
+    }
+   }
+  },
+  {
+   "id": "split-6",
+   "title": "Split stems (6)",
+   "family": "stems",
+   "env": "native",
+   "media": "audio",
+   "nodes": {
+    "model": {
+     "kind": "stems/model",
+     "params": {
+      "variant": "bs-roformer-sw",
+      "precision": "fp16"
+     }
+    },
+    "split": {
+     "kind": "stems/split",
+     "in": {
+      "model": "model.model"
+     },
+     "params": {
+      "source": null
+     }
+    },
+    "vocals": {
+     "kind": "output",
+     "in": {
+      "media": "split.vocals"
+     }
+    },
+    "drums": {
+     "kind": "output",
+     "in": {
+      "media": "split.drums"
+     }
+    },
+    "bass": {
+     "kind": "output",
+     "in": {
+      "media": "split.bass"
+     }
+    },
+    "other": {
+     "kind": "output",
+     "in": {
+      "media": "split.other"
+     }
+    },
+    "guitar": {
+     "kind": "output",
+     "in": {
+      "media": "split.guitar"
+     }
+    },
+    "piano": {
+     "kind": "output",
+     "in": {
+      "media": "split.piano"
+     }
+    }
+   }
+  }
+ ]
+}

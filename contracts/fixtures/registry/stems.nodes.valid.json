@@ -1,0 +1,121 @@
+{
+ "schema_version": 1,
+ "host": "mac",
+ "env": "native",
+ "published_at": "2026-11-21T10:00:00Z",
+ "published_by": "runner native 0.3.0",
+ "nodes": [
+  {
+   "kind": "stems/model",
+   "title": "Stems",
+   "family": "stems",
+   "params": [
+    {
+     "name": "variant",
+     "type": "enum",
+     "enum": [
+      "htdemucs",
+      "bs-roformer-sw"
+     ],
+     "default": "htdemucs",
+     "label": "Model"
+    },
+    {
+     "name": "precision",
+     "type": "enum",
+     "enum": [
+      "fp16"
+     ],
+     "default": "fp16",
+     "label": "Precision",
+     "help": "Loaded as stored by the child process, which runs both in float32. Not a choice."
+    }
+   ],
+   "inputs": [],
+   "outputs": [
+    {
+     "name": "model",
+     "type": "Model"
+    }
+   ],
+   "help": "htdemucs: 4 stems, vocals, drums, bass, other. BS-Roformer-SW: 6, adding guitar and piano; cleaner, slower."
+  },
+  {
+   "kind": "stems/split",
+   "title": "Split stems",
+   "family": "stems",
+   "params": [
+    {
+     "name": "source",
+     "type": "media",
+     "label": "Take",
+     "default": null,
+     "accepts": [
+      "audio"
+     ],
+     "max_s": 600,
+     "help": "The audio take, up to 600 s."
+    }
+   ],
+   "inputs": [
+    {
+     "name": "model",
+     "type": "Model"
+    }
+   ],
+   "outputs": [
+    {
+     "name": "vocals",
+     "type": "Audio"
+    },
+    {
+     "name": "drums",
+     "type": "Audio"
+    },
+    {
+     "name": "bass",
+     "type": "Audio"
+    },
+    {
+     "name": "other",
+     "type": "Audio"
+    },
+    {
+     "name": "guitar",
+     "type": "Audio"
+    },
+    {
+     "name": "piano",
+     "type": "Audio"
+    }
+   ],
+   "component": "whole model",
+   "help": "Splits the take into stems, each a take as long as the source (44.1 kHz stereo): htdemucs vocals, drums, bass, other; BS-Roformer-SW also guitar and piano.",
+   "phases": [
+    {
+     "id": "load",
+     "label": "Load model"
+    },
+    {
+     "id": "separate",
+     "label": "Separate"
+    }
+   ],
+   "peak_gb": "4"
+  },
+  {
+   "kind": "output",
+   "title": "Output",
+   "family": null,
+   "params": [],
+   "inputs": [
+    {
+     "name": "media",
+     "type": "Media"
+    }
+   ],
+   "outputs": [],
+   "help": "Stores its input as a run output: an image, a video or (from API 1.30) an audio take."
+  }
+ ]
+}

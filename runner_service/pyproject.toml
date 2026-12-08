@@ -49,6 +49,9 @@ revoice = [
     "pydub==0.25.1",
     "audioop-lts",  # pydub needs audioop, gone from the stdlib in 3.13
     "matplotlib>=3.9",
+    # the stems pack's child (plan 64 phase 6) on the same extra: demucs above for htdemucs; BS-Roformer-SW is our own
+    # model code (packs/stems/child/roformer.py) on einops (the torch extra) and this
+    "rotary-embedding-torch>=0.9.2",
 ]
 # the seedvr2 pack's child (plan 48: SeedVR2 through core ComfyUI's own nodes) on the runner's own torch: only what
 # ComfyUI v0.46.4's SeedVR2 path imports beyond the runner's set (the test of 2026-11-30: no runner pin moved).

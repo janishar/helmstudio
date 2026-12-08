@@ -402,7 +402,7 @@ VOICE_SOURCES = {
     "design": "this workflow cannot use a designed voice",
 }  # README, Voices: voice fit (voice_reason), the runner's backstop
 SPEECH_CPS = 15  # README, Voices: memory: planned speech is 15 characters a second
-MAX_NODES, MAX_BYTES, MAX_OUTPUTS = 64, 262144, 4
+MAX_NODES, MAX_BYTES, MAX_OUTPUTS = 64, 262144, 6  # outputs: 4 before API 1.150 (6 stems)
 SINKS = (
     "output",
     "answer",

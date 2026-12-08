@@ -103,6 +103,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
 	group.POST("/takes/:id/revoice", c.revoiceHandler)
 	group.POST("/takes/:id/upscale", c.upscaleHandler) // API 1.124: Upscale
+	group.POST("/takes/:id/stems", c.stemsHandler)     // API 1.150: Split stems
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -871,6 +872,16 @@ func (c *controller) revoiceHandler(ctx *gin.Context) {
 		out, err = c.service.Revoice(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
 	}
 	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// stemsHandler: POST /takes/{id}/stems — 202 with the split run (API 1.150).
+func (c *controller) stemsHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.StemSplit](ctx, false)
+	var run dto.Run
+	if err == nil {
+		run, err = c.service.SplitStems(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	}
+	reply(ctx, http.StatusAccepted, run, err)
 }
 
 // upscaleHandler: POST /takes/{id}/upscale — 202 with the upscale run, or 200 with its plan (plan: true; API 1.124).

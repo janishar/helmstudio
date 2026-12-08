@@ -1286,6 +1286,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/takes/{take_id}/stems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.150: split an audio take into stems (a run whose takes are the stems)
+         * @description contracts/README.md, Stems (plan 64 phase 6). `htdemucs` (default): 4 stems, vocals, drums, bass, other;
+         *     `bs-roformer-sw`: 6, adding guitar and piano. Runs `split` or `split-6` (the stems pack's; the fakes
+         *     `echo-split`, `echo-split-6`) in the take's session, else the caller's newest. Each stem is a take of the
+         *     run in that order: an audio take (sound class `music`) titled `<original> · <Stem>`, `parents` the take,
+         *     `audio.stem` its part and `audio.stem_of` the take. 404 the take unknown, another user's, deleted or not
+         *     ready; 409 `Can't split: no runner that can split is on; start the Mac's runner and ask again.`,
+         *     `Can't split: <model> is not on this Mac; download it in Models and ask again.`, `open Create once first:
+         *     Split needs a session`, the open-runs cap; 422 `Not audio`, `Over 600 s`, `Already a stem`.
+         */
+        post: operations["studioSplitStems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/takes/{take_id}/upscale": {
         parameters: {
             query?: never;
@@ -6886,6 +6913,13 @@ export interface components {
             channels?: 1 | 2;
             /** @description from 1.79, a song with tagged lyrics only (from evt.run.output `audio.sections`): its parts in order; the stage draws them as section markers (a click seeks; Repaint takes a section's range) */
             sections?: components["schemas"]["AudioSection"][];
+            /** @description from 1.150, a stem only (from evt.run.output `audio.stem`): its part (contracts/README.md, Stems) */
+            stem?: components["schemas"]["MixStem"];
+            /**
+             * Format: uuid
+             * @description from 1.150, a stem only: the take it was split from (its first parent)
+             */
+            stem_of?: string;
         };
         /** @description from 1.79: one part of a song (defs `section`): its lyrics tag, [start_s, end_s) in the take's own seconds */
         AudioSection: {
@@ -11701,6 +11735,16 @@ export interface components {
          */
         MixStem: "vocals" | "drums" | "bass" | "guitar" | "piano" | "other";
         /**
+         * @description from 1.150: htdemucs 4 stems (vocals, drums, bass, other); bs-roformer-sw 6 (plus guitar, piano)
+         * @default htdemucs
+         * @enum {string}
+         */
+        StemModel: "htdemucs" | "bs-roformer-sw";
+        /** @description from 1.150: POST /v1/studio/takes/{take_id}/stems (contracts/README.md, Stems) */
+        StemSplit: {
+            model?: components["schemas"]["StemModel"];
+        };
+        /**
          * @description the strip's and clips' colour; absent: by stem, else by place
          * @enum {string}
          */
@@ -11857,6 +11901,13 @@ export interface components {
             duration_s: number;
             /** @description a song's tagged parts */
             sections?: components["schemas"]["AudioSection"][];
+            /** @description from 1.150: a stem's part (AudioInfo.stem) */
+            stem?: components["schemas"]["MixStem"];
+            /**
+             * Format: uuid
+             * @description from 1.150: a stem's source take; the page groups tracks whose takes share it
+             */
+            stem_of?: string;
         };
         Mix: {
             /** Format: uuid */
@@ -15101,6 +15152,38 @@ export interface operations {
                 };
             };
             /** @description the held run */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioSplitStems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StemSplit"];
+            };
+        };
+        responses: {
+            /** @description the split run, queued */
             202: {
                 headers: {
                     [name: string]: unknown;

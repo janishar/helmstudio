@@ -73,6 +73,7 @@ func (s *Service) mixTakes(ctx context.Context, tx pgx.Tx, ownerID string, ids [
 		}
 		if td.Audio != nil {
 			mt.DurationS, mt.Sections = td.Audio.DurationS, td.Audio.Sections
+			mt.Stem, mt.StemOf = td.Audio.Stem, td.Audio.StemOf // API 1.150
 		}
 		out[id], kinds[id] = mt, t.Kind
 	}
@@ -202,7 +203,8 @@ func (s *Service) ListMixes(ctx context.Context, caller common.Caller, page Page
 	return out, err
 }
 
-// fromTakes is a mix of a track per take, its clip the whole take at 0:00, named by the take.
+// fromTakes is a mix of a track per take, its clip the whole take at 0:00, named by the take; a stem's (API 1.150)
+// named by its part (Vocals) with its stem set.
 func fromTakes(ids []string, takes map[string]dto.MixTake, kinds map[string]string) (mixer.Doc, error) {
 	d := mixer.Empty()
 	for i, id := range ids {
@@ -222,8 +224,11 @@ func fromTakes(ids []string, takes map[string]dto.MixTake, kinds map[string]stri
 		if r := []rune(name); len(r) > 80 {
 			name = string(r[:80])
 		}
+		if t.Stem != nil {
+			name = strings.ToUpper((*t.Stem)[:1]) + (*t.Stem)[1:]
+		}
 		out := math.Floor(min(t.DurationS, mixer.MaxSeconds)*1000) / 1000
-		d.Tracks = append(d.Tracks, &mixer.Track{ID: fmt.Sprintf("t%d", i+1), Name: name,
+		d.Tracks = append(d.Tracks, &mixer.Track{ID: fmt.Sprintf("t%d", i+1), Name: name, Stem: t.Stem,
 			Clips: []*mixer.Clip{{ID: fmt.Sprintf("c%d", i+1), TakeID: id, Out: out}}})
 	}
 	return d, nil

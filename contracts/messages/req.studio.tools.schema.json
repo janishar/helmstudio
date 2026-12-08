@@ -181,6 +181,7 @@
       "find_speakers",
       "revoice",
       "upscale",
+      "split_stems",
       "code_styles",
       "code_style_guide",
       "make_code_shot",
@@ -610,6 +611,22 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/upscale/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "split_stems"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/split_stems/input"
        }
       }
      }
@@ -1304,6 +1321,7 @@
       "find_speakers",
       "revoice",
       "upscale",
+      "split_stems",
       "code_styles",
       "code_style_guide",
       "make_code_shot",
@@ -1801,6 +1819,25 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/upscale/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "split_stems"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/split_stems/output"
        }
       }
      }

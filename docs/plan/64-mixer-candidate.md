@@ -247,6 +247,46 @@ last; a lane replaces the control it automates.
 Mute and solo: a mix or master plays the tracks not muted (soloed ones when any is soloed); stems and send each
 unmuted track alone (its own copy of the reverb bus).
 
+Phase 6, stems (2026-12-08, branch feat/mixer-stems from feat/mixer-store; API 1.150; contracts/README.md, Stems).
+`POST /v1/studio/takes/{take_id}/stems {model}` runs workflow `split` (htdemucs, 4 stems) or `split-6`
+(BS-Roformer-SW, 6) of a new `stems` pack (runtime native, a child process on the runner's venv like Revoice); each
+output is a take tagged `audio.stem`, filed by studio with `stem_of` (the source take) as a music take titled
+`<song> · <Stem>`; tool `split_stems` (assistant and mcp). Decisions:
+
+- A pack of its own (`stems`), not a stage of Revoice: Revoice's variant needs its 3 GB of speaker and voice models
+  to be present; the stems pack's variants are the two separators. htdemucs reads the folder Revoice reads
+  (`~/GenAI/models/htdemucs`), so nothing new is downloaded for 4 stems.
+- BS-Roformer-SW runs on our own model code (`packs/stems/child/roformer.py`, from the paper and the checkpoint's
+  layout: the state dict loads by name; strict by name, the rotary tables rebuilt). Built from the published config
+  it has 174,656,500 weights (698.6 MB in float32 against the checkpoint's 699.4 MB), its self-check (shapes, a
+  state dict round trip, the overlap-add) passes; the real weights have not been loaded (not downloaded).
+- `rotary-embedding-torch` 0.9.2 joins the runner's `revoice` extra (one sync line for the Mac app; demucs is
+  there already); plan 14 row.
+- The stem tag rides on the output: `evt.run.output` `audio.stem` (the runner's Audio value `stem`); studio keeps it
+  only on a split workflow's output and adds `stem_of` itself (the run's source take). No migration: `takes.audio`
+  holds both.
+- A run may now have 6 output nodes (was 4: a split's 6 stems are one stage's outputs); check_graph, runner, studio
+  and web move together.
+- Stems are sound class `music`; a split workflow is never listed nor offered (as Revoice's and Upscale's); a stem is
+  not split again (422 `Already a stem`).
+- The Mixer side: `MixTake.stem` and `stem_of`; `create_mix` names a stem's track by its part with `stem` set; the
+  page groups tracks whose takes share `stem_of` (MX2's "grouped under the source take"). No MixDoc field was
+  needed: the grouping is read from the takes.
+- No card for `split_stems` (seconds to minutes of GPU, nothing lost), as `find_speakers`.
+- Not measured: time and peak of either model on this pack (`peak_gb` "4" is a placeholder, as the pack's comment
+  says); measure once the owner OKs the download.
+
+**Waiting for the owner's OK: the BS-Roformer-SW download (~0.7 GB)**, to the T9 and linked into the models folder:
+
+```sh
+hf download enerjazzer/BS-ROFO-SW-Fixed BS-Rofo-SW-Fixed.ckpt BS-Rofo-SW-Fixed.yaml \
+  --revision a443a2985534b3bc815ef54a5d446c6a0390f974 --local-dir "/Volumes/ALI T9/models/BS-Roformer-SW" \
+  && ln -s "/Volumes/ALI T9/models/BS-Roformer-SW" ~/GenAI/models/BS-Roformer-SW
+```
+
+(or Models › Stems › BS-Roformer-SW › Download, which asks to accept its licence note: unknown, a mirror). The
+runner then needs `uv sync --extra torch --extra revoice --extra seedvr2` once for rotary-embedding-torch.
+
 ## Alternatives (2026-12-08)
 
 Owner: "any other laternaitive to this repo any where similar features". Research only. Copy = can code go into our

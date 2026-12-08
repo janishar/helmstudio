@@ -1,0 +1,98 @@
+{
+ "schema_version": 1,
+ "host": "mac",
+ "env": "native",
+ "published_at": "2026-11-21T10:00:00Z",
+ "published_by": "runner native 0.3.0",
+ "models": [
+  {
+   "id": "stems-v1",
+   "family": "stems",
+   "title": "Stems",
+   "media": [
+    "audio"
+   ],
+   "runtimes": [
+    {
+     "runtime": "native",
+     "env": "native",
+     "devices": [
+      "mps",
+      "cuda"
+     ]
+    }
+   ],
+   "variants": [
+    {
+     "id": "htdemucs",
+     "presence": "present",
+     "bytes": 84141932,
+     "precisions": [
+      "fp16"
+     ],
+     "title": "htdemucs",
+     "dir": "htdemucs",
+     "files": [
+      {
+       "path": "955717e8-8726e21a.th",
+       "bytes": 84141911,
+       "component": "htdemucs"
+      },
+      {
+       "path": "htdemucs.yaml",
+       "bytes": 21
+      }
+     ],
+     "components": [
+      {
+       "component": "htdemucs",
+       "from_variant": "htdemucs",
+       "precisions": [
+        "fp16"
+       ],
+       "bytes": 84141911
+      }
+     ]
+    },
+    {
+     "id": "bs-roformer-sw",
+     "presence": "missing",
+     "precisions": [
+      "fp16"
+     ],
+     "title": "BS-Roformer-SW",
+     "dir": "BS-Roformer-SW",
+     "source": {
+      "repo": "enerjazzer/BS-ROFO-SW-Fixed",
+      "revision": "a443a2985534b3bc815ef54a5d446c6a0390f974",
+      "allow_patterns": [
+       "BS-Rofo-SW-Fixed.ckpt",
+       "BS-Rofo-SW-Fixed.yaml"
+      ],
+      "licence": "bs-roformer-sw",
+      "must_accept": true,
+      "gated": false,
+      "bytes": 699416765
+     },
+     "components": [
+      {
+       "component": "roformer",
+       "from_variant": "bs-roformer-sw",
+       "precisions": [
+        "fp16"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "licences": [
+  {
+   "id": "bs-roformer-sw",
+   "title": "BS-Roformer-SW weights: licence unknown (a mirror of a deleted repo)",
+   "url": "https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed",
+   "text": "Split stems (6) downloads the BS-Roformer-SW weights (about 0.7 GB) from a mirror on Hugging Face\n(enerjazzer/BS-ROFO-SW-Fixed). Their licence is not stated: the mirror says \"unknown\", its origin repo was deleted,\nand one model index lists CC BY-NC-SA 4.0 (no commercial use). The code that runs them is helmstudio's own.\n\nBy accepting you confirm that you have checked whether you may use these weights and will use them as their owner\nallows.\n"
+  }
+ ]
+}
