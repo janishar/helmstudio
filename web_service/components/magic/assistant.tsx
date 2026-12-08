@@ -13,7 +13,8 @@ import { useRegistry, type ScreenSpec, type ServerCards } from "@/components/ass
 import type { Proposal } from "@/components/magic/lanes";
 import type { S } from "@/lib/api";
 import { done, failed } from "@/lib/assistant";
-import { apply, secs, type Block, type Doc, type Op } from "@/lib/magic";
+import { apply, secs, statusOf, type Block, type Doc, type Op } from "@/lib/magic";
+import { stages } from "@/lib/magic-script";
 
 type Card = S<"AssistantCard">;
 type Rev = S<"MagicRevisionItem">;
@@ -210,6 +211,15 @@ export function magicTools(c: {
       })),
       selection: c.sel.map((id) => ({ id, name: name(id) ?? id })),
       playhead_s: Math.round((c.frame / fps) * 100) / 100,
+      // plan 62 MD1: the stages, each a thing with a menu (`stage:<id>`: Open, Run this stage)
+      stages: stages(
+        c.doc,
+        (b) => {
+          const a = c.act?.();
+          return !!a && statusOf(a.doc, b, a.takes).s === "done";
+        },
+        (f) => secs(f, fps),
+      ).map((s) => ({ on: `stage:${s.id}`, name: s.name, count: s.count, done: s.done })),
     }),
     // plan 46: the board's menus are its action list
     menu: (on) => {
