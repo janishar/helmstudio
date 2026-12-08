@@ -16,6 +16,7 @@ import {
   mentionParts,
   plainAnswer,
   plainError,
+  repeats,
   stepSummary,
   timecode,
   undoName,
@@ -460,6 +461,21 @@ describe("answers that read well (alpha.2 items 21, 22, 24, 25)", () => {
       ]),
     ).toBe("4 steps · 5 takes · 1 memory");
     expect(stepSummary([{ text: "Opened Create" }])).toBe("1 step");
+    // the same done read twice in a row is one line ×2; an Undo-able or failed one keeps its own
+    const r = (text: string, more = {}) => ({ text, status: "done", ...more });
+    const read = r("Reading the board");
+    expect(
+      repeats([
+        read,
+        read,
+        read,
+        r("Set a dissolve", { undo: true }),
+        r("Set a dissolve", { undo: true }),
+      ]).map((x) => `${x.l.text} ${x.n}`),
+    ).toEqual(["Reading the board 3", "Set a dissolve 1", "Set a dissolve 1"]);
+    expect(repeats([read, r("Reading the board", { status: "failed" })]).map((x) => x.n)).toEqual([
+      1, 1,
+    ]);
     expect(undoName("Set Lighting: Blue hour")).toBe("Set Lighting: Blue hour");
     expect(undoName("Generated Elias at the window · 4 takes")).toBe(
       "Generated Elias at the window",

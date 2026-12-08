@@ -81,6 +81,7 @@ import {
   modelName,
   noticeText,
   plainError,
+  repeats,
   stepSummary,
   tabClientId,
   tabOpen,
@@ -1179,7 +1180,7 @@ function CheckRow({ c }: { c: NonNullable<Line["check"]> }) {
   );
 }
 
-function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
+function LineRow({ l, a, n = 1 }: { l: Line; a: AssistantApi; n?: number }) {
   const [wide, setWide] = useState(false);
   if (l.check) return <CheckRow c={l.check} />;
   const off = !!a.undone[l.id];
@@ -1249,6 +1250,7 @@ function LineRow({ l, a }: { l: Line; a: AssistantApi }) {
           text
         )}
         {raw && <RawDetails raw={raw} />}
+        {n > 1 && <span className="text-t2"> ×{n}</span>}
       </span>
       {off && l.take_ids && (
         <span className="text-t2" style={{ flex: "none" }}>
@@ -1284,8 +1286,8 @@ function Lines({
 }) {
   return (
     <ul className="al" aria-label="What it did">
-      {lines.map((l) => (
-        <LineRow key={l.id} l={l} a={a} />
+      {repeats(lines).map(({ l, n }) => (
+        <LineRow key={l.id} l={l} a={a} n={n} />
       ))}
       {more > 0 && (
         <li>
