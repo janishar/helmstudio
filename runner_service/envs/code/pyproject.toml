@@ -15,6 +15,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pyyaml>=6.0.3",
     "huggingface-hub>=2.4.0,<3",  # imported by the core (core/download.py); the code env downloads nothing
+    "resvg-py==0.5.0",  # the core's SVG posters (core/svg.py), as ../../pyproject.toml
     "numpy>=2.5.4",  # the goldens' frame compare (tests) and the core's media helpers
     "playwright==1.64.1",  # the same as web's @playwright/test: Chromium build 1248 serves both (plan 59 calls)
     "psutil>=7.2.2",  # the browsers' memory watch

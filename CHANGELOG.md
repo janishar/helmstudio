@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-alpha.13.1 (2026-12-09)
+
+A fix release.
+
+### Fixed
+
+- **Mac app:** in 0.1.0-alpha.13 the mlx and code runners stopped on start ("No module named resvg_py"): the SVG
+  library is now in every runner environment.
+
 ## 0.1.0-alpha.13 (2026-12-09)
 
 The Mixer, Image → SVG, and video and any PDF for the Assistant.
