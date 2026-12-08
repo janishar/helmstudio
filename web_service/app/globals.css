@@ -161,7 +161,35 @@
       ),
       repeating-linear-gradient(118deg, rgba(255, 255, 255, 0.014) 0 1px, transparent 1px 4px);
   }
+  /* no browser default outline anywhere (owner, alpha.12 row 43): audio, video, a dialog, a container focused by
+     script show none; a control's key focus is our 2 px a1 ring */
+  :focus,
   :focus-visible {
+    outline: none;
+  }
+  :is(
+    a[href],
+    button,
+    input,
+    select,
+    textarea,
+    summary,
+    [contenteditable],
+    [tabindex]:not([tabindex^="-"]),
+    [role="button"],
+    [role="link"],
+    [role="tab"],
+    [role="menuitem"],
+    [role="menuitemcheckbox"],
+    [role="menuitemradio"],
+    [role="option"],
+    [role="switch"],
+    [role="checkbox"],
+    [role="radio"],
+    [role="slider"],
+    [role="gridcell"],
+    [role="treeitem"]
+  ):focus-visible {
     outline: 2px solid var(--a1);
     outline-offset: 2px;
   }

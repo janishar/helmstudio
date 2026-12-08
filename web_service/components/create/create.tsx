@@ -2731,7 +2731,9 @@ export function Create({
             />
           )
         ) : inGrid ? (
-          <div className="panel relative flex min-h-[180px] grow flex-col bg-inset px-6 pt-[68px] pb-6">
+          <div
+            className={`panel relative flex ${stageMin(true)} grow flex-col bg-inset px-6 pt-[68px] pb-6`}
+          >
             <div className="absolute inset-x-4 top-4 flex flex-wrap items-center justify-between gap-2">
               <span className="mono rounded-lg bg-s2/90 px-2.5 py-1.5 text-[12px]">
                 {[
@@ -2771,7 +2773,8 @@ export function Create({
             <div
               role="group"
               aria-label="Variations"
-              className="mx-auto grid w-full max-w-[860px] grid-cols-2 gap-3"
+              // more than fit: they scroll in the stage (alpha.12 row 43)
+              className="mx-auto grid min-h-0 w-full max-w-[860px] grid-cols-2 gap-3 overflow-y-auto p-0.5"
             >
               {[...gridRuns]
                 .sort((a, b) => variations!.runs.indexOf(a.id) - variations!.runs.indexOf(b.id))
@@ -3215,7 +3218,9 @@ export function Create({
           </div>
         ) : (
           <div
-            className={`flex shrink-0 flex-wrap items-stretch gap-2.5 ${empty ? "w-full max-w-[860px] self-center" : ""}`}
+            // a short window: the composer gives way to the stage (its lyrics scroll in themselves), so the page
+            // never scrolls (alpha.12 row 43)
+            className={`flex min-h-0 items-stretch gap-2.5 ${empty ? "w-full max-w-[860px] shrink-0 self-center" : ""}`}
           >
             <form
               onSubmit={generate}
@@ -3861,6 +3866,10 @@ function sizeOf(run: Run, workflow?: S<"Workflow">) {
   return { w: v(c.width, c.w), h: v(c.height, c.h) };
 }
 
+/** The least a stage shrinks to in a short window (alpha.12 rows 39, 43): an audio take's player (sections, the
+ * waveform at 56 px or more, the play row) under its top line needs 300 px; a picture scales to 180. */
+export const stageMin = (audio: boolean) => (audio ? "min-h-[300px]" : "min-h-[180px]");
+
 /** The stage: the take as large as fits (with its star), the run's state, or the empty-state headline. */
 function Stage({
   run,
@@ -3960,8 +3969,8 @@ function Stage({
   const said = node ? `Running ${node}` : label;
   return (
     <div
-      // a code shot's stage is 300 px at least (docs/mock/CodeShots.dc.html frame 4: its strips and composer fit 900)
-      className={`panel relative min-h-[180px] grow bg-inset ${over ? "outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
+      // a picture's stage shrinks to 180 px (alpha.12 row 39); an audio take's to what its player needs (row 43)
+      className={`panel relative ${stageMin(sound)} grow bg-inset ${over ? "outline-2 -outline-offset-4 outline-a1 outline-dashed" : ""}`}
       onContextMenu={onMenu}
       onDragOver={(e) => {
         if (!onDrop || !carriesImage(e.dataTransfer)) return;

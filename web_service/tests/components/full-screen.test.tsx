@@ -45,4 +45,30 @@ describe("FullScreen's arrow keys", () => {
     fireEvent.contextMenu(screen.getByRole("dialog", { name: "Take 1" }));
     expect(onMenu).toHaveBeenCalledTimes(2);
   });
+
+  it("a sound plays as Create's stage plays it: its cover, the waveform, play, Loop; no bare audio bar (row 43)", () => {
+    const song = {
+      id: "s1",
+      kind: "audio",
+      url: "/files/u/a.mp3",
+      title: "Take 1",
+      source: "generated",
+      sound: "music",
+      audio: { duration_s: 300 },
+    } as unknown as S<"Take">;
+    const onStep = vi.fn();
+    const { container } = render(
+      <FullScreen take={song} onClose={() => undefined} onStep={onStep} />,
+    );
+    expect(container.querySelector("audio[controls]")).toBeNull();
+    expect(screen.getByRole("group", { name: "Waveform of the take" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Play" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Loop" })).toBeTruthy();
+    expect(screen.getByText("0:00 / 5:00")).toBeTruthy();
+    // ‹ ›, ★ and × kept
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(onStep).toHaveBeenCalledWith(1);
+    expect(screen.getByRole("button", { name: "Star" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close full screen" })).toBeTruthy();
+  });
 });
