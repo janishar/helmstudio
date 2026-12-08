@@ -3,8 +3,8 @@ before it is stored, and its PNG poster drawn from the sanitised text (resvg: no
 
 The sanitiser is an allow-by-default tree walk over the stdlib parser with every active or outward part removed: a
 DOCTYPE or entity is refused before parsing (no entity expansion at all); script, foreignObject, embedded documents,
-media and SMIL elements go; every on* attribute goes; an href that is not `#…` or an inline raster image goes; a
-`url(…)` that is not `url(#…)` and any `@import` take their attribute or <style> element with them."""
+media, SMIL and elements of other namespaces go; attributes of other namespaces (but xlink and xml) go; every on* attribute goes; an href that is not `#…` or an inline raster image goes; a
+`url(…)` that is not `url(#…)`, a CSS escape, any at-rule and image-set() take their attribute or <style> element with them."""
 
 import io
 import re
@@ -19,7 +19,10 @@ ET.register_namespace("xlink", XLINK_NS)
 
 MAX_BYTES = 4 * 1024 * 1024  # 30000 tokens of SVG is well under 1 MB
 DROP = {"script", "foreignobject", "iframe", "object", "embed", "audio", "video", "canvas", "animate",
-        "animatemotion", "animatetransform", "set", "discard", "handler", "listener"}  # fmt: skip
+        "animatemotion", "animatetransform", "set", "discard", "handler", "listener",
+        # HTML tags break out of <svg> when the text is inlined in a page (the HTML parser ignores namespaces)
+        "img", "meta", "link", "base", "picture", "source", "frame", "frameset", "form", "input", "button"}  # fmt: skip
+OUTWARD = {"src", "srcset", "background", "poster", "action", "formaction", "ping"}
 SAFE_HREF = re.compile(r"^\s*(#|data:image/(png|jpeg|webp|gif);base64,)", re.IGNORECASE)
 URL = re.compile(r"url\s*\(\s*['\"]?\s*([^)'\"\s]*)", re.IGNORECASE)
 
@@ -53,22 +56,33 @@ def dump(root: ET.Element) -> str:
     return ET.tostring(root, encoding="unicode")
 
 
+XML_NS = "http://www.w3.org/XML/1998/namespace"
+CSS_TRICKS = ("\\", "@", "image-set(")  # escapes hide url( and @import; any at-rule; image-set takes bare strings
+
+
 def _bad_urls(value: str) -> bool:
-    return "@import" in value.lower() or any(not u.startswith("#") for u in URL.findall(value))
+    low = value.lower()
+    return any(t in low for t in CSS_TRICKS) or any(not u.startswith("#") for u in URL.findall(value))
+
+
+def _ns(name: str) -> str:
+    return name[1:].split("}", 1)[0] if name.startswith("{") else ""
 
 
 def sanitise(text: str) -> str:
     """`text` with every active or outward part removed (see the module doc)."""
     root = parse(text)
+    ns = _ns(root.tag)  # every element in the root's namespace (SVG, or none)
     for el in list(root.iter()):
         for child in list(el):
-            if not isinstance(child.tag, str) or local(child.tag).lower() in DROP:
+            if (not isinstance(child.tag, str) or local(child.tag).lower() in DROP
+                    or _ns(child.tag) != ns):  # fmt: skip
                 el.remove(child)  # comments and processing instructions too
             elif local(child.tag) == "style" and _bad_urls("".join(child.itertext())):
                 el.remove(child)
         for name in list(el.attrib):
             short, value = local(name).lower(), el.attrib[name]
-            if (short.startswith("on") or short == "base" or (short == "href" and not SAFE_HREF.match(value))
+            if (short.startswith("on") or short == "base" or short in OUTWARD or _ns(name) not in ("", XLINK_NS, XML_NS) or (short == "href" and not SAFE_HREF.match(value))
                     or _bad_urls(value)):  # fmt: skip
                 del el.attrib[name]
     return dump(root)

@@ -29,7 +29,7 @@ TIME_S = 720  # the child stops drawing after 12 min (~30000 tokens at 50 a seco
 IDLE_S = 600  # the child's own limit between progress lines: a cold first load reads 6.7 GB from a slow drive
 PHASES = {"load": ("loading the model", "load"), "draw": ("drawing", "draw"), "check": ("checking", "check")}
 FIRST_SVG = re.compile(r"<svg\b.*?</svg>", re.DOTALL)
-INCOMPLETE = "Incomplete SVG: the drawing stopped at the length cap; try Loose or a crop"
+INCOMPLETE = "Incomplete SVG: the drawing stopped at the {}; try Loose or a crop"
 
 
 def python() -> Path:
@@ -53,12 +53,14 @@ def run_dir(weights: Path, into: Path) -> Path:
     return into
 
 
-def band(text: str, width: int, height: int) -> str:
+def band(text: str, width: int, height: int, stopped: str | None = None) -> str:
     """The first SVG of the model's text with its viewBox cut to the take's band of the padded square and its size
     set to the take's; RunError when there is none or it does not parse."""
     m = FIRST_SVG.search(text)
     if not m:
-        raise RunError(INCOMPLETE if "<svg" in text else "the model wrote no SVG")
+        if "<svg" not in text:
+            raise RunError("the model wrote no SVG")
+        raise RunError(INCOMPLETE.format("time limit" if stopped == "time" else "length cap"))
     try:
         root = svg.parse(m.group())
     except svg.SvgError as e:
@@ -67,7 +69,10 @@ def band(text: str, width: int, height: int) -> str:
         x, y, w, h = (float(v) for v in re.split(r"[\s,]+", root.get("viewBox", "").strip()))
     except ValueError:  # no viewBox: its own size, else the model's 1024 square
         x, y = 0.0, 0.0
-        w, h = (float(re.sub(r"px$", "", root.get(k, "1024")) or 1024) for k in ("width", "height"))
+        try:
+            w, h = (float(re.sub(r"px$", "", root.get(k, "1024")) or 1024) for k in ("width", "height"))
+        except ValueError:  # a percent or unit size
+            w, h = 1024.0, 1024.0
     if width >= height:  # ImageOps.pad centres the take: a band across the middle
         y, h = y + h * (1 - height / width) / 2, h * height / width
     else:
@@ -101,7 +106,7 @@ def to_svg(ctx, params: dict, inputs: dict) -> dict:
         text, report = (tmp / "out.txt").read_text(), json.loads((tmp / "report.json").read_text())
     report["chars"] = len(text)
     try:
-        drawing = band(text, *img.size)
+        drawing = band(text, *img.size, report.get("stopped"))
     except RunError as e:
         raise RunError(f"{ctx.node}: {e}") from None
     return {"svg": {"svg": drawing, "width": img.width, "height": img.height}, "report": json.dumps(report)}

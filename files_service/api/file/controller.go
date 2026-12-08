@@ -174,7 +174,7 @@ func (c *controller) serveHandler(ctx *gin.Context) {
 	// uploaded documents bring arbitrary files (.html, .svg): never run them as active content on this origin; an SVG
 	// take's drawing (API 1.151, contracts/README.md "Image to SVG") opened on its own also loads nothing from outside
 	csp := "sandbox"
-	if info.ContentType == svgType {
+	if strings.HasPrefix(info.ContentType, svgType) {
 		csp = svgCSP
 	}
 	ctx.Header("Content-Security-Policy", csp)

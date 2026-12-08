@@ -46,7 +46,10 @@ EVIL = (
     '<script>alert(1)</script><a xlink:href="javascript:x()"><rect width="4" height="4" fill="url(http://e/x)"/></a>'
     '<image href="https://e/x.png"/><use href="#r"/><style>@import url(http://e/c.css);</style><!-- hi -->'
     '<foreignObject><div/></foreignObject><rect id="r" fill="url(#g)" onclick="x()" style="fill:url(http://e/y)"/>'
-    '<set to="1"/><animate attributeName="href"/><image href="data:image/png;base64,iVBOR"/></svg>'
+    '<set to="1"/><animate attributeName="href"/><image href="data:image/png;base64,iVBOR"/>'
+    '<style>@\\69mport "http://e/x.css"; rect{fill:\\75rl(http://e/a)}</style>'
+    '<rect style="background:image-set(&quot;http://e/a.png&quot; 1x)"/><img src="http://e/i"/>'
+    '<h:meta xmlns:h="http://www.w3.org/1999/xhtml" http-equiv="refresh" content="0;url=http://e"/></svg>'
 )
 
 
@@ -82,11 +85,14 @@ def test_the_viewbox_is_cut_to_the_takes_band_of_the_padded_square(w, h, box):
     out = native.band(f"Sure. {SQUARE} trailing", w, h)
     assert f'viewBox="{box}"' in out and f'width="{w}"' in out and f'height="{h}"' in out
     assert 'viewBox="0 0 2 2"' in native.band('<svg width="2px" height="2"><g/></svg>', 1, 1)  # no viewBox: its size
+    assert 'viewBox="0 0 1024 1024"' in native.band('<svg width="100%" height="5mm"><g/></svg>', 1, 1)  # units: 1024
 
 
 def test_no_svg_or_a_cut_one_fails_in_words():
     with pytest.raises(RunError, match="Incomplete SVG"):
         native.band('<svg viewBox="0 0 9 9"><path d="M0 0', 10, 10)
+    with pytest.raises(RunError, match="Incomplete SVG: the drawing stopped at the time limit"):
+        native.band('<svg viewBox="0 0 9 9"><path d="M0 0', 10, 10, "time")
     with pytest.raises(RunError, match="no SVG"):
         native.band("I cannot draw this.", 10, 10)
     with pytest.raises(RunError, match="does not parse"):
