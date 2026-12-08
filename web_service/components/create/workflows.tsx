@@ -175,6 +175,18 @@ export function WorkflowPicker({
     );
     const reason = why(w);
     if (available(w) && !reason) return pick;
+    // not downloaded: "Get" on its row, to Models (RedesignCreateDeep CD13)
+    if (!reason)
+      return (
+        <div className="flex min-w-0 flex-1 items-center gap-2 pr-3">
+          {pick}
+          <span className="shrink-0 text-[12px]" title="Not downloaded">
+            <ModelsLink model={w.family} arrow={false} onClick={hide}>
+              Get
+            </ModelsLink>
+          </span>
+        </div>
+      );
     return (
       <div className="flex min-w-0 flex-1 flex-col">
         {pick}
@@ -230,9 +242,7 @@ export function WorkflowPicker({
           ))}
           {(!search.q || mine.length > 0) && <span className="heading px-3 pt-3">Mine</span>}
           {!search.q && !mine.length && (
-            <span className="px-3 py-1 text-[12px] text-t2">
-              None yet: edit a template in Graph to make your own.
-            </span>
+            <span className="px-3 py-1 text-[12px] text-t2">None · edit a template in Graph</span>
           )}
           {mine.map((w) =>
             renaming === w.id ? (
