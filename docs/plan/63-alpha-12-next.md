@@ -72,3 +72,71 @@ B, C and F build now; D and E wait for their board frames (ContextMenus Star row
   (measured: an RSC request waited 3-17 s while the server answered in 20 ms). HTTPS with HTTP/2 on Kong removes the
   cap. Owner: "do this only for mac app": the Mac app's own stack serves https with http2 and the app trusts its own
   certificate in code; the dev stack stays http.
+
+## Phase H (row 7): Mac app connects Claude Code
+
+Owner, 2026-12-08: "oh 7 we have to do". Board: RedesignPipelinesEntry.dc.html `#p13` (Mac Settings: Connect Claude
+Code), waiting for approval; no code before it.
+
+Corrections from the scout:
+
+- Row 34 (799df861, not yet on this branch) moved the app's studio to `https://127.0.0.1:8320` with the stack's own
+  cert (signed by `deploy/secrets/tls_ca` in the app's stack folder); http 8310 stays. Signed file links follow
+  `PUBLIC_BASE_URL`, so they are https 8320 too: helm's uploads and downloads must trust `tls_ca` whatever URL it calls.
+- The installed app's `stack.json` is not enough for the fallback: a port picked on a clash (2c) lives in the app's
+  `settings.json`. The app writes what helm needs instead (below).
+- No password-free sign-in exists: `/auth/refresh` is single use and reuse revokes the family, so helm can't share the
+  studio window's refresh cookie. A new route makes a second session from the signed-in one.
+- `~/.config/helm/config.json` is the owner's dev login (8300). Connect never writes it.
+- The owner's `~/.claude.json` already has a `helmstudio` stdio server (`helm mcp`, no env): Connect must not
+  replace it silently.
+
+Build:
+
+| What | Where | Size |
+|---|---|---|
+| `POST /auth/session` (ApiKey + BearerJWT): a new session family for the caller under the calling client's key (`helm`); 201 Session; contract test | contracts, auth_service | 3 h |
+| helm reads `~/.config/helm/app.json` (same shape as config.json plus `ca_file`) when config.json and `HELM_API_KEY` give no usable login; `ca_file` added to the HTTP client's roots (config.json may set it too); `helm login --api-key-file` saved absolute | cli | 2 h |
+| `helm mcp` always starts; with no client each tool answers one line: "HelmStudio app not running" (app.json's URL refuses), "Not signed in: open HelmStudio → Connect Claude Code" (no app.json), "API key missing" (key file gone); tests for the fallback, the reasons and the absolute path | cli | 2 h |
+| Settings window: "Claude Code" row (one status line, one button), states as the board; height 380 → 470 | desktop | 3 h |
+| Connect, Disconnect, the per-start URL rewrite (below); tests in `desktop/test` | desktop | 3 h |
+| Plan 31, guides/mac-app.md, design system (Settings row), release row | docs | 1 h |
+
+About 14 h.
+
+Connect, in the app's main process:
+
+1. Find `claude`: `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, `/usr/local/bin`, then a login shell's
+   `command -v claude`. None: "Claude Code not found · Get it" (opens claude.com/claude-code).
+2. Stack not ready: "Stack not running · Retry".
+3. Sign in: the studio window's `helm_at` cookie (`persist:studio`) → `POST http://127.0.0.1:8310/auth/session` with
+   the helm key (`<stack>/deploy/secrets/helm_api_key`). A 401: reload the studio window once (it refreshes its token),
+   then try again; still 401: "Sign-in failed · Retry".
+4. Write `~/.config/helm/app.json` (0600, folder 0700): `url` `https://127.0.0.1:<https port>`, `api_key_file` and
+   `ca_file` absolute (`<stack>/deploy/secrets/helm_api_key`, `.../tls_ca`), `email`, the tokens. helm refreshes and
+   saves its own tokens there afterwards.
+5. Add the server with Claude Code's own CLI (never editing `~/.claude.json` by hand: Claude Code writes it too):
+   `claude mcp add-json helmstudio '{"type":"stdio","command":"<app>/Contents/Resources/bin/helm","args":["mcp"],"env":{}}' --scope user`.
+   No key, token or URL in it: helm finds them. An existing `helmstudio` whose command is not this app's helm: a
+   native dialog "Replace helmstudio server?" Cancel / Replace (`claude mcp remove` then add).
+6. Any step fails: undo the earlier ones; one short reason · Retry.
+
+Status at each Settings open: Connected when `~/.claude.json` (read only) has `helmstudio` with this app's helm and
+`app.json` exists. On each app start, while connected, the app rewrites `app.json`'s `url` (a port picked meanwhile).
+
+Disconnect: `DELETE /auth/signout` with app.json's token (best effort), delete `app.json`, `claude mcp remove
+helmstudio --scope user` only when its command is this app's helm. config.json untouched.
+
+Order helm takes: `HELM_API_KEY` or config.json with tokens (explicit login, dev 8300 keeps working), else
+`app.json`, else the one-line reasons. A moved app (another `/Applications` path) shows Not connected until Connect
+again.
+
+Assistant and helm mcp: none. This connects Claude Code to helm mcp itself; a tool to connect would need Claude Code
+already connected. Right-click menu: none (a settings row, like the VM steppers).
+
+Open points (recommended first):
+
+1. Where: Settings only · also a last step on first run (one more row there).
+2. A foreign `helmstudio` server: ask Replace / Cancel · add ours as `helmstudio-app` beside it.
+3. helm's URL: https 8320 with `ca_file` (one origin with the signed links) · http 8310 plus `ca_file` for links only.
+4. Session length: the usual refresh family (30 days, renewed by use) · a longer-lived token for helm.
