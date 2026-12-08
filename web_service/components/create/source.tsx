@@ -14,6 +14,7 @@ import {
   Replace,
   Scissors,
   Trash2,
+  Upload,
   Video,
   X,
 } from "lucide-react";
@@ -23,7 +24,14 @@ import { TextArea } from "@/components/expand-text";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { ItemFields } from "@/components/create/rows";
 import { Bars, Sections, usePlayer } from "@/components/create/audio";
-import { api, ok, type S } from "@/lib/api";
+import { api, message, ok, type S } from "@/lib/api";
+import {
+  AUDIO_ACCEPT,
+  progressText,
+  UPLOAD_START,
+  uploadFile,
+  type UploadProgress,
+} from "@/lib/takes";
 import { safeUrl } from "@/lib/format";
 import type { Opener } from "@/components/create/refs";
 import { audioFormat } from "@/lib/media";
@@ -1014,6 +1022,9 @@ export function MediaRows({
   sound?: ReturnType<typeof soundRowsOf>;
 }) {
   const [picking, setPicking] = useState(false);
+  // the header's ↑: an audio file uploading, or why it failed
+  const [up, setUp] = useState<{ p?: UploadProgress; error?: string }>({});
+  const fileInput = useRef<HTMLInputElement>(null);
   // a chip's Replace…: the row whose take the picker swaps
   const [replacing, setReplacing] = useState<number | null>(null);
   const { playing, toggle } = usePlayer();
@@ -1084,20 +1095,10 @@ export function MediaRows({
       aria-haspopup="dialog"
       onClick={() => setPicking(true)}
       title={audio ? "Audio takes and videos with sound; or upload wav, mp3 or m4a" : undefined}
-      className={
-        compact
-          ? "ghost h-8 px-2.5 text-[12px]"
-          : "h-10 rounded-field border border-dashed border-dash bg-transparent text-[13px]"
-      }
+      className="ghost h-8 px-2.5 text-[12px]"
     >
-      {compact ? (
-        <>
-          <Plus size={12} aria-hidden />
-          {noun[0].toUpperCase() + noun.slice(1)}
-        </>
-      ) : (
-        `Add ${noun}`
-      )}
+      <Plus size={12} aria-hidden />
+      {noun[0].toUpperCase() + noun.slice(1)}
     </button>
   );
   const remove = (i: number) => set((old) => old.filter((_, j) => j !== i));
@@ -1228,12 +1229,74 @@ export function MediaRows({
 
   return (
     <div className="flex flex-col gap-2.5">
-      <span className="mono flex justify-between gap-2 text-[12px] text-t2">
-        <span className="min-w-0" />
-        <span aria-label={`${rows.length} of ${max}`} className="shrink-0">
+      {/* RedesignCreateDeep CD5: the count, + (from the gallery) and ↑ (upload, audio) on one line */}
+      <span className="flex items-center gap-1.5 text-[12px] text-t2">
+        <span className="grow" />
+        {up.p && (
+          <span aria-live="polite" className="mono">
+            {progressText(up.p)}
+          </span>
+        )}
+        <span aria-label={`${rows.length} of ${max}`} className="mono shrink-0">
           {rows.length} / {max}
         </span>
+        {room > 0 && (
+          <>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-label={`Add ${noun}`}
+              title={
+                audio
+                  ? "Audio takes and videos with sound; or upload wav, mp3 or m4a"
+                  : `Add ${noun}`
+              }
+              onClick={() => setPicking(true)}
+              className="grid size-7 place-items-center rounded-lg bg-s3 text-t1 hover:bg-s4"
+            >
+              <Plus size={14} aria-hidden />
+            </button>
+            {audio && (
+              <>
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={AUDIO_ACCEPT}
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    setUp({ p: UPLOAD_START });
+                    uploadFile(file, (p) => setUp({ p }), undefined, { audio: true })
+                      .then((t) => {
+                        setUp({});
+                        remember([t]);
+                        set((old) => [...old, { [k]: picked(spec, t) }].slice(0, max));
+                      })
+                      .catch((err) => setUp({ error: message(err) }));
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label="Upload"
+                  title="Upload wav, mp3 or m4a"
+                  disabled={!!up.p}
+                  onClick={() => fileInput.current?.click()}
+                  className="grid size-7 place-items-center rounded-lg bg-s3 text-t1 hover:bg-s4 disabled:opacity-50"
+                >
+                  <Upload size={14} aria-hidden />
+                </button>
+              </>
+            )}
+          </>
+        )}
       </span>
+      {up.error && (
+        <span role="alert" className="mono text-[12px] text-bad">
+          {up.error}
+        </span>
+      )}
       {rows.length > 0 && (
         <ol
           ref={list}
@@ -1357,7 +1420,6 @@ export function MediaRows({
           </span>
         )
       )}
-      {addButton}
       {(error || (own && !own.startsWith("row "))) && (
         <span
           id={`f-${f.key.replace(/[^a-z0-9_]/gi, "-")}-err`}
