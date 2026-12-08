@@ -469,6 +469,115 @@
               }
             }
           ]
+        },
+        {
+          "id": "xl-base",
+          "presence": "present",
+          "bytes": 19953388010,
+          "precisions": [
+            "bf16"
+          ],
+          "title": "XL base",
+          "dir": "ACE-Step-1.5-XL-Base",
+          "source": {
+            "repo": "ACE-Music/acestep-v15-xl-base",
+            "revision": "220c1166efbdd9583eafcb12eb160594bbfcb241",
+            "allow_patterns": [
+              "config.json",
+              "model.safetensors.index.json",
+              "model-*-of-00004.safetensors",
+              "silence_latent.pt"
+            ],
+            "licence": "mit",
+            "must_accept": false,
+            "gated": false
+          },
+          "components": [
+            {
+              "component": "transformer_xl",
+              "from_variant": "xl-base",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "fp32",
+              "bytes": 19949340504
+            },
+            {
+              "component": "lm",
+              "from_variant": "turbo-2b",
+              "precisions": [
+                "fp32"
+              ],
+              "stored": "bf16",
+              "bytes": 3708521528
+            },
+            {
+              "component": "text_encoder",
+              "from_variant": "turbo-2b",
+              "precisions": [
+                "fp32"
+              ],
+              "stored": "bf16",
+              "bytes": 1191586416
+            },
+            {
+              "component": "vae",
+              "from_variant": "turbo-2b",
+              "precisions": [
+                "fp16"
+              ],
+              "stored": "bf16",
+              "bytes": 337431388
+            }
+          ],
+          "memory": [
+            {
+              "precision": "bf16",
+              "peak_gb": 26.23,
+              "components": [
+                {
+                  "component": "lm",
+                  "variant": "turbo-2b",
+                  "precision": "fp32",
+                  "gb": 6.91
+                },
+                {
+                  "component": "transformer",
+                  "variant": "xl-base",
+                  "precision": "fp32",
+                  "gb": 0.0
+                },
+                {
+                  "component": "transformer_base",
+                  "variant": "xl-base",
+                  "precision": "fp32",
+                  "gb": 0.0
+                },
+                {
+                  "component": "transformer_xl",
+                  "variant": "xl-base",
+                  "precision": "bf16",
+                  "gb": 9.29
+                },
+                {
+                  "component": "text_encoder",
+                  "variant": "turbo-2b",
+                  "precision": "fp32",
+                  "gb": 2.22
+                },
+                {
+                  "component": "vae",
+                  "variant": "turbo-2b",
+                  "precision": "fp16",
+                  "gb": 0.31
+                }
+              ],
+              "planned_at": {
+                "mp": 0.0,
+                "frames": 1440
+              }
+            }
+          ]
         }
       ],
       "sound": "music"

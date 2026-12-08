@@ -1,0 +1,61 @@
+{
+  "name": "music-xlbase-s42",
+  "workflow": "ace-step-music",
+  "variant": "xl-base",
+  "seed": 42,
+  "seconds": 30,
+  "song": {
+    "instrumental": true
+  },
+  "style": "warm indie pop, acoustic guitar, female vocal, 100 bpm",
+  "lyrics": "[verse]\nMorning light on the harbour wall\nBoats come home and the seagulls call\n[chorus]\nHold the tide, hold it still\nI will wait by the window sill",
+  "sha256": "9d0c0dcc853272c2a899aefd157ea2ab63e10aefd710899af6dbddc350316720",
+  "facts": {
+    "sample_rate": 48000,
+    "channels": 2,
+    "duration_s": 30.0
+  },
+  "rms": 0.1298,
+  "peak": 0.8912,
+  "sections": [],
+  "texts": {
+    "plan.style": "A gentle and uplifting instrumental piece centered around layered acoustic guitars with clean tones and spacious reverb. The track opens with an intricate fingerpicked melody before transitioning into sections of warm, strummed chords that build a hopeful atmosphere. A melodic lead guitar enters midway through, playing expressive lines over the chordal foundation. The arrangement is later joined by subtle percussive elements like body taps on a guitar or a lightly strummedMachine, adding texture to the steady rhythm. The song flows between reflective arpeggiated passages and more robust rhythmic sections, creating a dynamic yet consistently peaceful soundscape perfect for contemplation.",
+    "plan.plan": "107 BPM · 4/4 · 0:30 · en"
+  },
+  "cold": {
+    "s": {
+      "plan": 28.9,
+      "compose": 51.2,
+      "decode": 1.1
+    },
+    "peak_gb": {
+      "plan": 8.63,
+      "compose": 21.15,
+      "decode": 23.39
+    },
+    "total_s": 82.21,
+    "before_gb": 0.49,
+    "resident_gb": 18.73
+  },
+  "warm": {
+    "s": {
+      "plan": 13.6,
+      "compose": 23.6,
+      "decode": 1.0
+    },
+    "peak_gb": {
+      "plan": 23.44,
+      "compose": 23.39,
+      "decode": 24.46
+    },
+    "total_s": 38.33,
+    "resident_gb": 18.73
+  },
+  "wav": "music-xlbase-s42.wav",
+  "kept_s": 2.0,
+  "versions": {
+    "torch": "2.15.0",
+    "python": "3.14.10"
+  },
+  "device": "mps"
+}

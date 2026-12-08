@@ -2,9 +2,9 @@
 
 ## Card
 ACE-Step 1.5 makes songs and instrumentals from a style and lyrics, 10 s to 10 min, 48 kHz stereo, and edits them:
-Repaint (a range made again), Cover (the same song in a new style) and Extend (time added at the end or start). Four
+Repaint (a range made again), Cover (the same song in a new style) and Extend (time added at the end or start). Five
 DiTs: 2B turbo (fast drafts), XL turbo (better, bf16), XL sft (best detail, 50 steps with guidance, about 2.5x
-slower) and 2B base (the untuned base: most varied, 50 steps with guidance), each about 24 GB. A planner rewrites the style and picks
+slower), 2B base (the untuned base: most varied, 50 steps with guidance) and XL base (the same, richer), each about 24 GB. A planner rewrites the style and picks
 length, BPM, key and language when they are Auto. About 16 s for 30 s of song. Pick it for fast drafts, edits, set
 BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 
@@ -58,9 +58,12 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
 - 2B base: the pre-trained DiT before SFT and distillation: the most varied takes and the loosest to the style,
   quality "Medium" on the maker's table (turbo "Very High"). Pick it for variety or odd styles, not for a final
   take. 50 steps with guidance as XL sft (30 s: about 35 s); all four modes run on it. [maker] [base] [pack]
-- Steps: Auto is 8 on the turbos (distilled to 8) and 50 on XL sft and 2B base (30-100 sensible, time grows with
+- XL base: the XL (4B) base, as varied as the 2B base but richer: quality "High", diversity "High" on its card (XL
+  sft "Very High" and "Medium"). Pick it for variety at a better sound than the 2B base. 50 steps with guidance as
+  XL sft (30 s: about 38 s warm); all four modes run on it. [xlbase] [pack]
+- Steps: Auto is 8 on the turbos (distilled to 8) and 50 on XL sft and both bases (30-100 sensible, time grows with
   steps; the maker's UI starts a pure base at 32). [maker] [base] [pack]
-- Guidance (XL sft and 2B base, default 7, typical 5-9): higher follows the style more closely but can overdo it. [maker]
+- Guidance (XL sft and both bases, default 7, typical 5-9): higher follows the style more closely but can overdo it. [maker]
 
 ## Mixer (regenerate_part)
 - A part of a mix's clip made again: repaint a 3-90 s range, cover (keep 1 close, ~0.2 a new style) or new_take.
@@ -105,6 +108,9 @@ BPM or key; MiniMax Music 3 sounds best but is slow and cannot edit.
   50 steps, every task, quality Medium, diversity High); Tutorial.md "Base Model" and "DiT Selection Summary";
   INFERENCE.md (base: steps 32-64, guidance 7, shift 3, APG; ADG optional); acestep/ui/gradio/events/generation/
   model_config.py (pure base: 32 steps, shift 3, guidance shown).
+- [xlbase] XL base model card https://huggingface.co/ACE-Music/acestep-v15-xl-base (XL Model Zoo: CFG, 50 steps,
+  quality High, diversity High, all tasks; bf16 weights about 18.8 GB; config `is_turbo: false`, as XL sft's);
+  sampler settings as the 2B base's [base] (INFERENCE.md: guidance 7, shift 3, APG).
 - [lego] ACE-Step 1.5's official Lego usage: docs/en/INFERENCE.md "4. Lego (Base Model Only)"
   https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/INFERENCE.md (task_type lego, the instruction naming
   the track, the caption the track's character, repainting_start/end), docs/en/GRADIO_GUIDE.md "Lego Mode (Base Model

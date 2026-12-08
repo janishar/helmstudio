@@ -522,7 +522,13 @@ def test_xl_download_fetches_the_shared_components_into_the_2b_folder(hub_pack, 
 
         run("xl-turbo")
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "partial", "xl-turbo": "present", "xl-sft": "missing", "base-2b": "missing"}
+        assert presence == {
+            "turbo-2b": "partial",
+            "xl-turbo": "present",
+            "xl-sft": "missing",
+            "base-2b": "missing",
+            "xl-base": "missing",
+        }
         two_b, big = config.MODELS / "ACE-Step-1.5", config.MODELS / "ACE-Step-1.5-XL-Turbo"
         assert (two_b / "acestep-5Hz-lm-1.7B/model.safetensors").is_file() and not (big / "vae").exists()
         assert not (big / "modeling_acestep_v15_xl_turbo.py").exists()
@@ -535,10 +541,22 @@ def test_xl_download_fetches_the_shared_components_into_the_2b_folder(hub_pack, 
         ):
             assert not (two_b / skipped).exists(), skipped
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "present", "xl-turbo": "present", "xl-sft": "missing", "base-2b": "missing"}
+        assert presence == {
+            "turbo-2b": "present",
+            "xl-turbo": "present",
+            "xl-sft": "missing",
+            "base-2b": "missing",
+            "xl-base": "missing",
+        }
         run("base-2b")  # its repo's root files into acestep-v15-base/, beside the turbo's
         assert (two_b / "acestep-v15-base/silence_latent.pt").is_file()
         assert not (two_b / "acestep-v15-base/modeling_acestep_v15_base.py").exists()
         presence = {x["id"]: x["presence"] for x in models.entry(hub_pack)["variants"]}
-        assert presence == {"turbo-2b": "present", "xl-turbo": "present", "xl-sft": "missing", "base-2b": "present"}
+        assert presence == {
+            "turbo-2b": "present",
+            "xl-turbo": "present",
+            "xl-sft": "missing",
+            "base-2b": "present",
+            "xl-base": "missing",
+        }
         assert not any(r[3] for r in hub.requests)  # never a token: not gated

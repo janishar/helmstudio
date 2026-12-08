@@ -6748,11 +6748,12 @@
                 "turbo-2b",
                 "xl-turbo",
                 "xl-sft",
-                "base-2b"
+                "base-2b",
+                "xl-base"
               ],
               "default": "turbo-2b",
               "label": "Model",
-              "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base: 50 steps with guidance, most varied; the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."
+              "help": "2B turbo: fast drafts and edits. XL turbo (4B): better, bf16 on a Mac. XL sft: best, 50 steps with guidance, about 2.5x slower. 2B base and XL base: 50 steps with guidance, most varied; the 2B base the only one for Lego (a new part to fit a song). About 24 GB for 30 s (26 GB for 2 min)."
             },
             {
               "name": "precision",
@@ -6855,7 +6856,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
+              "help": "Auto: 8 turbo, 50 sft and base.",
               "auto": true
             },
             {
@@ -6866,7 +6867,7 @@
               "min": 1,
               "max": 15,
               "step": 0.5,
-              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
+              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b' || model.variant == 'xl-base'",
               "help": "Higher follows the style more closely."
             }
           ],
@@ -6895,7 +6896,7 @@
             }
           ],
           "component": "transformer",
-          "help": "Makes the song with the DiT (8 steps turbo, 50 XL sft and 2B base) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s).",
+          "help": "Makes the song with the DiT (8 steps turbo, 50 sft and base) from the style, the lyrics and the plan's audio codes (without them, from the text alone); a reference song lends its sound (the first 30 s).",
           "envs": [
             "torch"
           ]
@@ -6942,7 +6943,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
+              "help": "Auto: 8 turbo, 50 sft and base.",
               "auto": true
             },
             {
@@ -6953,7 +6954,7 @@
               "min": 1,
               "max": 15,
               "step": 0.5,
-              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
+              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b' || model.variant == 'xl-base'",
               "help": "Higher follows the style more closely."
             }
           ],
@@ -7022,7 +7023,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
+              "help": "Auto: 8 turbo, 50 sft and base.",
               "auto": true
             },
             {
@@ -7033,7 +7034,7 @@
               "min": 1,
               "max": 15,
               "step": 0.5,
-              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
+              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b' || model.variant == 'xl-base'",
               "help": "Higher follows the style more closely."
             }
           ],
@@ -7112,7 +7113,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 XL sft and 2B base.",
+              "help": "Auto: 8 turbo, 50 sft and base.",
               "auto": true
             },
             {
@@ -7123,7 +7124,7 @@
               "min": 1,
               "max": 15,
               "step": 0.5,
-              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
+              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b' || model.variant == 'xl-base'",
               "help": "Higher follows the style more closely."
             }
           ],
@@ -7230,7 +7231,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 XL sft and 2B base."
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7240,7 +7241,7 @@
               "min": 1,
               "max": 15,
               "step": 0.5,
-              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b'",
+              "when": "model.variant == 'xl-sft' || model.variant == 'base-2b' || model.variant == 'xl-base'",
               "help": "Higher follows the style more closely."
             }
           ],
