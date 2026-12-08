@@ -673,9 +673,13 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     expect(dot("Sound").style.background).toBe("var(--kind-sound)");
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const composer = screen.getByRole("form", { name: "Composer" });
-    const style = await within(composer).findByPlaceholderText(
-      "Style: genre, instruments, voice, mood",
-    );
+    // RedesignCreateDeep CD3: the style as tags; a comma ends one, × takes it off
+    const style = await within(composer).findByPlaceholderText("Style");
+    fireEvent.change(style, { target: { value: "lo-fi, piano" } });
+    expect(within(composer).getByRole("button", { name: "Remove lo-fi" })).toBeTruthy();
+    expect((style as HTMLInputElement).value).toBe(" piano");
+    fireEvent.click(within(composer).getByRole("button", { name: "Remove lo-fi" }));
+    fireEvent.change(style, { target: { value: "" } });
     fireEvent.change(style, { target: { value: "Warm lo-fi pop" } });
     // a tag goes in at the caret, on its own line
     const lyrics = within(composer).getByRole("textbox", { name: "Lyrics" }) as HTMLTextAreaElement;
@@ -695,25 +699,23 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     fireEvent.change(bigText, { target: { value: "first line\n[chorus]\nsecond" } });
     expect(lyrics.value).toBe("first line\n[chorus]\nsecond");
     fireEvent.click(within(big).getByRole("button", { name: "Done" }));
-    // Auto length and BPM share one chip ("Length · BPM"), its popup has one Auto for both
+    // Auto length and BPM share one chip ("Length · BPM"); its popup is a slider row each with its own Auto chip
     const chip = within(composer).getByRole("button", { name: "Length · BPM" });
     fireEvent.click(chip);
     const pop = await waitFor(() => popOf("Length · BPM"));
-    const auto = within(pop).getByRole("switch", { name: "Auto", hidden: true });
-    expect(auto.getAttribute("aria-checked")).toBe("true");
-    expect(within(pop).getByText("The plan picks both")).toBeTruthy();
-    fireEvent.click(auto);
+    const autos = () => within(pop).getAllByRole("button", { name: /: Auto$/, hidden: true });
+    expect(autos().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "true"]);
+    autos().forEach((b) => fireEvent.click(b));
     await waitFor(() => expect(chip.textContent).toBe("0:01 · 30 BPM"));
-    fireEvent.click(within(pop).getByRole("switch", { name: "Auto", hidden: true }));
+    autos().forEach((b) => fireEvent.click(b));
     await waitFor(() => expect(chip.textContent).toBe("Length · BPM"));
     fireEvent.keyDown(document, { key: "Escape" });
     // Instrumental hides the lyrics; the run sends no lyrics then
     fireEvent.click(within(composer).getByRole("switch", { name: "Instrumental" }));
     expect(within(composer).queryByRole("textbox", { name: "Lyrics" })).toBeNull();
-    // one take a Generate (Music has no count of its own)
-    expect(within(composer).getByRole("group", { name: "Seeds to queue" }).textContent).toContain(
-      "1 / 4",
-    );
+    // one take a Generate (Music has no count of its own): "×1", up to 4
+    const seeds = within(composer).getByRole("group", { name: "Seeds to queue" });
+    expect([seeds.textContent, seeds.title]).toEqual(["×1", "Up to 4"]);
     fireEvent.click(composer.querySelector<HTMLButtonElement>('button[type="submit"]')!);
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0].workflow_id).toBe("echo-music");
@@ -769,12 +771,12 @@ describe("Create's Music and Sound (frames 1-5)", () => {
       for (const t of within(tabs).getAllByRole("tab"))
         expect(t.getAttribute("aria-selected")).toBe(String(t.textContent === kind));
     }
-    // Music: the style keeps its share (flex-1), the lyrics take twice it
+    // Music: the style is one line of tags (RedesignCreateDeep CD3), the lyrics take the free height
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const lyricsBox = await within(composer).findByRole("textbox", { name: "Lyrics" });
     expect(row(lyricsBox).className).toContain("grow-[2]");
-    const style = within(composer).getByPlaceholderText("Style: genre, instruments, voice, mood");
-    expect(row(style).className).toContain("flex-1");
+    const style = within(composer).getByPlaceholderText("Style");
+    expect(row(style).className).not.toContain("flex-1");
     // Instrumental hides the lyrics: their box no longer grows
     fireEvent.click(within(composer).getByRole("switch", { name: "Instrumental" }));
     await waitFor(() =>
@@ -881,7 +883,7 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     const composer = screen.getByRole("form", { name: "Composer" });
     expect(
       (await within(composer).findByRole("group", { name: "How many variations" })).textContent,
-    ).toContain("4 / 8");
+    ).toContain("×4");
     // Avoid is a line on the composer; Match a video is a tile
     expect(within(composer).getByRole("textbox", { name: "Avoid" })).toBeTruthy();
     expect(within(composer).getByRole("button", { name: /Match a video/ })).toBeTruthy();

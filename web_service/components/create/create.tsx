@@ -3431,9 +3431,10 @@ export function Create({
                   <div
                     role="group"
                     aria-label={several ? "How many variations" : "Seeds to queue"}
+                    title={`Up to ${maxCount}`}
                     className="bevel flex h-9 items-center rounded-field bg-s4 text-[13px] font-medium"
                   >
-                    {several && <span className="pl-3 text-t2">Variations</span>}
+                    {/* RedesignCreateDeep CD3–CD5: "– ×4 +", the limit on hover */}
                     <button
                       type="button"
                       aria-label="Fewer seeds"
@@ -3444,7 +3445,7 @@ export function Create({
                       <Minus size={14} aria-hidden />
                     </button>
                     <span className="mono" aria-live="polite">
-                      {count} / {maxCount}
+                      ×{count}
                     </span>
                     <button
                       type="button"

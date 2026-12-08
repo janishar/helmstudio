@@ -132,6 +132,10 @@ export function display(f: Field, raw: Raw): { label: string; value: string } {
   const l = label.toLowerCase();
   if (l.endsWith(" " + t) && f.param.type === "enum")
     return { label: f.nodeTitle, value: `${pretty(label.slice(0, -t.length - 1))} · ${v}` };
+  // RedesignCreateDeep CD1, CD2: a number's unit moves from its label to its value ("Delay (ms) 300" → "Delay 300 ms")
+  const unit = /^(.*\S)\s*\(([a-zA-Zµ%]{1,4})\)$/.exec(label);
+  if (unit && (f.param.type === "int" || f.param.type === "float"))
+    return { label: unit[1], value: `${v} ${unit[2]}` };
   // a whole float keeps one decimal, so it reads as a float ("CFG 3.0", docs/mock/VideoSource.dc.html)
   if (f.param.type === "float" && /^-?\d+$/.test(v)) return { label, value: `${v}.0` };
   return { label, value: f.param.type === "enum" ? optionText(f.param, v, f.kind) : v };

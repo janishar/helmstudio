@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
 import { Info } from "@/components/kit";
-import { PromptArea } from "@/components/create/prompt";
+import { PromptArea, StyleTags } from "@/components/create/prompt";
 import { FirstFrameTile, RowsEditor, type Opener, type RefUploads } from "@/components/create/refs";
 import { LoraRows } from "@/components/create/loras";
 import {
@@ -97,45 +97,60 @@ export function TextFields({
   return fields
     .filter((f) => f.param.type === "text")
     .map((f) => (
-      <div key={f.key} className="flex min-w-0 flex-1 flex-col gap-1">
+      <div
+        key={f.key}
+        className={`flex min-w-0 flex-col gap-1 ${kind === "music" && f.param.name === "text" ? "" : "flex-1"}`}
+      >
         <label htmlFor={idOf(f.key)} className="sr-only">
           {f.param.label ?? f.param.name}
         </label>
-        <PromptArea
-          id={idOf(f.key)}
-          maxLength={f.param.max}
-          placeholder={
-            f.param.name === "text"
-              ? kind === "music"
-                ? "Style: genre, instruments, voice, mood"
-                : kind === "sound"
-                  ? "Describe the sound"
-                  : spoken
-                    ? "Type the words to speak"
-                    : ref
-                      ? `Describe the edit; name the references ${mentionOf(ref.param, 1)}, ${mentionOf(ref.param, 2)}…`
-                      : "Describe what you want to see"
-              : (f.param.label ?? f.param.name)
-          }
-          rows={2}
-          wrapClassName="flex grow flex-col"
-          expand={
-            f.param.name === "text"
-              ? spoken
-                ? "Words to speak"
-                : "Prompt"
-              : (f.param.label ?? f.param.name)
-          }
-          className="w-full shrink-0 grow resize-none border-0 bg-transparent text-[15px] leading-[22px] text-t1 outline-0 placeholder:text-t2"
-          value={String(rawOf(f, raws))}
-          aria-invalid={!!errors[f.key] || undefined}
-          aria-describedby={errors[f.key] ? idOf(f.key) + "-err" : undefined}
-          onChange={(v) => onChange(f.key, v)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
-              e.currentTarget.form?.requestSubmit();
-          }}
-        />
+        {/* RedesignCreateDeep CD3: a song's style as tags */}
+        {kind === "music" && f.param.name === "text" ? (
+          <StyleTags
+            id={idOf(f.key)}
+            value={String(rawOf(f, raws))}
+            maxLength={f.param.max}
+            invalid={!!errors[f.key]}
+            describedBy={errors[f.key] ? idOf(f.key) + "-err" : undefined}
+            onChange={(v) => onChange(f.key, v)}
+          />
+        ) : (
+          <PromptArea
+            id={idOf(f.key)}
+            maxLength={f.param.max}
+            placeholder={
+              f.param.name === "text"
+                ? kind === "music"
+                  ? "Style: genre, instruments, voice, mood"
+                  : kind === "sound"
+                    ? "Describe the sound"
+                    : spoken
+                      ? "Type the words to speak"
+                      : ref
+                        ? `Describe the edit; name the references ${mentionOf(ref.param, 1)}, ${mentionOf(ref.param, 2)}…`
+                        : "Describe what you want to see"
+                : (f.param.label ?? f.param.name)
+            }
+            rows={2}
+            wrapClassName="flex grow flex-col"
+            expand={
+              f.param.name === "text"
+                ? spoken
+                  ? "Words to speak"
+                  : "Prompt"
+                : (f.param.label ?? f.param.name)
+            }
+            className="w-full shrink-0 grow resize-none border-0 bg-transparent text-[15px] leading-[22px] text-t1 outline-0 placeholder:text-t2"
+            value={String(rawOf(f, raws))}
+            aria-invalid={!!errors[f.key] || undefined}
+            aria-describedby={errors[f.key] ? idOf(f.key) + "-err" : undefined}
+            onChange={(v) => onChange(f.key, v)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
+                e.currentTarget.form?.requestSubmit();
+            }}
+          />
+        )}
         <FieldError k={f.key} errors={errors} />
       </div>
     ));
@@ -1440,38 +1455,58 @@ export function Switch({
   );
 }
 
-/** A number with bounds as a slider: its label and value over it, the help under it (docs/mock/CreateAudio.dc.html,
- * Variation). */
-function Slider({
+/** A number with bounds as a slider (RedesignCreateDeep CD2, CD3): its label, its (i), an Auto chip when the model can
+ * pick it, its value with its unit at the right, the track under them. Moving the track takes it off Auto. Also a
+ * music group's popup row (Length · BPM). */
+export function Slider({
   f,
   raw,
   error,
   onChange,
+  inPop,
 }: {
   f: Field;
   raw: Raw;
   error?: string;
   onChange: (key: string, raw: Raw) => void;
+  /** in a chip's popup: no grid column, no (i) */
+  inPop?: boolean;
 }) {
   const id = idOf(f.key);
   const p = f.param;
   const auto = isAuto(p, raw);
+  const d = display(f, raw);
+  // the board's plain number ("0.45", "2"), not a tile's "2.0"; a speaking rate as "0.95×" (CreateAudioZonos3); an
+  // Auto value as Auto (API 1.79), a length as a clock (Music's "2:10"), a unit from the label ("300 ms")
+  const unit = d.label !== (p.label ?? p.name) ? d.value.split(" ").pop() : undefined;
+  const value =
+    auto || (p.type === "float" && p.name === "seconds" && p.auto) || p.name === "bpm"
+      ? chipText(f, raw)
+      : `${Math.round((Number(raw) || p.min!) * 100) / 100}${unit ? ` ${unit}` : ""}`;
   return (
-    <div id={id + "-ed"} className="col-span-2 flex flex-col gap-2.5">
-      <label htmlFor={id} className="flex justify-between gap-2">
-        <span>{p.label ?? p.name}</span>
-        {/* the board's plain number ("0.45", "2"), not a tile's "2.0"; a speaking rate as "0.95×"
-            (CreateAudioZonos3.dc.html); an Auto value as Auto (API 1.79), a length as a clock (Music's "2:10") */}
-        <span className="mono text-[12px] text-t2">
-          {auto || (p.type === "float" && p.name === "seconds" && p.auto)
-            ? chipText(f, raw)
-            : String(Math.round((Number(raw) || p.min!) * 100) / 100)}
+    <div id={id + "-ed"} className={`flex flex-col gap-2 ${inPop ? "" : "col-span-2"}`}>
+      <div className="flex items-center gap-2">
+        <label htmlFor={id}>{d.label}</label>
+        {!inPop && p.help && !p.auto && <Info>{p.help}</Info>}
+        {p.auto === true && (
+          <button
+            type="button"
+            aria-pressed={auto}
+            aria-label={`${d.label}: Auto`}
+            title={p.help}
+            onClick={() => onChange(f.key, auto ? String(p.min ?? 1) : "0")}
+            className="chip h-6 px-2 text-[11px] aria-pressed:bg-a2 aria-pressed:text-[var(--on2)]"
+          >
+            Auto
+          </button>
+        )}
+        <span className="mono ml-auto text-[12px] text-t2">
+          {value}
           {p.name === "speaking_rate" && "×"}
         </span>
-      </label>
+      </div>
       <Range
         id={id}
-
         min={p.min}
         max={p.max}
         step={p.step ?? (p.type === "float" ? 0.05 : 1)}
@@ -1480,15 +1515,6 @@ function Slider({
         onChange={(e) => onChange(f.key, e.target.value)}
         className={`w-full accent-a2 ${auto ? "opacity-55" : ""}`}
       />
-      {p.auto === true ? (
-        <AutoRow
-          on={auto}
-          note={p.help}
-          onChange={(on) => onChange(f.key, on ? "0" : String(p.min ?? 1))}
-        />
-      ) : (
-        p.help && <span className="text-[12px] text-t2">{p.help}</span>
-      )}
       <FieldError k={f.key} errors={error ? { [f.key]: error } : {}} />
     </div>
   );
@@ -2075,44 +2101,26 @@ export function Chips({
             id={id}
             label={g.label}
             text={text}
-            title={g.label}
+            title={allAuto ? `${g.label} · Auto` : g.label}
             open={pop === id}
             setOpen={setPop}
-            all={() => show(g.fields[0].key)}
           >
-            {g.fields.map((f, i) => (
-              <Editor
-                key={f.key}
-                f={f}
-                raw={rawOf(f, raws)}
-                onChange={onChange}
-                close={() => setPop(null)}
-                focus={i === 0}
-                noAuto
-              />
-            ))}
-            {autos.length > 0 && (
-              <AutoRow
-                on={allAuto}
-                note={
-                  autos.length > 1
-                    ? `The plan picks ${autos.length === 2 ? "both" : autos.length === 3 ? "all three" : "them all"}`
-                    : autos[0].param.help
-                }
-                onChange={(on) => {
-                  for (const f of autos)
-                    onChange(
-                      f.key,
-                      f.param.type === "enum"
-                        ? on
-                          ? "auto"
-                          : (f.param.enum!.find((o) => o !== "auto") ?? "auto")
-                        : on
-                          ? "0"
-                          : String(f.param.min ?? 1),
-                    );
-                }}
-              />
+            {/* RedesignCreateDeep CD3: each number a slider row with its own Auto chip; anything else its editor */}
+            {g.fields.map((f, i) =>
+              (f.param.type === "int" || f.param.type === "float") &&
+              f.param.min != null &&
+              f.param.max != null ? (
+                <Slider key={f.key} f={f} raw={rawOf(f, raws)} onChange={onChange} inPop />
+              ) : (
+                <Editor
+                  key={f.key}
+                  f={f}
+                  raw={rawOf(f, raws)}
+                  onChange={onChange}
+                  close={() => setPop(null)}
+                  focus={i === 0}
+                />
+              ),
             )}
           </ChipPop>
         );
