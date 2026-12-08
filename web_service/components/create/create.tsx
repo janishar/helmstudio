@@ -37,7 +37,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { FullScreen, Media, Thumb, useFullScreenKey } from "@/components/media";
-import { ErrorNote, Info, ModelsLink } from "@/components/kit";
+import { ErrorNote, Info, Modal, ModelsLink } from "@/components/kit";
 import {
   Chips,
   Inspector,
@@ -92,7 +92,8 @@ import {
   type CodeForm,
 } from "@/lib/code";
 import { DeleteCard, SessionMenu, TileMenu, firstHint } from "@/components/create/sessions";
-import { menuGroups, openMenu, type Item } from "@/components/context-menu";
+import { menuGroups, openMenu, type Item, type MenuItem } from "@/components/context-menu";
+import { PANEL, RenameForm, TakePanel } from "@/components/gallery/gallery";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
 import { takeGroups } from "@/components/take/dialogs";
@@ -409,6 +410,9 @@ export function Create({
   const [voiceFor, setVoiceFor] = useState<S<"LibraryItem"> | null>(null);
   // a speaker's Edit element (RedesignCreateDeep CD4)
   const [editEl, setEditEl] = useState<S<"LibraryItem"> | null>(null);
+  // the Inspector's Settings | Take (RedesignCreate S9: the Gallery's take panel) and its Rename
+  const [asideView, setAsideView] = useState<"settings" | "take">("settings");
+  const [renamingTake, setRenamingTake] = useState<Take | null>(null);
   // the chosen looks per group (the composer's look tiles), and the group whose picker is open
   const [looksPicked, setLooksChosen] = useState<Chosen>((back?.looks as Chosen) ?? {});
   const [lookGroup, setLookGroup] = useState<S<"LibraryGroup"> | null>(null);
@@ -2114,6 +2118,19 @@ export function Create({
             ]).then(([u, q]) => items(u, q)),
     };
   }
+  /** The take panel's ⋯ (the take's menu without what the panel shows) or its Use in › (that submenu alone), as the
+   * Gallery's (RedesignCreate S9). */
+  function panelMenu(e: React.MouseEvent, t: Take, which: "more" | "use") {
+    const m = takeMenuOf({ take: t }, t.title, false);
+    const shape = (items: Item[]): Item[] => {
+      const use = items.find((x): x is MenuItem => !!x && x !== "-" && x.id === "take.use_in");
+      if (which === "use") return use?.items ?? [];
+      const out = items.filter((x) => !(x && x !== "-" && PANEL.includes(x.id ?? "")));
+      return out.filter((x, i) => x !== "-" || (i > 0 && i < out.length - 1 && out[i - 1] !== "-"));
+    };
+    const h = openMenu(e, { title: m.title, items: shape(m.items) });
+    if (h) void m.load?.().then((items) => h.update({ title: m.title, items: shape(items) }));
+  }
   /** Opens a take's menu (as takeMenuOf builds it), then its offers once read. */
   function takeMenu(
     e: React.MouseEvent,
@@ -3666,7 +3683,34 @@ export function Create({
           // a code shot's Inspector (Made with, Style, Options, Text, Advanced) scrolls in itself past the window
           className={`aside m-3.5 flex flex-[1_1_320px] flex-col gap-[22px] px-[18px] pt-4 pb-6 md:ml-0 ${code ? "min-h-0 overflow-y-auto" : ""}`}
         >
-          {code ? (
+          {/* RedesignCreate S9: a take shown, the Inspector is Settings | Take; Take is the Gallery's take panel */}
+          {shownTake && !code && (
+            <div role="tablist" aria-label="Inspector view" className="seg self-start">
+              {(["settings", "take"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="tab"
+                  aria-selected={asideView === v}
+                  onClick={() => setAsideView(v)}
+                >
+                  {v === "settings" ? "Settings" : "Take"}
+                </button>
+              ))}
+            </div>
+          )}
+          {shownTake && !code && asideView === "take" ? (
+            <TakePanel
+              take={shownTake}
+              onStar={() => void star(shownTake)}
+              onRename={() => setRenamingTake(shownTake)}
+              onFull={() => setFull(true)}
+              onMore={(e) => panelMenu(e, shownTake, "more")}
+              onUseIn={(e) => panelMenu(e, shownTake, "use")}
+              onError={setError}
+              onPick={(x) => takes.some((t) => t.id === x.id) && setSelected(x.id)}
+            />
+          ) : code ? (
             <CodeInspector
               list={codeList}
               stylesError={codeStylesError}
@@ -3718,18 +3762,42 @@ export function Create({
               addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
             />
           )}
-          {audio && !musical && <SpeechOutput take={rateTake} text={texts[0] ?? ""} />}
-          {musical && (
-            <SoundOutput
-              take={rateTake}
-              run={shown?.workflow_id === workflow?.id ? shown : undefined}
-              workflow={workflow}
-              gb={plan.gb}
-              video={kind === "sound" && sourceSet && !!source?.param.accepts?.includes("video")}
-            />
+          {asideView === "take" && shownTake && !code ? null : (
+            <>
+              {audio && !musical && <SpeechOutput take={rateTake} text={texts[0] ?? ""} />}
+              {musical && (
+                <SoundOutput
+                  take={rateTake}
+                  run={shown?.workflow_id === workflow?.id ? shown : undefined}
+                  workflow={workflow}
+                  gb={plan.gb}
+                  video={
+                    kind === "sound" && sourceSet && !!source?.param.accepts?.includes("video")
+                  }
+                />
+              )}
+            </>
           )}
         </aside>
       )}
+      <Modal open={!!renamingTake} onClose={() => setRenamingTake(null)} title="Rename">
+        {renamingTake && (
+          <RenameForm
+            title={renamingTake.title}
+            onCancel={() => setRenamingTake(null)}
+            onSave={async (title) => {
+              const n = await ok(
+                api.PATCH("/v1/studio/takes/{take_id}", {
+                  params: { path: { take_id: renamingTake.id } },
+                  body: { title },
+                }),
+              );
+              setTakes((list) => list.map((x) => (x.id === n.id ? n : x)));
+              setRenamingTake(null);
+            }}
+          />
+        )}
+      </Modal>
       {lib.node}
     </>
   );

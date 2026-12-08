@@ -223,6 +223,24 @@ describe("Create on an audio workflow", () => {
     });
   });
 
+  it("a take shown: the Inspector's Take tab is the Gallery's take panel (RedesignCreate S9)", async () => {
+    serve();
+    const t = audio(2, {
+      run_id: "r1",
+      url: "/files/u/x/a.wav",
+      audio: { duration_s: 2, sample_rate: 24000 },
+      made_with: { seed: 12 } as S<"Take">["made_with"],
+    });
+    start([t], [run({ outputs: [] })]);
+    const inspector = await screen.findByRole("complementary", { name: "Inspector" });
+    fireEvent.click(within(inspector).getByRole("tab", { name: "Take" }));
+    expect(within(inspector).getByRole("button", { name: "Use in ›" })).toBeTruthy();
+    expect(within(inspector).getByRole("button", { name: "Rename" })).toBeTruthy();
+    expect(within(inspector).getByRole("button", { name: "More" })).toBeTruthy();
+    fireEvent.click(within(inspector).getByRole("tab", { name: "Settings" }));
+    expect(within(inspector).queryByRole("button", { name: "Use in ›" })).toBeNull();
+  });
+
   it("an audio take: the waveform stage, its badge, the sound tile, Add to timeline (API 1.32)", async () => {
     serve();
     const t = audio(2, {

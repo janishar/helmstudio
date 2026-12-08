@@ -149,7 +149,7 @@ const SOURCES: [NonNullable<Filter["source"]>, string][] = [
 ];
 
 /** What the take panel shows itself (TakeDialogs G1): its ⋯ holds the rest of the take's menu. */
-const PANEL = [
+export const PANEL = [
   "take.play",
   "take.full_screen",
   "take.reuse_settings",
@@ -2226,7 +2226,7 @@ function Fold({
 /** The side panel (TakeDialogs G1, G3, G5, G6; RedesignCreate S9): the take large, its title and line, Use in ›,
  * Reuse settings and Add to timeline, then Star, Rename, Download and ⋯ (the rest of its menu), and the folds: Made with
  * (an upload's file and length shown as they are), Lyrics, Lineage, Versions. */
-function TakePanel({
+export function TakePanel({
   take: t,
   onStar,
   onRename,
@@ -2656,7 +2656,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /** The Rename dialog's form (TakeDialogs G14): the title, trimmed; blank can't be saved. */
-function RenameForm({
+export function RenameForm({
   title,
   onSave,
   onCancel,
