@@ -14,12 +14,14 @@ import {
   Scan,
   Smartphone,
   Trash2,
+  MoreHorizontal,
+  Plus,
   Upload,
 } from "lucide-react";
 import { key, openMenu, type Item } from "@/components/context-menu";
 import { askName } from "@/components/name-dialog";
 import { useMenuTools } from "@/components/assistant/tools";
-import { Skeleton, ErrorNote, Modal } from "@/components/kit";
+import { EmptyState, Skeleton, ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
 import { Switch } from "@/components/hub";
@@ -44,6 +46,7 @@ import {
   type Settings,
 } from "@/lib/export-settings";
 import { presetNames } from "@/lib/studio";
+import { shotName } from "@/components/timeline/lanes";
 import { RATES, shortTime, timecode } from "@/lib/timeline";
 
 type Timeline = S<"Timeline">;
@@ -52,7 +55,8 @@ type Job = S<"MediaJob">;
 
 const field = "in h-[38px]";
 
-/** The sequence list (the name's ⌄): open one, + New sequence, rename, clone (alpha.5 item 12) or delete the current one. */
+/** The sequence list (TD2): New, search, a row per sequence (its size · fps · length · clips) with its ⋯ menu: Open,
+ * Rename, Clone, Export… (the open one), Delete… (its confirm, RD 4.1). */
 export function Sequences({
   open,
   onClose,
@@ -74,7 +78,19 @@ export function Sequences({
   onExport?: () => void;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title="Sequences" width="w-[min(92vw,440px)]">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Sequences"
+      width="w-[min(92vw,480px)]"
+      tools={
+        <button type="button" className="chip h-chip-sm" onClick={onNew}>
+          <Plus size={14} aria-hidden />
+          New
+        </button>
+      }
+      foot={{ cancel: "Close" }}
+    >
       <SequenceList
         current={current}
         onOpen={onOpen}
@@ -87,6 +103,16 @@ export function Sequences({
     </Modal>
   );
 }
+
+/** "1280×720 · 24 · 0:20 · 2 clips" */
+const seqMeta = (t: Summary) =>
+  [
+    t.target && `${t.target.width}×${t.target.height} · ${t.target.fps}`,
+    shortTime(t.duration_s),
+    t.clips === 1 ? "1 clip" : `${t.clips} clips`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 function SequenceList({
   current,
@@ -107,12 +133,8 @@ function SequenceList({
 }) {
   const [list, setList] = useState<Summary[] | null>(null);
   const [error, setError] = useState("");
-  const [name, setName] = useState<string | null>(null);
-  // the sequence whose Delete waits for its confirm (the current one, or a row's menu)
-  const [gone, setGone] = useState<Summary | Timeline | null>(null);
-  const confirm = !!gone;
-  const setConfirm = (on: boolean) => setGone(on ? current : null);
-  const [cloning, setCloning] = useState(false);
+  // the sequence whose Delete waits for its confirm
+  const [gone, setGone] = useState<Summary | null>(null);
   useEffect(() => {
     ok(api.GET("/v1/studio/timelines"))
       .then((r) => setList(r.timelines))
@@ -145,7 +167,7 @@ function SequenceList({
           setList((l) => l && l.map((x) => (x.id === n.id ? { ...x, name: n.name } : x)));
         });
     });
-  /** A sequence row's menu (Menus 1.11): Open ↵, Rename, Duplicate, Export… (the open one), Delete ⌫. */
+  /** A sequence row's menu (Menus 1.11, TD2): Open ↵, Rename, Clone, Export… (the open one), Delete… ⌫. */
   const rowMenu = (t: Summary): { title: string; items: Item[] } => ({
     title: t.name,
     items: [
@@ -157,7 +179,7 @@ function SequenceList({
         onPick: () => pick(t),
       },
       { id: "sequence.rename", label: "Rename", icon: Pencil, onPick: () => renameRow(t) },
-      { id: "sequence.duplicate", label: "Duplicate", icon: Copy, onPick: () => void duplicate(t) },
+      { id: "sequence.duplicate", label: "Clone", icon: Copy, onPick: () => void duplicate(t) },
       {
         id: "sequence.export",
         label: "Export…",
@@ -168,7 +190,7 @@ function SequenceList({
       "-",
       {
         id: "sequence.delete",
-        label: "Delete",
+        label: "Delete…",
         icon: Trash2,
         keys: key("Delete"),
         danger: true,
@@ -192,113 +214,60 @@ function SequenceList({
   return (
     <div className="flex flex-col gap-3">
       {search.show && <SearchField {...search.field} label="Search sequences" autoFocus />}
-      <button type="button" className="chip bevel justify-center rounded-field" onClick={onNew}>
-        + New sequence
-      </button>
       {list === null && !error && <Skeleton rows={4} />}
+      {list?.length === 0 && (
+        <EmptyState
+          action={
+            <button type="button" className="chip h-chip-sm" onClick={onNew}>
+              New sequence
+            </button>
+          }
+        >
+          No sequences
+        </EmptyState>
+      )}
       {search.q && !search.rows.length && (
         <NoMatch what="sequences" onClear={() => search.setQ("")} />
       )}
       <ul className="m-0 flex max-h-[50dvh] list-none flex-col gap-1 overflow-y-auto p-0">
         {search.shown.map((t) => (
-          <li key={t.id}>
+          <li key={t.id} className="group flex items-center gap-1">
             <button
               type="button"
               id={search.rowId(t)}
               aria-current={t.id === current?.id}
               onClick={() => pick(t)}
               onContextMenu={(e) => openMenu(e, rowMenu(t))}
-              className={`h-9 w-full rounded-field px-3 text-left text-[13px] aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
+              className={`flex min-w-0 grow flex-col items-start rounded-field px-3 py-1.5 text-left text-[13px] hover:bg-s3 aria-current:bg-s4 aria-current:font-semibold ${search.rows[search.active] === t ? "sf-on" : ""}`}
             >
-              <Marked text={t.name} q={search.q} />{" "}
-              <span className="mono text-[12px] font-normal text-t2">
-                · {t.clips === 1 ? "1 clip" : `${t.clips} clips`} · {shortTime(t.duration_s)}
+              <span className="max-w-full truncate">
+                <Marked text={t.name} q={search.q} />
               </span>
+              <span className="mono text-[12px] font-normal text-t2">{seqMeta(t)}</span>
+            </button>
+            <button
+              type="button"
+              aria-label={`${t.name}: menu`}
+              aria-haspopup="menu"
+              className="ghost size-8 shrink-0 px-0 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
+              onClick={(e) => openMenu(e, rowMenu(t))}
+            >
+              <MoreHorizontal size={16} aria-hidden />
             </button>
           </li>
         ))}
       </ul>
-      {current && name !== null && (
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void act(async () => {
-              const t = await ok(
-                api.PATCH("/v1/studio/timelines/{timeline_id}", {
-                  params: { path: { timeline_id: current.id } },
-                  body: { name },
-                }),
-              );
-              onRenamed(t);
-              setList((l) => l && l.map((x) => (x.id === t.id ? { ...x, name: t.name } : x)));
-              setName(null);
-            });
-          }}
-        >
-          <label htmlFor="tl-name" className="sr-only">
-            Name
-          </label>
-          <input
-            id="tl-name"
-            className={field}
-            value={name}
-            maxLength={120}
-            autoFocus
-            onChange={(e) => setName(e.target.value)}
-          />
-          <button type="submit" className="chip bevel rounded-field" disabled={!name.trim()}>
-            Save
-          </button>
-        </form>
-      )}
-      {current && name === null && !confirm && (
-        <div className="flex gap-2">
-          <button
-            type="button"
-            className="chip bevel rounded-field"
-            onClick={() => setName(current.name)}
-          >
-            Rename
-          </button>
-          <button
-            type="button"
-            className="chip bevel rounded-field"
-            title="A copy of this sequence: clips, sound, markers, cast, look, size; the same takes, nothing re-rendered"
-            disabled={cloning}
-            onClick={() => {
-              setCloning(true);
-              void act(async () => {
-                const t = await ok(
-                  api.POST("/v1/studio/timelines", { body: { from_timeline_id: current.id } }),
-                );
-                onOpen(t.id);
-                onClose();
-              }).finally(() => setCloning(false));
-            }}
-          >
-            Clone
-          </button>
-          <button type="button" className="chip danger" onClick={() => setConfirm(true)}>
-            Delete
-          </button>
-        </div>
-      )}
-      {gone && (
-        <div role="alert" className="flex flex-col gap-2 rounded-xl bg-s3 p-3 text-[13px]">
-          Delete {gone.name}? Its clips stay in the gallery; an unfinished export is cancelled.
-          <div className="flex gap-2">
+      <Modal
+        open={!!gone}
+        onClose={() => setGone(null)}
+        title={`Delete ${gone?.name ?? ""}?`}
+        foot={{
+          actions: (
             <button
               type="button"
-              className="chip bevel rounded-field"
-              onClick={() => setConfirm(false)}
-            >
-              Keep it
-            </button>
-            <button
-              type="button"
-              className="chip bevel rounded-field text-bad"
+              className="danger h-key"
               onClick={() =>
+                gone &&
                 void act(async () => {
                   await ok(
                     api.DELETE("/v1/studio/timelines/{timeline_id}", {
@@ -310,6 +279,7 @@ function SequenceList({
                     setGone(null);
                     return;
                   }
+                  setGone(null);
                   onDeleted();
                   onClose();
                 })
@@ -317,15 +287,17 @@ function SequenceList({
             >
               Delete
             </button>
-          </div>
-        </div>
-      )}
+          ),
+        }}
+      >
+        <p className="m-0 text-[13px] text-t2">Clips stay in Gallery.</p>
+      </Modal>
       {error && <ErrorNote>{error}</ErrorNote>}
     </div>
   );
 }
 
-/** New sequence: name, size and frame rate (or from the first clip); sound is 48 kHz. */
+/** New sequence (TD3): a name and the Size chip (From first clip, the presets, Custom…); sound is 48 kHz. */
 export function NewSequence({
   open,
   onClose,
@@ -342,15 +314,61 @@ export function NewSequence({
   );
 }
 
+/** The New sequence size presets (TD3); none: from the first clip. */
+const NEW_SIZES = [
+  { r: "16:9", w: 1280, h: 720 },
+  { r: "16:9", w: 1920, h: 1080 },
+  { r: "9:16", w: 1080, h: 1920 },
+  { r: "1:1", w: 1080, h: 1080 },
+];
+
 function NewForm({ onClose, onMade }: { onClose: () => void; onMade: (t: Timeline) => void }) {
   const [name, setName] = useState("");
+  // "auto" (from the first clip), a preset's index, or "custom"
+  const [size, setSize] = useState<"auto" | "custom" | number>("auto");
   const [w, setW] = useState("1280");
   const [h, setH] = useState("720");
   const [fps, setFps] = useState("24");
-  const [auto, setAuto] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const dim = (v: string) => Number.isInteger(Number(v)) && Number(v) >= 16 && Number(v) <= 4096;
+  const target =
+    size === "auto"
+      ? null
+      : size === "custom"
+        ? { width: Number(w), height: Number(h) }
+        : { width: NEW_SIZES[size].w, height: NEW_SIZES[size].h };
+  const chip =
+    size === "auto"
+      ? "From first clip"
+      : size === "custom"
+        ? "Custom"
+        : `${NEW_SIZES[size].r} ${NEW_SIZES[size].w}×${NEW_SIZES[size].h}`;
+  const sizeMenu = (e: React.MouseEvent) =>
+    openMenu(e, {
+      title: "Size",
+      items: [
+        {
+          id: "size.auto",
+          label: "From first clip",
+          checked: size === "auto",
+          onPick: () => setSize("auto"),
+        },
+        ...NEW_SIZES.map((s, i) => ({
+          id: `size.${i}`,
+          label: s.r,
+          meta: `${s.w}×${s.h}`,
+          checked: size === i,
+          onPick: () => setSize(i),
+        })),
+        {
+          id: "size.custom",
+          label: "Custom…",
+          checked: size === "custom",
+          onPick: () => setSize("custom"),
+        },
+      ],
+    });
   return (
     <form
       className="flex flex-col gap-3"
@@ -361,10 +379,9 @@ function NewForm({ onClose, onMade }: { onClose: () => void; onMade: (t: Timelin
           api.POST("/v1/studio/timelines", {
             body: {
               name,
-              ...(!auto && {
+              ...(target && {
                 target: {
-                  width: Number(w),
-                  height: Number(h),
+                  ...target,
                   fps: Number(fps) as S<"TimelineTarget">["fps"],
                   sample_rate: 48000,
                 },
@@ -377,7 +394,7 @@ function NewForm({ onClose, onMade }: { onClose: () => void; onMade: (t: Timelin
           .finally(() => setBusy(false));
       }}
     >
-      <label htmlFor="ns-name" className="text-[13px]">
+      <label htmlFor="ns-name" className="label m-0">
         Name
       </label>
       <input
@@ -388,73 +405,61 @@ function NewForm({ onClose, onMade }: { onClose: () => void; onMade: (t: Timelin
         placeholder="Untitled sequence"
         onChange={(e) => setName(e.target.value)}
       />
-      <div className="grid grid-cols-3 gap-2">
-        <div>
-          <label htmlFor="ns-w" className="label">
-            Width
-          </label>
-          <input
-            id="ns-w"
-            className={field}
-            inputMode="numeric"
-            value={w}
-            disabled={auto}
-            onChange={(e) => setW(e.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="ns-h" className="label">
-            Height
-          </label>
-          <input
-            id="ns-h"
-            className={field}
-            inputMode="numeric"
-            value={h}
-            disabled={auto}
-            onChange={(e) => setH(e.target.value)}
-          />
-        </div>
-        <div>
-          <label htmlFor="ns-fps" className="label">
-            Frame rate
-          </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          aria-haspopup="menu"
+          aria-label={`Size: ${chip}`}
+          onClick={sizeMenu}
+        >
+          <span className="text-t2">Size ·</span> {chip}
+          <ChevronDown size={14} aria-hidden />
+        </button>
+        {size !== "auto" && (
           <select
-            id="ns-fps"
-            className={field}
+            aria-label="Frame rate"
+            className="chip h-chip-sm mono appearance-none"
             value={fps}
-            disabled={auto}
             onChange={(e) => setFps(e.target.value)}
           >
             {RATES.map(([r]) => (
               <option key={r} value={r}>
-                {r}
+                {r} fps
               </option>
             ))}
           </select>
-        </div>
+        )}
       </div>
-      <label className="flex items-center gap-2.5 text-[13px]">
-        <input
-          type="checkbox"
-          checked={auto}
-          onChange={(e) => setAuto(e.target.checked)}
-          className="accent-a1"
-        />
-        Size and frame rate from the first clip
-      </label>
-      <p className="m-0 text-[12px] text-t2">
-        With no clip yet: 1280 × 720 · 24 fps. Sound is 48 kHz.
-      </p>
+      {size === "custom" && (
+        <div className="flex items-center gap-2">
+          <input
+            aria-label="Width"
+            className={`${field} mono w-[96px]`}
+            inputMode="numeric"
+            value={w}
+            onChange={(e) => setW(e.target.value)}
+          />
+          <span className="text-t2">×</span>
+          <input
+            aria-label="Height"
+            className={`${field} mono w-[96px]`}
+            inputMode="numeric"
+            value={h}
+            onChange={(e) => setH(e.target.value)}
+          />
+        </div>
+      )}
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
+      <div className="mfoot">
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
         <button
           type="submit"
-          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
-          disabled={busy || (!auto && !(dim(w) && dim(h)))}
+          className="key h-key px-[18px] text-[13px]"
+          disabled={busy || (size === "custom" && !(dim(w) && dim(h)))}
         >
           Create
         </button>
@@ -495,81 +500,93 @@ export function Rerender({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const n = chosen.length;
+  // the V1 clips asked for that no workflow made (listed greyed: they keep their take)
+  const asked = clips.length ? tl.tracks[0].clips.filter((c) => clips.includes(c.id)) : v1;
+  const go = () => {
+    setBusy(true);
+    setError("");
+    ok(
+      api.POST("/v1/studio/timelines/{timeline_id}/rerender", {
+        params: { path: { timeline_id: tl.id } },
+        body: {
+          revision: tl.revision,
+          ...(clips.length && { clips: chosen.map((c) => c.id) }),
+          ...(preset && { preset }),
+          ...(size && { size: true }),
+        },
+      }),
+    )
+      .then(onDone)
+      .catch((e) => setError(message(e)))
+      .finally(() => setBusy(false));
+  };
+  // plan 62 TD5: the clips, Own settings or a preset, the runs; empty: nothing to re-render
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={
-        size
-          ? `Re-render ${n === 1 ? "" : `${n} `}at ${tl.target.width} × ${tl.target.height}`
-          : clips.length
-            ? `Re-render ${n === 1 ? "1 clip" : `${n} clips`}`
-            : "Re-render the sequence"
-      }
+      title={n ? `Re-render · ${n === 1 ? "1 clip" : `${n} clips`}` : "Nothing to re-render"}
+      aside={size && n ? `at ${tl.target.width}×${tl.target.height}` : undefined}
       width="w-[min(92vw,460px)]"
+      foot={
+        n
+          ? {
+              status: n === 1 ? "1 run" : `${n} runs`,
+              actions: (
+                <button
+                  type="button"
+                  className="key h-key px-[18px] text-[13px]"
+                  disabled={busy}
+                  onClick={go}
+                >
+                  Re-render
+                </button>
+              ),
+            }
+          : { cancel: "Close" }
+      }
     >
-      <div className="flex flex-col gap-3">
-        <p className="m-0 text-[12px] text-t2">
-          One pipeline, a step per clip with its own template, seed and inputs; a clip that starts
-          from another&apos;s last frame waits for it. Runs as a batch; each result becomes the
-          slot&apos;s current take.
-          {size &&
-            ` At the sequence's size, ${tl.target.width} × ${tl.target.height}: a workflow without size fields keeps its own.`}
-        </p>
-        <span className="text-[13px]" id="rr-preset">
-          Preset
-        </span>
-        <div role="group" aria-labelledby="rr-preset" className="flex flex-wrap gap-2">
-          {[null, ...presets].map((p) => (
-            <button
-              key={p ?? ""}
-              type="button"
-              aria-pressed={preset === p}
-              onClick={() => setPreset(p)}
-              className="chip bevel rounded-field aria-pressed:outline-2 aria-pressed:outline-a1"
-            >
-              {p ?? "Each clip's own settings"}
-            </button>
-          ))}
+      {n > 0 && (
+        <div className="flex flex-col gap-3">
+          <ul className="m-0 flex max-h-[40dvh] list-none flex-col gap-1 overflow-y-auto p-0">
+            {asked.map((c) => {
+              const made = chosen.includes(c) && !!tl.takes[c.take_id!]?.workflow_id;
+              return (
+                <li
+                  key={c.id}
+                  className={`flex h-8 items-center gap-2 rounded-lg bg-s2 px-3 text-[13px] ${made ? "" : "text-t2"}`}
+                >
+                  <span className="grow truncate">
+                    {shotName(c, tl.takes[c.take_id ?? ""]?.title)}
+                  </span>
+                  {!made && <span className="mono text-[12px]">no workflow</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="seg w-fit" role="group" aria-label="Settings">
+            {[null, ...presets].map((p) => (
+              <button
+                key={p ?? ""}
+                type="button"
+                aria-pressed={preset === p}
+                onClick={() => setPreset(p)}
+              >
+                {p ?? "Own settings"}
+              </button>
+            ))}
+          </div>
+          {error && <ErrorNote>{error}</ErrorNote>}
         </div>
-        {!n && <p className="m-0 text-[13px] text-t2">No clip here was made by a workflow.</p>}
-        {error && <ErrorNote>{error}</ErrorNote>}
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
-            disabled={busy || !n}
-            onClick={() => {
-              setBusy(true);
-              setError("");
-              ok(
-                api.POST("/v1/studio/timelines/{timeline_id}/rerender", {
-                  params: { path: { timeline_id: tl.id } },
-                  body: {
-                    revision: tl.revision,
-                    ...(clips.length && { clips: chosen.map((c) => c.id) }),
-                    ...(preset && { preset }),
-                    ...(size && { size: true }),
-                  },
-                }),
-              )
-                .then(onDone)
-                .catch((e) => setError(message(e)))
-                .finally(() => setBusy(false));
-            }}
-          >
-            Re-render
-          </button>
-        </div>
-      </div>
+      )}
     </Modal>
   );
 }
 
 const ended = (j: Job) => j.status !== "queued" && j.status !== "running";
+/** plan 62 TD1: the Export dialog's one height, in every state */
+const BOX = "flex min-h-[440px] flex-col gap-3.5";
+type ExportReq = S<"TimelineExportCreate">;
 
 const PRESET_ICON: Record<Preset, typeof Scan> = {
   match: Scan,
@@ -709,6 +726,9 @@ function ExportBody({
   const [error, setError] = useState("");
   // API 1.124 (Upscale frame 5E): Upscale them first, on by default when shots are below the canvas
   const [upFirst, setUpFirst] = useState(true);
+  // TD1: Replan asks for a new plan; Retry sends the last export again
+  const [nonce, setNonce] = useState(0);
+  const [sent, setSent] = useState<ExportReq | null>(null);
   const id = tl.id;
 
   // an export already going (opened again while it runs)
@@ -726,7 +746,7 @@ function ExportBody({
   }, [id]);
 
   // every change re-plans; a refusal (Reel on 16:9, a host without the codec) keeps the last plan
-  const want = JSON.stringify([req, host]);
+  const want = JSON.stringify([req, host, nonce]);
   useEffect(() => {
     const [settings, h] = JSON.parse(want) as [Settings, string | null];
     ok(
@@ -763,10 +783,34 @@ function ExportBody({
       .catch((e) => setError(message(e)));
   }, [takeId]);
 
+  // plan 62 TD1: one height in every state; the foot holds the status and the actions
+  const foot = (status: React.ReactNode, actions: React.ReactNode) => (
+    <div className="mfoot mt-auto">
+      {status != null && <span className="mfoot-st">{status}</span>}
+      <span className="grow" />
+      {actions}
+    </div>
+  );
+  const send = (body: ExportReq) => {
+    setError("");
+    setSent(body);
+    return ok(
+      api.POST("/v1/studio/timelines/{timeline_id}/export", {
+        params: { path: { timeline_id: id } },
+        body,
+      }),
+    )
+      .then((j) => {
+        const p = body.settings?.preset ?? req.preset;
+        if (p) savePreset(p);
+        setJob(j);
+      })
+      .catch((e) => setError(message(e)));
+  };
   if (job) {
     const pr = job.progress;
     return (
-      <div className="flex flex-col gap-3" aria-live="polite">
+      <div className={BOX} aria-live="polite">
         {!done && (
           <>
             <span className="flex items-center gap-2">
@@ -776,76 +820,93 @@ function ExportBody({
                   style={{ width: `${pr ? (100 * pr.frames) / Math.max(1, pr.total) : 0}%` }}
                 />
               </span>
-              <small className="mono text-[12px] text-t2">
-                {job.upscale?.waiting
-                  ? `upscaling ${job.upscale.runs.length} first`
-                  : pr
-                    ? `frame ${pr.frames} / ${pr.total}`
-                    : job.status}
-              </small>
             </span>
-            <p className="m-0 text-[12px] text-t2">
-              You can leave this screen; the export keeps going and lands in the gallery.
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="chip bevel rounded-field"
-                onClick={() =>
-                  ok(
-                    api.POST("/v1/studio/media-jobs/{job_id}/cancel", {
-                      params: { path: { job_id: job.id } },
-                    }),
-                  )
-                    .then(setJob)
-                    .catch((e) => setError(message(e)))
-                }
-              >
-                Cancel export
-              </button>
-              <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-                Close
-              </button>
-            </div>
+            <span className="mono text-[13px]">
+              {pr ? `Frame ${pr.frames} / ${pr.total}` : job.status}
+              {job.upscale?.waiting && (
+                <span className="text-t2"> · Upscaling {job.upscale.runs.length} first</span>
+              )}
+            </span>
+            {foot(
+              null,
+              <>
+                <button
+                  type="button"
+                  className="ghost h-key"
+                  onClick={() =>
+                    ok(
+                      api.POST("/v1/studio/media-jobs/{job_id}/cancel", {
+                        params: { path: { job_id: job.id } },
+                      }),
+                    )
+                      .then(setJob)
+                      .catch((e) => setError(message(e)))
+                  }
+                >
+                  Stop
+                </button>
+                <button type="button" className="chip" onClick={onClose}>
+                  Close
+                </button>
+              </>,
+            )}
           </>
         )}
         {job.status === "succeeded" && (
           <>
-            <p className="m-0 text-[13px]">
-              Exported · {job.mode === "copy" ? "stream copy" : "re-encode"}
-              {take ? ` · ${bytes(take.bytes)}` : ""}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-                Close
-              </button>
-              <button
-                type="button"
-                disabled={!take}
-                onClick={() => setFull(true)}
-                className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1"
-              >
-                Open the take
-              </button>
-            </div>
+            <p className="m-0 font-display text-lg font-bold">Exported</p>
+            <span className="mono text-[13px] text-t2">
+              {[take && bytes(take.bytes), job.mode === "copy" ? "stream copy" : "re-encode"]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {foot(
+              null,
+              <>
+                <Link href="/gallery" className="chip" onClick={onClose}>
+                  Show in Gallery
+                </Link>
+                <button
+                  type="button"
+                  disabled={!take}
+                  onClick={() => setFull(true)}
+                  className="key h-key px-[18px] text-[13px]"
+                >
+                  Open
+                </button>
+              </>,
+            )}
           </>
         )}
         {(job.status === "failed" || job.status === "cancelled") && (
           <>
-            <p className="m-0 text-[13px] text-bad">
-              {job.status === "cancelled"
-                ? "Export cancelled."
-                : `Export failed: ${job.failure?.detail ?? "the runner gave no reason"}`}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                className="chip bevel rounded-field"
-                onClick={() => setJob(null)}
-              >
-                Back to the plan
-              </button>
-            </div>
+            {job.status === "cancelled" ? (
+              <p className="m-0 text-[13px]">Export stopped</p>
+            ) : (
+              <ErrorNote>
+                Export failed
+                <span className="mono block text-[12px] text-t2">
+                  {job.failure?.detail ?? "the runner gave no reason"}
+                </span>
+              </ErrorNote>
+            )}
+            {foot(
+              null,
+              <>
+                <button type="button" className="ghost h-key" onClick={() => setJob(null)}>
+                  Back
+                </button>
+                {sent && (
+                  <button
+                    type="button"
+                    className="key h-key px-[18px] text-[13px]"
+                    onClick={() => void send(sent)}
+                  >
+                    Retry
+                  </button>
+                )}
+              </>,
+            )}
           </>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -855,7 +916,22 @@ function ExportBody({
   }
 
   if (!plan)
-    return error ? <ErrorNote>{error}</ErrorNote> : <p className="m-0 text-t2">Planning…</p>;
+    return (
+      <div className={BOX}>
+        {error ? <ErrorNote>{error}</ErrorNote> : <Skeleton rows={6} />}
+        {foot(
+          null,
+          <>
+            <button type="button" className="ghost h-key" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="button" className="key h-key px-[18px] text-[13px]" disabled>
+              Export
+            </button>
+          </>,
+        )}
+      </div>
+    );
   const s: Resolved = plan.settings ?? {
     preset: "match",
     video: "h264",
@@ -904,8 +980,10 @@ function ExportBody({
     },
   );
   const blocked = plan.blocked[0]?.message;
+  // an edit landed since the plan (TD1 Blocked): Replan asks again
+  const stale = plan.revision !== tl.revision;
   return (
-    <div className="xset flex flex-col gap-3.5">
+    <div className={`xset ${BOX}`}>
       <div className="prs" role="radiogroup" aria-label="Presets">
         {PRESETS.map(([p, label]) => {
           const Icon = PRESET_ICON[p];
@@ -1115,40 +1193,41 @@ function ExportBody({
         )}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="flex items-center justify-end gap-2">
-        {upscale && <b className="mono mr-auto text-[12px] font-medium">{about(below.seconds)}</b>}
-        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!!blocked || plan.revision !== tl.revision}
-          title={blocked}
-          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-55"
-          onClick={() => {
-            setError("");
-            const nm = name.trim();
-            ok(
-              api.POST("/v1/studio/timelines/{timeline_id}/export", {
-                params: { path: { timeline_id: id } },
-                body: {
-                  revision: plan.revision,
-                  settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
-                  ...(host ? { host } : {}),
-                  ...(upscale ? { upscale: { model: "3b" } } : {}),
-                },
-              }),
-            )
-              .then((j) => {
-                savePreset(s.preset);
-                setJob(j);
-              })
-              .catch((e) => setError(message(e)));
-          }}
-        >
-          Export
-        </button>
-      </div>
+      {foot(
+        <>
+          {upscale && about(below.seconds)}
+          {stale && (
+            <>
+              {upscale && " · "}Plan changed ·{" "}
+              <button type="button" className="lk" onClick={() => setNonce((n) => n + 1)}>
+                Replan
+              </button>
+            </>
+          )}
+        </>,
+        <>
+          <button type="button" className="ghost h-key" onClick={onClose}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!!blocked || stale}
+            title={blocked}
+            className="key h-key px-[18px] text-[13px]"
+            onClick={() => {
+              const nm = name.trim();
+              void send({
+                revision: plan.revision,
+                settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
+                ...(host ? { host } : {}),
+                ...(upscale ? { upscale: { model: "3b" } } : {}),
+              });
+            }}
+          >
+            Export
+          </button>
+        </>,
+      )}
     </div>
   );
 }

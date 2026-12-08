@@ -78,18 +78,16 @@ describe("the canvas", () => {
     await board();
     fireEvent.click(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" }));
     const dlg = dialog();
-    expect(within(dlg).getByText("now 1280 × 720 · 24 fps")).toBeTruthy();
+    expect(within(dlg).getByText("1280×720 · 24")).toBeTruthy();
     const apply = within(dlg).getByRole("button", { name: "Apply" }) as HTMLButtonElement;
     expect(apply.disabled).toBe(true); // nothing changed yet
-    const size = within(dlg).getByRole("combobox", { name: "Size" }) as HTMLSelectElement;
-    const pick = [...size.options].find((o) => o.textContent === "9:16 · 1080 × 1920")!;
-    fireEvent.change(size, { target: { value: pick.value } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "9:16 1080×1920" }));
     fireEvent.click(within(dlg).getByRole("button", { name: "30" }));
     expect(
       within(dlg).getByRole("radio", { name: "Center crop" }).getAttribute("aria-checked"),
     ).toBe("true");
     fireEvent.click(within(dlg).getByRole("radio", { name: "Fit width" }));
-    expect(within(dlg).getByText(/made at 1280 × 720: they're fitted, not re-run/)).toBeTruthy();
+    expect(within(dlg).getByText(/shots? fitted · not re-run/)).toBeTruthy();
     // studio's dry run: big for the host, Apply still works
     await waitFor(() =>
       expect(
@@ -124,23 +122,19 @@ describe("the canvas", () => {
     await board();
     fireEvent.click(screen.getByRole("button", { name: "Canvas 1280 × 720 · 24 fps" }));
     const dlg = dialog();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Custom" }));
     const w = within(dlg).getByRole("textbox", { name: "Width" });
     fireEvent.change(w, { target: { value: "1990" } });
     fireEvent.blur(w);
     expect((w as HTMLInputElement).value).toBe("1992");
     expect(within(dlg).getByText("Steps of 8: 1990 became 1992.")).toBeTruthy();
-    expect((within(dlg).getByRole("combobox", { name: "Size" }) as HTMLSelectElement).value).toBe(
-      "-1",
-    );
     fireEvent.change(w, { target: { value: "1280" } });
-    fireEvent.change(within(dlg).getByRole("textbox", { name: "Frame rate" }), {
-      target: { value: "25" },
-    });
+    fireEvent.click(within(dlg).getByRole("button", { name: "25" }));
     expect(within(dlg).getByText("same shape")).toBeTruthy();
     expect(
       (within(dlg).getByRole("radio", { name: "Fit width" }) as HTMLButtonElement).disabled,
     ).toBe(true);
-    expect(within(dlg).getByText(/made at 24 fps: they're retimed, not re-run/)).toBeTruthy();
+    expect(within(dlg).getByText(/shots? retimed · not re-run/)).toBeTruthy();
   });
 
   it("a shot made at another canvas: its grey badge, Run again at, and the fix list's neutral row (frame 3)", async () => {

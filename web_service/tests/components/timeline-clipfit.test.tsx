@@ -39,18 +39,19 @@ const settings = (onApply = vi.fn()) => {
   return within(screen.getByRole("dialog", { name: "Sequence settings" }));
 };
 
-describe("Sequence settings (frame 1)", () => {
-  it("a 9:16 preset at 30 fps with Center crop is one canvas op", () => {
+describe("Sequence settings (frame 1, TD4)", () => {
+  it("a 9:16 chip at 30 fps with Fill is one canvas op", () => {
     const onApply = vi.fn();
     const dlg = settings(onApply);
-    expect(dlg.getByText("now 704 × 448 · 24 fps · Fit")).toBeTruthy();
-    const size = dlg.getByRole("combobox", { name: "Size" }) as HTMLSelectElement;
-    const pick = [...size.options].find((o) => o.textContent === "9:16 · 1080 × 1920")!;
-    fireEvent.change(size, { target: { value: pick.value } });
+    expect(dlg.getByText("704×448 · 24 · Fit")).toBeTruthy();
+    // 704 × 448 is no chip: Custom is on with its sides
+    expect(dlg.getByRole("button", { name: "Custom" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(dlg.getByRole("button", { name: "9:16 1080×1920" }));
+    expect(dlg.queryByRole("textbox", { name: "Width" })).toBeNull();
     fireEvent.click(dlg.getByRole("button", { name: "30" }));
     expect(dlg.getByRole("radio", { name: "Fit" }).getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(dlg.getByRole("radio", { name: "Center crop" }));
-    expect(dlg.getByText(/2 clips were made at 704 × 448: they're fitted/)).toBeTruthy();
+    fireEvent.click(dlg.getByRole("radio", { name: "Fill" }));
+    expect(dlg.getByText("2 clips fitted · 0 re-rendered")).toBeTruthy();
     fireEvent.click(dlg.getByRole("button", { name: "Apply" }));
     expect(onApply).toHaveBeenCalledWith(
       { op: "canvas", width: 1080, height: 1920, fps: 30, fit: "crop" },
@@ -58,13 +59,47 @@ describe("Sequence settings (frame 1)", () => {
     );
   });
 
-  it("12 fps: a clip too short is refused; 23.976 typed is kept exact", () => {
+  it("12 fps: a clip too short is refused; 23.976 under More is kept exact", () => {
     const dlg = settings();
-    const fps = dlg.getByRole("textbox", { name: "Frame rate" });
-    fireEvent.change(fps, { target: { value: "23.976" } });
+    fireEvent.click(dlg.getByRole("button", { name: "More" }));
+    fireEvent.click(dlg.getByRole("button", { name: "23.976" }));
     expect((dlg.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.change(fps, { target: { value: "12.5" } });
+    fireEvent.change(dlg.getByRole("textbox", { name: "Frame rate" }), {
+      target: { value: "12.5" },
+    });
     expect((dlg.getByRole("button", { name: "Apply" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("Re-render N at W×H… applies the size, then opens Re-render on the clips made at another size", () => {
+    const onApply = vi.fn();
+    const onRerender = vi.fn();
+    render(
+      <SequenceSettings
+        open
+        doc={doc}
+        facts={takes}
+        takes={
+          {
+            "aaaaaaaa-0000-4000-8000-000000000003": {
+              kind: "video",
+              workflow_id: "ltx",
+              width: 704,
+              height: 448,
+              video: { fps: 24 },
+            },
+          } as never
+        }
+        onClose={() => undefined}
+        onApply={onApply}
+        onRerender={onRerender}
+      />,
+    );
+    const dlg = within(screen.getByRole("dialog", { name: "Sequence settings" }));
+    expect(dlg.queryByRole("button", { name: /^Re-render/ })).toBeNull();
+    fireEvent.click(dlg.getByRole("button", { name: "16:9 1280×720" }));
+    fireEvent.click(dlg.getByRole("button", { name: "Re-render 2 at 1280×720…" }));
+    expect(onApply).toHaveBeenCalledWith({ op: "canvas", width: 1280, height: 720 }, []);
+    expect(onRerender.mock.calls[0][0]).toHaveLength(2);
   });
 
   it("the fit back to the default goes as null", () => {

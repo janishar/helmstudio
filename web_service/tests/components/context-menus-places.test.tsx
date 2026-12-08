@@ -217,6 +217,22 @@ describe("Timeline", () => {
     act(() => openTakeDialog(null));
   });
 
+  it("alpha.12 row 17: a code-shot clip's menu and inspector show Re-render… once (the code one)", async () => {
+    const tl = structuredClone(TL);
+    const id = "aaaaaaaa-0000-4000-8000-000000000002";
+    tl.takes[id] = { ...tl.takes[id], workflow_id: "code-shot" };
+    start({ tl });
+    render(<TakeDialogs />);
+    await screen.findByRole("heading", { name: `Timeline: ${TL.name}` });
+    rightClick(clip("c"));
+    await waitFor(() => expect(labels()).toContain("Edit code shot…"));
+    expect(labels().filter((l) => l === "Re-render…")).toHaveLength(1);
+    act(closeMenu);
+    fireEvent.click(clip("c"));
+    const side = await screen.findByRole("complementary", { name: "Clip inspector" });
+    expect(within(side).getAllByRole("button", { name: "Re-render…" })).toHaveLength(1);
+  });
+
   it("Revoice… (API 1.123) on a V1 clip with sound: the dialog on its take; the toast's Use on clip is the replace edit", async () => {
     const made = "aaaaaaaa-0000-4000-8000-000000000003";
     const src = take({
@@ -436,6 +452,7 @@ describe("Timeline", () => {
         );
       return dialog;
     };
+    fireEvent.click(screen.getByRole("tab", { name: "Add" })); // plan 62 S9
     fireEvent.click(screen.getByRole("button", { name: "Browse gallery" }));
     fireEvent.click(
       within(await pick("Lighthouse", "Small waves")).getByRole("button", { name: "Add 2" }),
@@ -459,7 +476,7 @@ describe("Timeline", () => {
       "Add clips to A2",
       "New line",
       "Add audio track",
-      "Remove track",
+      "Remove track…",
     ]);
     fireEvent.click(item("Mute"));
     await waitFor(() => expect(edits.at(-1)).toEqual([{ op: "track", track: "A2", mute: true }]));

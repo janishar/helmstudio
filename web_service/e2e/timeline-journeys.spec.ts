@@ -80,7 +80,7 @@ const v1 = () => page.getByRole("group", { name: "V1: the picture" }).getByRole(
 const clip = (i: number) => v1().nth(i);
 const inspector = () => page.getByRole("complementary", { name: "Clip inspector" });
 // the size · fps · time pill is the Sequence settings button (row 12)
-const header = () => page.getByRole("main").getByRole("button", { name: / fps · / });
+const header = () => page.getByRole("main").getByRole("button", { name: /^\d+×\d+ · / });
 const exportKey = () => page.getByRole("button", { name: /^Export/ });
 const grid = () => page.getByRole("list", { name: "Takes" });
 const card = (title: string) =>
@@ -113,9 +113,9 @@ test("j01 put my three takes on a timeline from the Gallery, in the order I pick
   await expect(v1()).toHaveCount(3);
   for (const [i, t] of CLIPS.entries())
     await expect(clip(i)).toHaveAccessibleName(named(t, "Echo · 2.0 s"));
-  await expect(header()).toHaveText(/^256 × 128 · 24 fps · /);
+  await expect(header()).toHaveText(/^256×128 · 24 · /);
   // the sequence's render time, its shots' in all (API 1.60; docs/mock/Timeline.dc.html)
-  await expect(header()).toHaveText(/ · ⏱ \d+:\d\d$/);
+  await expect(page.getByRole("complementary").getByText(/^⏱ \d+:\d\d$/)).toBeVisible(); // plan 62 4.6: in the side panel
   await expect(exportKey()).toHaveAccessibleName(/^Export stream copy$/);
   await shot("j01-three-takes");
 });
@@ -124,24 +124,28 @@ test("j02 give the sequence a name I will recognise", async () => {
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
   const list = page.getByRole("dialog", { name: "Sequences" });
   await expect(list).toBeVisible();
-  const row = list.getByRole("button", { name: / · 3 clips · / });
+  // plan 62 TD2: a row is the name and its size · fps · length · clips; its ⋯ holds Rename, Clone, Delete…
+  const row = list.getByRole("button", { name: / · 3 clips$/ });
   await expect(row).toHaveAttribute("aria-current", "true");
-  await list.getByRole("button", { name: "Rename" }).click();
-  await list.getByRole("textbox", { name: "Name" }).fill("Harbour cut");
-  await list.getByRole("button", { name: "Save" }).click();
-  await expect(row).toHaveAccessibleName(/^Harbour cut · 3 clips/);
+  await list
+    .getByRole("button", { name: /: menu$/ })
+    .first()
+    .click();
+  await page.getByRole("menuitem", { name: /Rename/ }).click();
+  const ask = page.getByRole("dialog", { name: "Rename sequence" });
+  await ask.getByRole("textbox").fill("Harbour cut");
+  await ask.getByRole("button", { name: "Save" }).click();
+  await expect(row).toHaveAccessibleName(/^Harbour cut/);
   await shot("j02-named");
-  await list.getByRole("button", { name: "Close" }).click();
+  await list.getByRole("button", { name: "Close" }).last().click();
   await expect(list).toBeHidden();
   await expect(page.getByRole("heading", { name: "Timeline: Harbour cut" })).toBeAttached();
 });
 
-test("j02b after renaming, Esc closes the Sequences dialog", async () => {
+test("j02b Esc closes the Sequences dialog", async () => {
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
   const list = page.getByRole("dialog", { name: "Sequences" });
-  await list.getByRole("button", { name: "Rename" }).click();
-  await list.getByRole("button", { name: "Save" }).click();
-  await expect(list.getByRole("button", { name: "Rename" })).toBeVisible();
+  await expect(list).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(list).toBeHidden({ timeout: 3000 });
 });
@@ -150,11 +154,12 @@ test("j02c clone the sequence from the Sequences dialog, then go back to it (alp
   await closeDialogs();
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
   const list = page.getByRole("dialog", { name: "Sequences" });
-  await list.getByRole("button", { name: "Clone" }).click();
+  await list.getByRole("button", { name: "Harbour cut: menu" }).click();
+  await page.getByRole("menuitem", { name: /Clone/ }).click();
   await expect(page.getByRole("heading", { name: "Timeline: Harbour cut clone" })).toBeAttached();
   await expect(v1()).toHaveCount(3);
   await page.getByRole("main").locator('button[aria-haspopup="dialog"]').first().click();
-  await list.getByRole("button", { name: /^Harbour cut · 3 clips/ }).click();
+  await list.getByRole("button", { name: /^Harbour cut(?! clone)(?!:)/ }).click();
   await expect(page.getByRole("heading", { name: "Timeline: Harbour cut" })).toBeAttached();
 });
 
@@ -268,7 +273,8 @@ test("j09 add a voice line on a new audio track", async () => {
   await page.getByRole("button", { name: "+ Audio track" }).click();
   const a2 = page.getByRole("group", { name: "A2: sound" });
   await expect(a2).toBeAttached();
-  await page.getByRole("button", { name: "New line" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click(); // plan 62 S6
+  await page.getByRole("menuitem", { name: "Line" }).click();
   const composer = page.getByRole("region", { name: "New line" });
   await expect(composer).toBeVisible();
   await composer.getByLabel("Text to speak").fill("The harbour wakes before the town.");
@@ -323,14 +329,14 @@ test("j10 export the sequence", async () => {
   await dlg.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dlg).toContainText(/Exported|Export failed/, { timeout: 60_000 });
   await shot("j10-exported");
-  const line = dlg.getByText(/^Exported · /);
-  await expect(line).toContainText(/ MB$/);
+  const line = dlg.getByText(/ · (re-encode|stream copy)$/); // plan 62 TD1: "14 MB · re-encode"
+  await expect(line).toContainText(/ MB · /);
   exported = (await line.textContent())!;
   await dlg.getByRole("button", { name: "Close" }).first().click();
 });
 
 test("j10b the export says how big the file is", async () => {
-  expect(exported).not.toMatch(/ · 0\.0 MB$/);
+  expect(exported).not.toMatch(/^0\.0 MB · /);
 });
 
 test("j11 come back later in a new browser and find the sequence as I left it", async ({
@@ -366,7 +372,7 @@ test("j12 zoom in and out, fit, see the shortcuts and drop a marker", async () =
   await expect(span).not.toHaveText(at!);
   await zoom.getByRole("button", { name: "Zoom to fit" }).click();
   await page.keyboard.press("Shift+/");
-  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  const keys = page.getByRole("dialog", { name: "Shortcuts" });
   await expect(keys).toBeVisible();
   await shot("j12-shortcuts");
   await page.keyboard.press("Escape");

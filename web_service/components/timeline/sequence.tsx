@@ -10,6 +10,7 @@ import {
   Grid,
   apply,
   kindOf,
+  madeAt,
   rateOf,
   shortClip,
   span,
@@ -40,6 +41,7 @@ export function SequenceSettings({
   takes,
   onClose,
   onApply,
+  onRerender,
 }: {
   open: boolean;
   doc: Norm;
@@ -48,9 +50,19 @@ export function SequenceSettings({
   onClose: () => void;
   /** commits the op (one edit) */
   onApply: (op: Op, warnings: string[]) => void;
+  /** TD4: opens Re-render on these V1 clips at the sequence's size */
+  onRerender?: (clips: string[]) => void;
 }) {
   const t = doc.target;
   const tryOp = (op: Op) => apply(doc, op, facts);
+  // the V1 clips a workflow made (fitted, not re-rendered, on a new size)
+  const made = doc.tracks[0].clips.filter((c) => {
+    const tk = c.take_id ? takes[c.take_id] : undefined;
+    return tk?.workflow_id && !c.offline && (tk.kind === "video" || tk.kind === "image");
+  });
+  // those made at another size than W × H
+  const sizedOff = (W: number, H: number) =>
+    made.filter((c) => !!madeAt(takes[c.take_id!], { ...t, width: W, height: H }));
   return (
     <CanvasDialog
       open={open}
@@ -72,21 +84,20 @@ export function SequenceSettings({
         return "document" in r ? canvasWords(r.warnings ?? []) : [];
       }}
       note={(W, H, F) => {
-        const made = doc.tracks[0].clips.filter((c) => {
-          const tk = c.take_id ? takes[c.take_id] : undefined;
-          return tk?.workflow_id && !c.offline && (tk.kind === "video" || tk.kind === "image");
-        });
         const resized = W !== t.width || H !== t.height;
         const vids = made.filter((c) => takes[c.take_id!].kind === "video").length;
-        const n = (k: number) => `${k} clip${k > 1 ? "s were" : " was"}`;
-        if (made.length && resized)
-          return `${n(made.length)} made at ${t.width} × ${t.height}: they're fitted, not re-rendered.`;
+        const n = (k: number) => `${k} clip${k > 1 ? "s" : ""}`;
+        if (made.length && resized) return `${n(made.length)} fitted · 0 re-rendered`;
         if (F !== t.fps)
-          return vids
-            ? `${n(vids)} made at ${t.fps} fps: they're retimed, not re-rendered.`
-            : `Clip times move onto the ${F} grid; nothing is re-rendered.`;
+          return vids ? `${n(vids)} retimed · 0 re-rendered` : `Times move to ${F} fps`;
         return "";
       }}
+      rerender={
+        onRerender && {
+          count: (W, H) => sizedOff(W, H).length,
+          onPick: (W, H) => onRerender(sizedOff(W, H).map((c) => c.id)),
+        }
+      }
       onApply={(op) => {
         const r = tryOp(op as Op);
         if (!("document" in r)) return false;

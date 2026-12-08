@@ -1,9 +1,9 @@
 "use client";
-// The Canvas dialog (docs/mock/MagicCanvas.dc.html frame 1, plan 43, API 1.112) and, from 1.113, the Timeline's
-// Sequence settings (docs/mock/ClipFit.dc.html frame 1): the header's size chip opens it. New board's size presets
-// and Custom (steps of 8, a typed side snaps on leaving it), any fps with 24, 25 and 30 as quick picks (the Timeline
-// keeps 23.976, 29.97 and 59.94 typed), and the Fit for pictures of another shape (greyed "same shape" when only the
-// fps changes). Apply is one edit, the `canvas` op; studio's dry run says when the new size is big for a host.
+// The Canvas dialog (Magic) and the Timeline's Sequence settings: one dialog (plan 62 P7, RedesignMagicDeep MD18 and
+// RedesignTimelinePipelinesDeep TD4; API 1.112, 1.113): size chips by shape and Custom (steps of 8, a typed side
+// snaps on leaving it), fps 24 25 30 60 with More (any typed; the Timeline's 23.976, 29.97, 59.94), the four Fit
+// tiles (greyed "same shape" when only the fps changes); Magic's Draft line; the Timeline's "Re-render N at W×H…".
+// Apply is one edit, the `canvas` op; studio's dry run says when the new size is big for a host.
 import { useEffect, useRef, useState } from "react";
 import { FIT_LABEL, FitTiles } from "@/components/fit";
 import { Modal } from "@/components/kit";
@@ -13,7 +13,6 @@ import { about, draftSize, upscaleSeconds } from "@/lib/upscale";
 import {
   DRAFT_HEIGHTS,
   apply,
-  canvasText,
   sameShape,
   shown,
   snap8,
@@ -32,8 +31,16 @@ export const SIZES = [
   { label: "9:16 · 1080 × 1920", w: 1080, h: 1920 },
   { label: "1:1 · 1024 × 1024", w: 1024, h: 1024 },
 ];
-const QUICK = [24, 25, 30];
-/** The Timeline's typed rates, kept exact (any whole fps 1-120 besides). */
+/** The dialog's size chips (TD4, MD18): one per shape, Custom besides. */
+const CHIPS = [
+  { r: "16:9", w: 1280, h: 720 },
+  { r: "16:9", w: 1920, h: 1080 },
+  { r: "9:16", w: 1080, h: 1920 },
+  { r: "1:1", w: 1080, h: 1080 },
+  { r: "4:3", w: 960, h: 720 },
+];
+const FPS = [24, 25, 30, 60];
+/** The Timeline's rates under More, kept exact (any whole fps 1-120 typed besides). */
 const NTSC = [23.976, 29.97, 59.94];
 const field = "in h-[38px]";
 /** The dialogs say Center crop for crop. */
@@ -97,6 +104,9 @@ type DialogProps = {
   draft?: Draft | null;
   /** its time line: the board's video model's GPU seconds per unit (a second at 1280 × 720), null unknown */
   rate?: number | null;
+  /** the Timeline's (TD4): how many clips made at another size a re-render at W×H would redo, and opening it (the
+   * dialog applies its edit first) */
+  rerender?: { count: (w: number, h: number) => number; onPick: (w: number, h: number) => void };
 };
 
 /** Magic's Canvas dialog (MagicCanvas frame 1). */
@@ -141,19 +151,19 @@ export function MagicCanvasDialog({
             (b.kind === "video" || (resized && b.kind === "image")) &&
             shown(b, takes)?.status === "done",
         ).length;
-        const n = `${made} shot${made > 1 ? "s were" : " was"}`;
+        const n = `${made} shot${made > 1 ? "s" : ""}`;
         return made && resized
-          ? `${n} made at ${t.width} × ${t.height}: they're fitted, not re-run.`
+          ? `${n} fitted · not re-run`
           : made && F !== t.fps
-            ? `${n} made at ${t.fps} fps: they're retimed, not re-run.`
+            ? `${n} retimed · not re-run`
             : "";
       }}
     />
   );
 }
 
-/** API 1.124 (Upscale frame 4A): Draft, then upscale on the board: the switch, the draft size (its short side 360,
- * 480 or 576), the model, and a 5 s shot's time with it and without (when the board's model has a rate). */
+/** Magic's Draft, then upscale on one line (MD18): the switch, the draft size (its short side 360, 480 or 576) and
+ * the model; under it a 5 s shot's time without the draft and with it (when the board's model has a rate). */
 function DraftPart({
   w,
   h,
@@ -178,19 +188,17 @@ function DraftPart({
       ? null
       : (rate * 5 * d.width * d.height) / (1280 * 720) + upscaleSeconds(on.model, w, h, 5 * fps);
   return (
-    <div className="flex flex-col gap-2.5 border-t border-s5 pt-3">
-      <label className="upsw">
+    <div className="flex flex-col gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <Switch
           on={!!value}
           label="Draft, then upscale"
           onClick={() => onChange(value ? null : on)}
         />
-        <span>Draft, then upscale</span>
-      </label>
-      {value && (
-        <>
-          <div className="uprow">
-            <span className="lbx">Draft</span>
+        <span className="text-[13px]">Draft</span>
+        <span className="grow" />
+        {value && (
+          <>
             <Seg
               label="Draft"
               value={String(value.height)}
@@ -200,9 +208,6 @@ function DraftPart({
                 return [String(s), `${z.width}×${z.height}`];
               })}
             />
-          </div>
-          <div className="uprow">
-            <span className="lbx">Model</span>
             <Seg
               label="Model"
               value={value.model}
@@ -212,20 +217,22 @@ function DraftPart({
                 ["7b", "7B"],
               ]}
             />
-          </div>
-          {full !== null && with_ !== null && (
-            <div className="upsave">
-              5 s shot: <b>{about(with_)}</b>{" "}
-              <span className="mono text-t2">not {about(full)}</span>
-            </div>
-          )}
-        </>
+          </>
+        )}
+      </div>
+      {value && full !== null && with_ !== null && (
+        <span className="mono text-[12px] text-t2">
+          5 s shot {about(full)} ({about(with_)} draft)
+        </span>
       )}
     </div>
   );
 }
 
-/** The Canvas dialog (Magic) and Sequence settings (the Timeline): one form on either document's target. */
+/** "1280×720 · 24" (the dialog's title line) */
+const dims = (t: Canvas) => `${t.width}×${t.height} · ${t.fps}`;
+
+/** The Canvas dialog (Magic, MD18) and Sequence settings (the Timeline, TD4): one form on either document's target. */
 export function CanvasDialog(p: DialogProps) {
   return (
     <Modal
@@ -233,12 +240,12 @@ export function CanvasDialog(p: DialogProps) {
       onClose={p.onClose}
       title={p.title}
       aside={
-        <span className="mono text-[11px] text-t2">
-          now {canvasText(p.target)}
+        <span className="mono">
+          {dims(p.target)}
           {p.timeline && ` · ${FIT_LABEL[p.target.fit ?? p.def]}`}
         </span>
       }
-      width="w-[min(92vw,460px)]"
+      width="w-[min(92vw,520px)]"
     >
       {p.open && <CanvasForm {...p} />}
     </Modal>
@@ -277,6 +284,7 @@ function CanvasForm({
   note: noteOf,
   draft,
   rate,
+  rerender,
 }: DialogProps) {
   const [dr, setDr] = useState<Draft | null>(draft ?? null);
   const [w, setW] = useState(String(t.width));
@@ -285,7 +293,9 @@ function CanvasForm({
   const [fit, setFit] = useState<Fit>(t.fit ?? def);
   const [hint, setHint] = useState("");
   const [big, setBig] = useState<string[]>([]);
-  const preset = SIZES.findIndex((s) => String(s.w) === w && String(s.h) === h);
+  const preset = CHIPS.findIndex((s) => String(s.w) === w && String(s.h) === h);
+  const [custom, setCustom] = useState(preset < 0);
+  const [more, setMore] = useState(!FPS.includes(t.fps));
   const side = (v: string) => (/^\d+$/.test(v) && +v >= 1 && +v <= 8192 ? snap8(+v) : null);
   const W = side(w);
   const H = side(h);
@@ -336,108 +346,126 @@ function CanvasForm({
     };
   }, [key]);
   const note = W && H && F ? noteOf(W, H, F) : "";
+  const redo = rerender && W && H ? rerender.count(W, H) : 0;
+  const ok = !!op && !refused;
   return (
     <form
-      className="flex flex-col gap-3.5"
+      id="cv-form"
+      className="flex flex-col gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (op && !refused && onApply(op)) onClose();
+        if (ok && onApply(op)) onClose();
       }}
     >
-      <div>
-        <label htmlFor="cv-size" className="label">
-          Size
-        </label>
-        <select
-          id="cv-size"
-          className={field}
-          value={preset}
-          onChange={(e) => {
-            const s = SIZES[+e.target.value];
-            setHint("");
-            if (!s) return;
-            setW(String(s.w));
-            setH(String(s.h));
-          }}
+      <span className="label m-0" id="cv-size">
+        Size
+      </span>
+      <div className="flex flex-wrap gap-2" role="group" aria-labelledby="cv-size">
+        {CHIPS.map((s, i) => (
+          <button
+            key={`${s.w}x${s.h}`}
+            type="button"
+            className="chip h-chip-sm"
+            aria-pressed={!custom && preset === i}
+            onClick={() => {
+              setCustom(false);
+              setHint("");
+              setW(String(s.w));
+              setH(String(s.h));
+            }}
+          >
+            {s.r}{" "}
+            <span className="mono text-[12px] text-t2">
+              {s.w}×{s.h}
+            </span>
+          </button>
+        ))}
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          aria-pressed={custom || preset < 0}
+          onClick={() => setCustom(true)}
         >
-          {SIZES.map((s, i) => (
-            <option key={s.label} value={i}>
-              {s.label}
-            </option>
-          ))}
-          <option value={-1}>Custom</option>
-        </select>
+          Custom
+        </button>
       </div>
-      <div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label htmlFor="cv-w" className="label">
-              Width
-            </label>
+      {(custom || preset < 0) && (
+        <div>
+          <div className="flex items-center gap-2">
             <input
-              id="cv-w"
-              className={field}
+              aria-label="Width"
+              className={`${field} mono w-[96px]`}
               inputMode="numeric"
               value={w}
               onChange={(e) => setW(e.target.value)}
               onBlur={() => snapField(w, setW)}
             />
-          </div>
-          <div>
-            <label htmlFor="cv-h" className="label">
-              Height
-            </label>
+            <span className="text-t2">×</span>
             <input
-              id="cv-h"
-              className={field}
+              aria-label="Height"
+              className={`${field} mono w-[96px]`}
               inputMode="numeric"
               value={h}
               onChange={(e) => setH(e.target.value)}
               onBlur={() => snapField(h, setH)}
             />
           </div>
+          {hint && <p className="m-0 mt-1 text-[11px] text-t2">{hint}</p>}
         </div>
-        {hint && <p className="m-0 mt-1 text-[11px] text-t2">{hint}</p>}
-      </div>
-      <div>
-        <label htmlFor="cv-fps" className="label">
-          Frame rate
-        </label>
-        <div className="flex items-center gap-2">
-          <input
-            id="cv-fps"
-            className={`${field} w-[110px]`}
-            inputMode="decimal"
-            value={fps}
-            onChange={(e) => setFps(e.target.value)}
-          />
-          <div className="seg" role="group" aria-label="Quick picks">
-            {QUICK.map((r) => (
-              <button
-                key={r}
-                type="button"
-                aria-pressed={fps === String(r)}
-                onClick={() => setFps(String(r))}
-              >
-                {r}
-              </button>
-            ))}
-          </div>
-          <span className="mono ml-auto text-[11px] text-t2">fps</span>
+      )}
+      <span className="label m-0">Fps</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="seg w-fit" role="group" aria-label="Fps">
+          {FPS.map((r) => (
+            <button
+              key={r}
+              type="button"
+              aria-pressed={fps === String(r)}
+              onClick={() => setFps(String(r))}
+            >
+              {r}
+            </button>
+          ))}
+          <button type="button" aria-expanded={more} onClick={() => setMore((x) => !x)}>
+            More
+          </button>
         </div>
+        {more && (
+          <>
+            <input
+              aria-label="Frame rate"
+              className={`${field} mono w-[84px]`}
+              inputMode="decimal"
+              value={fps}
+              onChange={(e) => setFps(e.target.value)}
+            />
+            {timeline && (
+              <div className="seg w-fit" role="group" aria-label="NTSC">
+                {NTSC.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    aria-pressed={fps === String(r)}
+                    onClick={() => setFps(String(r))}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </div>
-      <div>
-        <span className="label" id="cv-fit">
-          Fit {same && <span className="fitoff">same shape</span>}
-        </span>
-        <FitTiles
-          value={fit}
-          onChange={(f) => f && setFit(f)}
-          label="cv-fit"
-          names={NAMES}
-          disabled={same}
-        />
-      </div>
+      <span className="label m-0" id="cv-fit">
+        Fit {same && <span className="fitoff">same shape</span>}
+      </span>
+      <FitTiles
+        value={fit}
+        onChange={(f) => f && setFit(f)}
+        label="cv-fit"
+        names={timeline ? FIT_LABEL : NAMES}
+        disabled={same}
+      />
       {draft !== undefined && W && H && F && (
         <DraftPart w={W} h={H} fps={F} value={dr} onChange={setDr} rate={rate ?? null} />
       )}
@@ -445,34 +473,30 @@ function CanvasForm({
         <Warn key={x} text={x} />
       ))}
       {refused && <p className="m-0 text-[12px] text-bad">{refused}</p>}
-      {note && (
-        <p className="cvn">
-          <svg
-            aria-hidden
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <rect width="12" height="20" x="6" y="2" rx="2" />
-            <rect width="20" height="12" x="2" y="6" rx="2" />
-          </svg>
-          <span>{note}</span>
-        </p>
+      {(note || redo > 0) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {note && <span className="mono text-[12px] text-warn">{note}</span>}
+          <span className="grow" />
+          {redo > 0 && (
+            <button
+              type="button"
+              className="chip h-chip-sm"
+              onClick={() => {
+                if (ok && !onApply(op)) return;
+                rerender!.onPick(W!, H!);
+              }}
+            >
+              Re-render {redo} at {W}×{H}…
+            </button>
+          )}
+        </div>
       )}
-      <div className="flex justify-end gap-2">
-        <button type="button" className="chip bevel rounded-field" onClick={onClose}>
+      <div className="mfoot">
+        <span className="grow" />
+        <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
-        <button
-          type="submit"
-          className="h-10 rounded-field bg-a1 px-[18px] text-[13px] font-semibold text-on1 disabled:opacity-50"
-          disabled={!op || !!refused}
-        >
+        <button type="submit" className="key h-key px-[18px] text-[13px]" disabled={!ok}>
           Apply
         </button>
       </div>

@@ -89,7 +89,10 @@ export function ShotComposer({
   onClose,
   ask,
   onForm,
+  defaults,
 }: {
+  /** plan 62 S8: the sequence's cast and look as chips ("@mara", "Neon rain +1"; "" none) that open their pickers */
+  defaults?: { cast: string; look: string; onCast: () => void; onLook: () => void };
   tl: Timeline;
   doc: Norm;
   facts: Takes;
@@ -318,15 +321,8 @@ export function ShotComposer({
     return () => onForm(null);
   });
 
-  const where =
-    "clip" in slot
-      ? slot.redo
-        ? `redoes this clip · ${fixedLen?.toFixed(1)} s`
-        : `fills the ${fixedLen?.toFixed(1)} s gap`
-      : "a new slot at the playhead";
-  const uses = [tl.defaults.cast.length && "cast", tl.defaults.looks.length && "look"].filter(
-    Boolean,
-  );
+  // plan 62 S8: the slot in a word and its length
+  const where = "clip" in slot ? `${slot.redo ? "redo" : "gap"} · ${fixedLen?.toFixed(1)} s` : "";
   return (
     <section
       aria-label="New shot"
@@ -339,8 +335,8 @@ export function ShotComposer({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="m-0 font-display text-sm font-bold tracking-[0.04em]">New shot</h2>
         <span className="mono text-[12px] text-t2">
-          at {shortTime(at)} · {where}
-          {uses.length ? ` · uses this sequence's ${uses.join(" and ")}` : ""}
+          {shortTime(at)}
+          {where && ` · ${where}`}
         </span>
         <div className="grow" />
         {kfw && from && (
@@ -499,10 +495,33 @@ export function ShotComposer({
             Open in Create
           </Link>
         )}
-        {/* bottom right even when the row wraps */}
+        {/* plan 62 S8: the sequence's cast and look, the shot's defaults (moved from the header) */}
+        {defaults && (
+          <>
+            <button type="button" className="chip" aria-haspopup="dialog" onClick={defaults.onCast}>
+              {defaults.cast || "Cast"}
+            </button>
+            <button type="button" className="chip" aria-haspopup="dialog" onClick={defaults.onLook}>
+              {defaults.look || "Look"}
+            </button>
+          </>
+        )}
+      </div>
+      {why && (
+        <p className="why" role="status">
+          <TriangleAlert size={14} aria-hidden />
+          {why.line}
+        </p>
+      )}
+      {!video.length && <p className="m-0 text-[13px] text-t2">No video workflow is installed.</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" className="ghost h-key" onClick={onClose}>
+          Cancel
+        </button>
         <button
           type="button"
-          className="key ml-auto h-12 rounded-xl px-[22px] text-sm"
+          className="key h-key px-[22px] text-sm"
           disabled={busy || !workflow || runOnOffline || !!why || down}
           onClick={() => void generate()}
         >
@@ -518,14 +537,6 @@ export function ShotComposer({
           )}
         </button>
       </div>
-      {why && (
-        <p className="why" role="status">
-          <TriangleAlert size={14} aria-hidden />
-          {why.line}
-        </p>
-      )}
-      {!video.length && <p className="m-0 text-[13px] text-t2">No video workflow is installed.</p>}
-      {error && <ErrorNote>{error}</ErrorNote>}
     </section>
   );
 }

@@ -37,6 +37,7 @@ const TIMELINE_NOT_IN_FIXTURE = [
   "clip.unlink",
   "clip.rerender_at_size",
   "clip.move_to_track.*",
+  "marker.go_to",
   "marker.rename",
   "marker.remove",
   "speed.fill_to_next",
@@ -301,7 +302,7 @@ describe("the Timeline's actions", () => {
     expect(out(await call("setRange", { in_s: 1, out_s: 2 }))).toMatchObject({
       text: "Range 0:01.00 – 0:02.00",
     });
-    expect(screen.getByText(/^Range 0:01\.00 – 0:02\.00/)).toBeTruthy();
+    expect(screen.getByText("0:01.00–0:02.00 · 1.0 s")).toBeTruthy(); // plan 62 S7: the range chip
     expect(reg.current()?.spec.sees).toContain("Range 0:01 – 0:02");
     expect(out(await call("setRange", { in_s: 2, out_s: 1 }))).toMatchObject({ status: "failed" });
   });
@@ -625,7 +626,7 @@ describe("the tools (plan 23)", () => {
     key("KeyS", { shiftKey: true });
     expect([toggle("Snapping"), toggle("Hover scrub")]).toEqual(["false", "false"]);
     key("Slash", { shiftKey: true });
-    expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Shortcuts" })).toBeTruthy();
     expect(screen.getByText("Blade all tracks")).toBeTruthy();
   });
 });

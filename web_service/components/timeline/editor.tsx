@@ -5,7 +5,7 @@
 // Every edit is lib/timeline's `apply` drawn at once, then its op saved through POST …/edits with the revision it
 // was made on (plan 24 28.8 A; the server's answer replaces the draft); a 409 reloads, says so and re-applies the
 // edit to the new revision once.
-import { isCode } from "@/lib/code";
+import { isCode, isCodeTake } from "@/lib/code";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useStoredFlag } from "@/lib/hydrated";
@@ -15,6 +15,8 @@ import {
   AudioLines,
   Power,
   Undo2,
+  Redo2,
+  ChevronDown,
   Unlink,
   Brackets,
   ChevronLeft,
@@ -45,6 +47,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
+  MoreHorizontal,
   type LucideIcon,
   Download,
 } from "lucide-react";
@@ -229,6 +232,14 @@ export function TimelineEditor({ id }: { id?: string }) {
   // New line docked at the playhead (API 1.32); what a clip's menu opened in the inspector
   const [line, setLine] = useState(false);
   const [opened, setOpened] = useState<Opened>(null);
+  // plan 62 S9: the side panel's tab (a pick shows Inspect)
+  const [side, setSide] = useState<"inspect" | "add">("inspect");
+  const [prevPick, setPrevPick] = useState("");
+  const pick = `${sel.join()}|${track ?? ""}|${marker ?? ""}`;
+  if (pick !== prevPick) {
+    setPrevPick(pick);
+    if (pick !== "||") setSide("inspect");
+  }
   // New line opened from a menu: at the pointer's time, on its track (null: the playhead, lineTrack)
   const [lineAt, setLineAt] = useState<{ at: number; track: string } | null>(null);
   const [voiceTake, setVoiceTake] = useState<string | null>(null);
@@ -905,6 +916,13 @@ export function TimelineEditor({ id }: { id?: string }) {
       return {
         title: m?.name || `Marker at ${shortTime(m?.at ?? 0)}`,
         items: [
+          // plan 62 TD8: the playhead to it
+          {
+            id: "marker.go_to",
+            label: "Go to",
+            icon: ArrowRight,
+            onPick: () => void (g && pv.current?.seek(g.f(m?.at ?? 0))),
+          },
           {
             id: "marker.rename",
             label: "Rename",
@@ -914,7 +932,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           "-",
           {
             id: "marker.remove",
-            label: "Remove marker",
+            label: "Remove",
             icon: Trash2,
             keys: key("Delete"),
             danger: true,
@@ -958,8 +976,9 @@ export function TimelineEditor({ id }: { id?: string }) {
           "-",
           {
             id: "track.remove",
-            label: "Remove track",
+            label: "Remove track…",
             icon: Trash2,
+            keys: key("Delete"),
             danger: true,
             onPick: () => askRemove(on.track),
           },
@@ -1363,13 +1382,15 @@ export function TimelineEditor({ id }: { id?: string }) {
                 off,
                 onPick: () => (choose(), setSizeClips([c.id]), setDialog("rerender")),
               },
-            made && {
-              id: "clip.rerender",
-              label: "Re-render…",
-              icon: RotateCcw,
-              off,
-              onPick: () => (choose(), setDialog("rerender")),
-            },
+            // row 17: a code shot's one Re-render… is its own (take.code_rerender, in g.run)
+            made &&
+              !isCodeTake(take!) && {
+                id: "clip.rerender",
+                label: "Re-render…",
+                icon: RotateCcw,
+                off,
+                onPick: () => (choose(), setDialog("rerender")),
+              },
             ...g.run,
           ],
           take: [
@@ -1504,6 +1525,18 @@ export function TimelineEditor({ id }: { id?: string }) {
     onSheet: () => setSheet(true),
     panel,
     onPanel: () => setPanel(!panel),
+    onSplit: splitHere,
+    splitOff: doc?.tracks[0].clips.length ? undefined : "No clips yet",
+    onShot: () => {
+      setReplacing(false);
+      setLine(false);
+      setShot({ at });
+    },
+    onLine: () => {
+      setShot(null);
+      setLineAt(null);
+      setLine(true);
+    },
   };
   function toolbarMenu(): LaneMenu {
     return { title: "Tools", items: toolItems(rowProps) };
@@ -1647,7 +1680,6 @@ export function TimelineEditor({ id }: { id?: string }) {
   // Slip's drag: the clip as slipped so far, for the source window
   const slipping =
     dragOp?.op === "slip" ? all.find((x) => x.c.id === dragOp.clip && x.c.take_id)?.c : undefined;
-  const rangeClip = range ? v1[clipAt(doc, g.f(range[0]), facts)] : undefined;
   const stageNote = !v1.length
     ? "Sequence preview · plays across cuts without rendering"
     : offlineHere
@@ -1669,104 +1701,75 @@ export function TimelineEditor({ id }: { id?: string }) {
     <>
       <main id="main" className="flex min-w-0 flex-[999_1_560px] flex-col gap-3.5 px-5 pt-4 pb-5">
         <h1 className="sr-only">Timeline: {tl.name}</h1>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex min-w-0 flex-col items-start gap-0.5">
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => setDialog("list")}
-              className="flex h-10 items-center gap-2 rounded-field bg-transparent px-3 font-display text-lg font-bold tracking-[0.02em]"
-            >
-              {tl.name}
-              <svg
-                aria-hidden
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
-            </button>
-            {hint && (
-              <span
-                role="status"
-                className="fade-late ml-3 rounded-full bg-s2 px-2 py-0.5 text-[11px] text-t2"
-              >
-                named by {hint}
-              </span>
-            )}
-          </div>
+        {/* plan 62 S6, TD1: the name (Sequences), its size · fps · length (Sequence settings), ↶ ↷, Sequences, New
+            sequence and Export */}
+        <div className="flex h-header flex-wrap items-center gap-2">
           <button
             type="button"
-            className="mono rounded-full bg-s2 px-2.5 py-1 text-[12px] text-t2 hover:bg-s4 hover:text-t1"
-            title="Sequence settings: size, fps, fit"
+            aria-haspopup="dialog"
+            onClick={() => setDialog("list")}
+            className="flex h-10 min-w-0 items-center gap-1.5 rounded-field bg-transparent px-2 font-display text-lg font-bold tracking-[0.02em] hover:bg-s3"
+          >
+            <span className="truncate">{tl.name}</span>
+            <ChevronDown size={16} aria-hidden />
+          </button>
+          {hint && (
+            <span role="status" className="fade-late text-[12px] text-t2">
+              named by {hint}
+            </span>
+          )}
+          <button
+            type="button"
+            className="chip h-chip-sm mono text-[12px] text-t2"
+            title="Sequence settings"
             aria-haspopup="dialog"
             onClick={() => setDialog("settings")}
           >
-            {t.width} × {t.height} · {t.fps} fps · {shortTime(doc.duration_s)}
-            {renderTotal && <span title="Render time of its shots, in all"> · {renderTotal}</span>}
-          </button>
-          <button
-            type="button"
-            className="chip bevel rounded-field"
-            onClick={() => setDialog("cast")}
-          >
-            Cast · {cast.length ? cast.map((x) => `@${x.handle}`).join(" ") : "none"}
-          </button>
-          <button
-            type="button"
-            className="chip bevel rounded-field"
-            onClick={() => setDialog("look")}
-          >
-            Look ·{" "}
-            {lookItems.length
-              ? `${lookItems[0].name}${lookItems.length > 1 ? ` +${lookItems.length - 1}` : ""}`
-              : "none"}
+            {t.width}×{t.height} · {t.fps} · {shortTime(doc.duration_s)}
           </button>
           <div className="grow" />
           <button
             type="button"
-            className="chip bevel rounded-field"
+            className="ghost size-9 px-0"
+            aria-label="Undo"
+            title={`Undo (${mod("Z")})`}
             disabled={!tl.can_undo}
             aria-keyshortcuts="Meta+Z Control+Z"
             onClick={() => undo()}
           >
-            Undo
+            <Undo2 size={16} aria-hidden />
           </button>
           <button
             type="button"
-            className="chip bevel rounded-field"
+            className="ghost size-9 px-0"
+            aria-label="Redo"
+            title={`Redo (${mod("⇧Z")})`}
             disabled={!tl.can_redo}
             aria-keyshortcuts="Meta+Shift+Z Control+Shift+Z"
             onClick={() => undo(true)}
           >
-            Redo
+            <Redo2 size={16} aria-hidden />
           </button>
-          {/* New sequence wraps with Export, left of it (docs/mock/Timeline, TakeActions) */}
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              className="chip bevel rounded-field"
-              onClick={() => setDialog("new")}
-            >
-              New sequence
-            </button>
-            <button
-              type="button"
-              onClick={() => setDialog("export")}
-              className="key flex h-9 items-center gap-1.5 rounded-field px-4 text-sm"
-            >
-              <Download size={14} aria-hidden />
-              Export
-            </button>
-          </div>
+          <button
+            type="button"
+            className="chip"
+            aria-haspopup="dialog"
+            onClick={() => setDialog("list")}
+          >
+            Sequences
+          </button>
+          <button type="button" className="chip" onClick={() => setDialog("new")}>
+            New sequence
+          </button>
+          <button
+            type="button"
+            onClick={() => setDialog("export")}
+            className="key flex h-key items-center gap-1.5 px-4 text-sm"
+          >
+            <Download size={14} aria-hidden />
+            Export
+          </button>
         </div>
-
         {(notice || error) && (
           <div className="flex flex-wrap gap-2">
             {notice && (
@@ -1797,14 +1800,15 @@ export function TimelineEditor({ id }: { id?: string }) {
               </span>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2">
+          {/* plan 62 S7: the transport, I and O, the range as a chip (Split, New shot and New line are in the tool row) */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5">
             <button
               type="button"
-              className="chip bevel rounded-field"
+              className="ghost size-9 px-0"
               aria-label="Previous frame"
               onClick={() => pv.current?.seek(frame - 1)}
             >
-              <ChevronLeft size={14} aria-hidden />
+              <ChevronLeft size={16} aria-hidden />
             </button>
             <button
               type="button"
@@ -1821,82 +1825,52 @@ export function TimelineEditor({ id }: { id?: string }) {
             </button>
             <button
               type="button"
-              className="chip bevel rounded-field"
+              className="ghost size-9 px-0"
               aria-label="Next frame"
               onClick={() => pv.current?.seek(frame + 1)}
             >
-              <ChevronRight size={14} aria-hidden />
+              <ChevronRight size={16} aria-hidden />
             </button>
             <span className="mono px-2 text-[13px]" aria-live="off">
               {timecode(at)} <span className="text-t2">/ {timecode(doc.duration_s)}</span>
             </span>
             <button
               type="button"
-              className="chip bevel rounded-field"
-              aria-keyshortcuts="S"
-              disabled={!v1.length}
-              onClick={splitHere}
-            >
-              Split at playhead
-            </button>
-            <button
-              type="button"
-              className="chip bevel rounded-field"
-              onClick={() => {
-                setReplacing(false);
-                setShot({ at });
-              }}
-            >
-              New shot
-            </button>
-            <button
-              type="button"
-              className="chip bevel rounded-field"
-              aria-expanded={line}
-              onClick={() => {
-                setShot(null);
-                setLineAt(null);
-                setLine((x) => !x);
-              }}
-            >
-              New line
-            </button>
-            <button
-              type="button"
-              className="chip bevel rounded-field"
+              className="ghost mono size-9 px-0"
+              aria-label="Mark in"
               title="Mark in (I)"
               aria-keyshortcuts="I"
               onClick={() => mark("in")}
             >
-              Mark in
+              I
             </button>
             <button
               type="button"
-              className="chip bevel rounded-field"
+              className="ghost mono size-9 px-0"
+              aria-label="Mark out"
               title="Mark out (O)"
               aria-keyshortcuts="O"
               onClick={() => mark("out")}
             >
-              Mark out
+              O
             </button>
-            <button
-              type="button"
-              className="chip bevel rounded-field"
-              disabled={!range}
-              onClick={() => setRange(null)}
-            >
-              Clear range
-            </button>
+            {range && (
+              <span className="chip h-chip-sm mono gap-1 pr-1 text-[12px]">
+                <span aria-live="polite">
+                  {timecode(range[0])}–{timecode(range[1])} · {(range[1] - range[0]).toFixed(1)} s
+                </span>
+                <button
+                  type="button"
+                  aria-label="Clear range"
+                  title={`Clear range (${key("X", "Option")})`}
+                  className="grid size-6 place-items-center rounded-full hover:bg-s5"
+                  onClick={() => setRange(null)}
+                >
+                  <X size={12} aria-hidden />
+                </button>
+              </span>
+            )}
           </div>
-          {range && (
-            <span className="mono text-[12px] text-t2" aria-live="polite">
-              Range {timecode(range[0])} – {timecode(range[1])} · {(range[1] - range[0]).toFixed(2)}{" "}
-              s
-              {rangeClip
-                ? ` · on ${rangeClip.number ? shotName(rangeClip) : clipText(rangeClip, false, tl.takes, facts, g).title}`
-                : ""}
-            </span>
-          )}
         </div>
 
         {line && (
@@ -1931,6 +1905,14 @@ export function TimelineEditor({ id }: { id?: string }) {
             facts={facts}
             slot={shot}
             workflows={workflows}
+            defaults={{
+              cast: cast.map((x) => `@${x.handle}`).join(" "),
+              look: lookItems.length
+                ? `${lookItems[0].name}${lookItems.length > 1 ? ` +${lookItems.length - 1}` : ""}`
+                : "",
+              onCast: () => setDialog("cast"),
+              onLook: () => setDialog("look"),
+            }}
             ask={ask ?? undefined}
             onForm={ask ? setForm : undefined}
             onClose={() => {
@@ -2022,7 +2004,21 @@ export function TimelineEditor({ id }: { id?: string }) {
           aria-label="Clip inspector"
           className="aside m-3.5 flex flex-[1_1_320px] flex-col gap-5 px-[18px] pt-4 pb-6 md:ml-0"
         >
-          {one ? (
+          {/* plan 62 S9: Inspect and Add */}
+          <div className="seg w-fit" role="tablist" aria-label="Side panel">
+            {(["inspect", "add"] as const).map((x) => (
+              <button
+                key={x}
+                type="button"
+                role="tab"
+                aria-selected={side === x}
+                onClick={() => setSide(x)}
+              >
+                {x === "inspect" ? "Inspect" : "Add"}
+              </button>
+            ))}
+          </div>
+          {side === "add" ? null : one ? (
             <ClipPanel
               key={`${one.c.id}:${JSON.stringify(ask?.kind ? ask : null)}`}
               ask={ask?.kind ? ask : undefined}
@@ -2052,6 +2048,12 @@ export function TimelineEditor({ id }: { id?: string }) {
                 const v = one.ti > 0 ? backTo(one.c) : undefined;
                 return v && (() => putBack(one.c, v));
               })()}
+              onMenu={(e) => laneMenu(e, { kind: "clip", id: one.c.id })}
+              slip={
+                dragOp?.op === "slip" && dragOp.clip === one.c.id
+                  ? signed(dragOp.delta, g)
+                  : undefined
+              }
             />
           ) : selected.length > 1 ? (
             <div className="flex flex-col gap-2">
@@ -2071,23 +2073,75 @@ export function TimelineEditor({ id }: { id?: string }) {
             <MarkerPanel
               marker={doc.markers.find((m) => m.id === marker)!}
               onCommit={commit}
-              onRemoved={() => setMarker(null)}
+              onGo={() => pv.current?.seek(g.f(doc.markers!.find((m) => m.id === marker)?.at ?? 0))}
+              onMenu={(e) => laneMenu(e, { kind: "marker", id: marker })}
             />
           ) : track ? (
-            <TrackPanel
-              track={doc.tracks.find((x) => x.name === track)!}
-              onCommit={commit}
-              onAdd={() => setPicker({ track })}
-              onRemove={() => askRemove(track)}
-            />
+            (() => {
+              const tr = doc.tracks.find((x) => x.name === track)!;
+              const sounds = tr.clips.map((c) => tl.takes[c.take_id ?? ""]?.sound);
+              const music = sounds.includes("music");
+              return (
+                <TrackPanel
+                  track={tr}
+                  kind={
+                    music
+                      ? "Music"
+                      : sounds.length && sounds.every((s) => s === "voice")
+                        ? "Voice"
+                        : "Sound"
+                  }
+                  onCommit={commit}
+                  onMenu={(e) => laneMenu(e, { kind: "track", track })}
+                  duck={
+                    music && (
+                      <DuckRow
+                        on={!!doc.ducking?.on}
+                        db={doc.ducking?.db ?? DUCK_DB}
+                        onSet={(d) => commit({ op: "ducking", ...d })}
+                      />
+                    )
+                  }
+                />
+              );
+            })()
           ) : (
-            <div className="flex flex-col gap-2">
+            // plan 62 Dialogs 4.6: the sequence's facts
+            <div className="flex flex-col gap-3">
               <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{tl.name}</h2>
-              <span className="text-[12px] text-t2">
-                Select a clip to trim, dissolve, set its gain or replace it. Keys: Space plays, ← →
-                step a frame, [ ] trim, Alt+← → move, S splits, M adds a marker, Delete removes; ?
-                lists them all.
-              </span>
+              <dl className="m-0 grid grid-cols-2 gap-2">
+                {[
+                  ["Length", `${shortTime(doc.duration_s)}`],
+                  ["fps", `${t.fps}`],
+                  ["Size", `${t.width} × ${t.height}`],
+                  ["Clips", `${v1.length}`],
+                  ...(renderTotal ? [["Render", renderTotal]] : []),
+                ].map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-s2 px-3 py-2">
+                    <dt className="text-[12px] text-t2">{k}</dt>
+                    <dd className="mono m-0 text-[13px] font-medium">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className="chip h-chip-sm"
+                  aria-haspopup="dialog"
+                  onClick={() => setDialog("settings")}
+                >
+                  Size and fps…
+                </button>
+                <button
+                  type="button"
+                  className="chip h-chip-sm"
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="Shift+?"
+                  onClick={() => setSheet(true)}
+                >
+                  Keys <kbd className="mono">?</kbd>
+                </button>
+              </div>
               {/* 1.106 (AudioFades frame 3): off for a sequence until set */}
               <DuckRow
                 on={!!doc.ducking?.on}
@@ -2102,36 +2156,38 @@ export function TimelineEditor({ id }: { id?: string }) {
             </div>
           )}
 
-          <div className="flex flex-col gap-2.5">
-            <h3 className="heading">{track ? `Add clips to ${track}` : "Add clips"}</h3>
-            {!track && recent.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {recent.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    aria-label={`Add take ${r.title}`}
-                    onClick={() => addClips([r.id])}
-                    className="mono aspect-[16/10] overflow-hidden rounded-lg border border-dashed border-dash bg-s1 bg-cover bg-center text-[11px] text-t2"
-                    style={{
-                      backgroundImage: safeUrl(r.thumb_url)
-                        ? `url("${safeUrl(r.thumb_url)}")`
-                        : undefined,
-                    }}
-                  >
-                    <span className="rounded bg-s1/80 px-1">{r.title}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-            <button
-              type="button"
-              className="chip bevel w-fit rounded-field"
-              onClick={() => setPicker({ track: track ?? one?.t.name ?? null })}
-            >
-              Browse gallery
-            </button>
-          </div>
+          {side === "add" && (
+            <div className="flex flex-col gap-2.5">
+              {track && <h3 className="heading">Add clips to {track}</h3>}
+              {!track && recent.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {recent.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      aria-label={`Add take ${r.title}`}
+                      onClick={() => addClips([r.id])}
+                      className="mono aspect-[16/10] overflow-hidden rounded-lg border border-dashed border-dash bg-s1 bg-cover bg-center text-[11px] text-t2"
+                      style={{
+                        backgroundImage: safeUrl(r.thumb_url)
+                          ? `url("${safeUrl(r.thumb_url)}")`
+                          : undefined,
+                      }}
+                    >
+                      <span className="rounded bg-s1/80 px-1">{r.title}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button
+                type="button"
+                className="chip bevel w-fit rounded-field"
+                onClick={() => setPicker({ track: track ?? one?.t.name ?? null })}
+              >
+                Browse gallery
+              </button>
+            </div>
+          )}
         </aside>
       )}
 
@@ -2203,27 +2259,30 @@ export function TimelineEditor({ id }: { id?: string }) {
       <Modal
         open={!!removing}
         onClose={() => setRemoving(null)}
-        title={(removing && removeTrack(doc.tracks, removing)?.confirm) || "Remove the track?"}
+        title={`Remove ${removing ?? "the track"}?`}
+        // plan 62 TD7 (RD 4.1): the count, Cancel and Remove
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key"
+              onClick={() => {
+                if (removing) commit({ op: "remove_track", track: removing });
+                setRemoving(null);
+                setTrack(null);
+              }}
+            >
+              Remove
+            </button>
+          ),
+        }}
       >
-        <p className="mb-4 text-[13px] text-t2">
-          Later tracks move up and are renamed. Undo brings it back.
+        <p className="mono m-0 text-[13px] text-t2">
+          {(() => {
+            const n = doc.tracks.find((x) => x.name === removing)?.clips.length ?? 0;
+            return n === 1 ? "1 clip" : `${n} clips`;
+          })()}
         </p>
-        <div className="flex justify-end gap-2">
-          <button type="button" className="chip bevel" onClick={() => setRemoving(null)}>
-            Cancel
-          </button>
-          <button
-            type="button"
-            className="chip bevel bg-a1 font-semibold text-on1"
-            onClick={() => {
-              if (removing) commit({ op: "remove_track", track: removing });
-              setRemoving(null);
-              setTrack(null);
-            }}
-          >
-            Remove
-          </button>
-        </div>
       </Modal>
       <SequenceSettings
         open={dialog === "settings"}
@@ -2237,6 +2296,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           if ("document" in r) setSetToast({ now: sizeText(r.document.target), rev: tl.revision });
           if (warnings.length) setNotice(warnings.join(" "));
         }}
+        onRerender={(ids) => (setSizeClips(ids), setDialog("rerender"))}
       />
       {revoicing && (
         <RevoiceDialog
@@ -2437,7 +2497,13 @@ function ClipPanel({
   ask,
   onForm,
   onPutBack,
+  onMenu,
+  slip,
 }: {
+  /** plan 62 TD10: the slip under way ("+12 f"), while the clip's source is dragged */
+  slip?: string;
+  /** plan 62 S9: opens the clip's menu from its ⋯ */
+  onMenu: (e: React.MouseEvent) => void;
   /** 1.115: a detached sound clip's Put sound back (absent: it cannot go back) */
   onPutBack?: () => void;
   ask?: Want;
@@ -2501,10 +2567,27 @@ function ClipPanel({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{title}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="m-0 min-w-0 grow truncate font-display text-base font-bold tracking-[0.03em]">
+            {title}
+          </h2>
+          {/* plan 62 S9: the clip's menu */}
+          <button
+            type="button"
+            aria-label="Clip menu"
+            aria-haspopup="menu"
+            className="ghost size-8 shrink-0 px-0"
+            onClick={onMenu}
+          >
+            <MoreHorizontal size={16} aria-hidden />
+          </button>
+        </div>
         <span className="text-[12px] text-t2">{sub}</span>
       </div>
-      {take && !c.offline && <TakeButtons items={takeActions(take)} />}
+      {take && !c.offline && (
+        // row 17: a code shot's Re-render… is the Clip row's one
+        <TakeButtons items={takeActions(take).filter((x) => x.id !== "take.code_rerender")} />
+      )}
 
       {c.off && (
         // 1.115 (SoundAndDisable frame 5b): off, with Turn on
@@ -2570,6 +2653,12 @@ function ClipPanel({
           <>
             <Cell label="In">
               <span className="mono font-medium">{timecode(c.in ?? 0)}</span>
+              {/* plan 62 TD10: the slip so far, while slipping */}
+              {slip && (
+                <span className="mono block text-[12px] text-a1" aria-live="polite">
+                  {slip}
+                </span>
+              )}
             </Cell>
             <Cell label="Out">
               <span className="mono font-medium">{timecode(c.out ?? 0)}</span>
@@ -2868,7 +2957,16 @@ function ClipPanel({
         <h3 className="heading">Clip</h3>
         <div className="grid grid-cols-2 gap-2">
           {ti === 0 && take?.workflow_id && !c.offline && (
-            <button type="button" className="act" disabled={busy} onClick={onRerender}>
+            <button
+              type="button"
+              className="act"
+              disabled={busy}
+              onClick={
+                isCodeTake(take)
+                  ? takeActions(take).find((x) => x.id === "take.code_rerender")?.onPick
+                  : onRerender
+              }
+            >
               Re-render…
             </button>
           )}
@@ -2996,26 +3094,36 @@ function AudioClip({
     return (
       c.shot?.status === "failed" && (
         <div className="flex flex-col gap-2">
-          {/* ErrorStates c2: plain words first, the raw text under them */}
-          <span className="text-[13px] text-bad">{failWords(c.shot.error)}</span>
+          {/* plan 62 TD6 (c): ! Line failed, the raw text, Retry · Remove · Copy */}
+          <ErrorNote>
+            Line failed
+            <span className="block text-[12px] text-t2">{failWords(c.shot.error)}</span>
+          </ErrorNote>
           <span className="mono text-[11px] break-words text-t2 select-text">
             {c.shot.error ?? "The run failed."}
           </span>
           <div className="flex gap-2">
             {c.shot.run_id && (
-              <button type="button" className="chip bevel" onClick={() => void retry()}>
+              <button type="button" className="chip h-chip-sm" onClick={() => void retry()}>
                 Retry
               </button>
             )}
             <button
               type="button"
-              className="chip bevel"
+              className="chip h-chip-sm"
               onClick={() => {
                 onCommit({ op: "remove", clip: c.id });
                 onDeselect();
               }}
             >
               Remove
+            </button>
+            <button
+              type="button"
+              className="ghost h-chip-sm"
+              onClick={() => void navigator.clipboard?.writeText(c.shot?.error ?? "")}
+            >
+              Copy
             </button>
           </div>
           {error && <ErrorNote>{error}</ErrorNote>}
@@ -3116,30 +3224,46 @@ function AudioClip({
 /** An audio track selected by its lane name: gain, mute, Add clips (below) and Remove track. */
 function TrackPanel({
   track: t,
+  kind,
   onCommit,
-  onAdd,
-  onRemove,
+  onMenu,
+  duck,
 }: {
   track: Track;
+  /** what the track holds: Voice, Music or Sound */
+  kind: string;
   onCommit: (op: Op) => void;
-  onAdd: () => void;
-  /** removes it (asking first when it has clips) */
-  onRemove: () => void;
+  /** plan 62 TD7: the track's menu (as its header's right-click: Add clips, Remove track…) */
+  onMenu: (e: React.MouseEvent) => void;
+  /** the sequence's Duck music row, on a track that holds music */
+  duck?: React.ReactNode;
 }) {
   const [gain, setGain] = useDraft(String(t.gain_db ?? 0));
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">Track {t.name}</h2>
-        <span className="text-[12px] text-t2">
-          {t.clips.length === 1 ? "1 clip" : `${t.clips.length} clips`} · a video take&apos;s sound
+      <div className="flex items-center gap-2">
+        <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">{t.name}</h2>
+        <span className="text-[13px]">{kind}</span>
+        <span className="mono text-[12px] text-t2">
+          {t.clips.length === 1 ? "1 clip" : `${t.clips.length} clips`}
         </span>
+        <span className="grow" />
+        <button
+          type="button"
+          aria-label={`${t.name}: menu`}
+          aria-haspopup="menu"
+          className="ghost size-8 px-0"
+          onClick={onMenu}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Cell label="Gain (dB)">
+      <div className="flex items-center gap-2 rounded-xl bg-s2 px-3 py-2">
+        <span className="text-[12px] text-t2">Gain</span>
+        <span className="mono flex grow items-baseline gap-1 text-[13px] font-medium">
           <input
             aria-label={`Track ${t.name} gain in decibels`}
-            className={num}
+            className="mono w-12 min-w-0 bg-transparent font-medium text-t1 outline-0"
             inputMode="decimal"
             value={gain}
             onChange={(e) => setGain(e.target.value)}
@@ -3151,40 +3275,36 @@ function TrackPanel({
             }}
             onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           />
-        </Cell>
-        <Cell label="Sound">
-          <button
-            type="button"
-            aria-pressed={!!t.mute}
-            className="chip h-7 rounded-lg px-2 text-[12px] aria-pressed:bg-a2 aria-pressed:text-[var(--on2)]"
-            onClick={() => onCommit({ op: "track", track: t.name!, mute: !t.mute })}
-          >
-            {t.mute ? "Muted" : "Mute"}
-          </button>
-        </Cell>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="act" onClick={onAdd}>
-          Add clips to {t.name}
-        </button>
-        <button type="button" className="act text-bad" onClick={onRemove}>
-          Remove track
+          dB
+        </span>
+        <button
+          type="button"
+          aria-pressed={!!t.mute}
+          aria-label={`Mute ${t.name}`}
+          title="Mute"
+          className="chip mono h-7 w-7 justify-center rounded-lg px-0 text-[12px] aria-pressed:bg-a2 aria-pressed:text-[var(--on2)]"
+          onClick={() => onCommit({ op: "track", track: t.name!, mute: !t.mute })}
+        >
+          M
         </button>
       </div>
+      {duck}
     </div>
   );
 }
 
-/** A field's typed text, reset to the document's value whenever that changes (undo, redo, a reload after 409). */
-/** A marker (1.50, plan 23 §27.5): its name and colour, Remove; edits replace it whole (`marker` with its id). */
+/** A marker (1.50, plan 23 §27.5; plan 62 TD8): its time, Go to, its ⋯ (Rename, Remove); its name and colour in
+ * place; edits replace it whole (`marker` with its id). */
 function MarkerPanel({
   marker: m,
   onCommit,
-  onRemoved,
+  onGo,
+  onMenu,
 }: {
   marker: { id: string; at: number; name?: string; color?: MarkerColor };
   onCommit: (op: Op) => void;
-  onRemoved: () => void;
+  onGo: () => void;
+  onMenu: (e: React.MouseEvent) => void;
 }) {
   const [name, setName] = useDraft(m.name ?? "");
   const save = (patch: { name?: string; color?: MarkerColor | "" }) => {
@@ -3198,11 +3318,26 @@ function MarkerPanel({
     });
   };
   return (
-    <div className="flex flex-col gap-2">
-      <h2 className="m-0 font-display text-base font-bold tracking-[0.03em]">
-        {m.name || "Marker"}
-      </h2>
-      <span className="mono text-[12px] text-t2">at {timecode(m.at)}</span>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <h2 className="m-0 min-w-0 truncate font-display text-base font-bold tracking-[0.03em]">
+          {m.name || "Marker"}
+        </h2>
+        <span className="mono text-[12px] text-t2">{timecode(m.at)}</span>
+        <span className="grow" />
+        <button type="button" className="chip h-chip-sm" onClick={onGo}>
+          Go to
+        </button>
+        <button
+          type="button"
+          aria-label="Marker menu"
+          aria-haspopup="menu"
+          className="ghost size-8 px-0"
+          onClick={onMenu}
+        >
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Cell label="Name">
           <input
@@ -3233,16 +3368,6 @@ function MarkerPanel({
           </select>
         </Cell>
       </div>
-      <button
-        type="button"
-        className="act text-bad"
-        onClick={() => {
-          onCommit({ op: "remove_marker", id: m.id });
-          onRemoved();
-        }}
-      >
-        Remove marker
-      </button>
     </div>
   );
 }
