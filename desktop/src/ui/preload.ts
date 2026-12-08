@@ -19,4 +19,5 @@ contextBridge.exposeInMainWorld('helm', {
   // the settings window: the VM's size now, stack.json's and this Mac's limits; Save -> {error} | {later} | {restart}
   vmHello: () => ipcRenderer.invoke('vm-hello'),
   vmSave: (vm) => ipcRenderer.invoke('vm-save', vm),
+  onTheme: (cb) => ipcRenderer.on('theme', (_e, t) => cb(String(t))),
 } satisfies HelmApi);

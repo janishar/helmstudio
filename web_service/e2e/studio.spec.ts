@@ -18,7 +18,7 @@ const takes = () => page.getByRole("group", { name: "Takes" });
 test("signed out, / is the landing page, and its Sign in opens /signin", async () => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Wire the models.Direct the film.",
+    "Your own image and video studio",
   );
   await expect(page).toHaveURL(/\/$/);
   await page

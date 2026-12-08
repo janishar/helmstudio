@@ -53,6 +53,7 @@ export interface Settings {
   vm?: Partial<Vm>;
   diskWarnedAt?: number;
   bounds?: { x: number; y: number; width: number; height: number };
+  theme?: string; // the studio's theme, for our windows (plan 62 S12)
   save(): void;
 }
 
@@ -105,7 +106,7 @@ export type TitledError = Error & { title?: string; code?: string };
 
 // ---------- what the pages show
 
-// ctx.ask's data, per kind: admin {error}, models {dir}, port (a clash), drive {volume, dir}, disk {free, disk}
+// ctx.ask's data, per kind: admin {error} (the one account, plan 62 Tokens 5.4), models {dir}, port (a clash), drive {volume, dir}, disk {free, disk}
 export interface AskData {
   error?: string | null;
   dir?: string;
@@ -206,6 +207,8 @@ export interface HelmApi {
   upd(action: string): void;
   vmHello(): Promise<VmState>;
   vmSave(vm: Record<string, string>): Promise<{ error?: string; later?: boolean; restart?: boolean }>;
+  // the studio's theme changed (plan 62 S12)
+  onTheme(cb: (theme: string) => void): void;
 }
 
 declare global {

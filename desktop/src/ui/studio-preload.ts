@@ -1,7 +1,7 @@
 // The studio window's bridge (alpha.5 item 17, docs/mock/ContextMenus.dc.html frame 6): the spelling of the word under
 // a right-click in a text field, for the page's own menu (components/context-menu.tsx), and its two spelling actions;
 // the Models page's folders (plan 40, docs/mock/ModelFolders.dc.html): Browse… and Show / Open in Finder, on this Mac's
-// host. Nothing else crosses: no Node, no other calls. The window's own page (ui/setup.html: the studio stopped
+// host; the theme the studio shows (plan 62 S12), for this app's own windows. Nothing else crosses: no Node, no other calls. The window's own page (ui/setup.html: the studio stopped
 // answering, the page didn't load, a restart's start list) gets the setup page's calls instead, only as a file: page
 import { contextBridge, ipcRenderer } from 'electron';
 import type { HelmApi } from '../types';
@@ -15,6 +15,7 @@ if (location.protocol === 'file:') {
     showLog: () => ipcRenderer.send('show-log'),
     retry: () => ipcRenderer.send('retry'),
     act: (name) => ipcRenderer.send('act', String(name)),
+    onTheme: (cb) => ipcRenderer.on('theme', (_e, t) => cb(String(t))),
   } satisfies Partial<HelmApi>);
 }
 
@@ -26,4 +27,6 @@ contextBridge.exposeInMainWorld('helmDesktop', {
   localHost: 'mac',
   chooseFolder: (current?: string | null) => ipcRenderer.invoke('studio-choose-folder', current == null ? undefined : String(current)),
   reveal: (p: string) => ipcRenderer.invoke('studio-reveal', String(p)),
+  // the studio's theme, so this app's own windows follow it (plan 62 HubSystem S12)
+  setTheme: (theme: string) => ipcRenderer.send('studio-theme', String(theme)),
 });

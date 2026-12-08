@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { THEMES } from "@/lib/themes";
 import { ContextMenus } from "@/components/context-menu";
 import { Scrollbars } from "@/components/scrollbars";
+import { DesktopTheme } from "@/components/kit";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -35,6 +36,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           disableTransitionOnChange
         >
           {children}
+          {/* the Mac app's own windows follow the theme (plan 62 S12) */}
+          <DesktopTheme />
         </ThemeProvider>
         {/* our right-click menus (alpha.5 item 17): text fields' and nothing on empty space */}
         <ContextMenus />

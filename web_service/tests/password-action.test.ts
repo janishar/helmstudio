@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 
-import { changePassword } from "@/app/(auth)/actions";
+import { changePassword, signin } from "@/app/(auth)/actions";
 
 type Reply = [number, unknown?];
 let replies: Record<string, Reply[]>;
@@ -90,6 +90,28 @@ describe("changePassword", () => {
     });
     expect(await changePassword(undefined, form("old-password", "a-new-password", "x"))).toEqual({
       error: "Password not changed.",
+    });
+  });
+});
+
+describe("signin (RedesignAssistantGlobal G13)", () => {
+  const creds = () => {
+    const fd = new FormData();
+    fd.set("email", "a@x.test");
+    fd.set("password", "nope");
+    return fd;
+  };
+  it("puts a wrong email or password under the password field, other refusals above the form", async () => {
+    replies = { "POST /auth/signin": [[401, { detail: "Wrong email or password." }]] };
+    expect(await signin(undefined, creds())).toEqual({
+      error: "Wrong email or password",
+      wrong: true,
+      email: "a@x.test",
+    });
+    replies = { "POST /auth/signin": [[401, { detail: "This account is off. Ask your admin." }]] };
+    expect(await signin(undefined, creds())).toEqual({
+      error: "This account is off. Ask your admin.",
+      email: "a@x.test",
     });
   });
 });

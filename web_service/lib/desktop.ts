@@ -14,6 +14,8 @@ export type Desktop = {
   restartRunners?: () => void;
   restartRunner?: (env: string) => void;
   showLog?: () => void;
+  /** the studio's theme, so the app's own windows follow it (plan 62 HubSystem S12; components/kit.tsx DesktopTheme) */
+  setTheme?: (theme: string) => void;
 };
 
 export const desktop = () => (globalThis as { helmDesktop?: Desktop }).helmDesktop;

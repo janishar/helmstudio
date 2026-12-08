@@ -15,8 +15,9 @@ import {
   type Session,
 } from "@/lib/session";
 
-/** A form's result: the error, plus what was typed so the form can keep it. */
-export type AuthState = { error?: string; email?: string } | undefined;
+/** A form's result: the error (`wrong`: the email or password, shown under the password), plus what was typed so the
+ * form can keep it. */
+export type AuthState = { error?: string; wrong?: boolean; email?: string } | undefined;
 
 /** Stores a new session's tokens in the cookies. */
 async function startSession(s: Session) {
@@ -28,12 +29,16 @@ async function startSession(s: Session) {
 export async function signin(_: AuthState, fd: FormData): Promise<AuthState> {
   const email = String(fd.get("email") ?? "").trim();
   const password = String(fd.get("password") ?? "");
-  if (!email || !password) return { error: "Enter your email and password.", email };
+  if (!email || !password) return { error: "Email and password needed", email };
   const r = await authPost("/auth/signin", { email, password }, clientIp(await headers())).catch(
     () => null,
   );
-  if (!r) return { error: "Sign-in is unavailable right now. Try again shortly.", email };
-  if (r.status !== 200) return { error: detailOf(r.body, "Sign-in failed."), email };
+  if (!r) return { error: "Sign-in unavailable · try again shortly", email };
+  const detail = detailOf(r.body, "Sign-in failed");
+  // RedesignAssistantGlobal G13: the wrong email or password under the password field, without its full stop
+  if (r.status === 401 && detail.startsWith("Wrong email or password"))
+    return { error: "Wrong email or password", wrong: true, email };
+  if (r.status !== 200) return { error: detail, email };
   await startSession(r.body as Session);
   redirect(safeNext(String(fd.get("next") ?? "")));
 }
