@@ -284,6 +284,9 @@ export class Preview {
     if (e.el instanceof HTMLMediaElement) e.el.pause();
     e.gain?.disconnect();
     e.el.removeAttribute("src");
+    // load() with no src aborts its download: without it Chrome keeps the request, and a few of them take all six
+    // connections to the host, so the next page waited seconds (owner, 2026-12-08: "lagging try create click")
+    if (e.el instanceof HTMLMediaElement) e.el.load();
     e.el.remove();
     this.els.delete(k);
   }

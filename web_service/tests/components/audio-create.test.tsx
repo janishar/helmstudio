@@ -685,10 +685,10 @@ describe("Create's Music and Sound (frames 1-5)", () => {
         .getAllByRole("tab")
         .map((t) => t.getAttribute("aria-label")),
     ).toEqual(["Image", "Voice", "Music", "Sound"]);
-    // each kind's orb: Music a record, Sound wave bars in its colour
+    // each kind's orb in its colour: Music a note, Sound wave bars
     const orb = (name: string) =>
       within(tabs).getByRole("tab", { name }).querySelector<HTMLElement>(".ki")!;
-    expect(orb("Music").style.background).toContain("radial-gradient");
+    expect(orb("Music").style.getPropertyValue("--k")).toBe("var(--kind-music)");
     expect(orb("Sound").style.getPropertyValue("--k")).toBe("var(--kind-sound)");
     fireEvent.click(within(tabs).getByRole("tab", { name: "Music" }));
     const composer = screen.getByRole("form", { name: "Composer" });

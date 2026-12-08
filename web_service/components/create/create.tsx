@@ -29,6 +29,7 @@ import {
   StepForward,
   Minus,
   Mic,
+  Music,
   Pencil,
   Pause,
   Play,
@@ -4586,17 +4587,13 @@ const KIND_ORB: Record<Kind, [string, typeof Mic | null]> = {
   image: ["k-image", ImageIcon],
   video: ["k-video", Clapperboard],
   voice: ["k-voice", Mic],
-  music: ["", null],
+  music: ["", Music],
   sound: ["", AudioLines],
 };
 // the classes' orbs are not in globals.css (P0 put only their tokens in tokens.css): their colours inline
 const ORB_STYLE: Partial<Record<Kind, React.CSSProperties>> = {
-  music: {
-    background:
-      "radial-gradient(circle, #e9e2f0 0 3px, #0d0b10 3px 4px, transparent 4px), repeating-radial-gradient(circle, #141018 0 1.5px, #2a2236 1.5px 2.5px)",
-    boxShadow:
-      "0 0 0 3px color-mix(in srgb, var(--kind-music) 20%, transparent), 0 0 14px 2px color-mix(in srgb, var(--kind-music) 40%, transparent)",
-  },
+  // a note on the kind's colour, like the others (owner, 2026-12-08: "music is muted right now ... better icon")
+  music: { ["--k" as string]: "var(--kind-music)" },
   sound: { ["--k" as string]: "var(--kind-sound)" },
 };
 
