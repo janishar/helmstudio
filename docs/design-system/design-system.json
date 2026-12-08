@@ -889,5 +889,5 @@
  "docs": {
   "sections": []
  },
- "lastChange": {"by": "Claude", "at": "2026-12-09T12:00:00Z", "via": "Claude Code", "note": "Plan 68 board (not built): ParametricEQ, the 8-band EQ popup for tracks, groups, FX returns and master"}
+ "lastChange": {"by": "Claude", "at": "2026-12-09T23:30:00Z", "via": "Claude Code", "note": "Plan 68 built (alpha.13 row 51): ParametricEQ and BusStrip built; ChannelStrip send rows and output pill, MasterStrip EQ switch, MixerInspector Output, Sends and bus panels"}
 }

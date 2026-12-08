@@ -37,9 +37,9 @@ def test_render_mix_master_stems_and_send(mixer, anon, api_b):
     url = f"{MIXES}/{mix['id']}"
     ops = [
         {"op": "track", "id": "t1", "set": {"name": "Lead", "gain_db": -3, "pan": -20}},
-        {"op": "eq", "track": "t1", "set": {"high_db": 3}},
+        {"op": "eq", "track": "t1", "band": 3, "band_set": {"db": 3}},
         {"op": "delay", "track": "t2", "set": {"note": "1/8", "ping_pong": True}},
-        {"op": "reverb", "track": "t2", "set": {"send_db": -12}},
+        {"op": "send", "from": "t2", "bus": "b1", "set": {"send_db": -12}},
         {
             "op": "automation",
             "track": "t2",

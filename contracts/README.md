@@ -6134,13 +6134,14 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   document's takes by id (title, signed url, sound class, seconds, a song's sections); `duration_s` its last clip's end.
 - **The document** (`MixDoc`): `tracks[]` in order (at most **16**), each with `clips[]` (a take from `in` to `out`
   seconds playing from `at`, its level and fades), `gain_db`, `pan` (-100 to 100), `mute`, `solo`, a `stem` part and a
-  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (3 bands), `compressor`,
-  `reverb` (the send to the one reverb bus), `delay` (`time_ms`, or `note` synced to `bpm`), `limiter`; `automation`
-  lanes `volume`, `pan`, `reverb`, `delay` (points `{t, v}`); `master` (`gain_db`, `lufs` −14, −16, −9 or null for as
-  mixed, `limiter`, `reference` take with `strength` and `match`); `sections[]` (named markers in time order);
-  `bpm` (absent: 120) and `reverb_kind` (room, hall, plate). Times are seconds, kept to the millisecond.
+  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (8 bands from 1.158),
+  `compressor`, `delay` (`time_ms`, or `note` synced to `bpm`), `limiter`; from 1.158 its `out` (a group; absent: the
+  master) and `sends` (by FX bus id; the old `reverb` send); `automation` lanes (points `{t, v}`) `volume`, `pan`,
+  `delay`, `send:<fx bus>`; `buses[]` (from 1.158; Mixer: buses); `master` (`gain_db`, `lufs` −14, −16, −9 or null
+  for as mixed, from 1.158 `eq`, `limiter`, `reference` take with `strength` and `match`); `sections[]` (named markers
+  in time order); `bpm` (absent: 120). Times are seconds, kept to the millisecond.
 - **The mix rules** (a whole document given to studio, and every edit's result): ids `[A-Za-z0-9_-]{1,40}`, unique
-  among tracks, clips and sections together; at most 16 tracks, 1000 clips, 64 sections, 500 points a lane; every
+  among tracks, clips, sections and buses together (`master` is the master's); at most 16 tracks, 1000 clips, 64 sections, 500 points a lane; every
   time 0 to 3600 s; clips on a track in time order and never overlapping, `out` after `in`, both fades within the
   clip; automation points in time order, one per time, in the lane's range; sections one per time; levels -60 to 12
   dB; each effect's ranges (`MixEQ` … `MixLimiter`). A broken rule is a 422 `{detail}` (`tracks[1].clips[0]: it
@@ -6159,11 +6160,13 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   `clip_add`, `clip_move` (`at`, onto `track`), `clip_trim` (`in` moves the head with its start, so the sound stays
   where it plays; `out` the tail), `clip` (`set` gain_db, fade_in, fade_out; 0 or null takes one off),
   `clip_split` (at a mix time inside it: the first keeps the fade in, the second the fade out), `clip_duplicate`
-  (right after it; Loop is a chain of them, each from the last copy), `clip_delete`; `eq`, `compressor`, `reverb`, `delay`, `limiter` (`track`, `set`: the fields given
-  over what it has, a new one from its defaults; `time_ms` unsyncs a delay, `note` syncs it; null takes the effect
-  off: Reset); `automation` (`track`, `lane`, `points` whole; none clears it); `master` (`set` gain_db, lufs,
-  limiter, reference: given fields over what it has, null takes it off); `section_add`, `section`, `section_delete`;
-  `mix` (`set` bpm, reverb_kind). Absent ids: studio makes the first unused `t<n>`, `c<n>`, `s<n>`.
+  (right after it; Loop is a chain of them, each from the last copy), `clip_delete`; `compressor`, `delay`, `limiter`
+  (`track` a track or group, `set`: the fields given over what it has, a new one from its defaults; `time_ms` unsyncs
+  a delay, `note` syncs it; null takes the effect off: Reset); `eq` (1.158: Mixer: buses); `automation` (`track`,
+  `lane`, `points` whole; none clears it); `master` (`set` gain_db, lufs, limiter, reference: given fields over what
+  it has, null takes it off); `section_add`, `section`, `section_delete`; `mix` (`set` bpm); from 1.158 `bus_add`,
+  `bus`, `bus_move`, `bus_delete`, `route`, `send` (Mixer: buses; `reverb` and `reverb_kind` are gone). Absent ids:
+  studio makes the first unused `t<n>`, `c<n>`, `s<n>`, `b<n>`.
 - **History**: `GET …/revisions` (the last 100, newest first, `before`, `limit` ≤ 100; `tracks` per revision),
   `POST …/undo` and `…/redo` `{revision}`, `POST …/restore {revision, to}`, as Magic's. `can_undo` and `can_redo` on
   every `Mix`.
@@ -6182,11 +6185,12 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
 
 - **The route**: `POST /v1/studio/mixer/mixes/{mix_id}/render {revision, mode, lufs?, name?}` renders the current
   revision (409 `mix changed since you opened it (now revision <n>)` otherwise). `mode`: `mix` (the audible tracks,
-  the reverb bus and the master fader: what plays without the master's chain), `master` (then the reference match,
-  the loudness target, the master's limiter and a last limiter at −1 dB), `stems` (each unmuted track with clips
-  alone through its strip, its own reverb return in it, no master: one WAV each in `stems.zip`), `send` (the stems as
-  audio takes, then a new sequence: V1 a hold of the mix's length, each stem on its own audio track named as its
-  track, at 0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target, null
+  their groups, the FX buses and the master's EQ and fader: what plays without the master's chain), `master` (then
+  the reference match, the loudness target, the master's limiter and a last limiter at −1 dB), `stems` (from 1.158
+  each unmuted ungrouped track and each top-level group with its tracks and child groups, alone with its own copies
+  of the FX returns it feeds, no master: one WAV each in `stems.zip`), `send` (the stems as audio takes, then a new
+  sequence: V1 a hold of the mix's length, each stem on its own audio track named as its track or group, at
+  0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target, null
   (alpha.13 row 7) renders none (as mixed, the reference match and limiters kept); `name` (send only) the
   sequence's (absent: the mix's name). 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
   `Nothing plays: add a clip, or unmute a track.`, `The reference take is gone.`, `A take this mix plays is gone or not
@@ -6194,7 +6198,8 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   send`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job).
 - **Mute, solo and length**: a mix or master plays the audible tracks (not muted; soloed when any is); stems and send
   every unmuted one. Every output is the mix's length (its last clip's end) plus the longest ring-out of what plays
-  (a reverb send's room decay and pre-delay; a delay's last echo), at most 10 s; 48 kHz, stereo, 16-bit WAV.
+  (a reverb bus's room decay × size and pre-delay; a delay's or delay bus's last echo; a chorus bus's 30 ms), at
+  most 10 s; 48 kHz, stereo, 16-bit WAV.
 - **The job** (`cmd.media.job` kind `mix`, `inputs` each take once, kind audio, the reference too; output prefix
   `u/<owner_id>/mixes/<job_id>/`; `mix {mix_id, revision, mode, seconds, sample_rate, outputs[{name, args}],
   loudness?, match?}`): each output's args as a bake's (same placeholders and checks; `-f wav {out}`). A master's
@@ -6220,15 +6225,73 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   job succeeded, `MediaJob.take_ids` lists its stem takes in track order (`<mix> · <track>`). Send to Magic is the
   caller's own board edit: a mix's take (mode `mix`) or each stem take as a music block from 0:00 (Magic: edits by ops).
 - **A mix at a time**: `GET …/mixes/{mix_id}/frame?at=<s>` (`MixFrame`): the section playing; per track its clip
-  there and the second into its take, `level_db` (the volume lane or fader, clip gain, fades; −60 floor), `pan`,
-  `reverb_db` and `delay_mix` (their lanes when drawn), `audible`, and `lufs`: the take's measured integrated loudness
+  there and the second into its take, `level_db` (the volume lane or fader, its groups' faders, clip gain, fades; −60 floor), `pan`,
+  `out`, `sends` (1.158, was `reverb_db`: dB by FX bus) and `delay_mix` (their lanes when drawn), `audible`, and
+  `lufs`: the take's measured integrated loudness
   (Take facts; not measured here) plus `level_db`; the master's `lufs` the audible tracks' summed in power plus its
-  fader, and its `target`. An estimate: no effects or pan law.
+  fader, and its `target`; from 1.158 `buses` (each bus's level, `audible`, a group's pan and out). An estimate: no
+  effects or pan law.
 - **Tools**: `render_mix {mix_id, mode: mix|master|stems|takes, revision?, lufs?}` (no card: ffmpeg only, nothing lost, as
   export_timeline; answers the job; over helm mcp `out` waits and saves the WAV or ZIP, and `takes` always waits
   for its `take_ids`; Send to Magic is then `edit_board`'s `add` of those takes), `send_mix_to_timeline
   {mix_id, revision?, name?}` (no card; answers the job), `mix_frame {mix_id, at}` (read only). Absent `revision`:
   the current one. Offered on the Mixer screen (tools/actions.json `mixer.tools`).
+
+### Mixer: buses (API 1.158; alpha.13 row 51, plan 68, board docs/mock/MixerBusesBoard.dc.html; normative)
+
+Two bus kinds on a mix (owner, 2026-12-09: "yes approved", every point of plan 68 decided): **FX buses** (an effect
+the sends feed, its return into the master) and **groups** (tracks and groups routed into one strip). The one reverb
+bus before is FX 1 "Reverb" on every mix.
+
+- **The buses** (`MixDoc.buses[]`, `MixBus`, their order the strips' order): at most **4 FX** and **4 groups**
+  (`A mix has at most 4 FX buses.` / `… 4 groups.`). An FX bus: `effect` (`MixEffect`: `reverb` room, size 50-200 %
+  of the room's decay, mix % wet; `delay` at 100 % wet, `time_ms` or `note`, feedback, ping_pong; `chorus` rate_hz,
+  depth), `eq`, `gain_db`, `mute`, `off`; no pan, solo, out, compressor, delay, limiter or sends. A group: a track's
+  strip (`gain_db`, `pan`, `mute`, `solo`, `off`, `eq`, `compressor`, `delay`, `limiter`, `sends`) and `out` (a parent
+  group; absent the master). A new mix has FX 1 "Reverb" (Room, 100 %, 100 %).
+- **Routing**: a track's or group's `out` names a group; a group never feeds itself or a group under it (`That makes
+  a loop: Drums feeds Perc.`; a whole document with a loop: `buses: <name> feeds itself`). FX buses go only to the
+  master. Sends (`MixSend {on, send_db, pre}`, by FX bus id) from tracks and groups: post taps after the pan (as the
+  old reverb send), pre after the limiter (before the fader, volume lane and pan).
+- **Mute and solo**: a muted (or off) group silences everything under it, their sends too; a soloed group solos
+  everything under it; soloing a track keeps its groups; FX returns are solo-safe and have no solo.
+- **The EQ** (`MixEQ`, tracks, groups, FX buses and the master): always 8 `MixEQBand {type, hz, db, q, on}`, type
+  bell, low_shelf, high_shelf, low_cut, high_cut or notch (cuts and notch ignore db); 20 Hz-20 kHz, ±18 dB, Q
+  0.1-18. Rendered as one RBJ biquad per band on (a 0 dB bell or shelf none): `equalizer`, `lowshelf`, `highshelf`
+  (`t=q:w=<q>`; Q 0.707 is `t=s:w=1`, the old slope), `highpass`/`lowpass` (`p=2`), `bandreject`. The master's EQ is
+  on the sum, before its fader, in mix and master.
+- **Lanes** (`MixLane`): tracks and groups `volume`, `pan`, `delay`, `send:<fx bus>`; FX buses `volume` and their
+  effect's `fx:size`, `fx:mix` (reverb), `fx:time`, `fx:feedback` (delay), `fx:rate`, `fx:depth` (chorus); another
+  lane is refused (`Echo is a delay: no Size lane.`); another effect drops its `fx:` lanes (one undo).
+- **The ops** (`MixOp`): `bus_add {bus: {id?, kind, name?, colour?, effect?}, after?}` (named by its effect or
+  `Group <n>`), `bus {id, set}` (name, colour, gain_db, mute, off; a group's pan, solo; an FX bus's effect: its fields
+  over what it has, another type from its defaults), `bus_move {id, by}`, `bus_delete {id}` (a group's tracks and
+  groups go to its own out; an FX bus's sends and send lanes go), `route {tracks: [track or group ids], to: group |
+  null}` (Group selected: `bus_add` then `route` in one call), `send {from, bus, set: {on, send_db, pre} | null}`,
+  `eq {track: track, group, FX bus or master, set?: {on} | null, band?: 1-8, band_set?, reset?}`; `compressor`,
+  `delay`, `limiter` take a group; `automation` a group or FX bus. Summaries: `Snare → Drums`, `Vocals send to Hall
+  −18.0 dB pre-fader`, `New FX bus Wide (Chorus)`, `New group Drums`, `Vocals EQ band 5 Bell 350 Hz −3 dB`.
+  `MixDiff.buses` by id.
+- **The render**: tracks, then groups children first (their inputs summed through the strip), then each FX bus that
+  plays (`[sends]amix` → reverb `afir` on the room's impulse with its decay × size, mix as a dry/wet pair below 100
+  %; delay `aecho` taps at full wet; chorus a `vibrato` voice a channel after 20 ms, the right's LFO half a cycle on)
+  → EQ → fader, into the master's sum. The first FX bus keeps the old labels (`ir`, `bus`, `rev`): a migrated mix
+  renders the very graph it did (studio's parity test against graphs the old code wrote). **Effect lanes** (the
+  engine's twin): Size blends two impulses, at the lane's lowest and highest size, by where the lane is between
+  them; Mix ramps the dry/wet pair; Time steps (each part of the input echoed at its point's time, earlier echoes
+  keep theirs); Feedback ramps, echo n at feedback(t)^n; Rate steps and Depth ramps, the chorus cut at their points
+  (a Depth ramp every 0.25 s, at most 40 cuts a ramp), each part at its middle's rate and depth, the LFO's phase
+  carried across (10 ms crossfades). A lane holding one value renders what the effect's own value does (studio's
+  null test). The tail counts a lane's highest Size, Time and Feedback.
+- **Migration** (studio 00092, once): every stored mix, current and every revision: FX 1 "Reverb" (the first free
+  `b<n>`, room the old `reverb_kind`, 100 %, 100 %), each `reverb` send its post send to it, lane `reverb` →
+  `send:<it>`, each 3-band EQ bands 1-3 (low shelf `low_hz`/`low_db` Q 0.707, bell `mid_hz`/`mid_db` Q 1, high shelf
+  `high_hz`/`high_db` Q 0.707) and 4-8 the new EQ's, off. `create_mix {doc}` takes the old shape too and upgrades it.
+- **Tools**: no new tool; `show_mix` returns buses, outs and sends; the ops above in `try_mix_edit`/`edit_mix`
+  (tools/catalog.json `mixOps`); `mix_frame` `buses`. Menu ids (tools/actions.json screen `mixer`): `mix.add.track` (the tracks' adds), `mix.add.reverb_bus`,
+  `mix.add.delay_bus`, `mix.add.chorus_bus`, `mix.add.group`, `mix.group_selected`, `bus.*` (rename, colour, effect,
+  output, mute, solo, automation, select_tracks, turn_off, ungroup, delete), `strip.output.*`, `strip.send.*`,
+  `send.*` (post, pre, automation, turn_off), `eq.band.type.*`, `lane.send.*`, `lane.fx.*`; `openLane` takes a bus.
 
 ## Stems (API 1.150; alpha.13 row 7, plan 64 phase 6, board docs/mock/MixerBoard.dc.html MX2; normative)
 

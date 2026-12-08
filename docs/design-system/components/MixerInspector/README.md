@@ -23,3 +23,14 @@ under small heads `mx-ih` (12px 600, 0.04em, `t2`, as Settings' `sub`): **Level*
   then selects the first track (owner, 2026-12-08).
 
 > approved 2026-12-08 (owner: "better ui with icons"), built in alpha.13
+
+## Buses (alpha.13 row 51, plan 68; MixerBusesBoard BU2, BU7)
+
+- A track: Level (Volume, Pan, **Output**: a chip with the strip's Output menu, Master or a group), Effects (EQ with
+  its band count "6 bands", Comp, Delay, Limiter), **Sends** (a row per FX bus: its icon in the bus colour, name,
+  `bu-pp` Pre | Post, knob, dB; right-click the send's menu). No Automation row: the strip's A opens lanes.
+- A group (header tag `Group`): the same rows, then **Tracks** (a chip per track, click to take it out; `+` adds one)
+  and **Ungroup** at the foot. Its Output menu greys a group that would loop (`Loop`).
+- An FX bus (header tag `FX n`): **Effect** (Reverb | Delay | Chorus; Reverb: Room | Hall | Plate, Size, Mix; Delay:
+  1/4 1/8 1/8. 1/16, Time, Feedback, Ping-pong; Chorus: Rate, Depth), **Return** (Volume, EQ), **Sources** (who sends,
+  their dB).

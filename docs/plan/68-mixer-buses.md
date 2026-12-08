@@ -3,7 +3,8 @@
 Owner, 2026-12-09, after buses were explained ("a second reverb, a shared delay, a group bus such as all drums into one
 fader"): "okay do it". Planning only: this doc and the board [MixerBusesBoard](../mock/MixerBusesBoard.dc.html)
 (BU1-BU7, dark and Parchment; the 8-band EQ also redraws MixerBoard MX4). Owner, 2026-12-09, after the open points
-were answered: "Update board first" (board redrawn for the answers, plan re-sized; build waits for board approval). No service code. Builds on [plan 64](64-mixer-candidate.md), whose decision "one aux
+were answered: "Update board first" (board redrawn for the answers, plan re-sized). Owner, 2026-12-09, on the board
+(BU1-BU7, MX4) and every decided point: "yes approved"; building on `feat/mixer-buses` (see "Built"). Builds on [plan 64](64-mixer-candidate.md), whose decision "one aux
 bus (reverb) plus master; more buses later if asked" this replaces.
 
 **Verdict.** Two bus kinds on the mix: **FX buses** (up to 4; one effect each, Reverb, Delay or Chorus; every track
@@ -301,3 +302,101 @@ Rule: every band renders with `t=q` and the same Q number the dot shows; the eng
 13. Bus automation: **volume, a group's pan, sends, plus effect parameters** (reverb size/mix, delay time/feedback, chorus rate/depth); sized at +14 h (Render, Live engine) (owner, 2026-12-09: "Plus effect params").
 14. Send rows: **one LED row per FX bus**, two per row from 3 buses (owner, 2026-12-09: "One row per bus").
 4c. Cut slope: **12 | 48 dB/oct per cut band**, as EQ Eight (+3 h; `slope` on the band; 48 = four cascaded 12 dB biquads live and in render). Owner, 2026-12-09: "make your choice"; chosen to follow the reference.
+
+## Built
+
+Branch `feat/mixer-buses` (from alpha.11's tip 18c447a8). Phases 1 and 2 done, with the render's part of phase 3
+(groups, FX buses, pre/post, chorus, 8 biquads) so old mixes render the same; the Assistant and helm mcp reach the
+ops through the catalog. Phase 3 finished on `feat/mixer-buses-render` (cut from it): the `fx:` lanes (calls 16,
+17). Phases 4 and 5 on `feat/mixer-buses-web` (cut from it): the live engine and the page (calls 18-29). Open:
+phase 6's card drawing and the full `make test`.
+
+Calls made while building (owner: "Your own decisions are accepted"):
+
+1. **API 1.158** (built as 1.156; renumbered at the alpha.11 merge: 1.154 Send to Magic, 1.155 and 1.156 plan 66, 1.157 Lego on the XL base). Migration
+   **00092** (00091 is plan 66's `mix_regens`), a Go migration so the shape has one writer (`mixer.Upgrade`, the
+   code `create_mix {doc}` uses for an old-shape document).
+2. **Percent units** throughout, as the track delay: Size 50-200 % and Mix 0-100 % (reverb), Feedback 0-95 %, Depth
+   0-100 %; the plan's fractions (`size: 1.2`, `mix: 1`) dropped.
+3. **Size** scales the room's decay (100 % = today's room), not a blend of two impulses: one `afir`, and at 100 % the
+   graph is the old one byte for byte.
+4. **Reverb Mix** below 100 % is a dry/wet pair around `afir` (its own `dry`/`wet` options are gains, not a mix).
+5. **Chorus** render: per channel `adelay 20 ms` → `vibrato`; the right voice is padded by half an LFO period and
+   trimmed after, so its LFO runs half a cycle on with the signal in place.
+6. **Delay bus** has no mix (100 % wet), defaults 1/4, 35 %, ping-pong off; its tail counts as the track delay's.
+7. **EQ**: a shelf at Q 0.707 renders as `t=s:w=1` (the old slope 1), any other Q as `t=q`; the new band 7 notch
+   starts at Q 4; a 0 dB bell or shelf renders nothing (as before). The master's EQ sits on the sum, before its fader,
+   in mix and master (plan's order).
+8. **Names**: an FX bus is named by its effect (`Reverb`, `Delay`, `Chorus`), a group `Group <n>`; `master` is a
+   reserved id (the eq op's master).
+9. **Group fields on an FX bus** (pan, solo, out, comp, delay, limiter, sends) are refused, and an effect on a group;
+   `bus {set: {pan}}` on an FX bus: `a group's, not an FX bus's`.
+10. **Sends**: `send … set: null` takes the send off but keeps its lane (harmless: a lane plays only with its send);
+    `bus_delete` of an FX bus drops both. Pre taps after the limiter, so a pre send also skips the volume lane.
+11. **Solo**: a soloed group counts as "any soloed"; a muted or off group silences its tracks and their sends;
+    `Rendered` in stems and send ignores solo, as before.
+12. **Stems** order: first appearance in track order, an ungrouped track by its id, a group by its id and name.
+13. **Labels**: the first FX bus that plays keeps `ir`, `bus`, `rev`; the rest `ir1`, `rev1` …; track post sends
+    `r`/`v`, then `r1`/`v1`; pre sends `k0`/`h0`; groups `g<bus index>`.
+14. **Not yet rendered** on `feat/mixer-buses`: the `fx:` lanes (stored, checked per effect; another effect drops
+    them). Rendered on `feat/mixer-buses-render` (16).
+15. **Web**: `make gen` run there too; the page and engine still read the old shape (55 type errors, all Mixer):
+    phases 4 and 5.
+16. **Effect lanes in the render** (the engine's twins in phase 4). Size: two impulses at the lane's lowest and
+    highest size, blended by where the lane is between them (one when it holds one value; the engine's convolver
+    pair the same). Mix: the dry/wet pair, ramped. Time: the input cut at each point, each part echoed at its time
+    (earlier echoes keep theirs). Feedback: a tap each (`adelay` + `volume`), echo n at feedback(t)^n, as many taps
+    as the lane's highest rings. Rate and Depth: the chorus cut at their points and every 0.25 s along a Depth ramp
+    (at most 40 cuts a ramp), each part at its middle's values, the LFO's phase carried across, 10 ms crossfades.
+    The tail counts a lane's highest Size, Time and Feedback.
+17. **Lane parity** before the engine exists: a lane holding one value nulls against the effect's own value through
+    real ffmpeg (chorus, delay, reverb, within -60 dB); the moving lanes run through ffmpeg in `TestRenderRuns`; the
+    contract e2e renders its Size lane through the runner.
+18. **Engine graph** (`lib/mixer-engine.ts`): `planOf` gives tracks, groups and FX buses; a strip's mute sits after
+    its inserts, before the fader, so a pre send (tapped there) is silent with its strip as in the render; post sends
+    tap after the pan; a group's input is a sum its tracks and child groups feed, its output its parent's input or the
+    master's sum. FX bus: its sends summed → effect → EQ → fader → mute → the master's sum. Master: sum → EQ → gain.
+19. **EQ live**: bells, notches and cuts are BiquadFilterNodes (a cut's Q in dB, `20·log10(q)`), shelves IIRFilterNodes
+    from the same `rbj` the curve draws (a shelf at Q 0.707 is Q 1/√2, ffmpeg's slope 1); a shelf's coefficients
+    change by a new IIR node faded in over 20 ms. Only bands that are on are built; a band turned on or off, or a
+    type change, builds the graph again (a click, not a drag).
+20. **Reverb live**: a dry/wet pair around a convolver on the room's impulse at its size (decay × size); a Size lane
+    builds two convolvers at the lane's lowest and highest size, blended by where the lane is between them (the
+    render's law); a room or size change swaps the convolver with a 20 ms crossfade (Tone's own swap loses
+    `normalize: false`). Impulses are kept per room and size (at most 24).
+21. **Delay bus live**: at full wet; a feedback line (the same sum as the render's taps to −60 dB); a Time lane: a
+    line per distinct time the lane steps to, each fed only while the lane is at its time (earlier echoes keep
+    theirs); a Feedback lane: taps (a cascade of DelayNodes, tap k × feedback(t)^k), as many as the lane's highest
+    feedback rings. ponytail: a Time lane with many distinct values builds that many lines.
+22. **Chorus live**: vibrato's own law (B = 5 ms at 48 kHz): delay = 20 ms + (B − d·(B−1)/2 + d·(B−1)/2·cos θ), a
+    cosine LFO per bus (a PeriodicWave started at the mix time's phase, the Rate lane's steps integrated), the right
+    channel's amplitude negated (half a cycle on). Open: ffmpeg rounds the LFO period to whole samples; the engine
+    does not (open point 2 of the render).
+23. **Lanes live**: Time and Rate step (`setValueAtTime`), the others ramp; dB and Feedback lanes get 8 corners a
+    segment. A Depth lane ramps continuously (the render cuts it every 0.25 s).
+24. **Console** (BU1): tracks, a divider, groups, FX buses, `+`, the master pinned; the strips row scrolls with a fade
+    at its left once scrolled. Track and group strips lose Rev (EQ Comp Dly Lim); send rows click a send on or off
+    (a new one −18 dB post) and right-click its menu; the output pill shows only once the mix has a group.
+25. **Add menu** (BU3): its Track item is a submenu holding the four track adds (Add from Gallery, From Create, Split
+    stems, Empty track), new menu id `mix.add.track` (contracts/tools/actions.json); ⌘G now adds a group (the board's
+    Group ⌘G), no longer Add from Gallery.
+26. **Group strip** = the track strip with `bus` ops; **Ungroup** and **Delete bus** are both `bus_delete` (its tracks
+    and groups go to its own out); Ungroup is not red (no delete card), Delete bus is.
+27. **Inspector** (BU2): no Automation row (the board has none; the strip's A opens lanes). The FX bus panel's Delay
+    shows 1/4 1/8 1/8. 1/16, Time (ms, unsyncs), Feedback and Ping-pong (the board draws Reverb and Chorus only).
+    A group's Tracks chip takes a track out (to the group's own out); `+` adds one.
+28. **Lanes on the page** (BU5): several lanes open at once (`lanes` by strip); a track's under it, a bus's under the
+    tracks; the picker is a chip with the shared menu (lane, Clear, Hide); A opens the strip's first lane with
+    points, else Volume. A group's picker has no Delay lane (the board's), though studio takes one.
+29. **Old shape**: a studio before API 1.158 answers no `buses`; the page reads none rather than failing.
+30. **Review fixes**: a delay bus's Time lane holds at most 16 points (`MaxTimePoints`: one echo line per point, live
+    and in the render); post sends after the first are `<p>rs1`, `<p>rs2` … (a 3rd was `<p>r2`, pan's own label; the first stays `<p>r`, so old mixes render the same bytes); Upgrade renames an
+    old track, clip or section id `master` (the master strip's id from 1.158) to a fresh one; a solo under a muted or
+    off group no longer counts as soloing (studio and page); mix_frame's track level adds its groups' faders.
+31. **Left as is** (review nits): turning an EQ band on or off, or changing its type, rebuilds the live graph (a
+    glitch mid-play; later: 8 bands always built, bypassed by gain); Parse runs Upgrade's map decode on every load.
+32. **Merged into alpha.11** (with plan 66, Send to Magic, Lego on the XL base): API **1.158** (1.154-1.157 taken).
+    New part sits in the + menu after Track › (RG6's Add + › New part), not inside it. Send to Magic's `takes` mode
+    renders the stems as `send` does: an ungrouped track or a top-level group each.
+33. **Not built** (alpha.11's EQ reference, landed after this branch was cut): the 12 | 48 dB/oct cut `slope`
+    (point 4c), vertical drag = Q on cuts and notch, Alt-drag for Q. Cut bands are 12 dB/oct only.

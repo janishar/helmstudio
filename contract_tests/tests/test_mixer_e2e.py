@@ -1,7 +1,8 @@
 """The Mixer end to end through the tools alone (plan 64 phase 7, "Done means"; contracts/README.md "Mixer", "Mixer:
-render", "Stems"): helm mcp's tools/list carries every Mixer tool, then one user splits an uploaded song into stems
-(the fake echo-split), makes a mix of them, sets levels, pan and every effect, automates, sets the master, looks at a
-time, renders the master to a file and sends the stems to a new sequence. Fake mode, no GPU; the render and the send
+render", "Stems", "Mixer: buses"): helm mcp's tools/list carries every Mixer tool, then one user splits an uploaded
+song into stems (the fake echo-split), makes a mix of them, sets levels, pan and every effect, adds a chorus bus and
+nested groups (plan 68 "Done means": a pre send, an 8-band EQ edit, a Size lane), automates, sets the master, looks
+at a time, renders the master to a file and sends the stems (one per group) to a new sequence. Fake mode, no GPU; the render and the send
 are skipped when no live env runs media jobs."""
 
 import wave
@@ -43,15 +44,26 @@ def test_a_full_mix_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
     ops = [
         {"op": "track", "id": t1, "set": {"gain_db": -3, "pan": -20}},
         {"op": "track", "id": t2, "set": {"gain_db": -6, "solo": False}},
-        {"op": "eq", "track": t1, "set": {"high_db": 3}},
+        {"op": "eq", "track": t1, "band": 5, "band_set": {"on": True, "hz": 350, "db": -3}},
         {"op": "compressor", "track": t1, "set": {"ratio": 4}},
-        {"op": "reverb", "track": t1, "set": {"send_db": -12}},
+        {"op": "send", "from": t1, "bus": "b1", "set": {"send_db": -12}},
         {"op": "delay", "track": t2, "set": {"note": "1/8", "ping_pong": True}},
         {"op": "limiter", "track": t2, "set": {"ceiling_db": -2}},
         {"op": "automation", "track": t1, "lane": "volume", "points": [{"t": 0, "v": -12}, {"t": 1, "v": -3}]},
         {"op": "master", "set": {"lufs": -16}},
-        {"op": "mix", "set": {"reverb_kind": "plate", "bpm": 100}},
+        {"op": "bus", "id": "b1", "set": {"name": "Hall", "effect": {"room": "plate"}}},
+        {"op": "mix", "set": {"bpm": 100}},
         {"op": "section_add", "section": {"name": "Intro", "at": 0}},
+        # 1.158 buses: a chorus bus with a pre send, Bass and Other in Rhythm, nested in Band, a Size lane on Hall
+        {"op": "bus_add", "bus": {"kind": "fx", "name": "Wide", "effect": {"type": "chorus"}}},
+        {"op": "send", "from": t2, "bus": "b2", "set": {"pre": True, "send_db": -9}},
+        {"op": "bus_add", "bus": {"kind": "group", "name": "Rhythm"}},
+        {"op": "bus_add", "bus": {"kind": "group", "name": "Band"}},
+        {"op": "route", "tracks": [tracks[2]["id"], tracks[3]["id"]], "to": "b3"},
+        {"op": "route", "tracks": ["b3"], "to": "b4"},
+        {"op": "send", "from": "b4", "bus": "b1", "set": {}},
+        {"op": "eq", "track": "master", "band": 8, "band_set": {"on": True, "hz": 16000}},
+        {"op": "automation", "track": "b1", "lane": "fx:size", "points": [{"t": 0, "v": 80}, {"t": 2, "v": 150}]},
     ]  # fmt: skip
     tried = structured(mcp.tool("try_mix_edit", {"mix_id": mid, "base_revision": 1, "ops": ops}))
     assert tried["revision"] == 1
@@ -60,9 +72,29 @@ def test_a_full_mix_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
     doc = structured(mcp.tool("show_mix", {"mix_id": mid}))["mix"]["doc"]
     assert doc["tracks"][0]["compressor"]["ratio"] == 4 and doc["master"]["lufs"] == -16
     assert doc["tracks"][0]["automation"]["volume"][1] == {"t": 1, "v": -3}
+    assert [b["name"] for b in doc["buses"]] == ["Hall", "Wide", "Rhythm", "Band"] and doc["buses"][
+        2
+    ]["out"] == "b4"
+    assert (
+        doc["tracks"][1]["sends"]["b2"]["pre"] and doc["tracks"][0]["eq"]["bands"][4]["hz"] == 350
+    )
+    loop = mcp.tool(
+        "try_mix_edit",
+        {"mix_id": mid, "base_revision": 2, "ops": [{"op": "route", "tracks": ["b4"], "to": "b3"}]},
+    )
+    assert (
+        loop.get("isError")
+        and "That makes a loop: Rhythm feeds Band." in loop["content"][0]["text"]
+    )
 
     frame = structured(mcp.tool("mix_frame", {"mix_id": mid, "at": 1.5}))
     assert frame["section"] == "Intro" and frame["tracks"][0]["level_db"] == -3
+    assert frame["tracks"][0]["sends"] == {"b1": -12} and [b["id"] for b in frame["buses"]] == [
+        "b1",
+        "b2",
+        "b3",
+        "b4",
+    ]
 
     # render the master to a file, then send the stems to a new sequence
     out = tmp_path / "master.wav"
@@ -79,6 +111,6 @@ def test_a_full_mix_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
 
     tl = wait_for(sequence, timeout=120, interval=1, what="the sent sequence")
     view = structured(mcp.tool("show_timeline", {"timeline_id": tl["id"]}))["timeline"]
-    assert len({c["track"] for c in view["clips"] if c["kind"] == "audio"}) == 4, (
+    assert len({c["track"] for c in view["clips"] if c["kind"] == "audio"}) == 3, (
         view
-    )  # a track per stem
+    )  # a track per ungrouped track and per top-level group (Vocals, Drums, Band)

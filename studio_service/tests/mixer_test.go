@@ -60,7 +60,7 @@ func TestMixer(t *testing.T) {
 	}
 	body = edits(1, false, `{"op":"track","id":"t2","set":{"gain_db":-12,"name":"Rain"}}`,
 		`{"op":"automation","track":"t2","lane":"volume","points":[{"t":2,"v":-21},{"t":10,"v":-12}]}`,
-		`{"op":"reverb","track":"t1","set":{"send_db":-18}}`,
+		`{"op":"send","from":"t1","bus":"b1","set":{"send_db":-18}}`,
 		`{"op":"section_add","section":{"name":"Chorus","at":48}}`)
 	done := e.callVia(userA, "web", "POST", base+"/edits", body, 200)
 	if done["revision"].(float64) != 2 || len(done["diff"].(map[string]any)["sections"].(map[string]any)["added"].([]any)) != 1 {
@@ -83,7 +83,7 @@ func TestMixer(t *testing.T) {
 
 	// history: undo, redo, restore
 	revs := e.call(userA, "GET", base+"/revisions", nil, 200)["revisions"].([]any)
-	if len(revs) != 2 || revs[0].(map[string]any)["ops_summary"] != "track, automation, reverb, section_add" ||
+	if len(revs) != 2 || revs[0].(map[string]any)["ops_summary"] != "track, automation, send, section_add" ||
 		revs[0].(map[string]any)["via"] != "web" || revs[1].(map[string]any)["ops_summary"] != "create" {
 		t.Fatal(revs)
 	}

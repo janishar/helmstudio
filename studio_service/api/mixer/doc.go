@@ -1,6 +1,7 @@
 // Package mixer is a mix's document and the named ops that edit it (contracts/README.md "Mixer", API 1.148; plan 64
-// phase 2): tracks of audio clips with their strips (gain, pan, mute, solo, EQ, compressor, reverb send, delay,
-// limiter, automation), the master, sections and the tempo. Pure: no database. Times are seconds on the mix.
+// phase 2): tracks of audio clips with their strips (gain, pan, mute, solo, EQ, compressor, sends, delay, limiter,
+// automation), the buses (API 1.158, plan 68: up to 4 FX buses and 4 groups), the master, sections and the tempo.
+// Pure: no database. Times are seconds on the mix.
 package mixer
 
 import (
@@ -16,11 +17,15 @@ import (
 
 // Limits of one mix.
 const (
-	MaxTracks   = 16
-	MaxClips    = 1000
-	MaxSections = 64
-	MaxPoints   = 500
-	MaxSeconds  = 3600.0 // every time on a mix
+	MaxTracks     = 16
+	MaxClips      = 1000
+	MaxSections   = 64
+	MaxPoints     = 500
+	MaxTimePoints = 16       // a delay bus's Time lane
+	MaxSeconds    = 3600.0   // every time on a mix
+	MaxFX         = 4        // FX buses (API 1.158)
+	MaxGroups     = 4        // groups
+	MasterID      = "master" // the master's strip in an eq op
 )
 
 // Values the document takes.
@@ -29,8 +34,10 @@ var (
 	Colours     = []string{"teal", "amber", "rose", "sky", "emerald", "indigo"}
 	Notes       = []string{"1/4", "1/8", "1/8.", "1/16"}
 	ReverbKinds = []string{"room", "hall", "plate"}
-	Lanes       = []string{"volume", "pan", "reverb", "delay"}
 	LUFS        = []float64{-14, -16, -9}
+	BusKinds    = []string{"fx", "group"}
+	Effects     = []string{"reverb", "delay", "chorus"}
+	BandTypes   = []string{"bell", "low_shelf", "high_shelf", "low_cut", "high_cut", "notch"}
 )
 
 var (
@@ -40,11 +47,11 @@ var (
 
 // Doc is one mix (MixDoc).
 type Doc struct {
-	BPM        *float64  `json:"bpm,omitempty"` // absent: 120 for a synced delay
-	ReverbKind string    `json:"reverb_kind"`   // the one reverb bus's room
-	Sections   []Section `json:"sections"`
-	Tracks     []*Track  `json:"tracks"`
-	Master     Master    `json:"master"`
+	BPM      *float64  `json:"bpm,omitempty"` // absent: 120 for a synced delay
+	Buses    []*Bus    `json:"buses"`         // API 1.158: FX buses and groups; their order is the strips' order
+	Sections []Section `json:"sections"`
+	Tracks   []*Track  `json:"tracks"`
+	Master   Master    `json:"master"`
 }
 
 // Section is a named marker; it runs to the next one (or the mix's end).
@@ -65,13 +72,14 @@ type Track struct {
 	Mute       bool               `json:"mute"`
 	Solo       bool               `json:"solo"`
 	Off        bool               `json:"off,omitempty"` // turned off: kept in place, silent in play, render and export
+	Out        *string            `json:"out,omitempty"` // API 1.158: a group's id; absent: the master
 	Clips      []*Clip            `json:"clips"`         // in time order, never overlapping
 	EQ         *EQ                `json:"eq,omitempty"`
 	Compressor *Compressor        `json:"compressor,omitempty"`
-	Reverb     *Reverb            `json:"reverb,omitempty"`
 	Delay      *Delay             `json:"delay,omitempty"`
 	Limiter    *Limiter           `json:"limiter,omitempty"`
-	Automation map[string][]Point `json:"automation,omitempty"` // volume (dB), pan, reverb (send dB), delay (mix %)
+	Sends      map[string]*Send   `json:"sends,omitempty"`      // API 1.158: by FX bus id
+	Automation map[string][]Point `json:"automation,omitempty"` // volume (dB), pan, delay (mix %), send:<bus> (dB)
 }
 
 // Clip is a span of a take placed on a track: the take from In to Out seconds, starting at At on the mix.
@@ -125,16 +133,23 @@ func dropCrossfades(d *Doc) {
 	}
 }
 
-// EQ is a 3-band EQ (low shelf, peak, high shelf).
+// EQ is an 8-band parametric EQ (API 1.158): always 8 bands, in order.
 type EQ struct {
-	On     bool    `json:"on"`
-	LowDB  float64 `json:"low_db"`
-	MidDB  float64 `json:"mid_db"`
-	HighDB float64 `json:"high_db"`
-	LowHz  float64 `json:"low_hz"`
-	MidHz  float64 `json:"mid_hz"`
-	HighHz float64 `json:"high_hz"`
+	On    bool   `json:"on"`
+	Bands []Band `json:"bands"`
 }
+
+// Band is one EQ band: a bell, a shelf, a cut or a notch (cuts and notch have no gain).
+type Band struct {
+	Type string  `json:"type"`
+	Hz   float64 `json:"hz"`
+	DB   float64 `json:"db"`
+	Q    float64 `json:"q"`
+	On   bool    `json:"on"`
+}
+
+// ShelfQ is a shelf's Q that is the old 3-band EQ's slope 1 (1/√2, written 0.707; rendered as slope 1).
+const ShelfQ = 0.707
 
 // Compressor is a track's compressor.
 type Compressor struct {
@@ -144,10 +159,12 @@ type Compressor struct {
 	MakeupDB    float64 `json:"makeup_db"`
 }
 
-// Reverb is a track's send to the reverb bus.
-type Reverb struct {
+// Send is a track's or group's send to an FX bus: after the pan (post, as the old reverb send), or pre-fader (after
+// the limiter, before the fader, volume lane and pan).
+type Send struct {
 	On     bool    `json:"on"`
 	SendDB float64 `json:"send_db"`
+	Pre    bool    `json:"pre"`
 }
 
 // Delay is a track's delay: a time in ms or a note synced to the bpm.
@@ -177,7 +194,8 @@ type Reference struct {
 // Master is the master strip.
 type Master struct {
 	GainDB    float64    `json:"gain_db"`
-	LUFS      *float64   `json:"lufs"` // -14, -16 or -9; null: as mixed
+	LUFS      *float64   `json:"lufs"`         // -14, -16 or -9; null: as mixed
+	EQ        *EQ        `json:"eq,omitempty"` // API 1.158: on the sum, before the fader (mix and master)
 	Limiter   *Limiter   `json:"limiter,omitempty"`
 	Reference *Reference `json:"reference,omitempty"`
 }
@@ -188,28 +206,36 @@ type Point struct {
 	V float64 `json:"v"`
 }
 
+// NewBands are a new EQ's bands: 1-3 the old 3-band EQ's at 0 dB (on), 4-8 off.
+func NewBands() []Band {
+	return []Band{{"low_shelf", 120, 0, ShelfQ, true}, {"bell", 1200, 0, 1, true}, {"high_shelf", 8000, 0, ShelfQ, true},
+		{"low_cut", 30, 0, ShelfQ, false}, {"bell", 250, 0, 1, false}, {"bell", 3000, 0, 1, false},
+		{"notch", 6000, 0, 4, false}, {"high_cut", 18000, 0, ShelfQ, false}}
+}
+
 // Effect defaults, as a new chip starts.
-func newEQ() *EQ { return &EQ{On: true, LowHz: 120, MidHz: 1200, HighHz: 8000} }
+func newEQ() *EQ { return &EQ{On: true, Bands: NewBands()} }
 func newCompressor() *Compressor {
 	return &Compressor{On: true, ThresholdDB: -18, Ratio: 3}
 }
-func newReverb() *Reverb { return &Reverb{On: true, SendDB: -18} }
+func newSend() *Send { return &Send{On: true, SendDB: -18} }
 func newDelay() *Delay {
 	n := "1/8"
 	return &Delay{On: true, Note: &n, Feedback: 35, Mix: 20}
 }
 func newLimiter() *Limiter { return &Limiter{On: true, CeilingDB: -1, ReleaseMS: 50} }
 
-// Empty is a new mix: no tracks, the master at -14 LUFS with its limiter on.
+// Empty is a new mix: no tracks, FX 1 "Reverb" (Room), the master at -14 LUFS with its limiter on.
 func Empty() Doc {
 	lufs := -14.0
-	return Doc{Master: Master{LUFS: &lufs, Limiter: newLimiter()}}.filled()
+	return Doc{Buses: []*Bus{{ID: "b1", Kind: "fx", Name: "Reverb", Effect: NewEffect("reverb")}},
+		Master: Master{LUFS: &lufs, Limiter: newLimiter()}}.filled()
 }
 
-// filled gives nil lists their empty value and an unset reverb room its default.
+// filled gives nil lists their empty value.
 func (d Doc) filled() Doc {
-	if d.ReverbKind == "" {
-		d.ReverbKind = "hall"
+	if d.Buses == nil {
+		d.Buses = []*Bus{}
 	}
 	if d.Sections == nil {
 		d.Sections = []Section{}
@@ -224,6 +250,17 @@ func (d Doc) filled() Doc {
 		if len(t.Automation) == 0 {
 			t.Automation = nil
 		}
+		if len(t.Sends) == 0 {
+			t.Sends = nil
+		}
+	}
+	for _, b := range d.Buses {
+		if len(b.Automation) == 0 {
+			b.Automation = nil
+		}
+		if len(b.Sends) == 0 {
+			b.Sends = nil
+		}
 	}
 	return d
 }
@@ -236,15 +273,31 @@ func (d Doc) Clone() Doc {
 	return out.filled()
 }
 
-// Parse decodes a stored or given document strictly (unknown fields refused).
-func Parse(data []byte) (Doc, error) {
-	var d Doc
+// UnmarshalJSON decodes a document strictly (unknown fields refused), the shape before API 1.158 upgraded first
+// (Upgrade): a stored one, or one an agent saved and gives create_mix.
+func (d *Doc) UnmarshalJSON(data []byte) error {
+	data, _, err := Upgrade(data)
+	if err != nil {
+		return err
+	}
+	type plain Doc
+	var p plain
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&d); err != nil {
+	if err := dec.Decode(&p); err != nil {
+		return err
+	}
+	*d = Doc(p).filled()
+	return nil
+}
+
+// Parse decodes a stored or given document strictly (unknown fields refused; the old shape upgraded).
+func Parse(data []byte) (Doc, error) {
+	var d Doc
+	if err := json.Unmarshal(data, &d); err != nil {
 		return Doc{}, err
 	}
-	return d.filled(), nil
+	return d, nil
 }
 
 // Duration is the mix's length: its last clip's end.
@@ -321,10 +374,13 @@ func (d *Doc) ids() []string {
 	for _, s := range d.Sections {
 		out = append(out, s.ID)
 	}
+	for _, b := range d.Buses {
+		out = append(out, b.ID)
+	}
 	return out
 }
 
-// FreshID is prefix plus the lowest number no id on d (nor taken) uses: t1, c3, s2.
+// FreshID is prefix plus the lowest number no id on d (nor taken) uses: t1, c3, s2, b1.
 func (d *Doc) FreshID(prefix string, taken ...string) string {
 	used := append(d.ids(), taken...)
 	for n := 1; ; n++ {
@@ -337,26 +393,37 @@ func (d *Doc) FreshID(prefix string, taken ...string) string {
 // in is whether v is in [lo, hi].
 func in(v, lo, hi float64) bool { return v >= lo && v <= hi && !math.IsNaN(v) }
 
-// laneRange is each automation lane's values.
-var laneRange = map[string][2]float64{"volume": {-60, 12}, "pan": {-100, 100}, "reverb": {-60, 0}, "delay": {0, 100}}
-
-// checkEffects is "" or why a track's effects break a rule.
-func checkEffects(t *Track) string {
-	if e := t.EQ; e != nil {
+// checkEQ is "" or why an EQ breaks a rule: 8 bands, each a type, 20 Hz-20 kHz, ±18 dB, Q 0.1-18.
+func checkEQ(e *EQ) string {
+	if len(e.Bands) != 8 {
+		return "eq: 8 bands"
+	}
+	for i, b := range e.Bands {
 		switch {
-		case !in(e.LowDB, -18, 18) || !in(e.MidDB, -18, 18) || !in(e.HighDB, -18, 18):
-			return "eq: gains are -18 to 18 dB"
-		case !in(e.LowHz, 20, 500) || !in(e.MidHz, 200, 8000) || !in(e.HighHz, 2000, 20000):
-			return "eq: low_hz 20-500, mid_hz 200-8000, high_hz 2000-20000"
+		case !slices.Contains(BandTypes, b.Type):
+			return fmt.Sprintf("eq: band %d: type is one of %s", i+1, strings.Join(BandTypes, ", "))
+		case !in(b.Hz, 20, 20000):
+			return fmt.Sprintf("eq: band %d: hz is 20 to 20000", i+1)
+		case !in(b.DB, -18, 18):
+			return fmt.Sprintf("eq: band %d: db is -18 to 18", i+1)
+		case !in(b.Q, 0.1, 18):
+			return fmt.Sprintf("eq: band %d: q is 0.1 to 18", i+1)
 		}
 	}
-	if c := t.Compressor; c != nil && (!in(c.ThresholdDB, -60, 0) || !in(c.Ratio, 1, 20) || !in(c.MakeupDB, 0, 24)) {
+	return ""
+}
+
+// checkStrip is "" or why a strip's effects break a rule (a track's or a group's; an FX bus's EQ).
+func checkStrip(eq *EQ, c *Compressor, g *Delay, l *Limiter) string {
+	if eq != nil {
+		if why := checkEQ(eq); why != "" {
+			return why
+		}
+	}
+	if c != nil && (!in(c.ThresholdDB, -60, 0) || !in(c.Ratio, 1, 20) || !in(c.MakeupDB, 0, 24)) {
 		return "compressor: threshold_db -60 to 0, ratio 1 to 20, makeup_db 0 to 24"
 	}
-	if r := t.Reverb; r != nil && !in(r.SendDB, -60, 0) {
-		return "reverb: send_db is -60 to 0"
-	}
-	if g := t.Delay; g != nil {
+	if g != nil {
 		switch {
 		case (g.TimeMS == nil) == (g.Note == nil):
 			return "delay: time_ms or note, one of them"
@@ -368,7 +435,7 @@ func checkEffects(t *Track) string {
 			return "delay: feedback 0 to 95, mix 0 to 100"
 		}
 	}
-	if l := t.Limiter; l != nil {
+	if l != nil {
 		return checkLimiter("limiter", l)
 	}
 	return ""
@@ -381,10 +448,50 @@ func checkLimiter(where string, l *Limiter) string {
 	return ""
 }
 
-// Check is "" or the first rule d breaks: ids unique (tracks, clips and sections share one namespace) and well formed,
-// at most 16 tracks, clips in time order on their track and never overlapping, every time 0 to 3600 s, a clip's in
-// before its out and fades within it, take ids as UUIDs, levels, pans and effects in range, automation points in time
-// order, sections in time order, the master's target one of -14, -16, -9 or none.
+// checkSends is "" or why sends break a rule: each to an FX bus, -60 to 0 dB.
+func (d *Doc) checkSends(sends map[string]*Send) string {
+	for _, id := range sortedKeys(sends) {
+		if b := d.bus(id); b == nil || b.Kind != "fx" {
+			return "sends: " + id + " is not an FX bus"
+		}
+		if s := sends[id]; s == nil || !in(s.SendDB, -60, 0) {
+			return "sends: send_db is -60 to 0"
+		}
+	}
+	return ""
+}
+
+// checkLanes is "" or why a strip's automation breaks a rule: lanes it has (laneRange), points in time order, values
+// in range.
+func (d *Doc) checkLanes(owner string, auto map[string][]Point) string {
+	for _, lane := range sortedKeys(auto) {
+		points := auto[lane]
+		r, why := d.laneRange(owner, lane)
+		switch {
+		case why != "":
+			return "automation: " + why
+		case len(points) > MaxPoints:
+			return fmt.Sprintf("automation %s has at most %d points", lane, MaxPoints)
+		case lane == "fx:time" && len(points) > MaxTimePoints: // one echo line per point, live and in the render
+			return fmt.Sprintf("automation fx:time has at most %d points", MaxTimePoints)
+		}
+		for k, p := range points {
+			switch {
+			case !in(p.T, 0, MaxSeconds) || k > 0 && p.T <= points[k-1].T:
+				return fmt.Sprintf("automation %s: points in time order, 0 to 3600 s", lane)
+			case !in(p.V, r[0], r[1]):
+				return fmt.Sprintf("automation %s: values are %g to %g", lane, r[0], r[1])
+			}
+		}
+	}
+	return ""
+}
+
+// Check is "" or the first rule d breaks: ids unique (tracks, clips, sections and buses share one namespace) and
+// well formed, at most 16 tracks, 4 FX buses and 4 groups, clips in time order on their track and never overlapping,
+// every time 0 to 3600 s, a clip's in before its out and fades within it, take ids as UUIDs, levels, pans and effects
+// in range, outputs to groups and no loop, sends to FX buses, lanes the strip has with points in time order, sections
+// in time order, the master's target one of -14, -16, -9 or none.
 func Check(d Doc) string {
 	switch {
 	case len(d.Tracks) > MaxTracks:
@@ -393,16 +500,20 @@ func Check(d Doc) string {
 		return fmt.Sprintf("a mix has at most %d clips", MaxClips)
 	case len(d.Sections) > MaxSections:
 		return fmt.Sprintf("a mix has at most %d sections", MaxSections)
+	case d.count("fx") > MaxFX:
+		return fmt.Sprintf("a mix has at most %d FX buses", MaxFX)
+	case d.count("group") > MaxGroups:
+		return fmt.Sprintf("a mix has at most %d groups", MaxGroups)
 	case d.BPM != nil && !in(*d.BPM, 20, 300):
 		return "bpm is 20 to 300"
-	case !slices.Contains(ReverbKinds, d.ReverbKind):
-		return "reverb_kind is one of " + strings.Join(ReverbKinds, ", ")
 	}
 	seen := map[string]bool{}
 	id := func(where, v string) string {
 		switch {
 		case !idPattern.MatchString(v):
 			return where + ": id must be 1-40 letters, digits, _ or -"
+		case v == MasterID:
+			return where + ": id master is the master's"
 		case seen[v]:
 			return where + ": id " + v + " is used twice"
 		}
@@ -415,9 +526,29 @@ func Check(d Doc) string {
 		}
 		return ""
 	}
+	out := func(where string, o *string) string {
+		if o != nil {
+			if b := d.bus(*o); b == nil || b.Kind != "group" {
+				return where + ": out is a group's id"
+			}
+		}
+		return ""
+	}
+	for i, b := range d.Buses {
+		w := fmt.Sprintf("buses[%d]", i)
+		if why := cmp.Or(id(w, b.ID), name(w, b.Name, 40), out(w, b.Out)); why != "" {
+			return why
+		}
+		if why := b.check(&d); why != "" {
+			return w + ": " + why
+		}
+	}
+	if b := d.loop(); b != nil {
+		return "buses: " + b.Name + " feeds itself"
+	}
 	for i, t := range d.Tracks {
 		w := fmt.Sprintf("tracks[%d]", i)
-		if why := cmp.Or(id(w, t.ID), name(w, t.Name, 80)); why != "" {
+		if why := cmp.Or(id(w, t.ID), name(w, t.Name, 80), out(w, t.Out)); why != "" {
 			return why
 		}
 		switch {
@@ -430,25 +561,9 @@ func Check(d Doc) string {
 		case !in(t.Pan, -100, 100):
 			return w + ": pan is -100 to 100"
 		}
-		if why := checkEffects(t); why != "" {
+		if why := cmp.Or(checkStrip(t.EQ, t.Compressor, t.Delay, t.Limiter), d.checkSends(t.Sends),
+			d.checkLanes(t.ID, t.Automation)); why != "" {
 			return w + ": " + why
-		}
-		for lane, points := range t.Automation {
-			r, ok := laneRange[lane]
-			switch {
-			case !ok:
-				return w + ": automation lanes are " + strings.Join(Lanes, ", ")
-			case len(points) > MaxPoints:
-				return fmt.Sprintf("%s: automation %s has at most %d points", w, lane, MaxPoints)
-			}
-			for k, p := range points {
-				switch {
-				case !in(p.T, 0, MaxSeconds) || k > 0 && p.T <= points[k-1].T:
-					return fmt.Sprintf("%s: automation %s: points in time order, 0 to 3600 s", w, lane)
-				case !in(p.V, r[0], r[1]):
-					return fmt.Sprintf("%s: automation %s: values are %g to %g", w, lane, r[0], r[1])
-				}
-			}
 		}
 		for k, c := range t.Clips {
 			cw := fmt.Sprintf("%s.clips[%d]", w, k)
@@ -496,6 +611,8 @@ func Check(d Doc) string {
 		return "master: reference take_id is a UUID"
 	case m.Reference != nil && !in(m.Reference.Strength, 0, 100):
 		return "master: reference strength is 0 to 100"
+	case m.EQ != nil && checkEQ(m.EQ) != "":
+		return "master: " + checkEQ(m.EQ)
 	case m.Limiter != nil:
 		return checkLimiter("master: limiter", m.Limiter)
 	}

@@ -1258,7 +1258,7 @@
       "type": "array",
       "minItems": 1,
       "maxItems": 200,
-      "description": "applied in order, all or nothing; ids you give new tracks, clips and sections are kept (unused ones), absent ones studio makes (t<n>, c<n>, s<n>); times are seconds",
+      "description": "applied in order, all or nothing; ids you give new tracks, clips and sections are kept (unused ones), absent ones studio makes (t<n>, c<n>, s<n>, b<n>); times are seconds",
       "items": {
         "type": "object",
         "required": [
@@ -1798,11 +1798,10 @@
             "type": "object",
             "required": [
               "op",
-              "track",
-              "set"
+              "track"
             ],
             "additionalProperties": false,
-            "description": "eq: a track's EQ: the fields given (a new one starts at 0 dB); null takes it off",
+            "description": "eq: from 1.158 the 8-band EQ of a track, group, FX bus or `master` (absent: a new one): set {on} (null takes it off), reset (the new EQ's bands), band (1-8) with band_set (its fields over what it has); one of set, band_set, reset",
             "properties": {
               "op": {
                 "const": "eq"
@@ -1810,7 +1809,7 @@
               "track": {
                 "type": "string",
                 "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
               },
               "set": {
                 "oneOf": [
@@ -1820,36 +1819,6 @@
                     "properties": {
                       "on": {
                         "type": "boolean"
-                      },
-                      "low_db": {
-                        "type": "number",
-                        "minimum": -18,
-                        "maximum": 18
-                      },
-                      "mid_db": {
-                        "type": "number",
-                        "minimum": -18,
-                        "maximum": 18
-                      },
-                      "high_db": {
-                        "type": "number",
-                        "minimum": -18,
-                        "maximum": 18
-                      },
-                      "low_hz": {
-                        "type": "number",
-                        "minimum": 20,
-                        "maximum": 500
-                      },
-                      "mid_hz": {
-                        "type": "number",
-                        "minimum": 200,
-                        "maximum": 8000
-                      },
-                      "high_hz": {
-                        "type": "number",
-                        "minimum": 2000,
-                        "maximum": 20000
                       }
                     }
                   },
@@ -1857,6 +1826,49 @@
                     "type": "null"
                   }
                 ]
+              },
+              "band": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 8
+              },
+              "band_set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "bell",
+                      "low_shelf",
+                      "high_shelf",
+                      "low_cut",
+                      "high_cut",
+                      "notch"
+                    ]
+                  },
+                  "hz": {
+                    "type": "number",
+                    "minimum": 20,
+                    "maximum": 20000
+                  },
+                  "db": {
+                    "type": "number",
+                    "minimum": -18,
+                    "maximum": 18
+                  },
+                  "q": {
+                    "type": "number",
+                    "minimum": 0.1,
+                    "maximum": 18
+                  },
+                  "on": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "reset": {
+                "type": "boolean"
               }
             }
           },
@@ -1901,47 +1913,6 @@
                         "type": "number",
                         "minimum": 0,
                         "maximum": 24
-                      }
-                    }
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            }
-          },
-          {
-            "type": "object",
-            "required": [
-              "op",
-              "track",
-              "set"
-            ],
-            "additionalProperties": false,
-            "description": "reverb: a track's reverb send; null takes it off",
-            "properties": {
-              "op": {
-                "const": "reverb"
-              },
-              "track": {
-                "type": "string",
-                "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
-              },
-              "set": {
-                "oneOf": [
-                  {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "properties": {
-                      "on": {
-                        "type": "boolean"
-                      },
-                      "send_db": {
-                        "type": "number",
-                        "minimum": -60,
-                        "maximum": 0
                       }
                     }
                   },
@@ -2071,7 +2042,7 @@
               "points"
             ],
             "additionalProperties": false,
-            "description": "automation: a track's automation lane, whole (empty or null clears it)",
+            "description": "automation: a lane of a track, group or (from 1.158) FX bus, whole (empty or null clears it); a lane the strip lacks is refused (`Echo is a delay: no Size lane.`)",
             "properties": {
               "op": {
                 "const": "automation"
@@ -2079,17 +2050,12 @@
               "track": {
                 "type": "string",
                 "pattern": "^[A-Za-z0-9_-]{1,40}$",
-                "description": "a track's, clip's or section's id, unique on the mix (one namespace); studio makes `t<n>`, `c<n>`, `s<n>`"
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
               },
               "lane": {
                 "type": "string",
-                "enum": [
-                  "volume",
-                  "pan",
-                  "reverb",
-                  "delay"
-                ],
-                "description": "volume: dB -60..12; pan: -100..100; reverb: the send, dB -60..0; delay: its mix, 0..100 %"
+                "description": "from 1.156 (the `reverb` lane is `send:<bus>`): volume dB -60..12 (any strip); pan -100..100 and delay its mix 0..100 % (tracks, groups); send:<fx bus> the send, dB -60..0 (tracks, groups); fx:<param> an FX bus's effect: size 50..200 % and mix 0..100 % (reverb), time 1..2000 ms and feedback 0..95 % (delay), rate 0.1..10 Hz and depth 0..100 % (chorus); time and rate step, the others ramp",
+                "pattern": "^(volume|pan|delay|send:[A-Za-z0-9_-]{1,40}|fx:(size|mix|time|feedback|rate|depth))$"
               },
               "points": {
                 "oneOf": [
@@ -2113,7 +2079,7 @@
                         "v": {
                           "type": "number",
                           "minimum": -100,
-                          "maximum": 100,
+                          "maximum": 2000,
                           "description": "in the lane's range (MixLane)"
                         }
                       }
@@ -2322,7 +2288,7 @@
               "set"
             ],
             "additionalProperties": false,
-            "description": "mix: the mix's tempo (null: 120) and reverb room",
+            "description": "mix: the mix's tempo (null: 120); from 1.158 a reverb's room is its bus's effect",
             "properties": {
               "op": {
                 "const": "mix"
@@ -2342,16 +2308,401 @@
                         "type": "null"
                       }
                     ]
-                  },
-                  "reverb_kind": {
-                    "type": "string",
-                    "enum": [
-                      "room",
-                      "hall",
-                      "plate"
-                    ]
                   }
                 }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "bus"
+            ],
+            "additionalProperties": false,
+            "description": "bus_add: from 1.158: an FX bus (its effect over its type's defaults; absent: Reverb) or a group, after bus `after` (absent: last); named by its effect or `Group <n>` when no name; `A mix has at most 4 FX buses.` / `… 4 groups.`",
+            "properties": {
+              "op": {
+                "const": "bus_add"
+              },
+              "bus": {
+                "type": "object",
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                    "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "fx",
+                      "group"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "colour": {
+                    "type": "string",
+                    "enum": [
+                      "teal",
+                      "amber",
+                      "rose",
+                      "sky",
+                      "emerald",
+                      "indigo"
+                    ],
+                    "description": "the strip's and clips' colour; absent: by stem, else by place"
+                  },
+                  "effect": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "from 1.158: an FX bus's effect fields to set (MixEffect's; time_ms unsyncs a delay, note syncs it)",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "reverb",
+                          "delay",
+                          "chorus"
+                        ]
+                      },
+                      "room": {
+                        "type": "string",
+                        "enum": [
+                          "room",
+                          "hall",
+                          "plate"
+                        ]
+                      },
+                      "size": {
+                        "type": "number",
+                        "minimum": 50,
+                        "maximum": 200
+                      },
+                      "mix": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "time_ms": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 2000
+                      },
+                      "note": {
+                        "type": "string",
+                        "enum": [
+                          "1/4",
+                          "1/8",
+                          "1/8.",
+                          "1/16"
+                        ],
+                        "description": "a delay synced to the bpm"
+                      },
+                      "feedback": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 95
+                      },
+                      "ping_pong": {
+                        "type": "boolean"
+                      },
+                      "rate_hz": {
+                        "type": "number",
+                        "minimum": 0.1,
+                        "maximum": 10
+                      },
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    }
+                  }
+                }
+              },
+              "after": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "bus: from 1.158: a bus's name, colour, level, mute, off; a group's pan and solo; an FX bus's effect (its fields over what it has; another type starts at its defaults and drops its fx: lanes)",
+            "properties": {
+              "op": {
+                "const": "bus"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+              },
+              "set": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 40
+                  },
+                  "colour": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "teal",
+                          "amber",
+                          "rose",
+                          "sky",
+                          "emerald",
+                          "indigo"
+                        ],
+                        "description": "the strip's and clips' colour; absent: by stem, else by place"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "gain_db": {
+                    "type": "number",
+                    "minimum": -60,
+                    "maximum": 12,
+                    "description": "dB"
+                  },
+                  "pan": {
+                    "type": "number",
+                    "minimum": -100,
+                    "maximum": 100
+                  },
+                  "mute": {
+                    "type": "boolean"
+                  },
+                  "solo": {
+                    "type": "boolean"
+                  },
+                  "off": {
+                    "type": "boolean"
+                  },
+                  "effect": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "from 1.158: an FX bus's effect fields to set (MixEffect's; time_ms unsyncs a delay, note syncs it)",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "reverb",
+                          "delay",
+                          "chorus"
+                        ]
+                      },
+                      "room": {
+                        "type": "string",
+                        "enum": [
+                          "room",
+                          "hall",
+                          "plate"
+                        ]
+                      },
+                      "size": {
+                        "type": "number",
+                        "minimum": 50,
+                        "maximum": 200
+                      },
+                      "mix": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "time_ms": {
+                        "type": "number",
+                        "minimum": 1,
+                        "maximum": 2000
+                      },
+                      "note": {
+                        "type": "string",
+                        "enum": [
+                          "1/4",
+                          "1/8",
+                          "1/8.",
+                          "1/16"
+                        ],
+                        "description": "a delay synced to the bpm"
+                      },
+                      "feedback": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 95
+                      },
+                      "ping_pong": {
+                        "type": "boolean"
+                      },
+                      "rate_hz": {
+                        "type": "number",
+                        "minimum": 0.1,
+                        "maximum": 10
+                      },
+                      "depth": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id",
+              "by"
+            ],
+            "additionalProperties": false,
+            "description": "bus_move: from 1.158: a bus one place left (-1) or right (1)",
+            "properties": {
+              "op": {
+                "const": "bus_move"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+              },
+              "by": {
+                "type": "integer",
+                "enum": [
+                  -1,
+                  1
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "id"
+            ],
+            "additionalProperties": false,
+            "description": "bus_delete: from 1.158: a bus; a group's tracks and groups go to its own out, an FX bus's sends and send lanes go",
+            "properties": {
+              "op": {
+                "const": "bus_delete"
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "tracks",
+              "to"
+            ],
+            "additionalProperties": false,
+            "description": "route: from 1.158: the output of tracks and groups: a group, or null for the master; a loop is refused (`That makes a loop: Drums feeds Perc.`); Group selected is bus_add group then route in one call",
+            "properties": {
+              "op": {
+                "const": "route"
+              },
+              "tracks": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 24,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                  "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+                }
+              },
+              "to": {
+                "oneOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                    "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "op",
+              "from",
+              "bus",
+              "set"
+            ],
+            "additionalProperties": false,
+            "description": "send: from 1.158 (replaces op reverb): a track's or group's send to an FX bus: the fields given over what it has (a new one: on, -18 dB, post); null takes it off",
+            "properties": {
+              "op": {
+                "const": "send"
+              },
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+              },
+              "bus": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,40}$",
+                "description": "a track's, clip's, section's or (from 1.158) bus's id, unique on the mix (one namespace; `master` is the master's); studio makes `t<n>`, `c<n>`, `s<n>`, `b<n>`"
+              },
+              "set": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "on": {
+                        "type": "boolean"
+                      },
+                      "send_db": {
+                        "type": "number",
+                        "minimum": -60,
+                        "maximum": 0
+                      },
+                      "pre": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -9559,7 +9910,7 @@
       }
     },
     "show_mix": {
-      "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects and automation, the master, sections, bpm, and its takes (title, seconds); from 1.155 versions (a clip take's versions) and regens (running or failed).",
+      "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects, sends, output and automation, the buses (FX buses and groups), the master, sections, bpm, and its takes (title, seconds); from 1.155 versions (a clip take's versions) and regens (running or failed).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -10057,7 +10408,7 @@
       "mcp_description": "Send a mix to the Timeline: each track rendered through its strip as a stem take, then a new sequence with each stem on its own audio track (at most 8 tracks). No card over MCP; answers the job, the sequence comes when it finishes."
     },
     "mix_frame": {
-      "description": "Look at a mix at a time: the section, each track's clip there (the second into its take), its level, pan and sends, and the loudness estimated from each take's measured loudness (no effects); the master's estimate and target.",
+      "description": "Look at a mix at a time: the section, each track's clip there (the second into its take), its level, pan, output and sends, each bus's level, and the loudness estimated from each take's measured loudness (no effects); the master's estimate and target.",
       "surfaces": [
         "assistant",
         "mcp"

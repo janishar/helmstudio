@@ -1755,3 +1755,238 @@
   background: var(--a1);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--a1) 25%, transparent);
 }
+/* plan 68 · buses (board docs/mock/MixerBusesBoard.dc.html BU1-BU7): bus strips, send rows (a pre send's LED a hollow
+   ring), outputs, the divider and the scroll's fade; the Inspector's Pre | Post */
+.mx .bu-sep {
+  flex: 0 0 2px;
+  margin: 6px 2px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--t1) 14%, transparent);
+}
+.mx .bu-fade {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 36px;
+  background: linear-gradient(90deg, var(--in), transparent);
+  z-index: 2;
+  border-radius: 20px 0 0 8px;
+  pointer-events: none;
+}
+.mx .mx-scr .bu-k {
+  font:
+    700 8px "JetBrains Mono",
+    monospace;
+  letter-spacing: 0.08em;
+  color: var(--t2);
+  margin-bottom: -2px;
+}
+.mx .mx-st.bu-aux {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c1) 22%, var(--s3)),
+    var(--s2) 26%,
+    var(--s2) 80%,
+    color-mix(in srgb, var(--shd) 10%, var(--s2))
+  );
+}
+.mx .mx-st.bu-grp {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c1) 26%, var(--s3)),
+    var(--s2) 26%,
+    var(--s2) 80%,
+    color-mix(in srgb, var(--shd) 10%, var(--s2))
+  );
+}
+.mx .mx-fx.bu-sd {
+  margin-top: -3px;
+}
+.mx .mx-fx.bu-eff {
+  flex: 0 0 auto;
+}
+.mx .mx-fx.bu-sd.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 2px;
+}
+.mx .mx-fx.bu-sd.two > button {
+  gap: 4px;
+  padding: 0 3px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.mx .mx-fx.bu-sd.two > button em {
+  display: none;
+}
+.mx .mx-fx > button i.pre {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--fx);
+}
+.mx .bu-out {
+  height: 16px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+  color: var(--t1);
+  background: color-mix(in srgb, var(--bc) 30%, var(--s3));
+  display: inline-flex;
+  align-items: center;
+  margin-top: -2px;
+}
+.mx .bu-out.nil {
+  background: none;
+}
+.mx .bu-kn {
+  display: block;
+  width: 28px;
+  flex: 1 1 28px;
+}
+.mx .bu-tag {
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--s4);
+  font:
+    700 10px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+  white-space: nowrap;
+}
+.mx .bu-seg {
+  align-self: stretch;
+}
+.mx .bu-seg button {
+  flex: 1;
+}
+.mx .bu-mem {
+  flex-wrap: wrap;
+}
+.mx .bu-pp {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--in);
+}
+.mx .bu-pp > button {
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  background: none;
+  font:
+    600 10px Inter,
+    sans-serif;
+  color: var(--t2);
+  cursor: pointer;
+}
+.mx .bu-pp > button.on {
+  background: var(--s5);
+  color: var(--t1);
+}
+.mx .mx-bar.bu-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 4px;
+  flex: 0 0 auto;
+}
+.mx .mx-eqk {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.mx .mx-eqk.hot {
+  color: var(--a1);
+}
+/* plan 68 · ParametricEQ (BU6; MixerBoard MX4): the curve, 8 dots and tiles, the selected band's row */
+.mx-pop:has(.pq-eq) {
+  width: 366px;
+}
+.mx .mx-eq.pq-eq {
+  height: 140px;
+}
+.mx .pq-t {
+  font:
+    8px "JetBrains Mono",
+    monospace;
+  fill: var(--t2);
+}
+.mx .pq-n {
+  font:
+    800 8px Inter,
+    sans-serif;
+  fill: #14110d;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.mx .pq-n.off {
+  fill: var(--t2);
+}
+.mx .pq-bs {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+}
+.mx .pq-b {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 0 3px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--s1);
+  color: var(--bc);
+  font:
+    800 10px Inter,
+    sans-serif;
+  cursor: pointer;
+}
+.mx .pq-b b {
+  color: var(--t1);
+}
+.mx .pq-b.off {
+  opacity: 0.45;
+}
+.mx .pq-b.off b {
+  color: var(--t2);
+}
+.mx .pq-b.sel {
+  background: var(--s4);
+  box-shadow: inset 0 0 0 1.5px var(--bc);
+}
+.mx .pq-sel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+.mx .pq-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bc);
+  color: #14110d;
+  font:
+    800 11px Inter,
+    sans-serif;
+}
+.mx .pq-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.mx .pq-dim {
+  opacity: 0.45;
+}

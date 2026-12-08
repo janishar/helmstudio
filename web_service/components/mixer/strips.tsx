@@ -1,38 +1,58 @@
 "use client";
-// The console (board docs/mock/MixerBoard.dc.html MX1, MX3, MX4; design system ChannelStrip, RotaryKnob, LevelMeter,
-// MasterStrip): card strips with their effect chips, pan knob, S M A, fader and meter, the master with loudness, A/B,
-// spectrum, true peak, limiter, Reference and target, and the effect popups. A drag shows and sounds at once
+// The console (board docs/mock/MixerBoard.dc.html MX1, MX3, MX4, MixerBusesBoard BU1, BU3, BU6; design system
+// ChannelStrip, BusStrip, RotaryKnob, LevelMeter, MasterStrip, ParametricEQ): card strips with their effect chips and
+// send rows, pan knob, output, S M A, fader and meter; FX bus strips; the master with loudness, A/B, spectrum, true
+// peak, EQ, limiter, Reference and target; the effect popups and the 8-band EQ. A drag shows and sounds at once
 // (`onDrag`, laid over the mix on the page) and saves on release (`onSet`).
 import { createContext, use, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw, type LucideIcon } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import {
+  BAND_COLOURS,
+  BAND_GLYPH,
+  BAND_TYPES,
   CHIPS,
   COMP_PRESETS,
   DEFAULTS,
+  EQ_H,
+  EQ_W,
   LUFS,
+  NEW_BANDS,
+  NEW_SEND,
   NOTES,
   SCALE_MARKS,
-  COLOURS,
+  audible,
+  bandActive,
+  bandDb,
+  bandDrag,
+  bandKey,
+  bandSnap,
+  bandText,
+  bandWheel,
+  busAudible,
+  busColours,
+  busTag,
   chipValue,
   dbText,
-  eqDrag,
-  eqKey,
-  eqDotText,
   eqX,
   eqY,
   faderDb,
   faderTop,
+  fxLed,
+  hasGain,
   hzText,
   meterTop,
   panText,
   resetOp,
-  stemVars,
-  type Colour,
-  type EqBand,
+  sourcesOf,
+  type BandType,
+  type Bus,
+  type EQ,
+  type EQBand,
   type Effect,
   type MixDoc,
   type Op,
+  type Strip,
   type Track,
 } from "@/lib/mixer";
 import type { Levels } from "@/lib/mixer-engine";
@@ -409,14 +429,15 @@ export function Fader({
 export type StripAct = {
   doc: MixDoc;
   sel: string[];
-  /** the open popup: a track's effect */
+  /** the open popup: a strip's effect (a track's, group's, FX bus's or the master's: `track` its id) */
   popup: { track: string; fx: Effect | "reference" } | null;
   openPopup: (p: { track: string; fx: Effect | "reference" } | null, at?: DOMRect) => void;
-  lane: string | null;
+  /** the strips whose lane is open (a track's, a bus's) */
+  lanes: string[];
   onDrag: (ops: Op[]) => void;
   onSet: (ops: Op[]) => void;
   select: (id: string) => void;
-  toggleLane: (track: string) => void;
+  toggleLane: (strip: string) => void;
   menu: (on: string) => Item[];
 };
 
@@ -424,20 +445,18 @@ export type StripAct = {
 const FX_COLOUR: Record<Effect, string> = {
   eq: "var(--fx-eq)",
   compressor: "var(--fx-comp)",
-  reverb: "var(--fx-rev)",
   delay: "var(--fx-dly)",
   limiter: "var(--fx-lim)",
 };
 
 const rm = typeof matchMedia === "function" ? matchMedia("(prefers-reduced-motion: reduce)") : null;
 
-/** The strip screen's mini spectrum (ChannelStrip, look C): 14 bars from the track's own small FFT, drawn on the
+/** The strip screen's mini spectrum (ChannelStrip, look C): 14 bars from the strip's own small FFT, drawn on the
  * page's frame loop while playing; a flat dashed line when stopped, silent, muted or off, or with reduced motion. */
-function Spectrum({ id, colour }: { id: string; colour: Colour }) {
+function Spectrum({ id, colours: [c1, c2] }: { id: string; colours: [string, string] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const flat = useRef(false);
   const grad = useRef<CanvasGradient | null>(null);
-  const [c1, c2] = COLOURS[colour];
   const draw = (v: number[] | undefined) => {
     const cv = ref.current;
     const g = cv?.getContext?.("2d");
@@ -481,39 +500,140 @@ function Spectrum({ id, colour }: { id: string; colour: Colour }) {
   return <canvas ref={ref} className="sp" width={84} height={20} aria-hidden />;
 }
 
-/** ChannelStrip (MX1, MX3; look C · Studio): a screen with the name and a live spectrum, LED rows for the effects,
- * glass pan knob, S M A keycaps, fader with a metal cap and an LED segment meter, dB. */
+/** The S M A keycaps (an FX bus: M A). */
+function Keys({
+  s,
+  name,
+  a,
+  op,
+}: {
+  s: Strip;
+  name: string;
+  a: StripAct;
+  op: (set: object) => Op;
+}) {
+  const automated = !!s.automation && Object.keys(s.automation).length > 0;
+  const lane = a.lanes.includes(s.id);
+  const fx = "kind" in s && s.kind === "fx";
+  return (
+    <div className="mx-bt">
+      {!fx && (
+        <button
+          type="button"
+          className={`s${s.solo ? " on" : ""}`}
+          aria-pressed={!!s.solo}
+          aria-label={`Solo ${name}`}
+          onClick={() => a.onSet([op({ solo: !s.solo })])}
+        >
+          S
+        </button>
+      )}
+      <button
+        type="button"
+        className={`m${s.mute ? " on" : ""}`}
+        aria-pressed={s.mute}
+        aria-label={`Mute ${name}`}
+        onClick={() => a.onSet([op({ mute: !s.mute })])}
+      >
+        M
+      </button>
+      <button
+        type="button"
+        className={`a${lane || automated ? " on" : ""}`}
+        aria-pressed={lane}
+        aria-label={`Automation ${name}`}
+        onClick={() => a.toggleLane(s.id)}
+      >
+        A
+      </button>
+    </div>
+  );
+}
+
+/** The send rows (BU1): an LED per FX bus, name and dB; two a row from 3 buses (dB on hover); a pre send's LED a
+ * hollow ring. Click: the send on or off; right-click: the send's menu. */
+function SendRows({ s, name, a }: { s: Strip; name: string; a: StripAct }) {
+  const fx = a.doc.buses.filter((b) => b.kind === "fx");
+  if (!fx.length) return null;
+  return (
+    <div className={`mx-fx bu-sd${fx.length > 2 ? " two" : ""}`}>
+      {fx.map((b) => {
+        const x = s.sends?.[b.id];
+        const on = !!x?.on;
+        return (
+          <button
+            key={b.id}
+            type="button"
+            className={on ? "on" : ""}
+            style={{ "--fx": busColours(a.doc, b)[0] } as React.CSSProperties}
+            title={x ? `${b.name} ${dbText(x.send_db)} dB${x.pre ? " · Pre" : ""}` : b.name}
+            aria-pressed={on}
+            aria-label={`${name} send to ${b.name}`}
+            onClick={() =>
+              a.onSet([
+                {
+                  op: "send",
+                  from: s.id,
+                  bus: b.id,
+                  set: x ? { on: !x.on } : { ...NEW_SEND },
+                },
+              ])
+            }
+            onContextMenu={(e) => {
+              e.stopPropagation();
+              openMenu(e, { title: `${name} → ${b.name}`, items: a.menu(`send:${s.id}:${b.id}`) });
+            }}
+          >
+            <i className={x?.pre ? "pre" : ""} />
+            {b.name}
+            <em>{x ? dbText(x.send_db) : ""}</em>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** ChannelStrip (MX1, MX3, BU1; look C · Studio): a screen with the name and a live spectrum, LED rows for the
+ * inserts and the sends, glass pan knob, its output (`→ Drums`), S M A keycaps, fader with a metal cap and an LED
+ * segment meter, dB. A group's (BusStrip, group) has a GROUP tag and its colour's tint. */
 export function Strip({
-  t,
-  colour,
+  s,
+  colours,
   source,
   a,
 }: {
-  t: Track;
-  colour: Colour;
+  s: Strip;
+  colours: [string, string];
   source: string;
   a: StripAct;
 }) {
-  const soloed = a.doc.tracks.some((x) => x.solo);
-  const dim = t.mute || !!t.off || (soloed && !t.solo);
-  const automated = !!t.automation && Object.keys(t.automation).length > 0;
+  const group = "kind" in s;
+  const name = s.name;
+  const op = (set: object): Op =>
+    group ? { op: "bus", id: s.id, set } : ({ op: "track", id: s.id, set } as Op);
+  const off = !!s.off;
+  const dim = s.mute || off || (group ? !busAudible(a.doc, s as Bus) : !audible(a.doc, s as Track));
+  const out = s.out ? a.doc.buses.find((b) => b.id === s.out) : undefined;
+  const pan = s.pan ?? 0;
   return (
     <div
-      className={`mx-st${a.sel.includes(t.id) ? " sel" : ""}${dim ? " dimd" : ""}${t.mute ? " mute" : ""}${t.off ? " is-off" : ""}`}
-      style={stemVars(colour)}
+      className={`mx-st${group ? " bu-grp" : ""}${a.sel.includes(s.id) ? " sel" : ""}${dim ? " dimd" : ""}${s.mute ? " mute" : ""}${off ? " is-off" : ""}`}
+      style={{ "--c1": colours[0], "--c2": colours[1] } as React.CSSProperties}
       role="group"
-      aria-label={`${t.name}, ${source}`}
-      onPointerDown={() => a.select(t.id)}
-      onContextMenu={(e) => openMenu(e, { title: t.name, items: a.menu(t.id) })}
+      aria-label={`${name}, ${source}`}
+      onPointerDown={() => a.select(s.id)}
+      onContextMenu={(e) => openMenu(e, { title: name, items: a.menu(s.id) })}
     >
-      <span className="mx-scr" title={`${t.name} · ${source}`}>
-        <span className="nm">{t.name}</span>
-        <Spectrum id={t.id} colour={colour} />
+      <span className="mx-scr" title={`${name} · ${source}`}>
+        {group && <span className="bu-k">GROUP</span>}
+        <span className="nm">{name}</span>
+        <Spectrum id={s.id} colours={colours} />
       </span>
       <div className="mx-fx">
         {CHIPS.map(([fx, label]) => {
-          const v = t[fx];
-          const open = a.popup?.track === t.id && a.popup.fx === fx;
+          const v = s[fx];
+          const open = a.popup?.track === s.id && a.popup.fx === fx;
           return (
             <button
               key={fx}
@@ -524,77 +644,129 @@ export function Strip({
               aria-label={`${label}${v ? (v.on ? "" : " bypassed") : " off"}`}
               onClick={(e) =>
                 a.openPopup(
-                  open ? null : { track: t.id, fx },
+                  open ? null : { track: s.id, fx },
                   e.currentTarget.getBoundingClientRect(),
                 )
               }
               onContextMenu={(e) => {
                 e.stopPropagation();
-                openMenu(e, { title: `${t.name} · ${label}`, items: a.menu(`chip:${t.id}:${fx}`) });
+                openMenu(e, { title: `${name} · ${label}`, items: a.menu(`chip:${s.id}:${fx}`) });
               }}
             >
               <i />
               {label}
-              <em>{chipValue(t, fx)}</em>
+              <em>{chipValue(s, fx)}</em>
             </button>
           );
         })}
       </div>
+      <SendRows s={s} name={name} a={a} />
       <Knob
-        value={t.pan}
+        value={pan}
         min={-100}
         max={100}
         bipolar
         glass
         reset={0}
-        label={`${t.name} pan`}
-        onDrag={(v) => a.onDrag([{ op: "track", id: t.id, set: { pan: v } }])}
-        onSet={(v) => a.onSet([{ op: "track", id: t.id, set: { pan: v } }])}
+        label={`${name} pan`}
+        onDrag={(v) => a.onDrag([op({ pan: v })])}
+        onSet={(v) => a.onSet([op({ pan: v })])}
       />
-      <span className="mx-kv">{panText(t.pan)}</span>
-      <div className="mx-bt">
-        <button
-          type="button"
-          className={`s${t.solo ? " on" : ""}`}
-          aria-pressed={t.solo}
-          aria-label={`Solo ${t.name}`}
-          onClick={() => a.onSet([{ op: "track", id: t.id, set: { solo: !t.solo } }])}
+      {a.doc.buses.some((b) => b.kind === "group") && (
+        <span
+          className={`bu-out${out ? "" : " nil"}`}
+          style={out ? ({ "--bc": busColours(a.doc, out)[0] } as React.CSSProperties) : undefined}
         >
-          S
-        </button>
-        <button
-          type="button"
-          className={`m${t.mute ? " on" : ""}`}
-          aria-pressed={t.mute}
-          aria-label={`Mute ${t.name}`}
-          onClick={() => a.onSet([{ op: "track", id: t.id, set: { mute: !t.mute } }])}
-        >
-          M
-        </button>
-        <button
-          type="button"
-          className={`a${a.lane === t.id || automated ? " on" : ""}`}
-          aria-pressed={a.lane === t.id}
-          aria-label={`Automation ${t.name}`}
-          onClick={() => a.toggleLane(t.id)}
-        >
-          A
-        </button>
-      </div>
+          {out ? `→ ${out.name}` : ""}
+        </span>
+      )}
+      <span className="mx-kv">{panText(pan)}</span>
+      <Keys s={s} name={name} a={a} op={op} />
       <Fader
-        db={t.gain_db}
-        meter={t.id}
+        db={s.gain_db}
+        meter={s.id}
         height={100}
-        auto={!!t.automation?.volume}
-        label={`${t.name} volume`}
-        onDrag={(v) => a.onDrag([{ op: "track", id: t.id, set: { gain_db: v } }])}
-        onSet={(v) => a.onSet([{ op: "track", id: t.id, set: { gain_db: v } }])}
+        auto={!!s.automation?.volume}
+        label={`${name} volume`}
+        onDrag={(v) => a.onDrag([op({ gain_db: v })])}
+        onSet={(v) => a.onSet([op({ gain_db: v })])}
       />
-      <Db v={t.gain_db} id={t.id} />
+      <Db v={s.gain_db} id={s.id} />
     </div>
   );
 }
 
+/** BusStrip, FX (BU1): `FX n` and its name, the effect LED (`Rev Hall`, `Dly 1/4`, `Cho 0.8`: selects it) and EQ,
+ * its sources (`4 in`), M and A, fader and meter. */
+export function FxStrip({ b, a }: { b: Bus; a: StripAct }) {
+  const colours = busColours(a.doc, b);
+  const [k, v] = fxLed(b.effect);
+  const open = a.popup?.track === b.id && a.popup.fx === "eq";
+  const op = (set: object): Op => ({ op: "bus", id: b.id, set });
+  return (
+    <div
+      className={`mx-st bu-aux${a.sel.includes(b.id) ? " sel" : ""}${b.mute || b.off ? " dimd" : ""}${b.mute ? " mute" : ""}${b.off ? " is-off" : ""}`}
+      style={{ "--c1": colours[0], "--c2": colours[1] } as React.CSSProperties}
+      role="group"
+      aria-label={`${b.name}, ${busTag(a.doc, b)}`}
+      onPointerDown={() => a.select(b.id)}
+      onContextMenu={(e) => openMenu(e, { title: b.name, items: a.menu(b.id) })}
+    >
+      <span className="mx-scr">
+        <span className="bu-k">{busTag(a.doc, b)}</span>
+        <span className="nm">{b.name}</span>
+        <Spectrum id={b.id} colours={colours} />
+      </span>
+      <div className="mx-fx bu-eff">
+        <button
+          type="button"
+          className={b.off ? "" : "on"}
+          style={{ "--fx": colours[0] } as React.CSSProperties}
+          aria-label={`${b.name} effect`}
+          onClick={() => a.select(b.id)}
+        >
+          <i />
+          {k}
+          <em>{v}</em>
+        </button>
+        <button
+          type="button"
+          className={`${b.eq?.on ? "on" : ""}${open ? " hot" : ""}`}
+          style={{ "--fx": FX_COLOUR.eq } as React.CSSProperties}
+          aria-expanded={open}
+          aria-label={`EQ${b.eq ? (b.eq.on ? "" : " bypassed") : " off"}`}
+          onClick={(e) =>
+            a.openPopup(
+              open ? null : { track: b.id, fx: "eq" },
+              e.currentTarget.getBoundingClientRect(),
+            )
+          }
+          onContextMenu={(e) => {
+            e.stopPropagation();
+            openMenu(e, { title: `${b.name} · EQ`, items: a.menu(`chip:${b.id}:eq`) });
+          }}
+        >
+          <i />
+          EQ
+          <em />
+        </button>
+      </div>
+      <span className="bu-kn" />
+      <span className="mx-kv">{sourcesOf(a.doc, b.id).length} in</span>
+      <Keys s={b} name={b.name} a={a} op={op} />
+      <Fader
+        db={b.gain_db}
+        meter={b.id}
+        height={100}
+        auto={!!b.automation?.volume}
+        label={`${b.name} volume`}
+        onDrag={(v) => a.onDrag([op({ gain_db: v })])}
+        onSet={(v) => a.onSet([op({ gain_db: v })])}
+      />
+      <Db v={b.gain_db} id={b.id} />
+    </div>
+  );
+}
 /** The dB under a fader: "0.0" in a1; rose once the meter clipped (the last 2 s). */
 function Db({ v, id }: { v: number; id: string }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -643,6 +815,7 @@ export function MasterStrip({
     });
   });
   const refOpen = a.popup?.track === "master" && a.popup.fx === "reference";
+  const eqOpen = a.popup?.track === "master" && a.popup.fx === "eq";
   return (
     <div
       className="mx-ms"
@@ -711,6 +884,29 @@ export function MasterStrip({
           <span className="mx-kv2">
             <span>TP</span>
             <b ref={tp}>—</b>
+          </span>
+          <span className="mx-kv2">
+            <button
+              type="button"
+              className={`mx-eqk${eqOpen ? " hot" : ""}`}
+              aria-expanded={eqOpen}
+              onClick={(e) =>
+                a.openPopup(
+                  eqOpen ? null : { track: "master", fx: "eq" },
+                  e.currentTarget.getBoundingClientRect(),
+                )
+              }
+            >
+              EQ
+            </button>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!m.eq?.on}
+              aria-label="Master EQ"
+              className={`mx-tgl sm${m.eq?.on ? "" : " off"}`}
+              onClick={() => a.onSet([{ op: "eq", track: "master", set: { on: !m.eq?.on } }])}
+            />
           </span>
           <span className="mx-kv2">
             <span>Limiter</span>
@@ -788,10 +984,14 @@ function ResetBtn({
 function KnobCell({
   label,
   text,
+  dim,
   ...k
-}: { label: string; text: string } & Omit<React.ComponentProps<typeof Knob>, "label" | "size">) {
+}: { label: string; text: string; dim?: boolean } & Omit<
+  React.ComponentProps<typeof Knob>,
+  "label" | "size"
+>) {
   return (
-    <span className="mx-kc">
+    <span className={`mx-kc${dim ? " pq-dim" : ""}`}>
       <small>{label}</small>
       <Knob {...k} label={label} size={44} />
       <b>{text}</b>
@@ -819,181 +1019,398 @@ function Gr({ track, kind }: { track: string; kind: "compressor" | "limiter" }) 
   );
 }
 
-/** The EQ's curve: the three bands over a log axis (20 Hz–20 kHz); each dot drags its band's gain (up/down) and
- * frequency (left/right), live while it moves and one edit when let go; keys move a focused dot, double-click resets. */
-export function EqCurve({
-  e,
-  onDrag,
-  onSet,
-}: {
-  e: NonNullable<Track["eq"]>;
-  onDrag: (set: Record<string, number>) => void;
-  onSet: (set: Record<string, number>) => void;
-}) {
-  const bands = ["low", "mid", "high"] as const;
-  const set = (b: EqBand, v: { db: number; hz: number }) => ({
-    [`${b}_db`]: v.db,
-    [`${b}_hz`]: v.hz,
-  });
-  const pts: [number, number][] = [
-    [0, eqY(e.low_db)],
-    ...bands.map((b): [number, number] => [eqX(e[`${b}_hz`]), eqY(e[`${b}_db`])]),
-    [300, eqY(e.high_db)],
-  ];
-  const d = pts
-    .map(([px, py], i) => (i ? `S${(px + pts[i - 1][0]) / 2} ${py} ${px} ${py}` : `M${px} ${py}`))
-    .join(" ");
-  return (
-    <div className="mx-eq">
-      <svg width="100%" height="110" viewBox="0 0 300 110" preserveAspectRatio="none">
-        {[1, 2].map((i) => (
-          <line
-            key={i}
-            x1={i * 100}
-            x2={i * 100}
-            y1={0}
-            y2={110}
-            stroke="color-mix(in srgb,var(--t1) 7%,transparent)"
-          />
-        ))}
-        <line
-          x1={0}
-          x2={300}
-          y1={55}
-          y2={55}
-          stroke="color-mix(in srgb,var(--t1) 10%,transparent)"
-        />
-        <path d={d} fill="none" stroke="var(--a1)" strokeWidth={2} />
-        {bands.map((b, i) => {
-          const db = e[`${b}_db`];
-          const hz = e[`${b}_hz`];
-          const [px, py] = pts[i + 1];
-          return (
-            <g
-              key={b}
-              role="slider"
-              tabIndex={0}
-              aria-label={`${b[0].toUpperCase()}${b.slice(1)}`}
-              aria-valuemin={-18}
-              aria-valuemax={18}
-              aria-valuenow={db}
-              aria-valuetext={eqDotText(b, db, hz)}
-              onPointerDown={(ev) => {
-                const r = (
-                  ev.currentTarget as SVGGElement
-                ).ownerSVGElement!.getBoundingClientRect();
-                let now: { db: number; hz: number } | null = null;
-                drag(
-                  ev,
-                  (dx, dy) => {
-                    now = eqDrag(b, db, hz, (dx * 300) / r.width, (dy * 110) / r.height);
-                    onDrag(set(b, now));
-                  },
-                  () => {
-                    if (now && (now.db !== db || now.hz !== hz)) onSet(set(b, now));
-                  },
-                );
-              }}
-              onDoubleClick={() => onSet(set(b, { db: 0, hz: DEFAULTS.eq[`${b}_hz`] }))}
-              onKeyDown={(ev) => {
-                const v = eqKey(b, db, hz, ev.key, ev.shiftKey);
-                if (!v) return;
-                ev.preventDefault();
-                if (v.db !== db || v.hz !== hz) onSet(set(b, v));
-              }}
-            >
-              <circle cx={px} cy={py} r={11} fill="transparent" />
-              <circle
-                cx={px}
-                cy={py}
-                r={4}
-                fill={i === 2 ? "var(--t1)" : "var(--a1)"}
-                stroke="var(--s2)"
-                strokeWidth={1.5}
-              />
-            </g>
-          );
-        })}
-      </svg>
-    </div>
-  );
-}
+/** A band type's glyph (BU6 tiles, the type chip). */
+export const Glyph = ({ t }: { t: BandType }) => (
+  <svg width="16" height="12" viewBox="0 0 16 12" aria-hidden>
+    <path
+      d={BAND_GLYPH[t]}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
-/** One effect's popup (MX4): its switch, knobs and choices; every change is the effect's op. */
-export function EffectPopup({
-  t,
-  fx,
-  doc,
+/** Each band type's glyph as a menu icon (the shared menu takes a Lucide-shaped icon). */
+export const BAND_ICONS = Object.fromEntries(
+  BAND_TYPES.map(([t]) => {
+    const I = ({ size = 16 }: { size?: number }) => (
+      <svg width={size} height={(size * 3) / 4} viewBox="0 0 16 12" aria-hidden>
+        <path
+          d={BAND_GLYPH[t]}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+    return [t, I as unknown as LucideIcon];
+  }),
+) as Record<BandType, LucideIcon>;
+
+const GRID: [number, number][] = [
+  [50, 0.45],
+  [100, 0.9],
+  [200, 0.45],
+  [500, 0.45],
+  [1000, 0.9],
+  [2000, 0.45],
+  [5000, 0.45],
+  [10000, 0.9],
+];
+const XS = Array.from({ length: 161 }, (_, i) => (i * EQ_W) / 160);
+const hzAt = (x: number) => 20 * 10 ** ((x / EQ_W) * 3);
+const yIn = (y: number) => Math.max(1, Math.min(EQ_H - 1, y));
+
+/** ParametricEQ (BU6, MixerBoard MX4): the curve over 20 Hz–20 kHz and ±18 dB with 8 numbered dots in their band
+ * colours (off: hollow), the selected band's area tinted; 8 band tiles; the selected band's number, type (the shared
+ * menu), switch, Freq, Gain (greyed for cuts and notch) and Q. A dot drags ↕ dB ↔ Hz (an off band turns on), the
+ * wheel sets Q, double-click resets the band; arrows (Shift: more) move a focused dot, Tab the next band. Live while
+ * dragged, one edit when let go. The same popup on a track, group, FX bus's return and the master. */
+export function ParametricEQ({
+  e,
+  owner,
+  name,
+  tag,
   onDrag,
   onSet,
+  menu,
 }: {
-  t: Track;
-  fx: Effect;
-  doc: MixDoc;
+  e: EQ | undefined;
+  owner: string;
+  name: string;
+  tag?: string;
   onDrag: (ops: Op[]) => void;
   onSet: (ops: Op[]) => void;
+  menu: (on: string) => Item[];
 }) {
-  const op = (set: Record<string, unknown> | null) => [{ op: fx, track: t.id, set } as Op];
-  const k = (field: string) => ({
-    onDrag: (v: number) => onDrag(op({ [field]: v })),
-    onSet: (v: number) => onSet(op({ [field]: v })),
+  const eq = e ?? DEFAULTS.eq;
+  const [sel, setSel] = useState(() => Math.max(0, eq.bands.findIndex(bandActive)));
+  const b = eq.bands[sel];
+  const svg = useRef<SVGSVGElement>(null);
+  const band = (i: number, set: Partial<EQBand>): Op[] => [
+    { op: "eq", track: owner, band: i + 1, band_set: set },
+  ];
+  const on = !!e?.on;
+  const reset = resetOp({ eq: e }, "eq", owner);
+  // the wheel on a dot sets its Q (a listener of our own: React's wheel is passive)
+  const wheel = useRef<(ev: WheelEvent) => void>(() => undefined);
+  useLayoutEffect(() => {
+    wheel.current = (ev) => {
+      const i = Number((ev.target as Element).closest("[data-band]")?.getAttribute("data-band"));
+      if (!Number.isInteger(i) || !(ev.target as Element).closest("[data-band]")) return;
+      ev.preventDefault();
+      setSel(i);
+      onSet(band(i, { q: bandWheel(eq.bands[i], ev.deltaY).q }));
+    };
   });
-  const v = (t[fx] ?? DEFAULTS[fx]) as unknown as Record<string, never>;
-  const name = {
-    eq: "EQ",
-    compressor: "Comp",
-    reverb: "Reverb",
-    delay: "Delay",
-    limiter: "Limiter",
-  }[fx];
-  const on = !!t[fx]?.on;
-  const reset = resetOp(t, fx);
+  useEffect(() => {
+    const el = svg.current;
+    if (!el) return;
+    const f = (ev: WheelEvent) => wheel.current(ev);
+    el.addEventListener("wheel", f, { passive: false });
+    return () => el.removeEventListener("wheel", f);
+  }, []);
+  const active = on ? eq.bands.filter((x) => x.on) : [];
+  const curve = XS.map((x) => {
+    const hz = hzAt(x);
+    return `${x.toFixed(1)},${yIn(eqY(active.reduce((s, x2) => s + bandDb(x2, hz), 0))).toFixed(1)}`;
+  }).join(" ");
+  const area =
+    on && b.on
+      ? `0,70 ${XS.map((x) => `${x.toFixed(1)},${yIn(eqY(bandDb(b, hzAt(x)))).toFixed(1)}`).join(" ")} ${EQ_W},70`
+      : null;
+  const kind = BAND_TYPES.find((x) => x[0] === b.type)![1];
+  const gain = hasGain(b.type);
   return (
     <>
       <div className="hd">
-        <b>{name}</b>
-        <span className="zdim">{t.name}</span>
+        <b>EQ</b>
+        <span className="zdim">{name}</span>
+        {tag && (
+          <span className="bu-tag" style={{ marginLeft: 0 }}>
+            {tag}
+          </span>
+        )}
         <span className="grow" />
-        <ResetBtn name={name} ops={reset && [reset]} onSet={onSet} />
+        <ResetBtn name="EQ" ops={reset && [reset]} onSet={onSet} />
         <button
           type="button"
           role="switch"
           aria-checked={on}
-          aria-label={`${name} on`}
+          aria-label="EQ on"
+          className={`mx-tgl${on ? "" : " off"}`}
+          onClick={() => onSet([{ op: "eq", track: owner, set: { on: !on } }])}
+        />
+      </div>
+      <div className="mx-eq pq-eq">
+        <svg ref={svg} width="100%" height={EQ_H} viewBox={`0 0 ${EQ_W} ${EQ_H}`}>
+          {GRID.map(([hz, o]) => (
+            <line
+              key={hz}
+              x1={eqX(hz)}
+              x2={eqX(hz)}
+              y1={0}
+              y2={EQ_H}
+              stroke="var(--s4)"
+              strokeOpacity={o}
+            />
+          ))}
+          <line x1={0} x2={EQ_W} y1={70} y2={70} stroke="var(--s4)" />
+          {[30, 110].map((y) => (
+            <line key={y} x1={0} x2={EQ_W} y1={y} y2={y} stroke="var(--s4)" strokeDasharray="2 4" />
+          ))}
+          {(
+            [
+              [100, "100"],
+              [1000, "1k"],
+              [10000, "10k"],
+            ] as const
+          ).map(([hz, t]) => (
+            <text key={t} x={eqX(hz) + 3} y={136} className="pq-t">
+              {t}
+            </text>
+          ))}
+          <text x={3} y={27} className="pq-t">
+            +12
+          </text>
+          <text x={3} y={120} className="pq-t">
+            −12
+          </text>
+          {area && <polygon points={area} fill={BAND_COLOURS[sel]} fillOpacity={0.3} />}
+          <polyline
+            points={curve}
+            fill="none"
+            stroke="var(--a1)"
+            strokeWidth={2.5}
+            opacity={on ? 1 : 0.4}
+            style={{ filter: "drop-shadow(0 0 4px color-mix(in srgb,var(--a1) 60%,transparent))" }}
+          />
+          {eq.bands.map((x, i) => {
+            const cx = eqX(x.hz);
+            const cy = yIn(eqY(hasGain(x.type) ? x.db : 0));
+            const c = BAND_COLOURS[i];
+            return (
+              <g
+                key={i}
+                data-band={i}
+                role="slider"
+                tabIndex={0}
+                aria-label={`Band ${i + 1}`}
+                aria-valuemin={-18}
+                aria-valuemax={18}
+                aria-valuenow={x.db}
+                aria-valuetext={bandText(x, i)}
+                onFocus={() => setSel(i)}
+                onPointerDown={(ev) => {
+                  setSel(i);
+                  const r = svg.current!.getBoundingClientRect();
+                  let now: EQBand | null = null;
+                  drag(
+                    ev,
+                    (dx, dy) => {
+                      now = {
+                        ...bandDrag(x, (dx * EQ_W) / r.width, (dy * EQ_H) / r.height),
+                        on: true,
+                      };
+                      onDrag(band(i, now));
+                    },
+                    () => {
+                      const n = now as EQBand | null;
+                      if (n && (n.hz !== x.hz || n.db !== x.db || !x.on))
+                        onSet(band(i, { hz: n.hz, db: n.db, on: true }));
+                    },
+                  );
+                }}
+                onDoubleClick={() => onSet(band(i, { ...NEW_BANDS[i], on: x.on }))}
+                onKeyDown={(ev) => {
+                  const v = bandKey(x, ev.key, ev.shiftKey);
+                  if (!v) return;
+                  ev.preventDefault();
+                  if (v.db !== x.db || v.hz !== x.hz) onSet(band(i, { hz: v.hz, db: v.db }));
+                }}
+              >
+                <circle cx={cx} cy={cy} r={12} fill="transparent" />
+                {i === sel && (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={11.5}
+                    fill="none"
+                    stroke="var(--t1)"
+                    strokeWidth={1.5}
+                  />
+                )}
+                {x.on ? (
+                  <circle cx={cx} cy={cy} r={7.5} fill={c} stroke="#fff" strokeWidth={1.2} />
+                ) : (
+                  <circle
+                    cx={cx}
+                    cy={cy}
+                    r={7}
+                    fill="var(--in)"
+                    stroke={c}
+                    strokeOpacity={0.6}
+                    strokeWidth={1.5}
+                  />
+                )}
+                <text x={cx} y={cy + 3} className={`pq-n${x.on ? "" : " off"}`}>
+                  {i + 1}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <div className="pq-bs" role="tablist" aria-label="Bands">
+        {eq.bands.map((x, i) => (
+          <button
+            key={i}
+            type="button"
+            role="tab"
+            aria-selected={i === sel}
+            className={`pq-b${i === sel ? " sel" : ""}${x.on ? "" : " off"}`}
+            style={{ "--bc": BAND_COLOURS[i] } as React.CSSProperties}
+            onClick={() => setSel(i)}
+          >
+            <b>{i + 1}</b>
+            <Glyph t={x.type} />
+          </button>
+        ))}
+      </div>
+      <div className="pq-sel" style={{ "--bc": BAND_COLOURS[sel] } as React.CSSProperties}>
+        <span className="pq-num">{sel + 1}</span>
+        <button
+          type="button"
+          className="c sm pq-type"
+          aria-haspopup="menu"
+          onClick={(ev) =>
+            openMenu(ev, { title: `Band ${sel + 1}`, items: menu(`chip:${owner}:eq:${sel + 1}`) })
+          }
+        >
+          <Glyph t={b.type} />
+          {kind} ▾
+        </button>
+        <span className="grow" />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={b.on}
+          aria-label={`Band ${sel + 1} on`}
+          className={`mx-tgl sm${b.on ? "" : " off"}`}
+          onClick={() => onSet(band(sel, { on: !b.on }))}
+        />
+      </div>
+      <div className="mx-kr">
+        <KnobCell
+          label="Freq"
+          text={hzText(b.hz)}
+          value={Math.log10(b.hz)}
+          min={Math.log10(20)}
+          max={Math.log10(20000)}
+          step={0.001}
+          reset={Math.log10(NEW_BANDS[sel].hz)}
+          onDrag={(v) => onDrag(band(sel, { hz: bandSnap({ ...b, hz: 10 ** v }).hz }))}
+          onSet={(v) => onSet(band(sel, { hz: bandSnap({ ...b, hz: 10 ** v }).hz }))}
+        />
+        <KnobCell
+          label="Gain"
+          dim={!gain}
+          text={gain ? `${dbText(b.db, true)} dB` : "—"}
+          value={b.db}
+          min={-18}
+          max={18}
+          step={0.5}
+          bipolar
+          reset={0}
+          onDrag={(v) => gain && onDrag(band(sel, { db: v }))}
+          onSet={(v) => gain && onSet(band(sel, { db: v }))}
+        />
+        <KnobCell
+          label="Q"
+          text={String(+b.q.toFixed(2))}
+          value={Math.log10(b.q)}
+          min={-1}
+          max={Math.log10(18)}
+          step={0.001}
+          reset={Math.log10(NEW_BANDS[sel].q)}
+          onDrag={(v) => onDrag(band(sel, { q: bandSnap({ ...b, q: 10 ** v }).q }))}
+          onSet={(v) => onSet(band(sel, { q: bandSnap({ ...b, q: 10 ** v }).q }))}
+        />
+      </div>
+    </>
+  );
+}
+
+/** One effect's popup (MX4): its switch, knobs and choices; every change is the effect's op. `s` holds the strip's
+ * effects (a track's or group's; an FX bus's and the master's only their EQ), `owner` its id for the op. */
+export function EffectPopup({
+  s,
+  owner,
+  name,
+  tag,
+  fx,
+  doc,
+  onDrag,
+  onSet,
+  menu,
+}: {
+  s: Partial<Pick<Strip, Effect>>;
+  owner: string;
+  name: string;
+  tag?: string;
+  fx: Effect;
+  doc: MixDoc;
+  onDrag: (ops: Op[]) => void;
+  onSet: (ops: Op[]) => void;
+  menu: (on: string) => Item[];
+}) {
+  if (fx === "eq")
+    return (
+      <ParametricEQ
+        e={s.eq}
+        owner={owner}
+        name={name}
+        tag={tag}
+        onDrag={onDrag}
+        onSet={onSet}
+        menu={menu}
+      />
+    );
+  const op = (set: Record<string, unknown> | null) => [{ op: fx, track: owner, set } as Op];
+  const k = (field: string) => ({
+    onDrag: (v: number) => onDrag(op({ [field]: v })),
+    onSet: (v: number) => onSet(op({ [field]: v })),
+  });
+  const v = (s[fx] ?? DEFAULTS[fx]) as unknown as Record<string, never>;
+  const label = { compressor: "Comp", delay: "Delay", limiter: "Limiter" }[fx];
+  const on = !!s[fx]?.on;
+  const reset = resetOp(s, fx, owner);
+  return (
+    <>
+      <div className="hd">
+        <b>{label}</b>
+        <span className="zdim">{name}</span>
+        {tag && (
+          <span className="bu-tag" style={{ marginLeft: 0 }}>
+            {tag}
+          </span>
+        )}
+        <span className="grow" />
+        <ResetBtn name={label} ops={reset && [reset]} onSet={onSet} />
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label={`${label} on`}
           className={`mx-tgl${on ? "" : " off"}`}
           onClick={() => onSet(op({ on: !on }))}
         />
       </div>
-      {fx === "eq" && (
-        <>
-          <EqCurve
-            e={v as unknown as NonNullable<Track["eq"]>}
-            onDrag={(set) => onDrag(op(set))}
-            onSet={(set) => onSet(op(set))}
-          />
-          <div className="mx-kr">
-            {(["low", "mid", "high"] as const).map((b) => (
-              <KnobCell
-                key={b}
-                label={b}
-                text={`${dbText(v[`${b}_db`], true)} dB`}
-                value={v[`${b}_db`]}
-                min={-18}
-                max={18}
-                step={0.5}
-                bipolar
-                reset={0}
-                {...k(`${b}_db`)}
-              />
-            ))}
-          </div>
-          <div className="mx-kv2">
-            {(["low", "mid", "high"] as const).map((b) => (
-              <span key={b}>{hzText(v[`${b}_hz`])}</span>
-            ))}
-          </div>
-        </>
-      )}
       {fx === "compressor" && (
         <>
           <div className="mx-kr">
@@ -1027,7 +1444,7 @@ export function EffectPopup({
               {...k("makeup_db")}
             />
           </div>
-          <Gr track={t.id} kind="compressor" />
+          <Gr track={owner} kind="compressor" />
           <div className="row">
             {Object.entries(COMP_PRESETS).map(([n, p]) => (
               <button
@@ -1044,39 +1461,6 @@ export function EffectPopup({
                 {n}
               </button>
             ))}
-          </div>
-        </>
-      )}
-      {fx === "reverb" && (
-        <>
-          <div className="mx-kr">
-            <KnobCell
-              label="Send"
-              text={`${dbText(v.send_db)} dB`}
-              value={v.send_db}
-              min={-60}
-              max={0}
-              reset={-18}
-              {...k("send_db")}
-            />
-          </div>
-          <div className="seg w-full" role="radiogroup" aria-label="Room">
-            {(["room", "hall", "plate"] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="radio"
-                aria-checked={doc.reverb_kind === r}
-                className="flex-1"
-                onClick={() => onSet([{ op: "mix", set: { reverb_kind: r } }])}
-              >
-                {r[0].toUpperCase() + r.slice(1)}
-              </button>
-            ))}
-          </div>
-          <div className="mx-kv2">
-            <span>Bus</span>
-            <b>Reverb · 1</b>
           </div>
         </>
       )}
@@ -1104,13 +1488,12 @@ export function EffectPopup({
               {...k("release_ms")}
             />
           </div>
-          <Gr track={t.id} kind="limiter" />
+          <Gr track={owner} kind="limiter" />
         </>
       )}
     </>
   );
 }
-
 function DelayBody({
   v,
   doc,

@@ -1,4 +1,4 @@
-> board, not built (plan 68, alpha.13 row 51; docs/mock/MixerBusesBoard.dc.html BU6, MixerBoard MX4)
+> approved 2026-12-09 (owner: "yes approved"), built in alpha.13 row 51 (plan 68 phase 5; docs/mock/MixerBusesBoard.dc.html BU6, MixerBoard MX4)
 
 # ParametricEQ
 
@@ -34,3 +34,13 @@ Band colours (fixed, both themes): `#f59e0b`, `#84cc16`, `#14b8a6`, `#38bdf8`, `
 ## Themes
 
 Every surface a token; Parchment (BU6) draws the graph on `in` cream with the `a1` brick curve.
+
+## As built (alpha.13 row 51)
+
+- `ParametricEQ` in web_service/components/mixer/strips.tsx; each edit is one `eq` op with `band` and `band_set`
+  (the switch `set {on}`, Reset `reset: true`). The type chip opens the shared menu (`eq.band.type.*`, the Assistant's
+  `chip:<owner>:eq:<band>`); its glyphs are the tiles' own.
+- Curve and dots are the RBJ biquads the render runs (`rbj`, `bandDb` in lib/mixer.ts, 48 kHz); the live engine
+  builds bells, cuts and notches as BiquadFilterNodes and shelves as IIRFilterNodes (swapped with a 20 ms crossfade).
+- The popup widens to 366px when it holds the EQ (`.mx-pop:has(.pq-eq)`). The first band that changes the sound opens
+  selected. Screen readers: "5 Bell −3.0 dB at 350 Hz".
