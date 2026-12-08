@@ -63,3 +63,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - **Delete with Undo** (`useUndoDelete`): hidden at once, a 10s Undo Toast, the DELETE when it ends, on another delete, on close or when the page is left; the Assistant's delete returns the Undo too. No confirm.
 - Audio shows as rows with their class tag; uploads as upload cards; empty "Nothing yet · Create · Upload".
 - **TakePanel** (S9, exported): title and line, Use in › (that submenu alone), Reuse settings, Add to timeline, Star · Rename · Download · ⋯ (the rest of the take's menu), then folds Made with, Lyrics with Copy, Lineage, Versions. The same panel is Create's Inspector Take tab.
+
+### As built (plan 63)
+
+- RedesignCards' "↔" mark is dropped as built: the Edited mark already says a take was changed.

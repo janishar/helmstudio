@@ -421,12 +421,20 @@ function Pick({
                 {cost?.present ? `${about(cost.seconds)} · ${Math.round(cost.peak_gb)} GB` : ""}
               </span>
               <span className="grow" />
-              {cost && !cost.present ? (
-                <ModelsLink model="seedvr2" />
-              ) : (
-                fit !== null && (
+              {cost && !cost.present && <ModelsLink model="seedvr2" />}
+              {fit !== null && cost && budget !== null && (
+                <>
+                  {/* G17 After: its peak against the memory budget on its own line, red past it */}
+                  <span className="basis-full" />
+                  <span className={`upbar ${fit ? "" : "over"}`}>
+                    <i
+                      style={{
+                        width: `${Math.round(Math.min(cost.peak_gb / budget, 1) * 1000) / 10}%`,
+                      }}
+                    />
+                  </span>
                   <span className={`tag ${fit ? "" : "text-bad"}`}>{fit ? "Fits" : "Too big"}</span>
-                )
+                </>
               )}
             </button>
           );

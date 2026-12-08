@@ -17,6 +17,7 @@ import (
 
 	"github.com/helmstudio/studio_service/api/studio/message"
 	"github.com/helmstudio/studio_service/gen"
+	"github.com/helmstudio/studio_service/migrations"
 )
 
 // Code shots: the writer (API 1.137, plan 59 phase 2; contracts/README.md "Code shots: the writer"): POST /code/shots
@@ -509,6 +510,19 @@ func TestCodeShotEdit(t *testing.T) {
 	logo := e.image(userA)
 	first, take := e.codeTake(sid, map[string]any{"inputs": map[string]any{"logo": logo}, "width": 1280, "height": 720,
 		"length_s": 4, "options": map[string]any{"palette": "Lagoon"}, "texts": map[string]any{"title": "North Pier"}})
+	// plan 62 G12: the take's made_with names what was asked; one made before gets it from migration 00086
+	prompt := func() any {
+		return e.call(userA, "GET", "/v1/studio/takes/"+take, nil, 200)["made_with"].(map[string]any)["prompt"]
+	}
+	if p := prompt(); p != "titles" {
+		t.Fatal("made_with.prompt:", p)
+	}
+	e.exec(`UPDATE takes SET made_with = jsonb_set(made_with, '{prompt}', 'null') WHERE id = $1`, take)
+	up, _ := migrations.FS.ReadFile("00086_code_take_prompt.sql")
+	e.exec(strings.Split(strings.Split(string(up), "-- +goose Up")[1], "-- +goose Down")[0])
+	if p := prompt(); p != "titles" {
+		t.Fatal("backfilled made_with.prompt:", p)
+	}
 	e.exec(`UPDATE takes SET title = 'North Pier titles' WHERE id = $1`, take)
 	edit := "/v1/studio/takes/" + take + "/code-edit"
 	// the plan: a re-render costs no tokens

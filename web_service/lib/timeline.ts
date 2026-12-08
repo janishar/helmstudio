@@ -50,7 +50,12 @@ export type Clip = {
   fit?: Fit;
   /** 1.115: turned off, kept in place (absent = on): black and silence for its length */
   off?: boolean;
+  /** alpha.12 row 18, V1, Magic Play only (never sent, never written by the Timeline editor): its dissolve shown as a
+   * wipe, and frames its picture rises from or falls to black */
+  play?: PlayLook;
 };
+/** How Magic Play shows a board's fade, wipe and lane fades (studio's Send bakes them). */
+export type PlayLook = { look?: "wipe"; black_in?: number; black_out?: number };
 /** 1.106: Duck music under voice (a sequence without it: off). */
 export type Ducking = { on: boolean; db?: number };
 export type MarkerColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple";
@@ -309,6 +314,7 @@ export function normalize(
       n.gain_db = c.gain_db ?? 0;
       n.mute = c.mute ?? false;
       if (c.off) n.off = true; // 1.115: turned off, kept in place
+      if (c.play && video) n.play = c.play; // alpha.12 row 18: Magic Play's own
       if (c.link !== undefined) {
         // 1.50: an audio-track clip linked to a V1 clip
         if (video) add("link_track", name, cid);
@@ -1440,6 +1446,10 @@ export type Picture = {
   /** 1.113: a fill clip's rate; the clip's own fit */
   rate?: number;
   fit?: Fit;
+  /** alpha.12 row 18: a wipe's revealed part (0-1), the incoming shown from the right edge leftward (ffmpeg wipeleft) */
+  wipe?: number;
+  /** alpha.12 row 18: how lit it is in a fade from or to black (0 black, absent 1) */
+  lit?: number;
 };
 export type Sound = { clip: string; t: number; gain_db: number; fade: number; rate?: number };
 
@@ -1481,7 +1491,16 @@ export function frameAt(
     const outFrom = a + ln - Math.floor(dins[k + 1] / 2);
     const mixOut = dins[k + 1] && f >= outFrom ? (f - outFrom) / dins[k + 1] : 0;
     const src = kind === "video" ? srcAt(c, f, a, g) : null;
-    const pic: Picture = { clip: c.id, t: src, opacity: mixIn };
+    // alpha.12 row 18 (Magic Play): a wipe's incoming at full opacity, revealed; frames from and to black
+    const wipe = c.play?.look === "wipe" && mixIn < 1;
+    const bi = c.play?.black_in ?? 0;
+    const bo = c.play?.black_out ?? 0;
+    let lit = 1;
+    if (bi && f < a + bi) lit *= Math.max(0, (f - a) / bi);
+    if (bo && f >= a + ln - bo) lit *= Math.max(0, (a + ln - f) / bo);
+    const pic: Picture = { clip: c.id, t: src, opacity: wipe ? 1 : mixIn };
+    if (wipe) pic.wipe = mixIn;
+    if (lit < 1) pic.lit = lit;
     if (c.speed) pic.rate = rateOf(c)!;
     if (c.fit) pic.fit = c.fit;
     if (c.offline) {

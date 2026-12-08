@@ -108,6 +108,28 @@ describe("navigate's route table", () => {
       path: "/settings",
     });
   });
+  it("plan 63 F: /settings opens any section by its id; the AI and Studio ones are admins'", () => {
+    const go = (tab: string | undefined, roles: string[]) =>
+      routeUrl({ to: "/settings", ...(tab ? { query: { tab } } : {}) }, roles);
+    expect(go(undefined, [])).toEqual({ url: "/settings", path: "/settings" });
+    expect(go("account", [])).toEqual({ url: "/settings", path: "/settings" });
+    expect(go("memory", ["user"])).toEqual({ url: "/settings?tab=memory", path: "/settings" });
+    expect(go("keys", ["admin"])).toEqual({ url: "/settings?tab=keys", path: "/settings" });
+    expect(go("assistant", ["user"])).toEqual({
+      error: "Settings › Assistant is for admins only",
+    });
+    expect(go("hosts", [])).toEqual({ error: "Settings › Hosts is for admins only" });
+    expect(go("loras", ["admin"])).toMatchObject({
+      error: expect.stringMatching(/^tab must be account, /),
+    });
+    // the catalog offers it with each id
+    const nav = SCREENS.shell.actions.navigate.input.properties as Record<
+      string,
+      { enum?: string[]; description?: string }
+    >;
+    expect(nav.to.enum).toContain("/settings");
+    expect(nav.query.description).toContain("/settings tab account, appearance, memory");
+  });
   it("tells the model what each query param is, and that a workflow is picked with switchTo", () => {
     const q = (
       SCREENS.shell.actions.navigate.input.properties as Record<string, { description?: string }>

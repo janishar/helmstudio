@@ -217,6 +217,10 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	if err != nil {
 		return nil, err
 	}
+	code := readCode(run.Code)
+	if code != nil && code.Prompt != "" && made.Prompt == nil { // plan 62 G12: a code shot's prompt is what was asked
+		made.Prompt = &code.Prompt
+	}
 	// API 1.60: render time, the run's start to this file, both on the database's clock (started_at is its
 	// clock_timestamp()); none without a start
 	if err := tx.QueryRow(ctx, `SELECT greatest(round(extract(epoch FROM clock_timestamp() - started_at)::numeric, 1), 0)::float8
@@ -236,8 +240,8 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 		return nil, err
 	}
 	editOf := ""
-	if c := readCode(run.Code); c != nil && c.EditOf != nil { // plan 59 phase 4: an Edit's take is a version of the take
-		editOf = *c.EditOf
+	if code != nil && code.EditOf != nil { // plan 59 phase 4: an Edit's take is a version of the take
+		editOf = *code.EditOf
 		lineage = append([]string{editOf}, slices.DeleteFunc(lineage, func(id string) bool { return id == editOf })...)
 		version = true
 	}

@@ -31,3 +31,8 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Save as look (G14): name, group, Copy as Prompt, LoRAs only when used, Picture as switches; saved "Saved · Lighting" with Open. Save as element (G15): titled so, Add, "Words after the prompt". Rename uses the shared footer.
 - Edit (G8, G9): takes the main column; tools at the side with their values; the changes with ×; "Couldn't save" in the footer; Save frame and the playhead in the header; "Saved · name" with Undo. The crop box drags by its eight handles (a ratio keeps its shape), moves whole, or redraws outside.
 - Edit code shot: Size and fps chips, "Re-render · 0 tokens" in the shared footer.
+
+### As built (plan 63 phase F)
+
+- Edit code shot's options stay the same controls, not chips (G18 dropped as built). What went in shows a code shot's
+  prompt (`made_with.prompt`, G12; takes made before are backfilled).

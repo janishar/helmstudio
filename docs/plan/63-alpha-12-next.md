@@ -48,3 +48,18 @@ shots (no CLI path; helm mcp covers it).
 
 "Take all defaults": every open point above takes its first option. Video attach goes to its own row (later). Phases A,
 B, C and F build now; D and E wait for their board frames (ContextMenus Star rows, Assistant 12f) to be approved.
+
+## Built
+
+- Phase C (8a1e50ee): Play-only `play` on a V1 clip (`look: wipe`, `black_in`, `black_out` in frames), kept by
+  normalize on V1, never sent, never written by the Timeline editor. A fade is no dissolve: the outgoing darkens over
+  `floor(L/2)` frames, the incoming lights over the rest (CSS `brightness`, so the stage's still never shows through),
+  each side's own sound fades with it. A wipe stays a dissolve (handles as before) shown as `clip-path: inset(0 0 0
+  x%)`: ffmpeg's `wipeleft` checked on two colours shows the incoming from the right edge, the edge moving left;
+  contracts/README.md said left to right and is fixed. A morph's shown video take plays as its own clip of L frames
+  between the blocks (the first gives its last `floor(L/2)`, the second its first rest), its missing tail a gap; no
+  take, or blocks too short: a cut. Every join needs a take on both sides (as Send). `playable` drops only the
+  dissolves or wipes normalize names (`dissolve_*`), then tries again.
+- Phase F (1dd86d7f, 2a559659, aa7f30ff): G12 projector + migration 00086; G17 `.upbar` per model row; TD1 one
+  column of `.xset .sc` rows on `s2` as the board's `.lv`; TD2 48 × 27 picture (`safeUrl`, an empty `s4` box
+  without one); navigate `/settings` with `tab` (the AI and Studio tabs refused to a non-admin, as `/admin`).

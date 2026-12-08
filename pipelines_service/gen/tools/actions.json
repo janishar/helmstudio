@@ -124,6 +124,7 @@
          "/pipelines/batches/{id}/rows/{row}",
          "/models",
          "/admin",
+         "/settings",
          "/magic"
         ]
        },
@@ -138,7 +139,7 @@
         "maximum": 500
        },
        "query": {
-        "description": "The target's URL params, each only on its route: / s (a session id), reuse (a take id), use (a take id) with w (a workflow id), the two always together; /gallery batch; /timeline t; /pipelines/{id} view studio; a row attempt; /models tab loras; /admin tab hosts, keys or providers. To pick a workflow on Create, go to / and call switchTo there. /magic b (a board id).",
+        "description": "The target's URL params, each only on its route: / s (a session id), reuse (a take id), use (a take id) with w (a workflow id), the two always together; /gallery batch; /timeline t; /pipelines/{id} view studio; a row attempt; /models tab loras; /settings tab account, appearance, memory, assistant, pipelines, providers, plugins, users, hosts or keys (all but the first three are admins'); /admin tab hosts, keys or providers. To pick a workflow on Create, go to / and call switchTo there. /magic b (a board id).",
         "type": "object",
         "additionalProperties": {
          "type": "string",

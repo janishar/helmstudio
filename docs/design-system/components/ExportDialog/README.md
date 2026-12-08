@@ -48,6 +48,12 @@ Approved 2026-12-08; wins over the lines above where they differ. RedesignTimeli
 
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
-- Layout (TD1): presets as a column of rows on the left (240 wide), each with what it makes beside it ("1280×720 · 24", "1920×1080", "3840×2160", "9:16 only", ".mov"); settings two to a row on the right (`.prow`); the foot across. No Custom preset yet.
+- Layout (TD1): presets as a column of rows on the left (240 wide), each with what it makes beside it ("1280×720 · 24", "1920×1080", "3840×2160", "9:16 only", ".mov"); settings on the right (as built in plan 63 phase F, below); the foot across. No Custom preset yet.
 - One height in every state; status and actions in the foot: planning (a skeleton); running "Frame N / M · Upscaling N first" with Stop, Close; done "Exported" with its size · re-encode, Show in Gallery, Open; failed "Export failed" and why, Back, Retry; a plan older than the latest edit "Plan changed · Replan".
 - From Magic (MD15): opens at once with the board's name as the file name; while the board sends, "Sending the board · baking 1/2" with its bar and Cancel (stops waiting; the send goes on), the settings a skeleton, Export greyed; a failed send inline with Retry (no toast).
+
+### As built (plan 63 phase F)
+
+- TD1: the settings are one column of rows (`.xset .sc`, TimelinePipelinesDeep T1 After `.lv`): the label left, its
+  value right in mono, then ›; each opens the same popup as before (Video, Size, Frame rate, Quality, Audio, Range,
+  Runs on).
