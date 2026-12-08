@@ -916,7 +916,11 @@ function ExportBody({
             {foot(
               null,
               <>
-                <Link href="/gallery" className="chip" onClick={onClose}>
+                <Link
+                  href={take ? `/gallery?take=${encodeURIComponent(take.id)}` : "/gallery"}
+                  className="chip"
+                  onClick={onClose}
+                >
                   Show in Gallery
                 </Link>
                 <button

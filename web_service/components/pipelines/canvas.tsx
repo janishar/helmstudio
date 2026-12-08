@@ -1064,7 +1064,7 @@ function AddMenu({
       tabIndex={-1}
       aria-label="Add node"
       aria-activedescendant={`pk-${active}`}
-      className="pop absolute z-20 flex w-[220px] flex-col gap-0.5 outline-none"
+      className="pop absolute z-20 flex w-[260px] flex-col gap-0.5 outline-none"
       style={{ left: x, top: y }}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onClose()}
       onKeyDown={(e) => {
@@ -1089,13 +1089,14 @@ function AddMenu({
           id={`pk-${i}`}
           role="option"
           aria-selected={i === active}
-          className="flex cursor-pointer justify-between gap-2 rounded-field px-2 py-1.5 text-[13px] aria-selected:bg-s4"
+          className="flex cursor-pointer items-center gap-2 rounded-field px-2 py-1.5 text-[12px] aria-selected:bg-s4"
           onMouseDown={(e) => e.preventDefault()}
           onMouseEnter={() => setActive(i)}
           onClick={() => onPick(k, c)}
         >
-          <span>{title}</span>
-          <span className="truncate text-[11px] text-t2">{help}</span>
+          {/* its kind tag in the kind's colour (PD3.13) */}
+          <span className={`kc n-${k}`}>{title}</span>
+          <span className="truncate text-t2">{help}</span>
         </div>
       ))}
     </div>

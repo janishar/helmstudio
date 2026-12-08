@@ -52,6 +52,7 @@ import { TileWords, tileClass } from "@/components/create/elements";
 import { FirstFrameTile, takeDrop, useRefUploads } from "@/components/create/refs";
 import {
   MediaRows,
+  mediaMenus,
   MediaTile,
   OfferPop,
   SoundStage,
@@ -338,11 +339,14 @@ export function Create({
   initialSession,
   reuse,
   use,
+  styleName,
   initial,
 }: {
   initialSession?: string;
   reuse?: string;
   use?: { take: string; workflow: string };
+  /** `?style=`: a code style's Use in Create (HubFull H11): Code with that style, by `pack/name` or its name */
+  styleName?: string;
   initial?: CreateInitial;
 }) {
   const [sessions, setSessions] = useState<S<"StudioSession">[] | null>(initial?.sessions ?? null);
@@ -891,6 +895,17 @@ export function Create({
   useEffect(() => {
     switchRef.current = switchTo;
   });
+  // `?style=` on arrival: the code workflow first, then its style once the styles are read
+  const [styled, setStyled] = useState(!styleName);
+  useEffect(() => {
+    const w = !styled && !code ? workflows?.find((x) => isCode(x)) : undefined;
+    if (w) switchRef.current(w.id);
+  }, [styled, code, workflows]);
+  if (!styled && code && codeStyles) {
+    setStyled(true);
+    const st = codeStyles.find((x) => styleId(x) === styleName || x.name === styleName);
+    if (st) setCodeForm({ ...codeForm, style: styleId(st), options: {}, texts: {}, inputs: {} });
+  }
   // how many one Generate makes (API 1.79 `studio.count`: Sound starts at 4, at most 8); a workflow without one
   // has Create's own 1 to 4. A new count resets it to its default (the React "adjust state on prop change" pattern)
   const countCfg = workflow?.studio?.count;
@@ -2517,6 +2532,8 @@ export function Create({
     menu: (on) => {
       const sp = on.startsWith("@") ? cast.find((c) => `@${c.handle}` === on) : undefined;
       if (sp && scriptField) return speakerMenu(sp);
+      const mm = mediaMenus.get(on);
+      if (mm) return mm();
       const t = takes.find((x) => x.id === on);
       if (t) return takeMenuOf({ take: t }, t.title, t.id !== shownTake?.id);
       const r = runs?.find((x) => x.id === on && x.status === "failed");

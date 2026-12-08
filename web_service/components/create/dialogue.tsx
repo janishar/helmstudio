@@ -4,7 +4,7 @@
 // Cast tile and the inspector's cast rows, Style per line, and the Voice-over | Dialogue switch. A script line speaks in
 // its element's voice (`voice_id`); the voice is set on the element (PUT /v1/studio/library/{id}).
 import { useMemo, useRef, useState } from "react";
-import { ChevronDown, Mic, Plus } from "lucide-react";
+import { AlignJustify, ChevronDown, Mic, Plus } from "lucide-react";
 import { Expand } from "@/components/expand-text";
 import { Info, Modal } from "@/components/kit";
 import { PromptArea } from "@/components/create/prompt";
@@ -401,6 +401,7 @@ export function CastTile({
           className={`${tileClass("card")} min-w-0`}
           onClick={() => setOpen(true)}
         >
+          <AlignJustify size={18} strokeWidth={1.75} aria-hidden className="shrink-0" />
           <TileWords
             big="card"
             label={label}

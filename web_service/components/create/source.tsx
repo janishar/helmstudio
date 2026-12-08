@@ -994,6 +994,11 @@ function SoundLine({
  * `compact` is the composer's chips (the mention, Remove, Add video / Add audio); else the inspector's cards, each
  * the take (poster or sound tile, facts), its trim with In / Out and the part's length, the item's other fields
  * (Sound: Keep / Silent) and why it does not fit, then the seconds in all and Add. Reorder by Alt + arrows. */
+/** Create's media chips' menus by id (`media:<field>:<n>`), registered while the chips show: Create's Assistant
+ * tools answer menu and press on them, as on a speaker (RedesignCreateDeep CD5). */
+// ponytail: one module map, as Create is one screen at a time; a context if two composers ever mount together
+export const mediaMenus = new Map<string, () => { title: string; items: MenuEntry[] }>();
+
 export function MediaRows({
   f,
   raw,
@@ -1152,7 +1157,10 @@ export function MediaRows({
           id: "media.show_in_gallery",
           label: "Show in Gallery",
           icon: Eye,
-          onPick: () => void window.open("/gallery", "_self"),
+          off: v ? undefined : "No take",
+          // the Gallery with it selected (plan 62 G3)
+          onPick: () =>
+            v && void window.open(`/gallery?take=${encodeURIComponent(v.take_id)}`, "_self"),
         },
         "-",
         {
@@ -1166,6 +1174,14 @@ export function MediaRows({
       ],
     };
   };
+
+  // the chips' menus for the Assistant's menu and press (create.tsx), each by `media:<field>:<n>`
+  useEffect(() => {
+    if (!compact) return;
+    const ids = refs.map((_, i) => `media:${f.key}:${i + 1}`);
+    ids.forEach((id, i) => mediaMenus.set(id, () => chipMenu(i)));
+    return () => ids.forEach((id) => mediaMenus.delete(id));
+  });
 
   if (compact)
     return (

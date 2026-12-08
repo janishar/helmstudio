@@ -2,9 +2,8 @@
 // The Graph view's inspector (docs/mock/Graph.dc.html aside): the selected node's parameters (Create's widgets; a
 // wired value is read-only), its inputs (a keyboard way to connect), where its params show in Studio, and Bypass.
 import { useState } from "react";
-import { Dices } from "lucide-react";
 import { Info } from "@/components/kit";
-import { Switch } from "@/components/create/form";
+import { Switch, Tile } from "@/components/create/form";
 import { PromptArea } from "@/components/create/prompt";
 import { LoraRows } from "@/components/create/loras";
 import { loraFieldOf } from "@/lib/loras";
@@ -22,7 +21,7 @@ import {
 } from "@/lib/graph";
 import { connect, disconnect, setBypass, setParam } from "@/lib/graph-edit";
 import { deriveStudio, hideFromStudio, placement, showInStudio } from "@/lib/studio";
-import { pretty, readValue, toRaw, type Field } from "@/lib/workflow";
+import { pretty, readValue, toRaw, type Field, type Raw } from "@/lib/workflow";
 
 type Schema = S<"NodeSchema">;
 type Schemas = Record<string, Schema>;
@@ -194,7 +193,7 @@ export function Panel({
             const key = `${id}.${p.name}`;
             const ref = wires[p.name];
             if (ref) {
-              const [src] = splitRef(ref);
+              const [src, out] = splitRef(ref);
               const sn = doc.nodes[src];
               const sp =
                 sn && schemas[sn.kind]?.params.length === 1 ? schemas[sn.kind].params[0] : null;
@@ -205,12 +204,11 @@ export function Panel({
                   )
                 : "";
               return (
+                // CD16: a wired value names its wire ("← Sample.latent"), its value on hover
                 <div key={p.name} className="flex items-center justify-between gap-3">
                   <span>{p.label ?? p.name}</span>
-                  <span className="mono text-right text-[12px] text-t2">
-                    {[v, `from ${sn ? nodeName(doc, schemas, src) : src} node`]
-                      .filter(Boolean)
-                      .join(" · ")}
+                  <span title={v || undefined} className="mono text-right text-[12px] text-t2">
+                    ← {sn ? nodeName(doc, schemas, src) : src}.{out}
                   </span>
                 </div>
               );
@@ -461,9 +459,7 @@ export function Problems({
   );
 }
 
-const freshSeed = () => Math.floor(Math.random() * 2 ** 32);
-
-/** One param's editor, as Create edits it: number, seed with Random, the enum's values, a switch, a line or
+/** One param's editor, as Create edits it: a tile for a number, seed or choice (CD16), a switch, a line or
  * text. A value that is not valid stays in the box with its error and is not set. Rows and images hold takes,
  * which a workflow does not: they are set in Studio. */
 function ParamControl({
@@ -493,7 +489,8 @@ function ParamControl({
       setTyped(undefined);
     }
   }
-  const put = (r: string) => {
+  const [open, setOpen] = useState(false);
+  const put = (r: Raw) => {
     setRaw(r);
     const v = readValue(p, r);
     if ("error" in v) setTyped(v.error);
@@ -526,99 +523,49 @@ function ParamControl({
     );
   // an int with `values` is a choice of the ones its node allows now (LTX's stage steps)
   const allowed = allowedInts(f, {});
-  if (p.type === "enum" || allowed)
+  // RedesignCreateDeep CD16: a choice, number or seed is Create's tile ("Steps 4 ›", "Seed Random ›")
+  if (p.type !== "text" && p.type !== "string")
     return (
-      <div role="group" aria-label={label} className="flex flex-col gap-1.5">
-        <span className="flex items-center">
-          {label}
-          {p.help && <Info>{p.help}</Info>}
-        </span>
-        <div className="flex flex-wrap gap-1.5">
-          {(allowed?.map(String) ?? p.enum)?.map((o) => (
-            <button
-              key={o}
-              type="button"
-              className="opt bevel min-w-16 px-3 text-[13px]"
-              aria-pressed={raw === o}
-              onClick={() => put(o)}
-            >
-              {pretty(o)}
-            </button>
-          ))}
-        </div>
-        {errLine}
-      </div>
-    );
-  if (p.type === "text" || p.type === "string")
-    return (
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor={id} className="flex items-center">
-          {label}
-          {p.help && <Info>{p.help}</Info>}
-        </label>
-        {p.type === "text" ? (
-          <PromptArea
-            id={id}
-            expand={label}
-            rows={3}
-            maxLength={p.max}
-            value={String(raw)}
-            aria-invalid={!!err || undefined}
-            aria-describedby={err ? id + "-err" : undefined}
-            onChange={put}
-            wrapClassName="flex flex-col"
-            className="resize-y rounded-lg border border-line bg-s1 px-2.5 py-2 text-[13px] text-t1"
-          />
-        ) : (
-          <input
-            id={id}
-            maxLength={p.max}
-            value={String(raw)}
-            aria-invalid={!!err || undefined}
-            aria-describedby={err ? id + "-err" : undefined}
-            onChange={(e) => put(e.target.value)}
-            className={box}
-          />
-        )}
-        {errLine}
-      </div>
+      <Tile
+        f={{ ...f, param: { ...p, label } }}
+        raw={raw}
+        error={err}
+        open={open}
+        setOpen={(k) => setOpen(!!k)}
+        choices={allowed?.map(String)}
+        onChange={(_, r) => put(r)}
+      />
     );
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-3">
-        <label htmlFor={id} className="flex items-center">
-          {label}
-          {p.help && <Info>{p.help}</Info>}
-        </label>
-        <span className="flex items-center gap-1.5">
-          <input
-            id={id}
-            type="number"
-            inputMode={p.type === "float" ? "decimal" : "numeric"}
-            min={p.type === "seed" ? 0 : p.min}
-            max={p.max}
-            step={p.step ?? (p.type === "float" ? "any" : undefined)}
-            placeholder={p.type === "seed" ? "Random" : undefined}
-            value={String(raw)}
-            aria-invalid={!!err || undefined}
-            aria-describedby={err ? id + "-err" : undefined}
-            onChange={(e) => put(e.target.value)}
-            className={`${box} ${p.type === "seed" ? "w-28" : "w-[72px]"}`}
-          />
-          {p.type === "seed" && (
-            <button
-              type="button"
-              aria-pressed={raw === ""}
-              aria-label="Random seed"
-              title="Random seed"
-              onClick={() => put(raw === "" ? String(freshSeed()) : "")}
-              className={`opt bevel grid h-[34px] w-9 place-items-center ${raw === "" ? "text-a1" : ""}`}
-            >
-              <Dices size={14} strokeWidth={1.75} aria-hidden />
-            </button>
-          )}
-        </span>
-      </div>
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="flex items-center">
+        {label}
+        {p.help && <Info>{p.help}</Info>}
+      </label>
+      {p.type === "text" ? (
+        <PromptArea
+          id={id}
+          expand={label}
+          rows={3}
+          maxLength={p.max}
+          value={String(raw)}
+          aria-invalid={!!err || undefined}
+          aria-describedby={err ? id + "-err" : undefined}
+          onChange={put}
+          wrapClassName="flex flex-col"
+          className="resize-y rounded-lg border border-line bg-s1 px-2.5 py-2 text-[13px] text-t1"
+        />
+      ) : (
+        <input
+          id={id}
+          maxLength={p.max}
+          value={String(raw)}
+          aria-invalid={!!err || undefined}
+          aria-describedby={err ? id + "-err" : undefined}
+          onChange={(e) => put(e.target.value)}
+          className={box}
+        />
+      )}
       {errLine}
     </div>
   );

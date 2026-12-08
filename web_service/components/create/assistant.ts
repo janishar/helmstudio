@@ -20,6 +20,7 @@ import { findItem, pick, refusal } from "@/lib/menu-press";
 import type { VoiceCtx } from "@/components/create/voices";
 import { canvasOf } from "@/components/create/form";
 import { frameTake } from "@/components/create/frame-in";
+import { mediaMenus } from "@/components/create/source";
 import { reloadLibrary } from "@/lib/library";
 import { deleteLora, renameLora } from "@/lib/lora-library";
 import { LOOK_GROUPS, lookGroupLabel, reasonOf, type Chosen, type Tile } from "@/lib/looks";
@@ -462,6 +463,10 @@ export function createTools(c: CreateCtx): ScreenSpec {
           };
         }),
       elements: c.handles.map((h) => `@${h}`),
+      // the composer's media chips: menu and press on each by its id (RedesignCreateDeep CD5)
+      ...(mediaMenus.size && {
+        media: [...mediaMenus].map(([on, m]) => ({ on, title: m().title })),
+      }),
       variants: (c.modelList?.models ?? [])
         .filter((m) => m.family === w?.family)
         .flatMap((m) =>

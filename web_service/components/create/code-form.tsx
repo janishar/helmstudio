@@ -2,7 +2,7 @@
 // A code style's form, shared by Create's Inspector, Edit code shot and Magic's Code block dialog (plan 60 phase 2;
 // docs/mock/MagicCodeShots.dc.html frame 2): one option's control (a tile, or a switch), the options as tiles with
 // their rules' errors, the text fields (a line, or rows of credits), and a custom size (API 1.138: any even size).
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Switch, Tile } from "@/components/create/form";
 import type { S } from "@/lib/api";
@@ -83,11 +83,14 @@ export function CodeOptions({
   gap = "gap-2",
   open,
   setOpen,
+  lead,
 }: {
   style: Style;
   form: CodeForm;
   setForm: (f: CodeForm) => void;
   prefix: string;
+  /** tiles before the style's own (Create's Sound and Stills first, RedesignCreateDeep CD14) */
+  lead?: ReactNode;
   cols?: string;
   heading?: "h2" | "h3";
   gap?: string;
@@ -95,11 +98,12 @@ export function CodeOptions({
   open: string | null;
   setOpen: (k: string | null) => void;
 }) {
-  if (!style.options.length) return null;
+  if (!style.options.length && !lead) return null;
   return (
     <section className={`flex flex-col ${gap}`} aria-label="Options">
       <H className="heading">Options</H>
       <div className={`grid ${cols} gap-2`}>
+        {lead}
         {style.options.map((p) => (
           <OptionControl
             key={p.name}
