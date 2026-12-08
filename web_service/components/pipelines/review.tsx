@@ -13,6 +13,7 @@ import { Crumbs, EmptyState, ErrorNote, Toast } from "@/components/kit";
 import { FullScreen } from "@/components/media";
 import { menuGroups, openMenu } from "@/components/context-menu";
 import { takeGroups } from "@/components/take/dialogs";
+import { peekTake, setStarred, useTakes } from "@/lib/take-cache";
 import { MemoryDialog, useMemory } from "@/components/pipelines/memory";
 import { followBatch } from "@/components/pipelines/pipelines";
 import { api, message, ok, okOr, type S } from "@/lib/api";
@@ -330,6 +331,7 @@ function Cull({
   const [busy, setBusy] = useState(false);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const n = item.candidates.length;
+  useTakes(item.candidates.map((c) => c.take_id)); // their starred, for Star and S (alpha.12 row 5)
   const cols = n > 4 ? 4 : n > 1 ? 2 : 1;
 
   async function send(body: S<"BatchPick">) {
@@ -392,6 +394,11 @@ function Cull({
       } else if (k.toLowerCase() === "f") {
         e.preventDefault();
         onFull(focus);
+      } else if (k.toLowerCase() === "s") {
+        // alpha.12 row 5: S stars the focused take, as Gallery
+        e.preventDefault();
+        const id = item.candidates[focus].take_id;
+        void setStarred(id, !peekTake(id)?.starred).catch((x) => onError(message(x)));
       } else if (k.toLowerCase() === "j" || k.toLowerCase() === "k") {
         e.preventDefault();
         onRow(k.toLowerCase() === "j" ? 1 : -1);
@@ -454,17 +461,19 @@ function Cull({
               }}
               onDoubleClick={() => onFull(i)}
               // plan 56: the take's menu, the shared take dialogs
-              onContextMenu={(e) =>
+              onContextMenu={(e) => {
+                const g = takeGroups(
+                  { id: c.take_id, kind: c.kind, title: `Row ${item.row} · take ${i + 1}` },
+                  { onError, starKeys: "S" },
+                );
                 openMenu(e, {
                   title: `Take ${i + 1}`,
-                  // the shared group order (Menus 1.2): Run, Take, then Download under Organise
+                  // the shared group order (Menus 1.2): Run, Take, then Star (S; alpha.12 row 5) and Download
                   items: menuGroups({
-                    ...takeGroups({
-                      id: c.take_id,
-                      kind: c.kind,
-                      title: `Row ${item.row} · take ${i + 1}`,
-                    }),
+                    run: g.run,
+                    take: g.take,
                     organise: [
+                      ...g.organise,
                       c.kind === "audio" &&
                         audioDownloadItem(
                           { id: "take.download", label: "Download", icon: Download },
@@ -473,8 +482,8 @@ function Cull({
                         ),
                     ],
                   }),
-                })
-              }
+                });
+              }}
             >
               <img
                 loading="lazy"

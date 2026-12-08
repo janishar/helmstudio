@@ -204,7 +204,7 @@ describe("right-click menus (frame 9)", () => {
     const img = await within(d).findByRole("img", { name: "Fox at dusk · take 2" });
     rightClick(img);
     expect(document.querySelector(".cm .hd")?.textContent).toBe("Fox at dusk · take 2");
-    expect(level(0)).toEqual(["Open", "Use in", "Show in Gallery"]);
+    expect(level(0)).toEqual(["Open", "Use in", "Show in Gallery", "Star"]);
     fireEvent.click(item("Use in"));
     await waitFor(() =>
       expect(level(1)).toEqual([

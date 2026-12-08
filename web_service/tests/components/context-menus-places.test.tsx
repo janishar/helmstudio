@@ -171,9 +171,11 @@ describe("Timeline", () => {
       "Mark clip as range",
       "Leave a gap",
       "Use in",
+      "Star", // alpha.12 row 5 (ContextMenus frame 29): no key, S is Split
       "Turn off",
       "Remove clip",
     ]);
+    expect(item("Star").querySelector("kbd")).toBeNull();
     expect(why(item("Split at playhead"))).toBe("The playhead is not on this clip");
     expect(clip("c").getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(item("Replace with another take"));

@@ -380,3 +380,30 @@ def test_the_assistant_deletes_a_take_after_its_card(api, anon, assistant):
     wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
     assert api.get(f"{STUDIO}/takes/{take}").status_code == 404
     ok(api.delete(url), 204)
+
+
+def test_the_assistant_stars_a_take_with_no_card(api, anon, assistant):
+    """alpha.12 row 5 (owner: "ability to mark any meadi as favourite anywhere"): star_take, a studio-served tool
+    with no card, sets the take's star."""
+    take = upload(api, anon, png_bytes(64, 64), filename="fox.png")["id"]
+    fake(
+        "POST",
+        "/__script",
+        {
+            assistant: [
+                {
+                    "content": "Starring.",
+                    "tool_calls": [{"tool": "star_take", "args": {"take_id": take, "on": True}}],
+                },
+                {"content": "Starred the fox."},
+            ]
+        },
+    )
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "star the fox",
+                                         "screen": screen()}), 202)  # fmt: skip
+    wait_for(lambda: ok(api.get(url))["state"] == "idle", timeout=60, what="the answer")
+    assert not [e for e in ok(api.get(url))["entries"] if e["kind"] == "card"]
+    assert ok(api.get(f"{STUDIO}/takes/{take}"))["starred"] is True
+    ok(api.delete(url), 204)

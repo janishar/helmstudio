@@ -1235,7 +1235,10 @@ export function TimelineEditor({ id }: { id?: string }) {
     } else if (ti > 0) {
       const others = audioTracks.filter((t) => t.name !== doc.tracks[ti].name);
       const newName = `A${doc.tracks.length + 1}`;
-      const g = take && !c.offline ? takeGroups(take) : { run: [], take: [] }; // plan 56
+      const g =
+        take && !c.offline
+          ? takeGroups(take, { onError: setError })
+          : { run: [], take: [], organise: [] }; // plan 56; alpha.12 row 5: Star
       // the shared group order (Menus 1.2)
       items = menuGroups({
         run: [
@@ -1327,6 +1330,7 @@ export function TimelineEditor({ id }: { id?: string }) {
               onPick: inspect("use"),
             },
         ],
+        organise: g.organise,
         end: [offItem, ...edit.slice(-1)],
       });
     } else if (!c.take_id) {
@@ -1352,7 +1356,10 @@ export function TimelineEditor({ id }: { id?: string }) {
     } else {
       const made = !!take?.workflow_id && !c.offline;
       const offerKey = (o: S<"TakeOffer">) => `${o.workflow_id} ${o.param}`;
-      const g = take && !c.offline ? takeGroups(take) : { run: [], take: [] }; // plan 56
+      const g =
+        take && !c.offline
+          ? takeGroups(take, { onError: setError })
+          : { run: [], take: [], organise: [] }; // plan 56; alpha.12 row 5: Star
       // the shared group order (Menus 1.2)
       const build = (offers: S<"TakeOffer">[] | null): Item[] =>
         menuGroups({
@@ -1495,6 +1502,7 @@ export function TimelineEditor({ id }: { id?: string }) {
                 ],
               },
           ],
+          organise: g.organise,
           end: [offItem, ...edit.slice(-1)],
         });
       return {

@@ -6538,6 +6538,10 @@ the tools' cards plus `delete` (Clear all; from 1.134 `delete_take` wears it too
 kind and place, tag `can't be undone`, and its Yes runs the take's DELETE; owner, alpha.11 row 9: "I can't delete
 takes"; from 1.135 an untitled take's card is its kind and place, never its id, and the Yes is kept with the call as
 Magic's are, so a replayed Yes answers what the first did and deletes nothing twice); from 1.87 the tag `board` (`changes the board`) on Magic's `board_edit`.
+`star_take {take_id, on}` (alpha.12 row 5, the Assistant and helm mcp) sets a take's star through `PATCH
+…/takes/{take_id}` `{starred}` with no card (another star undoes it; another user's take is 404) and answers
+`{take_id, starred}`; the menus' `take.star` (Star / Unstar) is on Gallery, Create, Magic (a take), the Timeline (a
+clip) and batches (a Pick tile).
 
 ### Assistant: the screen summary (API 1.118; plan 46 phase 1, owner 2026-11-29: "yes build it"; normative)
 

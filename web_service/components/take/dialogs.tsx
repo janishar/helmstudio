@@ -3,9 +3,9 @@
 // opened from any screen's take menu through takeActions (Gallery, Create, Magic, Timeline, batch review); plan 59
 // phase 4 adds a code take's Edit code shot…, Re-render… and Download code.
 import { useSyncExternalStore } from "react";
-import { Columns2, Download, FileText, Pencil, RefreshCw, Save } from "lucide-react";
+import { Columns2, Download, FileText, Pencil, RefreshCw, Save, Star } from "lucide-react";
 import type { S } from "@/lib/api";
-import { useTakes } from "@/lib/take-cache";
+import { peekTake, setStarred, useTakes } from "@/lib/take-cache";
 import { isUpscaled, UPSCALE_WORKFLOWS } from "@/lib/upscale";
 import { isRevoiced, REVOICE_WORKFLOWS } from "@/lib/revoice";
 import { Modal } from "@/components/kit";
@@ -87,6 +87,8 @@ export type TakeRef = {
   of?: string;
   /** a code shot's take (Take.code; a Timeline take has only its workflow) */
   code?: unknown;
+  /** absent (a Timeline, Magic or batch take): the take known here (take-cache) */
+  starred?: boolean;
 };
 
 const MADE_FROM = [...UPSCALE_WORKFLOWS, ...REVOICE_WORKFLOWS];
@@ -133,14 +135,34 @@ export function takeActions(
 }
 
 /** The take rows in the shared group order (Menus 1.2): a code take's Re-render… under Run; What went in, Compare
- * with original, Edit code shot… and Download code under Take. */
+ * with original, Edit code shot… and Download code under Take; Star under Organise (alpha.12 row 5). */
 export function takeGroups(
   t: TakeRef,
-  o: { went?: () => void; onError?: (msg: string) => void } = {},
-): { run: MenuItem[]; take: MenuItem[] } {
+  o: { went?: () => void; onError?: (msg: string) => void; starKeys?: string } = {},
+): { run: MenuItem[]; take: MenuItem[]; organise: MenuItem[] } {
   const all = takeActions(t, o);
   const run = all.filter((x) => x.id === "take.code_rerender");
-  return { run, take: all.filter((x) => !run.includes(x)) };
+  return {
+    run,
+    take: all.filter((x) => !run.includes(x)),
+    organise: [starItem(t, { keys: o.starKeys, onError: o.onError })],
+  };
+}
+
+/** Star / Unstar (take.star; ContextMenus frame 29, as Gallery's): from the take's own starred, else the one known
+ * here. It sets what its label says, so a take not read yet (shown as Star) is starred, never unstarred. */
+export function starItem(
+  t: Pick<TakeRef, "id" | "starred">,
+  o: { keys?: string; onError?: (msg: string) => void } = {},
+): MenuItem {
+  const on = t.starred ?? peekTake(t.id)?.starred ?? false;
+  return {
+    id: "take.star",
+    label: on ? "Unstar" : "Star",
+    icon: Star,
+    keys: o.keys,
+    onPick: () => void setStarred(t.id, !on).catch((e) => o.onError?.(message(e))),
+  };
 }
 
 /** "Save as… ›" (Menus 1.2): element, look and pipeline in one submenu; none when it holds nothing. */

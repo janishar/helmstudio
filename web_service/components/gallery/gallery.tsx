@@ -2093,6 +2093,7 @@ export function Gallery({
           take={current}
           pos={`${visible.findIndex((t) => t.id === current.id) + 1} / ${visible.length}${next ? "+" : ""}`}
           onMenu={(e) => takeMenu(e, current)}
+          onStar={replace}
           onClose={() => setFull(false)}
           onStep={(d) => {
             const i = visible.findIndex((t) => t.id === current.id) + d;

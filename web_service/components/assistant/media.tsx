@@ -24,6 +24,7 @@ import { useTakePages } from "@/components/gallery/gallery";
 import { useGridWindow } from "@/components/gallery/window";
 import { FullScreen } from "@/components/media";
 import { WhatWentIn } from "@/components/take/what-went-in";
+import { starItem } from "@/components/take/dialogs";
 import { addToTimeline } from "@/components/timeline/add";
 import { useSkills } from "@/components/assistant/skills";
 import { message } from "@/lib/api";
@@ -112,6 +113,9 @@ export function TakeMedia({ id }: { id: string }) {
         icon: Images,
         onPick: () => router.push(`/gallery?take=${encodeURIComponent(take.id)}`),
       },
+      "-",
+      // alpha.12 row 5 (ContextMenus frame 29): its card follows through take-cache; no id, as this menu's rows
+      { ...starItem(take, { onError: setError }), id: undefined },
     ] as Item[],
   });
   /** a menu that fills in once the take's offers are read */

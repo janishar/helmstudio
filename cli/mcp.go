@@ -384,9 +384,22 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 			return s.send(ctx, http.MethodPost, "/timelines/"+in.esc("timeline_id")+"/clips", in.pick("take_ids", "track"), http.StatusOK)
 		}),
 		"export_timeline": s.exportTimeline,
-		"delete_take":     del("/takes/", "take_id"),
-		"delete_run":      del("/runs/", "run_id"),
-		"delete_session":  del("/sessions/", "session_id"),
+		"star_take": plain(func(ctx context.Context, in args) (any, error) { // alpha.12 row 5
+			raw, err := s.send(ctx, http.MethodPatch, "/takes/"+in.esc("take_id"), map[string]any{"starred": in["on"]}, http.StatusOK)
+			if err != nil {
+				return nil, err
+			}
+			var t struct {
+				Starred bool `json:"starred"`
+			}
+			if err := json.Unmarshal(raw, &t); err != nil {
+				return nil, err
+			}
+			return map[string]any{"take_id": in.str("take_id"), "starred": t.Starred}, nil
+		}),
+		"delete_take":    del("/takes/", "take_id"),
+		"delete_run":     del("/runs/", "run_id"),
+		"delete_session": del("/sessions/", "session_id"),
 	}
 	maps.Copy(h, s.magicHandlers())
 	return h
