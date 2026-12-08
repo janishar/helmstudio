@@ -1,5 +1,7 @@
 # Plan 64 · Mixer (candidate)
 
+**Scheduled for alpha.13 row 7** (owner, 2026-12-08: "plan our mixer for the next alpha"). Board first, then the open points one at a time.
+
 Candidate, not scheduled. Owner, 2026-12-08: "i want to add mixer new feature like magic - from
 https://github.com/mainza-ai/milimomusic help me know the feasiblity we will port the ui as it it with our light theme
 changes". Evaluation only; nothing built.
