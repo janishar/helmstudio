@@ -176,7 +176,7 @@ describe("a pipeline (frame 8)", () => {
     );
     rightClick(await card("judge"));
     expect(header()).toBe("Judge");
-    expect(labels()).toEqual(["Rename", "Duplicate", "Delete step"]);
+    expect(labels()).toEqual(["Rename", "Duplicate", "Disconnect", "Remove"]);
     fireEvent.click(item("Rename"));
     const input = screen.getByLabelText("Title on the card");
     fireEvent.change(input, { target: { value: "Keep the best" } });
@@ -188,7 +188,11 @@ describe("a pipeline (frame 8)", () => {
     expect(now.nodes.judge_2?.kind).toBe("judge");
 
     rightClick(await card("judge"));
-    fireEvent.click(item("Delete step"));
+    fireEvent.click(item("Disconnect"));
+    expect(now.edges.some(([f, t]) => f === "judge" || t === "judge")).toBe(false);
+    expect(now.nodes.judge).toBeTruthy();
+    rightClick(await card("judge"));
+    fireEvent.click(item("Remove"));
     expect(now.nodes.judge).toBeUndefined();
 
     const pane = document.querySelector(".react-flow__pane")!;

@@ -1435,6 +1435,26 @@ export function removePipelineNodes(doc: PDoc, ids: string[]): PDoc {
   return { ...doc, nodes, edges };
 }
 
+/** Disconnect (plan 62 PD3): the nodes stay, every edge out of them and into them goes (a route to one is dropped, a
+ * gate's or judge's fail or then to one falls back to its pass, a pass to one drops the edge). */
+export function isolateNodes(doc: PDoc, ids: string[]): PDoc {
+  const gone = new Set(ids);
+  const edges: PEdge[] = [];
+  for (const [from, to] of doc.edges) {
+    if (gone.has(from)) continue;
+    if (typeof to === "string") {
+      if (!gone.has(to)) edges.push([from, to]);
+    } else if ("routes" in to) {
+      const routes = Object.fromEntries(Object.entries(to.routes).filter(([, t]) => !gone.has(t)));
+      if (Object.keys(routes).length) edges.push([from, { ...to, routes }]);
+    } else if (!gone.has(to.pass))
+      edges.push(
+        gone.has(to.fail) || (to.then && gone.has(to.then)) ? [from, to.pass] : [from, to],
+      );
+  }
+  return { ...doc, edges };
+}
+
 /** Positions remembered in the document. */
 export function movePipelineNodes(doc: PDoc, positions: Record<string, Pos>): PDoc {
   const nodes = { ...doc.nodes };

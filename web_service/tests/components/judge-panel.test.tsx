@@ -117,6 +117,23 @@ const test = {
   created_at: "2026-11-20T10:00:00Z",
 };
 
+describe("plan 62 P3, P4, PD3: the editor's header and inspector", () => {
+  it("the breadcrumb, Saved and Run ⌘↵ in the header; Kind Title ⋯ on a node; the empty inspector's keys", () => {
+    const { panel } = open();
+    const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(crumbs).getByRole("link", { name: "Pipelines" }).getAttribute("href")).toBe(
+      "/pipelines",
+    );
+    expect(screen.getByText("Saved")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Run / })).toBeTruthy();
+    expect(within(panel).getByText("Judge", { selector: "span" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: /^More for / })).toBeTruthy();
+    act(() => canvas.at(-1)!.onSelect(null));
+    expect(within(panel).getByText("Edits change new batches only")).toBeTruthy();
+    expect(panel.textContent).toContain("Add");
+  });
+});
+
 describe("the Judge panel (PipelineGraph board)", () => {
   it("has only the board's controls and the four tiles from the pipeline's data", () => {
     const { panel } = open();

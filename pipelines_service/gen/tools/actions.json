@@ -1468,6 +1468,11 @@
       "node"
      ]
     },
+    "node.disconnect": {
+     "on": [
+      "node"
+     ]
+    },
     "node.delete": {
      "on": [
       "node"

@@ -185,7 +185,7 @@ export function editorTools(c: EditorCtx): ScreenSpec {
           goes.length > 1 ? `Delete ${goes.length} steps: ${goes.join(", ")}` : `Delete · ${line}`,
           goes.join(", "),
           "The pipeline's other steps; ⌘Z takes it back before you save",
-          "The same as Delete step on the canvas.",
+          "The same as Remove on the canvas.",
           async () => (pick(f!.item), done(`Deleted · ${line}`)),
         );
       pick(f!.item, value);
