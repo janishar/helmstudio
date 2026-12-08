@@ -30,6 +30,7 @@ FLAGS = [
     "--use-angle=swiftshader",
     "--enable-unsafe-swiftshader",
     "--ignore-gpu-blocklist",
+    "--disable-partial-raster",  # as the render (runner_service packs/code/code.py)
     "--js-flags=--max-old-space-size=1536",
     "--disable-background-networking",
     "--no-pings",

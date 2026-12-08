@@ -14,7 +14,7 @@
     Blueprint: { ground: "#163A6B", ink: "#EAF2FF", accents: ["#FFFFFF", "#9CC9FF", "#FFD36E", "#7FE0D4"] },
   };
   const FONT = "VectorType";
-  const MAX_PARTS = 240; // animated parts; the smallest past this move as one "detail" part
+  const MAX_PARTS = 240; // animated parts; the smallest past this move in "detail" runs (paint order kept)
   const MAX_POINTS = 96, MIN_POINTS = 24; // outline samples a part (Morph)
   const MAX_GROUPS = 12;
   const SHAPES = new Set(["path", "rect", "circle", "ellipse", "line", "polyline", "polygon"]);
@@ -24,7 +24,9 @@
   const DROP = new Set(["script", "foreignObject", "iframe", "animate", "animateTransform", "animateMotion",
     "animateColor", "set", "audio", "video", "a"]);
   const STYLE = ["fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap",
-    "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray"];
+    "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "paint-order", "clip-path", "mask",
+    "filter", "marker-start", "marker-mid", "marker-end"];
+  const REMOTE = /url\(\s*["']?(?!#)|@import/i; // anything that would fetch: only #id references stay
   const TYPE = ["font-family", "font-size", "font-weight", "font-style", "letter-spacing", "text-anchor",
     "dominant-baseline"];
 
@@ -56,21 +58,24 @@
     return m ? 0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3] : 128;
   };
 
-  // only what draws: no scripts, events, links out, embedded pages or SMIL clocks
+  // only what draws: no scripts, events, links out, remote url()s, embedded pages or SMIL clocks
   function sanitise(root) {
     for (const e of Array.from(root.querySelectorAll("*"))) {
-      if (DROP.has(e.localName)) {
+      if (DROP.has(e.localName) || (e.localName === "style" && REMOTE.test(e.textContent))) {
         if (e.localName === "a") e.replaceWith(...e.childNodes); else e.remove();
         continue;
       }
       for (const a of Array.from(e.attributes)) {
         const href = a.localName === "href";
-        if (a.name.toLowerCase().startsWith("on") || (href && !/^(#|data:image\/(png|jpeg|webp|gif);)/i.test(a.value))) {
+        if (a.name.toLowerCase().startsWith("on") || (href && !/^(#|data:image\/(png|jpeg|webp|gif);)/i.test(a.value)) ||
+          (!href && REMOTE.test(a.value))) {
           e.removeAttribute(a.name);
         }
       }
     }
-    for (const a of Array.from(root.attributes)) if (a.name.toLowerCase().startsWith("on")) root.removeAttribute(a.name);
+    for (const a of Array.from(root.attributes)) {
+      if (a.name.toLowerCase().startsWith("on") || REMOTE.test(a.value)) root.removeAttribute(a.name);
+    }
   }
 
   function apply(m, x, y) {
@@ -106,16 +111,28 @@
     if (!src || src.localName !== "svg" || doc.getElementsByTagName("parsererror").length) return null;
     const user = document.importNode(src, true);
     sanitise(user);
-    user.setAttribute("style", "position:absolute;left:0;top:0;opacity:0;pointer-events:none");
+    user.style.cssText += ";position:absolute;left:0;top:0;opacity:0;pointer-events:none"; // its own style kept (inherited)
     document.body.appendChild(user); // laid out once, here only, then removed
     const inv = user.getScreenCTM().inverse();
     // gradients, patterns, clips and symbols the parts point at, kept as they are
     for (const d of user.querySelectorAll("defs, linearGradient, radialGradient, pattern, clipPath, mask, symbol, marker, filter")) {
       if (!d.closest("defs") || d.localName === "defs") {
         const keep = d.localName === "defs" ? Array.from(d.children) : [d];
-        for (const k of keep) if (k.localName !== "style") defs.appendChild(k.cloneNode(true));
+        for (const k of keep) {
+          if (k.localName === "style") continue;
+          const c = defs.appendChild(k.cloneNode(true));
+          // the <style> is not copied: bake each stop's colour from it now
+          const from = k.querySelectorAll("stop"), to = c.querySelectorAll("stop");
+          from.forEach((s, i) => {
+            const cs = getComputedStyle(s);
+            to[i].setAttribute("stop-color", cs.getPropertyValue("stop-color"));
+            to[i].setAttribute("stop-opacity", cs.getPropertyValue("stop-opacity"));
+          });
+        }
       }
     }
+    // art wholly outside the viewBox (an export's artboard leftovers) is skipped
+    const vb = user.viewBox && user.viewBox.baseVal && user.viewBox.baseVal.width > 0 ? user.viewBox.baseVal : null;
     const leaves = [];
     for (const e of user.querySelectorAll("*")) {
       if (!LEAVES.has(e.localName)) continue;
@@ -136,9 +153,11 @@
       for (let a = e; a && a !== user; a = a.parentElement) op *= parseFloat(getComputedStyle(a).opacity) || 0;
       if (op <= 0) continue;
       const m = inv.multiply(e.getScreenCTM());
+      const box = boxOf(m, b);
+      if (vb && (box.x > vb.x + vb.width || box.y > vb.y + vb.height || box.x + box.w < vb.x || box.y + box.h < vb.y)) continue;
       const chain = [];
       for (let a = e; a && a !== user; a = a.parentElement) chain.unshift(a);
-      leaves.push({ e, cs, m, op, b, box: boxOf(m, b), chain });
+      leaves.push({ e, cs, m, op, b, box, chain });
     }
     if (!leaves.length) { user.remove(); return []; }
     // groups: the shallowest level of the user's own <g>s that splits the parts in two or more
@@ -154,7 +173,8 @@
     }
     const G = keys.size;
     for (const l of leaves) l.group = Math.floor((l.group * Math.min(G, MAX_GROUPS)) / G);
-    // the biggest parts animate one by one; the rest, past the cap, move together as one detail part
+    // the biggest parts animate one by one; the rest, past the cap, move in detail parts: one a run of consecutive
+    // leaves, each in its place, so the paint order stays the SVG's
     const byArea = leaves.map((l, i) => i).sort((a, b) => leaves[b].box.w * leaves[b].box.h - leaves[a].box.w * leaves[a].box.h);
     const own = new Set(byArea.slice(0, leaves.length > MAX_PARTS ? MAX_PARTS - 1 : MAX_PARTS));
     const parts = [];
@@ -163,6 +183,8 @@
       const c = l.e.cloneNode(l.e.localName === "text");
       for (const a of ["class", "style", "id"]) c.removeAttribute(a);
       for (const k of STYLE) c.setAttribute(k, l.cs.getPropertyValue(k));
+      const blend = l.cs.getPropertyValue("mix-blend-mode");
+      if (blend && blend !== "normal") c.style.mixBlendMode = blend;
       if (l.e.localName === "text") for (const k of TYPE) c.setAttribute(k, l.cs.getPropertyValue(k));
       c.setAttribute("opacity", r2(l.op));
       const m = l.m;
@@ -182,8 +204,12 @@
           }
         }
         parts.push(p);
+        detail = null;
       } else {
-        if (!detail) detail = { nodes: [], box: null, group: MAX_GROUPS, shape: false, op: 1, fill: "none", stroke: "none", text: "" };
+        if (!detail) {
+          detail = { nodes: [], box: null, group: MAX_GROUPS, shape: false, op: 1, fill: "none", stroke: "none", text: "" };
+          parts.push(detail);
+        }
         detail.nodes.push(c);
         const b = l.box, d = detail.box;
         detail.box = d ? { x: Math.min(d.x, b.x), y: Math.min(d.y, b.y),
@@ -191,7 +217,6 @@
       }
     });
     user.remove();
-    if (detail) parts.push(detail);
     return parts;
   }
 
@@ -264,7 +289,7 @@
     const size = o.size || 0.6;
     const title = String((cfg.texts && cfg.texts.title) || "").trim();
     const r = rng(cfg.seed || 1);
-    const ground = el("rect", { x: 0, y: 0, width: W, height: H, fill: pal.ground }, svg);
+    el("rect", { x: 0, y: 0, width: W, height: H, fill: pal.ground }, svg);
     const defs = el("defs", {}, svg);
     const fit = el("g", {}, svg);
     // the input: the first SVG, else the first picture; no input, the title as type
@@ -276,7 +301,9 @@
       try { parts = partsFromSvg(await (await fetch(svgPath)).text(), defs); } catch (e) { parts = null; }
       if (!parts) console.warn("Vector: the SVG input does not parse; drawing the title");
     }
-    if (!parts && picPath) parts = await partFromPicture(picPath);
+    if (!parts && picPath) {
+      try { parts = await partFromPicture(picPath); } catch (e) { console.warn("Vector: the picture does not load; drawing the title"); }
+    }
     const typeOnly = !parts;
     if (typeOnly) parts = title ? partsFromTitle(title, svg, pal, colour) : [];
 
@@ -393,7 +420,7 @@
           p.dy = (Math.sin(ang) * H * 0.6) / k;
           p.spin = (r() - 0.5) * 0.5;
         });
-        EV.push({ t: at, type: "hit" });
+        if (!EV.some((e) => e.t === at)) EV.push({ t: at, type: "hit" });
       });
     }
     const end = parts.reduce((m, p) => Math.max(m, p.t0 + p.d + (p.fade || 0)), begin);
@@ -413,7 +440,7 @@
     const said = typeOnly ? [] : parts.filter((p) => p.text).map((p) => ({ t: p.t0 + p.d, text: p.text }));
 
     Object.assign(helm, { cfg, W, H, k, pal, motion, beat, parts, titleNode, titleAt, typeOnly, title, shownAt, said,
-      ground, flip: 0, DUR, tc: { c: [null, null] } });
+      DUR, tc: { c: [null, null] } });
     window.DUR = DUR;
     window.EV = EV.sort((a, b) => a.t - b.t);
     helm.ready = true;
@@ -469,17 +496,13 @@
       const grow = easeOut(x / 0.2), q = easeInOut((x - 0.2) / 0.65), hand = clamp((x - 0.85) / 0.15);
       put(p, 0, p.wrap, "transform", moved(p, r2(grow), 0, 0, 0));
       put(p, 6, p.proxy, "opacity", r2(p.op * (1 - hand)));
-      if (hand < 1) put(p, 5, p.proxy, "d", morphD(p, q));
+      if (hand < 1 && p.q !== q) { p.q = q; put(p, 5, p.proxy, "d", morphD(p, q)); } // the string built only when q moves
       put(p, 2, p.node, "opacity", r2(p.op * hand));
     }
   }
 
   window.render = function (t) {
     const h = helm;
-    // the whole frame repaints every call: the ground's width (off the edge, never seen) flips, so a GPU's partial
-    // raster never keeps edges from an earlier frame (the same t, the same pixels, in any order)
-    h.flip ^= 1;
-    h.ground.setAttribute("width", h.W + h.flip);
     for (let i = 0; i < h.parts.length; i++) part(h, h.parts[i], t);
     if (h.titleNode) {
       const x = easeOut((t - h.titleAt) / (h.beat * 2));

@@ -14,8 +14,8 @@ starter with `edit_file`, or rewrite a file whole with `write_file`.
 This guide is a design guide, not a limit on what the shot shows. Its subjects, settings and worlds are defaults: if
 the prompt asks for something else, make that in this style's look. The look (palette, textures, type, motion,
 camera, sound) is the style; change a part of it only where the prompt asks in so many words ("in red tones").
-Always fixed: the page rules, and safety: no brands, logos or trademarks; no real person's likeness; no names,
-credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
+Always fixed: the page rules, and safety: no logo, brand or trademark the user didn't give, and never one drawn
+yourself; no real person's likeness; no names, credits or dates the user didn't give (names in the prompt or scene brief are given); never a copy of a specific
 film, game, character, artwork or a named artist's look.
 
 Here the mark is the user's: animate only the SVG they gave, as it is. Never draw, trace or rebuild a logo, brand or
@@ -33,8 +33,6 @@ a ™ the SVG does not have. No SVG: the title as type, nothing else.
 - Parse, measure and make every random choice in `setup()`, from `seed` (the starter's `rng`). `render(t)` only sets
   attributes on nodes `setup()` made: no parsing, no `getBBox`, `getTotalLength` or other layout reads, no new nodes,
   no arrays built a frame. Set `window.READY = true` last.
-- Keep the ground's width flip at the top of `render(t)`: it makes every call repaint the whole frame, so a GPU's
-  partial raster never leaves an earlier frame's edges (the same `t`, the same pixels).
 - `window.TEXTS(t)` lists the title and the SVG's own text once each is in; `window.EV` lists the hits.
 - Keep your own globals inside the `helm` object.
 - Draw the user's text as text, exactly as typed (case aside).
@@ -44,12 +42,15 @@ a ™ the SVG does not have. No SVG: the title as type, nothing else.
 - The first input whose path ends `.svg` is the mark. A picture that is not an SVG (PNG, JPEG, WebP) is one part,
   shown as itself, never redrawn. Neither: the title as type.
 - `setup()` parses the SVG once (DOMParser) and strips what does not draw: scripts, `foreignObject`, `on*`
-  attributes, SMIL, links out (an `href` is only `#id` or a `data:image/` picture). It lays the SVG out once, hidden,
+  attributes, SMIL, links out (an `href` is only `#id` or a `data:image/` picture), any `url()` but `#id` and any `<style>` that
+  imports or fetches. It lays the SVG out once, hidden,
   to read each part's computed styles (CSS classes included), its whole transform (every `<g>` above it baked into one
-  matrix) and its box, then removes it. Gradients, patterns, clips and symbols are copied over as they are.
+  matrix) and its box, then removes it. Gradients, patterns, clips and symbols are copied over (stop colours baked); art wholly outside the viewBox is
+  skipped.
 - Parts are the leaves (`path`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `text`, `image`, `use`).
   Groups are the user's own `<g>`s at the shallowest level that splits the parts in two or more (at most 12).
-- Caps: 240 parts animate one by one; past that the smallest move together as one detail part. Each shape's outline
+- Caps: 240 parts animate one by one; past that the smallest move in detail parts, one a run of
+  consecutive leaves, so the SVG's paint order holds. Each shape's outline
   is sampled once into a `Float32Array` of 24 to 96 points (Morph). A 1,500-path SVG renders as fast as a 6-path one.
 - A clip, mask or filter on a `<g>` above a part is not kept (on the part itself it is). Say so if the result looks
   off, rather than redrawing the mark.
@@ -110,7 +111,7 @@ beats may replace the tempo grid when you have them).
 - `setup()` reads `helm.json`, loads the font, parses and lays out the SVG once (or sets the title as letters),
   bakes each part, groups and caps them, samples the outlines, recolours, fits the mark, makes each part's wrapper,
   outline (Draw) and proxy (Morph), plans every part's start from the beats, and lists the cues.
-- `render(t)` flips the ground's width, then for each part works out its state at `t` and writes an attribute only
+- `render(t)`, for each part works out its state at `t` and writes an attribute only
   when its value changed (the wrapper's transform and opacity, the part's opacity, the outline's dash offset, the
   proxy's `d` built from the sampled points while it morphs), then the title.
 - Light: under 0.3 ms of script a frame at 1080p even at the 240-part cap; the frame's cost is the browser's paint.
