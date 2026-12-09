@@ -1398,9 +1398,10 @@ export interface paths {
          * @description Stores a pending take (source `upload`, invisible until completed) and signs a single-use `PUT` link for the
          *     key `u/<caller>/uploads/<take_id>.<png|jpg|webp|wav|mp3|m4a>`, valid 15 minutes (`PUT /files/{path}`): `image/png`,
          *     `image/jpeg`, `image/webp` and, from 1.19, `audio/wav` and `audio/mpeg`, from 1.38 `audio/mp4` (an m4a; an
-         *     audio take; `duration_s` required, at most 600 s), at most 50 MB (52428800 bytes). 422 for any other type or
-         *     size ("only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded", "file is larger than 50 MB",
-         *     "audio is longer than 600 s"). A pending upload not completed within an hour is discarded. From 1.38 the web
+         *     audio take; `duration_s` required, at most 600 s), at most 50 MB (52428800 bytes); from 1.159 audio at most
+         *     300 MB (314572800 bytes: a 600 s 48 kHz stereo float WAV). 422 for any other type or size ("only png, jpeg and
+         *     webp images, wav, mp3 and m4a audio or mp4 video can be uploaded", "file is larger than 50 MB", from 1.159
+         *     "audio is larger than 300 MB", "audio is longer than 600 s"). A pending upload not completed within an hour is discarded. From 1.38 the web
          *     optimises a file before this call (contracts/README.md, Optimised uploads): `bytes` is the file it uploads.
          *     From 1.152 `video/mp4` (a video take, alpha.13 row 3): `width`, `height` and `video` (its length at most 600 s,
          *     fps, frames, sound and poster) required, at most 2 GB (2147483648 bytes); the key is
@@ -1507,7 +1508,7 @@ export interface paths {
          *     with its poster beside it (a video), PUT links valid 15 minutes. A parent that is not the owner's ready, live
          *     take is 404. 422 for a kind and type that do not match ("kind and content_type differ"), a missing size
          *     ("an image or a video needs width and height", "a video needs video", "an audio take needs duration_s"), an
-         *     image or audio over 50 MB, an input over 4096 bytes. A pending one not completed within an hour is discarded.
+         *     image over 50 MB, audio over 300 MB (from 1.159; was 50 MB), an input over 4096 bytes. A pending one not completed within an hour is discarded.
          */
         post: operations["studioPluginCreateTake"];
         delete?: never;
@@ -4481,7 +4482,7 @@ export interface paths {
         get: operations["filesGetFile"];
         /**
          * Upload the bytes of a signed upload link (the signature is the auth; no API key)
-         * @description Only reachable through an `upload_url` from `POST /v1/studio/uploads` (images and audio, at most 50 MB) or `POST
+         * @description Only reachable through an `upload_url` from `POST /v1/studio/uploads` (images at most 50 MB, audio from 1.159 at most 300 MB) or `POST
          *     /v1/studio/loras` (`u/<owner>/loras/<lora_id>.safetensors`, `application/octet-stream`, at most 2 GiB). The signature is the lower-case hex
          *     HMAC-SHA256 (the `/files` secret) of `"PUT\n" + path + "\n" + exp + "\n" + bytes + "\n" + ct`; a GET link
          *     (`path + "\n" + exp`) never verifies as a PUT. The request must carry `Content-Type` equal to `ct` and
@@ -7515,7 +7516,7 @@ export interface components {
              * @enum {string}
              */
             content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
-            /** @description at most 52428800 (50 MB); a video at most 2 GB (from 1.152) */
+            /** @description an image at most 52428800 (50 MB); audio at most 314572800 (300 MB, from 1.159; was 50 MB); a video at most 2 GB (from 1.152) */
             bytes: number;
             /** @description from 1.152, a video only (required then): its upright width */
             width?: number;
@@ -7539,7 +7540,7 @@ export interface components {
             duration_s?: number;
             /** @description from 1.79, audio only (with an image it is 422 `only audio has a sound class`): the class of the Create tab or Gallery filter it comes from; absent = voice */
             sound?: components["schemas"]["SoundClass"];
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
         /** @description API 1.38 (contracts/README.md, Optimised uploads): what the web optimises an upload to */
         UploadLimits: {
             /** @description the largest `max` of a `width` or `height` param on any node schema with a `Canvas` output (8192 with MiniMax H3 Image, 4096 with Qwen Image alone); 16384 (the upload cap) when no runner publishes one */
@@ -11075,7 +11076,7 @@ export interface components {
             kind: components["schemas"]["TakeKind"];
             /** @enum {string} */
             content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
-            /** @description an image or audio at most 52428800 (50 MB); a video at most 2 GB */
+            /** @description an image at most 52428800 (50 MB); audio at most 314572800 (300 MB, from 1.159; was 50 MB); a video at most 2 GB */
             bytes: number;
             /** @description an image's or a video's */
             width?: number;

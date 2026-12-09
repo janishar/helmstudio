@@ -367,6 +367,8 @@ export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a"].join(",");
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export const VIDEO_ACCEPT = [...VIDEO_TYPES, ".mp4", ".mov", ".webm", ".m4v"].join(",");
 export const MAX_UPLOAD = 52_428_800;
+/** API 1.159: audio up to 300 MB (a 600 s 48 kHz stereo float WAV). */
+export const MAX_AUDIO_UPLOAD = 314_572_800;
 export const MAX_VIDEO_UPLOAD = 2_147_483_648;
 export const MAX_AUDIO_S = 600;
 
@@ -406,15 +408,12 @@ export function checkFile(
   if (f.size < 1) return "file is empty";
   return null;
 }
-/** The cap on the file that uploads: 50 MB, a video (API 1.152) 2 GB. */
-export const checkSize = (b: Blob, type = "") =>
-  type === "video/mp4"
-    ? b.size > MAX_VIDEO_UPLOAD
-      ? "file is larger than 2 GB"
-      : null
-    : b.size > MAX_UPLOAD
-      ? "file is larger than 50 MB"
-      : null;
+/** The cap on the file that uploads: 50 MB, audio (API 1.159) 300 MB, a video (API 1.152) 2 GB. */
+export function checkSize(b: Blob, type = "") {
+  if (type === "video/mp4") return b.size > MAX_VIDEO_UPLOAD ? "file is larger than 2 GB" : null;
+  if (isAudio(type)) return b.size > MAX_AUDIO_UPLOAD ? "audio is larger than 300 MB" : null;
+  return b.size > MAX_UPLOAD ? "file is larger than 50 MB" : null;
+}
 
 /** A pending upload's state (docs/mock/UploadOptimise.dc.html): optimising (a fraction for audio, none for an
  * image), then uploading; `line` is the tile's mono line ("6000 × 4000", "12.4 → 1.9 MB · WebP", "as is"). */

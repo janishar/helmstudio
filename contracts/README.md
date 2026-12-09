@@ -946,7 +946,8 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   overwrites an object. `POST /v1/studio/uploads/{take_id}/complete` checks size and image header (HEAD + a 64 KB
   range read of the object), records width and height and shows the take. The original is its own thumbnail in API
   1.2; from 1.48 the thumbs media job makes a real one within seconds (Thumbnails). Images (png, jpeg, webp) and, from 1.19, audio (wav, mp3: Media inputs, audio uploads; from 1.38 m4a), at
-  most 50 MB; Kong must let a 50 MB `PUT /files/*` through.
+  most 50 MB; from 1.159 audio at most 300 MB (a 600 s 48 kHz stereo float WAV is about 230 MB; owner 2026-12-09:
+  "increase the cap"), 422 "audio is larger than 300 MB". Kong must let a 300 MB `PUT /files/*` through.
 - **Video uploads** (API 1.152; alpha.13 row 3, backlog "Video uploads from the browser"). `content_type: video/mp4`
   with `width`, `height` and `video {duration_s ≤ 600, fps, frames, has_audio, poster {content_type, bytes, width,
   height}}`, at most 2 GB. The key is `u/<owner>/uploads/<take_id>.mp4` (files_service takes `video/mp4` there and on
@@ -970,7 +971,7 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   - A wav becomes an m4a (AAC-LC, 256 kb/s stereo, 192 kb/s mono; 44.1 or 48 kHz as the source, any other rate
     resampled to 48 kHz), the original when the browser cannot encode AAC. mp3 and m4a upload as they are. A wav
     uploaded for voice cloning (the voice picker's Clone from a clip) is never converted: the clone reads the WAV.
-  - The 50 MB cap applies to the file that uploads (a 120 MB wav may upload as a 20 MB m4a); the type is checked on
+  - The cap (50 MB, audio 300 MB from 1.159) applies to the file that uploads (a 120 MB wav may upload as a 20 MB m4a); the type is checked on
     the file dropped. The pending tile's × stops the conversion or the PUT (a PUT stopped midway leaves a pending
     take, discarded within the hour).
   - (1.152) A video (mp4, mov, webm, anything the browser demuxes: Mediabunny over WebCodecs) uploads as it is when it
@@ -2129,7 +2130,7 @@ unchanged; a video never fills them.
   values as studio checked them (in / out and a span snapped to frames or ms, a trim param's in / out filled), so
   reuse answers exactly what ran.
 - **Audio uploads** (`POST /v1/studio/uploads`): `audio/wav` or `audio/mpeg` (from 1.38 `audio/mp4`, an m4a), at
-  most 50 MB, `duration_s` (≤ 600, what the browser decoded: required for audio, refused for images) → key
+  most 50 MB (300 MB from 1.159), `duration_s` (≤ 600, what the browser decoded: required for audio, refused for images) → key
   `u/<owner>/uploads/<take_id>.wav|.mp3|.m4a` (files_service accepts those types on such keys). Complete checks the
   size and the header (`RIFF….WAVE`; an ID3v2 tag or an MPEG audio frame sync; from 1.38 an `ftyp` box at 0 whose
   major or a compatible brand is `M4A `) and stores `kind: audio`, `width` / `height` null, `audio {duration_s}` as
@@ -7203,7 +7204,7 @@ that reads one of your takes and makes a new one, with no user token and never a
   - `POST /v1/studio/plugin/takes` `PluginTakeCreate` → 201 `PluginTakeUpload`: a pending take, `source: tool`,
     `tool` {plugin (the pass's), tool, input, call (the pass's)}, `made_with` null, `parents` = the takes it was made from (each the
     owner's, ready and live, else 404). Keys as an upload's (`u/<owner>/uploads/<id>.<png|jpg|webp|wav|mp3|m4a>`,
-    at most 50 MB) or an import's video (`u/<owner>/imports/<id>.mp4` and its poster beside it, at most 2 GB), so
+    an image at most 50 MB, audio from 1.159 at most 300 MB) or an import's video (`u/<owner>/imports/<id>.mp4` and its poster beside it, at most 2 GB), so
     files_service needs no new key shape. PUT links valid 15 minutes; not completed within an hour, it is discarded.
   - `POST /v1/studio/plugin/takes/{take_id}/complete` checks the objects as an import's (size, the header of the
     declared type and pixel size; a video's `ftyp` and poster; audio as an upload's) and shows the take; a failed

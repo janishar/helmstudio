@@ -103,7 +103,10 @@ func TestPluginTakeBodies(t *testing.T) {
 		"parents: each a take id, once":   func(b *dto.PluginTakeCreate) { b.Parents = []string{userA, userA} },
 		"input is larger than 4096 bytes": func(b *dto.PluginTakeCreate) { b.Input = json.RawMessage(`{"a":"` + strings.Repeat("x", 5000) + `"}`) },
 		"a video needs video":             func(b *dto.PluginTakeCreate) { b.Kind, b.ContentType, b.Width, b.Height = "video", "video/mp4", 4, 4 },
-		"file is larger than 50 MB":       func(b *dto.PluginTakeCreate) { b.Bytes = dto.MaxUploadBytes + 1 },
+		"audio is larger than 300 MB":     func(b *dto.PluginTakeCreate) { b.Bytes = dto.MaxAudioBytes + 1 },
+		"file is larger than 50 MB": func(b *dto.PluginTakeCreate) {
+			b.Kind, b.ContentType, b.DurationS, b.Width, b.Height, b.Bytes = "image", "image/png", 0, 4, 4, dto.MaxUploadBytes+1
+		},
 		"an image or a video needs width and height": func(b *dto.PluginTakeCreate) {
 			b.Kind, b.ContentType, b.DurationS = "image", "image/png", 0
 		},

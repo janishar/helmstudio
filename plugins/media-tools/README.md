@@ -34,7 +34,7 @@ Without `HELM_API_URL` it calls the call's `X-Helm-Api`, only a loopback address
 ## Limits
 
 ffmpeg runs as an argument list, never through a shell, with fixed codecs; a call has 27 s of work (the Assistant
-waits 30); videos and sounds of at most 10 minutes; images at most 50 MP; a video file at most 2 GB, an image or sound
+waits 30); videos and sounds of at most 10 minutes; images at most 50 MP; a video file at most 2 GB, a sound 300 MB, an image
 50 MB.
 
 ## Test

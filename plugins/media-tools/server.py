@@ -34,7 +34,7 @@ CHECK = {
     n: Draft202012Validator(t["input"], format_checker=FormatChecker()) for n, t in TOOLS.items()
 }
 MAX_BODY = 16_000
-MAX_IN = 2 << 30  # a video at most 2 GB (studio's cap); an image or audio 50 MB
+MAX_IN = 2 << 30  # a video at most 2 GB (studio's cap); audio 300 MB (API 1.159); an image 50 MB
 MAX_SECONDS = 600  # an input's length
 BUDGET = 27.0  # seconds of work per call (pipelines waits 30)
 Image.MAX_IMAGE_PIXELS = 50_000_000  # Pillow refuses past it (DecompressionBombError)
@@ -111,7 +111,7 @@ class Studio:
 
     def fetch(self, take: dict, dest: Path) -> Path:
         """The take's file into dest (at most MAX_IN bytes)."""
-        cap = MAX_IN if take["kind"] == "video" else 50 << 20
+        cap = {"video": MAX_IN, "audio": 300 << 20}.get(take["kind"], 50 << 20)
         if take["bytes"] > cap:
             raise Fail(422, "the take is too large for media tools")
         try:
