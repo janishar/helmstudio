@@ -66,13 +66,13 @@
     ],
     "quick": [
       "compose.instrumental",
-      "compose.plan"
+      "compose.plan",
+      "seed.seed"
     ],
     "inspector": [
       {
         "title": "Advanced",
         "items": [
-          "seed.seed",
           "compose.guidance"
         ]
       }

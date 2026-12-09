@@ -13,7 +13,10 @@ def names(path):
     return {re.split(r"[<>=!~\[ ;]", d, maxsplit=1)[0].lower() for d in deps}
 
 
+CHILD_ENVS = {"sheetsage"}  # a stage's child process (YuE2 Cover's SheetSage2), never a runner: no core
+
+
 def test_envs_have_core_deps():
     core = names(ROOT / "pyproject.toml")
-    for env in sorted((ROOT / "envs").glob("*/pyproject.toml")):
+    for env in sorted(p for p in (ROOT / "envs").glob("*/pyproject.toml") if p.parent.name not in CHILD_ENVS):
         assert not core - names(env), f"{env.parent.name} lacks {core - names(env)}"

@@ -114,7 +114,36 @@
           ]
         }
       ],
-      "sound": "music"
+      "sound": "music",
+      "addons": [
+        {
+          "component": "covers",
+          "title": "Covers",
+          "tag": "SheetSage2",
+          "help": "SheetSage2 with its MERT-v2 encoder: YuE2 Cover writes the source song's melody as a score with it.",
+          "dir": "SheetSage2",
+          "presence": "present",
+          "bytes": 2758855805,
+          "source": {
+            "repo": "m-a-p/SheetSage2",
+            "revision": "fc5537d158e6045d5f45b3410c831fce638ca4c1",
+            "allow_patterns": [
+              "config.json",
+              "processor_config.json",
+              "__init__.py",
+              "*_sheetsage2.py",
+              "*_mert2.py",
+              "model.safetensors",
+              "LICENSE",
+              "THIRD_PARTY_NOTICES.md"
+            ],
+            "licence": "sheetsage2-cc-by-nc",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 2758855805
+          }
+        }
+      ]
     }
   ]
 }

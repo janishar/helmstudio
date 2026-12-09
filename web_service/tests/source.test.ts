@@ -368,6 +368,19 @@ describe("music and sound takes (plan 38, docs/mock/CreateMusicSound.dc.html)", 
     expect(by.Cover).toBeUndefined();
     expect(by.Extend?.family).toBe("echo");
   });
+  it("gives a take with no Cover of its own YuE2 Cover, never in the Mac app (plan 69 decisions 10, 11)", () => {
+    const yue = { ...offer("Cover", "yue2"), workflow_id: "yue2-cover" } as S<"TakeOffer">;
+    const covers = [offer("Cover", "ace-step"), yue];
+    expect(actionOffers(covers, ["Cover"], "minimax-music3").Cover?.family).toBe("yue2");
+    expect(actionOffers(covers, ["Cover"], "ace-step").Cover?.family).toBe("ace-step");
+    expect(actionOffers(covers, ["Cover"], "yue2").Cover?.family).toBe("yue2");
+    (globalThis as { helmDesktop?: unknown }).helmDesktop = {};
+    try {
+      expect(actionOffers(covers, ["Cover"], "yue2").Cover?.family).toBe("ace-step");
+    } finally {
+      delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
+    }
+  });
   it("reads a Repaint range as the board does and keeps its edges in the song, to the ms", () => {
     expect(rangeText(48, 65)).toBe("0:48 – 1:05 · 17 s");
     const v = { start: 10, end: 20 };

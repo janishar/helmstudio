@@ -376,6 +376,31 @@ func TestRegenerateYuE2(t *testing.T) {
 		t.Fatal(run["workflow_id"], flatInputs(run))
 	}
 
+	// plan 69 phase 4: the cover's Plan, checked; a Source over 6:00 refused (the Mixer and POST …/runs alike)
+	if d := ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "plan": "chords"}, 422)["detail"]; d != "plan is melody or full" {
+		t.Fatal(d)
+	}
+	long := e.audioTake(userA, 400)
+	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, long)
+	mix2 := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": []string{long}}, 201)["id"].(string)
+	if d := e.call(userA, "POST", "/v1/studio/mixer/mixes/"+mix2+"/regenerate", map[string]any{"base_revision": 1,
+		"clips": []string{"c1"}, "mode": "cover", "variant": "yue2", "plan": "full"}, 422)["detail"]; d != "Source over 6:00" {
+		t.Fatal(d)
+	}
+	if d := e.call(userA, "POST", "/v1/studio/sessions/"+session+"/runs", map[string]any{"workflow_id": "yue2-cover",
+		"inputs": map[string]any{"repaint.source": map[string]any{"take_id": long}}}, 422)["detail"]; d != "Source over 6:00" {
+		t.Fatal(d)
+	}
+	// Cover… (POST …/use): the source in Source and, from a song run that sang, its lyrics
+	e.exec(`UPDATE takes SET made_with = jsonb_set(made_with, '{inputs,compose.lyrics}', '"[verse]\nla la"') WHERE id = $1`, song)
+	use := e.call(userA, "POST", "/v1/studio/takes/"+song+"/use", map[string]any{"workflow_id": "yue2-cover"}, 200)
+	if in := use["inputs"].(map[string]any); in["compose.lyrics"] != "[verse]\nla la" || in["repaint.source"] == nil {
+		t.Fatal(in)
+	}
+	if in := e.call(userA, "POST", "/v1/studio/takes/"+other+"/use", map[string]any{"workflow_id": "yue2-cover"}, 200)["inputs"].(map[string]any); in["compose.lyrics"] != nil {
+		t.Fatal(in)
+	}
+
 	// the Assistant's card names YuE2
 	e.assistantOn()
 	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)

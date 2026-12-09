@@ -10,6 +10,8 @@ the pack and kept by the runner's residency manager:
   cancel point every half step, a progress step every step.
 - score (workflow yue2-score, plan 69 phase 5): an edited score checked with upstream's ABC checker, failing at once
   with a short reason ("Bar 12: 5 beats"), then wired into compose.
+- transcribe (workflow yue2-cover, plan 69 phase 4): a source song's melody (and chords on Plan Full) as a score, by
+  SheetSage2 in its own env (envs/sheetsage) as a child process that exits before compose loads; wired into compose.
 - decode: YuE2-Vae (float32) in 1,024-frame tiles with 16-frame halos, as the pipeline at its default 24 GB budget;
   48 kHz stereo, PCM 16-bit. A song with a score carries it (`score`: the take's side file, API 1.159).
 
@@ -20,14 +22,18 @@ style made explicit ("Instrumental, …, no vocals…") and the score's section 
 Seeded as upstream: each token phase reseeds its own generator with the seed, and synth draws its noise on the CPU, so
 a seed repeats on the same machine (tests/test_yue2_golden.py)."""
 
+import json
 import logging
+import os
 import re
+import tempfile
 from dataclasses import dataclass
 from functools import lru_cache
+from pathlib import Path
 
 import torch
 
-from core import media
+from core import child, media
 from core.graph import RunError
 from core.loaders_torch import free
 
@@ -108,6 +114,17 @@ def instrumental(abc: str, style: str) -> tuple[str, str, str, str]:
     return score, plan, style + ".", lyrics
 
 
+def wired_plan(abc: str, plan: str) -> str:
+    """The plan a wired score is sung with: Melody stays Melody; Full needs chords to be Full (a melody-only
+    transcription or score sings as Melody)."""
+    from packs.yue2.vendor.abc_tools import parse_abc
+
+    try:
+        return "full" if plan == "full" and parse_abc(abc).voices["Vocal"].chords else "melody"
+    except ValueError, KeyError:  # compose's own checks say why
+        return plan
+
+
 def song_tokens(abc: str | None, lyrics: str) -> int:
     """About how many semantic tokens the song takes (progress only): the score's length at its tempo, else the
     lyrics' (~0.2 s a character, plan 69), 25 a second, within upstream's 200..9,000."""
@@ -124,6 +141,43 @@ def song_tokens(abc: str | None, lyrics: str) -> int:
 
 
 # --- stages
+
+PACK = Path(__file__).resolve().parent
+SHEETSAGE = PACK.parents[1] / "envs/sheetsage/.venv/bin/python"  # make sheetsage (uv sync --project envs/sheetsage)
+COVER_MAX_S = 360  # studio refuses a longer Source first (422 "Source over 6:00")
+TRANSCRIBE_PHASES = {"load": ("loading SheetSage2", "load"), "transcribe": ("transcribing", "transcribe")}
+
+
+def transcribe(ctx, params: dict, inputs: dict) -> dict:
+    """yue2-cover's first stage: the Source's melody as a score (SheetSage2, its MERT-v2 encoder: the add-on "Covers"),
+    in a child process on envs/sheetsage's Python that exits before compose loads (upstream: one after the other).
+    Plan Melody transcribes without chords (upstream's --melody-only), Full with them."""
+    src, model = params["source"], inputs["model"]
+    folder = model.folder("covers")
+    mert = folder / "MERT-v2-FullSong"
+    if not (folder / "model.safetensors").is_file() or not (mert / "model.safetensors").is_file():
+        raise RunError(f"{ctx.node}: Covers not downloaded: Models")
+    if not SHEETSAGE.is_file():
+        raise RunError(f"{ctx.node}: Covers are not set up: make -C runner_service sheetsage")
+    with tempfile.TemporaryDirectory(prefix="sheetsage-") as tmp:
+        tmp = Path(tmp)
+        (tmp / "source").write_bytes(src["data"])
+        try:  # the runner's ffmpeg decodes it; SheetSage2 reads a WAV
+            media.ffmpeg(["-protocol_whitelist", "file", "-i", str(tmp / "source"), "-map", "0:a:0", "-t",
+                          str(COVER_MAX_S), "-ar", "44100", "-ac", "2", "-c:a", "pcm_s16le", str(tmp / "in.wav")])  # fmt: skip
+        except media.MediaError as e:
+            raise RunError(f"{ctx.node}: the take's sound cannot be read ({e})") from None
+        job = {"sheetsage": str(folder), "mert": str(mert), "audio": str(tmp / "in.wav"), "out": str(tmp),
+               "melody_only": params["plan"] != "full", "threads": 4}  # fmt: skip
+        (tmp / "job.json").write_text(json.dumps(job))
+        path = os.pathsep.join(x for x in (str(Path(media.FFMPEG).parent) if media.FFMPEG else "",
+                                           os.environ.get("PATH", "")) if x)  # fmt: skip
+        child.run(ctx, [str(SHEETSAGE), "-I", str(PACK / "child/transcribe.py"), str(tmp / "job.json")], cwd=tmp,
+                  name="sheetsage", phases=TRANSCRIBE_PHASES, idle_s=900, env={"PATH": path})  # fmt: skip
+        abc = (tmp / "score.abc").read_text(encoding="utf-8")
+    log.info("%s: %d characters of score (%s)", ctx.node, len(abc), params["plan"])
+    return {"score": abc}
+
 
 # abc_tools' failures as the Score editor shows them (plan 69 phase 5): "Bar 12: 5 beats"
 SHORT = (
@@ -196,9 +250,12 @@ def compose(ctx, params: dict, inputs: dict) -> dict:
     if not style:
         raise RunError(f"{ctx.node}: describe the song (language, genre, instruments, voice, tempo)")
     tok, config = tokenizer(model.folder("model")), GenerationConfig()
+    if score is not None and plan != "off":
+        plan = wired_plan(score, plan)
     lm = ctx.component(model, "model")
     try:
-        if params["instrumental"]:
+        # a wired score with no words to sing (a cover with its Lyrics empty) is sung as an instrumental
+        if params["instrumental"] or (score is not None and not params["lyrics"].strip()):
             if plan == "off":
                 raise RunError(f"{ctx.node}: Instrumental needs a plan")
             if score is None:  # YuE2 writes the score first, from the style and section tags only

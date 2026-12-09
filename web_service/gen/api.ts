@@ -12249,6 +12249,11 @@ export interface components {
             takes?: 1 | 2;
             /** @description from 1.156: new_part's part (required there; else not allowed) */
             track?: components["schemas"]["LegoTrack"];
+            /**
+             * @description from 1.159: YuE2 Cover's plan (cover with variant yue2; absent: melody): melody keeps the tune, full its chords too; ignored otherwise
+             * @enum {string}
+             */
+            plan?: "melody" | "full";
         };
         /** @description from 1.155: one regenerate as it goes */
         MixRegen: {

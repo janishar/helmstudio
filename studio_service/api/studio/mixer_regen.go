@@ -53,6 +53,9 @@ var yue2Workflows = []string{"yue2", "yue2-cover", "yue2-score"}
 
 const yue2Cover, yue2Whole = "yue2-cover", "YuE2: whole song only"
 
+// yue2CoverMaxS is YuE2 Cover's longest Source (API 1.159): 6 min, YuE2's own cap.
+const yue2CoverMaxS, yue2SourceOver = 360.0, "Source over 6:00"
+
 // legoOf is a stem's part as Lego names it (plan 66: piano is keyboard; `other` has none).
 var legoOf = map[string]string{"vocals": "vocals", "drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "keyboard"}
 
@@ -433,6 +436,9 @@ func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan 
 	if plan.Session, err = splitSession(ctx, tx, ownerID, session); err != nil {
 		return plan, nil, w, err
 	}
+	if id == yue2Cover && songS > yue2CoverMaxS {
+		return plan, nil, w, network.NewUnprocessableError(yue2SourceOver, nil)
+	}
 	plan.Model, plan.Estimate = "yue2", regenEstimate(body.Mode, "yue2", plan.Split, songS, 0)
 	in := map[string]any{}
 	if id == mw.WorkflowID { // the take's own settings, as Reuse (the prompt as typed), a new seed
@@ -471,6 +477,8 @@ func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan 
 				in[nid+".text"] = text
 			case p.Name == "lyrics" && lyrics != nil:
 				in[nid+".lyrics"] = lyrics
+			case n.Kind == "yue2/transcribe" && p.Name == "plan" && body.Plan != nil: // the cover's Plan (API 1.159)
+				in[nid+".plan"] = *body.Plan
 			}
 		}
 	}

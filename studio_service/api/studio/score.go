@@ -16,6 +16,7 @@ import (
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
+	"github.com/helmstudio/studio_service/api/gallery"
 	gallerydto "github.com/helmstudio/studio_service/api/gallery/dto"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/message"
@@ -51,6 +52,32 @@ func scoreRefusal(workflowID string, inputs map[string]any) error {
 		return network.NewUnprocessableError("Score over 64 KB", nil)
 	}
 	return nil
+}
+
+// coverRefusal is yue2-cover's 422 for a Source over 6 min (API 1.159), on POST …/runs before the media checks (its
+// param reads up to 600 s, as any song input; YuE2 sings at most 6 min).
+func coverRefusal(ctx context.Context, tx pgx.Tx, ownerID, workflowID string, inputs map[string]any) error {
+	if workflowID != yue2Cover {
+		return nil
+	}
+	var ids []string // its one media input (transcribe.source), by value: any take it is given
+	for _, v := range inputs {
+		if m, ok := v.(map[string]any); ok {
+			if id, _ := m["take_id"].(string); utility.IsUUID(id) {
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return nil // the media checks name it
+	}
+	rows, err := inputTakes(ctx, tx, ownerID, ids)
+	for _, row := range rows {
+		if t := gallery.Facts(row.ID, row.Kind, row.Width, row.Height, row.Video, row.Audio); t.DurationS > yue2CoverMaxS+0.0005 {
+			return network.NewUnprocessableError(yue2SourceOver, nil)
+		}
+	}
+	return err
 }
 
 // parseScore is abc as the editor reads it: its section markers in order with their first line (from 1), and the

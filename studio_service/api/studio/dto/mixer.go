@@ -48,6 +48,7 @@ type MixRegenerate struct {
 	Variant      *string  `json:"variant"`
 	Takes        *int     `json:"takes"`
 	Track        *string  `json:"track"` // API 1.156: new_part's part (Lego)
+	Plan         *string  `json:"plan"`  // API 1.159: YuE2 Cover's plan (melody, full)
 }
 
 // RegenModes, RegenVias, RegenVariants and LegoTracks are MixRegenerate's values.
@@ -90,6 +91,8 @@ func (b *MixRegenerate) Validate() string {
 		return "takes is 1 or 2"
 	case b.Text != nil && len([]rune(*b.Text)) > 2000:
 		return "text is at most 2000 characters"
+	case b.Plan != nil && *b.Plan != "melody" && *b.Plan != "full":
+		return "plan is melody or full"
 	}
 	for i, c := range b.Clips {
 		if slices.Contains(b.Clips[:i], c) {

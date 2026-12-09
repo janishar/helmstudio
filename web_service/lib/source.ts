@@ -3,6 +3,7 @@
 // the readouts what the runner does with a span, an extension or an audio part (check.py retake_map, extend_map,
 // audio_map); the timeline maps a selection to a take's own time. Pure: no React, no fetch.
 import type { S } from "@/lib/api";
+import { desktop } from "@/lib/desktop";
 import { rnd } from "@/lib/timeline";
 
 type Param = S<"ParamSchema">;
@@ -339,7 +340,14 @@ export function estimateLength(
   for (const [k, v] of Object.entries(inputs)) {
     if (k.endsWith(".seconds") && typeof v === "number")
       return g ? (g.step * Math.max(1, Math.ceil((v * fps) / g.step - 1e-9))) / fps : v;
-    if (v && typeof v === "object" && "start" in v && "end" in v && typeof v.start === "number" && typeof v.end === "number")
+    if (
+      v &&
+      typeof v === "object" &&
+      "start" in v &&
+      "end" in v &&
+      typeof v.start === "number" &&
+      typeof v.end === "number"
+    )
       return v.end - v.start;
     if (v && typeof v === "object" && "take_id" in v && "out" in v && typeof v.out === "number")
       return Math.min(v.out - (typeof v.in === "number" ? v.in : 0), maxS ?? Infinity);
@@ -438,18 +446,25 @@ export function soundCount(
 export const soundActions = (cls: "music" | "sound") =>
   cls === "music" ? ["Repaint", "Cover", "Extend"] : ["Repaint", "Vary", "Extend"];
 
-/** The offer for each action among a take's offers (by `action`): the take's own family's first, else the first. */
+/** YuE2 Cover (plan 69 decision 11): dev and source installs only; the Mac app leaves it out. */
+export const YUE2_COVER = "yue2-cover";
+export const shownOffers = (offers: S<"TakeOffer">[]) =>
+  desktop() ? offers.filter((o) => o.workflow_id !== YUE2_COVER) : offers;
+
+/** The offer for each action among a take's offers (by `action`): the take's own family's first, then YuE2's (a take
+ * with no Cover of its own gets YuE2 Cover: plan 69 decision 10), else the first. */
 export function actionOffers(
   offers: S<"TakeOffer">[],
   actions: string[],
   family?: string,
 ): Record<string, S<"TakeOffer"> | undefined> {
+  const rank = (o: S<"TakeOffer">) => (o.family === family ? 2 : o.family === "yue2" ? 1 : 0);
   return Object.fromEntries(
     actions.map((a) => [
       a,
-      offers
+      shownOffers(offers)
         .filter((o) => o.action === a)
-        .sort((x, y) => +(y.family === family) - +(x.family === family))[0],
+        .sort((x, y) => rank(y) - rank(x))[0],
     ]),
   );
 }

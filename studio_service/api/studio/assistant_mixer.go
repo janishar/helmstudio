@@ -54,6 +54,7 @@ type mixArgs struct {
 	Count   *int     `json:"count"` // its takes (create_mix has a takes of its own)
 	Wait    *bool    `json:"wait"`
 	Track   *string  `json:"track"` // API 1.156: new_part's part
+	Plan    *string  `json:"plan"`  // API 1.159: YuE2 Cover's plan
 }
 
 // mixTool answers one Mixer tool call.
@@ -201,7 +202,7 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 		return *refused
 	}
 	body := &dto.MixRegenerate{BaseRevision: cmp.Or(a.Revision, mix.Revision), Clips: a.Clips, Mode: a.Mode, From: a.From,
-		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count, Track: a.Track}
+		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count, Track: a.Track, Plan: a.Plan}
 	if _, ok := top["to"]; ok {
 		body.To = &a.To
 	}

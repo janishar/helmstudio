@@ -25,14 +25,16 @@ does that on its takes. Mac path is experimental upstream.
 
 ## Modes and tasks
 - **YuE2** (`yue2`): style + lyrics -> one song. [pack]
-- **YuE2 Cover** (`yue2-cover`): a source song -> its melody as a score (SheetSage2) -> sung in a new style; Plan
-  Melody (default, the maker's pick for a new style) or Full. Use the source's words in its section order, or new words
-  with the same syllable counts. [maker]
+- **YuE2 Cover** (`yue2-cover`): a source song (up to 6:00) -> its melody as a score (SheetSage2) -> sung in a new
+  style; Plan `transcribe.plan` Melody (default, the maker's pick for a new style) or Full (keeps the chords). Use the
+  source's words in its section order, or new words with the same syllable counts; empty Lyrics make an instrumental
+  cover. `run_workflow` with `use` puts the take in Source and its own lyrics in Lyrics. Needs the Covers add-on
+  (Models). [maker] [pack]
 - **YuE2 Score** (`yue2-score`): a take's edited score -> a new take. `get_score` reads the score, `render_score`
   renders an edited one. Change notes, chords, tempo (`Q:`) or section order; keep the two voices Vocal and Ins. A
   section moved or cut needs the same change in the lyrics. [maker]
-- **Mixer**: `regenerate_part` new_take on a YuE2 clip reruns YuE2 (new seed); cover with `variant: yue2`. Whole clip
-  only. [pack]
+- **Mixer**: `regenerate_part` new_take on a YuE2 clip reruns YuE2 (new seed); cover with `variant: yue2` (`plan`
+  melody or full). Whole clip only. [pack]
 
 ## Settings
 - **Plan** `compose.plan`: Full plans melody and chords (default, the maker's), Melody plans the melody only, Off

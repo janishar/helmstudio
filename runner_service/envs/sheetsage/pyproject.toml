@@ -1,0 +1,28 @@
+# The SheetSage2 env (plan 69 phase 4, YuE2 Cover's transcription): not a runner env. The yue2 pack's transcribe stage
+# runs packs/yue2/child/transcribe.py on this venv's Python as a child process that exits before the render (core.child).
+# SheetSage2's own requirements.txt at m-a-p/SheetSage2 fc5537d (Python 3.11, torch 2.8, transformers 4.45): they clash
+# with the runner's torch env (Python 3.14, torch 2.15, transformers 5), so it has its own (docs/plan/14-dependencies.md
+# §18.2: a shown clash). Dev and source installs only: the Mac app does not set it up (plan 69 decision 11). From
+# runner_service/:   make sheetsage   (uv sync --project envs/sheetsage)
+[project]
+name = "helmstudio-sheetsage"
+version = "0.1.0"
+description = "helmstudio runner_service, the SheetSage2 child env (YuE2 Cover)"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "torch==2.8.0",
+    "torchaudio==2.8.0",
+    "transformers==4.45.2",
+    "huggingface-hub==0.36.0",
+    "safetensors==0.5.3",
+    "numpy==1.24.3",
+    "scipy==1.13.1",
+    "mir-eval==0.8.2",
+    "pretty-midi==0.2.10",
+    "mido==1.3.3",
+    "setuptools==78.1.1",
+]
+
+[tool.uv]
+package = false
+required-version = "==0.13.8"

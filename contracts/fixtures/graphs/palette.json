@@ -6856,8 +6856,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -6943,8 +6942,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7023,8 +7021,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7113,8 +7110,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7381,6 +7377,69 @@
             }
           ],
           "help": "The weights to load.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "yue2/transcribe",
+          "title": "Transcribe",
+          "family": "yue2",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Source",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 600,
+              "help": "The song to cover, up to 6:00."
+            },
+            {
+              "name": "plan",
+              "type": "enum",
+              "label": "Plan",
+              "default": "melody",
+              "enum": [
+                "melody",
+                "full"
+              ],
+              "option_help": {
+                "melody": "melody only",
+                "full": "melody and chords"
+              },
+              "help": "Melody keeps the tune and lets the new style choose the harmony (the maker's pick); Full keeps the chords too."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "score",
+              "type": "Text"
+            }
+          ],
+          "help": "Writes the source song's melody as a score with SheetSage2 (Plan Full: with its chords), for YuE2 to sing in a new style. Keeps the melody, not the singer or the sound.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load SheetSage2"
+            },
+            {
+              "id": "transcribe",
+              "label": "Transcribe"
+            }
+          ],
+          "peak_gb": "3",
+          "addons": [
+            "covers"
+          ],
           "envs": [
             "torch"
           ]

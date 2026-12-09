@@ -4272,7 +4272,7 @@
       }
     },
     "regenerate_part": {
-      "description": "Make part of a mix's clip again with ACE-Step: repaint a 3-90 s range, cover or new_take (a stem via song, stem or lego), placed as its own clip, a version (one undo); or new_part: a track made by Lego to fit the song in the range, on a new track. Uses GPU: the card shows the estimate.",
+      "description": "Make part of a mix's clip again: repaint a 3-90 s range, cover or new_take (a stem via song, stem or lego) with ACE-Step, or a whole song with YuE2 (variant yue2), as a version; or new_part: a track made by Lego to fit the song in the range. Uses GPU: the card shows the estimate.",
       "mcp_description": "Make part of a mix's clip again (repaint a 3-90 s range, cover, new_take; a stem via song, stem or lego), placed in one revision; or new_part: a track (strings, brass…) made by Lego to fit the song in the range, on a new track. Returns the regen; wait: true waits for the end.",
       "surfaces": [
         "assistant",
@@ -4394,6 +4394,14 @@
               2
             ],
             "description": "takes at once (absent: 1): the other kept as a version"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "melody",
+              "full"
+            ],
+            "description": "cover with variant yue2: melody (absent) keeps the tune, full its chords too"
           },
           "wait": {
             "type": "boolean",

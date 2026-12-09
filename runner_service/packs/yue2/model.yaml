@@ -13,6 +13,7 @@ runtimes:
   torch: {env: torch, devices: [mps, cuda]}   # MPS measured (experimental upstream); CUDA is upstream's baseline, untested here
 licences:                        # the Models card line (plan 69 decision 5)
   yue2-cc-by-nc: {title: "CC BY-NC 4.0 · creators may sell songs", url: https://huggingface.co/m-a-p/YuE2-3B}
+  sheetsage2-cc-by-nc: {title: "CC BY-NC 4.0", url: https://huggingface.co/m-a-p/SheetSage2}
 model:
   help: The weights to load.
   variant: {label: Variant, help: "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-15 GB."}
@@ -35,8 +36,47 @@ components:
   # one checkpoint, two experts: the autoregressive one (plan, song tokens) and the flow-matching one (synth)
   model: {files: model.safetensors, dtype: bf16, precision: [bf16]}
   vae: {dir: YuE2-Vae, files: model.safetensors, dtype: fp32, precision: [fp32]}   # decoder only is loaded
+  # plan 69 phase 4: YuE2 Cover's transcriber, an optional add-on (API 1.36): SheetSage2 with its MERT-v2-FullSong
+  # encoder in a folder inside it, both CC BY-NC 4.0. Read by the transcribe stage's child (envs/sheetsage), never a
+  # residency entry: transcribe names it in `addons`. The download fetches `source`, then `sources` into their `dir`
+  covers:
+    dir: SheetSage2
+    files: [model.safetensors, MERT-v2-FullSong/model.safetensors]
+    dtype: fp32
+    precision: [fp32]
+    addon:
+      title: Covers
+      tag: SheetSage2
+      help: "SheetSage2 with its MERT-v2 encoder: YuE2 Cover writes the source song's melody as a score with it."
+      source: {repo: m-a-p/SheetSage2, revision: fc5537d158e6045d5f45b3410c831fce638ca4c1,
+               allow_patterns: [config.json, processor_config.json, __init__.py, "*_sheetsage2.py", "*_mert2.py",
+                                model.safetensors, LICENSE, THIRD_PARTY_NOTICES.md],
+               licence: sheetsage2-cc-by-nc, must_accept: true, gated: false, bytes: 2758855805}
+      sources:
+        - {repo: m-a-p/MERT-v2-FullSong, revision: ef3b0e441d17b9f6ecd3b031d8d6d2d8f25fc683, dir: SheetSage2/MERT-v2-FullSong,
+           allow_patterns: [config.json, preprocessor_config.json, weights_manifest.json, "*_mert2.py", model.safetensors,
+                            LICENSE, THIRD_PARTY_NOTICES.md]}
 plan_media: {audio: {duration_s: 30, has_audio: true, in: 0, out: 30}}
 stages:
+  # plan 69 phase 4 (workflow yue2-cover): the Source's melody as a score, by SheetSage2 in its own env (a child
+  # process on envs/sheetsage, CPU on the Mac: phase 0b), done before compose loads anything
+  transcribe:
+    title: Transcribe
+    help: "Writes the source song's melody as a score with SheetSage2 (Plan Full: with its chords), for YuE2 to sing in a new style. Keeps the melody, not the singer or the sound."
+    uses: []
+    addons: [covers]
+    inputs: {model: Model}
+    outputs: {score: Text}
+    params:
+      source: {type: media, label: Source, default: null, accepts: [audio], max_s: 600,
+               help: "The song to cover, up to 6:00."}
+      plan: {type: enum, label: Plan, default: melody, enum: [melody, full],
+             option_help: {melody: melody only, full: melody and chords},
+             help: "Melody keeps the tune and lets the new style choose the harmony (the maker's pick); Full keeps the chords too."}
+    phases: [{id: load, label: Load SheetSage2}, {id: transcribe, label: Transcribe}]
+    # measured (phase 0b, a 2:07 song, CPU, 4 threads): 2.5 GB, the child's whole peak; 30 s
+    peak_gb: "3"
+    stall_s: 960                  # the child's own idle limit is 900 s (one long transcribe call)
   # plan 69 phase 5 (workflow yue2-score): an edited score, checked before any weight loads; compose sings it as it is
   score:
     title: Score

@@ -76,6 +76,7 @@ export function RegenPopover({
   const [coverOn, setCoverOn] = useState(yue2CoverNow);
   const [legoModel, setLegoModel] = useState<LegoModel>("base-2b");
   const [takes, setTakes] = useState<1 | 2>(1);
+  const [plan, setPlan] = useState<"melody" | "full">("melody"); // YuE2 Cover's Plan (RG7)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const span = range && ask.clips.every((id) => range.clips.includes(id)) ? range : null;
@@ -176,6 +177,7 @@ export function RegenPopover({
         ...(span && { from: ms(span.from), to: ms(span.to) }),
         ...((mode !== "new_take" || lego) && text.trim() && { text: text.trim() }),
         ...(mode === "cover" && !yue2 && { keep }),
+        ...(mode === "cover" && yue2 && { plan }),
         ...(mode === "new_part" ? { track: part } : stem && { via: v }),
         ...(lego ? legoModel !== "base-2b" && { variant: legoModel } : { variant }),
         takes,
@@ -319,44 +321,55 @@ export function RegenPopover({
             ],
             "Via",
           )}
-        {lego ? (
-          chip(
-            LEGO_MODELS.find(([x]) => x === legoModel)![1],
-            LEGO_MODELS.map(([x, label, note]) => ({
-              id: `model.${x}`,
-              label,
-              meta: x === legoModel ? undefined : note,
-              checked: x === legoModel,
-              onPick: () => setLegoModel(x),
-            })),
-            "Model",
-          )
-        ) : (
-          chip(
-            yue2 ? "YuE2" : VARIANTS.find(([x]) => x === variant)![1],
-            [
-              ...VARIANTS.map(([x, label, note]) => ({
+        {lego
+          ? chip(
+              LEGO_MODELS.find(([x]) => x === legoModel)![1],
+              LEGO_MODELS.map(([x, label, note]) => ({
                 id: `model.${x}`,
                 label,
-                meta: x === variant ? undefined : note,
-                checked: x === variant,
-                onPick: () => setVariant(x),
+                meta: x === legoModel ? undefined : note,
+                checked: x === legoModel,
+                onPick: () => setLegoModel(x),
               })),
-              ...(yueRow
-                ? [
-                    {
-                      id: "model.yue2",
-                      label: "YuE2",
-                      off: span ? "whole song" : undefined,
-                      checked: yue2,
-                      onPick: () => setVariant("yue2"),
-                    },
-                  ]
-                : []),
-            ],
-            "Model",
-          )
-        )}
+              "Model",
+            )
+          : chip(
+              yue2 ? "YuE2" : VARIANTS.find(([x]) => x === variant)![1],
+              [
+                ...VARIANTS.map(([x, label, note]) => ({
+                  id: `model.${x}`,
+                  label,
+                  meta: x === variant ? undefined : note,
+                  checked: x === variant,
+                  onPick: () => setVariant(x),
+                })),
+                ...(yueRow
+                  ? [
+                      {
+                        id: "model.yue2",
+                        label: "YuE2",
+                        off: span ? "whole song" : undefined,
+                        checked: yue2,
+                        onPick: () => setVariant("yue2"),
+                      },
+                    ]
+                  : []),
+              ],
+              "Model",
+            )}
+        {mode === "cover" &&
+          yue2 &&
+          chip(
+            `Plan: ${plan === "full" ? "Full" : "Melody"}`,
+            (["melody", "full"] as const).map((x) => ({
+              id: `plan.${x}`,
+              label: x === "full" ? "Full" : "Melody",
+              meta: x === "full" ? "melody and chords" : "melody only",
+              checked: x === plan,
+              onPick: () => setPlan(x),
+            })),
+            "Plan",
+          )}
         {chip(
           takes === 2 ? "2 takes" : "1 take",
           [1, 2].map((n) => ({

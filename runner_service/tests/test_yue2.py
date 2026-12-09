@@ -176,6 +176,22 @@ def test_a_wired_score_is_sung_as_it_is(fake):
         fake.run(prompt="  ")
 
 
+def test_a_wired_scores_plan_follows_its_chords(fake):
+    """Plan 69 phase 4: Full needs chords (a melody-only transcription sings as Melody); Melody stays Melody."""
+    from packs.yue2.vendor.abc_tools import strip_chords
+
+    melody_only = strip_chords(ABC)
+    assert fake.run(plan="full", score=melody_only).plan == "melody"
+    assert fake.run(plan="full", score=ABC).plan == "full" and fake.run(plan="melody", score=ABC).plan == "melody"
+
+
+def test_a_cover_with_no_lyrics_is_sung_as_an_instrumental(fake):
+    song = fake.run(lyrics="  ", score=ABC)
+    (sem,) = fake.calls  # no plan run: the wired score, moved to Ins
+    moved, cot, style, _ = y.instrumental(ABC, "English, piano pop")
+    assert song.abc == moved and song.plan == cot and style in text(sem["prefix"])
+
+
 def test_instrumental_plans_from_tags_then_sings_the_moved_score(fake):
     song = fake.run(instrumental=True, lyrics="ignored words")
     plan, sem = fake.calls
@@ -252,3 +268,46 @@ async def test_the_consumer_stores_the_score_beside_the_wav_and_names_it():
     key = cmd["data"]["output_prefix"] + "0.abc"
     assert out["score"] == {"key": key, "bytes": 8, "plan": "full"}
     assert c.store.objects[key] == (b"X:1\nK:C\n", "text/plain; charset=utf-8")
+
+
+# --- covers: the transcribe stage (plan 69 phase 4)
+
+
+def test_transcribe_runs_sheetsage_in_its_child_and_hands_the_score_on(tmp_path, monkeypatch):
+    covers = tmp_path / "SheetSage2"
+    (covers / "MERT-v2-FullSong").mkdir(parents=True)
+    model = types.SimpleNamespace(folder=lambda c=None: covers if c == "covers" else tmp_path)
+    ctx = types.SimpleNamespace(node="transcribe", check=lambda: None, progress=lambda *a: None)
+    params = {"source": {"take_id": "t", "data": b"RIFF"}, "plan": "melody"}
+    with pytest.raises(RunError, match="transcribe: Covers not downloaded: Models"):
+        y.transcribe(ctx, params, {"model": model})
+    for f in (covers / "model.safetensors", covers / "MERT-v2-FullSong/model.safetensors"):
+        f.write_bytes(b"x")
+    monkeypatch.setattr(y, "SHEETSAGE", tmp_path / "nope/python")
+    with pytest.raises(RunError, match="Covers are not set up: make -C runner_service sheetsage"):
+        y.transcribe(ctx, params, {"model": model})
+    monkeypatch.setattr(y, "SHEETSAGE", covers / "model.safetensors")  # any file stands in for the venv's python
+    monkeypatch.setattr(y.media, "ffmpeg", lambda args: Path(args[-1]).write_bytes(b"wav"))
+    seen = {}
+
+    def run(ctx, argv, *, cwd, name, phases, idle_s, env):
+        job = json.loads(Path(argv[-1]).read_text())
+        seen.update(job=job, argv=argv, name=name, env=env)
+        (cwd / "score.abc").write_text(ABC)
+
+    monkeypatch.setattr(y.child, "run", run)
+    assert y.transcribe(ctx, params, {"model": model}) == {"score": ABC}
+    assert seen["name"] == "sheetsage" and seen["argv"][1:3] == ["-I", str(y.PACK / "child/transcribe.py")]
+    assert seen["job"]["melody_only"] and seen["job"]["mert"] == str(covers / "MERT-v2-FullSong")
+    y.transcribe(ctx, params | {"plan": "full"}, {"model": model})
+    assert not seen["job"]["melody_only"]
+    if y.media.FFMPEG:  # SheetSage2 shells out to ffmpeg: the runner's own first on PATH
+        assert seen["env"]["PATH"].startswith(str(Path(y.media.FFMPEG).parent))
+
+
+def test_the_cover_workflow_wires_the_transcription_into_compose():
+    w = json.loads((Path(y.__file__).parent / "workflows/yue2-cover.json").read_text())
+    n = w["nodes"]
+    assert (w["action"], n["compose"]["in"]["score"], n["transcribe"]["params"]["plan"]) == (
+        "Cover", "transcribe.score", "melody")  # fmt: skip
+    assert n["compose"]["params"]["plan"] == "full"  # Full only when the transcription has chords (Plan Full)

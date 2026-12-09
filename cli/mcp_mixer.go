@@ -107,9 +107,9 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 			return map[string]any{"job": raw}, err
 		}),
 		// API 1.155 (plan 66): no card over MCP; count is the body's takes; wait polls the mix until it is placed; API
-		// 1.156: track (new_part, Lego)
+		// 1.156: track (new_part, Lego); 1.159: plan (YuE2 Cover)
 		"regenerate_part": plain(func(ctx context.Context, in args) (any, error) {
-			body := in.pick("revision", "clips", "mode", "from", "to", "text", "keep", "via", "variant", "track")
+			body := in.pick("revision", "clips", "mode", "from", "to", "text", "keep", "via", "variant", "track", "plan")
 			if n, ok := in["count"]; ok {
 				body["takes"] = n
 			}

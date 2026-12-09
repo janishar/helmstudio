@@ -4221,7 +4221,9 @@ studio or the web.
   plan counts as the baked entry). From API 1.39 the model.yaml
   `source` may carry `dir`: the folder under the models root the repo's files land in (LTX's detailer: the repo's root
   file into `ltx-2.5/loras`, inside the add-on's folder `ltx-2.5`, where its glob finds it); the models entry publishes
-  `source` without it. A component may also carry `variants: [<id>, …]` (model.yaml only): it is a part of those
+  `source` without it. From API 1.159 an add-on may also carry `sources` (model.yaml only, never published: each a
+  further repo fetched with it into its own `dir`; YuE2's Covers: MERT-v2-FullSong inside SheetSage2's folder), and
+  its source's licence is in the models key's `licences`. A component may also carry `variants: [<id>, …]` (model.yaml only): it is a part of those
   variants only (absent: all), so the others need it neither for presence nor for a download (LTX's `duration_head`:
   the distilled variants'; Dev's shares stay 8). From API 1.40 an add-on may carry `variants` too: the variants whose
   runs need it (LTX's `distilled_lora`: `[dev]`, Dev's fast-distill stage; its `ic_lora`: `[distilled]`, the detail
@@ -6466,10 +6468,16 @@ change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by Sh
   a short reason (`Bar 12: 5 beats`). 409s as Split stems (`Can't render: …`). The same two 422s on POST …/runs for
   `yue2-score`.
 - **Covers**: `yue2-cover` with a Source over 6 min is 422 `Source over 6:00` (POST …/runs, and the Mixer's cover).
+  Its first stage `yue2/transcribe` (Source, `plan` melody (default) or full) writes the Source's melody (full: with its
+  chords) as a score with SheetSage2, the family's optional add-on `covers` (Optional add-ons: the node's `addons`;
+  `Covers not downloaded`); compose sings it (Lyrics empty: as an instrumental). The cover keeps the transcribed score
+  (`Take.score`). `POST /v1/studio/takes/{take_id}/use` on `yue2-cover` also fills `compose.lyrics` with the take's own
+  lyrics when its run had any (Create's Cover…, run_workflow's `use`). The workflow's `action` is `Cover`: the web picks
+  a take's own family's Cover first, else YuE2's (plan 69 decision 10).
 - **Mixer** (`MixRegenerate.variant` `yue2`): `cover` runs `yue2-cover` on the clip's take and `new_take` reruns the
   clip's take's own YuE2 workflow (`yue2`, `yue2-cover` or `yue2-score`, its `made_with`) with a new seed; whole clip
   only, placed as a version with crossfades as any. A range, `repaint` or `new_part` with `yue2` is 422 `YuE2: whole
-  song only`. `new_take` on a clip whose take YuE2 made picks YuE2 without `variant`; Repaint, Lego and a range on
+  song only`. `plan` (melody | full; absent: melody) is the cover's Plan (`transcribe.plan`). `new_take` on a clip whose take YuE2 made picks YuE2 without `variant`; Repaint, Lego and a range on
   such a clip run ACE-Step as on any clip. `MixRegen.step` is `repaint` for the YuE2 run too.
 - **Tools** (surfaces assistant and mcp, served by studio, core: every screen): `get_score {take_id}` → `Score`
   (read only); `render_score {take_id, abc, plan?}` → the `Run` (the generate card first; over helm mcp at once,

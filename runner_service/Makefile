@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch test-code lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render
+.PHONY: dev test test-torch test-code lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -20,6 +20,11 @@ test-torch:
 # escapes (needs the headless shell: make code-render); test_code.py also runs in `make test`
 test-code: code-render
 	$(UV) run --project envs/code pytest -q tests/test_code.py tests/test_code_render.py
+
+# YuE2 Cover's SheetSage2 env (plan 69 phase 4, uv project envs/sheetsage: Python 3.11, torch 2.8): the transcribe stage
+# runs its child on this venv's Python. Dev and source installs only (the Mac app does not set it up: decision 11)
+sheetsage:
+	$(UV) sync --project envs/sheetsage
 
 lint:
 	$(UV) run ruff check .

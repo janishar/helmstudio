@@ -127,6 +127,9 @@ func (s *Service) probeRun(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if err == nil {
 		err = scoreRefusal(workflow.ID, body.Inputs) // API 1.159: before the generic text cap
 	}
+	if err == nil {
+		err = coverRefusal(ctx, tx, caller.ID, workflow.ID, body.Inputs) // API 1.159: before the media checks
+	}
 	if err != nil {
 		return workflow, model.Run{}, nil, err
 	}

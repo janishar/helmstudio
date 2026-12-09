@@ -94,7 +94,9 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   poster). It opens Create's Image → SVG form with the take as its Take (as Repaint… on audio).
 - On an SVG take: **Copy SVG** (`take.copy_svg`) in the take section; **Download ›** SVG · PNG (`take.download.svg`,
   `take.download.png`); Full screen opens the SVG view (TakeDialogs).
-- **YuE2** (plan 69, board, not built; ContextMenus frame 31, CreateMusicSound 8e, MixerRegenerateBoard RG7): a YuE2
+- **YuE2** (plan 69, built in phases 5 and 4; ContextMenus frame 31, CreateMusicSound 8e, MixerRegenerateBoard RG7): a YuE2
   take: **Edit score…** (`take.edit_score`, after Extend…, opens ScoreEditor; Plan Off greyed "No score");
   **Cover…** is the existing `take.cover` row (the take's own family first: YuE2 Cover on a YuE2 take or a take
-  with no Cover of its own, ACE-Step's popup on an ACE-Step take); Repaint… and Extend… stay ACE-Step.
+  with no Cover of its own, ACE-Step's popup on an ACE-Step take); YuE2 Cover opens Create's form (CreateMusicSound
+  8f: Source filled, the source's lyrics), never a popup; the Mac app leaves YuE2 Cover out (the next Cover, or
+  greyed). Repaint… and Extend… stay ACE-Step.

@@ -181,6 +181,8 @@ describe("A YuE2 song (plan 69, board RG7)", () => {
     expect(screen.getByText("YuE2 ▾")).toBeTruthy();
     expect(screen.getByText("–")).toBeTruthy();
     expect((screen.getByRole("slider") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("Plan: Melody ▾")); // RG7's chip; Full keeps the chords
+    fireEvent.click(screen.getByText("Full"));
     fireEvent.click(screen.getByRole("button", { name: "Cover" }));
     await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
     expect(regenerate.mock.calls[0][1]).toEqual({
@@ -188,6 +190,7 @@ describe("A YuE2 song (plan 69, board RG7)", () => {
       mode: "cover",
       via: "song",
       variant: "yue2",
+      plan: "full",
       takes: 1,
     });
     cleanup();

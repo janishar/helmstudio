@@ -28,7 +28,13 @@ Measured 2026-12-09 (M5 Pro 64 GB, torch 2.15 MPS, transformers 5.23, yue2-infer
   "Instrumental, …, no vocals, no singing, no choir, no spoken words." and the score's section tags as the lyrics. Not
   guaranteed voice-free (upstream says so).
 - **A wired `score`** (compose's optional Text input: covers and score edits, phases 4 and 5) is upstream's `abc=`
-  request: no plan is run; Plan must be Full or Melody; over 4,096 tokens it is refused.
+  request: no plan is run; Plan must be Full or Melody; over 4,096 tokens it is refused. Full sings as Melody when the
+  score has no chords (a melody-only transcription); with Lyrics empty it is sung as an instrumental (the Vocal → Ins
+  move).
+- **Covers' transcription** (phase 4): SheetSage2 runs in its own env (`envs/sheetsage`, Python 3.11, torch 2.8:
+  `make sheetsage`) as a child of the transcribe stage, on the CPU (4 threads; MPS takes 41 GB for the same bytes),
+  offline, `ffmpeg` from the runner's on PATH. Its weights are the Covers add-on: SheetSage2 with MERT-v2-FullSong in
+  `SheetSage2/MERT-v2-FullSong` (one folder, so presence counts both). Never fp16 (breaks its decoding).
 - **Times** (a 68 s song, cold, loads included): compose 96 s (plan 566 tokens, song 1,693), synth 35 s, decode 3 s,
   134 s in all (about 2x real time); upstream's own call 113 s.
 - **Memory.** Components 7.25 GB declared (model 6.76 bf16, VAE 0.49 fp32). Peaks per node: compose 8.95, synth 8.96,

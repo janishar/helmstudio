@@ -158,6 +158,29 @@ describe("Create's music and sound menus", () => {
     await waitFor(() => expect(item("Edit score…").getAttribute("aria-disabled")).toBe("true"));
   });
 
+  it("31 Cover… on a take with no Cover of its own opens YuE2 Cover's form (POST …/use: Source, lyrics)", async () => {
+    const song = audio(130, { run_id: "m1", sound: "music", made_with: made("echo-music", 31) });
+    start(
+      [song],
+      [run("m1", "echo-music")],
+      [{ ...offer("yue2-cover", "Cover"), family: "yue2" }, offer("echo-music-extend", "Extend")],
+    );
+    const use = answer("POST", {
+      "/v1/studio/takes/{take_id}/use": () => ({
+        data: { workflow_id: "yue2-cover", inputs: { "transcribe.source": { take_id: song.id } } },
+      }),
+    });
+    rightClick(within(strip()).getByRole("button", { name: "Take, seed 31, 2:10" }));
+    await waitFor(() => expect(item("Cover…").getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(item("Cover…"));
+    await waitFor(() =>
+      expect(use).toHaveBeenCalledWith("/v1/studio/takes/{take_id}/use", {
+        params: { path: { take_id: song.id } },
+        body: { workflow_id: "yue2-cover" },
+      }),
+    );
+  });
+
   it("4b a variation: the same menu with Vary… in place of Cover…; Repaint… opens the range on the stage", async () => {
     localStorage.setItem("create-variations:s1", JSON.stringify({ runs: ["v1", "v2"], kept: [] }));
     const fx = (n: number) =>
