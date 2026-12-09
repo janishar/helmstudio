@@ -211,8 +211,11 @@ describe("checkFile", () => {
     expect(checkFile({ type: "audio/wav", size: 1 }, true)).toBeNull();
     expect(checkFile({ type: "audio/x-m4a", size: 1 }, true)).toBeNull();
     expect(checkFile({ type: "", size: 1, name: "v.M4A" }, true)).toBeNull();
+    expect(checkFile({ type: "audio/x-flac", size: 1 }, true)).toBeNull();
+    expect(checkFile({ type: "", size: 1, name: "v.FLAC" }, true)).toBeNull();
+    expect(checkSize({ size: 314_572_801 } as Blob, "audio/flac")).toBe("audio is larger than 300 MB");
     expect(checkFile({ type: "video/mp4", size: 1 }, true)).toBe(
-      "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded",
+      "only png, jpeg and webp images or wav, mp3, m4a and flac audio can be uploaded",
     );
   });
   it("takes mp4, mov and webm where video is on (API 1.152); 2 GB on the MP4 that uploads", () => {

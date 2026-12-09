@@ -360,9 +360,9 @@ export function stripItems(runs: Run[], takes: Take[]): StripItem[] {
 
 /** The types and the size an upload may have (UploadCreate; audio from 1.19, m4a from 1.38). */
 export const UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-export const AUDIO_TYPES = ["audio/wav", "audio/mpeg", "audio/mp4"] as const;
+export const AUDIO_TYPES = ["audio/wav", "audio/mpeg", "audio/mp4", "audio/flac"] as const;
 /** A file input's accept for audio: the types and the extensions browsers may not type. */
-export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a"].join(",");
+export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a", ".flac"].join(",");
 /** API 1.152: the videos a browser may upload (converted to H.264 MP4 when they are not one). */
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export const VIDEO_ACCEPT = [...VIDEO_TYPES, ".mp4", ".mov", ".webm", ".m4v"].join(",");
@@ -378,6 +378,7 @@ export function typeOf(f: { type: string; name?: string }): string {
   if (/^audio\/(x-|vnd\.)?wave?$/.test(f.type) || (!f.type && ext === "wav")) return "audio/wav";
   if (/^audio\/(mpeg|mp3|x-mpeg)$/.test(f.type) || (!f.type && ext === "mp3")) return "audio/mpeg";
   if (/^audio\/(x-)?(m4a|mp4)$/.test(f.type) || (!f.type && ext === "m4a")) return "audio/mp4";
+  if (/^audio\/(x-)?flac$/.test(f.type) || (!f.type && ext === "flac")) return "audio/flac";
   if (f.type === "video/x-m4v" || (!f.type && (ext === "mp4" || ext === "m4v"))) return "video/mp4";
   if (!f.type && ext === "mov") return "video/quicktime";
   if (!f.type && ext === "webm") return "video/webm";
@@ -401,9 +402,9 @@ export function checkFile(
     !(video && isVideo(t))
   )
     return video
-      ? "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4, mov and webm video can be uploaded"
+      ? "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4, mov and webm video can be uploaded"
       : audio
-        ? "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded"
+        ? "only png, jpeg and webp images or wav, mp3, m4a and flac audio can be uploaded"
         : "only png, jpeg and webp images can be uploaded";
   if (f.size < 1) return "file is empty";
   return null;
@@ -523,7 +524,7 @@ const defaultIO: UploadIO = {
 };
 
 export type UploadOptions = {
-  /** audio too (a wav, mp3 or m4a) */
+  /** audio too (a wav, mp3, m4a or flac) */
   audio?: boolean;
   /** API 1.152: video too (mp4, mov, webm; converted to H.264 MP4 when it is not one) */
   video?: boolean;
@@ -535,7 +536,7 @@ export type UploadOptions = {
   sound?: S<"SoundClass">;
 };
 
-/** Uploads one image (or, with `audio`, a wav, mp3 or m4a with its length read here), the one way the browser
+/** Uploads one image (or, with `audio`, a wav, mp3, m4a or flac with its length read here), the one way the browser
  * uploads media: checks its type, optimises it (contracts/README.md, Optimised uploads; `asIs`: not), checks the
  * size of what uploads, starts the upload, PUTs the bytes to the signed link (same-origin path, see safeUrl) and
  * completes it. Throws an Error fit to show, or the signal's AbortError. */

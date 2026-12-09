@@ -1,6 +1,6 @@
 "use client";
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
-// ANDs them), pages load as the grid scrolls, images (and wav, mp3 or m4a audio) upload from the picker or by dropping them
+// ANDs them), pages load as the grid scrolls, images (and wav, mp3, m4a or flac audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
 import { useHydrated, useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
