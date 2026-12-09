@@ -50,7 +50,7 @@ Download models on the **Models** screen; each keeps its own licence.
 
 Same as 0.1.0-alpha.13 (see its [notes](https://github.com/janishar/helmstudio/releases/tag/v0.1.0-alpha.13)), and:
 
-- YuE2 is tested on the Mac only, not on NVIDIA; a long song takes long (about 1.3× its length on an M5 Pro).
+- YuE2 is tested on the Mac only, not on NVIDIA; a song takes about 1.3 to 2 times its length on an M5 Pro (longer songs slower).
 - Mixer EQ: no 12 or 48 dB cut slopes yet (alpha.15).
 - On a short window (about 650 px tall) the Create composer still scrolls a little.
 - The browser journeys (Playwright e2e) were not run for this release (the owner's own test run replaced them).
