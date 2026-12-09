@@ -5,9 +5,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const regenerate = vi.fn();
+const yue = { cover: true, made: {} as Record<string, string> }; // YuE2 Cover offered; take id → made_with workflow
 vi.mock("@/lib/mixer", async (orig) => ({
   ...(await orig<typeof import("@/lib/mixer")>()),
   regenerate: (...a: unknown[]) => regenerate(...a),
+  yue2Cover: () => Promise.resolve(yue.cover),
+  yue2CoverNow: () => yue.cover,
+}));
+vi.mock("@/lib/take-cache", () => ({
+  useTakes: () => (id: string) =>
+    yue.made[id] ? { id, made_with: { workflow_id: yue.made[id] } } : undefined,
 }));
 
 import { RegenPopover, RegenRows, VersionRows } from "@/components/mixer/regen";
@@ -59,7 +66,7 @@ afterEach(cleanup);
 
 function pop(
   range: { from: number; to: number } | null,
-  mode: "repaint" | "cover" | "new_part" = "repaint",
+  mode: "repaint" | "cover" | "new_take" | "new_part" = "repaint",
 ) {
   const fns = { setSnap: vi.fn(), onMode: vi.fn(), onClose: vi.fn(), onDone: vi.fn() };
   render(
@@ -141,6 +148,62 @@ describe("New part (Lego, board RG6)", () => {
     expect((screen.getByRole("tab", { name: "New part" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+});
+
+describe("A YuE2 song (plan 69, board RG7)", () => {
+  afterEach(() => {
+    yue.made = {};
+    yue.cover = true;
+  });
+
+  it("New take reruns YuE2 on the whole clip, ~2x the song", async () => {
+    yue.made[S] = "yue2";
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const f = pop(null, "new_take");
+    expect(screen.getByText("YuE2 ▾")).toBeTruthy();
+    expect(screen.getByText("≈ 6:31")).toBeTruthy(); // 2 × 192 s + htdemucs 0.037 × 192 s, as studio
+    fireEvent.click(screen.getByRole("button", { name: "New take" }));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    expect(regenerate).toHaveBeenCalledWith(mix, {
+      clips: ["c1"],
+      mode: "new_take",
+      via: "song",
+      variant: "yue2",
+      takes: 1,
+    });
+  });
+
+  it("Cover offers YuE2, Keep greyed; none in the Mac app; a range greys it", async () => {
+    yue.made[S] = "yue2-cover";
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const f = pop(null, "cover");
+    expect(screen.getByText("YuE2 ▾")).toBeTruthy();
+    expect(screen.getByText("–")).toBeTruthy();
+    expect((screen.getByRole("slider") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cover" }));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    expect(regenerate.mock.calls[0][1]).toEqual({
+      clips: ["c1"],
+      mode: "cover",
+      via: "song",
+      variant: "yue2",
+      takes: 1,
+    });
+    cleanup();
+    yue.cover = false;
+    pop(null, "cover");
+    expect(screen.getByText("XL turbo ▾")).toBeTruthy();
+    cleanup();
+    yue.cover = true;
+    pop({ from: 48, to: 80 }, "cover");
+    fireEvent.click(screen.getByText("XL turbo ▾"));
+    expect(screen.getByText("whole song")).toBeTruthy();
+  });
+
+  it("an ACE-Step song's New take stays ACE-Step", () => {
+    pop(null, "new_take");
+    expect(screen.getByText("XL turbo ▾")).toBeTruthy();
   });
 });
 

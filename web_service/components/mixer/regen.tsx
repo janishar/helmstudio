@@ -1,5 +1,5 @@
 "use client";
-// Regenerate part on the page (plan 66 phase 5; board docs/mock/MixerRegenerateBoard.dc.html RG2-RG4, RG6): the popover
+// Regenerate part on the page (plan 66 phase 5; board docs/mock/MixerRegenerateBoard.dc.html RG2-RG4, RG6, RG7 YuE2): the popover
 // anchored to the range (Repaint · Cover · New take · New part, the style, Keep, Part ▾, Via ▾ with Lego, Model ▾ or
 // the 2B base for Lego, Takes ▾, the estimate), and the
 // Inspector's Range, Regenerating and Versions sections. Studio does the work (lib/mixer.ts regenerate); the page shows
@@ -33,7 +33,12 @@ import {
   LEGO_MODELS,
   type LegoModel,
   type Variant,
+  YUE2_FLOWS,
+  songOf,
+  yue2Cover,
+  yue2CoverNow,
 } from "@/lib/mixer";
+import { useTakes } from "@/lib/take-cache";
 
 /** What Regenerate was opened on: the mode and the clips (the range is the page's, when it is on these clips). */
 export type Asking = { mode: RegenMode; clips: string[] };
@@ -67,13 +72,21 @@ export function RegenPopover({
   const [keep, setKeep] = useState(0.6);
   const [via, setVia] = useState<"song" | "stem" | "lego">("song");
   const [part, setPart] = useState<LegoTrack>("strings");
-  const [variant, setVariant] = useState<Variant>("xl-turbo");
+  const [picked, setVariant] = useState<Variant | null>(null);
+  const [coverOn, setCoverOn] = useState(yue2CoverNow);
   const [legoModel, setLegoModel] = useState<LegoModel>("base-2b");
   const [takes, setTakes] = useState<1 | 2>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const span = range && ask.clips.every((id) => range.clips.includes(id)) ? range : null;
   const mode = ask.mode === "repaint" && !span ? "cover" : ask.mode;
+  useEffect(() => void yue2Cover().then(setCoverOn), []);
+  const first0 = find(doc, ask.clips[0]).clip;
+  const origin = songOf(first0 && mix.takes[first0.take_id], via);
+  const own = useTakes(origin ? [origin] : [])(origin ?? "");
+  // plan 69: a YuE2 song's New take reruns YuE2, its Cover offers YuE2 (whole clip only; Repaint and Lego ACE-Step)
+  const yue = YUE2_FLOWS.includes(own?.made_with?.workflow_id ?? "");
+  const yueRow = mode === "new_take" ? yue : mode === "cover" ? coverOn : yue && mode === "repaint";
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -136,6 +149,9 @@ export function RegenPopover({
   );
   const split = stem && v === "song" ? (six ? "bs-roformer-sw" : "htdemucs") : "";
   const songS = take?.duration_s ?? len;
+  const wanted = picked ?? (!span && yue && yueRow && mode !== "repaint" ? "yue2" : "xl-turbo");
+  const variant: Variant = wanted === "yue2" && (span || !yueRow) ? "xl-turbo" : wanted;
+  const yue2 = variant === "yue2";
   const est =
     (lego
       ? regenEstimate(mode, legoModel, "", songS, span ? len : 0)
@@ -159,7 +175,7 @@ export function RegenPopover({
         mode,
         ...(span && { from: ms(span.from), to: ms(span.to) }),
         ...((mode !== "new_take" || lego) && text.trim() && { text: text.trim() }),
-        ...(mode === "cover" && { keep }),
+        ...(mode === "cover" && !yue2 && { keep }),
         ...(mode === "new_part" ? { track: part } : stem && { via: v }),
         ...(lego ? legoModel !== "base-2b" && { variant: legoModel } : { variant }),
         takes,
@@ -250,9 +266,10 @@ export function RegenPopover({
             max={1}
             step={0.05}
             value={keep}
+            disabled={yue2}
             onChange={(e) => setKeep(Number(e.target.value))}
           />
-          <span className="zdim">{keep.toFixed(2).replace(/0$/, "")}</span>
+          <span className="zdim">{yue2 ? "–" : keep.toFixed(2).replace(/0$/, "")}</span>
         </label>
       )}
       <div className="row g8">
@@ -316,14 +333,27 @@ export function RegenPopover({
           )
         ) : (
           chip(
-            VARIANTS.find(([x]) => x === variant)![1],
-            VARIANTS.map(([x, label, note]) => ({
-              id: `model.${x}`,
-              label,
-              meta: x === variant ? undefined : note,
-              checked: x === variant,
-              onPick: () => setVariant(x),
-            })),
+            yue2 ? "YuE2" : VARIANTS.find(([x]) => x === variant)![1],
+            [
+              ...VARIANTS.map(([x, label, note]) => ({
+                id: `model.${x}`,
+                label,
+                meta: x === variant ? undefined : note,
+                checked: x === variant,
+                onPick: () => setVariant(x),
+              })),
+              ...(yueRow
+                ? [
+                    {
+                      id: "model.yue2",
+                      label: "YuE2",
+                      off: span ? "whole song" : undefined,
+                      checked: yue2,
+                      onPick: () => setVariant("yue2"),
+                    },
+                  ]
+                : []),
+            ],
             "Model",
           )
         )}

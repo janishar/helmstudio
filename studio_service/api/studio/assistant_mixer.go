@@ -226,7 +226,7 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 	if g.From != nil {
 		part = fmt.Sprintf("%s · %s–%s", strings.Join(parts, ", "), clock(*g.From), clock(*g.To))
 	}
-	route, note, model := "", "", strings.TrimPrefix(variantTitles[cmp.Or(deref(a.Variant), "xl-turbo")], "ACE-Step ")
+	route, note, model := "", "", strings.TrimPrefix(variantTitles[g.Model], "ACE-Step ")
 	if g.Via == "lego" { // API 1.156: the 2B base; 1.157: or the XL base
 		route, model = "Lego · "+partWord(deref(g.Track)), "2B base"
 		if deref(a.Variant) == "xl-base" {

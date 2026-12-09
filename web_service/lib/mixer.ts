@@ -2,6 +2,7 @@
 // the contract's types, the look of tracks and sections, the strip's readouts and the fader's scale, and the calls to
 // studio. Studio keeps the mix rules: the page sends ops and shows the mix studio answers (no local apply).
 import { ApiError, api, ok, type S } from "@/lib/api";
+import { desktop } from "@/lib/desktop";
 
 export type Mix = S<"Mix">;
 export type MixDoc = S<"MixDoc">;
@@ -909,6 +910,26 @@ export const VARIANTS: [Variant, string, string?][] = [
   ["xl-sft", "XL sft", "best"],
   ["turbo-2b", "2B turbo", "fast"],
 ];
+
+/** YuE2 (plan 69): the workflows that make a YuE2 song (New take on one reruns it); yue2-cover covers any song. */
+export const YUE2_FLOWS = ["yue2", "yue2-cover", "yue2-score"];
+/** The take a New take regenerates on a clip take: its own, or a stem's song Via song; none Via stem or Lego. */
+export const songOf = (t: S<"MixTake"> | undefined, via: string) =>
+  !t ? undefined : !t.stem ? t.id : via === "song" ? t.stem_of : undefined;
+/** Whether the Mixer offers YuE2 Cover: yue2-cover registered (its pack installed), and not in the Mac app (plan 69
+ * decision 11: covers dev only). Read once per tab; false until read. */
+let coverOn: boolean | undefined;
+let coverRead: Promise<boolean> | undefined;
+export function yue2Cover(): Promise<boolean> {
+  coverRead ??= desktop()
+    ? Promise.resolve(false)
+    : ok(api.GET("/v1/studio/workflows")).then(
+        (r) => r.workflows.some((w) => w.id === "yue2-cover"),
+        () => false,
+      );
+  return coverRead.then((on) => (coverOn = on));
+}
+export const yue2CoverNow = () => (void yue2Cover(), coverOn === true);
 
 /** A range edge snapped (plan 66 decision 9): to the beat when the mix has a bpm, else to 0.1 s. */
 export function snapTime(t: number, bpm?: number): number {

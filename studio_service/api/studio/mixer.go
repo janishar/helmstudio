@@ -184,7 +184,17 @@ func checkVersions(ctx context.Context, tx pgx.Tx, before, doc mixer.Doc) error 
 		return err
 	}
 	for pair := range swaps {
-		if !slices.Contains(versions[pair[0]], pair[1]) {
+		if slices.Contains(versions[pair[0]], pair[1]) {
+			continue
+		}
+		// plan 69: a YuE2 New take is a version of another length: filed in the stack, the old take a parent
+		var filed bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM take_parents p JOIN takes n ON n.id = p.take_id
+			JOIN takes o ON o.id = p.parent_id WHERE p.take_id = $1 AND p.parent_id = $2 AND n.stack_id = o.stack_id
+			AND coalesce(n.audio->>'stem', '') = coalesce(o.audio->>'stem', ''))`, pair[1], pair[0]).Scan(&filed); err != nil {
+			return err
+		}
+		if !filed {
 			return network.NewUnprocessableError("Not a version of this clip", nil)
 		}
 	}

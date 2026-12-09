@@ -4,7 +4,7 @@
 // a delete for the delete card, and refuses a greyed item with its reason.
 import { describe, expect, it, vi } from "vitest";
 import { coverage } from "./coverage";
-import type { Item } from "@/components/context-menu";
+import type { Item, MenuItem } from "@/components/context-menu";
 import {
   addMenu,
   bandTypeMenu,
@@ -27,6 +27,15 @@ import {
 import { zoomItems } from "@/components/timeline/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
 import { NEW_BANDS, type MixDoc } from "@/lib/mixer";
+
+const made: Record<string, string> = {}; // take id → made_with workflow (plan 69)
+vi.mock("@/lib/take-cache", () => ({
+  peekTake: (id: string) => (made[id] ? { id, made_with: { workflow_id: made[id] } } : undefined),
+}));
+vi.mock("@/lib/mixer", async (orig) => ({
+  ...(await orig<typeof import("@/lib/mixer")>()),
+  yue2CoverNow: () => true,
+}));
 
 const T = "11111111-1111-4111-8111-111111111111";
 const T2 = "22222222-2222-4222-8222-222222222222";
@@ -207,6 +216,19 @@ describe("Mixer menus", () => {
     expect(a.magicOpen).toHaveBeenCalled();
     expect((mixerPress(a, "master", "master.compare") as Outcome).status).toBe("done");
     expect(a.setAB).toHaveBeenCalledWith("master");
+  });
+
+  it("on a YuE2 song, Regenerate part › Cover and New take say YuE2 (plan 69, ContextMenus 31)", () => {
+    const sub = () =>
+      (
+        clipMenu(actOn(), "c1").find((x) => !!x && x !== "-" && x.id === "clip.regenerate") as {
+          items: MenuItem[];
+        }
+      ).items.map((x) => `${x.label}${x.meta ? ` · ${x.meta}` : ""}`);
+    expect(sub()).toEqual(["Repaint section", "Cover", "New take", "New part"]);
+    made[T] = "yue2-score";
+    expect(sub()).toEqual(["Repaint section", "Cover · YuE2", "New take · YuE2", "New part"]);
+    delete made[T];
   });
 
   it("Regenerate part opens Regenerate: Repaint on the range, else the section at the playhead (plan 66)", () => {
