@@ -2,7 +2,7 @@
 test_packs), the instrumental Vocal → Ins move on a planned score, the compose stage's request (plan, a wired score,
 Plan off, instrumental, caps) with upstream's token loop faked (a cancel point and a progress step every token, "cut at
 cap" logged), decode's Audio value with its score, and the score's side file through the output node and the consumer
-(API 1.159: <prefix><n>.abc, evt.run.output `score`). The real run: tests/test_yue2_golden.py."""
+(API 1.162: <prefix><n>.abc, evt.run.output `score`). The real run: tests/test_yue2_golden.py."""
 
 import dataclasses
 import json

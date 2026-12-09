@@ -48,14 +48,14 @@ type MixRegenerate struct {
 	Variant      *string  `json:"variant"`
 	Takes        *int     `json:"takes"`
 	Track        *string  `json:"track"` // API 1.156: new_part's part (Lego)
-	Plan         *string  `json:"plan"`  // API 1.159: YuE2 Cover's plan (melody, full)
+	Plan         *string  `json:"plan"`  // API 1.162: YuE2 Cover's plan (melody, full)
 }
 
 // RegenModes, RegenVias, RegenVariants and LegoTracks are MixRegenerate's values.
 var (
 	RegenModes    = []string{"repaint", "cover", "new_take", "new_part"}
 	RegenVias     = []string{"song", "stem", "lego"}
-	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft", "base-2b", "xl-base", "yue2"} // yue2: API 1.159
+	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft", "base-2b", "xl-base", "yue2"} // yue2: API 1.162
 	LegoTracks    = []string{"vocals", "backing_vocals", "drums", "bass", "guitar", "keyboard", "percussion", "strings",
 		"synth", "fx", "brass", "woodwinds"}
 )
@@ -138,7 +138,7 @@ type StemSplit struct {
 	Model *string `json:"model"`
 }
 
-// Score is GET /takes/{id}/score (API 1.159, contracts/README.md YuE2 songs): a take's ABC as the editor reads it.
+// Score is GET /takes/{id}/score (API 1.162, contracts/README.md YuE2 songs): a take's ABC as the editor reads it.
 type Score struct {
 	ABC      string         `json:"abc"`
 	Plan     string         `json:"plan"`

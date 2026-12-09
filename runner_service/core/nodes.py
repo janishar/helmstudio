@@ -99,7 +99,7 @@ def output(ctx, params: dict, inputs: dict) -> dict:
         if media.get("stem"):  # API 1.150: a split's stem (README, Stems)
             audio["stem"] = media["stem"]
         extra = {}
-        if score := media.get("score"):  # API 1.159: the ABC score a YuE2 song was planned from (README, YuE2 songs)
+        if score := media.get("score"):  # API 1.162: the ABC score a YuE2 song was planned from (README, YuE2 songs)
             extra["score"] = (score["abc"].encode(), score["plan"])
         ctx.output(data, ext="wav", kind="audio", audio=audio, **extra)
         return {}

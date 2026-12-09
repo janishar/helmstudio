@@ -36,7 +36,7 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 		"split_stems": plain(func(ctx context.Context, in args) (any, error) {
 			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/stems", in.pick("model"), http.StatusAccepted)
 		}),
-		// API 1.159 (contracts/README.md, YuE2 songs): a YuE2 take's score, and an edited one rendered (the run; wait_run)
+		// API 1.162 (contracts/README.md, YuE2 songs): a YuE2 take's score, and an edited one rendered (the run; wait_run)
 		"get_score": plain(func(ctx context.Context, in args) (any, error) {
 			return s.get(ctx, "/takes/"+in.esc("take_id")+"/score")
 		}),
@@ -107,7 +107,7 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 			return map[string]any{"job": raw}, err
 		}),
 		// API 1.155 (plan 66): no card over MCP; count is the body's takes; wait polls the mix until it is placed; API
-		// 1.156: track (new_part, Lego); 1.159: plan (YuE2 Cover)
+		// 1.156: track (new_part, Lego); 1.162: plan (YuE2 Cover)
 		"regenerate_part": plain(func(ctx context.Context, in args) (any, error) {
 			body := in.pick("revision", "clips", "mode", "from", "to", "text", "keep", "via", "variant", "track", "plan")
 			if n, ok := in["count"]; ok {

@@ -23,7 +23,7 @@ import (
 	"github.com/helmstudio/studio_service/common"
 )
 
-// YuE2 score editing (API 1.159, contracts/README.md "YuE2 songs"; plan 69 phase 5): a YuE2 take's ABC score read
+// YuE2 score editing (API 1.162, contracts/README.md "YuE2 songs"; plan 69 phase 5): a YuE2 take's ABC score read
 // parsed (GET /takes/{id}/score) and an edit rendered as a new take (POST: a run of yue2-score, a version of the take).
 // The runner's first stage checks the ABC; studio refuses only a blank or oversize one.
 
@@ -54,7 +54,7 @@ func scoreRefusal(workflowID string, inputs map[string]any) error {
 	return nil
 }
 
-// coverRefusal is yue2-cover's 422 for a Source over 6 min (API 1.159), on POST …/runs before the media checks (its
+// coverRefusal is yue2-cover's 422 for a Source over 6 min (API 1.162), on POST …/runs before the media checks (its
 // param reads up to 600 s, as any song input; YuE2 sings at most 6 min).
 func coverRefusal(ctx context.Context, tx pgx.Tx, ownerID, workflowID string, inputs map[string]any) error {
 	if workflowID != yue2Cover {

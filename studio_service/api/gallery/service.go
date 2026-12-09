@@ -1009,7 +1009,7 @@ func (s *Service) useMedia(ctx context.Context, caller common.Caller, row model.
 	if !ok {
 		return unprocessable(fmt.Sprintf("take %s has %d frames; extending it would pass %d", take.ID, take.Frames, LtxMaxFrames))
 	}
-	if workflow.ID == "yue2-cover" { // API 1.159 (plan 69): a cover starts with the source's own words, when it sang any
+	if workflow.ID == "yue2-cover" { // API 1.162 (plan 69): a cover starts with the source's own words, when it sang any
 		if words := SungLyrics(row.MadeWith); words != "" {
 			inputs["compose.lyrics"] = words
 		}
@@ -1108,7 +1108,7 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	if json.Unmarshal(row.Svg, &svg) == nil && svg.Key != "" {
 		out.Format, out.Svg = "svg", &dto.TakeSvg{URL: signer.Sign(svg.Key), Bytes: svg.Bytes}
 	}
-	var score dto.ScoreFile // API 1.159: a YuE2 take's score (contracts/README.md, YuE2 songs)
+	var score dto.ScoreFile // API 1.162: a YuE2 take's score (contracts/README.md, YuE2 songs)
 	if json.Unmarshal(row.Score, &score) == nil && score.Key != "" {
 		out.Score = &dto.TakeScore{URL: signer.Sign(score.Key), Bytes: score.Bytes, Plan: score.Plan}
 	}

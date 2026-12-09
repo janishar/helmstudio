@@ -15,7 +15,7 @@ the pack and kept by the runner's residency manager:
 - transcribe (workflow yue2-cover, plan 69 phase 4): a source song's melody (and chords on Plan Full) as a score, by
   SheetSage2 in its own env (envs/sheetsage) as a child process that exits before compose loads; wired into compose.
 - decode: YuE2-Vae (float32) in 1,024-frame tiles with 16-frame halos, as the pipeline at its default 24 GB budget;
-  48 kHz stereo, PCM 16-bit. A song with a score carries it (`score`: the take's side file, API 1.159).
+  48 kHz stereo, PCM 16-bit. A song with a score carries it (`score`: the take's side file, API 1.162).
 
 Instrumental (upstream's skills/yue2-music/instrumental, scripts/instrumental.py `run`): plan with the style and
 section tags only, move the score's Vocal notes to Ins (vendor/instrumentalize.py, MIT), then sing that score with the
@@ -355,6 +355,6 @@ def decode(ctx, params: dict, inputs: dict) -> dict:
         raise RunError(f"{ctx.node}: the VAE made non-finite audio")
     samples = audio[0].float().clamp(-1, 1).T.contiguous().numpy()  # [n, 2]
     out = {"wav": media.pcm16(samples), "sample_rate": RATE, "duration_s": len(samples) / RATE, "channels": 2}
-    if latent.abc:  # API 1.159: the take keeps its score (core.nodes.output stores it beside the WAV)
+    if latent.abc:  # API 1.162: the take keeps its score (core.nodes.output stores it beside the WAV)
         out["score"] = {"abc": latent.abc, "plan": latent.plan}
     return {"audio": out}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Plan 69 phase 5: the Score editor (docs/mock/RedesignTakeDialogs.dc.html G19) and the take's Edit score…
-// (ContextMenus 31): Sections and Tempo follow the text, Tempo rewrites the `Q:` line, Render posts {abc, plan}, a
+// (ContextMenus 32): Sections and Tempo follow the text, Tempo rewrites the `Q:` line, Render posts {abc, plan}, a
 // refusal or the run's check reason shows under the editor; the row on YuE2 takes only, greyed "No score" without one.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

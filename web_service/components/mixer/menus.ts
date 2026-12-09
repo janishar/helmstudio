@@ -333,7 +333,7 @@ const regen = (a: Act, p: string, c: Clip | undefined): Item[] => {
       [c.id],
       mode === "repaint" || mode === "new_part" ? repaintSpan(a, c) : rangeOn(a, c),
     );
-  // plan 69 (ContextMenus 31): on a YuE2 song, Cover and New take run YuE2 (Cover only where YuE2 Cover is offered)
+  // plan 69 (ContextMenus 32): on a YuE2 song, Cover and New take run YuE2 (Cover only where YuE2 Cover is offered)
   const song = songOf(c && a.mix.takes[c.take_id], "song");
   const yue = !!song && YUE2_FLOWS.includes(peekTake(song)?.made_with?.workflow_id ?? "");
   return [

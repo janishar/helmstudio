@@ -1,4 +1,4 @@
-"""YuE2 (API 1.159, plan 69; contracts/README.md "YuE2 songs") in fake mode, where no yue2 workflow is registered:
+"""YuE2 (API 1.162, plan 69; contracts/README.md "YuE2 songs") in fake mode, where no yue2 workflow is registered:
 a take without a score (every fake take) is `No score` on GET and POST …/score, and a YuE2 Mixer variant on a range
 is `YuE2: whole song only`. The real paths (score render, covers, New take) are the studio Go tests and the goldens."""
 

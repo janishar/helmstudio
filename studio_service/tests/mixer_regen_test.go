@@ -273,7 +273,7 @@ func TestRegenerate(t *testing.T) {
 	}
 }
 
-// YuE2 (plan 69 phase 6, API 1.159) in fake mode (yue2 and yue2-cover stand in as echo-repaint's copies): New take on
+// YuE2 (plan 69 phase 6, API 1.162) in fake mode (yue2 and yue2-cover stand in as echo-repaint's copies): New take on
 // a YuE2 song reruns its own workflow with its own inputs and a new seed, placed whole and cut to the new length;
 // `variant: yue2` covers any song with yue2-cover; a range, Repaint or Lego with it is refused; without it, Repaint
 // and a ranged New take on a YuE2 song stay ACE-Step.

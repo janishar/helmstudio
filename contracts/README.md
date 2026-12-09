@@ -4229,7 +4229,7 @@ studio or the web.
   plan counts as the baked entry). From API 1.39 the model.yaml
   `source` may carry `dir`: the folder under the models root the repo's files land in (LTX's detailer: the repo's root
   file into `ltx-2.5/loras`, inside the add-on's folder `ltx-2.5`, where its glob finds it); the models entry publishes
-  `source` without it. From API 1.159 an add-on may also carry `sources` (model.yaml only, never published: each a
+  `source` without it. From API 1.162 an add-on may also carry `sources` (model.yaml only, never published: each a
   further repo fetched with it into its own `dir`; YuE2's Covers: MERT-v2-FullSong inside SheetSage2's folder), and
   its source's licence is in the models key's `licences`. A component may also carry `variants: [<id>, …]` (model.yaml only): it is a part of those
   variants only (absent: all), so the others need it neither for presence nor for a download (LTX's `duration_head`:
@@ -6483,7 +6483,7 @@ it"; plan 66's "Decided by the owner").
     seconds heard (the range plus 30 s each side).
   - Fake: echo-repaint stands in (its source the first context take, its span the range).
 
-## YuE2 songs (API 1.159; alpha.14 row 6, plan 69, boards docs/mock/CreateMusicSound.dc.html 8e, ContextMenus 31, MixerRegenerateBoard RG7; normative)
+## YuE2 songs (API 1.162; alpha.14 row 6, plan 69, boards docs/mock/CreateMusicSound.dc.html 8e, ContextMenus 32, MixerRegenerateBoard RG8; normative)
 
 YuE2-3B writes a whole song from a style and lyrics, planning melody and chords as an ABC score first (owner,
 2026-12-09: "Approve, build it"; plan 69's decisions). Three workflows of the `yue2` family (registry, no schema

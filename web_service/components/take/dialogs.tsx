@@ -276,7 +276,7 @@ export function codeActions(t: TakeRef, o: { onError?: (msg: string) => void } =
   ];
 }
 
-/** Plan 69 phase 5 (ContextMenus 31): a YuE2 take's Edit score… (after Extend…), greyed "No score" without one (Plan
+/** Plan 69 phase 5 (ContextMenus 32): a YuE2 take's Edit score… (after Extend…), greyed "No score" without one (Plan
  * Off); none on another take. */
 export function scoreItem(t: TakeRef): MenuItem | false {
   if (!YUE2_FLOWS.includes(t.made_with?.workflow_id ?? t.workflow_id ?? "")) return false;

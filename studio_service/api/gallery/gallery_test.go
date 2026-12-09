@@ -846,7 +846,7 @@ func TestSvgTakes(t *testing.T) {
 	}
 }
 
-// API 1.159 (contracts/README.md, YuE2 songs): a song's score is signed on its take; the sweep deletes its .abc with it.
+// API 1.162 (contracts/README.md, YuE2 songs): a song's score is signed on its take; the sweep deletes its .abc with it.
 func TestScoreTakes(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()

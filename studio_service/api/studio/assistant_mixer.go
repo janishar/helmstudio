@@ -54,7 +54,7 @@ type mixArgs struct {
 	Count   *int     `json:"count"` // its takes (create_mix has a takes of its own)
 	Wait    *bool    `json:"wait"`
 	Track   *string  `json:"track"` // API 1.156: new_part's part
-	Plan    *string  `json:"plan"`  // API 1.159: YuE2 Cover's plan
+	Plan    *string  `json:"plan"`  // API 1.162: YuE2 Cover's plan
 }
 
 // mixTool answers one Mixer tool call.

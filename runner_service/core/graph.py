@@ -191,7 +191,7 @@ class Ctx:
         last frame; PNG bytes), and `source_map` when it was made from a media take (README, Media inputs); an
         audio output passes `audio` ({duration_s, sample_rate}) and no width or height (README, Voices); an image or
         a video `thumb` (API 1.48, README Thumbnails: (WebP bytes, width, height) from core.images.thumb, or None);
-        an SVG image (API 1.153) its PNG poster as `data` and the sanitised SVG bytes as `svg`; a YuE2 song (API 1.159)
+        an SVG image (API 1.153) its PNG poster as `data` and the sanitised SVG bytes as `svg`; a YuE2 song (API 1.162)
         its score as `score` (UTF-8 ABC bytes, plan)."""
         index, self.outputs = self.outputs, self.outputs + 1
         extra = {"video": video, "poster": poster, "last": last} if video is not None else {}
@@ -203,7 +203,7 @@ class Ctx:
             extra["thumb"] = thumb
         if svg is not None:  # API 1.153: an SVG image's sanitised text, stored beside its PNG poster
             extra["svg"] = svg
-        if score is not None:  # API 1.159: a song's ABC score, stored beside its WAV
+        if score is not None:  # API 1.162: a song's ABC score, stored beside its WAV
             extra["score"] = score
         if video is not None and self.auto:  # auto length: the clip's real frames (README, Video)
             self.resolved |= dict.fromkeys(self.auto, video["frames"])

@@ -104,8 +104,8 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.POST("/takes/:id/revoice", c.revoiceHandler)
 	group.POST("/takes/:id/upscale", c.upscaleHandler) // API 1.124: Upscale
 	group.POST("/takes/:id/stems", c.stemsHandler)     // API 1.150: Split stems
-	group.GET("/takes/:id/score", c.getScoreHandler)   // API 1.159: a YuE2 take's score
-	group.POST("/takes/:id/score", c.scoreHandler)     // API 1.159: render an edited score
+	group.GET("/takes/:id/score", c.getScoreHandler)   // API 1.162: a YuE2 take's score
+	group.POST("/takes/:id/score", c.scoreHandler)     // API 1.162: render an edited score
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -888,13 +888,13 @@ func (c *controller) stemsHandler(ctx *gin.Context) {
 	reply(ctx, http.StatusAccepted, run, err)
 }
 
-// getScoreHandler: GET /takes/{id}/score — a YuE2 take's ABC, sections and tempo (API 1.159).
+// getScoreHandler: GET /takes/{id}/score — a YuE2 take's ABC, sections and tempo (API 1.162).
 func (c *controller) getScoreHandler(ctx *gin.Context) {
 	out, err := c.service.GetScore(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"))
 	reply(ctx, http.StatusOK, out, err)
 }
 
-// scoreHandler: POST /takes/{id}/score — 202 with the yue2-score run (API 1.159).
+// scoreHandler: POST /takes/{id}/score — 202 with the yue2-score run (API 1.162).
 func (c *controller) scoreHandler(ctx *gin.Context) {
 	body, err := strictBody[dto.ScoreRender](ctx, false)
 	var run dto.Run

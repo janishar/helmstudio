@@ -104,7 +104,7 @@ func TestMCPMixer(t *testing.T) {
 	if o := outs["split_stems"]; o["workflow_id"] != "split-6" { // API 1.150: the run
 		t.Errorf("split: %v", o)
 	}
-	if o := outs["get_score"]; o["plan"] != "full" { // API 1.159
+	if o := outs["get_score"]; o["plan"] != "full" { // API 1.162
 		t.Errorf("get_score: %v", o)
 	}
 	if o := outs["render_score"]; o["workflow_id"] != "yue2-score" {

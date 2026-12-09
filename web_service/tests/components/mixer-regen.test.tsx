@@ -151,7 +151,7 @@ describe("New part (Lego, board RG6)", () => {
   });
 });
 
-describe("A YuE2 song (plan 69, board RG7)", () => {
+describe("A YuE2 song (plan 69, board RG8)", () => {
   afterEach(() => {
     yue.made = {};
     yue.cover = true;
@@ -181,7 +181,7 @@ describe("A YuE2 song (plan 69, board RG7)", () => {
     expect(screen.getByText("YuE2 ▾")).toBeTruthy();
     expect(screen.getByText("–")).toBeTruthy();
     expect((screen.getByRole("slider") as HTMLInputElement).disabled).toBe(true);
-    fireEvent.click(screen.getByText("Plan: Melody ▾")); // RG7's chip; Full keeps the chords
+    fireEvent.click(screen.getByText("Plan: Melody ▾")); // RG8's chip; Full keeps the chords
     fireEvent.click(screen.getByText("Full"));
     fireEvent.click(screen.getByRole("button", { name: "Cover" }));
     await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());

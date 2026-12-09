@@ -1,5 +1,5 @@
 "use client";
-// Regenerate part on the page (plan 66 phase 5; board docs/mock/MixerRegenerateBoard.dc.html RG2-RG4, RG6, RG7 YuE2): the popover
+// Regenerate part on the page (plan 66 phase 5; board docs/mock/MixerRegenerateBoard.dc.html RG2-RG4, RG6, RG8 YuE2): the popover
 // anchored to the range (Repaint · Cover · New take · New part, the style, Keep, Part ▾, Via ▾ with Lego, Model ▾ or
 // the 2B base for Lego, Takes ▾, the estimate), and the
 // Inspector's Range, Regenerating and Versions sections. Studio does the work (lib/mixer.ts regenerate); the page shows
@@ -76,7 +76,7 @@ export function RegenPopover({
   const [coverOn, setCoverOn] = useState(yue2CoverNow);
   const [legoModel, setLegoModel] = useState<LegoModel>("base-2b");
   const [takes, setTakes] = useState<1 | 2>(1);
-  const [plan, setPlan] = useState<"melody" | "full">("melody"); // YuE2 Cover's Plan (RG7)
+  const [plan, setPlan] = useState<"melody" | "full">("melody"); // YuE2 Cover's Plan (RG8)
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const span = range && ask.clips.every((id) => range.clips.includes(id)) ? range : null;

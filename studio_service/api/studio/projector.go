@@ -235,7 +235,7 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 		th.Width < 1 || th.Height < 1 || th.Bytes < 1) {
 		data.Thumb = nil // API 1.48: only <prefix><index>.thumb.webp of an image or a video (README, Thumbnails)
 	}
-	if badScore(data, prefix) { // API 1.159: a score that breaks the rule is dropped, the song kept
+	if badScore(data, prefix) { // API 1.162: a score that breaks the rule is dropped, the song kept
 		data.Score = nil
 	}
 	version, err := isVersion(ctx, tx, p.Workflows, run, lineage)
@@ -351,7 +351,7 @@ func badSvg(data message.Output, prefix string) bool {
 		data.Key != base+".png" || data.Svg.Key != base+".svg" || data.Svg.Bytes < 1 || data.Width == nil || data.Height == nil
 }
 
-// badScore reports whether an output's score breaks evt.run.output (API 1.159, contracts/README.md YuE2 songs): an
+// badScore reports whether an output's score breaks evt.run.output (API 1.162, contracts/README.md YuE2 songs): an
 // audio output's <prefix><index>.abc, plan full or melody.
 func badScore(data message.Output, prefix string) bool {
 	s := data.Score

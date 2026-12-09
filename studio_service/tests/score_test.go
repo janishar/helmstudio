@@ -37,7 +37,7 @@ func (e *env) yue2Host(age time.Duration) {
 	}
 }
 
-// YuE2 score editing (API 1.159, plan 69 phase 5): a song's score kept on its take from evt.run.output (a bad one
+// YuE2 score editing (API 1.162, plan 69 phase 5): a song's score kept on its take from evt.run.output (a bad one
 // dropped, the song kept), GET …/score parsed, POST …/score's refusals and its yue2-score run (the take's own
 // settings, the new ABC and plan) filed as a version of the take, the same 422s on POST …/runs, never a "Use in"
 // offer, and the Assistant's get_score and render_score (the generate card first).

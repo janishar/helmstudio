@@ -4420,7 +4420,7 @@
               "xl-base",
               "yue2"
             ],
-            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only; yue2 (from API 1.159): YuE2 for cover and new_take, whole clip only (new_take on a YuE2 clip picks it without this)"
+            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only; yue2 (from API 1.162): YuE2 for cover and new_take, whole clip only (new_take on a YuE2 clip picks it without this)"
           },
           "track": {
             "type": "string",
@@ -4508,7 +4508,7 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/Score",
-        "description": "from API 1.159 (contracts/README.md, YuE2 songs)"
+        "description": "from API 1.162 (contracts/README.md, YuE2 songs)"
       }
     },
     "render_score": {
@@ -4557,7 +4557,7 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/Run",
-        "description": "the yue2-score run (from API 1.159, contracts/README.md YuE2 songs); its take is a version of take_id"
+        "description": "the yue2-score run (from API 1.162, contracts/README.md YuE2 songs); its take is a version of take_id"
       }
     },
     "code_styles": {

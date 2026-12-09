@@ -57,7 +57,7 @@ var yue2Workflows = []string{"yue2", "yue2-cover", "yue2-score"}
 
 const yue2Cover, yue2Whole = "yue2-cover", "YuE2: whole song only"
 
-// yue2CoverMaxS is YuE2 Cover's longest Source (API 1.159): 6 min, YuE2's own cap.
+// yue2CoverMaxS is YuE2 Cover's longest Source (API 1.162): 6 min, YuE2's own cap.
 const yue2CoverMaxS, yue2SourceOver = 360.0, "Source over 6:00"
 
 // legoOf is a stem's part as Lego names it (plan 66: piano is keyboard; `other` has none).
@@ -280,7 +280,7 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 		}
 		plan.Track = &part
 	}
-	if deref(body.Variant) == "yue2" && (body.From != nil || plan.Via == "lego" || (first.Stem != nil && plan.Via == "stem") || body.Mode == "repaint") { // API 1.159; a stem alone: plan 69 review
+	if deref(body.Variant) == "yue2" && (body.From != nil || plan.Via == "lego" || (first.Stem != nil && plan.Via == "stem") || body.Mode == "repaint") { // API 1.162; a stem alone: plan 69 review
 		return refuse(yue2Whole)
 	}
 	// a range: 3-90 s inside every clip, at one take time on all (stems of one song line up)
@@ -413,7 +413,7 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	return plan, inputs, w, nil
 }
 
-// yue2Plan is a whole clip by YuE2 (plan 69, API 1.159): New take on a YuE2 song reruns its own workflow with its own
+// yue2Plan is a whole clip by YuE2 (plan 69, API 1.162): New take on a YuE2 song reruns its own workflow with its own
 // inputs and a new seed; a cover (or a New take on another song) runs yue2-cover on the song, the style the text (a
 // cover's), else the song's own caption or title, its lyrics the song's own.
 func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan regenPlan, body *dto.MixRegenerate, made json.RawMessage,
@@ -479,7 +479,7 @@ func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan 
 					return plan, nil, w, network.NewUnprocessableError("Lyrics too long for YuE2", nil)
 				}
 				in[nid+".lyrics"] = lyrics
-			case n.Kind == "yue2/transcribe" && p.Name == "plan" && body.Plan != nil: // the cover's Plan (API 1.159)
+			case n.Kind == "yue2/transcribe" && p.Name == "plan" && body.Plan != nil: // the cover's Plan (API 1.162)
 				in[nid+".plan"] = *body.Plan
 			}
 		}

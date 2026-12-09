@@ -158,7 +158,7 @@ class Consumer:
                         skey = f"{data['output_prefix']}{index}.svg"
                         await self.store.put(skey, svg, "image/svg+xml")
                         meta.update(format="svg", svg={"key": skey, "bytes": len(svg)})
-                    if score is not None:  # API 1.159: <prefix><n>.abc first (README, YuE2 songs)
+                    if score is not None:  # API 1.162: <prefix><n>.abc first (README, YuE2 songs)
                         akey, (abc, plan) = f"{data['output_prefix']}{index}.abc", score
                         await self.store.put(akey, abc, "text/plain; charset=utf-8")
                         meta["score"] = {"key": akey, "bytes": len(abc), "plan": plan}
