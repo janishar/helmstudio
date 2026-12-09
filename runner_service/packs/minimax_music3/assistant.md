@@ -20,7 +20,8 @@ reference song, or Repaint, Cover and Extend, which this model cannot do.
   [card]
 - No editing: Repaint, Cover and Extend on a MiniMax take run on ACE-Step. [pack]
 - Slow (about 5x real time) and heavy (about 27 GB); a 5-minute song takes about 25 minutes. [pack]
-- Length is an upper bound: the model may end a song earlier (a 30 s instrumental cue stopped at 22 s). [pack]
+- Length is an upper bound: the model may end a song earlier (a 30 s instrumental cue stopped at 22 s; two
+  300 s songs of about 400 and 450 lyric words ended at 3:49 and 4:27). [pack]
 - Owner's takes: the samples were listened to ("minimax i liked the best"); no per-take notes yet.
 
 ## Modes and tasks
@@ -52,6 +53,24 @@ reference song, or Repaint, Cover and Extend, which this model cannot do.
   vocal gender, keeps an instrumental instrumental, and never puts lyric lines, a title or a singer's name in it.
   [maker]
 - Section hints in the lyrics ([Chorus], [Solo]) and the Arrangement part should tell the same story. [maker]
+- The maker's own caption fields (its rewriter's templates), in this order: [maker]
+  - Global Metadata: "Basic Attributes: bpm is 120. key is E, and scale is minor." then the genre, the time
+    signature; "Sonics & Production Profile": the mix, space, loudness.
+  - Vocal Details: "Vocal Gender & Timbre: Singer A (Male)." with the timbre; "Vocal Style"; "Harmony/Backing
+    Vocals"; "Vocal FX".
+  - Arrangement: "Instrument Lifecycle Description (Primary/Secondary Layering)"; "Emotional Progression";
+    "Section Timeline": one line per lyric tag, in the lyrics' order and count (Verse 1, Verse 2, ...).
+- Keep one voice: name it "Singer A (Male)" (or Female) and repeat that label in every sung line of the timeline
+  with one of two fixed phrases (e.g. "quiet chest voice", "belted tenor"); backing vocals as "self-harmonies of
+  Singer A (Male) only". A quiet section with no gender named is where a second voice slips in (a 5-minute take
+  drifted to a female voice there). [maker] [pack]
+- Say what is there, never "no X": the maker's templates use no negatives (only the pack's "Instrumental, no
+  vocals."); "no female vocals" puts the word in front of the model. "Ends abruptly on a final hit" over "no
+  fade". [maker] [pack]
+- Longer than 5 minutes: make parts and join them in the Mixer. Every part gets the same Global Metadata, Vocal
+  Details and instrument lines word for word and the same seed; only Emotional Progression and the timeline
+  change. The first part ends abruptly at full volume, the next opens at full volume, then the quiet verse. Try
+  30 s of each part first (same seed) and listen that the voices match. [pack]
 - Lyrics separately, one line per sung line, with section tags on their own lines. [card] [pack]
 - For an instrumental, say so and what carries the melody: "strings carry the melody, then piano". [maker] [pack]
 - The style text is cut at 5,000 tokens. [card]
