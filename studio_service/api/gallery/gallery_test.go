@@ -742,6 +742,37 @@ func TestSvgTakes(t *testing.T) {
 	}
 }
 
+// API 1.159 (contracts/README.md, YuE2 songs): a song's score is signed on its take; the sweep deletes its .abc with it.
+func TestScoreTakes(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	base := "u/" + userA + "/runs/" + f.runID + "/1/0"
+	var song string
+	if err := common.System(ctx, f.pool, func(tx pgx.Tx) (err error) {
+		song, err = Record(ctx, tx, Output{OwnerID: userA, SessionID: f.sessionID, RunID: f.runID, Index: 0, Key: base + ".wav",
+			Kind: "audio", Bytes: 10, Audio: &dto.AudioInfo{DurationS: 30},
+			Score: &dto.ScoreFile{Key: base + ".abc", Bytes: 99, Plan: "melody"}, MadeWith: dto.MadeWith{WorkflowID: "yue2"}})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.service.Get(ctx, callerA, song)
+	if err != nil || got.Score == nil || got.Score.Bytes != 99 || got.Score.Plan != "melody" || !strings.Contains(got.Score.URL, "/0.abc") {
+		t.Fatalf("%+v %v", got.Score, err)
+	}
+	for _, key := range []string{base + ".wav", base + ".abc"} {
+		_ = f.store.Put(ctx, key, strings.NewReader("x"), 1, "text/plain")
+	}
+	_ = f.service.Delete(ctx, callerA, song)
+	f.system(`UPDATE takes SET deleted_at = clock_timestamp() - interval '2 hours' WHERE id = $1`, song)
+	if removed, err := NewSweeper(f.pool, f.store).Sweep(ctx); err != nil || removed != 1 {
+		t.Fatal(removed, err)
+	}
+	if _, err := f.store.Stat(ctx, base+".abc"); err == nil {
+		t.Fatal("left the .abc")
+	}
+}
+
 // "Use in…" on the ltx templates: image to video takes the take as keyframe row 1 (at 0 s, strength 1 by the item
 // defaults); text to video takes no image.
 func TestImageInputLtx(t *testing.T) {

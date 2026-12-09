@@ -1,0 +1,70 @@
+{
+  "id": "yue2-score",
+  "title": "YuE2 Score",
+  "family": "yue2",
+  "env": "torch",
+  "media": "audio",
+  "nodes": {
+    "prompt": {
+      "kind": "prompt",
+      "params": {
+        "text": ""
+      }
+    },
+    "seed": {
+      "kind": "seed",
+      "params": {
+        "seed": -1
+      }
+    },
+    "model": {
+      "kind": "yue2/model",
+      "params": {
+        "variant": "base",
+        "precision": "bf16"
+      }
+    },
+    "score": {
+      "kind": "yue2/score",
+      "params": {
+        "source": null,
+        "abc": ""
+      }
+    },
+    "compose": {
+      "kind": "yue2/compose",
+      "in": {
+        "model": "model.model",
+        "prompt": "prompt.text",
+        "seed": "seed.seed",
+        "score": "score.score"
+      },
+      "params": {
+        "lyrics": "",
+        "instrumental": false,
+        "plan": "full",
+        "guidance": 0
+      }
+    },
+    "synth": {
+      "kind": "yue2/synth",
+      "in": {
+        "model": "model.model",
+        "song": "compose.song"
+      }
+    },
+    "decode": {
+      "kind": "yue2/decode",
+      "in": {
+        "model": "model.model",
+        "latent": "synth.latent"
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "decode.audio"
+      }
+    }
+  }
+}

@@ -982,6 +982,9 @@ func TestMCPPanels(t *testing.T) {
 // run_blocks on a scene answers studio's refusal.
 func TestMCPScenes(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "get_score reads a YuE2 take's ABC") {
+		t.Error("instructions: no get_score / render_score")
+	}
 	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "the script lane (the first) holds scenes") ||
 		!strings.Contains(in, "a new frame starts with its scene's refs") {
 		t.Fatal(in)

@@ -53,6 +53,41 @@
       "help": "The noise seed; -1 picks a random one, reported with the result."
     },
     {
+      "kind": "yue2/score",
+      "title": "Score",
+      "family": "yue2",
+      "params": [
+        {
+          "name": "source",
+          "type": "media",
+          "label": "Source",
+          "default": null,
+          "accepts": [
+            "audio"
+          ],
+          "max_s": 600,
+          "help": "The YuE2 take whose score this is."
+        },
+        {
+          "name": "abc",
+          "type": "text",
+          "label": "Score",
+          "default": "",
+          "min": 0,
+          "max": 65536,
+          "help": "ABC with the voices Vocal and Ins, as YuE2 planned it; section comments (% verse) keep their lyrics."
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "score",
+          "type": "Text"
+        }
+      ],
+      "help": "Checks an edited ABC score (voices Vocal and Ins, whole bars) and hands it to Compose; a bad bar fails at once with a short reason (\"Bar 12: 5 beats\")."
+    },
+    {
       "kind": "yue2/model",
       "title": "YuE2-3B",
       "family": "yue2",

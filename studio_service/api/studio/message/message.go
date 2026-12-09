@@ -122,6 +122,8 @@ type Output struct {
 	// API 1.153, an SVG image: format svg and its <output_prefix><index>.svg (Key is then its PNG poster)
 	Format *string      `json:"format"`
 	Svg    *dto.SvgFile `json:"svg"`
+	// API 1.159, kind audio: the ABC score YuE2 planned it from, <output_prefix><index>.abc
+	Score *dto.ScoreFile `json:"score"`
 }
 
 // Resolved is an output's resolved: "<node>.<param>" → the value the runner chose for "auto" (a predicted length).

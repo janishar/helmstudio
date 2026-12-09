@@ -154,7 +154,8 @@ func Offers(t MediaTake, workflows []registry.Workflow, rng *[2]float64) []dto.T
 			continue
 		}
 		// API 1.122: Revoice has its own dialog, never a use; API 1.136: nor is a code shot (contracts/README.md, Code shots)
-		if registry.IsRevoice(wf.Nodes) || registry.IsCode(wf.Nodes) {
+		// API 1.159: nor is a score render (POST …/score: the Score editor)
+		if registry.IsRevoice(wf.Nodes) || registry.IsCode(wf.Nodes) || wf.ID == "yue2-score" {
 			continue
 		}
 		class := registry.WorkflowSound(wf.Nodes, wf.NodeSchemas)

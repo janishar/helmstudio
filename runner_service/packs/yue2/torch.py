@@ -8,6 +8,8 @@ the pack and kept by the runner's residency manager:
   edited score: phases 4 and 5) is sung as it is, as upstream's `abc=` request.
 - synth: yue2.nar.synthesize, the same checkpoint's flow-matching expert, 32 midpoint steps from the seed's noise; a
   cancel point every half step, a progress step every step.
+- score (workflow yue2-score, plan 69 phase 5): an edited score checked with upstream's ABC checker, failing at once
+  with a short reason ("Bar 12: 5 beats"), then wired into compose.
 - decode: YuE2-Vae (float32) in 1,024-frame tiles with 16-frame halos, as the pipeline at its default 24 GB budget;
   48 kHz stereo, PCM 16-bit. A song with a score carries it (`score`: the take's side file, API 1.159).
 
@@ -122,6 +124,50 @@ def song_tokens(abc: str | None, lyrics: str) -> int:
 
 
 # --- stages
+
+# abc_tools' failures as the Score editor shows them (plan 69 phase 5): "Bar 12: 5 beats"
+SHORT = (
+    (r"duration (\S+) quarter notes != meter duration \S+", lambda m: f"{_beats(m[1])} beats"),
+    (r"note/rest exceeds meter duration", lambda m: "over the bar"),
+    (r"event after the measure end", lambda m: "over the bar"),
+    (r"unsupported token at '(.{0,12})", lambda m: f"can't read {m[1].strip()}"),
+    (r"unsupported duration (\d+)", lambda m: f"length {m[1]} (tie shorter notes)"),
+    (r"unsupported chord '([^']*)'", lambda m: f"chord {m[1]}"),
+)
+
+
+def _beats(text: str) -> str:
+    from fractions import Fraction
+
+    n = Fraction(text)
+    return str(n.numerator) if n.denominator == 1 else f"{float(n):g}"
+
+
+def reason(error: str) -> str:
+    """A short reason for an ABC check failure: "Bar 12: 5 beats", else the checker's own words, cut."""
+    bar = re.search(r"\bbar (\d+): (.*)", error)
+    where, what = (f"Bar {bar[1]}: ", bar[2]) if bar else ("", error)
+    for pattern, short in SHORT:
+        if m := re.search(pattern, what):
+            return where + short(m)
+    what = what.split(";")[0].strip()
+    text = where + (what[:1].upper() + what[1:] if not where else what)
+    return text if len(text) <= 80 else text[:79] + "…"
+
+
+def score(ctx, params: dict, inputs: dict) -> dict:
+    """yue2-score's first stage: the edited ABC checked with upstream's checker (vendor/abc_tools.py) before any
+    weight loads; a failure is the run's error, short ("Bar 12: 5 beats")."""
+    from packs.yue2.vendor.abc_tools import parse_abc
+
+    abc = params["abc"]
+    if not abc.strip():
+        raise RunError("Score empty")
+    try:
+        parse_abc(abc)
+    except ValueError as e:
+        raise RunError(reason(str(e))) from None
+    return {"score": abc}
 
 
 def _tokens(ctx, lm, prefix, sampling, seed, phase, of, **kw) -> list[int]:

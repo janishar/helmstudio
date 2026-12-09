@@ -1,9 +1,12 @@
-> board, not built (plan 69; docs/mock/RedesignTakeDialogs.dc.html G19)
+> plan 69 phase 5; docs/mock/RedesignTakeDialogs.dc.html G19. Built: web_service/components/take/score.tsx (the ABC
+> rules in lib/score.ts), opened through `openTakeDialog({score})` (components/take/dialogs.tsx).
 
 # ScoreEditor
 
 The Score dialog for a YuE2 take's ABC plan: read it, edit it, Render a new take (a version of this one). Opened by
-the take's right-click "Edit score…" and the take panel's Score tab. One screen: 1040 × 760 (TakeDialogs `z-dlg`),
+the take's right-click "Edit score…" (`take.edit_score`, after Extend…; greyed "No score" on a YuE2 take
+without one; absent on other models) and the take panel's Score fold (Plan, an Edit score… chip; YuE2 takes with a
+score only). One screen: 1040 × 760 (TakeDialogs `z-dlg`),
 fits 1440 × 900; only the ABC pane scrolls.
 
 - Head (`z-dh`): music icon in `z-ic bg`, "Score", the take's name · seed (`z-m`), ×.
@@ -17,3 +20,21 @@ fits 1440 × 900; only the ABC pane scrolls.
   estimate (`z-m`, "≈ 4:20"), Cancel (`b gh`), Render (`b pk`; greyed .45 with the reason on hover while the check
   fails).
 - No staff view in v1 (would need abcjs).
+
+## ABC text area with line numbers (AbcText)
+
+Built in score.tsx, no dependency: a `textarea` (`wrap="off"`, mono 13/20, `t1`, no spellcheck, resize off) beside a
+40px gutter (`t2` at .6, right-aligned, 12px right pad) in one `inset` box with 12px corners. The textarea scrolls; the
+gutter has no scrollbar and follows its `scrollTop`. Jump to a line: caret at its start, `scrollTop = (line - 1) × 20`.
+In a textarea the lines carry no colour: section comments in `a2` and the error line's `bad` tint are board-only.
+
+## Behaviour (built)
+
+- Sections and Tempo follow the text as typed (studio's rule: `% name` with a letter first, `%% [name]`, `P:name`;
+  first letter upper; Tempo the first `Q:`, 20-400). The section at the pane's top is `s4`.
+- Tempo (`.in`, "BPM" after it): typing 20-400 rewrites the first `Q:` line (`Q:1/4=N`, its note length kept; none:
+  one added before `K:`).
+- Plan: a `seg` of Full · Melody, the score's own first.
+- Foot: "≈ m:ss" (2 × the take's length); while the run goes, "Rendering · 40%". A refusal (422 `Score empty`, `Score
+  over 64 KB`, `No score`; 409 `Can't render: …`) or the run's check reason shows as `.why` with the triangle in the
+  status, Render greyed with it on hover; an edit clears it. The run done, the dialog closes.

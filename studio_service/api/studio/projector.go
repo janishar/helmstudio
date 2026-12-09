@@ -235,6 +235,9 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 		th.Width < 1 || th.Height < 1 || th.Bytes < 1) {
 		data.Thumb = nil // API 1.48: only <prefix><index>.thumb.webp of an image or a video (README, Thumbnails)
 	}
+	if badScore(data, prefix) { // API 1.159: a score that breaks the rule is dropped, the song kept
+		data.Score = nil
+	}
 	version, err := isVersion(ctx, tx, p.Workflows, run, lineage)
 	if err != nil {
 		return nil, err
@@ -257,7 +260,7 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	takeID, err := gallery.Record(ctx, tx, gallery.Output{OwnerID: run.OwnerID, SessionID: run.SessionID, RunID: run.ID,
 		Index: data.Index, Key: data.Key, Kind: data.Kind, Width: data.Width, Height: data.Height, Bytes: data.Bytes,
 		Etag: data.Etag, MadeWith: made, BatchID: run.BatchID, Parents: lineage, Video: data.Video, SourceMap: data.SourceMap,
-		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version, Svg: data.Svg})
+		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version, Svg: data.Svg, Score: data.Score})
 	if err == nil {
 		err = magicTitle(ctx, tx, run, takeID) // API 1.126: "<board> · <block>", "<asset> · <view>"
 	}
@@ -346,6 +349,14 @@ func badSvg(data message.Output, prefix string) bool {
 	base := prefix + strconv.Itoa(data.Index)
 	return data.Format == nil || *data.Format != "svg" || data.Svg == nil || data.Kind != "image" ||
 		data.Key != base+".png" || data.Svg.Key != base+".svg" || data.Svg.Bytes < 1 || data.Width == nil || data.Height == nil
+}
+
+// badScore reports whether an output's score breaks evt.run.output (API 1.159, contracts/README.md YuE2 songs): an
+// audio output's <prefix><index>.abc, plan full or melody.
+func badScore(data message.Output, prefix string) bool {
+	s := data.Score
+	return s != nil && (data.Kind != "audio" || s.Key != prefix+strconv.Itoa(data.Index)+".abc" || s.Bytes < 1 ||
+		(s.Plan != "full" && s.Plan != "melody"))
 }
 
 // badAudio reports whether an output's audio part breaks evt.run.output (API 1.30): an audio output is a .wav with

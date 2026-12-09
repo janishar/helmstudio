@@ -290,6 +290,7 @@ describe("menu and press in the Gallery", () => {
             "take.code_edit", // plan 59 phase 4, a code take's: code-edit.test.tsx
             "take.code_rerender",
             "take.code_download",
+            "take.edit_score", // plan 69, a YuE2 take's: score-editor.test.tsx
             "take.save_as_look",
             "take.save_as_pipeline",
           ].includes(k),

@@ -280,6 +280,10 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = s.listenTool(ctx, caller, req.Args)
 	case req.Tool == "split_stems": // API 1.150: no card; seconds to minutes of GPU, it answers the run
 		out = s.splitStemsTool(ctx, caller, req.Args)
+	case req.Tool == "get_score": // API 1.159: read only
+		out = s.getScoreTool(ctx, caller, req.Args)
+	case req.Tool == "render_score": // API 1.159: the generate card's preview first; the Yes renders
+		out = s.renderScoreTool(ctx, caller, req)
 	case req.Tool == "find_speakers": // API 1.122: no card; seconds of GPU, it answers the scan
 		out = s.findSpeakersTool(ctx, caller, req.Args)
 	case req.Tool == "revoice": // API 1.122: the magic_run card's preview first (revoiceTool says when)

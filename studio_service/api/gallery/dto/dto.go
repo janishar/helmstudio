@@ -149,6 +149,7 @@ type Take struct {
 	Code        *TakeCode  `json:"code,omitempty"`   // API 1.137: a code shot's style, writer and tokens
 	Format      string     `json:"format,omitempty"` // API 1.153, kind image: svg for an SVG take; absent = png
 	Svg         *TakeSvg   `json:"svg,omitempty"`    // API 1.153, format svg only: its .svg, signed
+	Score       *TakeScore `json:"score,omitempty"`  // API 1.159, a YuE2 take with a score: its .abc, signed
 	Video       *VideoInfo `json:"video,omitempty"`  // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
@@ -289,6 +290,20 @@ type Video struct {
 type SvgFile struct {
 	Key   string `json:"key"`
 	Bytes int64  `json:"bytes"`
+}
+
+// ScoreFile is a YuE2 take's .abc as evt.run.output sends it and takes.score keeps it (API 1.159).
+type ScoreFile struct {
+	Key   string `json:"key"`
+	Bytes int64  `json:"bytes"`
+	Plan  string `json:"plan"`
+}
+
+// TakeScore is Take.score (API 1.159, contracts/README.md YuE2 songs): the ABC file, signed, and its plan.
+type TakeScore struct {
+	URL   string `json:"url"`
+	Bytes int64  `json:"bytes"`
+	Plan  string `json:"plan"`
 }
 
 // TakeSvg is Take.svg (API 1.153): the SVG file, signed.

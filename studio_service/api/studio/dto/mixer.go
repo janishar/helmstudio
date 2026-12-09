@@ -135,6 +135,34 @@ type StemSplit struct {
 	Model *string `json:"model"`
 }
 
+// Score is GET /takes/{id}/score (API 1.159, contracts/README.md YuE2 songs): a take's ABC as the editor reads it.
+type Score struct {
+	ABC      string         `json:"abc"`
+	Plan     string         `json:"plan"`
+	Sections []ScoreSection `json:"sections"`
+	Tempo    *int           `json:"tempo"`
+}
+
+// ScoreSection is a section marker of a score and its first line (from 1).
+type ScoreSection struct {
+	Name string `json:"name"`
+	Line int    `json:"line"`
+}
+
+// ScoreRender is POST /takes/{id}/score: an edited score to render (blank and oversize are the service's 422s).
+type ScoreRender struct {
+	ABC  string  `json:"abc"`
+	Plan *string `json:"plan"`
+}
+
+// Validate: plan full or melody.
+func (b *ScoreRender) Validate() string {
+	if b.Plan != nil && *b.Plan != "full" && *b.Plan != "melody" {
+		return "plan: full or melody"
+	}
+	return ""
+}
+
 // MixSummary is a mix in the list.
 type MixSummary struct {
 	ID        string    `json:"id"`

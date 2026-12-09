@@ -1080,6 +1080,10 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	if json.Unmarshal(row.Svg, &svg) == nil && svg.Key != "" {
 		out.Format, out.Svg = "svg", &dto.TakeSvg{URL: signer.Sign(svg.Key), Bytes: svg.Bytes}
 	}
+	var score dto.ScoreFile // API 1.159: a YuE2 take's score (contracts/README.md, YuE2 songs)
+	if json.Unmarshal(row.Score, &score) == nil && score.Key != "" {
+		out.Score = &dto.TakeScore{URL: signer.Sign(score.Key), Bytes: score.Bytes, Plan: score.Plan}
+	}
 	if out.Parents == nil {
 		out.Parents = []string{}
 	}

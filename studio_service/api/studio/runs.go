@@ -124,6 +124,9 @@ func (s *Service) probeRun(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if err == nil && !body.CodeShot && madeByCodeShots(workflow) {
 		err = network.NewUnprocessableError("Make a code shot with POST /v1/studio/code/shots", nil)
 	}
+	if err == nil {
+		err = scoreRefusal(workflow.ID, body.Inputs) // API 1.159: before the generic text cap
+	}
 	if err != nil {
 		return workflow, model.Run{}, nil, err
 	}

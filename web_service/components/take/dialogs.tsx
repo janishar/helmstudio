@@ -14,6 +14,8 @@ import type { MenuItem } from "@/components/context-menu";
 import { CompareView } from "@/components/create/compare";
 import { WhatWentIn } from "@/components/take/what-went-in";
 import { CodeEdit } from "@/components/take/code-edit";
+import { ScoreDialog } from "@/components/take/score";
+import { YUE2_FLOWS } from "@/lib/mixer";
 import { isCodeTake } from "@/lib/code";
 import { api, message, ok } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
@@ -29,7 +31,9 @@ export type TakeDialog =
   /** plan 59 phase 4: Edit code shot… (`change`) or Re-render… */
   | { title?: string; code: string; change: boolean }
   /** plan 65 (SV2): an SVG take's view */
-  | { title: string; svg: string };
+  | { title: string; svg: string }
+  /** plan 69 phase 5: a YuE2 take's Score editor */
+  | { title: string; score: string };
 
 let open: TakeDialog | null = null;
 const subs = new Set<() => void>();
@@ -48,6 +52,8 @@ export function TakeDialogs() {
   );
   if (!d) return null;
   const close = () => openTakeDialog(null);
+  if ("score" in d)
+    return <ScoreDialog key={d.score} take={d.score} title={d.title} onClose={close} />;
   if ("svg" in d) return <SvgView key={d.svg} take={d.svg} title={d.title} onClose={close} />;
   if ("code" in d)
     return (
@@ -98,6 +104,8 @@ export type TakeRef = {
   /** plan 65: svg on an SVG take (Take.format) */
   format?: string | null;
   svg?: { url: string; bytes: number } | null;
+  /** plan 69: a YuE2 take's ABC score (Take.score) */
+  score?: unknown;
 };
 
 const MADE_FROM = [...UPSCALE_WORKFLOWS, ...REVOICE_WORKFLOWS];
@@ -266,6 +274,18 @@ export function codeActions(t: TakeRef, o: { onError?: (msg: string) => void } =
       onPick: () => void downloadCode(t.id).catch((e) => o.onError?.(message(e))),
     },
   ];
+}
+
+/** Plan 69 phase 5 (ContextMenus 31): a YuE2 take's Edit score… (after Extend…), greyed "No score" without one (Plan
+ * Off); none on another take. */
+export function scoreItem(t: TakeRef): MenuItem | false {
+  if (!YUE2_FLOWS.includes(t.made_with?.workflow_id ?? t.workflow_id ?? "")) return false;
+  return {
+    id: "take.edit_score",
+    label: "Edit score…",
+    off: t.score ? undefined : "No score",
+    onPick: () => openTakeDialog({ score: t.id, title: t.title ?? "Take" }),
+  };
 }
 
 /** The same rows as chips (a panel, the clip inspector). */

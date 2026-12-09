@@ -68,6 +68,27 @@ def test_progress_estimates_the_song_from_its_score_else_its_lyrics():
     assert y.song_tokens("not a score", "") == 200 and y.song_tokens(None, "x" * 5000) == 9000
 
 
+def test_the_score_stage_checks_the_abc_and_fails_short():
+    """yue2-score's first stage (plan 69 phase 5): the ABC passes on as it is, or fails at once with a short reason."""
+    ctx = types.SimpleNamespace(node="score")
+    assert y.score(ctx, {"abc": ABC, "source": None}, {}) == {"score": ABC}
+    bad = ABC.replace('"G"B2d6d6B2B6d6d4-|', '"G"B2d6d6B2B6d6d4d8-|', 1)  # one bar 5 beats long
+    with pytest.raises(RunError, match=r"^Bar \d+: over the bar$"):
+        y.score(ctx, {"abc": bad, "source": None}, {})
+    with pytest.raises(RunError, match="^Score empty$"):
+        y.score(ctx, {"abc": " \n", "source": None}, {})
+    assert y.reason("group 3, Vocal, bar 12: duration 5 quarter notes != meter duration 4") == "Bar 12: 5 beats"
+    assert y.reason("group 1, Ins, bar 2: duration 9/2 quarter notes != meter duration 4") == "Bar 2: 4.5 beats"
+    assert y.reason("group 2: voices have different measure counts") == "Group 2: voices have different measure counts"
+    assert y.reason("x" * 200).endswith("…") and len(y.reason("x" * 200)) == 80
+
+
+def test_the_score_workflow_wires_the_checked_score_into_compose():
+    wf = json.loads((Path(y.__file__).parent / "workflows/yue2-score.json").read_text())
+    assert wf["nodes"]["compose"]["in"]["score"] == "score.score" and wf["nodes"]["score"]["kind"] == "yue2/score"
+    assert "studio" not in wf and "standard" not in wf  # studio's POST …/score runs it, never Create
+
+
 # --- compose, with upstream's token loop faked
 
 

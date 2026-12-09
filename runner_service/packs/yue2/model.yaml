@@ -37,6 +37,18 @@ components:
   vae: {dir: YuE2-Vae, files: model.safetensors, dtype: fp32, precision: [fp32]}   # decoder only is loaded
 plan_media: {audio: {duration_s: 30, has_audio: true, in: 0, out: 30}}
 stages:
+  # plan 69 phase 5 (workflow yue2-score): an edited score, checked before any weight loads; compose sings it as it is
+  score:
+    title: Score
+    help: "Checks an edited ABC score (voices Vocal and Ins, whole bars) and hands it to Compose; a bad bar fails at once with a short reason (\"Bar 12: 5 beats\")."
+    uses: []
+    inputs: {}
+    outputs: {score: Text}
+    params:
+      source: {type: media, label: Source, default: null, accepts: [audio], max_s: 600, help: "The YuE2 take whose score this is."}
+      abc: {type: text, label: Score, default: "", min: 0, max: 65536,
+            help: "ABC with the voices Vocal and Ins, as YuE2 planned it; section comments (% verse) keep their lyrics."}
+    stall_s: 60
   compose:
     title: Compose
     component: model
