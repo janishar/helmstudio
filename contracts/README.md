@@ -948,6 +948,10 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   1.2; from 1.48 the thumbs media job makes a real one within seconds (Thumbnails). Images (png, jpeg, webp) and, from 1.19, audio (wav, mp3: Media inputs, audio uploads; from 1.38 m4a), at
   most 50 MB; from 1.159 audio at most 300 MB (a 600 s 48 kHz stereo float WAV is about 230 MB; owner 2026-12-09:
   "increase the cap"), 422 "audio is larger than 300 MB". Kong must let a 300 MB `PUT /files/*` through.
+  From 1.160 FLAC (`audio/flac`) too, and an Apple Lossless (ALAC) m4a, which browsers cannot play, is converted on
+  complete: studio streams it to media-tools (`POST /convert/flac`, ffmpeg `-c:a flac`, lossless), stores the result
+  as `u/<owner>/uploads/<take_id>.flac` (`audio/flac`), deletes the m4a and only then shows the take; an AAC m4a stays
+  as it is; a failure is 422 "Couldn't convert Apple Lossless" (owner 2026-12-09: "accept").
 - **Video uploads** (API 1.152; alpha.13 row 3, backlog "Video uploads from the browser"). `content_type: video/mp4`
   with `width`, `height` and `video {duration_s ≤ 600, fps, frames, has_audio, poster {content_type, bytes, width,
   height}}`, at most 2 GB. The key is `u/<owner>/uploads/<take_id>.mp4` (files_service takes `video/mp4` there and on
@@ -2133,7 +2137,7 @@ unchanged; a video never fills them.
   most 50 MB (300 MB from 1.159), `duration_s` (≤ 600, what the browser decoded: required for audio, refused for images) → key
   `u/<owner>/uploads/<take_id>.wav|.mp3|.m4a` (files_service accepts those types on such keys). Complete checks the
   size and the header (`RIFF….WAVE`; an ID3v2 tag or an MPEG audio frame sync; from 1.38 an `ftyp` box at 0 whose
-  major or a compatible brand is `M4A `) and stores `kind: audio`, `width` / `height` null, `audio {duration_s}` as
+  major or a compatible brand is `M4A `; from 1.160 `fLaC` for `audio/flac`, key `.flac`) and stores `kind: audio`, `width` / `height` null, `audio {duration_s}` as
   declared, `thumb_url` = the file. The runner reads the file itself (a declared length that lies fails the run, never
   more). From 1.30 an audio take made by a run (Voices: `<output_prefix><n>.wav`) goes everywhere an audio upload
   does: media params and rows accepting audio, offers ("Use in…"), `media_fit`. From 1.32 audio takes are clips on the audio tracks A2–A9 (Timeline rules; on V1 `wrong_track`, `POST
