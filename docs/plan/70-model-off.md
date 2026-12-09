@@ -198,6 +198,15 @@ Owner: "Models: turn off a model do this", then the answers below, then "Approve
 
 API: **1.161** (1.159 and 1.160 go to other alpha.14 branches).
 
+## Decisions during the build
+
+- **Phase 1 (contract 1.161).** The unload on off reuses `req.runner.unload` unchanged (`components` named,
+  `by: admin`): no message change, no runner change. `actions.json` screen `models` keeps `roles: [admin]`: that gates
+  only its screen actions (openRow, download, cancelJob, delete); Turn off / Turn on are menu items pressed through the
+  shell's `press`, which no role gates, so they are open to every user with no schema change. `edit_model` is offered
+  on every screen (not scoped to Models) and joins `check_api.py` `CARDLESS_WRITES` (point 9). YAML: `off` is quoted
+  (`'off'`) wherever it is a key, a name or a value, or it parses as false.
+
 ## Open points (resolved above)
 
 1. **Per user or per install.** **A per user** (row-level security; the owner's "kept per user") · B per install,

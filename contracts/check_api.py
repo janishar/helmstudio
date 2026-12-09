@@ -161,10 +161,11 @@ def check_openapi() -> None:
 # alpha.13 row 7: rename_mix, as the page's Rename (another rename undoes it, nothing lost)
 # alpha.12 row 5: a star (alpha.13 row 19: edit_take, a title too; rename_session) is undone by another; alpha.13 rows
 # 15, 16: frame_take and mux_take make a take with ffmpeg (nothing lost); row 20: add_to_timeline is one revision
-# (restore_timeline undoes it)
+# (restore_timeline undoes it); alpha.14 row 5 (plan 70, owner point 9): edit_model turns a model off or on (one call
+# undoes it, nothing lost)
 CARDLESS_WRITES = {"create_board", "create_mix", "cancel_runs", "listen", "find_speakers", "split_stems", "code_shot_go",
                    "export_timeline", "render_mix", "send_mix_to_timeline", "rename_mix",
-                   "edit_take", "rename_session", "frame_take", "mux_take", "add_to_timeline"}
+                   "edit_take", "rename_session", "frame_take", "mux_take", "add_to_timeline", "edit_model"}
 ASSISTANT_CARD_KINDS = {"delete", "plugin"}  # cards the server asks without a catalog tool: Clear all (a delete card); API 1.61 a plugin tool with a risk flag
 
 

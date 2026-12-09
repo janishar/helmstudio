@@ -213,6 +213,7 @@
       "send_mix_to_timeline",
       "mix_frame",
       "edit_mix",
+      "edit_model",
       "list_mixes",
       "mix_revisions",
       "restore_mix",
@@ -1159,6 +1160,22 @@
      "if": {
       "properties": {
        "tool": {
+        "const": "edit_model"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/edit_model/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
         "const": "list_mixes"
        }
       }
@@ -1557,6 +1574,7 @@
       "send_mix_to_timeline",
       "mix_frame",
       "edit_mix",
+      "edit_model",
       "list_mixes",
       "mix_revisions",
       "restore_mix",
@@ -2587,6 +2605,22 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/edit_mix/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "edit_model"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/edit_model/output"
        }
       }
      }

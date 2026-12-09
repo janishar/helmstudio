@@ -4276,6 +4276,36 @@ studio or the web.
   `GET /v1/studio/models` lists each model's `addons` with a per-host state as a variant's (`downloading` while its
   download job is open). Idempotency, release, cancel and host loss are a variant's.
 
+### Models: off (API 1.161; alpha.14 row 5, plan 70, boards docs/mock/RedesignModelsSystem.dc.html M18-M20; normative)
+
+Owner, 2026-12-09: "do we have the feature where i tun of a model and its options not shown in create and elsewhere?",
+"Models: turn off a model do this", "Unload it too", "Approve, build it".
+
+- **The switch** is per user, for the whole model: `PUT /v1/studio/models/{model}/off` turns it off for the caller,
+  `DELETE` turns it on; both 204 and idempotent, for any signed-in user. PUT is 404 for a model no host publishes;
+  DELETE is always 204. Studio keeps the caller's off models in its own table, under row-level security.
+- **Hidden** where the caller picks: `GET /v1/studio/workflows` leaves out every workflow whose family, or a node
+  kind's family, is an off model's (templates and the caller's own, with their presets); `off=include` lists them
+  too with `off: true` (lookups of old takes and pipeline steps). `GET /v1/studio/workflows/{workflow_id}` always
+  answers, with `off`. `GET /v1/studio/takes/{take_id}/uses`, `GET /v1/studio/magic/kinds` and the turn's `guides`
+  (`cmd.assistant.turn`) leave them out; studio's own defaults (a Magic block with no `model`, Make views, listen,
+  look at) take the first model not off.
+- **Listed** on the Models page: `GET /v1/studio/models` keeps every model, each with `off` (the caller's).
+- **Refused**: a run, run plan, batch (a workflow or a pipeline step), batch Again, timeline New shot or re-render,
+  Magic run (a block on an off model is skipped with why; a named one is the 409), Magic revoice or upscale, Mixer
+  regenerate, split stems, revoice, upscale, listen or code shot that names an off model is 409 `<Title> is off`;
+  `GET /v1/studio/model-guides/{family}` (and its files) too.
+- **Kept**: runs already queued or running and batches already started run on (a batch's rows come from its
+  snapshot). Past takes, saved workflows, pipelines, Magic boards, mixes are never changed; turning it on brings
+  everything back. System runs (a session's naming run) ignore off.
+- **Memory**: turning a model off also unloads it from every host's memory at once (owner's "Unload it too"). Studio
+  sends, as a system action (no admin needed), one `req.runner.unload` per env with resident entries of that model,
+  naming them in `components`, `by: admin`, queued as the admin's Unload is (Hosts admin): at once to an idle env,
+  after its run to a busy one. A pinned entry is unloaded too; its pin stays set. Memory is shared: another user's
+  next run on the model loads it again. Turning on loads nothing. Weights on disk are never deleted.
+- **Assistant and helm mcp**: `edit_model {model, set: {off: true | null}}` (no card; off also unloads, as above);
+  `models` lists every model with `off`. Menu ids `model.turn_off`, `model.turn_on` (screen `models`, every role).
+
 ## Hosts admin (API 1.16, M5a; plan 03-runtime 6.2; normative)
 
 - **Envs concerned**: the host's runners that hold weights; a local server's `server` env (API 1.15) is never asked to
