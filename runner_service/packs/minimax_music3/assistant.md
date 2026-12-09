@@ -69,8 +69,7 @@ reference song, or Repaint, Cover and Extend, which this model cannot do.
   fade". [maker] [pack]
 - Longer than 5 minutes: make parts and join them in the Mixer. Every part gets the same Global Metadata, Vocal
   Details and instrument lines word for word and the same seed; only Emotional Progression and the timeline
-  change. The first part ends abruptly at full volume, the next opens at full volume, then the quiet verse. Try
-  30 s of each part first (same seed) and listen that the voices match. [pack]
+  change. The first part ends abruptly at full volume, the next opens at full volume, then the quiet verse. [pack]
 - Lyrics separately, one line per sung line, with section tags on their own lines. [card] [pack]
 - For an instrumental, say so and what carries the melody: "strings carry the melody, then piano". [maker] [pack]
 - The style text is cut at 5,000 tokens. [card]
