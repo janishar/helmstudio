@@ -105,7 +105,8 @@ STEPS = {
     "send_mix_to_timeline": "Sending to the Timeline…", "mix_frame": "Looking at the mix…",
     "split_stems": "Splitting stems…", "regenerate_part": "Regenerating…",
     "frame_take": "Taking the frame…", "mux_take": "Saving with the video…", "edit_take": "Changing the take…",
-    "rename_session": "Renaming the session…", "add_to_timeline": "Adding to the sequence…",
+    "rename_session": "Renaming the session…",
+    "edit_model": "Changing the model…", "add_to_timeline": "Adding to the sequence…",
 }  # fmt: skip
 
 

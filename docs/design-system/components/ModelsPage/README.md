@@ -9,3 +9,10 @@ Models and its dialogs (plan 62, RedesignModelsSystem M1–M17, RedesignHubSyste
 - **Delete** dialog: one line ("Frees it on host. Shared parts stay."; the folder on hover), the copies' note behind (i), Cancel and a danger Delete.
 - **LoRAs**: Yours · Shared with counts, the quota (i), search and Upload .safetensors on one line; "Delete X? · Takes keep it in their settings.", "Delete X from host? · Removed for everyone on host".
 - Run on (M15) is MenuRow.
+
+### Model off (alpha.14 row 5, plan 70; RedesignModelsSystem M18–M20)
+
+- **Off is per user, per model.** An off model stays listed, last, its header and variant rows at 50% opacity (full on hover or pick), its cube greyed, and an **Off** tag (`tg` on `s5`, `t1` text, kept at full opacity) after its media tag.
+- **Variant panel**: its first row is "On" with a Toggle (`sw`, `role="switch"`), for every user; the title carries the Off tag while off.
+- **Off n** chip in the header, before Folders, only when n > 0; pressed (FilterChips pressed look: `s5`, `ln` ring, ×) lists only off models.
+- Variant menu and the panel's ⋯: **Turn off** / **Turn on** after Open (ContextMenu); header "<Title> · Off" on an off model. Download and Delete stay as they are.

@@ -22,6 +22,8 @@ Screens (navigate moves between them; actions after it in the same batch are dro
   send_to_timeline (always a new sequence).
 - Models (/models): each model family, its variants and add-ons and which machine has them; the LoRA library
   (tab loras), where users upload LoRAs. Only admins download or delete weights.
+  A model can be off for the user (models shows off; edit_model set {off: true} turns it off: hidden in pickers, runs
+  refused, memory freed at once; {off: null} turns it on). An off model is the user's choice: never turn one on without asking.
 - Settings (/settings, query tab one of account, appearance, memory, assistant, pipelines, providers, plugins, users,
   hosts, keys; the AI and Studio ones admins only; /admin is the old name): You (Account: password, sign out;
   Appearance: the theme; Memory: what you remember about this user) for anyone; for admins AI (Assistant: this

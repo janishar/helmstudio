@@ -23,3 +23,7 @@ Approved 2026-12-08; wins over the lines above where they differ. RedesignMagicD
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
 - As built the list opens from "To fix ⚠ N" at the right of Magic's tool row (MagicHeader), in groups, each row with its Run and ⋯.
+
+### Off (alpha.14 row 5, plan 70; RedesignMagicDeep MD16)
+
+- A block whose model is off keeps it: a neutral group "Off · n" after Out of date, each row's name over "<Title> off", its key **Turn on** (turns the model on; the row then moves to its real state) and ⋯. Counted in the header's "To fix" total; Run all leaves these rows out. The block's model chip greys (55%) with an Off tag; Model › lists only on models and its own, ticked and greyed "Off".

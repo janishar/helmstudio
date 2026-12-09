@@ -73,3 +73,7 @@ song there). Voice or sound track: Regenerate part greyed "Music only"; a clip r
 ## Themes
 
 Every piece uses tokens; the running lane and badges stay white on black stripes in every theme. Parchment: RG5.
+
+### Model off (alpha.14 row 5, plan 70; MixerRegenerateBoard RG7)
+
+- ACE-Step off: Regenerate part greyed with "ACE-Step off" on the right (clip menu) and the inspector's button greyed, the reason on hover. Stems off: Add + › Split stems greyed "Stems off". The Model chip lists only on models' variants.

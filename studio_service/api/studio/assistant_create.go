@@ -29,7 +29,7 @@ var createCards = map[string]bool{"add_to_library": true, "edit_library_item": t
 // createTools are every tool of this file.
 var createTools = func() map[string]bool {
 	m := maps.Clone(createCards)
-	for _, n := range []string{"frame_take", "mux_take", "edit_take", "rename_session", "add_to_timeline"} {
+	for _, n := range []string{"frame_take", "mux_take", "edit_take", "rename_session", "add_to_timeline", "edit_model"} {
 		m[n] = true
 	}
 	return m
@@ -83,6 +83,8 @@ func (s *Service) createTool(ctx context.Context, caller common.Caller, req *mes
 		return s.takeJob(ctx, call, req.Tool, raw)
 	case "edit_take":
 		return editTake(call, raw)
+	case "edit_model":
+		return editModel(call, raw)
 	case "rename_session":
 		var a struct {
 			SessionID string `json:"session_id"`
@@ -392,6 +394,39 @@ func waitJob(ctx context.Context, call magicCall, job *mediaJobState, wait time.
 }
 
 // editTake is edit_take (row 19, was star_take): the take's title and star through its own PATCH.
+// editModel is edit_model (API 1.161, no card: one call undoes it): set {off: true} is PUT …/models/{model}/off (it
+// also unloads the model), {off: null} DELETE; the result is the model as GET /models lists it, with off.
+func editModel(call magicCall, raw json.RawMessage) message.ToolsReply {
+	var a struct {
+		Model string `json:"model"`
+		Set   struct {
+			Off *bool `json:"off"`
+		} `json:"set"`
+	}
+	if err := strictArgs(raw, &a); err != nil || a.Model == "" || (a.Set.Off != nil && !*a.Set.Off) {
+		return toolErr("invalid", "args: model and set {off: true | null}")
+	}
+	method := http.MethodDelete
+	if a.Set.Off != nil {
+		method = http.MethodPut
+	}
+	if refused := call(method, "/v1/studio/models/"+url.PathEscape(a.Model)+"/off", nil, nil); refused != nil {
+		return *refused
+	}
+	var list struct {
+		Models []map[string]any `json:"models"`
+	}
+	if refused := call(http.MethodGet, "/v1/studio/models", nil, &list); refused != nil {
+		return *refused
+	}
+	for _, m := range list.Models {
+		if m["id"] == a.Model {
+			return message.ToolsReply{Result: m}
+		}
+	}
+	return toolErr("not_found", "%s not found", a.Model) // no host publishes it (its off row, if any, is gone)
+}
+
 func editTake(call magicCall, raw json.RawMessage) message.ToolsReply {
 	var a struct {
 		TakeID  string  `json:"take_id"`

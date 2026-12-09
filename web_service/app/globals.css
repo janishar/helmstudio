@@ -4037,6 +4037,18 @@
   opacity: 0.55;
   cursor: default;
 }
+/* Models: an off model (plan 70 M18): header and variant rows at 50%, the Off tag full, full on hover or pick */
+.model-off:not(:hover, [data-selected]) > .mh > :not(.off-tag),
+.model-off .vrow:not(:hover, [data-picked]) {
+  opacity: 0.5;
+}
+.model-off .tile {
+  filter: saturate(0);
+}
+.tag.off-tag {
+  background: var(--s5);
+  color: var(--t1);
+}
 .apage .pgg {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -63,6 +63,8 @@ export interface paths {
          *     whether or not a host with that env is live now (`GET /v1/studio/hosts` tells); the same id from several hosts
          *     is listed once; sorted by title. Then the caller's own workflows (`source: mine`, at most 200), newest
          *     `updated_at` first. `problems` is never in a list (only `GET /v1/studio/workflows/{workflow_id}`).
+         *     From 1.161 workflows on a model the caller turned off are left out; `off=include` lists them too, with `off:
+         *     true` (contracts/README.md, Models: off).
          */
         get: operations["studioListWorkflows"];
         put?: never;
@@ -119,6 +121,7 @@ export interface paths {
          *     `node_schemas` for every kind of its nodes found in the registry (live or not; a kind no runner publishes at
          *     all is left out) and `problems`: the graph rules against the live palette now (an offline env makes its
          *     kinds `unknown_kind`).
+         *     From 1.161 always answered, on a model the caller turned off too, with `off` (contracts/README.md, Models: off).
          */
         get: operations["studioGetWorkflow"];
         /**
@@ -623,6 +626,7 @@ export interface paths {
          *     `lora: turbo` needs Turbo LoRA, with a reference Turbo Ref LoRA), with the same texts.
          *     409 when the caller already has 100 runs queued or running (any session): `You have 100 runs queued or
          *     running; wait for some to finish.`
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          *
          *     A user workflow (`workflow_id` a UUID of the caller's; another user's is 422 `unknown workflow <id>`) runs as
          *     it is stored now: studio checks it with the graph rules against the live palette and any problem is 422
@@ -714,6 +718,7 @@ export interface paths {
          *     whole host budget); both are null when no host is eligible (`reason` says why, as the run would fail). From
          *     1.35 a body with `host` plans the run on that host only (Generate's estimate follows Run on); `reason` is then
          *     the text POST …/runs answers with its 422 (contracts/README.md, Several hosts: a run set to one host).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioPlanRun"];
         delete?: never;
@@ -813,6 +818,7 @@ export interface paths {
          *     `code-shot` (the fake `echo-code` only where no `code-shot` is published: the test stack). `plan: true`
          *     answers the RunPlan (with `code`) and makes nothing. The run's session is `session_id`, else the caller's
          *     newest (409 `open Create once first: a code shot needs a session` when none).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioCodeShot"];
         delete?: never;
@@ -1108,6 +1114,7 @@ export interface paths {
          *     `out` = min(duration, the field's `max_s`, the rows' `max_total_s`) on `trim`): an audio take offers MiniMax H3
          *     References, whose run still needs an image or video reference. Empty when none fits. 404 for a take that is unknown, another user's, deleted or a
          *     pending upload.
+         *     From 1.161 workflows on a model the caller turned off are not offered (contracts/README.md, Models: off).
          */
         get: operations["studioListTakeUses"];
         put?: never;
@@ -1165,6 +1172,7 @@ export interface paths {
          *     words why no listen workflow can run now (contracts/README.md, The listen tool), `open Create once first:
          *     listening needs a session`, or the open-runs cap. 422 `question must be 1-500 characters`, `take <id> is image; listen hears video and audio
          *     takes (look_at sees images)`, or a take too long (as any media input: from 1.130 an audio take up to 600 s, a video up to 120 s).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioListen"];
         delete?: never;
@@ -1231,6 +1239,7 @@ export interface paths {
          *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
          *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
          *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 512 spans` (64 before 1.130), `at most 8 speakers`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioRevoice"];
         delete?: never;
@@ -1305,6 +1314,7 @@ export interface paths {
          *     ready; 409 `Can't split: no runner that can split is on; start the Mac's runner and ask again.`,
          *     `Can't split: <model> is not on this Mac; download it in Models and ask again.`, `open Create once first:
          *     Split needs a session`, the open-runs cap; 422 `Not audio`, `Over 600 s`, `Already a stem`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioSplitStems"];
         delete?: never;
@@ -1336,6 +1346,7 @@ export interface paths {
          *     Models`, `open Create once first: Upscale needs a session`, the open-runs cap; 422 `Not a video`, `Over 20
          *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
          *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioUpscale"];
         delete?: never;
@@ -1591,6 +1602,8 @@ export interface paths {
          *     409 when the caller already has 5 batches queued, running or paused (`You have 5 unfinished batches; wait for
          *     one to finish.`). The interactive cap of 100 open runs does not count batch-lane runs and does not stop a batch.
          *     404 for a `session_id` that is unknown or another user's.
+         *     From 1.161 409 `<Title> is off` when a workflow, or a pipeline step's, is on a model the caller turned off
+         *     (contracts/README.md, Models: off); a batch already started runs on.
          *
          *     `workflow_id` may name one of the caller's workflows: it must pass the graph rules (else 422 `workflow cannot
          *     run: …`) and the snapshot is its version now (nodes with `bypass`, no positions, no `studio`).
@@ -1891,6 +1904,8 @@ export interface paths {
          *     `decisions`. 409 while the source is `queued`, `running`, `waiting` or `paused` (`batch <id> has not ended`),
          *     and at 5 unfinished batches (as Submit). 422 when a step's workflow or an ask workflow has no live host (as
          *     Submit).
+         *     From 1.161 409 `<Title> is off` when a workflow of its snapshot is on a model the caller turned off
+         *     (contracts/README.md, Models: off).
          */
         post: operations["studioRunBatchAgain"];
         delete?: never;
@@ -2364,7 +2379,7 @@ export interface paths {
         };
         /**
          * From 1.71: a model family's assistant guide and recipes (contracts/README.md, Assistant: model guides)
-         * @description Every user. The newest guide a known host's runner publishes for the family (registry key guides), downloaded or not. 404 when no host publishes one.
+         * @description Every user. The newest guide a known host's runner publishes for the family (registry key guides), downloaded or not. 404 when no host publishes one. From 1.161 409 `<Title> is off` for a family the caller turned off (contracts/README.md, Models: off).
          */
         get: operations["studioGetModelGuide"];
         put?: never;
@@ -2384,7 +2399,7 @@ export interface paths {
         };
         /**
          * From 1.121: one extra file of a model family's guide (text; contracts/README.md, Assistant: model guides)
-         * @description Every user. `file` is one of the guide's `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`.
+         * @description Every user. `file` is one of the guide's `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`. From 1.161 409 `<Title> is off` for a family the caller turned off (contracts/README.md, Models: off).
          */
         get: operations["studioGetModelGuideFile"];
         put?: never;
@@ -2749,11 +2764,40 @@ export interface paths {
          *     model, by name (a host with no env for the model is not listed). A variant host's `state`: `downloading` while a
          *     download job of that (host, model, variant) is queued or running (`job`), else the key's `presence`. Not
          *     paginated.
+         *     From 1.161 per caller in one field: each model's `off` (the caller turned it off; contracts/README.md, Models:
+         *     off); off models stay listed.
          */
         get: operations["studioListModels"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/models/{model}/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * From 1.161: turn a model off for the caller (hidden where the caller picks, refused on runs)
+         * @description Any signed-in user (not admin); the caller's own switch, for the whole model (contracts/README.md, Models:
+         *     off). Idempotent. Studio also unloads the model's resident entries on every host at once, as a system action
+         *     (one `req.runner.unload` per env naming them, `by: admin`; a busy env after its run; nothing resident: nothing
+         *     sent). Weights, takes and saved work are untouched. 404 for a model no host publishes.
+         */
+        put: operations["studioTurnModelOff"];
+        post?: never;
+        /**
+         * From 1.161: turn a model back on for the caller
+         * @description Idempotent; always 204, for a model no host publishes too (one whose host is away can be turned on). Loads nothing (contracts/README.md, Models: off).
+         */
+        delete: operations["studioTurnModelOn"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3377,6 +3421,7 @@ export interface paths {
          *     the `place` edit instead of `insert`: the slot starts at exactly frames(at) on V1 (past V1's end after an empty
          *     gap; inside an empty slot by splitting it; inside a take's clip at the nearest cut, as `insert`); `run` is the
          *     action's Audio to video run (contracts/README.md, Timeline: Make shot).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioCreateTimelineShot"];
         delete?: never;
@@ -3434,6 +3479,7 @@ export interface paths {
          *     `unknown clip <id>`. From 1.32 `clips` may name audio-track clips made by a workflow (a line): each is a step,
          *     and a V1 clip made from such a clip's take (Make shot) re-renders after it, on its new take
          *     (contracts/README.md, Timeline: Make shot).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioRerenderTimeline"];
         delete?: never;
@@ -3823,7 +3869,7 @@ export interface paths {
         };
         /**
          * From 1.81: per kind, its shared fields and the models that serve it (what each fills, the greyed reasons, its Advanced)
-         * @description contracts/README.md, Magic: the standard request. Every kind is listed; Music and Sound carry `off` until their packs declare `standard` blocks. From 1.83 a board frame is served by the image models (its fields are the image ones); from 1.127 each of its panels is one image run (contracts/README.md, Magic: storyboard panels).
+         * @description contracts/README.md, Magic: the standard request. Every kind is listed; Music and Sound carry `off` until their packs declare `standard` blocks. From 1.83 a board frame is served by the image models (its fields are the image ones); from 1.127 each of its panels is one image run (contracts/README.md, Magic: storyboard panels). From 1.161 models the caller turned off are left out (contracts/README.md, Models: off).
          */
         get: operations["studioMagicKinds"];
         put?: never;
@@ -3870,6 +3916,8 @@ export interface paths {
          *     comes with Create's Music and Sound`); one already running is the 409 `Shot 2 is already running`. 409 when
          *     `revision` is not the current one; the run's own 409 at 100 runs queued or running. The Assistant asks first
          *     above the user's limit (…/plan's `ask`); a run asked for here is the user's.
+         *     From 1.161 a block on a model the caller turned off is skipped with why `<Title> is off` (Blocks to fix), and a
+         *     named one is the 409 `<Block>: <Title> is off` (contracts/README.md, Models: off).
          */
         post: operations["studioRunMagicBoard"];
         delete?: never;
@@ -3895,6 +3943,7 @@ export interface paths {
          *     changed), so its take joins the block. 404 for an unknown board or block; 409 when `revision` is stale (as a
          *     run), the block is running, or the take's refusals; 422 `<name> is not a shot`, `<name> has no take yet`,
          *     `<name> is turned off`, `Put sound back first` (the shot's sound is detached: muted), and the take route's.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioMagicRevoice"];
         delete?: never;
@@ -3921,6 +3970,7 @@ export interface paths {
          *     model and tiles is still on the block, nothing runs: that take is pinned (202 with `started` empty). 404 an
          *     unknown board or block; 409 `revision` stale (as a run), the block is running, the take route's 409s; 422 `<name>
          *     is not a shot`, `<name> has no take yet`, `<name> is turned off`, and the take route's 422s.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioMagicUpscale"];
         delete?: never;
@@ -4444,6 +4494,7 @@ export interface paths {
          *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
          *     against its song's other stems. 422 `Name the part`, `One clip for a new part`, `16 tracks at most`, `Lego
          *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioRegenerateMix"];
         delete?: never;
@@ -5105,6 +5156,8 @@ export interface components {
                 [key: string]: components["schemas"]["NodeSchema"];
             };
             source: components["schemas"]["WorkflowSource"];
+            /** @description from 1.161: true when its family, or a node kind's family, is a model the caller turned off (only from `off=include` and GET /v1/studio/workflows/{workflow_id}); absent = false (contracts/README.md, Models: off) */
+            off?: boolean;
             studio?: components["schemas"]["StudioLayout"];
             /** @description mine only: the template or workflow it was copied or saved from (it may be gone since); null when made from nothing */
             based_on?: string | null;
@@ -9628,6 +9681,8 @@ export interface components {
             variants: components["schemas"]["ModelVariant"][];
             /** @description from 1.36: its optional add-ons (contracts/README.md, Optional add-ons), the freshest key's order; empty for most models */
             addons: components["schemas"]["ModelAddon"][];
+            /** @description from 1.161 (required): the caller turned it off (PUT /v1/studio/models/{model}/off; contracts/README.md, Models: off) */
+            off: boolean;
         };
         /** @description from 1.36: a part a few controls need, downloaded and deleted on its own (the Models screen's "Optional add-ons"); every variant works without it. Descriptive fields from the freshest live key that publishes it, as a variant's */
         ModelAddon: {
@@ -13887,6 +13942,8 @@ export interface operations {
                 source?: components["schemas"]["WorkflowSource"];
                 /** @description only workflows whose takes are images, videos or (1.30) audio (the Image / Video / Audio switch); from 1.79 `music`, `sound` or `voice`: audio workflows of that class (`Workflow.sound`; contracts/README.md, Music and sound); absent = every media. Another value is 422 */
                 media?: "image" | "video" | "audio" | "music" | "sound" | "voice";
+                /** @description from 1.161: `include` lists workflows on a model the caller turned off too, with `off: true` (lookups of old takes and steps); absent = left out. Another value is 422 */
+                off?: "include";
             };
             header?: never;
             path?: never;
@@ -14851,6 +14908,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
@@ -17043,6 +17101,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     studioGetModelGuideFile: {
@@ -17068,6 +17127,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     studioGetPluginUse: {
@@ -17660,6 +17720,52 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    studioTurnModelOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a model id of the registry (`qwen-image-2.1`; unknown or malformed = 404) */
+                model: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description turned off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioTurnModelOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a model id of the registry (`qwen-image-2.1`; unknown or malformed = 404) */
+                model: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description turned on */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     studioAdminDownloadModel: {

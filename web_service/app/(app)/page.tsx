@@ -29,7 +29,7 @@ async function load(wanted?: string): Promise<CreateInitial | undefined> {
   const api = await serverApi();
   const [s, w] = await Promise.all([
     initial(api.GET("/v1/studio/sessions")),
-    initial(api.GET("/v1/studio/workflows")),
+    initial(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } })),
   ]);
   if (!s || !w) return undefined;
   const sessionId = s.sessions.find((x) => x.id === wanted)?.id ?? s.sessions[0]?.id ?? null;

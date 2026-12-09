@@ -190,6 +190,9 @@ export type Act = {
   /** API 1.85: the models studio serves a kind (`video`: one takes a shot's video), and a model's name by its id */
   models?: (k: Kind) => { id: string; name: string; video: boolean }[];
   modelName?: (k: Kind, id?: string) => string | undefined;
+  /** plan 70: a block's model the caller turned off (its title), and Turn on for it */
+  offModel?: (id?: string) => { model: string; title: string } | undefined;
+  turnOn?: (model: string) => void;
   /** a block's estimate as a menu shows it ("≈ 1:50"); absent: the kind's guess */
   estimate?: (id: string) => string | undefined;
   select: (ids: string[]) => void;
@@ -508,6 +511,9 @@ function runLabel(a: Act, b: Block): { id: string; label: string; icon: LucideIc
 }
 
 /** A block's menu, by its kind; several selected blocks get the several menu. */
+/** Plan 70: the block's own model when the caller turned it off. */
+const offOf = (a: Act, b: Block) => a.offModel?.(b.request.model);
+
 export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
   if (a.sel.length > 1 && a.sel.includes(b.id)) return multiMenu(a, a.sel);
   if (b.kind === "scene") return sceneMenu(a, b);
@@ -687,18 +693,31 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
           id: "block.model",
           label: "Model",
           icon: Cpu,
-          items: (a.models?.("music") ?? []).map((m, i) => ({
-            id: `block.model.${m.id}`,
-            label: m.name,
-            checked: b.request.model ? b.request.model === m.id : i === 0,
-            onPick: () =>
-              a.edit({
-                op: "block",
-                id: b.id,
-                set: { request: { ...b.request, model: m.id, advanced: undefined } },
-              }),
-          })),
-          off: a.models?.("music").length ? undefined : "No music model on any host",
+          items: [
+            ...(a.models?.("music") ?? []).map((m, i) => ({
+              id: `block.model.${m.id}`,
+              label: m.name,
+              checked: b.request.model ? b.request.model === m.id : i === 0,
+              onPick: () =>
+                a.edit({
+                  op: "block",
+                  id: b.id,
+                  set: { request: { ...b.request, model: m.id, advanced: undefined } },
+                }),
+            })),
+            // plan 70 (MD16): its own model, off: ticked and greyed
+            ...(offOf(a, b)
+              ? [
+                  {
+                    id: `block.model.${b.request.model}`,
+                    label: offOf(a, b)!.title,
+                    checked: true,
+                    off: "Off",
+                  },
+                ]
+              : []),
+          ],
+          off: a.models?.("music").length || offOf(a, b) ? undefined : "No music model on any host",
         },
         ...level,
         "-",

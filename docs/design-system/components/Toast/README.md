@@ -19,3 +19,7 @@ This page is the plan 62 Toast; the older `SavedToast` (8px `saving` dot, one to
 Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where this differs from the Redesign lines above.
 
 - One `Toast` in `kit.tsx` replaces seven copies (Magic undo, send and export errors, Gallery Saved as new, Timeline upscaled, revoiced, sequence size): a glyph, up to two actions, a 2px timer, 6s or 10s with Undo, hover holds, two at most, bottom centre of the page column.
+
+### A refused press with its fix (alpha.14 row 5, plan 70; RedesignCreateDeep CD17)
+
+- The ! glyph, "<Title> is off", one action **Turn on**: it turns the model on and does the refused press again (Retry runs, Reuse fills the form), then "✓ Turned on · <Title>". 6 s; × or the timer ends it with nothing run.

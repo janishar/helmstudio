@@ -65,6 +65,7 @@ import {
   type Section,
   type Strip,
   type Track,
+  type MixerOff,
 } from "@/lib/mixer";
 
 /** Not built yet. */
@@ -73,6 +74,8 @@ export const NOT_YET = "Not ready yet";
 /** What the menus act through: the page's own entry points. */
 export type Act = {
   mix: Pick<Mix, "id" | "name" | "revision" | "takes" | "versions" | "regens">;
+  /** plan 70: the Mixer's models the caller turned off (lib/mixer mixerOff): their items greyed with why */
+  modelsOff?: MixerOff;
   doc: MixDoc;
   playhead: number;
   sel: string[];
@@ -186,7 +189,7 @@ function trackAdds(a: Act): Item[] {
       id: "mix.split_stems",
       label: "Split stems",
       icon: AudioLines,
-      off: full,
+      off: full ?? a.modelsOff?.split,
       onPick: () => a.split(),
     },
     {
@@ -295,6 +298,7 @@ export function mixMenu(a: Act): Item[] {
 /** Why a clip cannot be made again (plan 66): a voice or sound take, or one already running on it. */
 function regenOff(a: Act, c: Clip | undefined): string | undefined {
   if (!c) return "No clip";
+  if (a.modelsOff?.regen) return a.modelsOff.regen;
   if (a.mix.takes[c.take_id]?.sound !== "music") return "Music only";
   if (regensOn(a.mix, c.id).some((g) => g.state === "running")) return "Running";
 }
@@ -452,7 +456,7 @@ export function stripMenu(a: Act, t: Track): Item[] {
         ? "No take on it"
         : t.stem || a.mix.takes[take]?.stem
           ? "Already a stem"
-          : undefined,
+          : a.modelsOff?.split,
       onPick: () => take && a.split(take),
     },
     regenItem(a, "strip", clipUnder(t, a.playhead)),

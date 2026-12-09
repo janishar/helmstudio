@@ -87,7 +87,14 @@ describe("Models", () => {
     const base = (await screen.findAllByRole("button", { name: "Base" }))[0];
     rightClick(base);
     expect(header()).toBe("Qwen Image 2.1 · Base");
-    expect(labels()).toEqual(["Open", "Licence", "Show in Finder", "Download…", "Delete…"]);
+    expect(labels()).toEqual([
+      "Open",
+      "Turn off",
+      "Licence",
+      "Show in Finder",
+      "Download…",
+      "Delete…",
+    ]);
     expect(why(item("Show in Finder"))).toBe("Not on gpu1"); // ModelFolders 5c: greyed, saying why
     expect(item("Delete…").className).toContain("danger");
     pick("Licence");
