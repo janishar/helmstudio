@@ -8,7 +8,8 @@ below (drawn, 8f61c10e; reviewed). No service code.
 filters every list it serves by it (workflows, "Use in ›" offers, Magic kinds, the Assistant's model guides), so the
 pickers, the Assistant and helm mcp lose the model with one rule in one place; runs that name an off model are
 refused with 409 `<Title> is off`. The Models page keeps the model, dimmed with an "Off" tag, and turns it back on.
-Weights, past takes and saved work are never touched. One route pair, one new field, one tool. About **54 h**.
+Its memory is freed on the hosts at once (owner's point 6: B); weights, past takes and saved work are never touched.
+One route pair, one new field, one tool. About **56 h**.
 
 ## Corrections from the scout
 
@@ -51,8 +52,13 @@ Weights, past takes and saved work are never touched. One route pair, one new fi
   is not refused: it lists other workflows for the take, already without off ones.
 - **Other tabs**: no event. The web reloads its lists after its own switch; another open tab learns on its next load,
   and a stale pick meets the 409 (the toast).
-- **Weights**: untouched; not unloaded, not deleted (open point 6). Admin's Download and Delete stay as today, off or
-  on.
+- **Weights**: not deleted, but **unloaded from the hosts' memory at once** on turn off (open point 6 B). Studio does
+  it itself, as a system action (the caller need not be admin): for every present hosts key, the resident entries
+  whose `model` is the off model go into one `req.runner.unload` per env (`components` named, `by: admin`), queued
+  through the dispatcher exactly as the admin's Unload is (`Dispatcher.AdminUnload`, `dispatcher_admin.go`: sent at
+  once to an idle env, after its run to a busy one; a run in progress is never cut). A pinned entry is unloaded too;
+  its pin stays set. Memory is shared, so another user's next run on that model loads it again. Turning on loads
+  nothing. Nothing resident: nothing sent. Admin's Download and Delete stay as today, off or on.
 - **System runs** (a session's naming run, `purpose: name`; the admin's pick in AI agents) ignore off: they are not a
   user's pick.
 - **Defaults**: Create's remembered workflow falls back to the first visible one of that kind; a kind with no visible
@@ -63,14 +69,15 @@ Weights, past takes and saved work are never touched. One route pair, one new fi
   (clip menu; the inspector's button greyed, the reason on hover); with Stems off, Add + › Split stems is greyed
   `Stems off`.
 
-## Contracts first (API 1.158 → 1.159)
+## Contracts first (API 1.158 → 1.161)
 
-`contracts/openapi.yaml` is at 1.158.0 (verified). Changes:
+`contracts/openapi.yaml` is at 1.158.0 (verified); 1.159 and 1.160 are taken by other branches. Changes:
 
 - `PUT /v1/studio/models/{model}/off` → 204: turn off for the caller. `DELETE /v1/studio/models/{model}/off` → 204:
-  turn on. Idempotent; any signed-in user (not admin). PUT is 404 for a model no host publishes; DELETE is always 204 (a model
+  turn on. Idempotent; any signed-in user (not admin). PUT also unloads the model's resident entries on every host
+  (the existing `req.runner.unload`, by studio; no message change). PUT is 404 for a model no host publishes; DELETE is always 204 (a model
   whose host is away can still be turned on).
-- `Model.off: boolean` (required from 1.159): the caller's switch. `GET /v1/studio/models` keeps listing off models.
+- `Model.off: boolean` (required from 1.161): the caller's switch. `GET /v1/studio/models` keeps listing off models.
 - `Workflow.off: boolean` (absent = false). `GET /v1/studio/workflows` leaves off workflows out; new query
   `off=include` lists them too with `off: true` (Create's lookups for old takes). `GET /v1/studio/workflows/{id}`
   always answers, with `off`.
@@ -80,7 +87,7 @@ Weights, past takes and saved work are never touched. One route pair, one new fi
   revoice, upscale, listen, code shots, batch Again (`…/batches/{id}/again`); `GET /v1/studio/model-guides/{family}`
   and `…/model-guides/{family}/files/{file}` 409 for an off family.
 - `cmd.assistant.turn` `guides`: off families left out (no schema change).
-- `contracts/README.md` new section "Models: off" (the rules above, **API 1.159**, the owner's quote).
+- `contracts/README.md` new section "Models: off" (the rules above, **API 1.161**, the owner's quote).
 - `contracts/tools/catalog.json`: tool **`edit_model`** (below); `models` result documents `off`.
 - `contracts/tools/actions.json` screen `models`: items `model.turn_off`, `model.turn_on` (`on: ["variant"]`, acting on
   its model), open to every role (the screen's `roles: [admin]` moves onto the admin items).
@@ -90,17 +97,18 @@ Weights, past takes and saved work are never touched. One route pair, one new fi
 
 | Service | Change |
 |---|---|
-| studio_service | Migration `00093_model_off.sql`: `model_off (owner_id uuid, model text, created_at, PRIMARY KEY (owner_id, model))`, `app_can_see` policy, FORCE RLS. `offModels(ctx, tx, caller) map[family]title` read once per request; `visible(off)` = the registry's workflows without them. Filters in `ListWorkflows` `keep()`, `offerable`, `MagicKinds`, and the visible list fed to `magicModel`, `viewModel`, `listenWorkflow`, `askWorkflow`, `turnGuides` (these gain the caller). The 409 inside `runnable` (covers every `createRun` path) and in `againHosts`. `ListModels` gains the caller's `off`. Routes PUT/DELETE. Go tests with `.tools/test-db`. |
+| studio_service | Migration `00093_model_off.sql`: `model_off (owner_id uuid, model text, created_at, PRIMARY KEY (owner_id, model))`, `app_can_see` policy, FORCE RLS. `offModels(ctx, tx, caller) map[family]title` read once per request; `visible(off)` = the registry's workflows without them. Filters in `ListWorkflows` `keep()`, `offerable`, `MagicKinds`, and the visible list fed to `magicModel`, `viewModel`, `listenWorkflow`, `askWorkflow`, `turnGuides` (these gain the caller). The 409 inside `runnable` (covers every `createRun` path) and in `againHosts`. `ListModels` gains the caller's `off`. Routes PUT/DELETE; PUT also queues the unload of the model's resident entries (above, Rules: Weights) through `Dispatcher.AdminUnload`. Go tests with `.tools/test-db`. |
 | web_service | Models page: Off tag and dimmed rows, off model last, the panel's first row "On" switch, Turn off / Turn on in the variant menu and the panel's ⋯, the **Off n** filter chip (pressed `Off n ×`). Every `GET /workflows` read (10 sites, above) loads `off=include`; pickers and presets drop `off`. Create: fallback default, Retry/Reuse settings/Again toast with Turn on. Magic: greyed Off chip on a block (title from `GET /models`), To fix Off group (Turn on; Run all skips it). Mixer: Model chip, Regenerate and Add + › Split stems greyed from `GET /models` `off`. Pipelines and Timeline: lookups keep off workflows' titles; their pickers drop them. Screen summary: `off` per model. Design system: the Off tag on the model card, the toast with an action. |
 | pipelines_service | `edit_model` status string (`assistant.py:89-91`); regenerated catalog. |
 | cli | `helm mcp` `edit_model` handler (`PUT`/`DELETE …/off`); `models` passes `off` through. |
 | contract_tests | New `tests/test_model_off.py`; touched tests listed below. |
-| runner_service, kong, auth, files, code | None. |
+| runner_service, kong, auth, files, code | None (the runner already answers `runner.unload.<host>.<env>` with named `components`). |
 
 ## Assistant and helm mcp
 
 - New tool **`edit_model {model, set: {off: true | null}}`** (assistant and mcp; `set {off: true}` as blocks and
-  clips use; null turns it on). Returns the model with `off`. No card: nothing is lost and one call undoes it. Tool
+  clips use; null turns it on). Off also frees its memory on the hosts, as the page's switch does. Returns the model
+  with `off`. No card: nothing is lost and one call undoes it. Tool
   count 98 → 99 (cap 128).
 - `models` lists every model with `off` (so the agent can turn one on); `list_workflows`, `get_workflow` (answers with
   `off`), `magic_kinds`, Use in offers and the turn's `guides` leave off models out, all from studio. `read_model_guide`
@@ -139,12 +147,12 @@ ModelsLoras is LoRAs only: nothing there. Dark and Parchment for each, as the bo
 | # | Phase | Hours | Risk |
 |---|---|---|---|
 | 0 | Plan (this) and board (frames above), design system copy | 6 | |
-| 1 | Contract 1.159: routes, `Model.off`, `Workflow.off`, `off=include`, 409s, README section, `edit_model`, actions ids; contracts-check, gen | 5 | |
-| 2 | Studio: migration 00093, `offModels`, visible list (workflows, offers, kinds, guides, Magic and Make views defaults, listen, ask), the 409 in `runnable` and `againHosts`, routes, `ListModels.off`; Go tests | 15 | Callers of the no-caller pickers (`listenWorkflow`, `askWorkflow`, `turnGuides`) |
+| 1 | Contract 1.161: routes, `Model.off`, `Workflow.off`, `off=include`, 409s, README section, `edit_model`, actions ids; contracts-check, gen | 5 | |
+| 2 | Studio: migration 00093, `offModels`, visible list (workflows, offers, kinds, guides, Magic and Make views defaults, listen, ask), the 409 in `runnable` and `againHosts`, routes, `ListModels.off`, the unload on off (+2 h); Go tests | 17 | Callers of the no-caller pickers (`listenWorkflow`, `askWorkflow`, `turnGuides`) |
 | 3 | Web: Models page (tag, dim, order, switch, menu, filter, summary), `off=include` at the 10 list reads, Create (pickers, fallback default, toast with Turn on), Magic (greyed chip, To fix Off group), Mixer (chips, greyed items), Pipelines and Timeline pickers; design system | 19 | A lookup of a take's or step's workflow missed |
 | 4 | Assistant and helm mcp: `edit_model`, cli handler, status string, knowledge line | 4 | |
 | 5 | Tests: contract tests, full `make test` once, real user test on dev | 5 | |
-| | **Total** | **~54** | |
+| | **Total** | **~56** | |
 
 ## Tests
 
@@ -172,7 +180,25 @@ ModelsLoras is LoRAs only: nothing there. Dark and Parchment for each, as the bo
 - Turning off the model the contract tests use: a test that forgets to turn it back on breaks the suite; `finally`
   plus a session fixture that clears the user's `model_off`.
 
-## Open points
+## Decided by the owner (2026-12-09)
+
+Owner: "Models: turn off a model do this", then the answers below, then "Approve, build it".
+
+1. Per user: "Accept all" (A).
+2. "Whole model (Recommended)": one switch per model, not per variant (A).
+3. Hidden in pickers; listed dimmed and last on the Models page: "Accept all" (A).
+4. "Toast with Turn on (Recommended)": `<Title> is off` · Turn on, which turns it on and retries (A).
+5. Queued runs and started batches finish: "Accept all" (A).
+6. **"Unload it too"** (B): turning a model off also frees its memory at once, through the existing unload message,
+   sent by studio as a system action (Rules: Weights). +2 h.
+7. The `Off n` filter on the Models page when anything is off: "Accept all" (A).
+8. Magic blocks on an off model: greyed `Off` chip, listed in To fix with Turn on: "Accept all" (A).
+9. No confirm card when the Assistant turns a model off: "Accept all" (A).
+10. "Refuse at start (Recommended)": a pipeline with a step on an off model refuses at Start batch (A).
+
+API: **1.161** (1.159 and 1.160 go to other alpha.14 branches).
+
+## Open points (resolved above)
 
 1. **Per user or per install.** **A per user** (row-level security; the owner's "kept per user") · B per install,
    admin only (one setting). Default A; cost as planned.
@@ -198,5 +224,5 @@ ModelsLoras is LoRAs only: nothing there. Dark and Parchment for each, as the bo
 
 ## Not in this plan
 
-Per-variant off (open point 2 B), hiding a model for all users (point 1 B), unloading or deleting on turn off, LLM
+Per-variant off (open point 2 B), hiding a model for all users (point 1 B), deleting weights on turn off, LLM
 providers' models (Hub › Providers has its own Disable).
