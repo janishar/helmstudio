@@ -438,8 +438,44 @@ export function uploadLimits(): Promise<Limits> {
   return limits;
 }
 
-/** An audio file's length as this browser decodes it (studio records it; the runner reads the file itself). */
+/** An m4a's length from its moov's mvhd box (version 0 or 1), reading only the box headers and mvhd by slice: for
+ * Apple Lossless, which Chrome can't decode (the server converts it to FLAC). Rejects when there is none. */
+export async function mp4Duration(file: Blob): Promise<number> {
+  const bytes = async (a: number, n: number) => new DataView(await file.slice(a, a + n).arrayBuffer());
+  for (let at = 0; at + 8 <= file.size; ) {
+    const h = await bytes(at, 16);
+    const type = String.fromCharCode(...[4, 5, 6, 7].map((i) => h.getUint8(i)));
+    let size = h.getUint32(0);
+    if (size === 1) size = Number(h.getBigUint64(8));
+    else if (size === 0) size = file.size - at;
+    if (size < 8) break;
+    if (type === "moov") {
+      // mvhd is moov's first child; the header needs 8 + 4 + up to 28 bytes
+      const m = await bytes(at + 8, 44);
+      if (m.byteLength >= 8 && String.fromCharCode(m.getUint8(4), m.getUint8(5), m.getUint8(6), m.getUint8(7)) === "mvhd") {
+        const v1 = m.getUint8(8) === 1;
+        const scale = m.getUint32(v1 ? 28 : 20);
+        const dur = v1 ? Number(m.getBigUint64(32)) : m.getUint32(24);
+        if (scale > 0 && dur > 0) return dur / scale;
+      }
+      break;
+    }
+    at += size;
+  }
+  throw new Error("could not read the audio's length");
+}
+
+/** An audio file's length as this browser decodes it, else (an m4a it can't decode) from its mvhd box (studio
+ * records it; the runner reads the file itself). */
 export function audioDuration(file: Blob): Promise<number> {
+  return decodedDuration(file).catch((e: unknown) =>
+    mp4Duration(file).catch(() => {
+      throw e;
+    }),
+  );
+}
+
+function decodedDuration(file: Blob): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const a = new Audio();

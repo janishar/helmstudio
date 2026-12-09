@@ -29,6 +29,7 @@ import {
   takeQuery,
   templateLine,
   uploadFile,
+  mp4Duration,
   type UploadIO,
 } from "@/lib/takes";
 import { buildInputs, fields, rawsFrom } from "@/lib/workflow";
@@ -747,5 +748,41 @@ describe("places (API 1.126)", () => {
     ]);
     expect([shot, made].map((t) => fits(t, { source: "create" }))).toEqual([false, true]);
     expect([shot, made].map((t) => fits(t, { place: "b1" }))).toEqual([true, false]);
+  });
+});
+
+describe("mp4Duration", () => {
+  const box = (type: string, ...parts: Uint8Array[]) => {
+    const n = parts.reduce((a, p) => a + p.length, 8);
+    const out = new Uint8Array(n);
+    new DataView(out.buffer).setUint32(0, n);
+    out.set([...type].map((c) => c.charCodeAt(0)), 4);
+    let o = 8;
+    for (const p of parts) (out.set(p, o), (o += p.length));
+    return out;
+  };
+  const mvhd0 = (scale: number, dur: number) => {
+    const b = new Uint8Array(100);
+    const v = new DataView(b.buffer);
+    v.setUint32(12, scale);
+    v.setUint32(16, dur);
+    return box("mvhd", b);
+  };
+  const mvhd1 = (scale: number, dur: number) => {
+    const b = new Uint8Array(112);
+    const v = new DataView(b.buffer);
+    b[0] = 1;
+    v.setUint32(20, scale);
+    v.setBigUint64(24, BigInt(dur));
+    return box("mvhd", b);
+  };
+  it("reads v0 and v1, with mdat before a trailing moov", async () => {
+    const ftyp = box("ftyp", new Uint8Array([77, 52, 65, 32]));
+    const mdat = box("mdat", new Uint8Array(1000));
+    expect(await mp4Duration(new Blob([ftyp, mdat, box("moov", mvhd0(44100, 88200))]))).toBe(2);
+    expect(await mp4Duration(new Blob([ftyp, box("moov", mvhd1(1000, 5500)), mdat]))).toBe(5.5);
+  });
+  it("rejects a file without moov", async () => {
+    await expect(mp4Duration(new Blob([box("ftyp", new Uint8Array(4))]))).rejects.toThrow();
   });
 });
