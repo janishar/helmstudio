@@ -7,6 +7,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { readFileSync } from "node:fs";
 import { useState } from "react";
 import { StyleField, styleAsText, textToTags } from "@/components/create/prompt";
+import { TextFields } from "@/components/create/form";
+import type { Field as WfField } from "@/lib/workflow";
 
 beforeAll(() => {
   globalThis.requestAnimationFrame ??= (f: FrameRequestCallback) =>
@@ -125,7 +127,8 @@ describe("StyleField", () => {
     render(<Field initial={"x".repeat(3599)} />);
     expect(screen.queryByText("3599 / 4000")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText("Style"), { target: { value: "x".repeat(3712) } });
-    expect(screen.getByText("3712 / 4000")).toBeTruthy();
+    // 8 px under the box, as before its wrapper became contents (the composer's gap is 12)
+    expect(screen.getByText("3712 / 4000").className).toMatch(/(^| )-mt-1( |$)/);
   });
 
   it("grows to its text on first showing Text, and Expand shows (review: refs attach in tree order)", () => {
@@ -179,5 +182,72 @@ describe("StyleField", () => {
     const css = readFileSync(`${process.cwd()}/app/globals.css`, "utf8").replace(/\s+/g, " ");
     expect(css).toContain('.seg :is(button, a)[aria-disabled="true"] { opacity: 0.5; cursor: default; }');
     expect(css).toContain('.seg :is(button, a)[aria-disabled="true"]:hover { color: var(--t2); }');
+  });
+});
+
+// alpha.14 row 9: the Text box grows only into the composer's free space. jsdom has no layout, so the rule is held by
+// its classes (checked live in Chromium at 1440x900 and 1200x650): the box is the composer's own flex item (its
+// wrappers are `contents`, a nested column would not pass its floor up), gives way first (shrink-99), never under
+// 2 lines (91 px with its bar and padding; the textarea 42 px), and scrolls inside; Expand always shows.
+describe("StyleField height in the composer", () => {
+  const styleField = (initial: string): WfField => ({
+    key: "n.text",
+    node: "n",
+    nodeTitle: "Song",
+    param: { name: "text", type: "text", max: 4000 } as WfField["param"],
+    initial,
+    canvas: false,
+    model: false,
+  });
+  const fields = (initial: string) => (
+    <form className="flex flex-col">
+      <TextFields
+        fields={[styleField(initial)]}
+        raws={{}}
+        errors={{}}
+        onChange={() => {}}
+        kind="music"
+      />
+    </form>
+  );
+
+  it("is the composer's own flex item: gives way first, 2 lines the least, scrolls inside", () => {
+    render(fields("Intro\nVerse"));
+    const box = screen.getByPlaceholderText("Style") as HTMLTextAreaElement;
+    const item = box.parentElement!;
+    expect(item.className).toMatch(/(^| )min-h-\[91px\]( |$)/);
+    expect(item.className).toMatch(/(^| )shrink-\[99\]( |$)/);
+    expect(box.className).toMatch(/(^| )min-h-\[42px\]( |$)/);
+    expect(box.className).toMatch(/(^| )overflow-y-auto( |$)/);
+    // every box between it and the form is `contents`
+    for (let el = item.parentElement!; el.tagName !== "FORM"; el = el.parentElement!)
+      expect(el.className).toBe("contents");
+  });
+
+  it("keeps the 8-line cap as its basis, the composer shrinks it below that", () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(900);
+    render(fields("a\nb"));
+    expect((screen.getByPlaceholderText("Style") as HTMLTextAreaElement).style.height).toBe(
+      "168px",
+    );
+  });
+
+  it("shows Expand while the text fits too", () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(0);
+    render(fields("a\nb"));
+    expect(btn("Expand").className).not.toMatch(/opacity-0/);
+  });
+
+  it("a prompt (not a song's style) keeps its own growing wrapper", () => {
+    render(
+      <TextFields
+        fields={[styleField("a dog")]}
+        raws={{}}
+        errors={{}}
+        onChange={() => {}}
+        kind="sound"
+      />,
+    );
+    expect(screen.getByPlaceholderText("Describe the sound").closest(".flex-1")).toBeTruthy();
   });
 });

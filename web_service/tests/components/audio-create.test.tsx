@@ -809,6 +809,9 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     );
     const bar = within(composer).getByRole("group", { name: "Lyrics tags" });
     expect(bar.parentElement!.className).not.toContain("grow-[2]");
+    // an instrumental song still gives way in a short window: its style box shrinks (alpha.14 row 9)
+    expect(composer.className).toMatch(/(^| )min-h-0( |$)/);
+    expect(composer.className).toMatch(/(^| )overflow-y-auto( |$)/);
   });
 
   it("a song on the stage: its badge, sections, the cover tile; Repaint picks a range, Extend runs from its popup", async () => {

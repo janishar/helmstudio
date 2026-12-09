@@ -615,8 +615,9 @@ function Grow({ box, value }: { box: React.RefObject<HTMLTextAreaElement | null>
 }
 
 /** A song's style as Tags or Text (RedesignCreateDeep CD3b, CD3c): the "Tags | Text" toggle at the field's right
- * edge; Text is a textarea in the lyrics' type that grows from 2 lines to 8 then scrolls, with Expand ("Style"), the
- * value sent exactly as typed. Tags is off while the text has a line break. The count shows from 90% of the max. */
+ * edge; Text is a textarea in the lyrics' type that grows to its text, up to 8 lines, into the space the composer has
+ * left (it shrinks to 2 lines first, before the lyrics: form.tsx), then scrolls, with Expand ("Style") always shown;
+ * the value sent exactly as typed. Tags is off while the text has a line break. The count shows from 90% of the max. */
 export function StyleField({
   id,
   value,
@@ -652,7 +653,9 @@ export function StyleField({
     />
   );
   const field = mode.text ? (
-    <div className="group relative flex flex-col gap-1 rounded-xl bg-s1 pt-[3px] pr-[3px] pb-2 pl-2.5">
+    // the composer's one shrinking item here (its wrappers are `contents`): it gives way first (shrink-99), down to
+    // 2 lines, 91 px: padding 3 + 8, the bar 34 (the toggle: 28 + padding 2 × 2 + border), gap 4, 2 lines 42
+    <div className="group relative flex min-h-[91px] shrink-[99] flex-col gap-1 rounded-xl bg-s1 pt-[3px] pr-[3px] pb-2 pl-2.5">
       <textarea
         ref={ta}
         id={id}
@@ -666,17 +669,19 @@ export function StyleField({
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
         }}
-        className="block w-full resize-none overflow-y-auto border-0 bg-transparent p-0 pr-3.5 text-[15px] leading-[21px] text-t1b outline-0 placeholder:text-t2"
+        // Grow's height is its flex basis: a short composer shrinks it to 2 lines (42 px); it scrolls inside
+        className="block min-h-[42px] w-full resize-none overflow-y-auto border-0 bg-transparent p-0 pr-3.5 text-[15px] leading-[21px] text-t1b outline-0 placeholder:text-t2"
       />
       {/* after the textarea: its ref is set by now, so Grow and Expand measure it (the bar shows first by order) */}
       <Grow box={ta} value={value} />
-      <div className="order-first flex items-center">
+      <div className="order-first flex shrink-0 items-center">
         <span className="grow" />
         <span className="relative mr-1.5 size-7">
           <Expand
             title="Style"
             value={value}
             box={ta}
+            always
             maxLength={maxLength}
             placeholder="Style"
             editor={(p) => (
@@ -712,10 +717,12 @@ export function StyleField({
     </div>
   );
   return (
-    <div className="flex flex-col gap-2">
+    // contents: the field is the composer's own flex item, so its min-height holds (a nested column would not pass it up)
+    <div className="contents">
       {field}
       {maxLength != null && value.length >= maxLength * 0.9 && (
-        <span className="mono text-[11px] text-t2">
+        // the composer's 12 px gap less 4: the 8 px it had (the wrapper is contents)
+        <span className="mono -mt-1 text-[11px] text-t2">
           {value.length} / {maxLength}
         </span>
       )}
