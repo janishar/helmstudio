@@ -3,11 +3,8 @@
 
 export type Section = { name: string; line: number };
 
-const SECTION = [
-  /^%%\s*\[\s*([^\]]*?)\s*\]\s*$/,
-  /^%(?!%)\s*\[?\s*([A-Za-z][^\]]*?)\s*\]?\s*$/,
-  /^P:\s*(.*?)\s*$/,
-];
+// studio's scoreSection (api/studio/score.go), copied as it is: both tests read the same sample lines
+const SECTION = /^(?:%\s+\[?([A-Za-z][\w '-]*?)\]?|%%\s*\[([^\]]+)\]|P:\s*(.+?))\s*$/;
 const TEMPO = /^Q:\s*(?:\d+\/\d+\s*=\s*)?(\d+)/;
 
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
@@ -15,11 +12,14 @@ const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerC
 /** The section markers in order (`% name` with a letter first, `%% [name]`, `P:name`; the name without %, brackets,
  * first letter upper, the rest lower) with their line (from 1). Studio's rule. */
 export function sectionsOf(abc: string): Section[] {
-  return abc.split("\n").flatMap((l, i) => {
-    const m = SECTION.map((r) => r.exec(l.trim())).find(Boolean);
-    const name = m && titleCase(m[1].replace(/[[\]%]/g, "").trim());
-    return name ? [{ name, line: i + 1 }] : [];
-  });
+  return abc
+    .split("\n")
+    .flatMap((l, i) => {
+      const m = SECTION.exec(l.trim());
+      const name = m && ((m[1] ?? "") + (m[2] ?? "") + (m[3] ?? "")).trim();
+      return name && new TextEncoder().encode(name).length <= 60 ? [{ name: titleCase(name), line: i + 1 }] : [];
+    })
+    .slice(0, 200);
 }
 
 /** The first `Q:` line's BPM (`Q:1/4=92` and `Q:92` are 92), kept only 20-400; null otherwise. */

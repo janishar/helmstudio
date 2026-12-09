@@ -203,7 +203,7 @@ export function ScoreDialog({
                 ["melody", "Melody"],
               ] as const
             ).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={plan === v} onClick={() => setPlan(v)}>
+              <button key={v} type="button" aria-pressed={plan === v} onClick={() => (setPlan(v), setError(""))}>
                 {l}
               </button>
             ))}

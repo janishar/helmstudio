@@ -917,17 +917,22 @@ export const YUE2_FLOWS = ["yue2", "yue2-cover", "yue2-score"];
 export const songOf = (t: S<"MixTake"> | undefined, via: string) =>
   !t ? undefined : !t.stem ? t.id : via === "song" ? t.stem_of : undefined;
 /** Whether the Mixer offers YuE2 Cover: yue2-cover registered (its pack installed), and not in the Mac app (plan 69
- * decision 11: covers dev only). Read once per tab; false until read. */
+ * decision 11: covers dev only; its runner registers it only with envs/sheetsage). Read again after a minute (a
+ * runner that comes or goes); false until read. */
 let coverOn: boolean | undefined;
 let coverRead: Promise<boolean> | undefined;
+let coverAt = 0;
 export function yue2Cover(): Promise<boolean> {
-  coverRead ??= desktop()
-    ? Promise.resolve(false)
-    : ok(api.GET("/v1/studio/workflows")).then(
-        (r) => r.workflows.some((w) => w.id === "yue2-cover"),
-        () => false,
-      );
-  return coverRead.then((on) => (coverOn = on));
+  if (Date.now() - coverAt > 60_000) {
+    coverAt = Date.now();
+    coverRead = desktop()
+      ? Promise.resolve(false)
+      : ok(api.GET("/v1/studio/workflows")).then(
+          (r) => r.workflows.some((w) => w.id === "yue2-cover"),
+          () => ((coverAt = 0), false), // a failed read is tried again next time
+        );
+  }
+  return coverRead!.then((on) => (coverOn = on));
 }
 export const yue2CoverNow = () => (void yue2Cover(), coverOn === true);
 

@@ -64,6 +64,15 @@ describe("score text", () => {
     ]);
     expect(sectionsOf("%%MIDI program 1\n%\n% 1 bar\nX:1")).toEqual([]);
     expect(sectionsOf("% [Bridge]")).toEqual([{ name: "Bridge", line: 1 }]);
+    // the same lines as studio's TestParseScore (api/studio/score_test.go): web and studio agree
+    const sample =
+      "%abc-2.1\n% made with seed 5, v2\n% verse\n%% [chorus]\n% [Bridge]\nP:pre chorus\n%%MIDI program 1\n%\n% 1 bar";
+    expect(sectionsOf(sample)).toEqual([
+      { name: "Verse", line: 3 },
+      { name: "Chorus", line: 4 },
+      { name: "Bridge", line: 5 },
+      { name: "Pre chorus", line: 6 },
+    ]);
   });
 
   it("Tempo: the first Q: line; set keeps its note length, or adds one before K:", () => {
@@ -153,6 +162,11 @@ describe("the Score dialog", () => {
     ).toBe(true);
     // an edit clears it
     fireEvent.change(text(), { target: { value: "X:2" } });
+    expect(within(dlg).queryByRole("alert")).toBeNull();
+    // so does another Plan
+    fireEvent.click(within(dlg).getByRole("button", { name: "Render" }));
+    await waitFor(() => expect(within(dlg).getByRole("alert").textContent).toBe("Score empty"));
+    fireEvent.click(within(dlg).getByRole("button", { name: "Full" }));
     expect(within(dlg).queryByRole("alert")).toBeNull();
   });
 

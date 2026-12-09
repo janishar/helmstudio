@@ -20,6 +20,12 @@ func TestParseScore(t *testing.T) {
 	if s := parseScore("Q:1/4=1000\n", "full"); s.Tempo != nil {
 		t.Fatal(*s.Tempo)
 	}
+	// plan 69 review: the same lines as web's tests/components/score-editor.test.tsx (lib/score.ts copies the regexp)
+	sample := "%abc-2.1\n% made with seed 5, v2\n% verse\n%% [chorus]\n% [Bridge]\nP:pre chorus\n%%MIDI program 1\n%\n% 1 bar"
+	if got, _ := json.Marshal(parseScore(sample, "full").Sections); string(got) !=
+		`[{"name":"Verse","line":3},{"name":"Chorus","line":4},{"name":"Bridge","line":5},{"name":"Pre chorus","line":6}]` {
+		t.Fatal(string(got))
+	}
 }
 
 func TestScoreRefusal(t *testing.T) {

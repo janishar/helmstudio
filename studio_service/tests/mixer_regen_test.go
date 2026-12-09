@@ -318,8 +318,9 @@ func TestRegenerateYuE2(t *testing.T) {
 	var nodes map[string]any
 	_ = json.Unmarshal(fixture, &nodes)
 	nodes["nodes"] = append(nodes["nodes"].([]any), map[string]any{"kind": "yue2/transcribe", "title": "Transcribe", "family": "yue2",
-		"params": []any{map[string]any{"name": "plan", "type": "enum", "label": "Plan", "default": "melody", "enum": []string{"melody", "full"}}},
-		"inputs": []any{}, "outputs": []any{map[string]any{"name": "score", "type": "Text"}}, "help": "Fake: only its Plan param is read (the echo node takes the song)."})
+		"params": []any{map[string]any{"name": "plan", "type": "enum", "label": "Plan", "default": "melody", "enum": []string{"melody", "full"}},
+			map[string]any{"name": "lyrics", "type": "text", "label": "Lyrics", "default": "", "max": 20}},
+		"inputs": []any{}, "outputs": []any{map[string]any{"name": "score", "type": "Text"}}, "help": "Fake: only its Plan and Lyrics params are read (the echo node takes the song)."})
 	raw, _ = json.Marshal(nodes)
 	if err := e.registry.SetRegistry("fake.fake.nodes", raw); err != nil {
 		t.Fatal(err)
@@ -419,6 +420,48 @@ func TestRegenerateYuE2(t *testing.T) {
 	}
 	if in := e.call(userA, "POST", "/v1/studio/takes/"+other+"/use", map[string]any{"workflow_id": "yue2-cover"}, 200)["inputs"].(map[string]any); in["compose.lyrics"] != nil {
 		t.Fatal(in)
+	}
+
+	// plan 69 review: the cover sings the song's own words (none when it was instrumental), within the pack's cap
+	yue := c1["take_id"].(string)
+	cover := func(want int) map[string]any {
+		return ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "text": "Jazz"}, want)
+	}
+	sang := func(inputs map[string]any) {
+		e.exec(`UPDATE takes SET made_with = jsonb_build_object('inputs', $2::jsonb) WHERE id = $1`, other, inputs)
+	}
+	sang(map[string]any{"prompt.lyrics": "[verse]\nla la"})
+	if in := flatInputs(runOf(cover(202))); !strings.Contains(in, "transcribe.lyrics=[verse]\nla la") {
+		t.Fatal(in)
+	}
+	sang(map[string]any{"prompt.lyrics": "[verse]\nla la", "prompt.instrumental": true})
+	if in := flatInputs(runOf(cover(202))); strings.Contains(in, "lyrics") {
+		t.Fatal(in)
+	}
+	sang(map[string]any{"prompt.lyrics": strings.Repeat("la ", 10)})
+	if d := cover(422)["detail"]; d != "Lyrics too long for YuE2" {
+		t.Fatal(d)
+	}
+	sang(map[string]any{})
+	// a stem alone (Via stem) is never YuE2's: it makes whole songs
+	stem := e.audioTake(userA, 30)
+	e.exec(`UPDATE takes SET sound = 'music', audio = audio || jsonb_build_object('stem', 'vocals', 'stem_of', $2::text) WHERE id = $1`, stem, song)
+	mix3 := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": []string{stem}}, 201)["id"].(string)
+	if d := e.call(userA, "POST", "/v1/studio/mixer/mixes/"+mix3+"/regenerate", map[string]any{"base_revision": 1,
+		"clips": []string{"c1"}, "mode": "cover", "variant": "yue2", "via": "stem"}, 422)["detail"]; d != "YuE2: whole song only" {
+		t.Fatal(d)
+	}
+	// checkVersions: a take of the stack of another length without the parent link, or of another stem part, is no
+	// version of the clip
+	loose, part := e.audioTake(userA, 40), e.audioTake(userA, 40)
+	e.exec(`UPDATE takes n SET stack_id = o.stack_id FROM takes o WHERE o.id = $1 AND n.id = ANY($2::uuid[])`, yue, []string{loose, part})
+	e.exec(`UPDATE takes SET audio = audio || '{"stem": "drums"}' WHERE id = $1`, part)
+	e.exec(`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, 0)`, part, yue, userA)
+	for _, id := range []string{loose, part} {
+		if d := e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": 4, "ops": []any{
+			map[string]any{"op": "clip", "id": "c1", "set": map[string]any{"take_id": id}}}}, 422)["detail"]; d != "Not a version of this clip" {
+			t.Fatal(id, d)
+		}
 	}
 
 	// the Assistant's card names YuE2

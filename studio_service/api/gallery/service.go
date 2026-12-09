@@ -1005,15 +1005,15 @@ func (s *Service) useMedia(ctx context.Context, caller common.Caller, row model.
 		return unprocessable(fmt.Sprintf("take %s has %d frames; extending it would pass %d", take.ID, take.Frames, LtxMaxFrames))
 	}
 	if workflow.ID == "yue2-cover" { // API 1.159 (plan 69): a cover starts with the source's own words, when it sang any
-		if words := sungLyrics(row.MadeWith); words != "" {
+		if words := SungLyrics(row.MadeWith); words != "" {
 			inputs["compose.lyrics"] = words
 		}
 	}
 	return dto.TakeReuse{WorkflowID: workflow.ID, Inputs: inputs}, nil
 }
 
-// sungLyrics is the lyrics a song run sang (made_with's `<node>.lyrics`, not with Instrumental on), "" otherwise.
-func sungLyrics(made json.RawMessage) string {
+// SungLyrics is the lyrics a song run sang (made_with's `<node>.lyrics`, not with Instrumental on), "" otherwise.
+func SungLyrics(made json.RawMessage) string {
 	var mw struct {
 		Inputs map[string]any `json:"inputs"`
 	}

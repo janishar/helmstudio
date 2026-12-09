@@ -12,12 +12,14 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
 
+	"github.com/helmstudio/studio_service/api/gallery"
 	"github.com/helmstudio/studio_service/api/mixer"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/model"
@@ -35,6 +37,8 @@ const (
 	regenCrossfade = 0.03 // seconds, equal power, centred on each cut
 	regenEdge      = 0.05 // a range edge this close to the clip's own is not split
 	regenGone      = "Clip changed · in Gallery"
+	regenShort     = "New take too short" // plan 69 review: a YuE2 New take that leaves under regenMinS of the clip
+	regenMinS      = 1.0
 	legoPerS       = 0.76 // plan 66 phase 7: the 2B base's Lego, warm, per second heard (66.4 + 3.3 s for 92 s on the M5 Pro)
 	legoXLPerS     = 0.85 // the XL base (alpha.13): 74.3 + 3.6 s for 92 s warm, 23.1 GB peak
 )
@@ -276,7 +280,7 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 		}
 		plan.Track = &part
 	}
-	if deref(body.Variant) == "yue2" && (body.From != nil || plan.Via == "lego" || body.Mode == "repaint") { // API 1.159
+	if deref(body.Variant) == "yue2" && (body.From != nil || plan.Via == "lego" || (first.Stem != nil && plan.Via == "stem") || body.Mode == "repaint") { // API 1.159; a stem alone: plan 69 review
 		return refuse(yue2Whole)
 	}
 	// a range: 3-90 s inside every clip, at one take time on all (stems of one song line up)
@@ -460,12 +464,7 @@ func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan 
 	if body.Text != nil && strings.TrimSpace(*body.Text) != "" && body.Mode == "cover" {
 		text = *body.Text
 	}
-	var lyrics any
-	for k, v := range mw.Inputs {
-		if strings.HasSuffix(k, ".lyrics") {
-			lyrics = v
-		}
-	}
+	lyrics := gallery.SungLyrics(made) // none when it was instrumental (plan 69 review)
 	source := false
 	for _, nid := range slices.Sorted(maps.Keys(w.Nodes)) {
 		n := w.Nodes[nid]
@@ -475,7 +474,10 @@ func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan 
 				in[nid+"."+p.Name], source = map[string]any{"take_id": plan.Song}, true
 			case n.Kind == "prompt" && p.Name == "text":
 				in[nid+".text"] = text
-			case p.Name == "lyrics" && lyrics != nil:
+			case p.Name == "lyrics" && lyrics != "":
+				if p.Max != nil && float64(utf8.RuneCountInString(lyrics)) > *p.Max { // the pack's own cap
+					return plan, nil, w, network.NewUnprocessableError("Lyrics too long for YuE2", nil)
+				}
 				in[nid+".lyrics"] = lyrics
 			case n.Kind == "yue2/transcribe" && p.Name == "plan" && body.Plan != nil: // the cover's Plan (API 1.159)
 				in[nid+".plan"] = *body.Plan
@@ -944,9 +946,9 @@ func (s *Service) placeRegen(ctx context.Context, tx pgx.Tx, mixID string, p reg
 			lens[l.ID] = l.S
 		}
 	}
-	ops, ok := regenOps(before, p, filed, lens)
-	if !ok {
-		return regenGone, nil
+	ops, why := regenOps(before, p, filed, lens)
+	if why != "" {
+		return why, nil
 	}
 	doc, err := s.applyMix(ctx, tx, row, before, ops)
 	var refused *MagicEditError
@@ -959,8 +961,8 @@ func (s *Service) placeRegen(ctx context.Context, tx pgx.Tx, mixID string, p reg
 	return "", storeMix(ctx, tx, &row, doc, write{by: "studio", ops: "regenerate"}, &undo, nil)
 }
 
-// regenOps are the place's ops on d, false when a clip changed since it was asked.
-func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string]float64) ([]mixer.Op, bool) {
+// regenOps are the place's ops on d, else why not: regenGone when a clip changed since it was asked, regenShort.
+func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string]float64) ([]mixer.Op, string) {
 	var ops []mixer.Op
 	add := func(v map[string]any) {
 		raw, _ := json.Marshal(v)
@@ -971,32 +973,36 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string
 		rc := p.Clips[0]
 		c, tr := d.Clip(rc.ID)
 		if c == nil || c.TakeID != rc.TakeID || *p.From < c.At-0.0005 || *p.To > c.End()+0.0005 {
-			return nil, false
+			return nil, regenGone
 		}
 		tid := d.FreshID("t")
 		in := c.In + *p.From - c.At
 		add(map[string]any{"op": "track_add", "after": tr.ID, "track": map[string]any{"id": tid, "name": partWord(*p.Track)}})
 		add(map[string]any{"op": "clip_add", "track": tid, "clip": map[string]any{"id": d.FreshID("c", tid),
 			"take_id": filed[rc.ID], "at": *p.From, "in": in, "out": in + *p.To - *p.From}})
-		return ops, true
+		return ops, ""
 	}
 	for _, rc := range p.Clips {
-		c, _ := d.Clip(rc.ID)
+		c, tr := d.Clip(rc.ID)
 		if c == nil || c.TakeID != rc.TakeID {
-			return nil, false
+			return nil, regenGone
 		}
 		take := filed[rc.ID]
 		if p.From == nil {
 			add(map[string]any{"op": "clip", "id": c.ID, "set": map[string]any{"take_id": take}})
-			// ponytail: never longer (the arrangement stays); a new song shorter than the clip's in fails the place
-			if n, ok := lens[take]; ok && n > 0 && n < c.Out {
-				add(map[string]any{"op": "clip_trim", "id": c.ID, "out": n})
+			// never longer (the arrangement stays); cut so its crossfade out (half past its out) stays inside the take
+			_, xf := mixer.Xfades(tr, slices.Index(tr.Clips, c))
+			if n, ok := lens[take]; ok && n > 0 && n < c.Out+xf/2 {
+				if n-xf/2 < c.In+regenMinS {
+					return nil, regenShort
+				}
+				add(map[string]any{"op": "clip_trim", "id": c.ID, "out": n - xf/2})
 			}
 			continue
 		}
 		a, b := *p.From, *p.To
 		if a < c.At-0.0005 || b > c.End()+0.0005 {
-			return nil, false
+			return nil, regenGone
 		}
 		mid, left, right, edge := c.ID, "", "", regenEdge
 		if p.Via == "lego" { // Lego is silent outside the range: split at any edge a split can make (10 ms)
@@ -1021,5 +1027,5 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string
 			add(map[string]any{"op": "clip", "id": left, "set": map[string]any{"crossfade": regenCrossfade}})
 		}
 	}
-	return ops, true
+	return ops, ""
 }

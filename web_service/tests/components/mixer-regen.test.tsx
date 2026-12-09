@@ -204,6 +204,15 @@ describe("A YuE2 song (plan 69, board RG7)", () => {
     expect(screen.getByText("whole song")).toBeTruthy();
   });
 
+  it("Via stem (a stem alone) has no YuE2 row: YuE2 makes whole songs", () => {
+    yue.made[S] = "yue2-cover";
+    pop(null, "cover");
+    fireEvent.click(screen.getByText("Via song ▾"));
+    fireEvent.click(screen.getByText("Stem only"));
+    fireEvent.click(screen.getByText("XL turbo ▾"));
+    expect(screen.queryByText("YuE2")).toBeNull();
+  });
+
   it("an ACE-Step song's New take stays ACE-Step", () => {
     pop(null, "new_take");
     expect(screen.getByText("XL turbo ▾")).toBeTruthy();

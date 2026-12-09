@@ -87,7 +87,10 @@ export function RegenPopover({
   const own = useTakes(origin ? [origin] : [])(origin ?? "");
   // plan 69: a YuE2 song's New take reruns YuE2, its Cover offers YuE2 (whole clip only; Repaint and Lego ACE-Step)
   const yue = YUE2_FLOWS.includes(own?.made_with?.workflow_id ?? "");
-  const yueRow = mode === "new_take" ? yue : mode === "cover" ? coverOn : yue && mode === "repaint";
+  // a stem alone (Via stem) is never YuE2's: it makes whole songs (studio: 422 YuE2: whole song only)
+  const alone = via === "stem" && !!(first0 && mix.takes[first0.take_id]?.stem);
+  const yueRow =
+    !alone && (mode === "new_take" ? yue : mode === "cover" ? coverOn : yue && mode === "repaint");
 
   useLayoutEffect(() => {
     const el = ref.current;
