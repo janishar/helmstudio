@@ -954,6 +954,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             setRange,
             snap: snapT,
             ask: (mode, clips) => setAsking({ mode, clips }),
+            modelsOff,
             regens: mix.regens ?? [],
             stopRegen: (id) =>
               void stopRegen(mix.id, id)
@@ -978,6 +979,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       zoomTo,
       range,
       snapT,
+      modelsOff,
     ],
   );
   const picked = sel[0] ? find(doc, sel[0]) : {};

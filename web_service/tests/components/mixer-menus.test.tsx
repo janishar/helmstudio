@@ -261,6 +261,7 @@ describe("Mixer menus", () => {
       "New take: YuE2 is off",
       "New part: on",
     ]);
+    expect(sub({ "ace-step-1.5": true, "yue2-3b": true })[0]).toBe("ACE-Step is off · YuE2 is off");
     const a = actOn({ range: null, modelsOff: mixerOff([{ id: "yue2-3b", off: true }]) });
     expect((mixerPress(a, "c1", "clip.regenerate.new_take") as Outcome).error).toMatch(
       /YuE2 is off/,

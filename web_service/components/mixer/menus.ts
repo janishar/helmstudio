@@ -382,7 +382,9 @@ export const regenItem = (a: Act, p: string, c: Clip | undefined): Item => {
   return {
     id: `${p}.regenerate`,
     label: "Regenerate part",
-    off: regenOff(a, c) ?? (items.every((x) => x.off) ? items[0].off : undefined),
+    off:
+      regenOff(a, c) ??
+      (items.every((x) => x.off) ? [...new Set(items.map((x) => x.off))].join(" · ") : undefined),
     items,
   };
 };
