@@ -13,3 +13,5 @@ The consumer provides the tags (from the model's `tags`), the text and the Instr
 ## Redesign (plan 62)
 
 Approved 2026-12-08; wins over the lines above where they differ. RedesignCreateDeep CD3: the music composer's lyrics and tags.
+
+- 2026-12-09 (CD3b): the style field in Text uses the same body type and the same Expand editor, titled "Style" (PromptBox).
