@@ -15,3 +15,13 @@ The consumer provides the tags (from the model's `tags`), the text and the Instr
 Approved 2026-12-08; wins over the lines above where they differ. RedesignCreateDeep CD3: the music composer's lyrics and tags.
 
 - 2026-12-09 (CD3b): the style field in Text uses the same body type and the same Expand editor, titled "Style" (PromptBox).
+
+## Counter with a cap (plan 69, board, not built)
+
+Board: CreateMusicSound 8, 8c, 8d. For a model with a lyrics cap (YuE2: 1,400 characters, phase 0 sets it; no Length).
+
+- Counter `lyr-ct` under the text, right-aligned: `mono` 12px `t2`, "1,212 / 1,400" (thousands comma), `aria-live`.
+- From 1,300 (cap − 100): `warn`, weight 600. At the cap typing stops (a hard cap, no error line).
+- Instrumental on: text and counter go, the box shows "Instrumental" in `t2`. Greyed (opacity .45) when the model's
+  mode can't make one (YuE2 Plan Off), "Needs a plan" on hover.
+- No cap from the model: no counter.

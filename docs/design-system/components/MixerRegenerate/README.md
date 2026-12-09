@@ -73,3 +73,11 @@ song there). Voice or sound track: Regenerate part greyed "Music only"; a clip r
 ## Themes
 
 Every piece uses tokens; the running lane and badges stay white on black stripes in every theme. Parchment: RG5.
+
+## A YuE2 clip (RG7, plan 69, board, not built)
+
+- New take reruns YuE2 with the take's own inputs and a new seed, whole clip; chips YuE2 ▾ · Takes ▾ (no Via).
+- Cover: Model ▾ lists YuE2 after 2B turbo; on YuE2: Plan ▾ (Melody ✓ · Full), Keep greyed "ACE-Step only".
+  With a range drawn, YuE2 is greyed in Model ▾, "whole song".
+- Repaint and New part stay ACE-Step, as on any song; only YuE2 itself is whole clip only.
+- Inspector, Clip tab: "Made with" row (`mx-iv`, "YuE2 · Plan Full") instead of Range.
