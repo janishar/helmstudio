@@ -6897,3 +6897,20 @@ li:is(:hover, :focus-within) > .tmore,
   top: 4px;
   left: 4px;
 }
+/* alpha.14 row 4 (RedesignCreateDeep CD3b, CD3c): the song style's Tags | Text toggle, a compact Seg on p0 */
+.seg.sts {
+  padding: 2px;
+  background: var(--p0);
+}
+.seg.sts button {
+  height: 28px;
+  padding: 0 10px;
+}
+/* a Seg option turned off (Seg's `off`): faded, no hover */
+.seg :is(button, a)[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
+.seg :is(button, a)[aria-disabled="true"]:hover {
+  color: var(--t2);
+}
