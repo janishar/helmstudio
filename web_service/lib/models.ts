@@ -371,3 +371,16 @@ export function diskText(n: number | null | undefined): string {
   if (n >= 1e12) return `${+(n / 1e12).toFixed(1)} TB`;
   return n >= 1e9 ? `${Math.round(n / 1e9)} GB` : bytesText(n);
 }
+
+/** Plan 70: the families a workflow runs on (its own, and each node kind's `<family>/<kind>`). */
+export const familiesOf = (w: Pick<S<"Workflow">, "family" | "nodes">) =>
+  new Set([w.family, ...Object.values(w.nodes ?? {}).map((n) => n.kind.split("/")[0])]);
+
+/** Plan 70: the off model a workflow is on (the first), from GET /v1/studio/models. */
+export const offModelOf = (models: Model[], w: Pick<S<"Workflow">, "family" | "nodes">) => {
+  const fams = familiesOf(w);
+  return models.find((m) => m.off && fams.has(m.family));
+};
+
+/** Plan 70: the model a 409 `<Title> is off` names, when it is one. */
+export const offTitle = (msg: string) => /^(.+) is off\.?$/.exec(msg)?.[1] ?? null;

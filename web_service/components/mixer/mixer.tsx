@@ -33,7 +33,7 @@ import { ErrorNote, Modal } from "@/components/kit";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useRegistry, useScreenTools, type ServerCards } from "@/components/assistant/tools";
 import { noSubscribe, stored, useStoredFlag } from "@/lib/hydrated";
-import { message, type S } from "@/lib/api";
+import { api, message, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
 import {
@@ -80,6 +80,8 @@ import {
   stopRegen,
   clipVersions,
   versionsOf,
+  mixerOff,
+  type MixerOff,
 } from "@/lib/mixer";
 import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
 import {
@@ -623,11 +625,20 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     return () => e.preview(selClip.id, null);
   }, [ready, selClip?.id, selClip?.take_id, heardTake]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // plan 70: ACE-Step or Stems turned off by the caller (GET /models, once): Regenerate part, Split stems greyed
+  const [modelsOff, setModelsOff] = useState<MixerOff>({});
+  useEffect(() => {
+    ok(api.GET("/v1/studio/models")).then(
+      (l) => setModelsOff(mixerOff(l.models)),
+      () => undefined,
+    );
+  }, []);
   const act: Act | null = useMemo(
     () =>
       mix
         ? {
             mix,
+            modelsOff,
             doc,
             // read when a menu is built (menu, press): the frame loop's time
             playhead: 0,
@@ -668,7 +679,22 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mix, doc, sel, lanes, loop, ab, copied, inspector, consoleOn, pps, atFit, zoomTo, range],
+    [
+      mix,
+      doc,
+      sel,
+      lanes,
+      loop,
+      ab,
+      copied,
+      inspector,
+      consoleOn,
+      pps,
+      atFit,
+      zoomTo,
+      range,
+      modelsOff,
+    ],
   );
   const actRef = useRef<Act | null>(null);
   useLayoutEffect(() => {
@@ -1084,6 +1110,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
                 <button
                   type="button"
                   className="mx-tile"
+                  disabled={!!modelsOff.split}
+                  title={modelsOff.split}
                   onClick={() => (setSplitOf(null), setDialog("split"))}
                 >
                   <span className="mx-orb" style={{ "--k": "#d59bf6" } as React.CSSProperties}>

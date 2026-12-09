@@ -90,7 +90,8 @@ let flows: S<"WorkflowList">["workflows"] | null = null;
 let reading: Promise<void> | null = null;
 const flowSubs = new Set<() => void>();
 function readFlows() {
-  reading ??= ok(api.GET("/v1/studio/workflows"))
+  // plan 70: with those on an off model, so a ref to one still shows its title
+  reading ??= ok(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } }))
     .then((r) => void (flows = r.workflows))
     .catch(() => undefined)
     .finally(() => {

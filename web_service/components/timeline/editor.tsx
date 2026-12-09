@@ -312,7 +312,8 @@ export function TimelineEditor({ id }: { id?: string }) {
   };
 
   useEffect(() => {
-    ok(api.GET("/v1/studio/workflows"))
+    // plan 70: with those on an off model (`off`: a clip's own workflow is still found); pickers leave them out
+    ok(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } }))
       .then((r) => setWorkflows(r.workflows.filter((x) => !isCode(x))))
       .catch(() => undefined);
     ok(api.GET("/v1/studio/takes", { params: { query: { limit: 3 } } }))

@@ -78,6 +78,7 @@ export function LineComposer({
     () =>
       workflows.filter(
         (w) =>
+          !w.off &&
           mediaOf(w) === "audio" &&
           paramsOf(w).some(
             (p) => p.script || (p.type === "voice" && p.accepts?.some((a) => a !== "design")),

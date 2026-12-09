@@ -219,6 +219,18 @@ API: **1.161** (1.159 and 1.160 go to other alpha.14 branches).
   already off unloads again (harmless). Another user may still have the model on: it just loads again on their next
   run (accepted: memory is shared). `edit_model` is served by studio through its own PUT/DELETE and answers the model
   as `GET /models` lists it (or `{id, off}` for a model no host publishes).
+- **Phase 3 (web).** Create keeps two lists: every workflow (`off=include`: old takes' and runs' lookups, Retry's seed,
+  Made with) and the pickable ones (picker, kind row, default, the Assistant's). The remembered workflow, or the
+  session's last, on an off model falls back to the first one left of its kind, else the first left. Retry finds the
+  off model from the 409 `<Title> is off` (by title in `GET /models`), so a stale list meets the same toast; Reuse
+  finds it before filling (the workflow's family or a node kind's family). Turn on reads the workflows again, then
+  repeats the press. Pipelines: the server reads load `off=include`; the step's Workflow select, the new step's
+  default, the ask list and New batch drop off ones (New batch's own read is a picker, left without `off=include`).
+  Timeline: the read loads `off=include`; Make shot and Line pickers drop off ones. Magic: one shared read
+  (`components/models/off.tsx`: `GET /workflows?off=include` + `GET /models`, 30 s) maps each off workflow to its
+  model; To fix's Off group rows' ⋯ hold Open; the block dialog's Run says `<Title> is off`. Mixer: the two model ids
+  (`ace-step-1.5`, `stems-v1`) and their words live in `lib/mixer.ts` (`mixerOff`), read once from `GET /models` when
+  the Mixer opens. The design-system copy already matches the build (no change).
 
 ## Open points (resolved above)
 

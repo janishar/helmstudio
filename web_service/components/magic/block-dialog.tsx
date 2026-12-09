@@ -539,7 +539,9 @@ function Body({
   const why = down
     ? null
     : !model
-      ? { key: "No model", line: "No model for this kind on any host. Download one in Models." }
+      ? a.offModel?.(req.model)
+        ? { key: "Off", line: `${a.offModel(req.model)!.title} is off` } // plan 70
+        : { key: "No model", line: "No model for this kind on any host. Download one in Models." }
       : runnerWhy(hosts, model.env, pinnedMachine(machines(hosts), req.host ?? ""));
   // API 1.116 (MagicReferences 2): the pack's limits said before Run; the first greys it
   const refLim = model?.refs && b.kind === "video" ? model.refs : undefined;

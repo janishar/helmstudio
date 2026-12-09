@@ -106,7 +106,10 @@ export function ShotComposer({
   onDone: (t: Timeline, note?: string) => void;
   onClose: () => void;
 }) {
-  const video = useMemo(() => workflows.filter((w) => mediaOf(w) === "video"), [workflows]);
+  const video = useMemo(
+    () => workflows.filter((w) => mediaOf(w) === "video" && !w.off),
+    [workflows],
+  );
   const g = new Grid(doc.target);
   const { prev, next, at } = neighbours(doc, facts, slot);
   const here = "clip" in slot ? doc.tracks[0].clips.find((c) => c.id === slot.clip) : undefined;
