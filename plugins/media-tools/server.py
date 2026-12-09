@@ -6,6 +6,8 @@ compose network only, HELM_API_URL Kong's address there, http://kong:8000):
 
     GET  /health            → 200 {"ok": true}
     POST /tools/<tool>      {"input": {...}} → 200 {"result", "line", "take_ids"?, "images"?}
+    POST /convert/flac      an audio file (body) → 200 audio/flac: its first sound, lossless (API 1.160: studio
+                            converts an Apple Lossless m4a upload with it; the bytes are studio's, no pass)
 
 Errors are {"detail": "..."}: 422 bad input, 404 a take that is not yours, 502 studio did not answer, 500 ffmpeg or
 Pillow failed. Every read and write goes through studio's plugin API with the call's pass (Authorization), at
@@ -517,6 +519,18 @@ def answer(tool: str, body, headers) -> tuple[int, dict]:
         return e.code, {"detail": e.detail}
 
 
+CONVERT_IN = 300 << 20  # an audio upload's cap (API 1.159)
+CONVERT_BUDGET = 280.0  # studio waits 300 s
+
+
+def to_flac(src: Path, out: Path) -> None:
+    """src's first sound as FLAC (lossless; sample rate, channels and bit depth kept). Fail 422 when it has none."""
+    if not probe(src)["audio"]:
+        raise Fail(422, "the file has no sound")
+    run(["-protocol_whitelist", "file", "-i", str(src), "-map", "0:a:0", "-vn", "-c:a", "flac", "-f", "flac", str(out)],
+        time.monotonic() + CONVERT_BUDGET)  # fmt: skip
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, code: int, body: dict) -> None:
         out = json.dumps(body, ensure_ascii=False).encode()
@@ -536,7 +550,35 @@ class Handler(BaseHTTPRequestHandler):
             *((200, {"ok": True}) if self.path == "/health" else (404, {"detail": "not found"}))
         )
 
+    def convert(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        if not 0 < n <= CONVERT_IN:
+            return self.reply(413, {"detail": "the file is empty or larger than 300 MB"})
+        try:
+            with tempfile.TemporaryDirectory(prefix="media-tools-") as tmp:
+                os.chmod(tmp, 0o700)
+                src, out = Path(tmp) / "in", Path(tmp) / "out.flac"
+                with src.open("wb") as f:
+                    while n > 0 and (chunk := self.rfile.read(min(n, 1 << 20))):
+                        f.write(chunk)
+                        n -= len(chunk)
+                if n:
+                    return self.reply(
+                        422, {"detail": "the body is shorter than its Content-Length"}
+                    )
+                to_flac(src, out)
+                self.send_response(200)
+                self.send_header("Content-Type", "audio/flac")
+                self.send_header("Content-Length", str(out.stat().st_size))
+                self.end_headers()
+                with out.open("rb") as f:
+                    shutil.copyfileobj(f, self.wfile)
+        except Fail as e:
+            self.reply(e.code, {"detail": e.detail})
+
     def do_POST(self):
+        if self.path == "/convert/flac":
+            return self.convert()
         if not self.path.startswith("/tools/"):
             return self.reply(404, {"detail": "not found"})
         n = int(self.headers.get("Content-Length") or 0)

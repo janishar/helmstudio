@@ -14,6 +14,9 @@ import (
 	"image/color"
 	"image/jpeg"
 	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -213,7 +216,7 @@ func TestBodies(t *testing.T) {
 		want string
 	}{
 		{dto.UploadCreate{Filename: "C:\\pics\\fox reference 1.JPG", ContentType: "image/jpeg", Bytes: 1}, ""},
-		{dto.UploadCreate{Filename: "a.svg", ContentType: "image/svg+xml", Bytes: 1}, "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded"},
+		{dto.UploadCreate{Filename: "a.svg", ContentType: "image/svg+xml", Bytes: 1}, "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded"},
 		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: 1, DurationS: &seconds[0]}, ""},
 		{dto.UploadCreate{Filename: "a.mp3", ContentType: "audio/mpeg", Bytes: 1}, "duration_s is required for audio"},
 		{dto.UploadCreate{Filename: "a.mp3", ContentType: "audio/mpeg", Bytes: 1, DurationS: &seconds[1]}, "audio is longer than 600 s"},
@@ -619,6 +622,83 @@ func TestUploads(t *testing.T) {
 	}
 	if page, _ := f.service.List(ctx, callerA, Filter{Limit: 60, Source: "upload"}); len(page.Takes) != 1 {
 		t.Fatal(page)
+	}
+}
+
+// testM4A: an m4a's boxes with one sound track of codec (alac or mp4a), moov after mdat.
+func testM4A(codec string) []byte {
+	trak := box("trak", box("mdia", box("hdlr", be(0, 0), []byte("soun"), be(0, 0, 0), []byte{0}),
+		box("minf", box("stbl", box("stsd", be(0, 1), box(codec, make([]byte, 28)))))))
+	return bytes.Join([][]byte{box("ftyp", []byte("M4A "), be(0), []byte("M4A isom")), box("mdat", make([]byte, 64)),
+		box("moov", box("mvhd", be(0, 0, 0, 1000, 2000), make([]byte, 80)), trak)}, nil)
+}
+
+// API 1.160: a FLAC uploads as it is; an Apple Lossless m4a becomes the FLAC media-tools answers (the m4a deleted), an
+// AAC m4a stays, a failed conversion is 422 "Couldn't convert Apple Lossless" and discards the upload.
+func TestLosslessUploads(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	flac := append([]byte("fLaC"), make([]byte, 60)...)
+	fail := false
+	tools := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		in, _ := io.ReadAll(r.Body)
+		if r.URL.Path != "/convert/flac" || fail || !bytes.Equal(in, testM4A("alac")) {
+			http.Error(w, `{"detail":"no"}`, 500)
+			return
+		}
+		_, _ = w.Write(flac)
+	}))
+	defer tools.Close()
+	f.service.SetMediaTools(tools.URL)
+	put := func(contentType string, data []byte) (dto.Upload, string) {
+		seconds := 2.0
+		up, err := f.service.CreateUpload(ctx, callerA, &dto.UploadCreate{Filename: "song.x", ContentType: contentType,
+			Bytes: int64(len(data)), DurationS: &seconds})
+		if err != nil {
+			t.Fatal(err)
+		}
+		parsed, _ := url.Parse(up.UploadURL)
+		key := strings.TrimPrefix(parsed.Path, "/files/")
+		_ = f.store.Put(ctx, key, bytes.NewReader(data), int64(len(data)), contentType)
+		return up, key
+	}
+	keyOf := func(id string) (key string) {
+		_ = common.System(ctx, f.pool, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT key FROM takes WHERE id = $1`, id).Scan(&key)
+		})
+		return key
+	}
+	up, key := put("audio/flac", flac)
+	if take, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); err != nil || take.ContentType != "audio/flac" ||
+		!strings.HasSuffix(key, ".flac") {
+		t.Fatal("a flac", take, err)
+	}
+	up, _ = put("audio/flac", []byte("RIFF....WAVE"))
+	if _, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); status(err) != 422 || err.Error() != "not a valid flac file" {
+		t.Fatal("a wav as flac", err)
+	}
+	up, key = put("audio/mp4", testM4A("alac"))
+	take, err := f.service.CompleteUpload(ctx, callerA, up.TakeID)
+	if err != nil || take.ContentType != "audio/flac" || take.Bytes != int64(len(flac)) || keyOf(take.ID) != strings.TrimSuffix(key, ".m4a")+".flac" {
+		t.Fatal("alac", take, err)
+	}
+	if _, err := f.store.Stat(ctx, key); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatal("the m4a is kept", err)
+	}
+	if again, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); err != nil || again.ContentType != "audio/flac" {
+		t.Fatal("again", again, err)
+	}
+	up, key = put("audio/mp4", testM4A("mp4a"))
+	if take, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); err != nil || take.ContentType != "audio/mp4" || keyOf(take.ID) != key {
+		t.Fatal("aac", take, err)
+	}
+	fail = true
+	up, _ = put("audio/mp4", testM4A("alac"))
+	if _, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); status(err) != 422 || err.Error() != "Couldn't convert Apple Lossless" {
+		t.Fatal("a failed conversion", err)
+	}
+	if _, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); status(err) != 404 {
+		t.Fatal("discarded", err)
 	}
 }
 

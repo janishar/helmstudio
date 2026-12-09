@@ -13,7 +13,10 @@ import (
 	_ "image/jpeg" // registers jpeg with image.DecodeConfig
 	_ "image/png"  // registers png
 	"io"
+	"log"
+	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -110,6 +113,10 @@ func (s *Service) CompleteUpload(ctx context.Context, caller common.Caller, id s
 	} else {
 		width, height, etag, detail, err = s.inspect(ctx, row)
 	}
+	old := row.Key
+	if err == nil && detail == "" && row.ContentType == "audio/mp4" { // API 1.160: Apple Lossless becomes FLAC
+		etag, detail, err = s.losslessToFLAC(ctx, &row, etag)
+	}
 	if err != nil {
 		return dto.Take{}, err
 	}
@@ -130,14 +137,84 @@ func (s *Service) CompleteUpload(ctx context.Context, caller common.Caller, id s
 	}
 	err = s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
 		row, err = take(ctx, tx, `UPDATE takes t SET ready = true, width = nullif($2, 0), height = nullif($3, 0),
-			etag = nullif($4, ''), video = $5, import_wait = NULL, created_at = clock_timestamp()
-			WHERE t.id = $1 AND NOT t.ready AND t.deleted_at IS NULL RETURNING `+model.TakeCols, id, width, height, etag, video)
+			etag = nullif($4, ''), video = $5, import_wait = NULL, created_at = clock_timestamp(), key = $6,
+			content_type = $7, bytes = $8
+			WHERE t.id = $1 AND NOT t.ready AND t.deleted_at IS NULL RETURNING `+model.TakeCols, id, width, height, etag, video,
+			row.Key, row.ContentType, row.Bytes)
 		if errors.Is(err, errNotFound) { // completed (or deleted) by a call that ran alongside
 			row, err = take(ctx, tx, `SELECT `+model.TakeCols+` FROM takes t WHERE t.id = $1 AND `+visible, id)
 		}
 		return err
 	})
+	if err == nil && row.Key != old { // the m4a converted to FLAC: nothing points at it now
+		if derr := s.store.Delete(ctx, old); derr != nil {
+			log.Printf("upload %s: delete the converted m4a: %v", id, derr) // only leaks it
+		}
+	}
 	return s.takeDTO(row), err
+}
+
+// errLossless is the refusal of an Apple Lossless m4a that could not be converted (API 1.160).
+const errLossless = "Couldn't convert Apple Lossless"
+
+// ConvertWait is the longest an Apple Lossless conversion may take (a var so tests can shorten it).
+var ConvertWait = 5 * time.Minute
+
+// losslessToFLAC converts row's m4a to FLAC when its sound is Apple Lossless (API 1.160; browsers cannot play ALAC):
+// media-tools' POST /convert/flac (ffmpeg -c:a flac) gets the object, its answer is stored beside it as
+// <take_id>.flac and row points at it (key, content type, bytes; the etag returned). An AAC m4a is left as it is. A
+// failed conversion is the 422 detail errLossless.
+// ponytail: two completes of one upload at once both convert (same key, same bytes); a per-take lock if that matters.
+func (s *Service) losslessToFLAC(ctx context.Context, row *model.Take, etag string) (string, string, error) {
+	body, err := s.store.Get(ctx, row.Key)
+	if err != nil {
+		return "", "", network.NewServiceUnavailableError("could not reach the object store; try again", err)
+	}
+	codec, err := soundCodec(body)
+	body.Close()
+	if errors.Is(err, errMP4) {
+		return "", "not a valid m4a file", nil
+	} else if err != nil {
+		return "", "", network.NewServiceUnavailableError("could not read the upload; try again", err)
+	}
+	if codec != "alac" {
+		return etag, "", nil
+	}
+	if body, err = s.store.Get(ctx, row.Key); err != nil {
+		return "", "", network.NewServiceUnavailableError("could not reach the object store; try again", err)
+	}
+	defer body.Close()
+	ctx, cancel := context.WithTimeout(ctx, ConvertWait)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, s.mediaTools+"/convert/flac", body)
+	if err != nil {
+		return "", "", err
+	}
+	req.ContentLength = row.Bytes
+	req.Header.Set("Content-Type", "audio/mp4")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		log.Printf("upload %s: media-tools convert: %v", row.ID, err)
+		return "", errLossless, nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength < 5 || resp.ContentLength > dto.MaxAudioBytes {
+		log.Printf("upload %s: media-tools convert: %s, %d bytes", row.ID, resp.Status, resp.ContentLength)
+		return "", errLossless, nil
+	}
+	hash := md5.New()
+	magic := make([]byte, 4)
+	if _, err := io.ReadFull(resp.Body, magic); err != nil || string(magic) != "fLaC" {
+		return "", errLossless, nil
+	}
+	key := strings.TrimSuffix(row.Key, ".m4a") + ".flac"
+	in := io.TeeReader(io.MultiReader(bytes.NewReader(magic), resp.Body), hash)
+	if err := s.store.Put(ctx, key, in, resp.ContentLength, "audio/flac"); err != nil {
+		log.Printf("upload %s: store the FLAC: %v", row.ID, err)
+		return "", errLossless, nil
+	}
+	row.Key, row.ContentType, row.Bytes = key, "audio/flac", resp.ContentLength
+	return hex.EncodeToString(hash.Sum(nil)), "", nil
 }
 
 // inspect reads the object's size and header: the image's size and the object's content hash (md5 hex, the etag of
@@ -195,7 +272,7 @@ func (s *Service) UploadLimits() dto.UploadLimits {
 
 // checkAudio checks an audio upload's header (API 1.19): RIFF….WAVE for a wav; an ID3v2 tag or an MPEG audio frame
 // sync for an mp3; (1.38) an ftyp box whose major or a compatible brand is M4A for an m4a. Its length is the
-// client's (the runner reads the file itself).
+// client's (the runner reads the file itself). (1.160) fLaC at 0 for a flac.
 func checkAudio(head []byte, contentType string) string {
 	if contentType == "audio/mp4" {
 		if len(head) < 16 || string(head[4:8]) != "ftyp" {
@@ -208,6 +285,12 @@ func checkAudio(head []byte, contentType string) string {
 			}
 		}
 		return "not a valid m4a file"
+	}
+	if contentType == "audio/flac" { // API 1.160
+		if len(head) < 4 || string(head[:4]) != "fLaC" {
+			return "not a valid flac file"
+		}
+		return ""
 	}
 	if contentType == "audio/wav" {
 		if len(head) < 12 || string(head[:4]) != "RIFF" || string(head[8:12]) != "WAVE" {

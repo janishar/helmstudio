@@ -38,6 +38,8 @@ type Env struct {
 
 	// PluginDirs are the read-only folders plugins/*/plugin.json are read from (API 1.61; STUDIO_PLUGINS_DIRS, `:`-separated)
 	PluginDirs []string
+	// MediaToolsURL is the media-tools container an Apple Lossless upload is converted at (API 1.160; STUDIO_MEDIA_TOOLS_URL)
+	MediaToolsURL string
 	// UserPluginDir is ~/.helm/plugins as mounted read-only (API 1.64; STUDIO_USER_PLUGINS_DIR; "" = none)
 	UserPluginDir string
 	// CodeChunksTTL is how long a failed or cancelled code shot keeps its chunks (CODE_CHUNKS_DAYS, default 3)
@@ -73,6 +75,7 @@ func Load() (Env, error) {
 		RemoteModels:  SwitchOn(os.Getenv("STUDIO_REMOTE_MODELS")),
 		PluginDirs:    strings.Split(helmgoconfig.Get("STUDIO_PLUGINS_DIRS", "/plugins"), ":"),
 		UserPluginDir: helmgoconfig.Get("STUDIO_USER_PLUGINS_DIR", "/helm-plugins"),
+		MediaToolsURL: helmgoconfig.Get("STUDIO_MEDIA_TOOLS_URL", "http://media-tools:8422"),
 	}
 	var err error
 	if e.FileURLTTL, err = time.ParseDuration(helmgoconfig.Get("FILE_URL_TTL", "1h")); err != nil {

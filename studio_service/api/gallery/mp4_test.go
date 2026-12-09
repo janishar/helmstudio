@@ -65,3 +65,20 @@ func TestReadMP4(t *testing.T) {
 		}
 	}
 }
+
+// API 1.160: an m4a's sound codec tells Apple Lossless from AAC; a flac's header is fLaC.
+func TestSoundCodec(t *testing.T) {
+	for codec, file := range map[string][]byte{"alac": testM4A("alac"), "mp4a": testM4A("mp4a"),
+		"": testMP4("avc1", 64, 36, false, 48, false, false)} {
+		if got, err := soundCodec(bytes.NewReader(file)); err != nil || got != codec {
+			t.Error(codec, got, err)
+		}
+	}
+	if _, err := soundCodec(bytes.NewReader([]byte("plain text"))); err == nil {
+		t.Error("text has a codec")
+	}
+	if checkAudio(append([]byte("fLaC"), make([]byte, 8)...), "audio/flac") != "" ||
+		checkAudio([]byte("RIFF\x00\x00\x00\x00WAVE"), "audio/flac") != "not a valid flac file" {
+		t.Error("flac header")
+	}
+}

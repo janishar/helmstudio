@@ -144,11 +144,11 @@ IMAGE_CODECS = {"png", "mjpeg", "webp", "bmp", "tiff"}
 
 def check_kind(info: dict, kind: str) -> None:
     """Refuse (input) a file that is not the media type the command says: a video = mp4/mov with a video stream
-    that is not an image codec; an image = one still picture; (1.32) an audio = a WAV (1.38: or an mp3, an m4a) with a
+    that is not an image codec; an image = one still picture; (1.32) an audio = a WAV (1.38: or an mp3, an m4a; 1.160 a flac) with a
     sound and no picture."""
     v = info["video"]
     if kind == "audio":
-        ok = v is None and info["audio"] is not None and info["container"] in ("wav", "mp3", "mp4")
+        ok = v is None and info["audio"] is not None and info["container"] in ("wav", "mp3", "mp4", "flac")
     elif kind == "video":
         ok = v is not None and info["container"] in ("mp4", "mov") and v.get("codec_name") not in IMAGE_CODECS
     else:

@@ -1,12 +1,14 @@
 """Uploads: POST /uploads, PUT the bytes to the signed /files link, complete; the checks on each step."""
 
 import io
+import subprocess
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlsplit
 
 from helpers import NO_SUCH_ID, STUDIO, all_takes, ok, png_bytes, upload
 from PIL import Image
+from test_thumbs import facts_of
 
 
 def start(client, data: bytes, filename: str = "tiny photo.png", ct: str = "image/png") -> dict:
@@ -229,3 +231,83 @@ def test_two_puts_of_one_link_store_once(api, anon):
             pool.map(lambda body: put(anon, path, q, body).status_code, [data, b"<" * len(data)])
         )
     assert codes == [204, 409]
+
+
+def sound(tmp_path, name: str, *codec: str) -> bytes:
+    """2 s of a 440 Hz stereo tone made by ffmpeg in the codec and container of name."""
+    out = tmp_path / name
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=2:r=44100", "-ac", "2", *codec,
+                    str(out)], check=True)  # fmt: skip
+    return out.read_bytes()
+
+
+def test_a_flac_upload_plays(api, anon, tmp_path):
+    """API 1.160: a FLAC is an audio take as it is: served as audio/flac, its facts read."""
+    data = sound(tmp_path, "a.flac")
+    take = upload(api, anon, data, "tone.flac", content_type="audio/flac", duration_s=2.0)
+    assert (take["kind"], take["content_type"], take["bytes"]) == (
+        "audio",
+        "audio/flac",
+        len(data),
+    ), take
+    r = anon.get(take["url"])
+    assert r.status_code == 200 and r.headers["content-type"] == "audio/flac" and r.content == data
+    f = facts_of(api, take["id"])
+    assert abs(f["seconds"] - 2.0) < 0.05 and f["lufs"] > -40, f
+
+
+def test_an_apple_lossless_m4a_comes_out_as_flac_an_aac_one_unchanged(api, anon, tmp_path):
+    """API 1.160: complete converts an ALAC m4a to FLAC (media-tools, lossless) before showing it; AAC stays m4a."""
+    alac = sound(tmp_path, "alac.m4a", "-c:a", "alac")
+    take = upload(api, anon, alac, "lossless.m4a", content_type="audio/mp4", duration_s=2.0)
+    assert (take["content_type"], take["title"]) == ("audio/flac", "lossless"), take
+    r = anon.get(take["url"])
+    assert (
+        r.status_code == 200
+        and r.headers["content-type"] == "audio/flac"
+        and r.content[:4] == b"fLaC"
+    )
+    assert take["bytes"] == len(r.content) and urlsplit(take["url"]).path.endswith(
+        f"/{take['id']}.flac"
+    )
+    (tmp_path / "out.flac").write_bytes(r.content)
+    pcm = lambda f: subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_path / f), "-f", "s16le", "pipe:1"],
+                                   capture_output=True, check=True).stdout  # fmt: skip
+    assert pcm("out.flac") == pcm("alac.m4a")  # lossless
+    assert (
+        ok(api.post(f"{STUDIO}/uploads/{take['id']}/complete"))["content_type"] == "audio/flac"
+    )  # again: the same
+
+    aac = sound(tmp_path, "aac.m4a", "-c:a", "aac")
+    take = upload(api, anon, aac, "lossy.m4a", content_type="audio/mp4", duration_s=2.0)
+    assert (take["content_type"], take["bytes"]) == ("audio/mp4", len(aac)), take
+    r = anon.get(take["url"])
+    assert r.headers["content-type"] == "audio/mp4" and r.content == aac
+
+
+def test_a_broken_apple_lossless_m4a_is_refused(api, anon, tmp_path):
+    """An ALAC m4a without its decoder config (ffmpeg cannot decode it): 422 "Couldn't convert Apple Lossless", then
+    404."""
+    alac = bytearray(sound(tmp_path, "alac.m4a", "-c:a", "alac"))
+    at = alac.index(
+        b"alac", alac.index(b"alac") + 4
+    )  # the sample entry's config box, after the entry itself
+    alac[at : at + 4] = b"xxxx"
+    up = upload(
+        api,
+        anon,
+        bytes(alac),
+        "broken.m4a",
+        complete=False,
+        content_type="audio/mp4",
+        duration_s=2.0,
+    )
+    assert (
+        anon.put(
+            up["upload_url"], content=bytes(alac), headers={"Content-Type": "audio/mp4"}
+        ).status_code
+        == 204
+    )
+    r = api.post(f"{STUDIO}/uploads/{up['take_id']}/complete")
+    assert (r.status_code, r.json()["detail"]) == (422, "Couldn't convert Apple Lossless"), r.text
+    assert api.post(f"{STUDIO}/uploads/{up['take_id']}/complete").status_code == 404

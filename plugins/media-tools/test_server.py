@@ -7,6 +7,8 @@ import json
 import shutil
 import subprocess
 import threading
+import urllib.error
+import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -247,6 +249,33 @@ def test_audio_tools(st, tmp_path):
     assert (
         call(st, "edit_audio", {"take_id": a, "trim": {"start": 3, "end": 4}})[0] == 422
     )  # outside the take
+
+
+def test_flac_in_and_apple_lossless_to_flac(st, tmp_path):
+    """API 1.160: a FLAC take is edited like any sound; POST /convert/flac turns an ALAC m4a into the same samples."""
+    a = st.add("audio", lavfi(tmp_path, "a.flac", "sine=duration=2"), "audio/flac", duration_s=2.0)
+    code, body = call(st, "edit_audio", {"take_id": a, "trim": {"start": 0.5, "end": 1.5}})
+    assert code == 200 and st.made[-1]["content_type"] == "audio/mp4", body
+    alac = lavfi(
+        tmp_path, "a.m4a", "sine=duration=1", "-ac", "2", "-c:a", "alac", "-sample_fmt", "s32p"
+    )
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/convert/flac"
+        with urllib.request.urlopen(urllib.request.Request(url, alac, method="POST")) as r:
+            assert r.headers["Content-Type"] == "audio/flac"
+            flac = r.read()
+        assert flac[:4] == b"fLaC"
+        (tmp_path / "b.flac").write_bytes(flac)
+        pcm = lambda f: subprocess.run(["ffmpeg", "-v", "error", "-i", str(tmp_path / f), "-f", "s32le", "pipe:1"],
+                                       capture_output=True, check=True).stdout  # fmt: skip
+        assert pcm("b.flac") == pcm("a.m4a") and len(pcm("a.m4a")) > 44100  # lossless
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(url, b"not audio", method="POST"))
+        assert e.value.code == 422
+    finally:
+        srv.shutdown()
 
 
 def test_out_of_time_makes_no_take(st):
