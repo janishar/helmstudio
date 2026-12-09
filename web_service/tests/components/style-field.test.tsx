@@ -127,7 +127,8 @@ describe("StyleField", () => {
     render(<Field initial={"x".repeat(3599)} />);
     expect(screen.queryByText("3599 / 4000")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText("Style"), { target: { value: "x".repeat(3712) } });
-    expect(screen.getByText("3712 / 4000")).toBeTruthy();
+    // 8 px under the box, as before its wrapper became contents (the composer's gap is 12)
+    expect(screen.getByText("3712 / 4000").className).toMatch(/(^| )-mt-1( |$)/);
   });
 
   it("grows to its text on first showing Text, and Expand shows (review: refs attach in tree order)", () => {

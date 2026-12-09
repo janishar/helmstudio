@@ -721,7 +721,8 @@ export function StyleField({
     <div className="contents">
       {field}
       {maxLength != null && value.length >= maxLength * 0.9 && (
-        <span className="mono text-[11px] text-t2">
+        // the composer's 12 px gap less 4: the 8 px it had (the wrapper is contents)
+        <span className="mono -mt-1 text-[11px] text-t2">
           {value.length} / {maxLength}
         </span>
       )}

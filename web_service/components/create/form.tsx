@@ -68,9 +68,17 @@ export const idOf = (key: string) => "f-" + key.replace(/[^a-z0-9_]/gi, "-");
 const rawOf = (f: Field, raws: Record<string, Raw>) => raws[f.key] ?? toRaw(f.initial, f.param);
 
 /** The field's error line, tied to its control by id. */
-function FieldError({ k, errors }: { k: string; errors: Record<string, string> }) {
+function FieldError({
+  k,
+  errors,
+  className = "",
+}: {
+  k: string;
+  errors: Record<string, string>;
+  className?: string;
+}) {
   return errors[k] ? (
-    <span id={idOf(k) + "-err"} className="text-[12px] text-bad">
+    <span id={idOf(k) + "-err"} className={`text-[12px] text-bad ${className}`}>
       {errors[k]}
     </span>
   ) : null;
@@ -156,7 +164,12 @@ export function TextFields({
             }}
           />
         )}
-        <FieldError k={f.key} errors={errors} />
+        {/* a song's style: its wrapper is contents, so the form's 12 px gap less 8 keeps the 4 px gap-1 gave */}
+        <FieldError
+          k={f.key}
+          errors={errors}
+          className={kind === "music" && f.param.name === "text" ? "-mt-2" : ""}
+        />
       </div>
     ));
 }
