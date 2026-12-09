@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.0-alpha.14 (2026-12-09)
+
+YuE2 songs, turning a model off, and FLAC and larger audio uploads.
+
+### What's new
+
+- **YuE2 songs** (YuE2-3B): full songs with vocals up to about 12 minutes from lyrics and a style, a plan (Full or
+  Melody) and an editable score; **YuE2 Cover** (a song in a new style, its melody read by SheetSage2; source and dev installs), **YuE2 Score**,
+  and **Edit score…** on a take (tempo, sections, the ABC score) renders a new version. In the Mixer, New take and Cover
+  run on YuE2 for a YuE2 song.
+- **Song style as Tags or Text:** a toggle on the style field; Text is a growing box with line breaks kept (structured
+  captions), up to 8 lines so the composer fits the screen.
+- **Turn off a model** on the Models page or its card's menu: its workflows and presets leave Create, Magic, the Mixer,
+  the pickers, the Assistant and `helm mcp` until turned on again. In the Mixer, each Regenerate item greys only when its
+  own model is off.
+- **Audio uploads up to 300 MB** (was 50 MB), **FLAC** accepted, and an Apple Lossless .m4a is converted to FLAC so it
+  plays in the browser.
+- **MiniMax Music 3 guide:** the maker's caption format (one voice kept by its label, a timeline per lyric tag) and
+  songs over 5 minutes as parts.
+- **Fixes:** the Mac app's mlx and code runners start again (also in 0.1.0-alpha.13.1); in the Mixer, Regenerate
+  items grey per model.
+
 ## 0.1.0-alpha.13.1 (2026-12-09)
 
 A fix release.

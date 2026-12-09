@@ -174,6 +174,12 @@ describe("the Models screen's actions", () => {
     expect(s.actions).not.toContain("download");
     expect(s.actions).not.toContain("openRow");
     expect((s.fields as unknown as { admin: boolean }).admin).toBe(false);
+    // plan 70: each model's off, the caller's
+    const ms = (s.fields as unknown as { models: { id: string; off: boolean }[] }).models;
+    expect(ms.map((m) => [m.id, m.off])).toEqual([
+      ["qwen-image-2.1", false],
+      ["ltx-2.5", true],
+    ]);
     expect(out(await call("download"))).toMatchObject({ status: "failed" });
   });
 });
@@ -191,6 +197,8 @@ describe("menu and press on Models", () => {
     const c = coverage("models", menus);
     expect(c.noId).toEqual([]);
     expect(c.unlisted).toEqual([]);
+    // plan 70: Turn off on an on model, Turn on on an off one (ltx-2.5 in the fixture)
+    expect(c.ids).toEqual(expect.arrayContaining(["model.turn_off", "model.turn_on"]));
     const stop = card(
       await act(async () => spec.press!("qwen-image-2.1/turbo", "variant.cancel_download")),
     );

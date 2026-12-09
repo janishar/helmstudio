@@ -9,7 +9,7 @@ version change on the runner's packages and needs no code shim; scan and run giv
 Python 3.11 child venv (Lost Lamb shot 1). The child still runs as its own process (`python -I`). Chatterbox
 (phase 3) pins torch 2.6, transformers 5.2 and numpy < 2: not tried here yet.
 
-- **Sync all three extras**: `uv sync --extra torch --extra revoice --extra seedvr2` (`make -C runner_service test-torch`, the Mac app's
+- **Sync all four extras**: `uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2` (`make -C runner_service test-torch`, the Mac app's
   runner venv). uv sync is exact: a sync with `--extra torch` alone removes Revoice's packages, and native.py then
   refuses with that command. (`uv run` is not exact; the Makefile's runner line passes them all anyway.)
 - **audioop**: pydub (Seed-VC imports it) needs `audioop`, gone from the stdlib in 3.13: `audioop-lts` provides it.

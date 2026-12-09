@@ -128,6 +128,40 @@ func TestMCPCreateTools(t *testing.T) {
 	}
 }
 
+// plan 70: edit_model turns a whole model off (PUT) or on (DELETE) and answers the model, re-read.
+func TestMCPEditModel(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	var got []string
+	off := false
+	rec := func(v bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			got = append(got, r.Method+" "+r.URL.Path)
+			off = v
+			w.WriteHeader(204)
+		}
+	}
+	f.extra["PUT /v1/studio/models/flux-2/off"] = rec(true)
+	f.extra["DELETE /v1/studio/models/flux-2/off"] = rec(false)
+	f.extra["GET /v1/studio/models"] = func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprintf(w, `{"hosts":[],"licences":[],"models":[{"id":"x","off":false},{"id":"flux-2","off":%v}]}`, off)
+	}
+	for _, c := range []struct {
+		set  map[string]any
+		want bool
+	}{{map[string]any{"off": true}, true}, {map[string]any{"off": nil}, false}} {
+		res, out := call(t, cs, "edit_model", map[string]any{"model": "flux-2", "set": c.set})
+		if res.IsError || out["id"] != "flux-2" || out["off"] != c.want {
+			t.Fatalf("edit_model %v: %v %s", c.set, out, text(res))
+		}
+	}
+	if strings.Join(got, ",") != "PUT /v1/studio/models/flux-2/off,DELETE /v1/studio/models/flux-2/off" {
+		t.Fatalf("calls %v", got)
+	}
+	if res, _ := call(t, cs, "edit_model", map[string]any{"model": "flux-2", "set": map[string]any{"off": false}}); !res.IsError {
+		t.Error("off: false accepted")
+	}
+}
+
 // A copy with a graph is checked before it is made (a refused graph leaves no copy); a later run refused answers
 // the runs already made with the error.
 func TestMCPSaveWorkflowChecksFirstAndPartialRuns(t *testing.T) {

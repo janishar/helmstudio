@@ -34,6 +34,7 @@ export function Expand({
   placeholder,
   mentions,
   editor,
+  always,
 }: {
   title: string;
   value: string;
@@ -43,6 +44,8 @@ export function Expand({
   placeholder?: string;
   mentions?: boolean;
   editor: (p: BigProps) => ReactNode;
+  /** shown always, not only on overflow or focus (a box a short window may shrink: the song's style) */
+  always?: boolean;
 }) {
   const id = "x" + useId().replace(/[^a-zA-Z0-9]/g, "");
   const [over, setOver] = useState(false);
@@ -67,7 +70,7 @@ export function Expand({
         // the box keeps the focus until the dialog takes it (a box that ends its editing on blur stays open)
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => setBig(true)}
-        className={`absolute top-0 right-0 z-[1] grid size-7 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1 ${over ? "" : "opacity-0 group-focus-within:opacity-100 focus-visible:opacity-100"}`}
+        className={`absolute top-0 right-0 z-[1] grid size-7 place-items-center rounded-lg bg-s3 text-t2 hover:text-t1 ${over || always ? "" : "opacity-0 group-focus-within:opacity-100 focus-visible:opacity-100"}`}
       >
         <Maximize2 size={16} aria-hidden />
       </button>

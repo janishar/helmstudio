@@ -70,7 +70,7 @@ func TestRegenerateLego(t *testing.T) {
 		{with(map[string]any{"mode": "cover", "track": nil, "via": "lego", "from": nil, "to": nil}), "Lego can't cover"},
 		{with(map[string]any{"mode": "repaint", "track": nil, "via": "lego", "clips": []string{"c4"}}), "Lego can't make other"},
 		{with(map[string]any{"mode": "repaint", "track": nil, "variant": "xl-base"}), "variant is turbo-2b, xl-turbo or xl-sft"},
-		{with(map[string]any{"variant": "nope"}), "variant is turbo-2b, xl-turbo, xl-sft, base-2b or xl-base"},
+		{with(map[string]any{"variant": "nope"}), "variant is turbo-2b, xl-turbo, xl-sft, base-2b, xl-base or yue2"},
 	} {
 		if got := e.call(userA, "POST", regen, c.body, 422)["detail"]; got != c.why {
 			t.Fatalf("%v: %q, want %q", c.body, got, c.why)

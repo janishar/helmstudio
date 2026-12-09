@@ -354,8 +354,19 @@ func (s *Service) AdminUnload(ctx context.Context, caller common.Caller, host st
 			requests[p.Env] = request
 		}
 	}
+	if out.Requests, err = s.queueUnloads(ctx, host, requests); err != nil {
+		return out, err
+	}
+	log.Printf("hosts admin: %s asked %s to unload (%d envs)", caller.ID, host, len(out.Requests))
+	return out, nil
+}
+
+// queueUnloads hands host's requests (by env) to the dispatcher: asked now when the env runs nothing, else after its
+// run (the admin's Unload; a model turned off, API 1.161).
+func (s *Service) queueUnloads(ctx context.Context, host string, requests map[string]message.Unload) ([]dto.UnloadRequest, error) {
+	out := []dto.UnloadRequest{}
 	running := map[string]bool{}
-	err = common.System(ctx, s.db, func(tx pgx.Tx) error {
+	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
 		envs, err := collect[struct{ Env string }](ctx, tx, `SELECT DISTINCT env FROM runs WHERE host = $1
 			AND released_at IS NOT NULL AND status IN ('queued', 'running')`, host)
 		for _, e := range envs {
@@ -373,9 +384,8 @@ func (s *Service) AdminUnload(ctx context.Context, caller common.Caller, host st
 			state = "after_run"
 		}
 		s.dispatcher.AdminUnload(host, env, requests[env], running[env], now)
-		out.Requests = append(out.Requests, dto.UnloadRequest{Env: env, State: state})
+		out = append(out, dto.UnloadRequest{Env: env, State: state})
 	}
-	log.Printf("hosts admin: %s asked %s to unload (%d envs)", caller.ID, host, len(out.Requests))
 	return out, nil
 }
 

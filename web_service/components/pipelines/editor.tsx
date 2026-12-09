@@ -422,7 +422,7 @@ export function PipelineEditor({
   const director = directorOf(doc);
   const [chatOpen, setChatOpen] = useState(false);
   const chat = useChat(run?.batch.director ? (lastId ?? null) : null);
-  const firstWorkflow = workflows[0]?.id;
+  const firstWorkflow = workflows.find((w) => !w.off)?.id; // plan 70: never one on an off model
   // ponytail: progress counts the rows loaded (the first 100); a bigger batch's bar stops short of its total
   const progress = useMemo(
     () => (run ? stepProgress(doc, run.rows, run.batch.counts.total) : undefined),
@@ -1075,7 +1075,8 @@ function StepPanel({
           {(["template", "mine"] as const).map((src) => (
             <optgroup key={src} label={src === "template" ? "Templates" : "Mine"}>
               {workflows
-                .filter((w) => w.source === src)
+                // plan 70: an off model's workflows are not offered; the step's own stays shown
+                .filter((w) => w.source === src && (!w.off || w.id === n.workflow))
                 .map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.title}
@@ -1397,7 +1398,7 @@ function ModelChoice({
       label: "Auto",
       meta: auto ? `${auto.title} · ${auto.model}` : now ? title(now) : "",
     },
-    ...asks.map((w) => ({ v: w.id, label: w.title, meta: "local" })),
+    ...asks.filter((w) => !w.off).map((w) => ({ v: w.id, label: w.title, meta: "local" })),
   ];
   const all = [...choices, ...servers, ...remotes];
   const cur = all.find((c) => c.v === m) ?? { v: m, label: title(m), meta: "" };
@@ -1413,7 +1414,9 @@ function ModelChoice({
       onPick: () => choose(c.v),
     }));
   const where = admin ? (
-    <Link href="/settings?tab=pipelines" className="lk">Settings › In pipelines</Link>
+    <Link href="/settings?tab=pipelines" className="lk">
+      Settings › In pipelines
+    </Link>
   ) : (
     "Settings › In pipelines"
   );
@@ -1448,9 +1451,7 @@ function ModelChoice({
       </button>
       {m === "auto" && n.kind !== "judge" && (
         <>
-          <span className="self-end text-[11px] text-t2">
-            Auto · set in {where}
-          </span>
+          <span className="self-end text-[11px] text-t2">Auto · set in {where}</span>
           {auto?.kind === "remote" && (
             <span className="text-[12px] text-warn">Sends text to {auto.title} · no images</span>
           )}
@@ -2447,7 +2448,9 @@ function RemotePanel({
             <p className="m-0 text-[12px] text-t2">
               No providers ·{" "}
               {admin ? (
-                <Link href="/settings?tab=providers" className="lk">Settings › Providers</Link>
+                <Link href="/settings?tab=providers" className="lk">
+                  Settings › Providers
+                </Link>
               ) : (
                 "Settings › Providers"
               )}

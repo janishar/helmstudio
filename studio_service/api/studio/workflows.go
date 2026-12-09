@@ -136,8 +136,18 @@ func (s *Service) FindWorkflow(ctx context.Context, caller common.Caller, id str
 
 // runnable returns the workflow a run or batch names, as the caller sees it in tx: a template, or the caller's own
 // as stored now if it passes every graph rule against the live palette (positions dropped, the live schemas), with its
-// version. Unknown (or another user's) is 422 unknown workflow; a problem is 422 workflow cannot run.
+// version. Unknown (or another user's) is 422 unknown workflow; a problem is 422 workflow cannot run; one on a model
+// the caller turned off is 409 `<Title> is off` (API 1.161: every run path goes through here).
 func (s *Service) runnable(ctx context.Context, tx pgx.Tx, id string) (registry.Workflow, *int, error) {
+	workflow, version, err := s.findRunnable(ctx, tx, id)
+	if err == nil {
+		err = s.refuseOff(ctx, tx, workflow)
+	}
+	return workflow, version, err
+}
+
+// findRunnable is runnable before the off check.
+func (s *Service) findRunnable(ctx context.Context, tx pgx.Tx, id string) (registry.Workflow, *int, error) {
 	unknown := network.NewUnprocessableError("unknown workflow "+id, nil)
 	if !utility.IsUUID(id) {
 		workflow, ok := s.registry.Workflow(id)
@@ -191,11 +201,15 @@ func kinds(nodes map[string]registry.Node) []string {
 // ------------------------------------------------------------------ the endpoints
 
 // ListWorkflows returns the templates by title, then the caller's own newest first; source keeps one kind, media
-// those whose takes are images, videos or (API 1.30) audio.
-func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, source, media string) (dto.WorkflowList, error) {
+// those whose takes are images, videos or (API 1.30) audio. Workflows on an off model are left out; off "include" lists
+// them too, with off true (API 1.161).
+func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, source, media, off string) (dto.WorkflowList, error) {
 	out := dto.WorkflowList{Workflows: []dto.Workflow{}}
 	if source != "" && source != "template" && source != "mine" {
 		return out, network.NewUnprocessableError("source must be template or mine", nil)
+	}
+	if off != "" && off != "include" {
+		return out, network.NewUnprocessableError("off must be include", nil)
 	}
 	if !slices.Contains([]string{"", "image", "video", "audio", "music", "sound", "voice"}, media) {
 		return out, network.NewUnprocessableError("media must be image, video, audio, music, sound or voice", nil)
@@ -209,7 +223,11 @@ func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, sourc
 		}
 		return false
 	}
+	var offs offSet
 	keep := func(workflow dto.Workflow) {
+		if workflow.Off = offs.of(workflow.Family, workflow.Nodes) != ""; workflow.Off && off == "" {
+			return
+		}
 		// text workflows are internal; from API 1.122 so are Revoice's (their own routes and dialog); a code shot is
 		// Create's Code from plan 59 phase 3 (POST /code/shots makes it), a template only: a user's copy of one is not
 		// listed (its render node is studio's to fill)
@@ -221,6 +239,18 @@ func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, sourc
 	if err := s.ready(); err != nil {
 		return out, err
 	}
+	var rows []model.UserWorkflow
+	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+		if offs, err = s.offModels(ctx, tx); err != nil || source == "template" {
+			return err
+		}
+		rows, err = collect[model.UserWorkflow](ctx, tx, `SELECT `+model.UserWorkflowCols+` FROM user_workflows
+			ORDER BY updated_at DESC, id LIMIT $1`, MaxWorkflows)
+		return err
+	})
+	if err != nil {
+		return out, err
+	}
 	if source != "mine" {
 		templates := s.registry.Workflows()
 		slices.SortStableFunc(templates, func(a, b registry.Workflow) int { return strings.Compare(a.Title, b.Title) })
@@ -228,18 +258,10 @@ func (s *Service) ListWorkflows(ctx context.Context, caller common.Caller, sourc
 			keep(s.templateDTO(workflow, nil))
 		}
 	}
-	if source == "template" {
-		return out, nil
+	for _, row := range rows {
+		keep(s.mineDTO(row, nil))
 	}
-	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		rows, err := collect[model.UserWorkflow](ctx, tx, `SELECT `+model.UserWorkflowCols+` FROM user_workflows
-			ORDER BY updated_at DESC, id LIMIT $1`, MaxWorkflows)
-		for _, row := range rows {
-			keep(s.mineDTO(row, nil))
-		}
-		return err
-	})
-	return out, err
+	return out, nil
 }
 
 // Offerable is what "Use in…" may offer (API 1.19; contracts/README.md, Media inputs: offers): the templates a live host
@@ -254,8 +276,12 @@ func (s *Service) offerable(ctx context.Context, caller common.Caller, mine bool
 	if err := s.ready(); err != nil {
 		return nil, err
 	}
+	offs, err := s.callerOff(ctx, caller) // API 1.161: an off model's workflows are never offered
+	if err != nil {
+		return nil, err
+	}
 	var out []registry.Workflow
-	templates, now := s.registry.Workflows(), time.Now()
+	templates, now := offs.visible(s.registry.Workflows()), time.Now()
 	slices.SortStableFunc(templates, func(a, b registry.Workflow) int { // by family, then its pack's order
 		return cmp.Or(strings.Compare(a.Family, b.Family), cmp.Compare(a.Order, b.Order))
 	})
@@ -276,13 +302,13 @@ func (s *Service) offerable(ctx context.Context, caller common.Caller, mine bool
 	if !mine {
 		return out, nil
 	}
-	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+	err = s.tx(ctx, caller, func(tx pgx.Tx) error {
 		rows, err := collect[model.UserWorkflow](ctx, tx, `SELECT `+model.UserWorkflowCols+` FROM user_workflows
 			ORDER BY updated_at DESC, id LIMIT $1`, MaxWorkflows)
 		for _, row := range rows {
 			doc := rowDoc(row)
 			schemas := s.schemasOf(doc.Nodes)
-			if media := workflowMedia(doc.Nodes, schemas); media != "text" && !registry.IsCode(doc.Nodes) {
+			if media := workflowMedia(doc.Nodes, schemas); media != "text" && !registry.IsCode(doc.Nodes) && offs.of(doc.Family, doc.Nodes) == "" {
 				out = append(out, registry.Workflow{ID: row.ID, Title: doc.Title, Family: doc.Family, Env: doc.Env,
 					Media: media, Nodes: doc.Nodes, Studio: row.Studio, NodeSchemas: schemas})
 			}
@@ -303,7 +329,10 @@ func (s *Service) GetWorkflow(ctx context.Context, caller common.Caller, id stri
 			return dto.Workflow{}, errNotFound
 		}
 		problems := graphProblems(templateDoc(workflow), s.palette(), map[string]string{}) // a template holds no LoRA
-		return s.templateDTO(workflow, &problems), nil
+		out := s.templateDTO(workflow, &problems)
+		offs, err := s.callerOff(ctx, caller) // API 1.161: answered with off
+		out.Off = offs.of(out.Family, out.Nodes) != ""
+		return out, err
 	}
 	var out dto.Workflow
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
@@ -313,6 +342,11 @@ func (s *Service) GetWorkflow(ctx context.Context, caller common.Caller, id stri
 		}
 		problems, err := s.problems(ctx, tx, caller, rowDoc(row))
 		out = s.mineDTO(row, &problems)
+		if err != nil {
+			return err
+		}
+		offs, err := s.offModels(ctx, tx)
+		out.Off = offs.of(out.Family, out.Nodes) != ""
 		return err
 	})
 	return out, err

@@ -18,3 +18,4 @@ The consumer provides the labels (one or two words each) and which is picked.
 Seg is this component's name in the plan; it keys on `aria-selected` as well as `aria-pressed`.
 
 - 2026-12-08 (owner, alpha.12 row 32): the Assistant's Memory tabs are flat inside `.ast` (no bevel), centred, 6px above the rows.
+- 2026-12-09 (CD3c): Music's style field carries a compact Seg "Tags | Text" (28px buttons, 2px track padding); a button that can't apply is 0.5 with its reason as title ("Line breaks").

@@ -4,6 +4,12 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Model packs
 
+- **YuE2-3B** (m-a-p/YuE2-3B, Sep 2026; asked 2026-12-09 for songs over 5 min): tops its makers' own song bench
+  (6.73 vs MiniMax Music 3 6.28, ACE-Step 1.5 6.01) but more lyric errors (8.4 % vs 6.3 % / 7.5 %), documented only
+  to about 5 min with no extension, no voice reference, a 24 GB NVIDIA GPU; Mac (MPS) "acceptance still pending".
+  Weights CC BY-NC 4.0 (creators may sell outputs). Revisit when its Mac path is accepted or an NVIDIA host exists
+  (GCP gone, 2026-12-09). Prompt guide: its repo's docs/generation.md.
+
 - **ZONOS3 and Qwen3-TTS voices**: became M8 "Voices" (owner, 2026-11-21); see [plan 15](plan/15-voices.md).
 - **FLUX.3 Klein** (moved out of M7 by the owner, 2026-11-19). An image family on torch; plan §13 risk 6 notes it
   needs torch 2.15 and diffusers git-main, which moves with the torch env's pins (docs/plan/14-dependencies.md).
@@ -91,6 +97,8 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   own plan, models and board.
 
 ## Product
+
+- **Compact Create player on short windows** (~650 px tall): the 300 px player minimum (alpha.12 row 43) leaves the composer scrolling 71-141 px there after alpha.14 row 9. Owner, 2026-12-09: "ignore this".
 
 - **Image → SVG and Vector follow-ups** (owner, 2026-12-09: "svg in backlog"; found in the user test): drop a full-size
   white background rectangle when cleaning an SVG (the cat sat in a white box on Vector's paper); the take's read-only

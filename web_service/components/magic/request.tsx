@@ -2,6 +2,7 @@
 // The standard request of a block (MagicBoard frames 2c-2h and 3's middle; contracts/README.md "Magic: the standard
 // request"): the model, the kind's shared fields (the same few for every model), each one the picked model can't
 // fill greyed with the reason, the model's own params under Advanced, and the GPU-time estimate before Generate.
+import { useOffWorkflows } from "@/components/models/off";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { Clock3, Dices, Plus, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -739,6 +740,8 @@ export function RequestForm({
   const models = kind?.models ?? [];
   const model = modelOf(kinds, req);
   const variant = useVariant(model, req);
+  // plan 70 (MD16): the block's model, turned off by the caller: kept, its chip greyed with Off
+  const offModel = useOffWorkflows()[(!model && req.model) || ""];
   const fps = doc.target.fps;
   const set = (patch: Partial<MagicRequest>) => onChange({ ...req, ...patch });
   const greyed = (f: Field) => (model ? model.greyed[f] : undefined);
@@ -1417,8 +1420,14 @@ export function RequestForm({
       });
     chip("model", {
       label: "Model",
-      value: model?.name ?? "None",
-      off: models.length ? undefined : "No model for this kind on any host",
+      value: offModel ? (
+        <span className="opacity-55" title={`${offModel.title} is off`}>
+          {offModel.title} <span className="tag off-tag">Off</span>
+        </span>
+      ) : (
+        (model?.name ?? "None")
+      ),
+      off: models.length || offModel ? undefined : "No model for this kind on any host",
       width: 260,
       body: (
         <div className="vl" role="group" aria-label="Model">
@@ -1432,6 +1441,13 @@ export function RequestForm({
               {m.name}
             </PickRow>
           ))}
+          {offModel && (
+            <button type="button" className="vr text-t2" aria-pressed disabled>
+              {offModel.title}
+              <span className="grow" />
+              <span className="text-[11px]">Off</span>
+            </button>
+          )}
         </div>
       ),
     });

@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
 import { Info, LINK_CHIP } from "@/components/kit";
-import { PromptArea, StyleTags } from "@/components/create/prompt";
+import { PromptArea, StyleField } from "@/components/create/prompt";
 import { FirstFrameTile, RowsEditor, type Opener, type RefUploads } from "@/components/create/refs";
 import { LoraRows } from "@/components/create/loras";
 import {
@@ -68,9 +68,17 @@ export const idOf = (key: string) => "f-" + key.replace(/[^a-z0-9_]/gi, "-");
 const rawOf = (f: Field, raws: Record<string, Raw>) => raws[f.key] ?? toRaw(f.initial, f.param);
 
 /** The field's error line, tied to its control by id. */
-function FieldError({ k, errors }: { k: string; errors: Record<string, string> }) {
+function FieldError({
+  k,
+  errors,
+  className = "",
+}: {
+  k: string;
+  errors: Record<string, string>;
+  className?: string;
+}) {
   return errors[k] ? (
-    <span id={idOf(k) + "-err"} className="text-[12px] text-bad">
+    <span id={idOf(k) + "-err"} className={`text-[12px] text-bad ${className}`}>
       {errors[k]}
     </span>
   ) : null;
@@ -99,14 +107,19 @@ export function TextFields({
     .map((f) => (
       <div
         key={f.key}
-        className={`flex min-w-0 flex-col gap-1 ${kind === "music" && f.param.name === "text" ? "" : "flex-1"}`}
+        // a song's style: contents, so its box is the composer's own flex item and gives way in a short window (StyleField)
+        className={
+          kind === "music" && f.param.name === "text"
+            ? "contents"
+            : "flex min-w-0 flex-1 flex-col gap-1"
+        }
       >
         <label htmlFor={idOf(f.key)} className="sr-only">
           {f.param.label ?? f.param.name}
         </label>
-        {/* RedesignCreateDeep CD3: a song's style as tags */}
+        {/* RedesignCreateDeep CD3, CD3b, CD3c: a song's style as Tags or Text */}
         {kind === "music" && f.param.name === "text" ? (
-          <StyleTags
+          <StyleField
             id={idOf(f.key)}
             value={String(rawOf(f, raws))}
             maxLength={f.param.max}
@@ -151,7 +164,12 @@ export function TextFields({
             }}
           />
         )}
-        <FieldError k={f.key} errors={errors} />
+        {/* a song's style: its wrapper is contents, so the form's 12 px gap less 8 keeps the 4 px gap-1 gave */}
+        <FieldError
+          k={f.key}
+          errors={errors}
+          className={kind === "music" && f.param.name === "text" ? "-mt-2" : ""}
+        />
       </div>
     ));
 }
@@ -1788,6 +1806,7 @@ export function Chips({
   stage1,
   values = [],
   autoTexts = {},
+  labeled,
   groups = [],
   greyed = [],
   off = {},
@@ -1799,6 +1818,8 @@ export function Chips({
   /** a value chip's text and tooltip while it is on Auto, when Auto is known ("0:05 · video": MMAudio's Length
    * follows the clip) */
   autoTexts?: Record<string, { text: string; title: string }>;
+  /** a song's enum chips say what they set ("Plan: Full", docs/mock/CreateMusicSound.dc.html frame 8) */
+  labeled?: boolean;
   /** quick settings shown as one chip with one popup (`studio.groups`, TempoKey: "BPM · key") */
   groups?: { label: string; fields: Field[] }[];
   /** chips another model of the kind has and this one lacks, greyed in place with why ("Not on MiniMax Music 3") */
@@ -2095,6 +2116,8 @@ export function Chips({
         const id = `val-pop-${idOf(f.key)}`;
         const label = f.param.label ?? f.param.name;
         const follows = isAuto(f.param, rawOf(f, raws)) ? autoTexts[f.key] : undefined;
+        const text = (r: Raw) =>
+          labeled && f.param.type === "enum" ? `${label}: ${chipText(f, r)}` : chipText(f, r);
         if (off[f.key])
           return (
             <span
@@ -2103,7 +2126,7 @@ export function Chips({
               title={off[f.key]}
               className={`${chip} inline-flex cursor-not-allowed items-center text-t2 opacity-45`}
             >
-              {chipText(f, rawOf(f, raws))}
+              {text(rawOf(f, raws))}
             </span>
           );
         return (
@@ -2111,7 +2134,7 @@ export function Chips({
             key={f.key}
             id={id}
             label={label}
-            text={follows?.text ?? chipText(f, rawOf(f, raws))}
+            text={follows?.text ?? text(rawOf(f, raws))}
             title={follows?.title ?? label}
             open={pop === id}
             setOpen={setPop}

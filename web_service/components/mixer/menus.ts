@@ -27,6 +27,7 @@ import { mod, type Item, type MenuItem } from "@/components/context-menu";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { findItem, pick, refusal } from "@/lib/menu-press";
 import { BAND_ICONS } from "@/components/mixer/strips";
+import { peekTake } from "@/lib/take-cache";
 import {
   BAND_TYPES,
   COLOURS,
@@ -46,6 +47,10 @@ import {
   loops,
   ms,
   regensOn,
+  regenModel,
+  YUE2_FLOWS,
+  songOf,
+  yue2CoverNow,
   resetOp,
   sectionSpans,
   versionWord,
@@ -65,6 +70,7 @@ import {
   type Section,
   type Strip,
   type Track,
+  type MixerOff,
 } from "@/lib/mixer";
 
 /** Not built yet. */
@@ -73,6 +79,8 @@ export const NOT_YET = "Not ready yet";
 /** What the menus act through: the page's own entry points. */
 export type Act = {
   mix: Pick<Mix, "id" | "name" | "revision" | "takes" | "versions" | "regens">;
+  /** plan 70: the Mixer's models the caller turned off (lib/mixer mixerOff): their items greyed with why */
+  modelsOff?: MixerOff;
   doc: MixDoc;
   playhead: number;
   sel: string[];
@@ -186,7 +194,7 @@ function trackAdds(a: Act): Item[] {
       id: "mix.split_stems",
       label: "Split stems",
       icon: AudioLines,
-      off: full,
+      off: full ?? a.modelsOff?.split,
       onPick: () => a.split(),
     },
     {
@@ -223,7 +231,7 @@ export function addMenu(a: Act): Item[] {
       id: "mix.new_part",
       label: "New part",
       icon: Wand2,
-      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : pc ? undefined : "No music",
+      off: a.doc.tracks.length >= 16 ? "16 tracks at most" : pc ? a.modelsOff?.ace : "No music",
       onPick: () => pc && a.regen("new_part", [pc.id], repaintSpan(a, pc)),
     },
     "-",
@@ -292,7 +300,8 @@ export function mixMenu(a: Act): Item[] {
 
 // ------------------------------------------------------------------ strip
 
-/** Why a clip cannot be made again (plan 66): a voice or sound take, or one already running on it. */
+/** Why a clip cannot be made again (plan 66): a voice or sound take, or one already running on it. Its models being
+ * off greys each mode on its own (modeOff). */
 function regenOff(a: Act, c: Clip | undefined): string | undefined {
   if (!c) return "No clip";
   if (a.mix.takes[c.take_id]?.sound !== "music") return "Music only";
@@ -315,9 +324,21 @@ export function repaintSpan(a: Act, c: Clip): { from: number; to: number } {
   return { from, to: Math.min(end, s ? s.to : from + 16, from + 90) };
 }
 
+/** Plan 70 (RG7): the model a mode runs on clip c (YuE2 for a YuE2 song's whole New take and Cover, else ACE-Step,
+ * lib/mixer regenModel) and its off reason, if the caller turned it off. */
+const modeOff = (a: Act, mode: RegenMode, c: Clip | undefined) => {
+  const song = songOf(c && a.mix.takes[c.take_id], "song");
+  const yue = !!song && YUE2_FLOWS.includes(peekTake(song)?.made_with?.workflow_id ?? "");
+  const span = mode === "repaint" || mode === "new_part" || !!(c && rangeOn(a, c));
+  const m = regenModel(mode, yue, yue2CoverNow(), span);
+  return { m, off: a.modelsOff?.[m] };
+};
+
 /** Regenerate part › Repaint section · Cover · New take · New part (RG4, RG6), on clip c. */
-const regen = (a: Act, p: string, c: Clip | undefined): Item[] => {
-  const off = regenOff(a, c);
+const regen = (a: Act, p: string, c: Clip | undefined): MenuItem[] => {
+  const no = regenOff(a, c);
+  const on = (mode: RegenMode) => modeOff(a, mode, c);
+  const yue2 = (mode: RegenMode) => (on(mode).m === "yue2" ? "YuE2" : undefined);
   const go = (mode: RegenMode) => () =>
     c &&
     a.regen(
@@ -325,25 +346,48 @@ const regen = (a: Act, p: string, c: Clip | undefined): Item[] => {
       [c.id],
       mode === "repaint" || mode === "new_part" ? repaintSpan(a, c) : rangeOn(a, c),
     );
+  // plan 69 (ContextMenus 32): on a YuE2 song, Cover and New take run YuE2 (Cover only where YuE2 Cover is offered)
   return [
-    { id: `${p}.regenerate.repaint`, label: "Repaint section", off, onPick: go("repaint") },
-    { id: `${p}.regenerate.cover`, label: "Cover", off, onPick: go("cover") },
-    { id: `${p}.regenerate.new_take`, label: "New take", off, onPick: go("new_take") },
+    {
+      id: `${p}.regenerate.repaint`,
+      label: "Repaint section",
+      off: no ?? on("repaint").off,
+      onPick: go("repaint"),
+    },
+    {
+      id: `${p}.regenerate.cover`,
+      label: "Cover",
+      meta: yue2("cover"),
+      off: no ?? on("cover").off,
+      onPick: go("cover"),
+    },
+    {
+      id: `${p}.regenerate.new_take`,
+      label: "New take",
+      meta: yue2("new_take"),
+      off: no ?? on("new_take").off,
+      onPick: go("new_take"),
+    },
     {
       id: `${p}.regenerate.new_part`,
       label: "New part",
-      off: off ?? (a.doc.tracks.length >= 16 ? "16 tracks at most" : undefined),
+      off: no ?? (a.doc.tracks.length >= 16 ? "16 tracks at most" : on("new_part").off),
       onPick: go("new_part"),
     },
   ];
 };
-/** The Regenerate part › item itself, greyed with the reason (RG4 "Music only"). */
-export const regenItem = (a: Act, p: string, c: Clip | undefined): Item => ({
-  id: `${p}.regenerate`,
-  label: "Regenerate part",
-  off: regenOff(a, c),
-  items: regen(a, p, c),
-});
+/** The Regenerate part › item itself, greyed with the reason (RG4 "Music only"; RG7 every item's model off). */
+export const regenItem = (a: Act, p: string, c: Clip | undefined): Item => {
+  const items = regen(a, p, c);
+  return {
+    id: `${p}.regenerate`,
+    label: "Regenerate part",
+    off:
+      regenOff(a, c) ??
+      (items.every((x) => x.off) ? [...new Set(items.map((x) => x.off))].join(" · ") : undefined),
+    items,
+  };
+};
 
 /** The track's clip under the playhead, else its first. */
 export const clipUnder = (t: Track, at: number) =>
@@ -452,7 +496,7 @@ export function stripMenu(a: Act, t: Track): Item[] {
         ? "No take on it"
         : t.stem || a.mix.takes[take]?.stem
           ? "Already a stem"
-          : undefined,
+          : a.modelsOff?.split,
       onPick: () => take && a.split(take),
     },
     regenItem(a, "strip", clipUnder(t, a.playhead)),
@@ -738,19 +782,15 @@ export function rangeMenu(a: Act): Item[] {
   const r = a.range;
   if (!r) return [];
   const go = (mode: RegenMode) => () => a.regen(mode, r.clips, { from: r.from, to: r.to });
+  const off = a.modelsOff?.ace; // a range is ACE-Step's (regenModel)
   return [
-    { id: "range.repaint", label: "Repaint section", onPick: go("repaint") },
-    { id: "range.cover", label: "Cover", onPick: go("cover") },
-    { id: "range.new_take", label: "New take", onPick: go("new_take") },
+    { id: "range.repaint", label: "Repaint section", off, onPick: go("repaint") },
+    { id: "range.cover", label: "Cover", off, onPick: go("cover") },
+    { id: "range.new_take", label: "New take", off, onPick: go("new_take") },
     {
       id: "range.new_part",
       label: "New part",
-      off:
-        r.clips.length > 1
-          ? "One clip"
-          : a.doc.tracks.length >= 16
-            ? "16 tracks at most"
-            : undefined,
+      off: r.clips.length > 1 ? "One clip" : a.doc.tracks.length >= 16 ? "16 tracks at most" : off,
       onPick: go("new_part"),
     },
     "-",
@@ -820,7 +860,11 @@ export function sectionMenu(a: Act, s: Section): Item[] {
       return {
         id: "section.repaint",
         label: "Repaint section",
-        off: !clips.length ? "No music here" : len < 3 || len > 90 ? "Range 3-90 s" : undefined,
+        off: !clips.length
+          ? "No music here"
+          : len < 3 || len > 90
+            ? "Range 3-90 s"
+            : a.modelsOff?.ace,
         onPick: () => span && a.regen("repaint", clips, { from: span.from, to: span.to }),
       };
     })(),

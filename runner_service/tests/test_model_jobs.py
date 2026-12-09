@@ -707,6 +707,22 @@ def test_an_addon_downloads_and_deletes_on_its_own_and_no_variant_needs_it(pack)
     assert models.delete_addon(pack, "enhancer") == (2, 335) and not (config.MODELS / "Tiny-PE").exists()
 
 
+def test_an_addons_sources_land_in_their_own_dir_inside_its_folder(pack):
+    """YuE2's Covers (plan 69 phase 4): the add-on's `sources` (model.yaml only) download with it, each into its `dir`
+    (MERT-v2 inside SheetSage2's folder); presence needs every glob's files, and the published entry keeps `source`."""
+    spec = enhancer(pack)
+    spec["files"] = ["pe-*.safetensors", "enc/*.safetensors"]
+    spec["addon"]["sources"] = [{**source("t/tiny-enc", ["*.safetensors"]), "dir": "Tiny-PE/enc"}]
+    with hub_of(t_tiny=Repo(files()), t_tiny_pe=Repo({"pe-1.safetensors": BLOB[:333]}),
+                t_tiny_enc=Repo({"e.safetensors": BLOB[:44], "README.md": b"x"})) as hub:  # fmt: skip
+        run(pack, hub=hub)
+        result = download.download(pack, None, endpoint=hub.url, token=None, cache=config.MODELS.parent / "cache",
+                                   host="t", progress=Progress(), addon="enhancer")  # fmt: skip
+    assert result["files"] == 2 and (config.MODELS / "Tiny-PE/enc/e.safetensors").stat().st_size == 44
+    (addon,) = models.entry(pack)["addons"]
+    assert addon["presence"] == "present" and addon["bytes"] == 377 and "sources" not in addon
+
+
 def test_an_addon_in_the_first_variants_folder_is_never_that_variants(pack):
     """An add-on without a dir of its own lives in the first variant's folder: not in its files or bytes, kept by
     its delete; the add-on's own delete removes only its globs."""

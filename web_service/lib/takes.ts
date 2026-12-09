@@ -3,6 +3,7 @@ import { api, ApiError, errorText, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { audioFormat } from "@/lib/media";
 import { optimise, type Limits, type Optimised, type Step } from "@/lib/optimise";
+import { actionOffers } from "@/lib/source";
 import { prettyModel } from "@/lib/workflow";
 
 type Take = S<"Take">;
@@ -327,7 +328,10 @@ export function splitOffers(t: Take, offers: S<"TakeOffer">[]) {
     };
   }
   if (t.kind !== "audio") return { edits: [], rest: offers };
-  const edits = EDITS.flatMap((a) => offers.find((o) => o.action === a) ?? []);
+  // the take's own family's edit first, else YuE2's (plan 69: Cover… on a MiniMax take opens YuE2 Cover)
+  const own = offers.find((o) => o.workflow_id === t.made_with?.workflow_id)?.family;
+  const by = actionOffers(offers, EDITS, own);
+  const edits = EDITS.flatMap((a) => by[a] ?? []);
   // every edit offer stays out of Use in (a second family's Repaint too), as on Create's menu
   return { edits, rest: offers.filter((o) => !o.action || !EDITS.includes(o.action)) };
 }
@@ -360,13 +364,15 @@ export function stripItems(runs: Run[], takes: Take[]): StripItem[] {
 
 /** The types and the size an upload may have (UploadCreate; audio from 1.19, m4a from 1.38). */
 export const UPLOAD_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
-export const AUDIO_TYPES = ["audio/wav", "audio/mpeg", "audio/mp4"] as const;
+export const AUDIO_TYPES = ["audio/wav", "audio/mpeg", "audio/mp4", "audio/flac"] as const;
 /** A file input's accept for audio: the types and the extensions browsers may not type. */
-export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a"].join(",");
+export const AUDIO_ACCEPT = [...AUDIO_TYPES, ".wav", ".mp3", ".m4a", ".flac"].join(",");
 /** API 1.152: the videos a browser may upload (converted to H.264 MP4 when they are not one). */
 export const VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"] as const;
 export const VIDEO_ACCEPT = [...VIDEO_TYPES, ".mp4", ".mov", ".webm", ".m4v"].join(",");
 export const MAX_UPLOAD = 52_428_800;
+/** API 1.159: audio up to 300 MB (a 600 s 48 kHz stereo float WAV). */
+export const MAX_AUDIO_UPLOAD = 314_572_800;
 export const MAX_VIDEO_UPLOAD = 2_147_483_648;
 export const MAX_AUDIO_S = 600;
 
@@ -376,6 +382,7 @@ export function typeOf(f: { type: string; name?: string }): string {
   if (/^audio\/(x-|vnd\.)?wave?$/.test(f.type) || (!f.type && ext === "wav")) return "audio/wav";
   if (/^audio\/(mpeg|mp3|x-mpeg)$/.test(f.type) || (!f.type && ext === "mp3")) return "audio/mpeg";
   if (/^audio\/(x-)?(m4a|mp4)$/.test(f.type) || (!f.type && ext === "m4a")) return "audio/mp4";
+  if (/^audio\/(x-)?flac$/.test(f.type) || (!f.type && ext === "flac")) return "audio/flac";
   if (f.type === "video/x-m4v" || (!f.type && (ext === "mp4" || ext === "m4v"))) return "video/mp4";
   if (!f.type && ext === "mov") return "video/quicktime";
   if (!f.type && ext === "webm") return "video/webm";
@@ -399,22 +406,19 @@ export function checkFile(
     !(video && isVideo(t))
   )
     return video
-      ? "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4, mov and webm video can be uploaded"
+      ? "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4, mov and webm video can be uploaded"
       : audio
-        ? "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded"
+        ? "only png, jpeg and webp images or wav, mp3, m4a and flac audio can be uploaded"
         : "only png, jpeg and webp images can be uploaded";
   if (f.size < 1) return "file is empty";
   return null;
 }
-/** The cap on the file that uploads: 50 MB, a video (API 1.152) 2 GB. */
-export const checkSize = (b: Blob, type = "") =>
-  type === "video/mp4"
-    ? b.size > MAX_VIDEO_UPLOAD
-      ? "file is larger than 2 GB"
-      : null
-    : b.size > MAX_UPLOAD
-      ? "file is larger than 50 MB"
-      : null;
+/** The cap on the file that uploads: 50 MB, audio (API 1.159) 300 MB, a video (API 1.152) 2 GB. */
+export function checkSize(b: Blob, type = "") {
+  if (type === "video/mp4") return b.size > MAX_VIDEO_UPLOAD ? "file is larger than 2 GB" : null;
+  if (isAudio(type)) return b.size > MAX_AUDIO_UPLOAD ? "audio is larger than 300 MB" : null;
+  return b.size > MAX_UPLOAD ? "file is larger than 50 MB" : null;
+}
 
 /** A pending upload's state (docs/mock/UploadOptimise.dc.html): optimising (a fraction for audio, none for an
  * image), then uploading; `line` is the tile's mono line ("6000 × 4000", "12.4 → 1.9 MB · WebP", "as is"). */
@@ -438,8 +442,44 @@ export function uploadLimits(): Promise<Limits> {
   return limits;
 }
 
-/** An audio file's length as this browser decodes it (studio records it; the runner reads the file itself). */
+/** An m4a's length from its moov's mvhd box (version 0 or 1), reading only the box headers and mvhd by slice: for
+ * Apple Lossless, which Chrome can't decode (the server converts it to FLAC). Rejects when there is none. */
+export async function mp4Duration(file: Blob): Promise<number> {
+  const bytes = async (a: number, n: number) => new DataView(await file.slice(a, a + n).arrayBuffer());
+  for (let at = 0; at + 8 <= file.size; ) {
+    const h = await bytes(at, 16);
+    const type = String.fromCharCode(...[4, 5, 6, 7].map((i) => h.getUint8(i)));
+    let size = h.getUint32(0);
+    if (size === 1) size = Number(h.getBigUint64(8));
+    else if (size === 0) size = file.size - at;
+    if (size < 8) break;
+    if (type === "moov") {
+      // mvhd is moov's first child; the header needs 8 + 4 + up to 28 bytes
+      const m = await bytes(at + 8, 44);
+      if (m.byteLength >= 8 && String.fromCharCode(m.getUint8(4), m.getUint8(5), m.getUint8(6), m.getUint8(7)) === "mvhd") {
+        const v1 = m.getUint8(8) === 1;
+        const scale = m.getUint32(v1 ? 28 : 20);
+        const dur = v1 ? Number(m.getBigUint64(32)) : m.getUint32(24);
+        if (scale > 0 && dur > 0) return dur / scale;
+      }
+      break;
+    }
+    at += size;
+  }
+  throw new Error("could not read the audio's length");
+}
+
+/** An audio file's length as this browser decodes it, else (an m4a it can't decode) from its mvhd box (studio
+ * records it; the runner reads the file itself). */
 export function audioDuration(file: Blob): Promise<number> {
+  return decodedDuration(file).catch((e: unknown) =>
+    mp4Duration(file).catch(() => {
+      throw e;
+    }),
+  );
+}
+
+function decodedDuration(file: Blob): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const a = new Audio();
@@ -524,7 +564,7 @@ const defaultIO: UploadIO = {
 };
 
 export type UploadOptions = {
-  /** audio too (a wav, mp3 or m4a) */
+  /** audio too (a wav, mp3, m4a or flac) */
   audio?: boolean;
   /** API 1.152: video too (mp4, mov, webm; converted to H.264 MP4 when it is not one) */
   video?: boolean;
@@ -536,7 +576,7 @@ export type UploadOptions = {
   sound?: S<"SoundClass">;
 };
 
-/** Uploads one image (or, with `audio`, a wav, mp3 or m4a with its length read here), the one way the browser
+/** Uploads one image (or, with `audio`, a wav, mp3, m4a or flac with its length read here), the one way the browser
  * uploads media: checks its type, optimises it (contracts/README.md, Optimised uploads; `asIs`: not), checks the
  * size of what uploads, starts the upload, PUTs the bytes to the signed link (same-origin path, see safeUrl) and
  * completes it. Throws an Error fit to show, or the signal's AbortError. */

@@ -149,6 +149,7 @@ type Take struct {
 	Code        *TakeCode  `json:"code,omitempty"`   // API 1.137: a code shot's style, writer and tokens
 	Format      string     `json:"format,omitempty"` // API 1.153, kind image: svg for an SVG take; absent = png
 	Svg         *TakeSvg   `json:"svg,omitempty"`    // API 1.153, format svg only: its .svg, signed
+	Score       *TakeScore `json:"score,omitempty"`  // API 1.162, a YuE2 take with a score: its .abc, signed
 	Video       *VideoInfo `json:"video,omitempty"`  // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
@@ -291,6 +292,20 @@ type SvgFile struct {
 	Bytes int64  `json:"bytes"`
 }
 
+// ScoreFile is a YuE2 take's .abc as evt.run.output sends it and takes.score keeps it (API 1.162).
+type ScoreFile struct {
+	Key   string `json:"key"`
+	Bytes int64  `json:"bytes"`
+	Plan  string `json:"plan"`
+}
+
+// TakeScore is Take.score (API 1.162, contracts/README.md YuE2 songs): the ABC file, signed, and its plan.
+type TakeScore struct {
+	URL   string `json:"url"`
+	Bytes int64  `json:"bytes"`
+	Plan  string `json:"plan"`
+}
+
 // TakeSvg is Take.svg (API 1.153): the SVG file, signed.
 type TakeSvg struct {
 	URL   string `json:"url"`
@@ -409,12 +424,13 @@ func (b *TakePatch) Validate() string {
 	return ""
 }
 
-// MaxUploadBytes is the largest upload (50 MB).
-const MaxUploadBytes = 52428800
+// MaxUploadBytes is the largest image upload (50 MB); MaxAudioBytes the largest audio upload (300 MB, API 1.159: a
+// 600 s 48 kHz stereo float WAV is about 230 MB).
+const MaxUploadBytes, MaxAudioBytes = 52428800, 314572800
 
 // UploadTypes maps each content type an upload may have to its key's extension.
 var UploadTypes = map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "audio/wav": "wav",
-	"audio/mpeg": "mp3", "audio/mp4": "m4a"}
+	"audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/flac": "flac"}
 
 // UploadLimits is GET /uploads/limits (API 1.38): what the web optimises an upload to.
 type UploadLimits struct {
@@ -465,14 +481,16 @@ func (b *UploadCreate) Validate() string {
 	case b.Filename == "" || utf8.RuneCountInString(b.Filename) > 255:
 		return "filename must be 1-255 characters"
 	case UploadTypes[b.ContentType] == "" && !b.IsVideo():
-		return "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded"
+		return "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded"
 	case b.Bytes < 1:
 		return "bytes must be at least 1"
 	case b.IsVideo():
 		return b.validVideo()
 	case b.Width != 0 || b.Height != 0 || b.Video != nil:
 		return "width, height and video are for a video only"
-	case b.Bytes > MaxUploadBytes:
+	case b.Audio() && b.Bytes > MaxAudioBytes:
+		return "audio is larger than 300 MB"
+	case !b.Audio() && b.Bytes > MaxUploadBytes:
 		return "file is larger than 50 MB"
 	case !b.Audio() && b.DurationS != nil:
 		return "duration_s is for audio only"

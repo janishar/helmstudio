@@ -43,6 +43,7 @@ import {
   type Range,
   type Regen,
   type RegenMode,
+  type MixerOff,
   type Strip,
   type Track,
 } from "@/lib/mixer";
@@ -79,6 +80,8 @@ export type TracksAct = {
   snap: (t: number) => number;
   /** opens Regenerate (RG2) on the range */
   ask: (mode: RegenMode, clips: string[]) => void;
+  /** plan 70 (RG7): the caller's off models; a range is ACE-Step's, so its Regenerate greys on ACE-Step off */
+  modelsOff?: MixerOff;
   /** Mix.regens (RG3): running ones hatched on the lane with their step and ×, failed ones with why */
   regens: Regen[];
   stopRegen: (id: string) => void;
@@ -316,7 +319,7 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
 
 /** The range on this lane's clip (RG1): a ringed span with two edge handles, and right of it on the first lane it is on, its
  * times and Regenerate. Right-click: the range menu. */
-function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
+export function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
   const r = a.range;
   const c = r && t.clips.find((x) => r.clips.includes(x.id));
   if (!r || !c) return null;
@@ -360,7 +363,13 @@ function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
           <span className="mono">
             {clock(r.from)} – {clock(r.to)}
           </span>
-          <button type="button" className="key" onClick={() => a.ask("repaint", r.clips)}>
+          <button
+            type="button"
+            className="key"
+            disabled={!!a.modelsOff?.ace}
+            title={a.modelsOff?.ace}
+            onClick={() => a.ask("repaint", r.clips)}
+          >
             Regenerate
           </button>
         </span>

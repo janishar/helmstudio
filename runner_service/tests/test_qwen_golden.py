@@ -127,7 +127,7 @@ class Bench:
         out = {"png": None, "s": {}, "peak_gb": {}, "steps": [], "cancelled": None}
         flag: dict = {}
 
-        async def progress(node, step, of, phase, eta):
+        async def progress(node, step, of, phase, eta, **extra):
             if phase == "sampling":
                 out["steps"].append((step, time.monotonic()))
                 if step == cancel_after_step and "at" not in flag:

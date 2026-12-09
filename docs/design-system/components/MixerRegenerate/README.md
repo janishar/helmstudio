@@ -73,3 +73,16 @@ song there). Voice or sound track: Regenerate part greyed "Music only"; a clip r
 ## Themes
 
 Every piece uses tokens; the running lane and badges stay white on black stripes in every theme. Parchment: RG5.
+
+### Model off (alpha.14 row 5, plan 70; MixerRegenerateBoard RG7)
+
+- Each Regenerate item greys on its own model (alpha.14 row 10), the reason on the right: "ACE-Step is off" (Repaint, New part, a range, Lego, Cover and New take on other songs), "YuE2 is off" (New take on a YuE2 song, YuE2 Cover). All items off: Regenerate part greyed with the reason, the inspector's button too (reason on hover). Popover: the same on its tabs, Model and Via rows, and the footer reason with the key greyed. Stems off: Add + › Split stems and Via › Song, then split greyed "Stems is off". No fallback to another model.
+
+## A YuE2 clip (RG8, plan 69, built in phases 6 and 4)
+
+- New take reruns YuE2 with the take's own inputs and a new seed, whole clip; chips YuE2 ▾ · Takes ▾ (no Via).
+- Cover: Model ▾ lists YuE2 after 2B turbo; on YuE2: `Plan: Melody ▾` (popup Melody "melody only" ✓ · Full "melody
+  and chords"; sent as `plan`), Keep greyed (its readout "–"). Not in the Mac app (covers dev only).
+  With a range drawn, YuE2 is greyed in Model ▾, "whole song".
+- Repaint and New part stay ACE-Step, as on any song; only YuE2 itself is whole clip only.
+- Inspector, Clip tab: "Made with" row (`mx-iv`, "YuE2 · Plan Full") instead of Range.

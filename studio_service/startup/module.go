@@ -38,6 +38,7 @@ type Module struct {
 	remoteModels     bool                                                       // the deployment's remote switch (API 1.15)
 	pluginDirs       []string                                                   // where plugins are read (API 1.61)
 	userPluginDir    string                                                     // ~/.helm/plugins as mounted (API 1.64)
+	mediaTools       string                                                     // media-tools' address (API 1.160)
 	providerTest     studio.ProviderTestAsk                                     // pipelines.providers.test
 	providerKey      studio.ProviderKeyAsk                                      // pipelines.providers.key (API 1.51)
 	providerKeyWrite studio.ProviderKeyWriteAsk                                 // pipelines.providers.key.write (API 1.52)
@@ -106,6 +107,7 @@ func (m *Module) Controllers() []micro.Controller {
 	service.SetAssistantCache(m.assistantCache)
 	galleryService := gallery.NewService(m.db, m.signer, m.store, m.registry, service.FindWorkflow)
 	galleryService.SetOffers(service.Offerable)
+	galleryService.SetMediaTools(m.mediaTools)
 	galleryService.SetMeasure(func(ctx context.Context, owner string, ids []string) string {
 		return studio.MeasureFacts(ctx, m.db, m.registry, owner, ids)
 	})

@@ -36,7 +36,7 @@ export default async function Page({
           }),
         )
       : null,
-    initial(api.GET("/v1/studio/workflows")),
+    initial(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } })),
   ]);
   return (
     <Execution

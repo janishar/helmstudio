@@ -35,7 +35,13 @@ def build(env: str = ENV) -> tuple[dict[str, dict], dict, list]:
     core = packs.core_nodes()
     pack_nodes = {kind: n for _, nodes in loaded for kind, n in nodes.items()}
     # a pack with two runtimes ships each workflow for one of them (ltx's are MLX's): the other's are not published
-    workflows = [w for p, _ in loaded for w in p.workflows if w["env"] == env or len(p.spec["runtimes"]) == 1]
+    # a runtime module's `offered(workflow)` false keeps one off this host (yue2-cover without envs/sheetsage: plan 69)
+    workflows = [
+        w
+        for p, _ in loaded
+        for w in p.workflows
+        if (w["env"] == env or len(p.spec["runtimes"]) == 1) and getattr(p.module, "offered", bool)(w)
+    ]
     used = {n["kind"] for w in workflows for n in w["nodes"].values()}
     offered = {k for p, _ in loaded for k in p.spec.get("publish", [])}  # core nodes a pack offers unused
     if unknown := offered - core.keys():

@@ -29,6 +29,7 @@ import {
   takeQuery,
   templateLine,
   uploadFile,
+  mp4Duration,
   type UploadIO,
 } from "@/lib/takes";
 import { buildInputs, fields, rawsFrom } from "@/lib/workflow";
@@ -211,8 +212,11 @@ describe("checkFile", () => {
     expect(checkFile({ type: "audio/wav", size: 1 }, true)).toBeNull();
     expect(checkFile({ type: "audio/x-m4a", size: 1 }, true)).toBeNull();
     expect(checkFile({ type: "", size: 1, name: "v.M4A" }, true)).toBeNull();
+    expect(checkFile({ type: "audio/x-flac", size: 1 }, true)).toBeNull();
+    expect(checkFile({ type: "", size: 1, name: "v.FLAC" }, true)).toBeNull();
+    expect(checkSize({ size: 314_572_801 } as Blob, "audio/flac")).toBe("audio is larger than 300 MB");
     expect(checkFile({ type: "video/mp4", size: 1 }, true)).toBe(
-      "only png, jpeg and webp images or wav, mp3 and m4a audio can be uploaded",
+      "only png, jpeg and webp images or wav, mp3, m4a and flac audio can be uploaded",
     );
   });
   it("takes mp4, mov and webm where video is on (API 1.152); 2 GB on the MP4 that uploads", () => {
@@ -227,6 +231,11 @@ describe("checkFile", () => {
       "file is larger than 2 GB",
     );
     expect(checkSize({ size: 52_428_801 } as Blob, "video/mp4")).toBeNull();
+    // API 1.159: audio up to 300 MB
+    expect(checkSize({ size: 314_572_800 } as Blob, "audio/wav")).toBeNull();
+    expect(checkSize({ size: 314_572_801 } as Blob, "audio/wav")).toBe(
+      "audio is larger than 300 MB",
+    );
   });
 });
 
@@ -537,6 +546,22 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
     expect(two.rest.map((x) => x.action)).toEqual(["Audio to video"]);
   });
 
+  it("picks the take's own family's Cover, else YuE2's (plan 69)", () => {
+    const o = (workflow_id: string, family: string) =>
+      ({
+        workflow_id,
+        family,
+        action: "Cover",
+        title: "x",
+        param: "a.b",
+        inputs: {},
+      }) as S<"TakeOffer">;
+    const offers = [o("ace-step-cover", "ace-step"), o("yue2-cover", "yue2")];
+    expect(splitOffers(song, offers).edits.map((x) => x.workflow_id)).toEqual(["yue2-cover"]);
+    const ace = { ...song, made_with: { ...song.made_with!, workflow_id: "ace-step-cover" } };
+    expect(splitOffers(ace, offers).edits.map((x) => x.workflow_id)).toEqual(["ace-step-cover"]);
+  });
+
   it("lifts an image's To SVG out of Use in (plan 65, SV3); an SVG take is never offered it", () => {
     const o = (action: string) =>
       ({ workflow_id: action, action, title: "x", param: "a.b", inputs: {} }) as S<"TakeOffer">;
@@ -739,5 +764,41 @@ describe("places (API 1.126)", () => {
     ]);
     expect([shot, made].map((t) => fits(t, { source: "create" }))).toEqual([false, true]);
     expect([shot, made].map((t) => fits(t, { place: "b1" }))).toEqual([true, false]);
+  });
+});
+
+describe("mp4Duration", () => {
+  const box = (type: string, ...parts: Uint8Array[]) => {
+    const n = parts.reduce((a, p) => a + p.length, 8);
+    const out = new Uint8Array(n);
+    new DataView(out.buffer).setUint32(0, n);
+    out.set([...type].map((c) => c.charCodeAt(0)), 4);
+    let o = 8;
+    for (const p of parts) (out.set(p, o), (o += p.length));
+    return out;
+  };
+  const mvhd0 = (scale: number, dur: number) => {
+    const b = new Uint8Array(100);
+    const v = new DataView(b.buffer);
+    v.setUint32(12, scale);
+    v.setUint32(16, dur);
+    return box("mvhd", b);
+  };
+  const mvhd1 = (scale: number, dur: number) => {
+    const b = new Uint8Array(112);
+    const v = new DataView(b.buffer);
+    b[0] = 1;
+    v.setUint32(20, scale);
+    v.setBigUint64(24, BigInt(dur));
+    return box("mvhd", b);
+  };
+  it("reads v0 and v1, with mdat before a trailing moov", async () => {
+    const ftyp = box("ftyp", new Uint8Array([77, 52, 65, 32]));
+    const mdat = box("mdat", new Uint8Array(1000));
+    expect(await mp4Duration(new Blob([ftyp, mdat, box("moov", mvhd0(44100, 88200))]))).toBe(2);
+    expect(await mp4Duration(new Blob([ftyp, box("moov", mvhd1(1000, 5500)), mdat]))).toBe(5.5);
+  });
+  it("rejects a file without moov", async () => {
+    await expect(mp4Duration(new Blob([box("ftyp", new Uint8Array(4))]))).rejects.toThrow();
   });
 });

@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.13: the Mixer</strong>, Image → SVG, and video and any PDF for the Assistant.
+  <strong>New in alpha.14: YuE2 songs</strong>, turning a model off, and FLAC and larger audio uploads.
 </p>
 
 <p align="center">
@@ -168,6 +168,7 @@ own licence.
 | ACE-Step 1.5 | Songs with lyrics, Repaint, Cover, Lego | 2B turbo, 2B base, XL turbo, XL sft, XL base | 2B turbo, 2B base, XL turbo, XL sft, XL base |
 | Unlimited-SVG | Image → SVG | Base | Base (untested) |
 | MiniMax Music 3 | Songs with lyrics | Base | Base |
+| YuE2-3B | Songs with lyrics (Plan Full, Melody or Off), instrumentals, covers (SheetSage2, dev and source installs), score editing | Base | Base (untested) |
 | Stable Audio 3 | Sound effects | Small SFX | Small SFX |
 | MMAudio | Sound from text or a video | Large 44k v2 | Large 44k v2 |
 | [Ask](https://helmstudio.in/models/ask/) | Text answers about takes | Qwen3.8 27B, Qwen3-VL 8B | Qwen3-VL 8B |

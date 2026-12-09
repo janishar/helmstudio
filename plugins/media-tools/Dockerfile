@@ -9,7 +9,7 @@ COPY pyproject.toml uv.lock ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 
 FROM python:3.14.10-alpine3.23
-RUN apk add --no-cache ffmpeg && adduser -S -u 10003 media
+RUN apk add --no-cache ffmpeg && adduser -S -u 10003 media && install -d -o media -m 0700 /scratch
 WORKDIR /app
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 MEDIA_TOOLS_HOST=0.0.0.0 MEDIA_TOOLS_PORT=8422
 COPY --from=build /app/.venv /app/.venv

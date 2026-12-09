@@ -982,6 +982,9 @@ func TestMCPPanels(t *testing.T) {
 // run_blocks on a scene answers studio's refusal.
 func TestMCPScenes(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "get_score reads a YuE2 take's ABC") {
+		t.Error("instructions: no get_score / render_score")
+	}
 	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "the script lane (the first) holds scenes") ||
 		!strings.Contains(in, "a new frame starts with its scene's refs") {
 		t.Fatal(in)
@@ -1224,7 +1227,9 @@ func TestMCPUploadAudio(t *testing.T) {
 	// 1.5 s of 16-bit stereo 48 kHz (byte rate 192000), a LIST chunk before data
 	wav := []byte("RIFF\x00\x00\x00\x00WAVEfmt \x10\x00\x00\x00\x01\x00\x02\x00\x80\xbb\x00\x00\x00\xee\x02\x00\x04\x00\x10\x00LIST\x03\x00\x00\x00abc\x00data\x00\x65\x04\x00")
 	wav = append(wav, make([]byte, 288000)...)
-	files := map[string][]byte{"song.wav": wav, "song.mp3": []byte("ID3 not really"), "song.m4a": []byte("....ftypM4A ")}
+	files := map[string][]byte{"song.wav": wav, "song.mp3": []byte("ID3 not really"), "song.m4a": []byte("....ftypM4A "),
+		// 44100 Hz, 2 ch, 16 bit, 88200 samples = 2 s
+		"song.flac": append([]byte("fLaC\x00\x00\x00\x22"), append(make([]byte, 10), 0x0A, 0xC4, 0x42, 0xF0, 0x00, 0x01, 0x58, 0x88)...)}
 	for n, b := range files {
 		if err := os.WriteFile(filepath.Join(dir, n), b, 0o600); err != nil {
 			t.Fatal(err)
@@ -1243,6 +1248,9 @@ func TestMCPUploadAudio(t *testing.T) {
 	if res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.mp3")}); res.IsError {
 		t.Fatal(text(res))
 	}
+	if res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.flac")}); res.IsError {
+		t.Fatal(text(res))
+	}
 	res, _ := call(t, cs, "upload", map[string]any{"path": filepath.Join(dir, "song.m4a")})
 	if !res.IsError || !strings.Contains(text(res), "give its duration") {
 		t.Fatalf("m4a without ffprobe: %s", text(res))
@@ -1253,6 +1261,7 @@ func TestMCPUploadAudio(t *testing.T) {
 	want := []string{
 		fmt.Sprintf("map[bytes:%d content_type:audio/wav duration_s:1.5 filename:song.wav sound:music]", len(wav)),
 		"map[bytes:14 content_type:audio/mpeg duration_s:61.25 filename:song.mp3]",
+		"map[bytes:26 content_type:audio/flac duration_s:2 filename:song.flac]",
 		"map[bytes:12 content_type:audio/mp4 duration_s:12.5 filename:song.m4a]",
 	}
 	if fmt.Sprint(bodies) != "["+strings.Join(want, " ")+"]" {

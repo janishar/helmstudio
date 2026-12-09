@@ -2896,7 +2896,7 @@
       }
     },
     "models": {
-      "description": "The models: variants, add-ons, licences and which machine has each downloaded.",
+      "description": "The models: variants, add-ons, licences, which machine has each downloaded, and off (you turned it off: hidden where you pick, refused on runs; edit_model turns it on).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -2914,6 +2914,59 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/ModelList"
+      }
+    },
+    "edit_model": {
+      "description": "Turn a whole model off for you (set {off: true}: hidden where you pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). Weights, takes and saved work are kept. Off is the user's choice: never turn one on without asking.",
+      "mcp_description": "Turn a whole model off for the user (set {off: true}: hidden where they pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). No card over MCP: one call undoes it. Weights, takes and saved work are kept.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PUT /v1/studio/models/{model}/off",
+        "DELETE /v1/studio/models/{model}/off"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+            "description": "a model id (models)"
+          },
+          "set": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "off"
+            ],
+            "properties": {
+              "off": {
+                "oneOf": [
+                  {
+                    "const": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "true turns it off, null turns it on"
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "set"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Model"
       }
     },
     "hosts": {
@@ -4272,7 +4325,7 @@
       }
     },
     "regenerate_part": {
-      "description": "Make part of a mix's clip again with ACE-Step: repaint a 3-90 s range, cover or new_take (a stem via song, stem or lego), placed as its own clip, a version (one undo); or new_part: a track made by Lego to fit the song in the range, on a new track. Uses GPU: the card shows the estimate.",
+      "description": "Make part of a mix's clip again: repaint a 3-90 s range, cover or new_take (a stem via song, stem or lego) with ACE-Step, or a whole song with YuE2 (variant yue2), as a version; or new_part: a track made by Lego to fit the song in the range. Uses GPU: the card shows the estimate.",
       "mcp_description": "Make part of a mix's clip again (repaint a 3-90 s range, cover, new_take; a stem via song, stem or lego), placed in one revision; or new_part: a track (strings, brass…) made by Lego to fit the song in the range, on a new track. Returns the regen; wait: true waits for the end.",
       "surfaces": [
         "assistant",
@@ -4364,9 +4417,10 @@
               "xl-turbo",
               "xl-sft",
               "base-2b",
-              "xl-base"
+              "xl-base",
+              "yue2"
             ],
-            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only"
+            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only; yue2 (from API 1.162): YuE2 for cover and new_take, whole clip only (new_take on a YuE2 clip picks it without this)"
           },
           "track": {
             "type": "string",
@@ -4394,6 +4448,14 @@
             ],
             "description": "takes at once (absent: 1): the other kept as a version"
           },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "melody",
+              "full"
+            ],
+            "description": "cover with variant yue2: melody (absent) keeps the tune, full its chords too"
+          },
           "wait": {
             "type": "boolean",
             "description": "mcp only: wait until it is placed or fails"
@@ -4416,6 +4478,86 @@
             "description": "wait: the mix's revision once placed"
           }
         }
+      }
+    },
+    "get_score": {
+      "description": "A YuE2 take's score (ABC): its plan, sections and tempo, to edit and render with render_score. \"No score\" for a take without one (Plan Off, another model).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/takes/{take_id}/score"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a YuE2 song take"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Score",
+        "description": "from API 1.162 (contracts/README.md, YuE2 songs)"
+      }
+    },
+    "render_score": {
+      "description": "Render an edited YuE2 score as a new take, a version of take_id (the take's own style, lyrics and seed). Keep the voices Vocal and Ins; a section moved or cut needs the same change in the lyrics. Renders the whole song again. Uses GPU: the card shows the estimate.",
+      "mcp_description": "Render an edited YuE2 score (get_score's abc, changed) as a new take, a version of take_id; keep the voices Vocal and Ins. Returns the run (wait_run).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/takes/{take_id}/score",
+        "GET /v1/studio/runs/{run_id}"
+      ],
+      "card": "generate",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id",
+          "abc"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a YuE2 take with a score (get_score)"
+          },
+          "abc": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "the whole edited ABC, at most 64 KB"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "full",
+              "melody"
+            ],
+            "description": "absent: the score's own"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Run",
+        "description": "the yue2-score run (from API 1.162, contracts/README.md YuE2 songs); its take is a version of take_id"
       }
     },
     "code_styles": {
@@ -5467,7 +5609,7 @@
       }
     },
     "upload": {
-      "description": "Upload a local png, jpeg or webp image, a wav, mp3 or m4a sound, or (from API 1.152) an H.264 mp4 video (at most 2 GB; read by ffprobe, its poster by ffmpeg), at most 10 minutes, as a take, to use as an input by its take id.",
+      "description": "Upload a local png, jpeg or webp image, a wav, mp3, m4a or flac sound (an Apple Lossless m4a becomes a flac), or (from API 1.152) an H.264 mp4 video (at most 2 GB; read by ffprobe, its poster by ffmpeg), at most 10 minutes, as a take, to use as an input by its take id.",
       "surfaces": [
         "mcp"
       ],

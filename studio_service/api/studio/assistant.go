@@ -1166,17 +1166,21 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 		if err != nil {
 			return err
 		}
-		cards, guides := s.turnGuides() // API 1.71: the held families' cards; read_model_guide while a guide exists
+		off, err := s.offModels(ctx, tx) // API 1.161: off models left out of the turn
+		if err != nil {
+			return err
+		}
+		cards, guides := s.turnGuides(off) // API 1.71: the held families' cards; read_model_guide while a guide exists
 		turn, actions := t.Turn+1, t.Actions
 		if body.screen != nil {
 			actions = body.screen.Actions
 		}
 		roles := cleanRoles(caller.Roles)
 		lookAt := status.Sees // API 1.65: a model that sees looks itself, no ask run
-		if _, ok := s.askWorkflow(); ok && *status.Limits.LookAtPerHour > 0 {
+		if _, ok := s.askWorkflow(off); ok && *status.Limits.LookAtPerHour > 0 {
 			lookAt = true
 		}
-		_, _, noListen := s.listenWorkflow() // API 1.108: listen is offered only when a listen workflow can run now
+		_, _, noListen := s.listenWorkflow(off) // API 1.108: listen is offered only when a listen workflow can run now
 		listen := noListen == ""
 		input := map[string]any{"kind": body.Kind}
 		set := `turn = $2, state = 'working', client_id = $3, pending = NULL, roles = $4, actions = $5, updated_at = clock_timestamp()`

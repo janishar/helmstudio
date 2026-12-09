@@ -136,11 +136,21 @@ def file_sha(root: Path, rel: str, check=lambda: None) -> str:
 
 
 def addon_plan(pack, c: str, api) -> list[Item]:
-    """An add-on's files (API 1.36): its `source` into its folder."""
-    src = pack.component(c)["addon"]["source"]
+    """An add-on's files (API 1.36): its `source` into its folder, then each of its `sources` (model.yaml only) into
+    its own `dir` under the models root (YuE2's Covers: MERT-v2-FullSong inside SheetSage2's folder)."""
+    spec = pack.component(c)["addon"]
+    src = spec["source"]
     commit, tree = listing(api, src["repo"], src["revision"])
     dest = models.addon_dest(pack, c)
-    return [Item(src["repo"], commit, p, *tree[p], dest) for p in matching(tree, src["allow_patterns"])]
+    items = [Item(src["repo"], commit, p, *tree[p], dest) for p in matching(tree, src["allow_patterns"])]
+    for more in spec.get("sources", []):
+        try:
+            mcommit, mtree = listing(api, more["repo"], more["revision"])
+        except Exception as e:  # noqa: BLE001 (named by its own repo)
+            raise classify(e, more["repo"], more["revision"], api.token or None) from None
+        mdest = packs.models_root() / more["dir"]
+        items += [Item(more["repo"], mcommit, p, *mtree[p], mdest) for p in matching(mtree, more["allow_patterns"])]
+    return items
 
 
 def checked(items: list[Item]) -> list[Item]:

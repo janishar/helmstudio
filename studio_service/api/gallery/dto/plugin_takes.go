@@ -111,8 +111,8 @@ func (b *PluginTakeCreate) Validate() string {
 			return "kind and content_type differ"
 		case b.DurationS <= 0 || b.DurationS > 21600:
 			return "an audio take needs duration_s"
-		case b.Bytes > MaxUploadBytes:
-			return "file is larger than 50 MB"
+		case b.Bytes > MaxAudioBytes:
+			return "audio is larger than 300 MB"
 		case b.Video != nil || b.Width != 0 || b.Height != 0:
 			return "an audio take has no video, width or height"
 		}

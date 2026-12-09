@@ -473,10 +473,11 @@ def licence_text(pack, lid: str) -> str:
 
 def licences(loaded) -> list[dict]:
     """The models key's `licences`: each licence a variant's source names, once (title and url from model.yaml
-    `licences`, the text from licences/<id>.md)."""
+    `licences`, the text from licences/<id>.md); an add-on's source's too (YuE2's Covers: SheetSage2)."""
     out: dict[str, dict] = {}
     for p in loaded:
-        for v in p.spec.get("variants", {}).values():
+        addons = [c["addon"] for c in p.spec.get("components", {}).values() if "addon" in c]
+        for v in [*p.spec.get("variants", {}).values(), *addons]:
             if (lid := v.get("source", {}).get("licence")) and lid not in out:
                 meta = p.spec.get("licences", {}).get(lid, {})
                 out[lid] = {"id": lid, "title": meta.get("title", lid)} | (

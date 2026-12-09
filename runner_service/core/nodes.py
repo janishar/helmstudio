@@ -98,7 +98,10 @@ def output(ctx, params: dict, inputs: dict) -> dict:
             audio["sections"] = media["sections"]
         if media.get("stem"):  # API 1.150: a split's stem (README, Stems)
             audio["stem"] = media["stem"]
-        ctx.output(data, ext="wav", kind="audio", audio=audio)
+        extra = {}
+        if score := media.get("score"):  # API 1.162: the ABC score a YuE2 song was planned from (README, YuE2 songs)
+            extra["score"] = (score["abc"].encode(), score["plan"])
+        ctx.output(data, ext="wav", kind="audio", audio=audio, **extra)
         return {}
     poster: Image.Image = media["poster"]
     video = {"duration_s": media["frames"] / media["fps"], "fps": media["fps"], "frames": media["frames"],

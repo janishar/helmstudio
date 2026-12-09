@@ -260,7 +260,11 @@ func (s *Service) runPanels(ctx context.Context, tx pgx.Tx, caller common.Caller
 			return nil, network.NewConflictError(magic.PanelLabel(b, i)+" is already being drawn", nil)
 		}
 		pb := panelBlock(b, p, look)
-		w, _ := magicModel(s.registry.Workflows(), pb.Kind, pb.Request)
+		ws, err := s.blockWorkflows(ctx, tx, pb.Request) // API 1.161: no model: not an off one
+		if err != nil {
+			return nil, err
+		}
+		w, _ := magicModel(ws, pb.Kind, pb.Request)
 		var pics magicPics
 		if err := s.magicRefs(ctx, tx, row.OwnerID, row.ID, d, pb, w, &pics, true); err != nil {
 			return nil, err

@@ -23,7 +23,7 @@ export default async function Page({
   const api = await serverApi();
   const [p, w, n, sources, custom] = await Promise.all([
     api.GET("/v1/studio/pipelines/{pipeline_id}", { params: { path: { pipeline_id: id } } }),
-    initial(api.GET("/v1/studio/workflows")),
+    initial(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } })),
     initial(api.GET("/v1/studio/nodes")),
     initial(api.GET("/v1/studio/model-sources")),
     initial(api.GET("/v1/studio/custom-nodes")),

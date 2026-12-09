@@ -24,6 +24,7 @@ import {
 import { openMenu } from "@/components/context-menu";
 import { ElementEditor } from "@/components/create/elements";
 import { Expand } from "@/components/expand-text";
+import { Seg } from "@/components/gallery/revoice";
 import { api, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import { groupLabel, reloadLibrary, useLibrary } from "@/lib/library";
@@ -475,6 +476,7 @@ export function StyleTags({
   maxLength,
   invalid,
   describedBy,
+  onLong,
 }: {
   id: string;
   value: string;
@@ -482,6 +484,8 @@ export function StyleTags({
   maxLength?: number;
   invalid?: boolean;
   describedBy?: string;
+  /** a paste with a line break or over 300 characters: the whole value, to show as Text (CD3b) */
+  onLong?: (v: string) => void;
 }) {
   const [draft, setDraft] = useState("");
   const parts = styleTags(value);
@@ -541,6 +545,16 @@ export function StyleTags({
             );
           } else put(tags, v);
         }}
+        onPaste={(e) => {
+          const t = e.clipboardData.getData("text");
+          if (!onLong || !styleAsText(t)) return;
+          e.preventDefault();
+          // the paste in the line being typed, kept as pasted (the input would drop its line breaks)
+          const el = e.currentTarget;
+          const line =
+            draft.slice(0, el.selectionStart ?? draft.length) + t + draft.slice(el.selectionEnd ?? draft.length);
+          onLong([...tags, line].filter((x) => x.trim()).join(", ").slice(0, maxLength));
+        }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.currentTarget.form?.requestSubmit();
@@ -554,6 +568,164 @@ export function StyleTags({
         }}
         className="h-8 min-w-24 flex-1 border-0 bg-transparent text-[15px] text-t1 outline-0 placeholder:text-t2"
       />
+    </div>
+  );
+}
+
+/** Whether a song's style opens as Text (CD3b): it has a line break or is over 300 characters. */
+export const styleAsText = (v: string) => v.includes("\n") || v.length > 300;
+
+/** Text to Tags: split at the commas, trimmed, empties dropped (Tags to Text keeps the value: already joined). */
+export const textToTags = (v: string) => styleTags(v).join(", ");
+
+/** The Tags | Text mode a song's style shows: chosen again when `value` is set from outside to a different value
+ * (Retry, Use these settings, the Assistant, a preset, Undo); a pick by hand or the user's own typing (`own`) holds
+ * until then. The same value set again keeps the pick (nothing the model gets changes). */
+export function useStyleMode(value: string) {
+  const [s, setS] = useState(() => ({ v: value, text: styleAsText(value) }));
+  // set from outside: choose again (state adjusted while rendering, React's pattern for props that change)
+  if (s.v !== value) setS({ v: value, text: styleAsText(value) });
+  const text = s.v !== value ? styleAsText(value) : s.text;
+  return {
+    text,
+    own: (v: string, asText = text) => setS({ v, text: asText }),
+  };
+}
+
+/** Sizes `box` to its text, 2 lines to 8 (21px each), then it scrolls inside; again when its width changes. Put it
+ * after the textarea (its ref is attached in tree order during the layout phase) and ahead of Expand, so Expand
+ * measures the final height. */
+function Grow({ box, value }: { box: React.RefObject<HTMLTextAreaElement | null>; value: string }) {
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let w = -1;
+    const fit = () => {
+      if (el.clientWidth === w) return; // a height change of its own is no reason to measure again
+      w = el.clientWidth;
+      el.style.setProperty("height", "auto");
+      el.style.setProperty("height", `${Math.min(168, Math.max(42, el.scrollHeight))}px`);
+    };
+    fit();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [box, value]);
+  return null;
+}
+
+/** A song's style as Tags or Text (RedesignCreateDeep CD3b, CD3c): the "Tags | Text" toggle at the field's right
+ * edge; Text is a textarea in the lyrics' type that grows to its text, up to 8 lines, into the space the composer has
+ * left (it shrinks to 2 lines first, before the lyrics: form.tsx), then scrolls, with Expand ("Style") always shown;
+ * the value sent exactly as typed. Tags is off while the text has a line break. The count shows from 90% of the max. */
+export function StyleField({
+  id,
+  value,
+  onChange,
+  maxLength,
+  invalid,
+  describedBy,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  maxLength?: number;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
+  const mode = useStyleMode(value);
+  const ta = useRef<HTMLTextAreaElement>(null);
+  const put = (v: string, asText?: boolean) => {
+    mode.own(v, asText);
+    onChange(v);
+  };
+  const toggle = (
+    <Seg
+      label="Style as"
+      className="sts shrink-0"
+      value={mode.text ? "text" : "tags"}
+      options={[
+        ["tags", "Tags"],
+        ["text", "Text"],
+      ]}
+      off={value.includes("\n") ? { tags: "Line breaks" } : undefined}
+      onChange={(m) => (m === "text" ? put(value, true) : put(textToTags(value), false))}
+    />
+  );
+  const field = mode.text ? (
+    // the composer's one shrinking item here (its wrappers are `contents`): it gives way first (shrink-99), down to
+    // 2 lines, 91 px: padding 3 + 8, the bar 34 (the toggle: 28 + padding 2 × 2 + border), gap 4, 2 lines 42
+    <div className="group relative flex min-h-[91px] shrink-[99] flex-col gap-1 rounded-xl bg-s1 pt-[3px] pr-[3px] pb-2 pl-2.5">
+      <textarea
+        ref={ta}
+        id={id}
+        value={value}
+        rows={2}
+        placeholder="Style"
+        maxLength={maxLength}
+        aria-invalid={invalid || undefined}
+        aria-describedby={describedBy}
+        onChange={(e) => put(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit();
+        }}
+        // Grow's height is its flex basis: a short composer shrinks it to 2 lines (42 px); it scrolls inside
+        className="block min-h-[42px] w-full resize-none overflow-y-auto border-0 bg-transparent p-0 pr-3.5 text-[15px] leading-[21px] text-t1b outline-0 placeholder:text-t2"
+      />
+      {/* after the textarea: its ref is set by now, so Grow and Expand measure it (the bar shows first by order) */}
+      <Grow box={ta} value={value} />
+      <div className="order-first flex shrink-0 items-center">
+        <span className="grow" />
+        <span className="relative mr-1.5 size-7">
+          <Expand
+            title="Style"
+            value={value}
+            box={ta}
+            always
+            maxLength={maxLength}
+            placeholder="Style"
+            editor={(p) => (
+              <textarea {...p} value={value} onChange={(e) => put(e.target.value)} />
+            )}
+          />
+        </span>
+        {toggle}
+      </div>
+    </div>
+  ) : (
+    <div className="flex items-center gap-2">
+      <div className="min-w-0 flex-1">
+        <StyleTags
+          id={id}
+          value={value}
+          onChange={put}
+          onLong={(v) => {
+            put(v, true);
+            // the Tags line had the focus: the Text box takes it, the caret at the end
+            requestAnimationFrame(() => {
+              const el = ta.current;
+              el?.focus();
+              el?.setSelectionRange(v.length, v.length);
+            });
+          }}
+          maxLength={maxLength}
+          invalid={invalid}
+          describedBy={describedBy}
+        />
+      </div>
+      {toggle}
+    </div>
+  );
+  return (
+    // contents: the field is the composer's own flex item, so its min-height holds (a nested column would not pass it up)
+    <div className="contents">
+      {field}
+      {maxLength != null && value.length >= maxLength * 0.9 && (
+        // the composer's 12 px gap less 4: the 8 px it had (the wrapper is contents)
+        <span className="mono -mt-1 text-[11px] text-t2">
+          {value.length} / {maxLength}
+        </span>
+      )}
     </div>
   );
 }
@@ -579,14 +751,17 @@ export function LyricsBox({
   instrumental,
   hidden,
   error,
+  max,
 }: {
   id: string;
   label: string;
   tags: string[];
+  /** the param's cap: the box stops there and counts under the text ("3,812 / 4,000", `warn` in the last 100) */
+  max?: number;
   value: string;
   onChange: (v: string) => void;
-  /** the Instrumental switch, when the model has one */
-  instrumental?: { on: boolean; set: (on: boolean) => void };
+  /** the Instrumental switch, when the model has one (`why`: a rule refuses it now: greyed, the reason on hover) */
+  instrumental?: { on: boolean; set: (on: boolean) => void; why?: string };
   /** Instrumental is on: the text is not sent, so not shown */
   hidden?: boolean;
   error?: string;
@@ -649,8 +824,10 @@ export function LyricsBox({
               role="switch"
               aria-checked={instrumental.on}
               aria-label="Instrumental"
-              onClick={() => instrumental.set(!instrumental.on)}
-              className="flex h-[22px] w-9 shrink-0 rounded-full border border-line p-0.5"
+              aria-disabled={instrumental.why ? true : undefined}
+              title={instrumental.why}
+              onClick={() => !instrumental.why && instrumental.set(!instrumental.on)}
+              className={`flex h-[22px] w-9 shrink-0 rounded-full border border-line p-0.5 ${instrumental.why ? "cursor-not-allowed opacity-45" : ""}`}
               style={{ background: instrumental.on ? "var(--a2)" : "var(--s1)" }}
             >
               <span
@@ -688,6 +865,7 @@ export function LyricsBox({
             // follows), Expand opens it big
             rows={6}
             value={value}
+            maxLength={max}
             placeholder="[verse] the words, a line each"
             aria-invalid={!!error || undefined}
             style={
@@ -710,12 +888,21 @@ export function LyricsBox({
             title={label}
             value={value}
             box={ta}
+            maxLength={max}
             placeholder="[verse] the words, a line each"
             editor={(p) => (
               <textarea {...p} value={value} onChange={(e) => onChange(e.target.value)} />
             )}
           />
         </div>
+      )}
+      {!hidden && max != null && (
+        <span
+          aria-live="polite"
+          className={`mono self-end text-[12px] ${value.length >= max - 100 ? "font-semibold text-warn" : "text-t2"}`}
+        >
+          {value.length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+        </span>
       )}
       {hidden && instrumental?.on && (
         <span aria-hidden className="py-1 text-[14px] text-t2">

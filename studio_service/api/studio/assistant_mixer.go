@@ -54,6 +54,7 @@ type mixArgs struct {
 	Count   *int     `json:"count"` // its takes (create_mix has a takes of its own)
 	Wait    *bool    `json:"wait"`
 	Track   *string  `json:"track"` // API 1.156: new_part's part
+	Plan    *string  `json:"plan"`  // API 1.162: YuE2 Cover's plan
 }
 
 // mixTool answers one Mixer tool call.
@@ -201,7 +202,7 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 		return *refused
 	}
 	body := &dto.MixRegenerate{BaseRevision: cmp.Or(a.Revision, mix.Revision), Clips: a.Clips, Mode: a.Mode, From: a.From,
-		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count, Track: a.Track}
+		Text: a.Text, Keep: a.Keep, Via: a.Via, Variant: a.Variant, Takes: a.Count, Track: a.Track, Plan: a.Plan}
 	if _, ok := top["to"]; ok {
 		body.To = &a.To
 	}
@@ -226,7 +227,7 @@ func (s *Service) regeneratePartTool(ctx context.Context, caller common.Caller, 
 	if g.From != nil {
 		part = fmt.Sprintf("%s · %s–%s", strings.Join(parts, ", "), clock(*g.From), clock(*g.To))
 	}
-	route, note, model := "", "", strings.TrimPrefix(variantTitles[cmp.Or(deref(a.Variant), "xl-turbo")], "ACE-Step ")
+	route, note, model := "", "", strings.TrimPrefix(variantTitles[g.Model], "ACE-Step ")
 	if g.Via == "lego" { // API 1.156: the 2B base; 1.157: or the XL base
 		route, model = "Lego · "+partWord(deref(g.Track)), "2B base"
 		if deref(a.Variant) == "xl-base" {

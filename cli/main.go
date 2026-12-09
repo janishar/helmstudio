@@ -48,7 +48,7 @@ const usage = `usage:
   helm timeline add <id> [--track A2] <take_id>...   "Add to timeline": append takes in order (A2…: a video's sound)
   helm timeline export <id> [-o file.mp4] [--plan] [--host h]   --plan: copy or re-encode and why, exit 1 if blocked;
              else export the current revision, follow it (Ctrl-C cancels) and save the MP4
-  helm upload [--sound music|sound|voice] [--duration s] <file>   a png, jpeg or webp image, or a wav, mp3 or m4a
+  helm upload [--sound music|sound|voice] [--duration s] <file>   a png, jpeg or webp image, or a wav, mp3, m4a or flac
              sound (its length read from the file, or --duration), into the gallery
   helm use [--param node.param] <take_id> <workflow_id>   print the helm run command with the take as reference 1
              (a video or audio take: as the media input)

@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "torch",
+  "published_at": "2026-12-09T10:00:00Z",
+  "published_by": "runner torch 0.3.0",
+  "models": [
+    {
+      "id": "yue2-3b",
+      "family": "yue2",
+      "title": "YuE2-3B",
+      "media": [
+        "audio"
+      ],
+      "runtimes": [
+        {
+          "runtime": "torch",
+          "env": "torch",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "base",
+          "presence": "present",
+          "bytes": 7295775065,
+          "precisions": [
+            "bf16"
+          ],
+          "title": "YuE2-3B",
+          "dir": "YuE2-3B",
+          "source": {
+            "repo": "m-a-p/YuE2-3B",
+            "revision": "8f24312f187763b9854adeec87e437e2b03bbff1",
+            "allow_patterns": [
+              "config.json",
+              "generation_config.json",
+              "yue2_generation_config.json",
+              "weights_manifest.json",
+              "model.safetensors",
+              "qwen.tiktoken",
+              "LICENSE",
+              "THIRD_PARTY_NOTICES.md",
+              "licenses/*"
+            ],
+            "licence": "yue2-cc-by-nc",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 7264027913
+          },
+          "sources": [
+            {
+              "repo": "m-a-p/YuE2-Vae",
+              "revision": "152733a19ad43aa67e367f9b5503ef8075bb5126",
+              "dir": "YuE2-Vae",
+              "allow_patterns": [
+                "config.json",
+                "weights_manifest.json",
+                "model.safetensors",
+                "LICENSE",
+                "THIRD_PARTY_NOTICES.md",
+                "licenses/*"
+              ],
+              "gated": false,
+              "bytes": 530537523
+            }
+          ],
+          "components": [
+            {
+              "component": "model",
+              "from_variant": "base",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 7261441640
+            },
+            {
+              "component": "vae",
+              "from_variant": "base",
+              "precisions": [
+                "fp32"
+              ],
+              "stored": "fp32",
+              "bytes": 530512720
+            }
+          ],
+          "memory": [
+            {
+              "precision": "bf16",
+              "peak_gb": 21.26,
+              "components": [
+                {
+                  "component": "model",
+                  "variant": "base",
+                  "precision": "bf16",
+                  "gb": 6.76
+                },
+                {
+                  "component": "vae",
+                  "variant": "base",
+                  "precision": "fp32",
+                  "gb": 0.49
+                }
+              ],
+              "planned_at": {
+                "mp": 0.0,
+                "frames": 720
+              }
+            }
+          ]
+        }
+      ],
+      "sound": "music",
+      "addons": [
+        {
+          "component": "covers",
+          "title": "Covers",
+          "tag": "SheetSage2",
+          "help": "SheetSage2 with its MERT-v2 encoder: YuE2 Cover writes the source song's melody as a score with it.",
+          "dir": "SheetSage2",
+          "presence": "present",
+          "bytes": 2758855805,
+          "source": {
+            "repo": "m-a-p/SheetSage2",
+            "revision": "fc5537d158e6045d5f45b3410c831fce638ca4c1",
+            "allow_patterns": [
+              "config.json",
+              "processor_config.json",
+              "__init__.py",
+              "*_sheetsage2.py",
+              "*_mert2.py",
+              "model.safetensors",
+              "LICENSE",
+              "THIRD_PARTY_NOTICES.md"
+            ],
+            "licence": "sheetsage2-cc-by-nc",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 2758855805
+          }
+        }
+      ]
+    }
+  ]
+}

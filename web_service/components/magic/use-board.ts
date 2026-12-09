@@ -79,6 +79,8 @@ export type Board = {
   draw: (frame: string, panels?: string[], look?: "film" | "sketch") => void;
   /** the kinds studio serves (null until read) */
   kinds: Kinds | null;
+  /** reads the kinds again (plan 70: a model turned on) */
+  reloadKinds: () => void;
   /** every block's runs, oldest first (the run history) */
   runs: BlockRun[];
   /** the Make views runs, oldest first (phase E) */
@@ -244,14 +246,18 @@ export function useApiBoard():
     [open],
   );
 
+  const reloadKinds = useCallback(
+    () => void ok(api.GET("/v1/studio/magic/kinds")).then(setKinds, () => undefined),
+    [],
+  );
   // the kinds and the settings, once
   useEffect(() => {
-    ok(api.GET("/v1/studio/magic/kinds")).then(setKinds, () => undefined);
+    reloadKinds();
     ok(api.GET("/v1/studio/magic/settings")).then(
       (s) => setAskAboveState(s.ask_above_gpu_minutes),
       () => undefined,
     );
-  }, []);
+  }, [reloadKinds]);
 
   /** the board again (a run moved on): only while no edit of ours is on its way, which brings it anyway */
   const refresh = useCallback(async () => {
@@ -572,6 +578,7 @@ export function useApiBoard():
       return r.started.find((x) => x.block === block)?.run_id ?? "";
     },
     kinds,
+    reloadKinds,
     runs: wire.runs ?? [],
     assetRuns: wire.asset_runs ?? [],
     going: goingOf(wire),

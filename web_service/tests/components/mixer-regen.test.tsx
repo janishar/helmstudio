@@ -5,13 +5,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const regenerate = vi.fn();
+const yue = { cover: true, made: {} as Record<string, string> }; // YuE2 Cover offered; take id → made_with workflow
 vi.mock("@/lib/mixer", async (orig) => ({
   ...(await orig<typeof import("@/lib/mixer")>()),
   regenerate: (...a: unknown[]) => regenerate(...a),
+  yue2Cover: () => Promise.resolve(yue.cover),
+  yue2CoverNow: () => yue.cover,
+}));
+vi.mock("@/lib/take-cache", () => ({
+  useTakes: () => (id: string) =>
+    yue.made[id] ? { id, made_with: { workflow_id: yue.made[id] } } : undefined,
 }));
 
 import { RegenPopover, RegenRows, VersionRows } from "@/components/mixer/regen";
-import type { Mix, Regen } from "@/lib/mixer";
+import type { Mix, MixerOff, Regen } from "@/lib/mixer";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const S = "33333333-3333-4333-8333-333333333333";
@@ -59,13 +66,15 @@ afterEach(cleanup);
 
 function pop(
   range: { from: number; to: number } | null,
-  mode: "repaint" | "cover" | "new_part" = "repaint",
+  mode: "repaint" | "cover" | "new_take" | "new_part" = "repaint",
+  off: MixerOff = {},
 ) {
   const fns = { setSnap: vi.fn(), onMode: vi.fn(), onClose: vi.fn(), onDone: vi.fn() };
   render(
     <RegenPopover
       mix={mix}
       doc={mix.doc}
+      off={off}
       ask={{ mode, clips: ["c1"] }}
       range={range && { clips: ["c1"], ...range }}
       snap="beat"
@@ -141,6 +150,101 @@ describe("New part (Lego, board RG6)", () => {
     expect((screen.getByRole("tab", { name: "New part" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
+  });
+});
+
+describe("A YuE2 song (plan 69, board RG8)", () => {
+  afterEach(() => {
+    yue.made = {};
+    yue.cover = true;
+  });
+
+  it("New take reruns YuE2 on the whole clip, ~2x the song", async () => {
+    yue.made[S] = "yue2";
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const f = pop(null, "new_take");
+    expect(screen.getByText("YuE2 ▾")).toBeTruthy();
+    expect(screen.getByText("≈ 6:31")).toBeTruthy(); // 2 × 192 s + htdemucs 0.037 × 192 s, as studio
+    fireEvent.click(screen.getByRole("button", { name: "New take" }));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    expect(regenerate).toHaveBeenCalledWith(mix, {
+      clips: ["c1"],
+      mode: "new_take",
+      via: "song",
+      variant: "yue2",
+      takes: 1,
+    });
+  });
+
+  it("Cover offers YuE2, Keep greyed; none in the Mac app; a range greys it", async () => {
+    yue.made[S] = "yue2-cover";
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const f = pop(null, "cover");
+    expect(screen.getByText("YuE2 ▾")).toBeTruthy();
+    expect(screen.getByText("–")).toBeTruthy();
+    expect((screen.getByRole("slider") as HTMLInputElement).disabled).toBe(true);
+    fireEvent.click(screen.getByText("Plan: Melody ▾")); // RG8's chip; Full keeps the chords
+    fireEvent.click(screen.getByText("Full"));
+    fireEvent.click(screen.getByRole("button", { name: "Cover" }));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    expect(regenerate.mock.calls[0][1]).toEqual({
+      clips: ["c1"],
+      mode: "cover",
+      via: "song",
+      variant: "yue2",
+      plan: "full",
+      takes: 1,
+    });
+    cleanup();
+    yue.cover = false;
+    pop(null, "cover");
+    expect(screen.getByText("XL turbo ▾")).toBeTruthy();
+    cleanup();
+    yue.cover = true;
+    pop({ from: 48, to: 80 }, "cover");
+    fireEvent.click(screen.getByText("XL turbo ▾"));
+    expect(screen.getByText("whole song")).toBeTruthy();
+  });
+
+  it("Via stem (a stem alone) has no YuE2 row: YuE2 makes whole songs", () => {
+    yue.made[S] = "yue2-cover";
+    pop(null, "cover");
+    fireEvent.click(screen.getByText("Via song ▾"));
+    fireEvent.click(screen.getByText("Stem only"));
+    fireEvent.click(screen.getByText("XL turbo ▾"));
+    expect(screen.queryByText("YuE2")).toBeNull();
+  });
+
+  it("an ACE-Step song's New take stays ACE-Step", () => {
+    pop(null, "new_take");
+    expect(screen.getByText("XL turbo ▾")).toBeTruthy();
+  });
+
+  it("plan 70 (RG7): ACE-Step off greys only ACE-Step's items; YuE2 off greys New take and YuE2 Cover", async () => {
+    yue.made[S] = "yue2";
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const tab = (name: string) =>
+      screen.getAllByRole("tab").find((x) => x.textContent === name) as HTMLButtonElement;
+    const go = (name: string) =>
+      screen.getAllByRole("button", { name }).find((x) => x.getAttribute("role") !== "tab")!;
+    const f = pop(null, "new_take", { ace: "ACE-Step is off" });
+    expect(tab("New take").disabled).toBe(false);
+    expect(tab("Cover").disabled).toBe(false); // YuE2 Cover
+    fireEvent.click(screen.getByText("YuE2 ▾"));
+    expect(screen.getByText("XL turbo").closest("[aria-disabled=true]")).toBeTruthy();
+    fireEvent.click(go("New take"));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    cleanup();
+    pop({ from: 48, to: 80 }, "repaint", { ace: "ACE-Step is off" });
+    expect(tab("Repaint").title).toBe("ACE-Step is off");
+    expect(document.querySelector(".mfoot-st")?.textContent).toBe("ACE-Step is off");
+    expect((go("Repaint") as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    pop(null, "new_take", { yue2: "YuE2 is off" });
+    expect(tab("New take").title).toBe("YuE2 is off");
+    expect(tab("Cover").title).toBe("YuE2 is off");
+    expect(document.querySelector(".mfoot-st")?.textContent).toBe("YuE2 is off");
+    expect((go("New take") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

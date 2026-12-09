@@ -2,7 +2,7 @@
 // The gallery picker (plan 9.1: the one way to choose media): the Gallery's grid, search and filters in a dialog,
 // images only (or every kind: `kind` null), picking up to `max` takes. A media input's picker (API 1.19,
 // docs/mock/VideoSource.dc.html) narrows it further (`only`: audio takes and videos with sound), says each tile's
-// facts and may upload wav, mp3 or m4a (a wav becomes m4a: lib/optimise.ts).
+// facts and may upload wav, mp3, m4a or flac (a wav becomes m4a: lib/optimise.ts).
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { ErrorNote, Info, Modal, UploadStatus } from "@/components/kit";
@@ -52,7 +52,7 @@ export function GalleryPicker({
   only?: (t: Take) => boolean;
   /** a tile's facts line ("448 × 256 · 49 f · 2.04 s"), else the gallery's */
   sub?: (t: Take) => string;
-  /** offers "Upload wav, mp3 or m4a" (an audio input) */
+  /** offers "Upload wav, mp3, m4a or flac" (an audio input) */
   audioUpload?: boolean;
   /** a line under the footer (docs/mock/GalleryPicker: what the picks join, the limit) */
   help?: string;
@@ -77,7 +77,7 @@ export function GalleryPicker({
   );
 }
 
-/** "Upload wav, mp3 or m4a": the length is read here, a wav becomes m4a (docs/mock/UploadOptimise.dc.html frame 2:
+/** "Upload wav, mp3, m4a or flac": the length is read here, a wav becomes m4a (docs/mock/UploadOptimise.dc.html frame 2:
  * the pending card, × cancels), the take picked once it is stored. */
 function AudioUpload({ onDone }: { onDone: (t: Take) => void }) {
   const input = useRef<HTMLInputElement>(null);
@@ -120,7 +120,7 @@ function AudioUpload({ onDone }: { onDone: (t: Take) => void }) {
         disabled={!!state.p}
         onClick={() => input.current?.click()}
       >
-        Upload wav, mp3 or m4a
+        Upload wav, mp3, m4a or flac
       </button>
       <span className="mono text-[12px] text-t2">
         Up to {MAX_AUDIO_S} s; a wav uploads as m4a, the length is read in the browser

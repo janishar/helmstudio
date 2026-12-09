@@ -82,6 +82,12 @@ func TestUpload(t *testing.T) {
 		// API 1.38: an m4a's key takes audio/mp4 only
 		"m4a":        {link(m4a, 5, "audio/mp4", later), "audio/mp4", 5, 204},
 		"m4a as wav": {link(m4a, 5, "audio/wav", later), "audio/wav", 5, 415},
+		// API 1.160: a flac's key takes audio/flac only
+		"flac":        {link(strings.TrimSuffix(m4a, ".m4a")+".flac", 5, "audio/flac", later), "audio/flac", 5, 204},
+		"flac as m4a": {link(strings.TrimSuffix(m4a, ".m4a")+".flac", 5, "audio/mp4", later), "audio/mp4", 5, 415},
+		// API 1.159: audio up to 300 MB
+		"audio past 50 MB":   {link(wav, MaxUpload+1, "audio/wav", later), "audio/wav", 5, 411}, // the size is let through
+		"audio over the cap": {link(wav, MaxAudioUpload+1, "audio/wav", later), "audio/wav", MaxAudioUpload + 1, 403},
 	} {
 		if got := put(test.target, "hello", test.contentType, test.length); got != test.want {
 			t.Errorf("%s: %d, want %d", name, got, test.want)

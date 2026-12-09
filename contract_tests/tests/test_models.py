@@ -168,6 +168,7 @@ def test_models_list_for_a_user(api):
     m = echo_model(api)
     assert (m["family"], m["title"], m["media"]) == ("echo", TITLE, ["image"]), m
     assert m["runtimes"] == [{"runtime": "fake", "env": "fake"}], m
+    assert m["off"] is False  # API 1.161: the caller's own switch
     variants = {v["id"]: v for v in m["variants"]}
     assert list(variants) == ["tiny", "plus", "gated"], list(variants)
     for vid, v in variants.items():
