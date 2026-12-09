@@ -12,6 +12,11 @@ supported-markers = [
     "sys_platform == 'win32'",
 ]
 
+[[manifest.dependency-metadata]]
+name = "yue2-infer"
+version = "0.1.6"
+requires-dist = ["tiktoken", "soundfile"]
+
 [[package]]
 name = "accelerate"
 version = "1.15.0"
@@ -790,6 +795,9 @@ torch = [
     { name = "torchvision" },
     { name = "transformers" },
 ]
+yue2 = [
+    { name = "yue2-infer" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -838,8 +846,9 @@ requires-dist = [
     { name = "torchsde", marker = "extra == 'seedvr2'", specifier = ">=0.2.6" },
     { name = "torchvision", marker = "extra == 'torch'", specifier = "==0.29.*" },
     { name = "transformers", marker = "extra == 'torch'", specifier = ">=5.23.0,<6" },
+    { name = "yue2-infer", marker = "extra == 'yue2'", git = "https://github.com/multimodal-art-projection/YuE?rev=1116bea76032bee5668e5f097294d082fa0b84f0" },
 ]
-provides-extras = ["torch", "revoice", "seedvr2"]
+provides-extras = ["torch", "revoice", "seedvr2", "yue2"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -3060,6 +3069,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/7e/af/19fbdce41412e1b96825544cc52cd7029d3724655d0988237972f078bd29/yarl-1.25.1-cp314-cp314t-win_amd64.whl", hash = "sha256:734f6e5400352ac4254456003d462866c684703570929cff7a7bde015d0cb371", size = 107386, upload-time = "2026-09-15T19:33:29.009Z" },
     { url = "https://files.pythonhosted.org/packages/2a/99/f6431c8968e89be608d74b28ae2d024521b2953f27dd44e0dece5e04f67a/yarl-1.25.1-cp314-cp314t-win_arm64.whl", hash = "sha256:287e99ff5aa4dc1c7630bfc683ded6f106d756c99dec432a2d7f197a784f51c6", size = 102094, upload-time = "2026-09-15T19:33:31.151Z" },
     { url = "https://files.pythonhosted.org/packages/54/22/318c7980066769c6bcd9221ed2248294f5698811da099013098c670565ed/yarl-1.25.1-py3-none-any.whl", hash = "sha256:681c758b0490f9e96b78e5fa8e8dc6e648e9185bb6eaebe73183c33ea0c445f3", size = 63617, upload-time = "2026-09-15T19:34:59.616Z" },
+]
+
+[[package]]
+name = "yue2-infer"
+version = "0.1.6"
+source = { git = "https://github.com/multimodal-art-projection/YuE?rev=1116bea76032bee5668e5f097294d082fa0b84f0#1116bea76032bee5668e5f097294d082fa0b84f0" }
+dependencies = [
+    { name = "soundfile" },
+    { name = "tiktoken" },
 ]
 
 [[package]]

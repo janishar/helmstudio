@@ -145,7 +145,7 @@ class Consumer:
             log.info("run %s: running (seed %s)", run_id, ctx.seed)
 
             async def output(index: int, body: bytes, *, ext: str, poster=None, last=None, thumb=None, svg=None,
-                             **meta) -> None:  # fmt: skip
+                             score=None, **meta) -> None:  # fmt: skip
                 key = f"{data['output_prefix']}{index}.{ext}"
 
                 async def upload() -> None:
@@ -158,6 +158,10 @@ class Consumer:
                         skey = f"{data['output_prefix']}{index}.svg"
                         await self.store.put(skey, svg, "image/svg+xml")
                         meta.update(format="svg", svg={"key": skey, "bytes": len(svg)})
+                    if score is not None:  # API 1.159: <prefix><n>.abc first (README, YuE2 songs)
+                        akey, (abc, plan) = f"{data['output_prefix']}{index}.abc", score
+                        await self.store.put(akey, abc, "text/plain; charset=utf-8")
+                        meta["score"] = {"key": akey, "bytes": len(abc), "plan": plan}
                     # a video: its poster and last frame first, <prefix><n>.{poster,last}.png at the video's size
                     for name, png in (("poster", poster), ("last", last)):
                         if png is not None:

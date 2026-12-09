@@ -1,0 +1,93 @@
+# YuE2-3B on torch (plan 69): a whole song from a style and lyrics, sung, 48 kHz stereo. Upstream's own inference
+# package (`yue2-infer`, the runner's `yue2` extra at upstream commit 1116bea, in the shared torch env: phase 0) split
+# at its stages: compose (the ABC plan, then the semantic tokens: one 3B model, autoregressive), synth (the same
+# checkpoint's flow-matching expert, 32 midpoint steps) and decode (YuE2-Vae, fp32). The plan's ABC score is kept on the
+# take (API 1.159, `score`). Measured on the M5 Pro 64 GB (tests/test_yue2_golden.py; plan 69, Phase 0 and 3 results).
+# Generates exactly the canonical yue2 fixtures (contracts/fixtures/registry/yue2.*.valid.json; tests/test_yue2.py).
+id: yue2-3b
+family: yue2
+title: YuE2-3B
+media: [audio]
+sound: music                     # API 1.79: its takes are songs (contracts/README.md, Music and sound)
+runtimes:
+  torch: {env: torch, devices: [mps, cuda]}   # MPS measured (experimental upstream); CUDA is upstream's baseline, untested here
+licences:                        # the Models card line (plan 69 decision 5)
+  yue2-cc-by-nc: {title: "CC BY-NC 4.0 · creators may sell songs", url: https://huggingface.co/m-a-p/YuE2-3B}
+model:
+  help: The weights to load.
+  variant: {label: Variant, help: "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-15 GB."}
+  precision: {label: Precision, help: "Fixed: the model in bf16, the VAE in float32 (upstream's preset)."}
+variants:
+  base:
+    dir: YuE2-3B
+    title: YuE2-3B
+    # the files upstream's loader reads (yue2.storage.MODEL_FILES), not the wheels, demo audio or remote code
+    source: {repo: m-a-p/YuE2-3B, revision: 8f24312f187763b9854adeec87e437e2b03bbff1,
+             allow_patterns: [config.json, generation_config.json, yue2_generation_config.json, weights_manifest.json,
+                              model.safetensors, qwen.tiktoken, LICENSE, THIRD_PARTY_NOTICES.md, "licenses/*"],
+             licence: yue2-cc-by-nc, must_accept: true, gated: false, bytes: 7264027913}
+    sources:
+      - {repo: m-a-p/YuE2-Vae, revision: 152733a19ad43aa67e367f9b5503ef8075bb5126, dir: YuE2-Vae,
+         allow_patterns: [config.json, weights_manifest.json, model.safetensors, LICENSE, THIRD_PARTY_NOTICES.md,
+                          "licenses/*"],
+         gated: false, bytes: 530537523}
+components:
+  # one checkpoint, two experts: the autoregressive one (plan, song tokens) and the flow-matching one (synth)
+  model: {files: model.safetensors, dtype: bf16, precision: [bf16]}
+  vae: {dir: YuE2-Vae, files: model.safetensors, dtype: fp32, precision: [fp32]}   # decoder only is loaded
+plan_media: {audio: {duration_s: 30, has_audio: true, in: 0, out: 30}}
+stages:
+  compose:
+    title: Compose
+    component: model
+    help: "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 4,096 tokens or a song over 6 minutes is cut there. A score wired in is sung as it is."
+    uses: [model]
+    inputs: {model: Model, prompt: Text, seed: Seed, score: {type: Text, optional: true}}
+    outputs: {song: Conditioning}
+    params:
+      lyrics: {type: text, label: Lyrics, default: "", min: 0, max: 1400, tags: [verse, chorus, bridge, intro, outro],
+               when: "instrumental == false",
+               help: "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length: about 12 sung lines a minute."}
+      instrumental: {type: bool, label: Instrumental, default: false,
+                     rules: [{when: "instrumental == true && plan == 'off'", error: "Needs a plan"}],
+                     help: "No words: the planned melody moves to an instrument. Listen: not always voice-free."}
+      plan: {type: enum, label: Plan, default: full, enum: [full, melody, "off"],
+             option_help: {full: melody and chords, melody: melody only, "off": "no score, faster"},
+             help: "The score the song follows: Full plans melody and chords, Melody the melody only, Off none (faster, no score to edit)."}
+      guidance: {type: float, label: Guidance, default: 0, auto: true, min: 1, max: 1.5, step: 0.05,
+                 help: "Auto: 1.0 (1.01 with Plan off). Higher follows the style more closely; not a sure gain."}
+    # measured (torch 2.15 MPS, the process footprint every 50 ms, tests/test_yue2_golden.py): 1.7 GB above the
+    # resident 7.25 (a 68 s song); the static KV cache is sized for the whole budget (prefix + 9,000 tokens), so flat
+    peak_gb: "3"
+    stall_s: 300                  # a cancel point every token
+  synth:
+    title: Synth
+    component: model
+    help: "Turns the sound tokens into the VAE's latent with the model's flow-matching expert: 32 midpoint steps from the seed's noise."
+    uses: [model]
+    inputs: {model: Model, song: Conditioning}
+    outputs: {latent: Latent}
+    # measured 1.7 GB above the resident 7.25 at 68 s; grows with the song (the prefix's KV per chunk and the step's
+    # activations): the 6-minute worst case (15.2 GB in all, plan 69) less the weights
+    peak_gb: "8"
+    stall_s: 300                  # a cancel point every half step
+  decode:
+    title: Decode
+    component: vae
+    help: "Turns the latent into 48 kHz stereo with YuE2-Vae (float32, 1,024-frame tiles); a song with a score keeps it on the take."
+    uses: [vae]
+    inputs: {model: Model, latent: Latent}
+    outputs: {audio: Audio}
+    # measured 5.9 GB above the resident 7.25 (a 68 s song): float32 tiles of 1,024 frames (41 s), so flat in length
+    peak_gb: "6"
+    stall_s: 300
+
+# The assistant's recipes (API 1.71, contracts/README.md "Assistant: model guides"): named settings as data, values by
+# <node>.<param>, each checked against its workflow's node schemas (tests/test_guides.py). assistant.md says when.
+recipes:
+  - {name: song, title: Song, workflow: yue2, params: {compose.plan: full, compose.instrumental: false},
+     note: "Style: language, genre, instruments, voice, tempo; lyrics with [Verse] and [Chorus] tags."}
+  - {name: instrumental, title: Instrumental, workflow: yue2, params: {compose.instrumental: true, compose.plan: full},
+     note: "Style starts \"Instrumental,\" and names the lead instrument; the planned melody moves to it."}
+  - {name: fast, title: Fast, workflow: yue2, params: {compose.plan: "off", compose.instrumental: false},
+     note: "No score: faster (about 37 s less on a 2 min song), nothing to edit later."}

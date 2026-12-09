@@ -47,7 +47,7 @@ def split(ctx, params: dict, inputs: dict) -> dict:
         raise RunError(f"{ctx.node}: {TITLES[variant]} is not downloaded: Models")
     if not has_extra(variant):
         raise RunError(
-            "Split stems is not installed: uv sync --extra torch --extra revoice --extra seedvr2 (runner_service)"
+            "Split stems is not installed: uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2 (runner_service)"
         )
     with tempfile.TemporaryDirectory(prefix="stems-") as tmp:
         tmp = Path(tmp)

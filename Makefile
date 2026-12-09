@@ -120,7 +120,7 @@ STACK ?= dev
 SECRETS := $(CURDIR)/deploy/$(if $(filter prod,$(STACK)),secrets-prod,$(if $(filter release,$(STACK)),secrets-release,secrets))
 RUNNER_S3 := $(if $(filter prod,$(STACK)),8435,$${S3_HOST_PORT:-8433})
 # the revoice and seedvr2 extras (plans 47, 48) ride on the torch env's venv: the native env runs their children on it
-UV_RUN_torch := run --extra torch --extra revoice --extra seedvr2
+UV_RUN_torch := run --extra torch --extra revoice --extra seedvr2 --extra yue2
 UV_RUN_mlx := run --project envs/mlx --extra llm
 UV_RUN_native := run
 UV_RUN_code := run --project envs/code

@@ -656,7 +656,7 @@ child's (`phys_footprint`), so the hosts key's `used_gb` shows the run's real us
 
 ## Checking a pack
 
-`cd runner_service && uv sync --extra torch --extra revoice --extra seedvr2 && uv run pytest -q` (test_packs compares the generated values with
+`cd runner_service && uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2 && uv run pytest -q` (test_packs compares the generated values with
 the fixtures); `uv run pytest -m gpu` runs the tests that load real weights. The mlx env:
 `uv sync --project envs/mlx && uv run --project envs/mlx pytest -q`; the ltx goldens:
 `uv run --project envs/mlx python tests/test_ltx_golden.py [case ...] [--reseed]` (stop both runners first; the

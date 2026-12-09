@@ -57,7 +57,7 @@ def setup() -> None:
     extra, not installed here: a runner without them is refused with the fix."""
     if not has_extra():
         raise RunError(
-            "Upscale is not installed: uv sync --extra torch --extra revoice --extra seedvr2 (runner_service)"
+            "Upscale is not installed: uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2 (runner_service)"
         )
     if not (comfyui_src() / child.OK).exists():
         child.fetch_commit(comfyui_src(), COMFYUI_URLS, COMFYUI_REV, "Upscale", "ComfyUI")
