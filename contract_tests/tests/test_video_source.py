@@ -452,8 +452,9 @@ def test_audio_uploads(api, anon):
     }
 
 
-# an m4a's head: ftyp (major M4A, compatible M4A isom mp42) then an empty mdat; studio reads the brand, the runner the file
-M4A = b"\x00\x00\x00\x1cftypM4A \x00\x00\x02\x00M4A isommp42" + b"\x00\x00\x00\x08mdat"
+# an m4a's head: ftyp (major M4A, compatible M4A isom mp42), an empty mdat, an empty moov (no sound track: not Apple
+# Lossless, API 1.160 reads the moov on complete); studio reads the brand, the runner the file
+M4A = b"\x00\x00\x00\x1cftypM4A \x00\x00\x02\x00M4A isommp42" + b"\x00\x00\x00\x08mdat" + b"\x00\x00\x00\x08moov"
 
 
 def test_m4a_uploads(api, anon):
@@ -503,11 +504,11 @@ def test_audio_upload_refusals(api, anon):
     for change, text in (
         (
             {"content_type": "audio/ogg"},
-            "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded",
+            "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded",
         ),
         (
             {"content_type": "image/gif"},
-            "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded",
+            "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded",
         ),
         ({"duration_s": 600.5}, "audio is longer than 600 s"),
         ({"bytes": 314572801}, "audio is larger than 300 MB"),  # API 1.159 (was 50 MB)

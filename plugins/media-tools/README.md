@@ -12,6 +12,9 @@ Every edit makes a **new take** and the original stays; the chat line's Undo del
 | `join_audio` | 2–8 audio takes in order → a new audio take |
 | `frames` | frames of a video (a Timeline export too) at given times, N evenly spaced or at scene changes, at most 8, with timecodes → no take: the Assistant looks at them |
 
+Not a tool: `POST /convert/flac` (API 1.160) takes an audio file as the body (at most 300 MB) and answers its first
+sound as FLAC, lossless. Studio calls it to convert an Apple Lossless m4a upload, which browsers cannot play.
+
 No risk flags: nothing leaves the machine, nothing is deleted, no GPU. It reads and writes takes only through
 studio's plugin API (`/v1/studio/plugin/takes`) with the call's pass (contracts/README.md, "Plugins: takes"): never a
 user token, never the database, never another user's take.

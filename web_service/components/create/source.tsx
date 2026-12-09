@@ -145,7 +145,7 @@ export function takeFacts(t: Take, audioInput = false): string {
   return audioInput ? `sound · ${d}` : `${t.width} × ${t.height} · ${t.video.frames} f · ${d}`;
 }
 
-/** The picker of a media param: the takes it accepts; wav, mp3 or m4a upload for an audio input. */
+/** The picker of a media param: the takes it accepts; wav, mp3, m4a or flac upload for an audio input. */
 function MediaPicker({
   f,
   open,
@@ -1099,7 +1099,7 @@ export function MediaRows({
       type="button"
       aria-haspopup="dialog"
       onClick={() => setPicking(true)}
-      title={audio ? "Audio takes and videos with sound; or upload wav, mp3 or m4a" : undefined}
+      title={audio ? "Audio takes and videos with sound; or upload wav, mp3, m4a or flac" : undefined}
       className="ghost h-8 px-2.5 text-[12px]"
     >
       <Plus size={12} aria-hidden />
@@ -1264,7 +1264,7 @@ export function MediaRows({
               aria-label={`Add ${noun}`}
               title={
                 audio
-                  ? "Audio takes and videos with sound; or upload wav, mp3 or m4a"
+                  ? "Audio takes and videos with sound; or upload wav, mp3, m4a or flac"
                   : `Add ${noun}`
               }
               onClick={() => setPicking(true)}
@@ -1296,7 +1296,7 @@ export function MediaRows({
                 <button
                   type="button"
                   aria-label="Upload"
-                  title="Upload wav, mp3 or m4a"
+                  title="Upload wav, mp3, m4a or flac"
                   disabled={!!up.p}
                   onClick={() => fileInput.current?.click()}
                   className="grid size-7 place-items-center rounded-lg bg-s3 text-t1 hover:bg-s4 disabled:opacity-50"

@@ -54,12 +54,12 @@ var loraKey = regexp.MustCompile(`^u/[0-9a-f-]{36}/loras/[0-9a-f-]{36}\.safetens
 // or (API 1.152) a video upload, u/<owner>/uploads/<take_id>.mp4.
 var importVideoKey = regexp.MustCompile(`^u/[0-9a-f-]{36}/(imports|uploads)/[0-9a-f-]{36}\.mp4$`)
 
-// audioUploadKey is an audio upload's key (API 1.19; m4a from 1.38): u/<owner>/uploads/<take_id>.wav|.mp3|.m4a, its
+// audioUploadKey is an audio upload's key (API 1.19; m4a from 1.38, flac from 1.160): u/<owner>/uploads/<take_id>.wav|.mp3|.m4a|.flac, its
 // type by its extension.
-var audioUploadKey = regexp.MustCompile(`^u/[^/]+/uploads/[^/]+\.(wav|mp3|m4a)$`)
+var audioUploadKey = regexp.MustCompile(`^u/[^/]+/uploads/[^/]+\.(wav|mp3|m4a|flac)$`)
 
 // audioTypes maps an audio upload key's extension to its one content type.
-var audioTypes = map[string]string{"wav": "audio/wav", "mp3": "audio/mpeg", "m4a": "audio/mp4"}
+var audioTypes = map[string]string{"wav": "audio/wav", "mp3": "audio/mpeg", "m4a": "audio/mp4", "flac": "audio/flac"}
 
 // uploadLimit is the cap and the allowed content types of a key: a LoRA key takes application/octet-stream up to
 // 2 GiB, an import's or (1.152) a video upload's .mp4 key video/mp4 up to 2 GiB, an audio upload's key its wav, mp3 or m4a type up to 300 MB, any

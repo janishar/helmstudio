@@ -153,6 +153,7 @@ func Run() error {
 		remoteModels:  env.RemoteModels,
 		pluginDirs:    env.PluginDirs,
 		userPluginDir: env.UserPluginDir,
+		mediaTools:    env.MediaToolsURL,
 		// a provider test makes one or two HTTP calls in pipelines: 30 s (API 1.15)
 		providerTest: func(ctx context.Context, req message.ProviderTestRequest) (message.ProviderTestReply, error) {
 			var reply message.ProviderTestReply

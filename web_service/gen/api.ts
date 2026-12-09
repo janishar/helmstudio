@@ -1396,11 +1396,11 @@ export interface paths {
         /**
          * Start an upload; answers a signed files_service URL to PUT the bytes to
          * @description Stores a pending take (source `upload`, invisible until completed) and signs a single-use `PUT` link for the
-         *     key `u/<caller>/uploads/<take_id>.<png|jpg|webp|wav|mp3|m4a>`, valid 15 minutes (`PUT /files/{path}`): `image/png`,
-         *     `image/jpeg`, `image/webp` and, from 1.19, `audio/wav` and `audio/mpeg`, from 1.38 `audio/mp4` (an m4a; an
+         *     key `u/<caller>/uploads/<take_id>.<png|jpg|webp|wav|mp3|m4a|flac>`, valid 15 minutes (`PUT /files/{path}`): `image/png`,
+         *     `image/jpeg`, `image/webp` and, from 1.19, `audio/wav` and `audio/mpeg`, from 1.38 `audio/mp4` (an m4a), from 1.160 `audio/flac` (an
          *     audio take; `duration_s` required, at most 600 s), at most 50 MB (52428800 bytes); from 1.159 audio at most
          *     300 MB (314572800 bytes: a 600 s 48 kHz stereo float WAV). 422 for any other type or size ("only png, jpeg and
-         *     webp images, wav, mp3 and m4a audio or mp4 video can be uploaded", "file is larger than 50 MB", from 1.159
+         *     webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded" (1.160; was "wav, mp3 and m4a"), "file is larger than 50 MB", from 1.159
          *     "audio is larger than 300 MB", "audio is longer than 600 s"). A pending upload not completed within an hour is discarded. From 1.38 the web
          *     optimises a file before this call (contracts/README.md, Optimised uploads): `bytes` is the file it uploads.
          *     From 1.152 `video/mp4` (a video take, alpha.13 row 3): `width`, `height` and `video` (its length at most 600 s,
@@ -1456,12 +1456,19 @@ export interface paths {
          *     Thumbnails); until then `thumb_url` signs the original. 409 "upload not received" when the object is not there yet (PUT it, then call again). 422 when a check
          *     fails ("size differs from the declared bytes", "not a valid png image", "image is larger than 16384 px",
          *     "image is larger than 50 MP"; from 1.19 audio: the header must be RIFF/WAVE, or an ID3v2 tag or MPEG audio frame
-         *     sync, from 1.38 an `ftyp` box whose major or a compatible brand is `M4A `, else "not a valid wav file" / "not
-         *     a valid mp3 file" / "not a valid m4a file"; the take is `kind: audio`, `width` / `height` null,
+         *     sync, from 1.38 an `ftyp` box whose major or a compatible brand is `M4A `, from 1.160 `fLaC` at 0 for a flac, else
+         *     "not a valid wav file" / "not a valid mp3 file" / "not a valid m4a file" / "not a valid flac file"; the take is `kind: audio`, `width` / `height` null,
          *     `audio.duration_s` as declared; from 1.152 a video: its poster as an image, then the MP4's `moov` box must
          *     hold an H.264 video track of at most 600 s, else "not an MP4 file" / "not an H.264 MP4" / "video is longer
          *     than 600 s", and the take gets the file's size, duration, fps, frames and sound, not the declared ones): the
          *     upload is discarded and its take_id is 404 from then on. Calling it again after success answers the same take.
+         *     From 1.160 an m4a whose sound is Apple Lossless (ALAC: browsers cannot play it) is converted losslessly to FLAC
+         *     before the take is shown (studio sends it to the stack's media-tools, ffmpeg `-c:a flac`): the take's file is
+         *     then `u/<caller>/uploads/<take_id>.flac`, `content_type` `audio/flac`, `bytes` the FLAC's, `audio.duration_s`
+         *     the FLAC's own length (not the declared one; over 600 s is 422 "audio is longer than 600 s"); the m4a is
+         *     deleted. An AAC m4a is kept as it is. A file ffmpeg cannot decode is 422 "Couldn't convert Apple Lossless" and
+         *     discards the upload; a conversion that fails on the way (media-tools or the store not reachable, its time
+         *     limit) is 503 "Couldn't convert Apple Lossless; try again" and keeps the upload pending: call again.
          */
         post: operations["studioCompleteUpload"];
         delete?: never;
@@ -7512,10 +7519,10 @@ export interface components {
             /** @description the file's name; only its base name (without extension) is kept, as the title */
             filename: string;
             /**
-             * @description from 1.19 also WAV and MP3 (an audio take), from 1.38 m4a (AAC in MP4), from 1.152 MP4 (a video take)
+             * @description from 1.19 also WAV and MP3 (an audio take), from 1.38 m4a (AAC in MP4), from 1.160 FLAC, from 1.152 MP4 (a video take)
              * @enum {string}
              */
-            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
+            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "audio/flac" | "video/mp4";
             /** @description an image at most 52428800 (50 MB); audio at most 314572800 (300 MB, from 1.159; was 50 MB); a video at most 2 GB (from 1.152) */
             bytes: number;
             /** @description from 1.152, a video only (required then): its upright width */
@@ -11074,8 +11081,11 @@ export interface components {
             input: Record<string, never>;
             title: string;
             kind: components["schemas"]["TakeKind"];
-            /** @enum {string} */
-            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
+            /**
+             * @description audio/flac from 1.160
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "audio/flac" | "video/mp4";
             /** @description an image at most 52428800 (50 MB); audio at most 314572800 (300 MB, from 1.159; was 50 MB); a video at most 2 GB */
             bytes: number;
             /** @description an image's or a video's */
