@@ -98,6 +98,8 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Prebuilt h3 and zonos3 for the release build** (~9 min per release saved): dropped (owner, 2026-12-09: "drop this not worth optimization").
+
 - **Compact Create player on short windows** (~650 px tall): the 300 px player minimum (alpha.12 row 43) leaves the composer scrolling 71-141 px there after alpha.14 row 9. Owner, 2026-12-09: "ignore this".
 
 - **Image → SVG and Vector follow-ups** (owner, 2026-12-09: "svg in backlog"; found in the user test): drop a full-size
