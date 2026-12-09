@@ -1464,8 +1464,11 @@ export interface paths {
          *     upload is discarded and its take_id is 404 from then on. Calling it again after success answers the same take.
          *     From 1.160 an m4a whose sound is Apple Lossless (ALAC: browsers cannot play it) is converted losslessly to FLAC
          *     before the take is shown (studio sends it to the stack's media-tools, ffmpeg `-c:a flac`): the take's file is
-         *     then `u/<caller>/uploads/<take_id>.flac`, `content_type` `audio/flac`, `bytes` the FLAC's; the m4a is deleted.
-         *     An AAC m4a is kept as it is. A failed conversion is 422 "Couldn't convert Apple Lossless" and discards the upload.
+         *     then `u/<caller>/uploads/<take_id>.flac`, `content_type` `audio/flac`, `bytes` the FLAC's, `audio.duration_s`
+         *     the FLAC's own length (not the declared one; over 600 s is 422 "audio is longer than 600 s"); the m4a is
+         *     deleted. An AAC m4a is kept as it is. A file ffmpeg cannot decode is 422 "Couldn't convert Apple Lossless" and
+         *     discards the upload; a conversion that fails on the way (media-tools or the store not reachable, its time
+         *     limit) is 503 "Couldn't convert Apple Lossless; try again" and keeps the upload pending: call again.
          */
         post: operations["studioCompleteUpload"];
         delete?: never;

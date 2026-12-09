@@ -1,14 +1,18 @@
 """Uploads: POST /uploads, PUT the bytes to the signed /files link, complete; the checks on each step."""
 
 import io
+import shutil
 import subprocess
 import wave
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlsplit
 
+import pytest
 from helpers import NO_SUCH_ID, STUDIO, all_takes, ok, png_bytes, upload
 from PIL import Image
 from test_thumbs import facts_of
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="no ffmpeg to make the sounds")
 
 
 def start(client, data: bytes, filename: str = "tiny photo.png", ct: str = "image/png") -> dict:
@@ -241,6 +245,7 @@ def sound(tmp_path, name: str, *codec: str) -> bytes:
     return out.read_bytes()
 
 
+@needs_ffmpeg
 def test_a_flac_upload_plays(api, anon, tmp_path):
     """API 1.160: a FLAC is an audio take as it is: served as audio/flac, its facts read."""
     data = sound(tmp_path, "a.flac")
@@ -256,11 +261,13 @@ def test_a_flac_upload_plays(api, anon, tmp_path):
     assert abs(f["seconds"] - 2.0) < 0.05 and f["lufs"] > -40, f
 
 
+@needs_ffmpeg
 def test_an_apple_lossless_m4a_comes_out_as_flac_an_aac_one_unchanged(api, anon, tmp_path):
     """API 1.160: complete converts an ALAC m4a to FLAC (media-tools, lossless) before showing it; AAC stays m4a."""
     alac = sound(tmp_path, "alac.m4a", "-c:a", "alac")
-    take = upload(api, anon, alac, "lossless.m4a", content_type="audio/mp4", duration_s=2.0)
+    take = upload(api, anon, alac, "lossless.m4a", content_type="audio/mp4", duration_s=1.0)
     assert (take["content_type"], take["title"]) == ("audio/flac", "lossless"), take
+    assert take["audio"]["duration_s"] == 2.0  # the FLAC's own length, not the declared one
     r = anon.get(take["url"])
     assert (
         r.status_code == 200
@@ -285,6 +292,7 @@ def test_an_apple_lossless_m4a_comes_out_as_flac_an_aac_one_unchanged(api, anon,
     assert r.headers["content-type"] == "audio/mp4" and r.content == aac
 
 
+@needs_ffmpeg
 def test_a_broken_apple_lossless_m4a_is_refused(api, anon, tmp_path):
     """An ALAC m4a without its decoder config (ffmpeg cannot decode it): 422 "Couldn't convert Apple Lossless", then
     404."""

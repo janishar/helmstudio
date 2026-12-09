@@ -274,6 +274,14 @@ def test_flac_in_and_apple_lossless_to_flac(st, tmp_path):
         with pytest.raises(urllib.error.HTTPError) as e:
             urllib.request.urlopen(urllib.request.Request(url, b"not audio", method="POST"))
         assert e.value.code == 422
+        bad = bytearray(alac)
+        at = bad.index(
+            b"alac", bad.index(b"alac") + 4
+        )  # the decoder config box: ffmpeg cannot decode it
+        bad[at : at + 4] = b"xxxx"
+        with pytest.raises(urllib.error.HTTPError) as e:
+            urllib.request.urlopen(urllib.request.Request(url, bytes(bad), method="POST"))
+        assert e.value.code == 422
     finally:
         srv.shutdown()
 

@@ -633,17 +633,28 @@ func testM4A(codec string) []byte {
 		box("moov", box("mvhd", be(0, 0, 0, 1000, 2000), make([]byte, 80)), trak)}, nil)
 }
 
+// testFLAC: a FLAC's header (fLaC and STREAMINFO: 44.1 kHz stereo 16-bit, samples long), then size zero bytes.
+func testFLAC(samples uint64, size int) []byte {
+	info := make([]byte, 34)
+	rate := uint32(44100)
+	info[10], info[11] = byte(rate>>12), byte(rate>>4)
+	info[12] = byte(rate&0x0f)<<4 | 1<<1 // stereo; 16 bits: (15 >> 4) in the last bit is 0
+	info[13] = 0xf<<4 | byte(samples>>32)
+	binary.BigEndian.PutUint32(info[14:18], uint32(samples))
+	return append(append([]byte("fLaC\x80\x00\x00\x22"), info...), make([]byte, size)...)
+}
+
 // API 1.160: a FLAC uploads as it is; an Apple Lossless m4a becomes the FLAC media-tools answers (the m4a deleted), an
 // AAC m4a stays, a failed conversion is 422 "Couldn't convert Apple Lossless" and discards the upload.
 func TestLosslessUploads(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	flac := append([]byte("fLaC"), make([]byte, 60)...)
-	fail := false
+	flac := testFLAC(3*44100, 60) // 3 s, where 2 s were declared
+	answer := 200
 	tools := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		in, _ := io.ReadAll(r.Body)
-		if r.URL.Path != "/convert/flac" || fail || !bytes.Equal(in, testM4A("alac")) {
-			http.Error(w, `{"detail":"no"}`, 500)
+		if r.URL.Path != "/convert/flac" || answer != 200 || !bytes.Equal(in, testM4A("alac")) {
+			http.Error(w, `{"detail":"no"}`, answer)
 			return
 		}
 		_, _ = w.Write(flac)
@@ -679,7 +690,8 @@ func TestLosslessUploads(t *testing.T) {
 	}
 	up, key = put("audio/mp4", testM4A("alac"))
 	take, err := f.service.CompleteUpload(ctx, callerA, up.TakeID)
-	if err != nil || take.ContentType != "audio/flac" || take.Bytes != int64(len(flac)) || keyOf(take.ID) != strings.TrimSuffix(key, ".m4a")+".flac" {
+	if err != nil || take.ContentType != "audio/flac" || take.Bytes != int64(len(flac)) || keyOf(take.ID) != strings.TrimSuffix(key, ".m4a")+".flac" ||
+		take.Audio == nil || take.Audio.DurationS != 3 {
 		t.Fatal("alac", take, err)
 	}
 	if _, err := f.store.Stat(ctx, key); !errors.Is(err, storage.ErrNotFound) {
@@ -692,7 +704,16 @@ func TestLosslessUploads(t *testing.T) {
 	if take, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); err != nil || take.ContentType != "audio/mp4" || keyOf(take.ID) != key {
 		t.Fatal("aac", take, err)
 	}
-	fail = true
+	answer = 500 // on the way: 503, the upload kept, then a retry converts it
+	up, _ = put("audio/mp4", testM4A("alac"))
+	if _, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); status(err) != 503 || err.Error() != "Couldn't convert Apple Lossless; try again" {
+		t.Fatal("a conversion failed on the way", err)
+	}
+	answer = 200
+	if take, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); err != nil || take.ContentType != "audio/flac" {
+		t.Fatal("the retry", take, err)
+	}
+	answer = 422 // media-tools cannot decode it: 422, discarded
 	up, _ = put("audio/mp4", testM4A("alac"))
 	if _, err := f.service.CompleteUpload(ctx, callerA, up.TakeID); status(err) != 422 || err.Error() != "Couldn't convert Apple Lossless" {
 		t.Fatal("a failed conversion", err)

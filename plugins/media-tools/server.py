@@ -521,14 +521,21 @@ def answer(tool: str, body, headers) -> tuple[int, dict]:
 
 CONVERT_IN = 300 << 20  # an audio upload's cap (API 1.159)
 CONVERT_BUDGET = 280.0  # studio waits 300 s
+SCRATCH = (
+    os.environ.get("MEDIA_TOOLS_SCRATCH") or None
+)  # disk for a conversion (the stack's /tmp is memory)
 
 
 def to_flac(src: Path, out: Path) -> None:
-    """src's first sound as FLAC (lossless; sample rate, channels and bit depth kept). Fail 422 when it has none."""
+    """src's first sound as FLAC (lossless; sample rate, channels and bit depth kept). Fail 422 when it has none or
+    ffmpeg cannot decode it (the file's fault: studio refuses the upload); 500 only on the time limit (try again)."""
     if not probe(src)["audio"]:
         raise Fail(422, "the file has no sound")
-    run(["-protocol_whitelist", "file", "-i", str(src), "-map", "0:a:0", "-vn", "-c:a", "flac", "-f", "flac", str(out)],
-        time.monotonic() + CONVERT_BUDGET)  # fmt: skip
+    try:
+        run(["-protocol_whitelist", "file", "-i", str(src), "-map", "0:a:0", "-vn", "-c:a", "flac", "-f", "flac",
+             str(out)], time.monotonic() + CONVERT_BUDGET)  # fmt: skip
+    except Fail as e:
+        raise Fail(500 if "too long" in e.detail else 422, e.detail) from None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -555,7 +562,7 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < n <= CONVERT_IN:
             return self.reply(413, {"detail": "the file is empty or larger than 300 MB"})
         try:
-            with tempfile.TemporaryDirectory(prefix="media-tools-") as tmp:
+            with tempfile.TemporaryDirectory(prefix="media-tools-", dir=SCRATCH) as tmp:
                 os.chmod(tmp, 0o700)
                 src, out = Path(tmp) / "in", Path(tmp) / "out.flac"
                 with src.open("wb") as f:

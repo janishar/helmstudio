@@ -951,7 +951,10 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   From 1.160 FLAC (`audio/flac`) too, and an Apple Lossless (ALAC) m4a, which browsers cannot play, is converted on
   complete: studio streams it to media-tools (`POST /convert/flac`, ffmpeg `-c:a flac`, lossless), stores the result
   as `u/<owner>/uploads/<take_id>.flac` (`audio/flac`), deletes the m4a and only then shows the take; an AAC m4a stays
-  as it is; a failure is 422 "Couldn't convert Apple Lossless" (owner 2026-12-09: "accept").
+  as it is; `audio.duration_s` becomes the FLAC's (STREAMINFO), not the declared one. A file ffmpeg cannot decode is 422
+  "Couldn't convert Apple Lossless" (discarded); a failure on the way is 503 "Couldn't convert Apple Lossless; try
+  again" (kept pending, call complete again). media-tools converts in a disk volume, not its memory /tmp (owner
+  2026-12-09: "accept").
 - **Video uploads** (API 1.152; alpha.13 row 3, backlog "Video uploads from the browser"). `content_type: video/mp4`
   with `width`, `height` and `video {duration_s ≤ 600, fps, frames, has_audio, poster {content_type, bytes, width,
   height}}`, at most 2 GB. The key is `u/<owner>/uploads/<take_id>.mp4` (files_service takes `video/mp4` there and on

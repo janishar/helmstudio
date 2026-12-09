@@ -81,4 +81,10 @@ func TestSoundCodec(t *testing.T) {
 		checkAudio([]byte("RIFF\x00\x00\x00\x00WAVE"), "audio/flac") != "not a valid flac file" {
 		t.Error("flac header")
 	}
+	if sec, ok := flacSeconds(testFLAC(2*44100+22050, 0)); !ok || sec != 2.5 {
+		t.Error("flac length", sec, ok)
+	}
+	if _, ok := flacSeconds(testFLAC(0, 0)); ok {
+		t.Error("an unknown length")
+	}
 }

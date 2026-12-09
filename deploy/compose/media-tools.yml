@@ -9,12 +9,17 @@ services:
     image: ${IMAGE_PREFIX:-helmstudio/}media-tools:${IMAGE_TAG:-dev}
     environment:
       HELM_API_URL: http://kong:8000                  # the stack inside the network: /v1/studio/plugin/* and /files/*
+      MEDIA_TOOLS_SCRATCH: /scratch                   # API 1.160: /convert/flac works on disk (300 MB in + out)
     restart: unless-stopped
     mem_limit: 512m                                   # ffmpeg on one 1080p video at a time; idle ~20 MB
     read_only: true
     tmpfs: [/tmp]                                     # each call's work folder
+    volumes: [media-tools-scratch:/scratch]           # disk, not memory: an upload's conversion never counts in mem_limit
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8422/health', timeout=2)"]
       interval: 5s
       timeout: 3s
       retries: 20
+
+volumes:
+  media-tools-scratch:
