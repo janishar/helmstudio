@@ -98,6 +98,8 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Compact Create player on short windows** (~650 px tall): the 300 px player minimum (alpha.12 row 43) leaves the composer scrolling 71-141 px there after alpha.14 row 9. Owner, 2026-12-09: "ignore this".
+
 - **Image → SVG and Vector follow-ups** (owner, 2026-12-09: "svg in backlog"; found in the user test): drop a full-size
   white background rectangle when cleaning an SVG (the cat sat in a white box on Vector's paper); the take's read-only
   SVG code view with Copy and an SVG download (Download gives the PNG today); Vector's "Writing 0.0 s" step time.
