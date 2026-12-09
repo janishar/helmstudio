@@ -578,8 +578,9 @@ export const styleAsText = (v: string) => v.includes("\n") || v.length > 300;
 /** Text to Tags: split at the commas, trimmed, empties dropped (Tags to Text keeps the value: already joined). */
 export const textToTags = (v: string) => styleTags(v).join(", ");
 
-/** The Tags | Text mode a song's style shows: chosen again whenever `value` is set from outside (Retry, Use these
- * settings, the Assistant); a pick by hand (`pick`) or the user's own typing (`own`) holds until then. */
+/** The Tags | Text mode a song's style shows: chosen again when `value` is set from outside to a different value
+ * (Retry, Use these settings, the Assistant, a preset, Undo); a pick by hand or the user's own typing (`own`) holds
+ * until then. The same value set again keeps the pick (nothing the model gets changes). */
 export function useStyleMode(value: string) {
   const [s, setS] = useState(() => ({ v: value, text: styleAsText(value) }));
   // set from outside: choose again (state adjusted while rendering, React's pattern for props that change)
@@ -591,14 +592,24 @@ export function useStyleMode(value: string) {
   };
 }
 
-/** Sizes `box` to its text, 2 lines to 8 (21px each), then it scrolls inside. A sibling ahead of Expand, so its
- * layout effect runs first and Expand measures the final height. */
+/** Sizes `box` to its text, 2 lines to 8 (21px each), then it scrolls inside; again when its width changes. Put it
+ * after the textarea (its ref is attached in tree order during the layout phase) and ahead of Expand, so Expand
+ * measures the final height. */
 function Grow({ box, value }: { box: React.RefObject<HTMLTextAreaElement | null>; value: string }) {
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    el.style.setProperty("height", "auto");
-    el.style.setProperty("height", `${Math.min(168, Math.max(42, el.scrollHeight))}px`);
+    let w = -1;
+    const fit = () => {
+      if (el.clientWidth === w) return; // a height change of its own is no reason to measure again
+      w = el.clientWidth;
+      el.style.setProperty("height", "auto");
+      el.style.setProperty("height", `${Math.min(168, Math.max(42, el.scrollHeight))}px`);
+    };
+    fit();
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
   }, [box, value]);
   return null;
 }
@@ -642,23 +653,6 @@ export function StyleField({
   );
   const field = mode.text ? (
     <div className="group relative flex flex-col gap-1 rounded-xl bg-s1 pt-[3px] pr-[3px] pb-2 pl-2.5">
-      <Grow box={ta} value={value} />
-      <div className="flex items-center">
-        <span className="grow" />
-        <span className="relative mr-1.5 size-7">
-          <Expand
-            title="Style"
-            value={value}
-            box={ta}
-            maxLength={maxLength}
-            placeholder="Style"
-            editor={(p) => (
-              <textarea {...p} value={value} onChange={(e) => put(e.target.value)} />
-            )}
-          />
-        </span>
-        {toggle}
-      </div>
       <textarea
         ref={ta}
         id={id}
@@ -674,6 +668,24 @@ export function StyleField({
         }}
         className="block w-full resize-none overflow-y-auto border-0 bg-transparent p-0 pr-3.5 text-[15px] leading-[21px] text-t1b outline-0 placeholder:text-t2"
       />
+      {/* after the textarea: its ref is set by now, so Grow and Expand measure it (the bar shows first by order) */}
+      <Grow box={ta} value={value} />
+      <div className="order-first flex items-center">
+        <span className="grow" />
+        <span className="relative mr-1.5 size-7">
+          <Expand
+            title="Style"
+            value={value}
+            box={ta}
+            maxLength={maxLength}
+            placeholder="Style"
+            editor={(p) => (
+              <textarea {...p} value={value} onChange={(e) => put(e.target.value)} />
+            )}
+          />
+        </span>
+        {toggle}
+      </div>
     </div>
   ) : (
     <div className="flex items-center gap-2">
@@ -682,7 +694,15 @@ export function StyleField({
           id={id}
           value={value}
           onChange={put}
-          onLong={(v) => put(v, true)}
+          onLong={(v) => {
+            put(v, true);
+            // the Tags line had the focus: the Text box takes it, the caret at the end
+            requestAnimationFrame(() => {
+              const el = ta.current;
+              el?.focus();
+              el?.setSelectionRange(v.length, v.length);
+            });
+          }}
           maxLength={maxLength}
           invalid={invalid}
           describedBy={describedBy}

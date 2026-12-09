@@ -2,8 +2,9 @@
 // A song's style as Tags or Text (components/create/prompt.tsx StyleField; RedesignCreateDeep CD3b, CD3c): the auto
 // choice, a pick by hand holding until the value is set from outside, Tags off on a line break, the conversions and
 // the count from 90% of the max.
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { useState } from "react";
 import { StyleField, styleAsText, textToTags } from "@/components/create/prompt";
 
@@ -11,7 +12,11 @@ beforeAll(() => {
   globalThis.requestAnimationFrame ??= (f: FrameRequestCallback) =>
     setTimeout(() => f(0), 0) as unknown as number;
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 let current = "";
 function Field({ initial = "" }: { initial?: string }) {
@@ -121,5 +126,58 @@ describe("StyleField", () => {
     expect(screen.queryByText("3599 / 4000")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText("Style"), { target: { value: "x".repeat(3712) } });
     expect(screen.getByText("3712 / 4000")).toBeTruthy();
+  });
+
+  it("grows to its text on first showing Text, and Expand shows (review: refs attach in tree order)", () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(500);
+    render(<Field initial={"Intro\nVerse\nChorus"} />);
+    const box = screen.getByPlaceholderText("Style") as HTMLTextAreaElement;
+    expect(box.style.height).toBe("168px");
+    expect(btn("Expand").className).not.toMatch(/opacity-0/);
+  });
+
+  it("grows on a toggle to Text with the same value", () => {
+    vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(100);
+    render(<Field initial="lo-fi, piano" />);
+    fireEvent.click(btn("Text"));
+    expect((screen.getByPlaceholderText("Style") as HTMLTextAreaElement).style.height).toBe("100px");
+  });
+
+  it("measures again when its width changes", () => {
+    let fire = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          fire = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const h = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(63);
+    render(<Field initial={"a\nb\nc"} />);
+    const box = screen.getByPlaceholderText("Style") as HTMLTextAreaElement;
+    expect(box.style.height).toBe("63px");
+    h.mockReturnValue(105);
+    vi.spyOn(box, "clientWidth", "get").mockReturnValue(200);
+    fire();
+    expect(box.style.height).toBe("105px");
+  });
+
+  it("a long paste into Tags gives the Text box the focus, the caret at the end", async () => {
+    render(<Field initial="lo-fi" />);
+    const input = screen.getByRole("textbox");
+    input.focus();
+    fireEvent.paste(input, { clipboardData: { getData: () => "Intro: soft\nVerse: drums" } });
+    const box = screen.getByPlaceholderText("Style") as HTMLTextAreaElement;
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(box.selectionStart).toBe(box.value.length);
+  });
+
+  it("a turned-off Seg option is faded and does not light up on hover", () => {
+    const css = readFileSync(`${process.cwd()}/app/globals.css`, "utf8").replace(/\s+/g, " ");
+    expect(css).toContain('.seg :is(button, a)[aria-disabled="true"] { opacity: 0.5; cursor: default; }');
+    expect(css).toContain('.seg :is(button, a)[aria-disabled="true"]:hover { color: var(--t2); }');
   });
 });

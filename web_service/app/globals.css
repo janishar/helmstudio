@@ -6906,7 +6906,11 @@ li:is(:hover, :focus-within) > .tmore,
   height: 28px;
   padding: 0 10px;
 }
-.seg.sts button[aria-disabled="true"] {
+/* a Seg option turned off (Seg's `off`): faded, no hover */
+.seg :is(button, a)[aria-disabled="true"] {
   opacity: 0.5;
   cursor: default;
+}
+.seg :is(button, a)[aria-disabled="true"]:hover {
+  color: var(--t2);
 }
