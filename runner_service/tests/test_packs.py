@@ -33,6 +33,7 @@ def test_readme_example_generates_the_canonical_qwen_image_nodes(tmp_path, monke
         "stable-audio-3",
         "mmaudio",
         "ace-step",
+        "yue2",
     ],
 )
 def test_real_torch_packs_match_the_fixtures(family):

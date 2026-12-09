@@ -3,6 +3,7 @@ import { api, ApiError, errorText, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { audioFormat } from "@/lib/media";
 import { optimise, type Limits, type Optimised, type Step } from "@/lib/optimise";
+import { actionOffers } from "@/lib/source";
 import { prettyModel } from "@/lib/workflow";
 
 type Take = S<"Take">;
@@ -327,7 +328,10 @@ export function splitOffers(t: Take, offers: S<"TakeOffer">[]) {
     };
   }
   if (t.kind !== "audio") return { edits: [], rest: offers };
-  const edits = EDITS.flatMap((a) => offers.find((o) => o.action === a) ?? []);
+  // the take's own family's edit first, else YuE2's (plan 69: Cover… on a MiniMax take opens YuE2 Cover)
+  const own = offers.find((o) => o.workflow_id === t.made_with?.workflow_id)?.family;
+  const by = actionOffers(offers, EDITS, own);
+  const edits = EDITS.flatMap((a) => by[a] ?? []);
   // every edit offer stays out of Use in (a second family's Repaint too), as on Create's menu
   return { edits, rest: offers.filter((o) => !o.action || !EDITS.includes(o.action)) };
 }

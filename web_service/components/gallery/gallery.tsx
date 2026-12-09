@@ -46,6 +46,7 @@ import {
   openTakeDialog,
   saveAsItem,
   svgDownload,
+  scoreItem,
   takeActions,
   takeGroups,
   TakeButtons,
@@ -1254,6 +1255,7 @@ export function Gallery({
             icon: Wand2,
             onPick: () => openOffer(o),
           })),
+          scoreItem(t), // plan 69 phase 5: after Extend…
           alone && {
             id: "take.sound_only",
             label: "Sound only",
@@ -2555,6 +2557,14 @@ export function TakePanel({
           }
         >
           <p className="mono m-0 text-meta break-words whitespace-pre-line text-t2">{lyrics}</p>
+        </Fold>
+      )}
+
+      {t.score && scoreItem(t) && (
+        // plan 69 phase 5: a YuE2 take's score, Edit score… opens the Score editor
+        <Fold name="Score">
+          <Row label="Plan" value={t.score.plan === "melody" ? "Melody" : "Full"} />
+          <TakeButtons items={[scoreItem(t) as MenuItem]} />
         </Fold>
       )}
 

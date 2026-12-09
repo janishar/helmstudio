@@ -82,7 +82,7 @@ def setup() -> None:
     runner's revoice extra, not installed here: a runner without them is refused with the fix."""
     if not has_extra():
         raise RunError(
-            "Revoice is not installed: uv sync --extra torch --extra revoice --extra seedvr2 (runner_service)"
+            "Revoice is not installed: uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2 (runner_service)"
         )
     if not (seedvc_src() / OK).exists():
         fetch_seedvc(seedvc_src())

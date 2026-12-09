@@ -744,14 +744,17 @@ export function LyricsBox({
   instrumental,
   hidden,
   error,
+  max,
 }: {
   id: string;
   label: string;
   tags: string[];
+  /** the param's cap: the box stops there and counts under the text ("3,812 / 4,000", `warn` in the last 100) */
+  max?: number;
   value: string;
   onChange: (v: string) => void;
-  /** the Instrumental switch, when the model has one */
-  instrumental?: { on: boolean; set: (on: boolean) => void };
+  /** the Instrumental switch, when the model has one (`why`: a rule refuses it now: greyed, the reason on hover) */
+  instrumental?: { on: boolean; set: (on: boolean) => void; why?: string };
   /** Instrumental is on: the text is not sent, so not shown */
   hidden?: boolean;
   error?: string;
@@ -814,8 +817,10 @@ export function LyricsBox({
               role="switch"
               aria-checked={instrumental.on}
               aria-label="Instrumental"
-              onClick={() => instrumental.set(!instrumental.on)}
-              className="flex h-[22px] w-9 shrink-0 rounded-full border border-line p-0.5"
+              aria-disabled={instrumental.why ? true : undefined}
+              title={instrumental.why}
+              onClick={() => !instrumental.why && instrumental.set(!instrumental.on)}
+              className={`flex h-[22px] w-9 shrink-0 rounded-full border border-line p-0.5 ${instrumental.why ? "cursor-not-allowed opacity-45" : ""}`}
               style={{ background: instrumental.on ? "var(--a2)" : "var(--s1)" }}
             >
               <span
@@ -853,6 +858,7 @@ export function LyricsBox({
             // follows), Expand opens it big
             rows={6}
             value={value}
+            maxLength={max}
             placeholder="[verse] the words, a line each"
             aria-invalid={!!error || undefined}
             style={
@@ -875,12 +881,21 @@ export function LyricsBox({
             title={label}
             value={value}
             box={ta}
+            maxLength={max}
             placeholder="[verse] the words, a line each"
             editor={(p) => (
               <textarea {...p} value={value} onChange={(e) => onChange(e.target.value)} />
             )}
           />
         </div>
+      )}
+      {!hidden && max != null && (
+        <span
+          aria-live="polite"
+          className={`mono self-end text-[12px] ${value.length >= max - 100 ? "font-semibold text-warn" : "text-t2"}`}
+        >
+          {value.length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+        </span>
       )}
       {hidden && instrumental?.on && (
         <span aria-hidden className="py-1 text-[14px] text-t2">

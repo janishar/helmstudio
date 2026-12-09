@@ -48,13 +48,14 @@ type MixRegenerate struct {
 	Variant      *string  `json:"variant"`
 	Takes        *int     `json:"takes"`
 	Track        *string  `json:"track"` // API 1.156: new_part's part (Lego)
+	Plan         *string  `json:"plan"`  // API 1.162: YuE2 Cover's plan (melody, full)
 }
 
 // RegenModes, RegenVias, RegenVariants and LegoTracks are MixRegenerate's values.
 var (
 	RegenModes    = []string{"repaint", "cover", "new_take", "new_part"}
 	RegenVias     = []string{"song", "stem", "lego"}
-	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft", "base-2b", "xl-base"}
+	RegenVariants = []string{"turbo-2b", "xl-turbo", "xl-sft", "base-2b", "xl-base", "yue2"} // yue2: API 1.162
 	LegoTracks    = []string{"vocals", "backing_vocals", "drums", "bass", "guitar", "keyboard", "percussion", "strings",
 		"synth", "fx", "brass", "woodwinds"}
 )
@@ -83,13 +84,15 @@ func (b *MixRegenerate) Validate() string {
 	case b.Via != nil && !slices.Contains(RegenVias, *b.Via):
 		return "via is song, stem or lego"
 	case b.Variant != nil && !slices.Contains(RegenVariants, *b.Variant):
-		return "variant is turbo-2b, xl-turbo, xl-sft, base-2b or xl-base"
+		return "variant is turbo-2b, xl-turbo, xl-sft, base-2b, xl-base or yue2"
 	case b.Variant != nil && strings.HasSuffix(*b.Variant, "base") && b.Mode != "new_part" && (b.Via == nil || *b.Via != "lego"):
 		return "variant is turbo-2b, xl-turbo or xl-sft"
 	case b.Takes != nil && *b.Takes != 1 && *b.Takes != 2:
 		return "takes is 1 or 2"
 	case b.Text != nil && len([]rune(*b.Text)) > 2000:
 		return "text is at most 2000 characters"
+	case b.Plan != nil && *b.Plan != "melody" && *b.Plan != "full":
+		return "plan is melody or full"
 	}
 	for i, c := range b.Clips {
 		if slices.Contains(b.Clips[:i], c) {
@@ -115,6 +118,7 @@ type MixRegen struct {
 	EstimateS float64   `json:"estimate_s"`
 	Error     *string   `json:"error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	Model     string    `json:"-"` // the model it runs (the Assistant's card): an ACE-Step variant or yue2
 }
 
 // MixTake is a take the document names, as the mixer reads it.
@@ -132,6 +136,34 @@ type MixTake struct {
 // StemSplit is POST /takes/{id}/stems (API 1.150, contracts/README.md Stems): htdemucs (absent) or bs-roformer-sw.
 type StemSplit struct {
 	Model *string `json:"model"`
+}
+
+// Score is GET /takes/{id}/score (API 1.162, contracts/README.md YuE2 songs): a take's ABC as the editor reads it.
+type Score struct {
+	ABC      string         `json:"abc"`
+	Plan     string         `json:"plan"`
+	Sections []ScoreSection `json:"sections"`
+	Tempo    *int           `json:"tempo"`
+}
+
+// ScoreSection is a section marker of a score and its first line (from 1).
+type ScoreSection struct {
+	Name string `json:"name"`
+	Line int    `json:"line"`
+}
+
+// ScoreRender is POST /takes/{id}/score: an edited score to render (blank and oversize are the service's 422s).
+type ScoreRender struct {
+	ABC  string  `json:"abc"`
+	Plan *string `json:"plan"`
+}
+
+// Validate: plan full or melody.
+func (b *ScoreRender) Validate() string {
+	if b.Plan != nil && *b.Plan != "full" && *b.Plan != "melody" {
+		return "plan: full or melody"
+	}
+	return ""
 }
 
 // MixSummary is a mix in the list.

@@ -75,7 +75,15 @@ import {
   spanSource,
   useFrameGrid,
 } from "@/components/create/source";
-import { actionOffers, mediaItem, offerLabel, partOf, soundActions, videoOf } from "@/lib/source";
+import {
+  actionOffers,
+  mediaItem,
+  offerLabel,
+  partOf,
+  soundActions,
+  videoOf,
+  YUE2_COVER,
+} from "@/lib/source";
 import { useTakes, useUses } from "@/lib/take-cache";
 import { clipOf, placeRows, positionOf } from "@/lib/video";
 import { WorkflowPicker } from "@/components/create/workflows";
@@ -110,7 +118,7 @@ import { menuGroups, openMenu, type Item, type MenuItem } from "@/components/con
 import { PANEL, RenameForm, TakePanel } from "@/components/gallery/gallery";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
-import { openTakeDialog, svgDownload, takeGroups } from "@/components/take/dialogs";
+import { openTakeDialog, scoreItem, svgDownload, takeGroups } from "@/components/take/dialogs";
 import { ElementEditor, ElementsPicker } from "@/components/create/elements";
 import {
   AddToTimeline,
@@ -648,6 +656,10 @@ export function Create({
         .catch((e) => setError(message(e))),
     [workflows],
   );
+  /** YuE2 Cover (plan 69, CreateMusicSound 8f): its form with the take in Source and, from a song run, its lyrics (POST
+   * …/use fills both). */
+  const openCover = (takeId: string) =>
+    void applyUse(takeId, YUE2_COVER).then(() => setSourceView(true));
   /** A "Use in…" offer: its workflow, with the inputs it prefills merged over the form. */
   const applyOffer = (o: S<"TakeOffer">) => {
     const w = workflows?.find((x) => x.id === o.workflow_id);
@@ -1060,6 +1072,13 @@ export function Create({
   const instrumentalOn =
     !!instrumental &&
     (raws[instrumental.key] ?? toRaw(instrumental.initial, instrumental.param)) === true;
+  // a rule that would refuse Instrumental on (Plan off: "Needs a plan") greys the switch, the rule's text on hover
+  const instrumentalWhy =
+    instrumental && !instrumentalOn
+      ? ruleErrors(workflow, all, { ...raws, [instrumental.key]: true }, fields)
+          .find((r) => r.key === instrumental.key)
+          ?.text.replace(/^[^:]*: /, "")
+      : undefined;
   const shortTexts = musical ? quick.filter((f) => f.param.type === "string") : [];
   const chipGroups = musical
     ? (workflow?.studio?.groups ?? []).flatMap((g) => {
@@ -1980,6 +1999,7 @@ export function Create({
                   label: `${a}…`,
                   onPick: () => {
                     if (a === "Repaint") return startRepaint(o);
+                    if (o.workflow_id === YUE2_COVER) return openCover(t.id); // plan 69 8f: the form
                     setSelected(t.id);
                     // the popup over its strip button, once the take is the shown one and its offers are read (a
                     // strip tile's take is not shown yet: its button comes with them; given up after about 2 s)
@@ -1997,6 +2017,7 @@ export function Create({
                   off: uses === null ? "Reading what it fits" : `Not on ${takeModel(t)}`,
                 };
           }),
+          scoreItem(t), // plan 69 phase 5: after Extend…
           cls === "sound" &&
             !!video && {
               id: "take.save_with_video",
@@ -3084,13 +3105,13 @@ export function Create({
                         {a}
                       </button>
                     );
-                  return a === "Repaint" ? (
+                  return a === "Repaint" || o.workflow_id === YUE2_COVER ? (
                     <button
                       key={a}
                       type="button"
                       className="chip shrink-0"
                       title={offerLabel(o)}
-                      onClick={() => startRepaint(o)}
+                      onClick={() => (a === "Repaint" ? startRepaint(o) : openCover(shownTake.id))}
                     >
                       {a}
                     </button>
@@ -3498,13 +3519,15 @@ export function Create({
                   id={idOf(lyricsAll.key)}
                   label={lyricsAll.param.label ?? lyricsAll.param.name}
                   tags={lyricsAll.param.tags ?? []}
+                  max={lyricsAll.param.max}
                   value={String(raws[lyricsAll.key] ?? toRaw(lyricsAll.initial, lyricsAll.param))}
                   onChange={(v) => change(lyricsAll.key, v)}
                   hidden={!fields.includes(lyricsAll)}
-                  error={errors[lyricsAll.key]}
+                  error={errors[lyricsAll.key] ?? (instrumental && errors[instrumental.key])}
                   instrumental={
                     instrumental && {
                       on: instrumentalOn,
+                      why: instrumentalWhy,
                       set: (on) => change(instrumental.key, on),
                     }
                   }
@@ -3624,6 +3647,7 @@ export function Create({
                   spoken={audio}
                   kindModels={kindModels}
                   values={valueChips}
+                  labeled={musical}
                   autoTexts={autoTexts}
                   groups={chipGroups}
                   greyed={lacks.chips}

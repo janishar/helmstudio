@@ -1,0 +1,34 @@
+{
+  "name": "song-s831001",
+  "prompt": "English, warm piano pop, expressive female voice, acoustic piano, rounded bass and light drums, lyrical memorable melody, unhurried phrasing, 88 BPM",
+  "lyrics": "[Verse]\nNeon fades along the lane\nFootsteps keep the time of rain\nFold the night and leave it here\nMorning has a sky to clear\n\n[Chorus]\nLet the day come into view\nEvery road begins with you\nHold a little room for light\nWe will sing beyond the night",
+  "plan": "full",
+  "seed": 831001,
+  "sha256": "196c0580abb4bafc2289b77054c4604ae6593abb45fdaeacbda3805008f535ef",
+  "abc_sha256": "7ed066b3f8e2b34b36f0cc09de2acd55bacf43bb4447d888d3a3a47957bbf212",
+  "abc_tokens": 566,
+  "semantic_tokens": 1693,
+  "truncated": {
+    "abc": false,
+    "semantic": false
+  },
+  "sample_rate": 48000,
+  "channels": 2,
+  "duration_s": 67.7187,
+  "rms": 0.122,
+  "peak": 0.9615,
+  "total_s": 112.8,
+  "timing": {
+    "abc_s": 16.3,
+    "semantic_s": 53.5,
+    "nar_s": 33.4,
+    "vae_s": 3.6
+  },
+  "versions": {
+    "torch": "2.15.0",
+    "transformers": "5.23.0",
+    "yue2-infer": "0.1.6",
+    "python": "3.14.10"
+  },
+  "device": "mps, arm64, Darwin 27.2.0"
+}

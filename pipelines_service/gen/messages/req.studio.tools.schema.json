@@ -183,6 +183,8 @@
       "upscale",
       "split_stems",
       "regenerate_part",
+      "get_score",
+      "render_score",
       "code_styles",
       "code_style_guide",
       "make_code_shot",
@@ -656,6 +658,38 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/regenerate_part/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "get_score"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/get_score/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "render_score"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/render_score/input"
        }
       }
      }
@@ -1544,6 +1578,8 @@
       "upscale",
       "split_stems",
       "regenerate_part",
+      "get_score",
+      "render_score",
       "code_styles",
       "code_style_guide",
       "make_code_shot",
@@ -2091,6 +2127,44 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/regenerate_part/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "get_score"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/get_score/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "render_score"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/render_score/output"
        }
       }
      }

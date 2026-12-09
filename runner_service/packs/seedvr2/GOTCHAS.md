@@ -1,6 +1,6 @@
 # seedvr2 gotchas (plan 48)
 
-- **Sync all three extras**: `uv sync --extra torch --extra revoice --extra seedvr2`. uv sync is exact: a sync
+- **Sync all four extras**: `uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2`. uv sync is exact: a sync
   without `seedvr2` removes av, comfy-aimdo, comfy-kitchen and torchsde, and native.py then refuses with that command.
 - **ComfyUI is fetched, never imported here**: `make seedvr2` (or the first Upscale) fetches commit
   `4fcb66254e833ef1f22a81f8bcdd033b57579618` (v0.46.4) by git from the owner's fork, then upstream, into

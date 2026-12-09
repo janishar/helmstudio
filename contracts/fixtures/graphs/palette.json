@@ -6856,8 +6856,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -6943,8 +6942,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7023,8 +7021,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7113,8 +7110,7 @@
               "min": 1,
               "max": 100,
               "step": 1,
-              "help": "Auto: 8 turbo, 50 sft and base.",
-              "auto": true
+              "help": "Auto: 8 turbo, 50 sft and base."
             },
             {
               "name": "guidance",
@@ -7298,6 +7294,301 @@
           ],
           "component": "vae",
           "help": "Turns the latent into 48 kHz stereo with the VAE (tiled past 20 s), levelled to -1 dBFS peak; a repaint's or extend's kept parts are the source's own samples; a Lego part keeps its own level. A song with tagged lyrics carries its sections.",
+          "sound": "music",
+          "envs": [
+            "torch"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "yue2",
+      "title": "YuE2-3B",
+      "nodes": [
+        {
+          "kind": "yue2/score",
+          "title": "Score",
+          "family": "yue2",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Source",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 600,
+              "help": "The YuE2 take whose score this is."
+            },
+            {
+              "name": "abc",
+              "type": "text",
+              "label": "Score",
+              "default": "",
+              "min": 0,
+              "max": 65536,
+              "help": "ABC with the voices Vocal and Ins, as YuE2 planned it; section comments (% verse) keep their lyrics."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "score",
+              "type": "Text"
+            }
+          ],
+          "help": "Checks an edited ABC score (voices Vocal and Ins, whole bars) and hands it to Compose; a bad bar fails at once with a short reason (\"Bar 12: 5 beats\").",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "yue2/model",
+          "title": "YuE2-3B",
+          "family": "yue2",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "base"
+              ],
+              "default": "base",
+              "label": "Variant",
+              "help": "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-21 GB."
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "bf16"
+              ],
+              "default": "bf16",
+              "label": "Precision",
+              "help": "Fixed: the model in bf16, the VAE in float32 (upstream's preset)."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "The weights to load.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "yue2/transcribe",
+          "title": "Transcribe",
+          "family": "yue2",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Source",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 600,
+              "help": "The song to cover, up to 6:00."
+            },
+            {
+              "name": "plan",
+              "type": "enum",
+              "label": "Plan",
+              "default": "melody",
+              "enum": [
+                "melody",
+                "full"
+              ],
+              "option_help": {
+                "melody": "melody only",
+                "full": "melody and chords"
+              },
+              "help": "Melody keeps the tune and lets the new style choose the harmony (the maker's pick); Full keeps the chords too."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "score",
+              "type": "Text"
+            }
+          ],
+          "help": "Writes the source song's melody as a score with SheetSage2 (Plan Full: with its chords), for YuE2 to sing in a new style. Keeps the melody, not the singer or the sound.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load SheetSage2"
+            },
+            {
+              "id": "transcribe",
+              "label": "Transcribe"
+            }
+          ],
+          "peak_gb": "5",
+          "addons": [
+            "covers"
+          ],
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "yue2/compose",
+          "title": "Compose",
+          "family": "yue2",
+          "params": [
+            {
+              "name": "lyrics",
+              "type": "text",
+              "label": "Lyrics",
+              "default": "",
+              "min": 0,
+              "max": 4000,
+              "tags": [
+                "verse",
+                "chorus",
+                "bridge",
+                "intro",
+                "outro"
+              ],
+              "when": "instrumental == false",
+              "help": "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length: about 12 sung lines a minute."
+            },
+            {
+              "name": "instrumental",
+              "type": "bool",
+              "label": "Instrumental",
+              "default": false,
+              "rules": [
+                {
+                  "when": "instrumental == true && plan == 'off'",
+                  "error": "Needs a plan"
+                }
+              ],
+              "help": "No words: the planned melody moves to an instrument. Listen: not always voice-free."
+            },
+            {
+              "name": "plan",
+              "type": "enum",
+              "label": "Plan",
+              "default": "full",
+              "enum": [
+                "full",
+                "melody",
+                "off"
+              ],
+              "option_help": {
+                "full": "melody and chords",
+                "melody": "melody only",
+                "off": "no score, faster"
+              },
+              "help": "The score the song follows: Full plans melody and chords, Melody the melody only, Off none (faster, no score to edit)."
+            },
+            {
+              "name": "guidance",
+              "type": "float",
+              "label": "Guidance",
+              "default": 0,
+              "auto": true,
+              "min": 1,
+              "max": 1.5,
+              "step": 0.05,
+              "help": "Auto: 1.0 (1.01 with Plan off). Higher follows the style more closely; not a sure gain."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "prompt",
+              "type": "Text"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            },
+            {
+              "name": "score",
+              "type": "Text",
+              "optional": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "song",
+              "type": "Conditioning"
+            }
+          ],
+          "component": "model",
+          "help": "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens or a song over about 12 minutes is cut there. A score wired in is sung as it is.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "yue2/synth",
+          "title": "Synth",
+          "family": "yue2",
+          "params": [],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "song",
+              "type": "Conditioning"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "component": "model",
+          "help": "Turns the sound tokens into the VAE's latent with the model's flow-matching expert: 32 midpoint steps from the seed's noise.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "yue2/decode",
+          "title": "Decode",
+          "family": "yue2",
+          "params": [],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "audio",
+              "type": "Audio"
+            }
+          ],
+          "component": "vae",
+          "help": "Turns the latent into 48 kHz stereo with YuE2-Vae (float32, 1,024-frame tiles); a song with a score keeps it on the take.",
           "sound": "music",
           "envs": [
             "torch"

@@ -9,6 +9,10 @@ Models and its dialogs (plan 62, RedesignModelsSystem M1–M17, RedesignHubSyste
 - **Delete** dialog: one line ("Frees it on host. Shared parts stay."; the folder on hover), the copies' note behind (i), Cancel and a danger Delete.
 - **LoRAs**: Yours · Shared with counts, the quota (i), search and Upload .safetensors on one line; "Delete X? · Takes keep it in their settings.", "Delete X from host? · Removed for everyone on host".
 - Run on (M15) is MenuRow.
+- **Licence line on the card** (plan 69, board RedesignModelsSystem M21, not built): a family head may carry its
+  licence in `sub` at the right ("CC BY-NC 4.0 · creators may sell songs"); the side panel's Licence row keeps the
+  short name ("CC BY-NC 4.0 ›"). A tag `Mac · experimental` on a variant whose Mac path is unvalidated upstream.
+  A pack's extra download (YuE2's Covers, SheetSage2) is an Add-on row.
 
 ### Model off (alpha.14 row 5, plan 70; RedesignModelsSystem M18–M20)
 

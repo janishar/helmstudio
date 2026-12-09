@@ -46,7 +46,7 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 	removed := 0
 	err := common.System(ctx, s.pool, func(tx pgx.Tx) error {
 		rows, _ := tx.Query(ctx, `SELECT t.id::text, t.owner_id::text, t.key, t.video->'poster'->>'key', t.video->'last'->>'key',
-			t.thumb->>'key', t.facts->>'key', t.import_wait->'video'->'poster'->>'content_type', t.svg->>'key' FROM takes t
+			t.thumb->>'key', t.facts->>'key', t.import_wait->'video'->'poster'->>'content_type', t.svg->>'key', t.score->>'key' FROM takes t
 			WHERE (t.deleted_at < clock_timestamp() - make_interval(secs => $1)
 				OR (NOT t.ready AND t.created_at < clock_timestamp() - make_interval(secs =>
 					CASE WHEN t.source = 'import' THEN $4::float8 ELSE $2::float8 END)))
@@ -63,6 +63,7 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			Grid                *string // API 1.104: a video's frame grid (Take facts)
 			WaitPoster          *string // a pending video import's poster type (import_wait)
 			Svg                 *string // API 1.153: an SVG take's .svg
+			Score               *string // API 1.162: a YuE2 take's .abc
 		}])
 		if err != nil {
 			return err
@@ -71,7 +72,8 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 		for _, row := range found {
 			bad := func(key string) bool { return !common.Owns(row.Owner, key) || strings.HasSuffix(key, "/") }
 			if bad(row.Key) || (row.Poster != nil && bad(*row.Poster)) || (row.Last != nil && bad(*row.Last)) ||
-				(row.Thumb != nil && bad(*row.Thumb)) || (row.Grid != nil && bad(*row.Grid)) || (row.Svg != nil && bad(*row.Svg)) {
+				(row.Thumb != nil && bad(*row.Thumb)) || (row.Grid != nil && bad(*row.Grid)) || (row.Svg != nil && bad(*row.Svg)) ||
+				(row.Score != nil && bad(*row.Score)) {
 				log.Printf("take sweep: take %s key outside u/%s/, left alone", row.ID, row.Owner)
 				continue
 			}
@@ -90,6 +92,9 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			}
 			if row.Svg != nil { // API 1.153: its .svg, never shared either
 				keys = append(keys, *row.Svg)
+			}
+			if row.Score != nil { // API 1.162: its .abc, never shared either
+				keys = append(keys, *row.Score)
 			}
 			if row.Poster == nil && row.WaitPoster != nil && dto.UploadTypes[*row.WaitPoster] != "" &&
 				strings.HasSuffix(row.Key, ".mp4") { // an import that never completed

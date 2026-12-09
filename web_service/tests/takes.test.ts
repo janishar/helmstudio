@@ -546,6 +546,22 @@ describe("music and sound (API 1.79, docs/mock/CreateMusicSound.dc.html frames 6
     expect(two.rest.map((x) => x.action)).toEqual(["Audio to video"]);
   });
 
+  it("picks the take's own family's Cover, else YuE2's (plan 69)", () => {
+    const o = (workflow_id: string, family: string) =>
+      ({
+        workflow_id,
+        family,
+        action: "Cover",
+        title: "x",
+        param: "a.b",
+        inputs: {},
+      }) as S<"TakeOffer">;
+    const offers = [o("ace-step-cover", "ace-step"), o("yue2-cover", "yue2")];
+    expect(splitOffers(song, offers).edits.map((x) => x.workflow_id)).toEqual(["yue2-cover"]);
+    const ace = { ...song, made_with: { ...song.made_with!, workflow_id: "ace-step-cover" } };
+    expect(splitOffers(ace, offers).edits.map((x) => x.workflow_id)).toEqual(["ace-step-cover"]);
+  });
+
   it("lifts an image's To SVG out of Use in (plan 65, SV3); an SVG take is never offered it", () => {
     const o = (action: string) =>
       ({ workflow_id: action, action, title: "x", param: "a.b", inputs: {} }) as S<"TakeOffer">;

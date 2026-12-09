@@ -1089,6 +1089,11 @@
      "on": [
       "media"
      ]
+    },
+    "take.edit_score": {
+     "on": [
+      "take"
+     ]
     }
    }
   },
@@ -4017,6 +4022,11 @@
      ]
     },
     "take.add_to_timeline.new": {
+     "on": [
+      "take"
+     ]
+    },
+    "take.edit_score": {
      "on": [
       "take"
      ]

@@ -91,7 +91,7 @@ def to_svg(ctx, params: dict, inputs: dict) -> dict:
         raise RunError(f"{ctx.node}: Unlimited-SVG is not downloaded: Models")
     if not has_extra():
         raise RunError(
-            "To SVG is not installed: uv sync --extra torch --extra revoice --extra seedvr2 (runner_service)"
+            "To SVG is not installed: uv sync --extra torch --extra revoice --extra seedvr2 --extra yue2 (runner_service)"
         )
     with tempfile.TemporaryDirectory(prefix="unlimited-svg-") as tmp:
         tmp = Path(tmp)

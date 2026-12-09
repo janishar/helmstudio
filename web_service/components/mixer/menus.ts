@@ -27,6 +27,7 @@ import { mod, type Item, type MenuItem } from "@/components/context-menu";
 import { deleteCard, done, failed, type Asked, type Outcome } from "@/lib/assistant";
 import { findItem, pick, refusal } from "@/lib/menu-press";
 import { BAND_ICONS } from "@/components/mixer/strips";
+import { peekTake } from "@/lib/take-cache";
 import {
   BAND_TYPES,
   COLOURS,
@@ -46,6 +47,9 @@ import {
   loops,
   ms,
   regensOn,
+  YUE2_FLOWS,
+  songOf,
+  yue2CoverNow,
   resetOp,
   sectionSpans,
   versionWord,
@@ -329,10 +333,25 @@ const regen = (a: Act, p: string, c: Clip | undefined): Item[] => {
       [c.id],
       mode === "repaint" || mode === "new_part" ? repaintSpan(a, c) : rangeOn(a, c),
     );
+  // plan 69 (ContextMenus 32): on a YuE2 song, Cover and New take run YuE2 (Cover only where YuE2 Cover is offered)
+  const song = songOf(c && a.mix.takes[c.take_id], "song");
+  const yue = !!song && YUE2_FLOWS.includes(peekTake(song)?.made_with?.workflow_id ?? "");
   return [
     { id: `${p}.regenerate.repaint`, label: "Repaint section", off, onPick: go("repaint") },
-    { id: `${p}.regenerate.cover`, label: "Cover", off, onPick: go("cover") },
-    { id: `${p}.regenerate.new_take`, label: "New take", off, onPick: go("new_take") },
+    {
+      id: `${p}.regenerate.cover`,
+      label: "Cover",
+      meta: yue && yue2CoverNow() ? "YuE2" : undefined,
+      off,
+      onPick: go("cover"),
+    },
+    {
+      id: `${p}.regenerate.new_take`,
+      label: "New take",
+      meta: yue ? "YuE2" : undefined,
+      off,
+      onPick: go("new_take"),
+    },
     {
       id: `${p}.regenerate.new_part`,
       label: "New part",

@@ -5,7 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/helmstudio/studio_service/api/studio/message"
@@ -266,6 +269,208 @@ func TestRegenerate(t *testing.T) {
 	p = e.service.Tool(context.Background(), call)
 	raw, _ = json.Marshal(p.Result)
 	if p.Code != "" || !json.Valid(raw) || len(e.call(userA, "GET", base, nil, 200)["regens"].([]any)) != 1 {
+		t.Fatal(p.Code, p.Error, string(raw))
+	}
+}
+
+// YuE2 (plan 69 phase 6, API 1.162) in fake mode (yue2 and yue2-cover stand in as echo-repaint's copies): New take on
+// a YuE2 song reruns its own workflow with its own inputs and a new seed, placed whole and cut to the new length;
+// `variant: yue2` covers any song with yue2-cover; a range, Repaint or Lego with it is refused; without it, Repaint
+// and a ranged New take on a YuE2 song stay ACE-Step.
+func TestRegenerateYuE2(t *testing.T) {
+	e := setup(t)
+	var flows map[string]any
+	raw, err := os.ReadFile(filepath.Join("..", "..", "contracts", "fixtures", "registry", "workflows.valid.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = json.Unmarshal(raw, &flows)
+	list := flows["workflows"].([]any)
+	for _, w := range list {
+		if w := w.(map[string]any); w["id"] == "echo-repaint" {
+			for _, id := range []string{"yue2", "yue2-cover"} {
+				c := map[string]any{}
+				for k, v := range w {
+					c[k] = v
+				}
+				c["id"], c["title"], c["family"] = id, id, "yue2"
+				c["nodes"] = map[string]any{"prompt": map[string]any{"kind": "prompt", "params": map[string]any{"text": ""}},
+					"repaint": map[string]any{"kind": "echo/repaint", "in": map[string]any{"text": "prompt.text"},
+						"params": map[string]any{"source": nil, "span": map[string]any{"start": 0, "end": 30}, "seed": -1}},
+					"output": map[string]any{"kind": "output", "in": map[string]any{"media": "repaint.audio"}}}
+				if id == "yue2-cover" { // the real workflow's transcribe node (its Plan), beside the echo that runs
+					c["nodes"].(map[string]any)["transcribe"] = map[string]any{"kind": "yue2/transcribe",
+						"params": map[string]any{"plan": "melody"}}
+				}
+				list = append(list, c)
+			}
+		}
+	}
+	flows["workflows"] = list
+	raw, _ = json.Marshal(flows)
+	if err := e.registry.SetRegistry("fake.fake.workflows", raw); err != nil {
+		t.Fatal(err)
+	}
+	fixture, err := os.ReadFile(filepath.Join("..", "..", "contracts", "fixtures", "registry", "nodes.valid.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nodes map[string]any
+	_ = json.Unmarshal(fixture, &nodes)
+	nodes["nodes"] = append(nodes["nodes"].([]any), map[string]any{"kind": "yue2/transcribe", "title": "Transcribe", "family": "yue2",
+		"params": []any{map[string]any{"name": "plan", "type": "enum", "label": "Plan", "default": "melody", "enum": []string{"melody", "full"}},
+			map[string]any{"name": "lyrics", "type": "text", "label": "Lyrics", "default": "", "max": 20}},
+		"inputs": []any{}, "outputs": []any{map[string]any{"name": "score", "type": "Text"}}, "help": "Fake: only its Plan and Lyrics params are read (the echo node takes the song)."})
+	raw, _ = json.Marshal(nodes)
+	if err := e.registry.SetRegistry("fake.fake.nodes", raw); err != nil {
+		t.Fatal(err)
+	}
+	song, other := e.audioTake(userA, 30), e.audioTake(userA, 30)
+	e.exec(`UPDATE takes SET title = 'Rain', sound = 'music' WHERE id = ANY($1::uuid[])`, []string{song, other})
+	e.exec(`UPDATE takes SET made_with = $2 WHERE id = $1`, song, map[string]any{"workflow_id": "yue2",
+		"inputs": map[string]any{"prompt.text": "Folk", "repaint.seed": 31, "repaint.source": map[string]any{"take_id": other}}})
+	session := e.call(userA, "POST", "/v1/studio/sessions", nil, 201)["id"].(string)
+	mixID := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": []string{song, other}}, 201)["id"].(string)
+	base := "/v1/studio/mixer/mixes/" + mixID
+	ask := func(over map[string]any, want int) map[string]any {
+		t.Helper()
+		b := map[string]any{"base_revision": 1, "clips": []string{"c1"}, "mode": "new_take"}
+		for k, v := range over {
+			b[k] = v
+		}
+		return e.call(userA, "POST", base+"/regenerate", b, want)
+	}
+	runOf := func(g map[string]any) map[string]any {
+		return e.call(userA, "GET", "/v1/studio/runs/"+g["run_ids"].([]any)[0].(string), nil, 200)
+	}
+	for _, over := range []map[string]any{
+		{"variant": "yue2", "from": 2, "to": 8},
+		{"variant": "yue2", "mode": "repaint", "from": 2, "to": 8},
+		{"variant": "yue2", "mode": "new_part", "track": "strings", "from": 2, "to": 8},
+	} {
+		if d := ask(over, 422)["detail"]; d != "YuE2: whole song only" {
+			t.Fatal(over, d)
+		}
+	}
+	// without variant: Repaint and a ranged New take stay ACE-Step; another model asked for is that model
+	for _, over := range []map[string]any{{"mode": "repaint", "from": 2, "to": 8}, {"from": 2, "to": 8}, {"variant": "xl-turbo"}} {
+		g := ask(over, 202)
+		if w := runOf(g)["workflow_id"]; w != "echo-repaint" {
+			t.Fatal(over, w)
+		}
+		e.call(userA, "DELETE", base+"/regenerate/"+g["id"].(string), nil, 204)
+	}
+	// New take: the take's own workflow and inputs, a new seed; ~2x the song
+	g := ask(nil, 202)
+	run := runOf(g)
+	if run["workflow_id"] != "yue2" || g["estimate_s"] != 60.0 ||
+		flatInputs(run) != "prompt.text=Folk repaint.seed=-1 repaint.source=map[take_id:"+other+"]" {
+		t.Fatal(run["workflow_id"], g["estimate_s"], flatInputs(run))
+	}
+	runID := run["id"].(string)
+	e.relay()
+	key := "u/" + userA + "/runs/" + runID + "/1/0.wav"
+	if err := e.store.Put(context.Background(), key, bytes.NewReader(make([]byte, 100)), 100, "audio/wav"); err != nil {
+		t.Fatal(err)
+	}
+	e.emit(userA, session, runID, "status", 1, map[string]any{"status": "running", "host": "fake"})
+	e.emit(userA, session, runID, "output", 2, map[string]any{"index": 0, "key": key, "kind": "audio", "bytes": 100,
+		"audio": map[string]any{"duration_s": 25.0, "sample_rate": 48000, "channels": 2}})
+	e.emit(userA, session, runID, "status", 3, map[string]any{"status": "succeeded", "host": "fake"})
+	m := e.call(userA, "GET", base, nil, 200)
+	c1 := m["doc"].(map[string]any)["tracks"].([]any)[0].(map[string]any)["clips"].([]any)[0].(map[string]any)
+	if m["revision"] != 2.0 || len(m["regens"].([]any)) != 0 || c1["take_id"] == song || c1["out"] != 25.0 {
+		t.Fatal(m["revision"], m["regens"], c1)
+	}
+	// undo, then the YuE2 version picked back by hand (another length, filed as the song's version)
+	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 2}, 200)
+	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": 3, "ops": []any{
+		map[string]any{"op": "clip", "id": "c1", "set": map[string]any{"take_id": c1["take_id"]}},
+		map[string]any{"op": "clip_trim", "id": "c1", "out": 25}}}, 200)
+
+	// Cover with YuE2 on any song: yue2-cover, the song in its source, the style the text
+	g = ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "text": "Jazz"}, 202)
+	if run = runOf(g); run["workflow_id"] != "yue2-cover" || flatInputs(run) != "prompt.text=Jazz repaint.source=map[take_id:"+other+"]" {
+		t.Fatal(run["workflow_id"], flatInputs(run))
+	}
+
+	// plan 69 phase 4: the cover's Plan, checked; a Source over 6:00 refused (the Mixer and POST …/runs alike)
+	if d := ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "plan": "chords"}, 422)["detail"]; d != "plan is melody or full" {
+		t.Fatal(d)
+	}
+	if run = runOf(ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "text": "Jazz", "plan": "full"}, 202)); !strings.Contains(flatInputs(run), "transcribe.plan=full") {
+		t.Fatal(flatInputs(run)) // the Mixer's Plan reaches the transcribe node
+	}
+	long := e.audioTake(userA, 400)
+	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, long)
+	mix2 := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": []string{long}}, 201)["id"].(string)
+	if d := e.call(userA, "POST", "/v1/studio/mixer/mixes/"+mix2+"/regenerate", map[string]any{"base_revision": 1,
+		"clips": []string{"c1"}, "mode": "cover", "variant": "yue2", "plan": "full"}, 422)["detail"]; d != "Source over 6:00" {
+		t.Fatal(d)
+	}
+	if d := e.call(userA, "POST", "/v1/studio/sessions/"+session+"/runs", map[string]any{"workflow_id": "yue2-cover",
+		"inputs": map[string]any{"repaint.source": map[string]any{"take_id": long}}}, 422)["detail"]; d != "Source over 6:00" {
+		t.Fatal(d)
+	}
+	// Cover… (POST …/use): the source in Source and, from a song run that sang, its lyrics
+	e.exec(`UPDATE takes SET made_with = jsonb_set(made_with, '{inputs,compose.lyrics}', '"[verse]\nla la"') WHERE id = $1`, song)
+	use := e.call(userA, "POST", "/v1/studio/takes/"+song+"/use", map[string]any{"workflow_id": "yue2-cover"}, 200)
+	if in := use["inputs"].(map[string]any); in["compose.lyrics"] != "[verse]\nla la" || in["repaint.source"] == nil {
+		t.Fatal(in)
+	}
+	if in := e.call(userA, "POST", "/v1/studio/takes/"+other+"/use", map[string]any{"workflow_id": "yue2-cover"}, 200)["inputs"].(map[string]any); in["compose.lyrics"] != nil {
+		t.Fatal(in)
+	}
+
+	// plan 69 review: the cover sings the song's own words (none when it was instrumental), within the pack's cap
+	yue := c1["take_id"].(string)
+	cover := func(want int) map[string]any {
+		return ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "text": "Jazz"}, want)
+	}
+	sang := func(inputs map[string]any) {
+		e.exec(`UPDATE takes SET made_with = jsonb_build_object('inputs', $2::jsonb) WHERE id = $1`, other, inputs)
+	}
+	sang(map[string]any{"prompt.lyrics": "[verse]\nla la"})
+	if in := flatInputs(runOf(cover(202))); !strings.Contains(in, "transcribe.lyrics=[verse]\nla la") {
+		t.Fatal(in)
+	}
+	sang(map[string]any{"prompt.lyrics": "[verse]\nla la", "prompt.instrumental": true})
+	if in := flatInputs(runOf(cover(202))); strings.Contains(in, "lyrics") {
+		t.Fatal(in)
+	}
+	sang(map[string]any{"prompt.lyrics": strings.Repeat("la ", 10)})
+	if d := cover(422)["detail"]; d != "Lyrics too long for YuE2" {
+		t.Fatal(d)
+	}
+	sang(map[string]any{})
+	// a stem alone (Via stem) is never YuE2's: it makes whole songs
+	stem := e.audioTake(userA, 30)
+	e.exec(`UPDATE takes SET sound = 'music', audio = audio || jsonb_build_object('stem', 'vocals', 'stem_of', $2::text) WHERE id = $1`, stem, song)
+	mix3 := e.call(userA, "POST", "/v1/studio/mixer/mixes", map[string]any{"takes": []string{stem}}, 201)["id"].(string)
+	if d := e.call(userA, "POST", "/v1/studio/mixer/mixes/"+mix3+"/regenerate", map[string]any{"base_revision": 1,
+		"clips": []string{"c1"}, "mode": "cover", "variant": "yue2", "via": "stem"}, 422)["detail"]; d != "YuE2: whole song only" {
+		t.Fatal(d)
+	}
+	// checkVersions: a take of the stack of another length without the parent link, or of another stem part, is no
+	// version of the clip
+	loose, part := e.audioTake(userA, 40), e.audioTake(userA, 40)
+	e.exec(`UPDATE takes n SET stack_id = o.stack_id FROM takes o WHERE o.id = $1 AND n.id = ANY($2::uuid[])`, yue, []string{loose, part})
+	e.exec(`UPDATE takes SET audio = audio || '{"stem": "drums"}' WHERE id = $1`, part)
+	e.exec(`INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, 0)`, part, yue, userA)
+	for _, id := range []string{loose, part} {
+		if d := e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": 4, "ops": []any{
+			map[string]any{"op": "clip", "id": "c1", "set": map[string]any{"take_id": id}}}}, 422)["detail"]; d != "Not a version of this clip" {
+			t.Fatal(id, d)
+		}
+	}
+
+	// the Assistant's card names YuE2
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	args, _ := json.Marshal(map[string]any{"mix_id": mixID, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2"})
+	p := e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread, CallID: thread + ":1:1",
+		Tool: "regenerate_part", Args: args})
+	if raw, _ = json.Marshal(p.Preview); p.Code != "" || !strings.Contains(string(raw), `{"label":"Model","value":"YuE2"}`) {
 		t.Fatal(p.Code, p.Error, string(raw))
 	}
 }

@@ -7,16 +7,19 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"math"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
 
+	"github.com/helmstudio/studio_service/api/gallery"
 	"github.com/helmstudio/studio_service/api/mixer"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/model"
@@ -34,6 +37,8 @@ const (
 	regenCrossfade = 0.03 // seconds, equal power, centred on each cut
 	regenEdge      = 0.05 // a range edge this close to the clip's own is not split
 	regenGone      = "Clip changed · in Gallery"
+	regenShort     = "New take too short" // plan 69 review: a YuE2 New take that leaves under regenMinS of the clip
+	regenMinS      = 1.0
 	legoPerS       = 0.76 // plan 66 phase 7: the 2B base's Lego, warm, per second heard (66.4 + 3.3 s for 92 s on the M5 Pro)
 	legoXLPerS     = 0.85 // the XL base (alpha.13): 74.3 + 3.6 s for 92 s warm, 23.1 GB peak
 )
@@ -45,7 +50,15 @@ var regenModels = map[string][]string{"repaint": {"ace-step-repaint", "echo-repa
 	"lego": {"ace-step-lego", "echo-repaint"}} // API 1.156
 
 var variantTitles = map[string]string{"turbo-2b": "ACE-Step 2B turbo", "xl-turbo": "ACE-Step XL turbo", "xl-sft": "ACE-Step XL sft",
-	"base-2b": "ACE-Step 2B base", "xl-base": "ACE-Step XL base"}
+	"base-2b": "ACE-Step 2B base", "xl-base": "ACE-Step XL base", "yue2": "YuE2"}
+
+// yue2Workflows made a YuE2 take (plan 69): New take on one reruns its own workflow; yue2Cover covers any song.
+var yue2Workflows = []string{"yue2", "yue2-cover", "yue2-score"}
+
+const yue2Cover, yue2Whole = "yue2-cover", "YuE2: whole song only"
+
+// yue2CoverMaxS is YuE2 Cover's longest Source (API 1.162): 6 min, YuE2's own cap.
+const yue2CoverMaxS, yue2SourceOver = 360.0, "Source over 6:00"
 
 // legoOf is a stem's part as Lego names it (plan 66: piano is keyboard; `other` has none).
 var legoOf = map[string]string{"vocals": "vocals", "drums": "drums", "bass": "bass", "guitar": "guitar", "piano": "keyboard"}
@@ -73,7 +86,8 @@ type regenPlan struct {
 	Split    string      `json:"split"` // Via song: the split model
 	Session  string      `json:"session"`
 	Estimate float64     `json:"estimate_s"`
-	Paths    []regenPath `json:"paths"` // one per song run
+	Model    string      `json:"model,omitempty"` // the model it runs: an ACE-Step variant or yue2 (plan 69)
+	Paths    []regenPath `json:"paths"`           // one per song run
 	Placed   bool        `json:"placed"`
 }
 
@@ -95,7 +109,7 @@ type regenPath struct {
 // repaint of 92 s 12.7 s on XL turbo, 116 s on XL sft; a whole-song XL turbo pass 32 s for 210 s; htdemucs 7.8 s and
 // BS-Roformer-SW 97 s for 210 s). ponytail: linear in the seconds heard, the 2B turbo guessed at 0.7x XL turbo.
 func regenEstimate(mode, variant, split string, songS, rangeS float64) float64 {
-	perS, heardS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0}[variant], songS
+	perS, heardS := map[string]float64{"turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0, "yue2": 2.0}[variant], songS // yue2: plan 69, ~2x
 	switch {
 	case variant == "base-2b" || variant == "xl-base": // Lego (plan 66 phase 7): measured on the seconds heard, a range's window or the whole
 		perS = map[string]float64{"base-2b": legoPerS, "xl-base": legoXLPerS}[variant]
@@ -181,7 +195,7 @@ func (s *Service) regenerate(ctx context.Context, caller common.Caller, id strin
 			return err
 		}
 		out = dto.MixRegen{State: "running", Step: "repaint", Mode: plan.Mode, Via: plan.Via, Track: plan.Track, From: plan.From, To: plan.To,
-			RunIDs: []string{}, EstimateS: plan.Estimate * float64(cmp.Or(deref(body.Takes), 1)), CreatedAt: time.Now()}
+			RunIDs: []string{}, EstimateS: plan.Estimate * float64(cmp.Or(deref(body.Takes), 1)), CreatedAt: time.Now(), Model: plan.Model}
 		for _, c := range plan.Clips {
 			out.Clips = append(out.Clips, c.ID)
 		}
@@ -265,6 +279,9 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 			return refuse("Lego can't make " + deref(first.Stem))
 		}
 		plan.Track = &part
+	}
+	if deref(body.Variant) == "yue2" && (body.From != nil || plan.Via == "lego" || (first.Stem != nil && plan.Via == "stem") || body.Mode == "repaint") { // API 1.162; a stem alone: plan 69 review
+		return refuse(yue2Whole)
 	}
 	// a range: 3-90 s inside every clip, at one take time on all (stems of one song line up)
 	var span [2]float64
@@ -350,6 +367,14 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	} else if err != nil {
 		return plan, nil, w, err
 	}
+	var origin struct {
+		WorkflowID string `json:"workflow_id"`
+	}
+	_ = json.Unmarshal(made, &origin)
+	mine := slices.Contains(yue2Workflows, origin.WorkflowID) // plan 69: New take on a YuE2 song reruns YuE2
+	if deref(body.Variant) == "yue2" || (body.Variant == nil && body.Mode == "new_take" && body.From == nil && plan.Via != "lego" && mine) {
+		return s.yue2Plan(ctx, tx, row.OwnerID, plan, body, made, title, songS, session, mine)
+	}
 	variant, model, suffixes := cmp.Or(deref(body.Variant), "xl-turbo"), body.Mode, []string{"/repaint", "/cover"}
 	if plan.Via == "lego" {
 		variant, model, suffixes = "base-2b", "lego", []string{"/lego", "/repaint"}
@@ -359,6 +384,7 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	} else if strings.HasSuffix(variant, "base") { // a base is Lego's only
 		return refuse("variant is turbo-2b, xl-turbo or xl-sft")
 	}
+	plan.Model = variant
 	w, node, why := s.pickRun(regenModels[model], suffixes, variant, "regenerate", variantTitles[variant])
 	if why == "" && plan.Split != "" {
 		_, _, why = s.splitPick(plan.Split)
@@ -385,6 +411,80 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 	inputs = regenInputs(w, node, plan, body, made, doc.BPM, title, span, songS)
 	plan.Estimate = regenEstimate(body.Mode, variant, plan.Split, songS, span[1]-span[0])
 	return plan, inputs, w, nil
+}
+
+// yue2Plan is a whole clip by YuE2 (plan 69, API 1.162): New take on a YuE2 song reruns its own workflow with its own
+// inputs and a new seed; a cover (or a New take on another song) runs yue2-cover on the song, the style the text (a
+// cover's), else the song's own caption or title, its lyrics the song's own.
+func (s *Service) yue2Plan(ctx context.Context, tx pgx.Tx, ownerID string, plan regenPlan, body *dto.MixRegenerate, made json.RawMessage,
+	title string, songS float64, session *string, mine bool) (regenPlan, map[string]any, registry.Workflow, error) {
+	var mw struct {
+		WorkflowID string         `json:"workflow_id"`
+		Prompt     *string        `json:"prompt"`
+		Inputs     map[string]any `json:"inputs"`
+		Typed      map[string]any `json:"typed"`
+	}
+	_ = json.Unmarshal(made, &mw)
+	id := yue2Cover
+	if body.Mode == "new_take" && mine {
+		id = mw.WorkflowID
+	}
+	w, _, why := s.pickRun([]string{id}, []string{""}, "", "regenerate", "YuE2")
+	if why == "" && plan.Split != "" {
+		_, _, why = s.splitPick(plan.Split)
+	}
+	if why != "" {
+		return plan, nil, w, network.NewConflictError(why, nil)
+	}
+	var err error
+	if plan.Session, err = splitSession(ctx, tx, ownerID, session); err != nil {
+		return plan, nil, w, err
+	}
+	if id == yue2Cover && songS > yue2CoverMaxS {
+		return plan, nil, w, network.NewUnprocessableError(yue2SourceOver, nil)
+	}
+	plan.Model, plan.Estimate = "yue2", regenEstimate(body.Mode, "yue2", plan.Split, songS, 0)
+	in := map[string]any{}
+	if id == mw.WorkflowID { // the take's own settings, as Reuse (the prompt as typed), a new seed
+		maps.Copy(in, mw.Inputs)
+		maps.Copy(in, mw.Typed)
+		for nid, n := range w.Nodes {
+			for _, p := range w.NodeSchemas[n.Kind].Params {
+				if p.Type == "seed" {
+					in[nid+"."+p.Name] = -1.0
+				}
+			}
+		}
+		return plan, in, w, nil
+	}
+	text := title
+	if mw.Prompt != nil && strings.TrimSpace(*mw.Prompt) != "" {
+		text = *mw.Prompt
+	}
+	if body.Text != nil && strings.TrimSpace(*body.Text) != "" && body.Mode == "cover" {
+		text = *body.Text
+	}
+	lyrics := gallery.SungLyrics(made) // none when it was instrumental (plan 69 review)
+	source := false
+	for _, nid := range slices.Sorted(maps.Keys(w.Nodes)) {
+		n := w.Nodes[nid]
+		for _, p := range w.NodeSchemas[n.Kind].Params {
+			switch {
+			case p.Type == "media" && slices.Contains(p.Accepts, "audio") && !source:
+				in[nid+"."+p.Name], source = map[string]any{"take_id": plan.Song}, true
+			case n.Kind == "prompt" && p.Name == "text":
+				in[nid+".text"] = text
+			case p.Name == "lyrics" && lyrics != "":
+				if p.Max != nil && float64(utf8.RuneCountInString(lyrics)) > *p.Max { // the pack's own cap
+					return plan, nil, w, network.NewUnprocessableError("Lyrics too long for YuE2", nil)
+				}
+				in[nid+".lyrics"] = lyrics
+			case n.Kind == "yue2/transcribe" && p.Name == "plan" && body.Plan != nil: // the cover's Plan (API 1.162)
+				in[nid+".plan"] = *body.Plan
+			}
+		}
+	}
+	return plan, in, w, nil
 }
 
 // rangeOf is body's range in seconds, 0 for the whole clip.
@@ -831,9 +931,24 @@ func (s *Service) placeRegen(ctx context.Context, tx pgx.Tx, mixID string, p reg
 		return "", err
 	}
 	before := row.doc()
-	ops, ok := regenOps(before, p, filed)
-	if !ok {
-		return regenGone, nil
+	lens := map[string]float64{} // YuE2 (plan 69) makes its own length: the clip is cut to the shorter
+	if p.Model == "yue2" {
+		type length struct {
+			ID string
+			S  float64
+		}
+		got, err := collect[length](ctx, tx, `SELECT id::text, coalesce((audio->>'duration_s')::float8, 0) FROM takes
+			WHERE id = ANY($1::uuid[])`, slices.Collect(maps.Values(filed)))
+		if err != nil {
+			return "", err
+		}
+		for _, l := range got {
+			lens[l.ID] = l.S
+		}
+	}
+	ops, why := regenOps(before, p, filed, lens)
+	if why != "" {
+		return why, nil
 	}
 	doc, err := s.applyMix(ctx, tx, row, before, ops)
 	var refused *MagicEditError
@@ -846,8 +961,8 @@ func (s *Service) placeRegen(ctx context.Context, tx pgx.Tx, mixID string, p reg
 	return "", storeMix(ctx, tx, &row, doc, write{by: "studio", ops: "regenerate"}, &undo, nil)
 }
 
-// regenOps are the place's ops on d, false when a clip changed since it was asked.
-func regenOps(d mixer.Doc, p regenPlan, filed map[string]string) ([]mixer.Op, bool) {
+// regenOps are the place's ops on d, else why not: regenGone when a clip changed since it was asked, regenShort.
+func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string]float64) ([]mixer.Op, string) {
 	var ops []mixer.Op
 	add := func(v map[string]any) {
 		raw, _ := json.Marshal(v)
@@ -858,28 +973,36 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string) ([]mixer.Op, bo
 		rc := p.Clips[0]
 		c, tr := d.Clip(rc.ID)
 		if c == nil || c.TakeID != rc.TakeID || *p.From < c.At-0.0005 || *p.To > c.End()+0.0005 {
-			return nil, false
+			return nil, regenGone
 		}
 		tid := d.FreshID("t")
 		in := c.In + *p.From - c.At
 		add(map[string]any{"op": "track_add", "after": tr.ID, "track": map[string]any{"id": tid, "name": partWord(*p.Track)}})
 		add(map[string]any{"op": "clip_add", "track": tid, "clip": map[string]any{"id": d.FreshID("c", tid),
 			"take_id": filed[rc.ID], "at": *p.From, "in": in, "out": in + *p.To - *p.From}})
-		return ops, true
+		return ops, ""
 	}
 	for _, rc := range p.Clips {
-		c, _ := d.Clip(rc.ID)
+		c, tr := d.Clip(rc.ID)
 		if c == nil || c.TakeID != rc.TakeID {
-			return nil, false
+			return nil, regenGone
 		}
 		take := filed[rc.ID]
 		if p.From == nil {
 			add(map[string]any{"op": "clip", "id": c.ID, "set": map[string]any{"take_id": take}})
+			// never longer (the arrangement stays); cut so its crossfade out (half past its out) stays inside the take
+			_, xf := mixer.Xfades(tr, slices.Index(tr.Clips, c))
+			if n, ok := lens[take]; ok && n > 0 && n < c.Out+xf/2 {
+				if n-xf/2 < c.In+regenMinS {
+					return nil, regenShort
+				}
+				add(map[string]any{"op": "clip_trim", "id": c.ID, "out": n - xf/2})
+			}
 			continue
 		}
 		a, b := *p.From, *p.To
 		if a < c.At-0.0005 || b > c.End()+0.0005 {
-			return nil, false
+			return nil, regenGone
 		}
 		mid, left, right, edge := c.ID, "", "", regenEdge
 		if p.Via == "lego" { // Lego is silent outside the range: split at any edge a split can make (10 ms)
@@ -904,5 +1027,5 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string) ([]mixer.Op, bo
 			add(map[string]any{"op": "clip", "id": left, "set": map[string]any{"crossfade": regenCrossfade}})
 		}
 	}
-	return ops, true
+	return ops, ""
 }

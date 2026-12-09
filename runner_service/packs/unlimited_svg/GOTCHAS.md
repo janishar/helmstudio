@@ -2,7 +2,7 @@
 
 - **The shared env, no own venv**: the child runs on the runner's interpreter with the torch extra (which carries
   `addict` and `easydict`, the only packages upstream's code adds). Sync as for every native pack: `uv sync --extra
-  torch --extra revoice --extra seedvr2`; without them native.py refuses with that command.
+  torch --extra revoice --extra seedvr2 --extra yue2`; without them native.py refuses with that command.
 - **Upstream's code is vendored, patched**: `vendor/` holds the five `.py` files patched for transformers 5
   (VENDORED.md). The weights folder's own `.py` files are never loaded: each run builds a model folder in its temp
   folder (vendor copies + links to the weights folder's other files), so the weights folder is never written.

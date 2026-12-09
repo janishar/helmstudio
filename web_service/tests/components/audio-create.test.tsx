@@ -6,6 +6,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import workflows from "../../../contracts/fixtures/registry/workflows.valid.json";
 import coreNodes from "../../../contracts/fixtures/registry/nodes.valid.json";
+import yueWorkflows from "../../../contracts/fixtures/registry/yue2.workflows.valid.json";
+import yueNodes from "../../../contracts/fixtures/registry/yue2.nodes.valid.json";
 import { Create } from "@/components/create/create";
 import { api, type S } from "@/lib/api";
 import { answer, audio, video } from "./helpers";
@@ -1043,5 +1045,39 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     expect(rows[0].getAttribute("aria-checked")).toBe("true");
     fireEvent.click(rows[1]);
     expect(await within(composer).findByRole("button", { name: "Length · BPM" })).toBeTruthy();
+  });
+  it("YuE2 (plan 69 frame 8): lyrics counter with the cap, Plan Full · Melody · Off, Instrumental greyed when Plan is Off", async () => {
+    serveMusic();
+    const yue = {
+      ...yueWorkflows.workflows.find((w) => w.id === "yue2"),
+      sound: "music",
+      source: "template",
+      node_schemas: {
+        ...schemas,
+        ...Object.fromEntries(yueNodes.nodes.map((n) => [n.kind, n])),
+      },
+    } as unknown as S<"Workflow">;
+    render(
+      <Create
+        initial={{ sessions: [], workflows: [yue], sessionId: "s1", runs: [run({ status: "queued" })], takes: [] }}
+      />,
+    );
+    const composer = screen.getByRole("form", { name: "Composer" });
+    const lyrics = (await within(composer).findByRole("textbox", { name: "Lyrics" })) as HTMLTextAreaElement;
+    expect(lyrics.maxLength).toBe(4000);
+    expect(within(composer).getByText("0 / 4,000").className).toContain("text-t2");
+    fireEvent.change(lyrics, { target: { value: "a".repeat(3900) } });
+    expect(within(composer).getByText("3,900 / 4,000").className).toContain("text-warn");
+    // Plan's popup: labels, not raw values
+    const plan = await within(composer).findByText("Plan: Full");
+    fireEvent.click(plan);
+    const pop = popOf("Plan");
+    expect(within(pop).getAllByRole("button", { hidden: true }).map((b) => b.textContent)).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^Full/), expect.stringMatching(/^Melody/), expect.stringMatching(/^Off/)]),
+    );
+    fireEvent.click(within(pop).getByRole("button", { name: /^Off/, hidden: true }));
+    const sw = within(composer).getByRole("switch", { name: "Instrumental" });
+    expect(sw.getAttribute("aria-disabled")).toBe("true");
+    expect(sw.getAttribute("title")).toBe("Needs a plan");
   });
 });

@@ -2,6 +2,7 @@
 // the contract's types, the look of tracks and sections, the strip's readouts and the fader's scale, and the calls to
 // studio. Studio keeps the mix rules: the page sends ops and shows the mix studio answers (no local apply).
 import { ApiError, api, ok, type S } from "@/lib/api";
+import { desktop } from "@/lib/desktop";
 
 export type Mix = S<"Mix">;
 export type MixDoc = S<"MixDoc">;
@@ -926,6 +927,31 @@ export const VARIANTS: [Variant, string, string?][] = [
   ["turbo-2b", "2B turbo", "fast"],
 ];
 
+/** YuE2 (plan 69): the workflows that make a YuE2 song (New take on one reruns it); yue2-cover covers any song. */
+export const YUE2_FLOWS = ["yue2", "yue2-cover", "yue2-score"];
+/** The take a New take regenerates on a clip take: its own, or a stem's song Via song; none Via stem or Lego. */
+export const songOf = (t: S<"MixTake"> | undefined, via: string) =>
+  !t ? undefined : !t.stem ? t.id : via === "song" ? t.stem_of : undefined;
+/** Whether the Mixer offers YuE2 Cover: yue2-cover registered (its pack installed), and not in the Mac app (plan 69
+ * decision 11: covers dev only; its runner registers it only with envs/sheetsage). Read again after a minute (a
+ * runner that comes or goes); false until read. */
+let coverOn: boolean | undefined;
+let coverRead: Promise<boolean> | undefined;
+let coverAt = 0;
+export function yue2Cover(): Promise<boolean> {
+  if (Date.now() - coverAt > 60_000) {
+    coverAt = Date.now();
+    coverRead = desktop()
+      ? Promise.resolve(false)
+      : ok(api.GET("/v1/studio/workflows")).then(
+          (r) => r.workflows.some((w) => w.id === "yue2-cover"),
+          () => ((coverAt = 0), false), // a failed read is tried again next time
+        );
+  }
+  return coverRead!.then((on) => (coverOn = on));
+}
+export const yue2CoverNow = () => (void yue2Cover(), coverOn === true);
+
 /** A range edge snapped (plan 66 decision 9): to the beat when the mix has a bpm, else to 0.1 s. */
 export function snapTime(t: number, bpm?: number): number {
   const step = bpm ? 60 / bpm : 0.1;
@@ -950,10 +976,10 @@ export function regenEstimate(
 ): number {
   if (variant === "base-2b" || variant === "xl-base")
     return Math.round(LEGO_PER_S[variant] * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
-  let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0 }[variant];
+  let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0, yue2: 2.0 }[variant]; // yue2: plan 69, ~2x the song
   let heardS = songS;
   if (mode === "repaint") {
-    perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26 }[variant];
+    perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26, yue2: 2.0 }[variant];
     heardS = Math.min(songS, rangeS + 60);
   }
   let s = perS * heardS; // the split runs on the whole song
