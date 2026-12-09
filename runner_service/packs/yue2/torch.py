@@ -178,6 +178,12 @@ COVER_MAX_S = 360  # SheetSage2's 6:00 (studio refuses a longer Source first: 42
 TRANSCRIBE_PHASES = {"load": ("loading SheetSage2", "load"), "transcribe": ("transcribing", "transcribe")}
 
 
+def offered(workflow: dict) -> bool:
+    """Registration gate (core.registry): yue2-cover only where envs/sheetsage is set up, so the Mac app's bundle,
+    which has none (plan 69 decision 11), never offers it to studio, Create, the Assistant or helm mcp."""
+    return SHEETSAGE.is_file() or all(n["kind"] != "yue2/transcribe" for n in workflow["nodes"].values())
+
+
 def transcribe(ctx, params: dict, inputs: dict) -> dict:
     """yue2-cover's first stage: the Source's melody as a score (SheetSage2, its MERT-v2 encoder: the add-on "Covers"),
     in a child process on envs/sheetsage's Python that exits before compose loads (upstream: one after the other).

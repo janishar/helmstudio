@@ -343,3 +343,14 @@ def test_the_cover_workflow_wires_the_transcription_into_compose():
     assert (w["action"], n["compose"]["in"]["score"], n["transcribe"]["params"]["plan"]) == (
         "Cover", "transcribe.score", "melody")  # fmt: skip
     assert n["compose"]["params"]["plan"] == "full"  # Full only when the transcription has chords (Plan Full)
+
+
+def test_the_cover_is_offered_only_where_its_env_is_set_up(monkeypatch, tmp_path):
+    """plan 69 decision 11: the Mac app's bundle has no envs/sheetsage, so its runner never publishes yue2-cover."""
+    from core import registry
+
+    ids = lambda: {w["id"] for w in registry.build("torch")[0]["workflows"]["workflows"] if w["family"] == "yue2"}
+    monkeypatch.setattr(y, "SHEETSAGE", tmp_path / "python")
+    assert ids() == {"yue2", "yue2-score"}
+    (tmp_path / "python").touch()
+    assert ids() == {"yue2", "yue2-cover", "yue2-score"}
