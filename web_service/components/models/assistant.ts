@@ -134,6 +134,7 @@ export function modelsTools(c: ModelsCtx): ScreenSpec {
       models: (c.list?.models ?? []).slice(0, 40).map((m) => ({
         id: m.id,
         title: m.title,
+        off: m.off, // plan 70: the caller turned it off (hidden where they pick)
         variants: m.variants.map((v) => ({
           id: v.id,
           title: v.title,

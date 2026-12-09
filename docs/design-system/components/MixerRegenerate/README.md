@@ -74,7 +74,11 @@ song there). Voice or sound track: Regenerate part greyed "Music only"; a clip r
 
 Every piece uses tokens; the running lane and badges stay white on black stripes in every theme. Parchment: RG5.
 
-## A YuE2 clip (RG7, plan 69, built in phases 6 and 4)
+### Model off (alpha.14 row 5, plan 70; MixerRegenerateBoard RG7)
+
+- ACE-Step off: Regenerate part greyed with "ACE-Step off" on the right (clip menu) and the inspector's button greyed, the reason on hover. Stems off: Add + › Split stems greyed "Stems off". The Model chip lists only on models' variants.
+
+## A YuE2 clip (RG8, plan 69, built in phases 6 and 4)
 
 - New take reruns YuE2 with the take's own inputs and a new seed, whole clip; chips YuE2 ▾ · Takes ▾ (no Via).
 - Cover: Model ▾ lists YuE2 after 2B turbo; on YuE2: `Plan: Melody ▾` (popup Melody "melody only" ✓ · Full "melody

@@ -58,7 +58,12 @@ type Service struct {
 	find     Find
 	offers   Offerable
 	measure  Measure
+	// mediaTools is the media-tools container's address (API 1.160: an Apple Lossless upload's conversion)
+	mediaTools string
 }
+
+// SetMediaTools sets the media-tools address an Apple Lossless m4a is converted at (API 1.160).
+func (s *Service) SetMediaTools(url string) { s.mediaTools = url }
 
 // Offerable lists the workflows "Use in…" may offer, in offer order (studio's Offerable; API 1.19).
 type Offerable func(ctx context.Context, caller common.Caller) ([]registry.Workflow, error)

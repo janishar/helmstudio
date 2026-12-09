@@ -7,3 +7,4 @@ An on / off switch (admin and settings pages, `sw`): `size-toggle-w` by `size-to
 - Disabled: 0.55 opacity.
 
 Use `role="switch"` and `aria-checked`. The consumer provides the label beside it; the switch itself has no text.
+- Models › variant panel (plan 70): "On" with this switch, the model on or off for the caller.

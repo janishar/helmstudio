@@ -4,6 +4,7 @@
 // a delete for the delete card, and refuses a greyed item with its reason.
 import { describe, expect, it, vi } from "vitest";
 import { coverage } from "./coverage";
+import { allItems } from "@/lib/menu-press";
 import type { Item, MenuItem } from "@/components/context-menu";
 import {
   addMenu,
@@ -26,7 +27,7 @@ import {
 } from "@/components/mixer/menus";
 import { zoomItems } from "@/components/timeline/tools";
 import { asked, type Asked, type Outcome } from "@/lib/assistant";
-import { NEW_BANDS, type MixDoc } from "@/lib/mixer";
+import { NEW_BANDS, mixerOff, type MixDoc } from "@/lib/mixer";
 
 const made: Record<string, string> = {}; // take id → made_with workflow (plan 69)
 vi.mock("@/lib/take-cache", () => ({
@@ -218,7 +219,7 @@ describe("Mixer menus", () => {
     expect(a.setAB).toHaveBeenCalledWith("master");
   });
 
-  it("on a YuE2 song, Regenerate part › Cover and New take say YuE2 (plan 69, ContextMenus 31)", () => {
+  it("on a YuE2 song, Regenerate part › Cover and New take say YuE2 (plan 69, ContextMenus 32)", () => {
     const sub = () =>
       (
         clipMenu(actOn(), "c1").find((x) => !!x && x !== "-" && x.id === "clip.regenerate") as {
@@ -229,6 +230,30 @@ describe("Mixer menus", () => {
     made[T] = "yue2-score";
     expect(sub()).toEqual(["Repaint section", "Cover · YuE2", "New take · YuE2", "New part"]);
     delete made[T];
+  });
+
+  it("plan 70 (RG7): ACE-Step off greys Regenerate part; Stems off greys Split stems, saying why", () => {
+    expect(
+      mixerOff([
+        { id: "ace-step-1.5", off: true },
+        { id: "stems-v1", off: false },
+      ]),
+    ).toEqual({
+      regen: "ACE-Step off",
+    });
+    const a = actOn({
+      modelsOff: mixerOff([
+        { id: "ace-step-1.5", off: true },
+        { id: "stems-v1", off: true },
+      ]),
+    });
+    const item = (items: Item[], id: string) =>
+      allItems(items).find((x) => x.id === id) as Item & { off?: string };
+    expect(item(clipMenu(a, "c1"), "clip.regenerate").off).toBe("ACE-Step off");
+    expect((mixerPress(a, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(/ACE-Step off/);
+    expect(item(addMenu(a), "mix.split_stems").off).toBe("Stems off");
+    expect(item(stripMenu(a, a.doc.tracks[0]), "strip.split_stems").off).toBe("Stems off");
+    expect(a.regen).not.toHaveBeenCalled();
   });
 
   it("Regenerate part opens Regenerate: Repaint on the range, else the section at the playhead (plan 66)", () => {

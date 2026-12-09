@@ -35,6 +35,7 @@ type Workflow struct {
 	Problems  *[]Problem `json:"problems,omitempty"` // only from get, create and replace
 	// API 1.17, always sent: the keyframe rows New shot binds (null: neither option is offered); 1.37 or image params
 	Keyframes *timeline.Keyframes `json:"keyframes"`
+	Off       bool                `json:"off,omitempty"` // API 1.161: on a model the caller turned off
 }
 
 // StudioLayout is which params Create shows and where (contracts StudioLayout).

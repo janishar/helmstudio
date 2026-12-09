@@ -946,7 +946,15 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   overwrites an object. `POST /v1/studio/uploads/{take_id}/complete` checks size and image header (HEAD + a 64 KB
   range read of the object), records width and height and shows the take. The original is its own thumbnail in API
   1.2; from 1.48 the thumbs media job makes a real one within seconds (Thumbnails). Images (png, jpeg, webp) and, from 1.19, audio (wav, mp3: Media inputs, audio uploads; from 1.38 m4a), at
-  most 50 MB; Kong must let a 50 MB `PUT /files/*` through.
+  most 50 MB; from 1.159 audio at most 300 MB (a 600 s 48 kHz stereo float WAV is about 230 MB; owner 2026-12-09:
+  "increase the cap"), 422 "audio is larger than 300 MB". Kong must let a 300 MB `PUT /files/*` through.
+  From 1.160 FLAC (`audio/flac`) too, and an Apple Lossless (ALAC) m4a, which browsers cannot play, is converted on
+  complete: studio streams it to media-tools (`POST /convert/flac`, ffmpeg `-c:a flac`, lossless), stores the result
+  as `u/<owner>/uploads/<take_id>.flac` (`audio/flac`), deletes the m4a and only then shows the take; an AAC m4a stays
+  as it is; `audio.duration_s` becomes the FLAC's (STREAMINFO), not the declared one. A file ffmpeg cannot decode is 422
+  "Couldn't convert Apple Lossless" (discarded); a failure on the way is 503 "Couldn't convert Apple Lossless; try
+  again" (kept pending, call complete again). media-tools converts in a disk volume, not its memory /tmp (owner
+  2026-12-09: "accept").
 - **Video uploads** (API 1.152; alpha.13 row 3, backlog "Video uploads from the browser"). `content_type: video/mp4`
   with `width`, `height` and `video {duration_s ≤ 600, fps, frames, has_audio, poster {content_type, bytes, width,
   height}}`, at most 2 GB. The key is `u/<owner>/uploads/<take_id>.mp4` (files_service takes `video/mp4` there and on
@@ -970,7 +978,7 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   - A wav becomes an m4a (AAC-LC, 256 kb/s stereo, 192 kb/s mono; 44.1 or 48 kHz as the source, any other rate
     resampled to 48 kHz), the original when the browser cannot encode AAC. mp3 and m4a upload as they are. A wav
     uploaded for voice cloning (the voice picker's Clone from a clip) is never converted: the clone reads the WAV.
-  - The 50 MB cap applies to the file that uploads (a 120 MB wav may upload as a 20 MB m4a); the type is checked on
+  - The cap (50 MB, audio 300 MB from 1.159) applies to the file that uploads (a 120 MB wav may upload as a 20 MB m4a); the type is checked on
     the file dropped. The pending tile's × stops the conversion or the PUT (a PUT stopped midway leaves a pending
     take, discarded within the hour).
   - (1.152) A video (mp4, mov, webm, anything the browser demuxes: Mediabunny over WebCodecs) uploads as it is when it
@@ -2129,10 +2137,10 @@ unchanged; a video never fills them.
   values as studio checked them (in / out and a span snapped to frames or ms, a trim param's in / out filled), so
   reuse answers exactly what ran.
 - **Audio uploads** (`POST /v1/studio/uploads`): `audio/wav` or `audio/mpeg` (from 1.38 `audio/mp4`, an m4a), at
-  most 50 MB, `duration_s` (≤ 600, what the browser decoded: required for audio, refused for images) → key
+  most 50 MB (300 MB from 1.159), `duration_s` (≤ 600, what the browser decoded: required for audio, refused for images) → key
   `u/<owner>/uploads/<take_id>.wav|.mp3|.m4a` (files_service accepts those types on such keys). Complete checks the
   size and the header (`RIFF….WAVE`; an ID3v2 tag or an MPEG audio frame sync; from 1.38 an `ftyp` box at 0 whose
-  major or a compatible brand is `M4A `) and stores `kind: audio`, `width` / `height` null, `audio {duration_s}` as
+  major or a compatible brand is `M4A `; from 1.160 `fLaC` for `audio/flac`, key `.flac`) and stores `kind: audio`, `width` / `height` null, `audio {duration_s}` as
   declared, `thumb_url` = the file. The runner reads the file itself (a declared length that lies fails the run, never
   more). From 1.30 an audio take made by a run (Voices: `<output_prefix><n>.wav`) goes everywhere an audio upload
   does: media params and rows accepting audio, offers ("Use in…"), `media_fit`. From 1.32 audio takes are clips on the audio tracks A2–A9 (Timeline rules; on V1 `wrong_track`, `POST
@@ -4277,6 +4285,37 @@ studio or the web.
   has `addon` (and `variant` null), `title` `<model title> · <add-on title>`; `cmd.model.job` carries `addon`.
   `GET /v1/studio/models` lists each model's `addons` with a per-host state as a variant's (`downloading` while its
   download job is open). Idempotency, release, cancel and host loss are a variant's.
+
+### Models: off (API 1.161; alpha.14 row 5, plan 70, boards docs/mock/RedesignModelsSystem.dc.html M18-M20; normative)
+
+Owner, 2026-12-09: "do we have the feature where i tun of a model and its options not shown in create and elsewhere?",
+"Models: turn off a model do this", "Unload it too", "Approve, build it".
+
+- **The switch** is per user, for the whole model: `PUT /v1/studio/models/{model}/off` turns it off for the caller,
+  `DELETE` turns it on; both 204 and idempotent, for any signed-in user. PUT is 404 for a model no host publishes;
+  DELETE is always 204. Studio keeps the caller's off models in its own table, under row-level security.
+- **Hidden** where the caller picks: `GET /v1/studio/workflows` leaves out every workflow whose family, or a node
+  kind's family, is an off model's (templates and the caller's own, with their presets); `off=include` lists them
+  too with `off: true` (lookups of old takes and pipeline steps). `GET /v1/studio/workflows/{workflow_id}` always
+  answers, with `off`. `GET /v1/studio/takes/{take_id}/uses`, `GET /v1/studio/magic/kinds` and the turn's `guides`
+  (`cmd.assistant.turn`) leave them out; studio's own defaults (a Magic block with no `model`, Make views, listen,
+  look at) take the first model not off.
+- **Listed** on the Models page: `GET /v1/studio/models` keeps every model, each with `off` (the caller's).
+- **Refused**: a run, run plan, batch (a workflow or a pipeline step), batch Again, timeline New shot or re-render,
+  Magic run (a block on an off model is skipped with why `<Title> is off`; a named one is the 409
+  `<Block>: <Title> is off`), Magic revoice or upscale, Mixer
+  regenerate, split stems, revoice, upscale, listen or code shot that names an off model is 409 `<Title> is off`;
+  `GET /v1/studio/model-guides/{family}` (and its files) too.
+- **Kept**: runs already queued or running and batches already started run on (a batch's rows come from its
+  snapshot). Past takes, saved workflows, pipelines, Magic boards, mixes are never changed; turning it on brings
+  everything back. System runs (a session's naming run) ignore off.
+- **Memory**: turning a model off also unloads it from every host's memory at once (owner's "Unload it too"). Studio
+  sends, as a system action (no admin needed), one `req.runner.unload` per env with resident entries of that model,
+  naming them in `components`, `by: admin`, queued as the admin's Unload is (Hosts admin): at once to an idle env,
+  after its run to a busy one. A pinned entry is unloaded too; its pin stays set. Memory is shared: another user's
+  next run on the model loads it again. Turning on loads nothing. Weights on disk are never deleted.
+- **Assistant and helm mcp**: `edit_model {model, set: {off: true | null}}` (no card; off also unloads, as above);
+  `models` lists every model with `off`. Menu ids `model.turn_off`, `model.turn_on` (screen `models`, every role).
 
 ## Hosts admin (API 1.16, M5a; plan 03-runtime 6.2; normative)
 
@@ -7245,7 +7284,7 @@ that reads one of your takes and makes a new one, with no user token and never a
   - `POST /v1/studio/plugin/takes` `PluginTakeCreate` → 201 `PluginTakeUpload`: a pending take, `source: tool`,
     `tool` {plugin (the pass's), tool, input, call (the pass's)}, `made_with` null, `parents` = the takes it was made from (each the
     owner's, ready and live, else 404). Keys as an upload's (`u/<owner>/uploads/<id>.<png|jpg|webp|wav|mp3|m4a>`,
-    at most 50 MB) or an import's video (`u/<owner>/imports/<id>.mp4` and its poster beside it, at most 2 GB), so
+    an image at most 50 MB, audio from 1.159 at most 300 MB) or an import's video (`u/<owner>/imports/<id>.mp4` and its poster beside it, at most 2 GB), so
     files_service needs no new key shape. PUT links valid 15 minutes; not completed within an hour, it is discarded.
   - `POST /v1/studio/plugin/takes/{take_id}/complete` checks the objects as an import's (size, the header of the
     declared type and pixel size; a video's `ftyp` and poster; audio as an upload's) and shows the take; a failed

@@ -447,7 +447,7 @@ func TestUpload(t *testing.T) {
 	if err := os.WriteFile(text, []byte("just text"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := helm([]string{"upload", text}, nil, &out, &errb, nil); code != 1 || !strings.Contains(errb.String(), "only png, jpeg and webp images, wav, mp3 and m4a sounds and mp4 videos") {
+	if code := helm([]string{"upload", text}, nil, &out, &errb, nil); code != 1 || !strings.Contains(errb.String(), "only png, jpeg and webp images, wav, mp3, m4a and flac sounds and mp4 videos") {
 		t.Fatalf("text upload: %d %s", code, errb.String())
 	}
 }

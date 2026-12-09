@@ -121,11 +121,11 @@ func uploadCmd(args []string, stdout io.Writer) error {
 
 // audioTypes are the sounds studio takes (API 1.19, m4a 1.38), by extension: sniffing cannot tell an mp3 without
 // a tag or an m4a from a video.
-var audioTypes = map[string]string{".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4"}
+var audioTypes = map[string]string{".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".flac": "audio/flac"}
 
-// upload stores a png, jpeg or webp image, a wav, mp3 or m4a sound, or (API 1.152) an H.264 mp4 video, as a take:
+// upload stores a png, jpeg or webp image, a wav, mp3, m4a or flac sound, or (API 1.152) an H.264 mp4 video, as a take:
 // start the upload, PUT the bytes to the signed link (a video's poster to its own), complete it. A sound needs its
-// length: durationS if given, else the WAV header, else ffprobe. sound is its class (absent: voice). A video's facts
+// length: durationS if given, else the WAV or FLAC header, else ffprobe. sound is its class (absent: voice). A video's facts
 // are ffprobe's, its poster frame 0 by ffmpeg.
 func (c *client) upload(ctx context.Context, file string, durationS float64, sound string) (take, error) {
 	var t take
@@ -171,7 +171,7 @@ func (c *client) upload(ctx context.Context, file string, durationS float64, sou
 			return t, err
 		}
 	} else if ct != "image/png" && ct != "image/jpeg" && ct != "image/webp" {
-		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images, wav, mp3 and m4a sounds and mp4 videos can be uploaded", file, ct)
+		return t, fmt.Errorf("%s is %s: only png, jpeg and webp images, wav, mp3, m4a and flac sounds and mp4 videos can be uploaded", file, ct)
 	}
 	body["content_type"] = ct
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
@@ -226,6 +226,9 @@ func videoBody(file, tmp string, body map[string]any) (fileRef, error) {
 func audioLength(f io.ReadSeeker, total int64, file string) (float64, error) {
 	d, ok := wavLength(f, total)
 	if !ok {
+		d, ok = flacLength(f)
+	}
+	if !ok {
 		var err error
 		if d, err = probeLength(file); err != nil {
 			return 0, fmt.Errorf("%s: cannot read its length (%v): give its duration", file, err)
@@ -238,6 +241,23 @@ func audioLength(f io.ReadSeeker, total int64, file string) (float64, error) {
 		return 0, fmt.Errorf("%s is longer than 10 minutes", file)
 	}
 	return d, nil
+}
+
+// flacLength reads a FLAC's STREAMINFO: total samples over the sample rate (0 samples: ffprobe).
+func flacLength(f io.ReadSeeker) (float64, bool) {
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return 0, false
+	}
+	var h [26]byte // "fLaC", block header, 34-byte STREAMINFO (rate and samples are in its first 18)
+	if _, err := io.ReadFull(f, h[:]); err != nil || string(h[:4]) != "fLaC" || h[4]&0x7f != 0 {
+		return 0, false
+	}
+	rate := uint64(h[18])<<12 | uint64(h[19])<<4 | uint64(h[20])>>4
+	n := uint64(h[21]&0x0f)<<32 | uint64(binary.BigEndian.Uint32(h[22:]))
+	if rate == 0 || n == 0 {
+		return 0, false
+	}
+	return float64(n) / float64(rate), true
 }
 
 // wavLength reads a RIFF WAVE's chunks: the data chunk's bytes over fmt's byte rate. A data size past the file's

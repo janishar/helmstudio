@@ -35,9 +35,9 @@ func listenNode(workflow registry.Workflow) string {
 
 // listenWorkflow is the listen workflow that can run now: Qwen3-Omni's (omni-listen) first, then the smaller
 // Qwen2.5-Omni-3B's (omni-listen-3b, API 1.109), else any other (the fake); with the 3B, note says so and why (listenNote).
-// None: why not, in plain words the Assistant and helm mcp pass on (listenWhy; API 1.108).
-func (s *Service) listenWorkflow() (registry.Workflow, string, string) {
-	templates, now := s.registry.Workflows(), time.Now()
+// None: why not, in plain words the Assistant and helm mcp pass on (listenWhy; API 1.108). Off models are skipped (API 1.161).
+func (s *Service) listenWorkflow(off offSet) (registry.Workflow, string, string) {
+	templates, now := off.visible(s.registry.Workflows()), time.Now()
 	rank := func(w registry.Workflow) int { // omni-listen, omni-listen-3b, then the rest
 		if i := slices.Index([]string{"omni-listen", smallListen}, w.ID); i >= 0 {
 			return i
@@ -143,7 +143,11 @@ func (s *Service) Listen(ctx context.Context, caller common.Caller, takeID strin
 		if kind != "video" && kind != "audio" {
 			return network.NewUnprocessableError("take "+takeID+" is "+kind+"; listen hears video and audio takes (look_at sees images)", nil)
 		}
-		workflow, note, why := s.listenWorkflow()
+		off, offErr := s.offModels(ctx, tx)
+		if offErr != nil {
+			return offErr
+		}
+		workflow, note, why := s.listenWorkflow(off)
 		out.Note = note
 		if why != "" {
 			return network.NewConflictError(why, nil)

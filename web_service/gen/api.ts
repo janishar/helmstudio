@@ -63,6 +63,8 @@ export interface paths {
          *     whether or not a host with that env is live now (`GET /v1/studio/hosts` tells); the same id from several hosts
          *     is listed once; sorted by title. Then the caller's own workflows (`source: mine`, at most 200), newest
          *     `updated_at` first. `problems` is never in a list (only `GET /v1/studio/workflows/{workflow_id}`).
+         *     From 1.161 workflows on a model the caller turned off are left out; `off=include` lists them too, with `off:
+         *     true` (contracts/README.md, Models: off).
          */
         get: operations["studioListWorkflows"];
         put?: never;
@@ -119,6 +121,7 @@ export interface paths {
          *     `node_schemas` for every kind of its nodes found in the registry (live or not; a kind no runner publishes at
          *     all is left out) and `problems`: the graph rules against the live palette now (an offline env makes its
          *     kinds `unknown_kind`).
+         *     From 1.161 always answered, on a model the caller turned off too, with `off` (contracts/README.md, Models: off).
          */
         get: operations["studioGetWorkflow"];
         /**
@@ -608,7 +611,7 @@ export interface paths {
          *     audio a mention in a prompt param is `prompt.text: mentions are not read aloud; use a dialogue script`. From
          *     1.91 a media param of a workflow with a sound class takes only an audio take of that class, unless it accepts
          *     video (the offers' rule, contracts/README.md, Music and sound: offers by class): `repaint.source: take <id> is
-         *     voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. From 1.159
+         *     voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. From 1.162
          *     (contracts/README.md, YuE2 songs): `yue2-cover` with a Source over 6 min is 422 `Source over 6:00`; `yue2-score`
          *     with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. When no host is eligible (none live with the env and the workflow),
          *     the run is created already `failed` with error `no live host for env <env>` (still 202) and nothing is sent.
@@ -625,6 +628,7 @@ export interface paths {
          *     `lora: turbo` needs Turbo LoRA, with a reference Turbo Ref LoRA), with the same texts.
          *     409 when the caller already has 100 runs queued or running (any session): `You have 100 runs queued or
          *     running; wait for some to finish.`
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          *
          *     A user workflow (`workflow_id` a UUID of the caller's; another user's is 422 `unknown workflow <id>`) runs as
          *     it is stored now: studio checks it with the graph rules against the live palette and any problem is 422
@@ -716,6 +720,7 @@ export interface paths {
          *     whole host budget); both are null when no host is eligible (`reason` says why, as the run would fail). From
          *     1.35 a body with `host` plans the run on that host only (Generate's estimate follows Run on); `reason` is then
          *     the text POST …/runs answers with its 422 (contracts/README.md, Several hosts: a run set to one host).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioPlanRun"];
         delete?: never;
@@ -815,6 +820,7 @@ export interface paths {
          *     `code-shot` (the fake `echo-code` only where no `code-shot` is published: the test stack). `plan: true`
          *     answers the RunPlan (with `code`) and makes nothing. The run's session is `session_id`, else the caller's
          *     newest (409 `open Create once first: a code shot needs a session` when none).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioCodeShot"];
         delete?: never;
@@ -1110,6 +1116,7 @@ export interface paths {
          *     `out` = min(duration, the field's `max_s`, the rows' `max_total_s`) on `trim`): an audio take offers MiniMax H3
          *     References, whose run still needs an image or video reference. Empty when none fits. 404 for a take that is unknown, another user's, deleted or a
          *     pending upload.
+         *     From 1.161 workflows on a model the caller turned off are not offered (contracts/README.md, Models: off).
          */
         get: operations["studioListTakeUses"];
         put?: never;
@@ -1167,6 +1174,7 @@ export interface paths {
          *     words why no listen workflow can run now (contracts/README.md, The listen tool), `open Create once first:
          *     listening needs a session`, or the open-runs cap. 422 `question must be 1-500 characters`, `take <id> is image; listen hears video and audio
          *     takes (look_at sees images)`, or a take too long (as any media input: from 1.130 an audio take up to 600 s, a video up to 120 s).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioListen"];
         delete?: never;
@@ -1233,6 +1241,7 @@ export interface paths {
          *     <name>'s voice` (as 1.120), `voice <id> not found`, `take <id> not found` (a target), `a voice from a take
          *     needs your OK that you have the right to use it` (a take target without `consent`), `the spans of <a> and
          *     <b> overlap`, `a span must be inside the take` (one that starts past the end; an end past it is held to the take), `at most 512 spans` (64 before 1.130), `at most 8 speakers`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioRevoice"];
         delete?: never;
@@ -1307,6 +1316,7 @@ export interface paths {
          *     ready; 409 `Can't split: no runner that can split is on; start the Mac's runner and ask again.`,
          *     `Can't split: <model> is not on this Mac; download it in Models and ask again.`, `open Create once first:
          *     Split needs a session`, the open-runs cap; 422 `Not audio`, `Over 600 s`, `Already a stem`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioSplitStems"];
         delete?: never;
@@ -1323,14 +1333,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * From 1.159: a YuE2 take's score (ABC), its sections and tempo
+         * From 1.162: a YuE2 take's score (ABC), its sections and tempo
          * @description contracts/README.md, YuE2 songs (plan 69). 404 the take unknown, another user's or deleted, and `No score` for
          *     a take without `score` (Plan Off, any other model).
          */
         get: operations["studioGetScore"];
         put?: never;
         /**
-         * From 1.159: render an edited score as a new take (a run of `yue2-score`, a version of the take)
+         * From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take)
          * @description contracts/README.md, YuE2 songs (plan 69). Runs `yue2-score` with the take in Source, `abc`, `plan` and the
          *     take's own style, lyrics, guidance and seed (as `again`), in the take's session, else the caller's newest. Its
          *     take is a version of this one (its stack). The run's first stage checks the ABC and fails with a short reason
@@ -1369,6 +1379,7 @@ export interface paths {
          *     Models`, `open Create once first: Upscale needs a session`, the open-runs cap; 422 `Not a video`, `Over 20
          *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
          *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioUpscale"];
         delete?: never;
@@ -1429,11 +1440,12 @@ export interface paths {
         /**
          * Start an upload; answers a signed files_service URL to PUT the bytes to
          * @description Stores a pending take (source `upload`, invisible until completed) and signs a single-use `PUT` link for the
-         *     key `u/<caller>/uploads/<take_id>.<png|jpg|webp|wav|mp3|m4a>`, valid 15 minutes (`PUT /files/{path}`): `image/png`,
-         *     `image/jpeg`, `image/webp` and, from 1.19, `audio/wav` and `audio/mpeg`, from 1.38 `audio/mp4` (an m4a; an
-         *     audio take; `duration_s` required, at most 600 s), at most 50 MB (52428800 bytes). 422 for any other type or
-         *     size ("only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded", "file is larger than 50 MB",
-         *     "audio is longer than 600 s"). A pending upload not completed within an hour is discarded. From 1.38 the web
+         *     key `u/<caller>/uploads/<take_id>.<png|jpg|webp|wav|mp3|m4a|flac>`, valid 15 minutes (`PUT /files/{path}`): `image/png`,
+         *     `image/jpeg`, `image/webp` and, from 1.19, `audio/wav` and `audio/mpeg`, from 1.38 `audio/mp4` (an m4a), from 1.160 `audio/flac` (an
+         *     audio take; `duration_s` required, at most 600 s), at most 50 MB (52428800 bytes); from 1.159 audio at most
+         *     300 MB (314572800 bytes: a 600 s 48 kHz stereo float WAV). 422 for any other type or size ("only png, jpeg and
+         *     webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded" (1.160; was "wav, mp3 and m4a"), "file is larger than 50 MB", from 1.159
+         *     "audio is larger than 300 MB", "audio is longer than 600 s"). A pending upload not completed within an hour is discarded. From 1.38 the web
          *     optimises a file before this call (contracts/README.md, Optimised uploads): `bytes` is the file it uploads.
          *     From 1.152 `video/mp4` (a video take, alpha.13 row 3): `width`, `height` and `video` (its length at most 600 s,
          *     fps, frames, sound and poster) required, at most 2 GB (2147483648 bytes); the key is
@@ -1488,12 +1500,19 @@ export interface paths {
          *     Thumbnails); until then `thumb_url` signs the original. 409 "upload not received" when the object is not there yet (PUT it, then call again). 422 when a check
          *     fails ("size differs from the declared bytes", "not a valid png image", "image is larger than 16384 px",
          *     "image is larger than 50 MP"; from 1.19 audio: the header must be RIFF/WAVE, or an ID3v2 tag or MPEG audio frame
-         *     sync, from 1.38 an `ftyp` box whose major or a compatible brand is `M4A `, else "not a valid wav file" / "not
-         *     a valid mp3 file" / "not a valid m4a file"; the take is `kind: audio`, `width` / `height` null,
+         *     sync, from 1.38 an `ftyp` box whose major or a compatible brand is `M4A `, from 1.160 `fLaC` at 0 for a flac, else
+         *     "not a valid wav file" / "not a valid mp3 file" / "not a valid m4a file" / "not a valid flac file"; the take is `kind: audio`, `width` / `height` null,
          *     `audio.duration_s` as declared; from 1.152 a video: its poster as an image, then the MP4's `moov` box must
          *     hold an H.264 video track of at most 600 s, else "not an MP4 file" / "not an H.264 MP4" / "video is longer
          *     than 600 s", and the take gets the file's size, duration, fps, frames and sound, not the declared ones): the
          *     upload is discarded and its take_id is 404 from then on. Calling it again after success answers the same take.
+         *     From 1.160 an m4a whose sound is Apple Lossless (ALAC: browsers cannot play it) is converted losslessly to FLAC
+         *     before the take is shown (studio sends it to the stack's media-tools, ffmpeg `-c:a flac`): the take's file is
+         *     then `u/<caller>/uploads/<take_id>.flac`, `content_type` `audio/flac`, `bytes` the FLAC's, `audio.duration_s`
+         *     the FLAC's own length (not the declared one; over 600 s is 422 "audio is longer than 600 s"); the m4a is
+         *     deleted. An AAC m4a is kept as it is. A file ffmpeg cannot decode is 422 "Couldn't convert Apple Lossless" and
+         *     discards the upload; a conversion that fails on the way (media-tools or the store not reachable, its time
+         *     limit) is 503 "Couldn't convert Apple Lossless; try again" and keeps the upload pending: call again.
          */
         post: operations["studioCompleteUpload"];
         delete?: never;
@@ -1540,7 +1559,7 @@ export interface paths {
          *     with its poster beside it (a video), PUT links valid 15 minutes. A parent that is not the owner's ready, live
          *     take is 404. 422 for a kind and type that do not match ("kind and content_type differ"), a missing size
          *     ("an image or a video needs width and height", "a video needs video", "an audio take needs duration_s"), an
-         *     image or audio over 50 MB, an input over 4096 bytes. A pending one not completed within an hour is discarded.
+         *     image over 50 MB, audio over 300 MB (from 1.159; was 50 MB), an input over 4096 bytes. A pending one not completed within an hour is discarded.
          */
         post: operations["studioPluginCreateTake"];
         delete?: never;
@@ -1616,6 +1635,8 @@ export interface paths {
          *     409 when the caller already has 5 batches queued, running or paused (`You have 5 unfinished batches; wait for
          *     one to finish.`). The interactive cap of 100 open runs does not count batch-lane runs and does not stop a batch.
          *     404 for a `session_id` that is unknown or another user's.
+         *     From 1.161 409 `<Title> is off` when a workflow, or a pipeline step's, is on a model the caller turned off
+         *     (contracts/README.md, Models: off); a batch already started runs on.
          *
          *     `workflow_id` may name one of the caller's workflows: it must pass the graph rules (else 422 `workflow cannot
          *     run: …`) and the snapshot is its version now (nodes with `bypass`, no positions, no `studio`).
@@ -1916,6 +1937,8 @@ export interface paths {
          *     `decisions`. 409 while the source is `queued`, `running`, `waiting` or `paused` (`batch <id> has not ended`),
          *     and at 5 unfinished batches (as Submit). 422 when a step's workflow or an ask workflow has no live host (as
          *     Submit).
+         *     From 1.161 409 `<Title> is off` when a workflow of its snapshot is on a model the caller turned off
+         *     (contracts/README.md, Models: off).
          */
         post: operations["studioRunBatchAgain"];
         delete?: never;
@@ -2389,7 +2412,7 @@ export interface paths {
         };
         /**
          * From 1.71: a model family's assistant guide and recipes (contracts/README.md, Assistant: model guides)
-         * @description Every user. The newest guide a known host's runner publishes for the family (registry key guides), downloaded or not. 404 when no host publishes one.
+         * @description Every user. The newest guide a known host's runner publishes for the family (registry key guides), downloaded or not. 404 when no host publishes one. From 1.161 409 `<Title> is off` for a family the caller turned off (contracts/README.md, Models: off).
          */
         get: operations["studioGetModelGuide"];
         put?: never;
@@ -2409,7 +2432,7 @@ export interface paths {
         };
         /**
          * From 1.121: one extra file of a model family's guide (text; contracts/README.md, Assistant: model guides)
-         * @description Every user. `file` is one of the guide's `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`.
+         * @description Every user. `file` is one of the guide's `files`; 404 `no guide for <family>` or `no file <file> in the <family> guide`. From 1.161 409 `<Title> is off` for a family the caller turned off (contracts/README.md, Models: off).
          */
         get: operations["studioGetModelGuideFile"];
         put?: never;
@@ -2774,11 +2797,40 @@ export interface paths {
          *     model, by name (a host with no env for the model is not listed). A variant host's `state`: `downloading` while a
          *     download job of that (host, model, variant) is queued or running (`job`), else the key's `presence`. Not
          *     paginated.
+         *     From 1.161 per caller in one field: each model's `off` (the caller turned it off; contracts/README.md, Models:
+         *     off); off models stay listed.
          */
         get: operations["studioListModels"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/models/{model}/off": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * From 1.161: turn a model off for the caller (hidden where the caller picks, refused on runs)
+         * @description Any signed-in user (not admin); the caller's own switch, for the whole model (contracts/README.md, Models:
+         *     off). Idempotent. Studio also unloads the model's resident entries on every host at once, as a system action
+         *     (one `req.runner.unload` per env naming them, `by: admin`; a busy env after its run; nothing resident: nothing
+         *     sent). Weights, takes and saved work are untouched. 404 for a model no host publishes.
+         */
+        put: operations["studioTurnModelOff"];
+        post?: never;
+        /**
+         * From 1.161: turn a model back on for the caller
+         * @description Idempotent; always 204, for a model no host publishes too (one whose host is away can be turned on). Loads nothing (contracts/README.md, Models: off).
+         */
+        delete: operations["studioTurnModelOn"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3402,6 +3454,7 @@ export interface paths {
          *     the `place` edit instead of `insert`: the slot starts at exactly frames(at) on V1 (past V1's end after an empty
          *     gap; inside an empty slot by splitting it; inside a take's clip at the nearest cut, as `insert`); `run` is the
          *     action's Audio to video run (contracts/README.md, Timeline: Make shot).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioCreateTimelineShot"];
         delete?: never;
@@ -3459,6 +3512,7 @@ export interface paths {
          *     `unknown clip <id>`. From 1.32 `clips` may name audio-track clips made by a workflow (a line): each is a step,
          *     and a V1 clip made from such a clip's take (Make shot) re-renders after it, on its new take
          *     (contracts/README.md, Timeline: Make shot).
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioRerenderTimeline"];
         delete?: never;
@@ -3848,7 +3902,7 @@ export interface paths {
         };
         /**
          * From 1.81: per kind, its shared fields and the models that serve it (what each fills, the greyed reasons, its Advanced)
-         * @description contracts/README.md, Magic: the standard request. Every kind is listed; Music and Sound carry `off` until their packs declare `standard` blocks. From 1.83 a board frame is served by the image models (its fields are the image ones); from 1.127 each of its panels is one image run (contracts/README.md, Magic: storyboard panels).
+         * @description contracts/README.md, Magic: the standard request. Every kind is listed; Music and Sound carry `off` until their packs declare `standard` blocks. From 1.83 a board frame is served by the image models (its fields are the image ones); from 1.127 each of its panels is one image run (contracts/README.md, Magic: storyboard panels). From 1.161 models the caller turned off are left out (contracts/README.md, Models: off).
          */
         get: operations["studioMagicKinds"];
         put?: never;
@@ -3895,6 +3949,8 @@ export interface paths {
          *     comes with Create's Music and Sound`); one already running is the 409 `Shot 2 is already running`. 409 when
          *     `revision` is not the current one; the run's own 409 at 100 runs queued or running. The Assistant asks first
          *     above the user's limit (…/plan's `ask`); a run asked for here is the user's.
+         *     From 1.161 a block on a model the caller turned off is skipped with why `<Title> is off` (Blocks to fix), and a
+         *     named one is the 409 `<Block>: <Title> is off` (contracts/README.md, Models: off).
          */
         post: operations["studioRunMagicBoard"];
         delete?: never;
@@ -3920,6 +3976,7 @@ export interface paths {
          *     changed), so its take joins the block. 404 for an unknown board or block; 409 when `revision` is stale (as a
          *     run), the block is running, or the take's refusals; 422 `<name> is not a shot`, `<name> has no take yet`,
          *     `<name> is turned off`, `Put sound back first` (the shot's sound is detached: muted), and the take route's.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioMagicRevoice"];
         delete?: never;
@@ -3946,6 +4003,7 @@ export interface paths {
          *     model and tiles is still on the block, nothing runs: that take is pinned (202 with `started` empty). 404 an
          *     unknown board or block; 409 `revision` stale (as a run), the block is running, the take route's 409s; 422 `<name>
          *     is not a shot`, `<name> has no take yet`, `<name> is turned off`, and the take route's 422s.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
          */
         post: operations["studioMagicUpscale"];
         delete?: never;
@@ -4468,7 +4526,9 @@ export interface paths {
          *     `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base; from 1.157 the XL base by `variant`): `new_part`
          *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
          *     against its song's other stems. 422 `Name the part`, `One clip for a new part`, `16 tracks at most`, `Lego
-         *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`. From 1.159 (YuE2 songs)
+         *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`.
+         *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
+         *     From 1.162 (YuE2 songs)
          *     `variant: yue2` runs YuE2 for `cover` (`yue2-cover`) and `new_take`, whole clip only: 422 `YuE2: whole song only`
          *     (a range, repaint or new_part), `Source over 6:00`; `new_take` on a clip whose take YuE2 made picks YuE2 without it.
          */
@@ -4516,7 +4576,7 @@ export interface paths {
         get: operations["filesGetFile"];
         /**
          * Upload the bytes of a signed upload link (the signature is the auth; no API key)
-         * @description Only reachable through an `upload_url` from `POST /v1/studio/uploads` (images and audio, at most 50 MB) or `POST
+         * @description Only reachable through an `upload_url` from `POST /v1/studio/uploads` (images at most 50 MB, audio from 1.159 at most 300 MB) or `POST
          *     /v1/studio/loras` (`u/<owner>/loras/<lora_id>.safetensors`, `application/octet-stream`, at most 2 GiB). The signature is the lower-case hex
          *     HMAC-SHA256 (the `/files` secret) of `"PUT\n" + path + "\n" + exp + "\n" + bytes + "\n" + ct`; a GET link
          *     (`path + "\n" + exp`) never verifies as a PUT. The request must carry `Content-Type` equal to `ct` and
@@ -5132,6 +5192,8 @@ export interface components {
                 [key: string]: components["schemas"]["NodeSchema"];
             };
             source: components["schemas"]["WorkflowSource"];
+            /** @description from 1.161: true when its family, or a node kind's family, is a model the caller turned off (only from `off=include` and GET /v1/studio/workflows/{workflow_id}); absent = false (contracts/README.md, Models: off) */
+            off?: boolean;
             studio?: components["schemas"]["StudioLayout"];
             /** @description mine only: the template or workflow it was copied or saved from (it may be gone since); null when made from nothing */
             based_on?: string | null;
@@ -6685,18 +6747,18 @@ export interface components {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
         };
-        /** @description from 1.159 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed */
+        /** @description from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed */
         TakeScore: {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
             plan: components["schemas"]["ScorePlan"];
         };
         /**
-         * @description from 1.159: full = melody and chords (voices Vocal and Ins, chords in Ins), melody = the melody only
+         * @description from 1.162: full = melody and chords (voices Vocal and Ins, chords in Ins), melody = the melody only
          * @enum {string}
          */
         ScorePlan: "full" | "melody";
-        /** @description from 1.159: a take's score as the Score editor and get_score read it */
+        /** @description from 1.162: a take's score as the Score editor and get_score read it */
         Score: {
             /** @description the ABC text */
             abc: string;
@@ -6710,7 +6772,7 @@ export interface components {
             /** @description BPM, from the first `Q:` line; null without one */
             tempo: number | null;
         };
-        /** @description from 1.159: POST /v1/studio/takes/{take_id}/score, an edited score rendered as a new take */
+        /** @description from 1.162: POST /v1/studio/takes/{take_id}/score, an edited score rendered as a new take */
         ScoreRender: {
             /** @description the edited ABC; blank: 422 `Score empty`; over 64 KB (UTF-8 bytes): 422 `Score over 64 KB` */
             abc: string;
@@ -6740,7 +6802,7 @@ export interface components {
             format?: components["schemas"]["TakeFormat"];
             /** @description from 1.153, format svg only: the SVG file (Download offers it beside the PNG poster at `url`) */
             svg?: components["schemas"]["TakeSvg"];
-            /** @description from 1.159, kind audio only: a YuE2 take's score (Plan Full or Melody, every cover and score render); absent otherwise (Plan Off, any other model) */
+            /** @description from 1.162, kind audio only: a YuE2 take's score (Plan Full or Melody, every cover and score render); absent otherwise (Plan Off, any other model) */
             score?: components["schemas"]["TakeScore"];
             source: components["schemas"]["TakeSource"];
             title: string;
@@ -7580,11 +7642,11 @@ export interface components {
             /** @description the file's name; only its base name (without extension) is kept, as the title */
             filename: string;
             /**
-             * @description from 1.19 also WAV and MP3 (an audio take), from 1.38 m4a (AAC in MP4), from 1.152 MP4 (a video take)
+             * @description from 1.19 also WAV and MP3 (an audio take), from 1.38 m4a (AAC in MP4), from 1.160 FLAC, from 1.152 MP4 (a video take)
              * @enum {string}
              */
-            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
-            /** @description at most 52428800 (50 MB); a video at most 2 GB (from 1.152) */
+            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "audio/flac" | "video/mp4";
+            /** @description an image at most 52428800 (50 MB); audio at most 314572800 (300 MB, from 1.159; was 50 MB); a video at most 2 GB (from 1.152) */
             bytes: number;
             /** @description from 1.152, a video only (required then): its upright width */
             width?: number;
@@ -7608,7 +7670,7 @@ export interface components {
             duration_s?: number;
             /** @description from 1.79, audio only (with an image it is 422 `only audio has a sound class`): the class of the Create tab or Gallery filter it comes from; absent = voice */
             sound?: components["schemas"]["SoundClass"];
-        } & (unknown & unknown);
+        } & (unknown & unknown & unknown);
         /** @description API 1.38 (contracts/README.md, Optimised uploads): what the web optimises an upload to */
         UploadLimits: {
             /** @description the largest `max` of a `width` or `height` param on any node schema with a `Canvas` output (8192 with MiniMax H3 Image, 4096 with Qwen Image alone); 16384 (the upload cap) when no runner publishes one */
@@ -9689,6 +9751,8 @@ export interface components {
             variants: components["schemas"]["ModelVariant"][];
             /** @description from 1.36: its optional add-ons (contracts/README.md, Optional add-ons), the freshest key's order; empty for most models */
             addons: components["schemas"]["ModelAddon"][];
+            /** @description from 1.161 (required): the caller turned it off (PUT /v1/studio/models/{model}/off; contracts/README.md, Models: off) */
+            off: boolean;
         };
         /** @description from 1.36: a part a few controls need, downloaded and deleted on its own (the Models screen's "Optional add-ons"); every variant works without it. Descriptive fields from the freshest live key that publishes it, as a variant's */
         ModelAddon: {
@@ -11142,9 +11206,12 @@ export interface components {
             input: Record<string, never>;
             title: string;
             kind: components["schemas"]["TakeKind"];
-            /** @enum {string} */
-            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "video/mp4";
-            /** @description an image or audio at most 52428800 (50 MB); a video at most 2 GB */
+            /**
+             * @description audio/flac from 1.160
+             * @enum {string}
+             */
+            content_type: "image/png" | "image/jpeg" | "image/webp" | "audio/wav" | "audio/mpeg" | "audio/mp4" | "audio/flac" | "video/mp4";
+            /** @description an image at most 52428800 (50 MB); audio at most 314572800 (300 MB, from 1.159; was 50 MB); a video at most 2 GB */
             bytes: number;
             /** @description an image's or a video's */
             width?: number;
@@ -12238,7 +12305,7 @@ export interface components {
              */
             via?: "song" | "stem" | "lego";
             /**
-             * @description the ACE-Step model (absent: xl-turbo; new_take on a clip whose take YuE2 made: yue2). Lego (new_part, via lego; from 1.157): base-2b (absent, or any other value) or xl-base; the two bases are for Lego only (422 `variant is turbo-2b, xl-turbo or xl-sft`). From 1.159 yue2: YuE2 for cover and new_take, whole clip only (422 `YuE2: whole song only`)
+             * @description the ACE-Step model (absent: xl-turbo; new_take on a clip whose take YuE2 made: yue2). Lego (new_part, via lego; from 1.157): base-2b (absent, or any other value) or xl-base; the two bases are for Lego only (422 `variant is turbo-2b, xl-turbo or xl-sft`). From 1.162 yue2: YuE2 for cover and new_take, whole clip only (422 `YuE2: whole song only`)
              * @enum {string}
              */
             variant?: "turbo-2b" | "xl-turbo" | "xl-sft" | "base-2b" | "xl-base" | "yue2";
@@ -12250,7 +12317,7 @@ export interface components {
             /** @description from 1.156: new_part's part (required there; else not allowed) */
             track?: components["schemas"]["LegoTrack"];
             /**
-             * @description from 1.159: YuE2 Cover's plan (cover with variant yue2; absent: melody): melody keeps the tune, full its chords too; ignored otherwise
+             * @description from 1.162: YuE2 Cover's plan (cover with variant yue2; absent: melody): melody keeps the tune, full its chords too; ignored otherwise
              * @enum {string}
              */
             plan?: "melody" | "full";
@@ -13950,6 +14017,8 @@ export interface operations {
                 source?: components["schemas"]["WorkflowSource"];
                 /** @description only workflows whose takes are images, videos or (1.30) audio (the Image / Video / Audio switch); from 1.79 `music`, `sound` or `voice`: audio workflows of that class (`Workflow.sound`; contracts/README.md, Music and sound); absent = every media. Another value is 422 */
                 media?: "image" | "video" | "audio" | "music" | "sound" | "voice";
+                /** @description from 1.161: `include` lists workflows on a model the caller turned off too, with `off: true` (lookups of old takes and steps); absent = left out. Another value is 422 */
+                off?: "include";
             };
             header?: never;
             path?: never;
@@ -14914,6 +14983,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
@@ -17163,6 +17233,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     studioGetModelGuideFile: {
@@ -17188,6 +17259,7 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     studioGetPluginUse: {
@@ -17780,6 +17852,52 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    studioTurnModelOff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a model id of the registry (`qwen-image-2.1`; unknown or malformed = 404) */
+                model: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description turned off */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioTurnModelOn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description a model id of the registry (`qwen-image-2.1`; unknown or malformed = 404) */
+                model: components["parameters"]["ModelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description turned on */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     studioAdminDownloadModel: {

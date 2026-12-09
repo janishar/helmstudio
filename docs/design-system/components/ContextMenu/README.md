@@ -94,9 +94,15 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   poster). It opens Create's Image → SVG form with the take as its Take (as Repaint… on audio).
 - On an SVG take: **Copy SVG** (`take.copy_svg`) in the take section; **Download ›** SVG · PNG (`take.download.svg`,
   `take.download.png`); Full screen opens the SVG view (TakeDialogs).
-- **YuE2** (plan 69, built in phases 5 and 4; ContextMenus frame 31, CreateMusicSound 8e, MixerRegenerateBoard RG7): a YuE2
+- **YuE2** (plan 69, built in phases 5 and 4; ContextMenus frame 32, CreateMusicSound 8e, MixerRegenerateBoard RG8): a YuE2
   take: **Edit score…** (`take.edit_score`, after Extend…, opens ScoreEditor; Plan Off greyed "No score");
   **Cover…** is the existing `take.cover` row (the take's own family first: YuE2 Cover on a YuE2 take or a take
   with no Cover of its own, ACE-Step's popup on an ACE-Step take); YuE2 Cover opens Create's form (CreateMusicSound
   8f: Source filled, the source's lyrics), never a popup; the Mac app leaves YuE2 Cover out (the next Cover, or
   greyed). Repaint… and Extend… stay ACE-Step.
+
+### Turn off a model (alpha.14 row 5, plan 70; ContextMenus frames 10 and 31)
+
+- A model variant row and the variant panel's ⋯: **Turn off** / **Turn on** (lucide `Power`, `model.turn_off`, `model.turn_on`) after Open, for every user; it acts on the whole model, for the caller only. An off model's menu header reads "<Title> · Off".
+- Where an off model would be picked: Magic block › Model › lists only on models, plus the block's own off model ticked and greyed "Off"; Mixer clip › Regenerate part greyed "ACE-Step off"; Add + › Split stems greyed "Stems off".
+- Create's Retry, Reuse settings and Again on a take of an off model stay on: the press shows the Toast "<Title> is off" with Turn on (never a greyed row).

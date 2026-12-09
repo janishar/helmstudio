@@ -119,12 +119,13 @@ func OfferedTools(roles []string, webSearch, lookAt, listen, skills, guides bool
 	return offeredTools(roles, webSearch, lookAt, listen, skills, guides, actions)
 }
 
-// turnGuides are a turn's model cards (API 1.71) and whether any guide is published (read_model_guide is offered).
-func (s *Service) turnGuides() ([]message.TurnGuide, bool) {
+// turnGuides are a turn's model cards (API 1.71) and whether any guide is published (read_model_guide is offered); an
+// off model's left out (API 1.161).
+func (s *Service) turnGuides(off offSet) ([]message.TurnGuide, bool) {
 	all, _ := s.registry.Guides()
 	out := []message.TurnGuide{}
 	for _, g := range s.registry.Cards() {
-		if len(out) < 32 {
+		if _, isOff := off[g.Family]; len(out) < 32 && !isOff {
 			out = append(out, message.TurnGuide{Family: g.Family, Title: g.Title, Card: g.Card})
 		}
 	}
@@ -157,9 +158,10 @@ func (s *Service) GetModelGuideFile(family, file string) (dto.ModelGuideFile, er
 }
 
 // askWorkflow is the ask workflow look_at runs now: a template answering text whose ask node takes media (Qwen Image's
-// first), on a machine that can run it now (the judge test's runnable check, as Create's list counts it).
-func (s *Service) askWorkflow() (registry.Workflow, bool) {
-	templates, now := s.registry.Workflows(), time.Now()
+// first), on a machine that can run it now (the judge test's runnable check, as Create's list counts it); off models
+// skipped (API 1.161).
+func (s *Service) askWorkflow(off offSet) (registry.Workflow, bool) {
+	templates, now := off.visible(s.registry.Workflows()), time.Now()
 	rank := func(w registry.Workflow) int { return map[bool]int{true: 0, false: 1}[w.ID == "qwen-image-ask"] }
 	slices.SortFunc(templates, func(a, b registry.Workflow) int {
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(a.ID, b.ID))
@@ -650,7 +652,11 @@ func (s *Service) lookAt(ctx context.Context, caller common.Caller, req *message
 			return toolErr("invalid", "args: take_ids: each a uuid")
 		}
 	}
-	workflow, ok := s.askWorkflow()
+	off, err := s.callerOff(ctx, caller)
+	if err != nil {
+		return internalErr(ctx, "reading off models", err)
+	}
+	workflow, ok := s.askWorkflow(off)
 	if !ok {
 		return toolErr("conflict", "no ask workflow can run now: install Qwen Image or start its machine")
 	}
@@ -659,7 +665,7 @@ func (s *Service) lookAt(ctx context.Context, caller common.Caller, req *message
 	var out message.ToolsReply
 	var run dto.Run
 	var facts []any // API 1.104: the facts of its takes that have them, in order
-	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
+	err = s.tx(ctx, caller, func(tx pgx.Tx) error {
 		type takeRow struct {
 			ID        string
 			Kind      string

@@ -55,7 +55,7 @@ func (s *Service) AgainBatch(ctx context.Context, caller common.Caller, batchID 
 		if err != nil {
 			return err
 		}
-		if err := s.againHosts(first, stored, isPipeline); err != nil {
+		if err := s.againHosts(ctx, tx, first, stored, isPipeline); err != nil {
 			return err
 		}
 		if isPipeline {
@@ -124,8 +124,9 @@ func (s *Service) AgainBatch(ctx context.Context, caller common.Caller, batchID 
 	return out, err
 }
 
-// againHosts checks a live host for every workflow a batch run again will run, as Submit does (422 otherwise).
-func (s *Service) againHosts(first registry.Workflow, stored storedPipeline, isPipeline bool) error {
+// againHosts checks a live host for every workflow a batch run again will run, as Submit does (422 otherwise), and that
+// none is on a model the caller turned off (409 `<Title> is off`, API 1.161).
+func (s *Service) againHosts(ctx context.Context, tx pgx.Tx, first registry.Workflow, stored storedPipeline, isPipeline bool) error {
 	workflows := map[string]registry.Workflow{first.ID: first}
 	if isPipeline {
 		workflows = map[string]registry.Workflow{}
@@ -133,6 +134,9 @@ func (s *Service) againHosts(first registry.Workflow, stored storedPipeline, isP
 			id := stored.Doc.Nodes[step].Workflow
 			workflows[id] = stored.Workflows[id]
 		}
+	}
+	if err := s.refuseOff(ctx, tx, slices.Collect(maps.Values(workflows))...); err != nil {
+		return err
 	}
 	for id, workflow := range workflows {
 		graph, _ := json.Marshal(workflow.Nodes)

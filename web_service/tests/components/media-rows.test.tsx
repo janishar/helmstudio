@@ -217,7 +217,7 @@ describe("MediaRows: the inspector's cards", () => {
     expect(screen.getByText("wav · 6.0 s")).toBeTruthy();
     // the uploads line is the add button's tooltip (RedesignCreateDeep CD5: fewer words)
     expect(screen.getByRole("button", { name: "Add audio" }).title).toMatch(
-      /upload wav, mp3 or m4a/,
+      /upload wav, mp3, m4a or flac/,
     );
     // CD5: the header line's upload button takes an audio file
     expect(screen.getByRole("button", { name: "Upload" })).toBeTruthy();

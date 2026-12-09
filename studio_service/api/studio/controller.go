@@ -136,6 +136,8 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.DELETE("/admin/plugins/:plugin", c.removePluginHandler)                // API 1.61
 	group.POST("/admin/plugins/:plugin/provider", c.addPluginProviderHandler)    // API 1.61
 	group.GET("/models", c.listModelsHandler)
+	group.PUT("/models/:model/off", c.turnModelOffHandler)   // API 1.161
+	group.DELETE("/models/:model/off", c.turnModelOnHandler) // API 1.161
 	group.POST("/admin/models/:model/download", c.downloadModelHandler)
 	group.DELETE("/admin/models/:model", c.deleteModelHandler)
 	group.DELETE("/admin/loras/:lora_id", c.deleteSharedLoraHandler)
@@ -325,7 +327,7 @@ func (c *controller) deleteSessionHandler(ctx *gin.Context) {
 
 // listWorkflowsHandler: GET /workflows?source=&media=.
 func (c *controller) listWorkflowsHandler(ctx *gin.Context) {
-	out, err := c.service.ListWorkflows(ctx.Request.Context(), common.MustCaller(ctx), ctx.Query("source"), ctx.Query("media"))
+	out, err := c.service.ListWorkflows(ctx.Request.Context(), common.MustCaller(ctx), ctx.Query("source"), ctx.Query("media"), ctx.Query("off"))
 	reply(ctx, http.StatusOK, out, err)
 }
 
@@ -1224,13 +1226,21 @@ func (c *controller) getSkillFileHandler(ctx *gin.Context) {
 
 // getModelGuideHandler: GET /model-guides/{family} (API 1.71).
 func (c *controller) getModelGuideHandler(ctx *gin.Context) {
-	out, err := c.service.GetModelGuide(ctx.Param("family"))
+	err := c.service.GuideOff(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("family")) // API 1.161
+	var out dto.ModelGuide
+	if err == nil {
+		out, err = c.service.GetModelGuide(ctx.Param("family"))
+	}
 	reply(ctx, http.StatusOK, out, err)
 }
 
 // getModelGuideFileHandler: GET /model-guides/{family}/files/{file} (API 1.121).
 func (c *controller) getModelGuideFileHandler(ctx *gin.Context) {
-	out, err := c.service.GetModelGuideFile(ctx.Param("family"), ctx.Param("file"))
+	err := c.service.GuideOff(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("family")) // API 1.161
+	var out dto.ModelGuideFile
+	if err == nil {
+		out, err = c.service.GetModelGuideFile(ctx.Param("family"), ctx.Param("file"))
+	}
 	reply(ctx, http.StatusOK, out, err)
 }
 
@@ -1311,6 +1321,24 @@ func accepted(created bool) int {
 func (c *controller) listModelsHandler(ctx *gin.Context) {
 	out, err := c.service.ListModels(ctx.Request.Context(), common.MustCaller(ctx))
 	reply(ctx, http.StatusOK, out, err)
+}
+
+// turnModelOffHandler: PUT /models/{model}/off — 204 (API 1.161).
+func (c *controller) turnModelOffHandler(ctx *gin.Context) {
+	if err := c.service.TurnModelOff(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("model")); err != nil {
+		network.SendMixedError(ctx, err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
+}
+
+// turnModelOnHandler: DELETE /models/{model}/off — 204 (API 1.161).
+func (c *controller) turnModelOnHandler(ctx *gin.Context) {
+	if err := c.service.TurnModelOn(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("model")); err != nil {
+		network.SendMixedError(ctx, err)
+		return
+	}
+	ctx.Status(http.StatusNoContent)
 }
 
 // downloadModelHandler: POST /admin/models/{model}/download — 202 queued, 200 the same unfinished job.

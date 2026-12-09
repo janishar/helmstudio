@@ -23,33 +23,60 @@ const maxMoov = 64 << 20
 
 var errMP4 = errors.New("not an MP4 file")
 
-// readMP4 walks the top-level boxes of r (skipping mdat, wherever moov is) and reads moov.
-// ponytail: streams the whole object to find a moov at the end; ranged reads if large uploads make complete slow.
+// readMP4 reads r's moov box (readMoov) and its first video track.
 func readMP4(r io.Reader) (mp4Facts, error) {
+	moov, err := readMoov(r)
+	if err != nil {
+		return mp4Facts{}, err
+	}
+	return parseMoov(moov)
+}
+
+// soundCodec is the sample entry fourcc of r's first sound track (API 1.160: "alac" for Apple Lossless, "mp4a" for
+// AAC); errMP4 when r has no moov.
+func soundCodec(r io.Reader) (string, error) {
+	moov, err := readMoov(r)
+	if err != nil {
+		return "", err
+	}
+	codec := ""
+	children(moov, func(typ string, b []byte) {
+		if typ == "trak" && codec == "" {
+			if t := readTrak(b); t.handler == "soun" {
+				codec = t.codec
+			}
+		}
+	})
+	return codec, nil
+}
+
+// readMoov walks the top-level boxes of r (skipping mdat, wherever moov is) and reads moov.
+// ponytail: streams the whole object to find a moov at the end; ranged reads if large uploads make complete slow.
+func readMoov(r io.Reader) ([]byte, error) {
 	for {
 		typ, size, err := boxHeader(r)
 		if err == io.EOF {
-			return mp4Facts{}, errMP4 // no moov
+			return nil, errMP4 // no moov
 		} else if err != nil {
-			return mp4Facts{}, err
+			return nil, err
 		}
 		if typ != "moov" {
 			if size < 0 { // to the end
-				return mp4Facts{}, errMP4
+				return nil, errMP4
 			}
 			if _, err := io.CopyN(io.Discard, r, size); err != nil {
-				return mp4Facts{}, errMP4
+				return nil, errMP4
 			}
 			continue
 		}
 		if size < 0 || size > maxMoov {
-			return mp4Facts{}, errMP4
+			return nil, errMP4
 		}
 		b := make([]byte, size)
 		if _, err := io.ReadFull(r, b); err != nil {
-			return mp4Facts{}, errMP4
+			return nil, errMP4
 		}
-		return parseMoov(b)
+		return b, nil
 	}
 }
 

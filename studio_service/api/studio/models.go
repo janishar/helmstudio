@@ -48,7 +48,15 @@ func (s *Service) ListModels(ctx context.Context, caller common.Caller) (dto.Mod
 	if err != nil {
 		return dto.ModelList{}, err
 	}
-	return buildModels(s.registry.Hosts(), s.registry.Published(), downloading, time.Now(), caller.IsAdmin()), nil
+	var off []string // API 1.161: the caller's own switch
+	if err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) { off, err = offIDs(ctx, tx); return err }); err != nil {
+		return dto.ModelList{}, err
+	}
+	out := buildModels(s.registry.Hosts(), s.registry.Published(), downloading, time.Now(), caller.IsAdmin())
+	for i := range out.Models {
+		out.Models[i].Off = slices.Contains(off, out.Models[i].ID)
+	}
+	return out, nil
 }
 
 // buildModels is the Models screen from the present hosts keys, what their runners publish and the unfinished

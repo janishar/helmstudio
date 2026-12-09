@@ -4,7 +4,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
 import { Info, LINK_CHIP } from "@/components/kit";
-import { PromptArea, StyleTags } from "@/components/create/prompt";
+import { PromptArea, StyleField } from "@/components/create/prompt";
 import { FirstFrameTile, RowsEditor, type Opener, type RefUploads } from "@/components/create/refs";
 import { LoraRows } from "@/components/create/loras";
 import {
@@ -104,9 +104,9 @@ export function TextFields({
         <label htmlFor={idOf(f.key)} className="sr-only">
           {f.param.label ?? f.param.name}
         </label>
-        {/* RedesignCreateDeep CD3: a song's style as tags */}
+        {/* RedesignCreateDeep CD3, CD3b, CD3c: a song's style as Tags or Text */}
         {kind === "music" && f.param.name === "text" ? (
-          <StyleTags
+          <StyleField
             id={idOf(f.key)}
             value={String(rawOf(f, raws))}
             maxLength={f.param.max}

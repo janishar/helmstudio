@@ -4136,6 +4136,16 @@
     }
    },
    "items": {
+    "model.turn_off": {
+     "on": [
+      "variant"
+     ]
+    },
+    "model.turn_on": {
+     "on": [
+      "variant"
+     ]
+    },
     "variant.cancel_download": {
      "on": [
       "variant"

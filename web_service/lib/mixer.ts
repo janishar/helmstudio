@@ -215,8 +215,10 @@ export function chainOf(d: MixDoc, out: string | undefined): Bus[] {
 /** Any track or group soloed and playing: not muted or off, nor a group it goes through (studio's soloing). */
 const soloing = (d: MixDoc) => {
   const plays = (out: string | undefined) => !chainOf(d, out).some((g) => g.mute || g.off);
-  return d.tracks.some((x) => x.solo && !x.mute && !x.off && plays(x.out)) ||
-    d.buses.some((b) => b.kind === "group" && b.solo && !b.mute && !b.off && plays(b.out));
+  return (
+    d.tracks.some((x) => x.solo && !x.mute && !x.off && plays(x.out)) ||
+    d.buses.some((b) => b.kind === "group" && b.solo && !b.mute && !b.off && plays(b.out))
+  );
 };
 /** A track plays: not off or muted, nor a group it goes through; soloed (itself or a group it goes through) when any
  * track or group is (studio's Doc.Audible). */
@@ -711,6 +713,20 @@ export async function renderMix(
   }
   return job;
 }
+
+/** Plan 70: the models the Mixer runs, by model id (GET /v1/studio/models), and the word when the caller turned one
+ * off: Regenerate part (Repaint, Cover, New take, Lego's New part) on ACE-Step, Split stems on Stems. */
+const MIXER_MODELS = {
+  regen: ["ace-step-1.5", "ACE-Step off"],
+  split: ["stems-v1", "Stems off"],
+} as const;
+export type MixerOff = Partial<Record<keyof typeof MIXER_MODELS, string>>;
+export const mixerOff = (models: Pick<S<"Model">, "id" | "off">[]): MixerOff =>
+  Object.fromEntries(
+    Object.entries(MIXER_MODELS).flatMap(([k, [id, why]]) =>
+      models.some((m) => m.id === id && m.off) ? [[k, why]] : [],
+    ),
+  );
 
 /** The parts each model makes (README, Stems), in the run's order. */
 export const STEM_MODELS: [S<"StemModel">, string, Stem[]][] = [

@@ -192,9 +192,10 @@ services:
     restart: unless-stopped
     logging: *log
     mem_limit: 512m
-    environment: {HELM_API_URL: "http://kong:8000"}
+    environment: {HELM_API_URL: "http://kong:8000", MEDIA_TOOLS_SCRATCH: /scratch}
     read_only: true
     tmpfs: [/tmp]
+    volumes: [media-tools-scratch:/scratch]   # API 1.160: an upload's conversion on disk, not in mem_limit
     healthcheck:
       test: [CMD, python, -c, "import urllib.request as u; u.urlopen('http://127.0.0.1:8422/health', timeout=2)"]
       interval: 5s
@@ -347,5 +348,6 @@ volumes:
   pgdata:
   natsdata:
   seaweeddata:
+  media-tools-scratch:   # media-tools' conversions (API 1.160); empty between calls
   code-work:     # code shots' jobs: memory only, 4 GB and 200k files at most (deploy/compose/code.yml)
     driver_opts: {type: tmpfs, device: tmpfs, o: "size=4g,nr_inodes=200k,mode=0711"}

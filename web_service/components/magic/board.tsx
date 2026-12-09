@@ -2,6 +2,7 @@
 // The Magic page (plan 39 phase B, MagicBoard frames 1, 2, 4, 5, 10, 11): the board name and its tools, the Assets
 // row, the lanes, the floating player and the side panel. Boards live in studio (phase C, components/magic/use-board.ts).
 // Every edit is a named op (lib/magic.ts).
+import { turnModelOn, useOffWorkflows } from "@/components/models/off";
 import { askName } from "@/components/name-dialog";
 import { useStoredFlag } from "@/lib/hydrated";
 import { readView, saveView } from "@/lib/magic-view";
@@ -409,6 +410,8 @@ function Editor({ board }: { board: Board }) {
     },
   });
 
+  // plan 70: blocks whose model the caller turned off (To fix's Off group, the greyed model)
+  const offs = useOffWorkflows();
   const act: Act = useMemo(
     () => ({
       doc,
@@ -451,7 +454,11 @@ function Editor({ board }: { board: Board }) {
       modelName: (k, id) =>
         board.kinds?.kinds
           .find((x) => x.kind === k)
-          ?.models.find((m) => m.workflow_id === id || m.video?.workflow_id === id)?.name,
+          ?.models.find((m) => m.workflow_id === id || m.video?.workflow_id === id)?.name ??
+        (id ? offs[id]?.title : undefined),
+      offModel: (id) => (id ? offs[id] : undefined),
+      turnOn: (model) =>
+        void turnModelOn(model).then(board.reloadKinds, (e) => setError(message(e))),
       estimate: (id: string) => {
         const s = board.estimate(id)?.seconds;
         return s == null ? undefined : estText(s, true);
@@ -651,6 +658,7 @@ function Editor({ board }: { board: Board }) {
       revoiceFlows,
       upscaleFlows,
       codeStyles,
+      offs,
     ],
   );
   useEffect(() => {
@@ -1977,7 +1985,13 @@ function FixButton({
   }, []);
   const fps = doc.target.fps;
   const live = onOnly(doc, doc.blocks); // API 1.115: off blocks are left out
+  // plan 70 (MD16): a block on a model the caller turned off: its own group, never in Run all
+  const offRows = live.flatMap((b) => {
+    const o = act.offModel?.(b.request.model);
+    return o ? [{ b, o }] : [];
+  });
   const rows = live
+    .filter((b) => !offRows.some((x) => x.b === b))
     .map((b) => ({ b, st: statusOf(doc, b, takes) }))
     .filter((x) => x.st.s === "failed" || x.st.s === "old")
     .sort((x, y) => Number(y.st.s === "failed") - Number(x.st.s === "failed"));
@@ -1988,7 +2002,7 @@ function FixButton({
     const w = r === null ? null : speedWarning(b, r);
     return w ? [{ b, w }] : [];
   });
-  const n = rows.length + over.length + dips.length + speeds.length;
+  const n = rows.length + offRows.length + over.length + dips.length + speeds.length;
   // made at another canvas: shown fitted, so not a warning (a block already listed, or running, is left out)
   const listed = new Set(rows.map((x) => x.b.id));
   const elsewhere = live.filter(
@@ -1998,6 +2012,7 @@ function FixButton({
   const why = [
     failed && `${failed} failed`,
     rows.length - failed && `${rows.length - failed} out of date`,
+    offRows.length && `${offRows.length} off`,
     over.length && `${over.length} doesn't fit`,
     dips.length && `${dips.length} dip${dips.length > 1 ? "s" : ""}`,
     speeds.length && `${speeds.length} outside 0.25-4×`,
@@ -2181,6 +2196,35 @@ function FixButton({
                   </Fragment>
                 );
               })}
+              {offRows.length > 0 && (
+                <span className="px-1.5 pt-1 text-micro text-t2" role="presentation">
+                  Off · {offRows.length}
+                </span>
+              )}
+              {offRows.map(({ b, o }) =>
+                row(
+                  b,
+                  `${o.title} off`,
+                  false,
+                  <>
+                    {chip("Turn on", () => act.turnOn?.(o.model))}
+                    <button
+                      type="button"
+                      className="chip w-8 justify-center px-0"
+                      aria-label={`${b.name.split(" · ")[0]}: more`}
+                      onClick={(e) =>
+                        openMenu(e, {
+                          title: b.name,
+                          items: [{ label: "Open", onPick: () => (hide(), act.open(b.id)) }],
+                        })
+                      }
+                    >
+                      <MoreHorizontal size={14} aria-hidden />
+                    </button>
+                  </>,
+                  "neutral",
+                ),
+              )}
               {over.map((o) => {
                 const b = doc.blocks.find((x) => x.id === o.block)!;
                 const shot = doc.blocks.find((x) => x.id === o.shot)!;

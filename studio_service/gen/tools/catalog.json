@@ -2896,7 +2896,7 @@
       }
     },
     "models": {
-      "description": "The models: variants, add-ons, licences and which machine has each downloaded.",
+      "description": "The models: variants, add-ons, licences, which machine has each downloaded, and off (you turned it off: hidden where you pick, refused on runs; edit_model turns it on).",
       "surfaces": [
         "assistant",
         "mcp"
@@ -2914,6 +2914,59 @@
       },
       "output": {
         "$ref": "../openapi.yaml#/components/schemas/ModelList"
+      }
+    },
+    "edit_model": {
+      "description": "Turn a whole model off for you (set {off: true}: hidden where you pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). Weights, takes and saved work are kept. Off is the user's choice: never turn one on without asking.",
+      "mcp_description": "Turn a whole model off for the user (set {off: true}: hidden where they pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). No card over MCP: one call undoes it. Weights, takes and saved work are kept.",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "PUT /v1/studio/models/{model}/off",
+        "DELETE /v1/studio/models/{model}/off"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
+            "description": "a model id (models)"
+          },
+          "set": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "off"
+            ],
+            "properties": {
+              "off": {
+                "oneOf": [
+                  {
+                    "const": true
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "true turns it off, null turns it on"
+              }
+            }
+          }
+        },
+        "required": [
+          "model",
+          "set"
+        ]
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Model"
       }
     },
     "hosts": {
@@ -5556,7 +5609,7 @@
       }
     },
     "upload": {
-      "description": "Upload a local png, jpeg or webp image, a wav, mp3 or m4a sound, or (from API 1.152) an H.264 mp4 video (at most 2 GB; read by ffprobe, its poster by ffmpeg), at most 10 minutes, as a take, to use as an input by its take id.",
+      "description": "Upload a local png, jpeg or webp image, a wav, mp3, m4a or flac sound (an Apple Lossless m4a becomes a flac), or (from API 1.152) an H.264 mp4 video (at most 2 GB; read by ffprobe, its poster by ffmpeg), at most 10 minutes, as a take, to use as an input by its take id.",
       "surfaces": [
         "mcp"
       ],

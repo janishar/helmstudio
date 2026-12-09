@@ -77,6 +77,7 @@ type Model struct {
 	Runtimes []registry.Runtime `json:"runtimes"`
 	Variants []ModelVariant     `json:"variants"`
 	Addons   []ModelAddon       `json:"addons"` // API 1.36
+	Off      bool               `json:"off"`    // API 1.161: the caller turned it off
 }
 
 // ModelAddon is one optional add-on of a model with its per-host state (API 1.36).

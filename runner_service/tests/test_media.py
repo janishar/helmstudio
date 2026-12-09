@@ -213,12 +213,12 @@ async def test_conform_with_an_image_a_dissolve_gain_and_an_extra_audio_track(cl
     assert last.convert("RGB").getpixel((128, 64))[2] < 80  # the image (orange) ends it
 
 
-@pytest.mark.parametrize("codec", ["pcm_s16le", "aac"])
+@pytest.mark.parametrize("codec", ["pcm_s16le", "aac", "flac"])
 async def test_an_audio_take_on_an_audio_track_is_mixed_resampled_to_stereo_at_its_start(clips, tmp_path, codec):
     """1.32: an input of kind audio (a mono 24 kHz WAV, sine at 1/8 scale; 1.38 also an m4a, what the web uploads)
     mixed as studio's buildArgs mixes a sound: in 0.1..0.4 laid at 0.5 s, resampled to 48 kHz stereo, -6 dB; silence
-    before it."""
-    name = "w.wav" if codec == "pcm_s16le" else "w.m4a"
+    before it. 1.160: a flac too."""
+    name = {"pcm_s16le": "w.wav", "aac": "w.m4a", "flac": "w.flac"}[codec]
     ff(
         "-f",
         "lavfi",

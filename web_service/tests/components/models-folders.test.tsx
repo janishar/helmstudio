@@ -391,6 +391,7 @@ describe("Model folders: Download's Folder (frame 4) and Delete's copy (frame 6)
     fireEvent.contextMenu(card("Turbo"), { button: 2 });
     expect(labels()).toEqual([
       "Open",
+      "Turn off",
       "Licence",
       "Show in Finder",
       "Mac",

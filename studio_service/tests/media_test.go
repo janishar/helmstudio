@@ -158,7 +158,7 @@ func TestAudioUpload(t *testing.T) {
 	for body, want := range map[string]map[string]any{
 		"duration_s is required for audio": {"filename": "a.wav", "content_type": "audio/wav", "bytes": 10},
 		"audio is longer than 600 s":       {"filename": "a.wav", "content_type": "audio/wav", "bytes": 10, "duration_s": 601},
-		"only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded": {"filename": "a.ogg", "content_type": "audio/ogg", "bytes": 10},
+		"only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded": {"filename": "a.ogg", "content_type": "audio/ogg", "bytes": 10},
 	} {
 		if got := e.call(userA, "POST", "/v1/studio/uploads", want, 422); got["detail"] != body {
 			t.Errorf("%s: %v", body, got)

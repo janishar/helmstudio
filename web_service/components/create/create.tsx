@@ -87,6 +87,7 @@ import {
 import { useTakes, useUses } from "@/lib/take-cache";
 import { clipOf, placeRows, positionOf } from "@/lib/video";
 import { WorkflowPicker } from "@/components/create/workflows";
+import { useOffToast } from "@/components/models/off";
 import {
   CodeComposer,
   CodeInspector,
@@ -383,7 +384,10 @@ export function Create({
   // the delete card open for a strip tile: a take, or a text answer (a succeeded run with no take)
   const [deleting, setDeleting] = useState<{ take: Take } | { run: Run } | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(initial?.sessionId ?? null);
-  const [workflows, setWorkflows] = useState<S<"Workflow">[] | null>(initial?.workflows ?? null);
+  // plan 70: every workflow, those on a model the caller turned off too (`off`: old takes' and runs' lookups); the
+  // pickers, the kind row and the default use `workflows`, without them
+  const [allWorkflows, setWorkflows] = useState<S<"Workflow">[] | null>(initial?.workflows ?? null);
+  const workflows = useMemo(() => allWorkflows?.filter((w) => !w.off) ?? null, [allWorkflows]);
   // the workflow picked here or by a reuse; "" follows the session's newest run
   // the form as Create was left on this session (lib/workflow.ts leftForm), unless a take is being reused or used
   const [back] = useState(() =>
@@ -499,7 +503,10 @@ export function Create({
   }, []);
 
   const load = useCallback(() => {
-    Promise.all([ok(api.GET("/v1/studio/sessions")), ok(api.GET("/v1/studio/workflows"))])
+    Promise.all([
+      ok(api.GET("/v1/studio/sessions")),
+      ok(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } })),
+    ])
       .then(([s, w]) => {
         setError("");
         setSessions(s.sessions);
@@ -574,15 +581,35 @@ export function Create({
   // a reused take's settings, once the workflows are known: `?reuse=` on arrival, or a take menu's Reuse settings
   // (each pick a new `n`, so the same take can be reused again)
   const [reuseReq, setReuseReq] = useState(reuse ? { id: reuse, n: 0 } : null);
+  // plan 70 CD17: Retry or Reuse settings on a take whose model is off: the toast with Turn on
+  const offToast = useOffToast(setError);
+  const offRef = useRef(offToast);
+  useEffect(() => {
+    offRef.current = offToast;
+  });
+  /** A model turned on: the workflows read again, then the reuse it was refused (a new `n`) again. */
+  const reloadWorkflows = useCallback(
+    (reuse?: string) =>
+      ok(api.GET("/v1/studio/workflows", { params: { query: { off: "include" } } }))
+        .then((w) => {
+          setWorkflows(w.workflows);
+          if (reuse) setReuseReq((r) => ({ id: reuse, n: (r?.n ?? 0) + 1 }));
+        })
+        .catch((e) => setError(message(e))),
+    [],
+  );
   const reused = useRef<typeof reuseReq>(null);
   useEffect(() => {
-    if (!reuseReq || !workflows || reused.current === reuseReq) return;
+    if (!reuseReq || !allWorkflows || reused.current === reuseReq) return;
     reused.current = reuseReq;
     const reuse = reuseReq.id;
     ok(api.POST("/v1/studio/takes/{take_id}/reuse", { params: { path: { take_id: reuse } } }))
-      .then((r) => {
-        const w = workflows.find((x) => x.id === r.workflow_id);
+      .then(async (r) => {
+        const w = allWorkflows.find((x) => x.id === r.workflow_id);
         if (!w) return setError(`The workflow ${r.workflow_id} is not available any more.`);
+        // CD17: its model is off: the toast; Turn on reads the list again and reuses it again
+        if (w.off && (await offRef.current.forWorkflow(w, () => void reloadWorkflows(reuse))))
+          return;
         setChosen(w.id);
         setRaws(rawsFrom(fieldsOf(w), r.inputs));
         setErrors({});
@@ -607,7 +634,7 @@ export function Create({
             .catch(() => undefined);
       })
       .catch((e) => setError(message(e)));
-  }, [reuseReq, workflows]);
+  }, [reuseReq, allWorkflows, reloadWorkflows]);
 
   const switchRef = useRef<(id: string) => void>(() => undefined);
   /** "Use in…": the workflow, with the take as its image input (merged over the form). */
@@ -700,7 +727,13 @@ export function Create({
     }
   });
 
-  const known = (id?: string) => (workflows?.some((w) => w.id === id) ? id : undefined);
+  // plan 70 (CD13b): a remembered workflow whose model is off falls back to the first one left of its kind
+  const known = (id?: string) => {
+    if (workflows?.some((w) => w.id === id)) return id;
+    const off = allWorkflows?.find((w) => w.id === id && w.off);
+    const k = off && kindOf(off);
+    return k ? workflows?.find((w) => kindOf(w) === k && !isCode(w))?.id : undefined;
+  };
   // a code shot's music and effects runs are parts of it (plan 59 phase 6): never followed, not in the strip
   const chained = useMemo(() => chainedRuns(runs), [runs]);
   // until the session's runs are in, its workflow isn't known: no form rather than a flash of the first one
@@ -1549,6 +1582,9 @@ export function Create({
       draftSent(prompt ? raws[prompt.key] : undefined, sid, sideOf(workflow));
       return { ids: queuedIds, error: "" };
     } catch (err) {
+      // CD17: a stale pick on an off model (409 `<Title> is off`): Turn on, then this Generate again
+      if (offToast.forError(err, () => void reloadWorkflows().then(() => send(w, fields))))
+        return { ids: queuedIds, error: message(err) };
       // a dialogue's line errors go on its lines (API 1.32), the rest as before
       const sc =
         scriptField && err instanceof ApiError && err.status === 422
@@ -1612,7 +1648,7 @@ export function Create({
     !workflow ||
     (i.take
       ? kindFits(i.take, kind)
-      : kindOf(workflows?.find((w) => w.id === i.run?.workflow_id)) === kind);
+      : kindOf(allWorkflows?.find((w) => w.id === i.run?.workflow_id)) === kind);
   // nothing picked yet (a reload): the grid while it is the session's newest Generate (of the open kind)
   const sel =
     selected ??
@@ -1668,7 +1704,7 @@ export function Create({
       }
       return;
     }
-    const w = workflows?.find((x) => x.id === r.workflow_id);
+    const w = allWorkflows?.find((x) => x.id === r.workflow_id);
     const key = seedKeyOf(w);
     const seed = r.resolved?.seed;
     // Run on as the chip is now, when that machine has a runner of this run's env (the chip may be another workflow's)
@@ -1699,7 +1735,9 @@ export function Create({
       // a list read meanwhile may bring the failed run back: it goes as its delete lands
       await deleteRuns([r.id], () => put(runsRef.current.filter((x) => x.id !== r.id)));
     } catch (err) {
-      setError(message(err));
+      // CD17: its model is off (409 `<Title> is off`): Turn on, then this Retry again
+      if (!offToast.forError(err, () => void reloadWorkflows().then(() => retryRun(r))))
+        setError(message(err));
     } finally {
       retrying.current.delete(r.id);
     }
@@ -1791,7 +1829,8 @@ export function Create({
   useFullScreenKey(!!shownTake && !full, openFull);
   const offers = useUses(shownTake?.id);
   const takeFamily =
-    workflows?.find((w) => w.id === shownTake?.made_with?.workflow_id)?.family ?? workflow?.family;
+    allWorkflows?.find((w) => w.id === shownTake?.made_with?.workflow_id)?.family ??
+    workflow?.family;
   // a video take's Extend beside Add to timeline (docs/mock/TextToVideo.dc.html): its family's, else the first
   const extendOffer =
     shownTake?.kind === "video"
@@ -1820,7 +1859,7 @@ export function Create({
   const shownClass = classOf(shownTake);
   const stripActions = shownClass ? soundActions(shownClass) : [];
   const actOffers = actionOffers(offers ?? [], stripActions, takeFamily);
-  const takeWorkflow = (t: Take) => workflows?.find((w) => w.id === t.made_with?.workflow_id);
+  const takeWorkflow = (t: Take) => allWorkflows?.find((w) => w.id === t.made_with?.workflow_id);
   const takeModel = (t: Take) => {
     const w = takeWorkflow(t);
     return w
@@ -2336,7 +2375,7 @@ export function Create({
     </button>
   );
   const shownWorkflow =
-    workflows?.find((w) => w.id === (shown?.workflow_id ?? shownTake?.made_with?.workflow_id)) ??
+    allWorkflows?.find((w) => w.id === (shown?.workflow_id ?? shownTake?.made_with?.workflow_id)) ??
     workflow;
   // the shown take's sample rate is the model's only while that take is this family's (another model's take stays
   // on the stage after a switch: Qwen3-TTS speaks 24 kHz, ZONOS3 44.1 kHz)
@@ -2751,6 +2790,7 @@ export function Create({
           </ErrorNote>
         )}
         {added && <AddedNote {...added} />}
+        {offToast.node}
 
         {spanField && sourceSet && sourceView ? (
           source?.param.accepts?.includes("video") ? (
@@ -3170,7 +3210,7 @@ export function Create({
                         run={it.run}
                         thumb={takes.find((t) => t.id === it.run.outputs[0]?.take_id)?.thumb_url}
                         n={items.length - i}
-                        seedKey={seedKeyOf(workflows?.find((w) => w.id === it.run.workflow_id))}
+                        seedKey={seedKeyOf(allWorkflows?.find((w) => w.id === it.run.workflow_id))}
                         current={it === picked}
                         onPick={() => {
                           setSelected(it.run.id);

@@ -424,12 +424,13 @@ func (b *TakePatch) Validate() string {
 	return ""
 }
 
-// MaxUploadBytes is the largest upload (50 MB).
-const MaxUploadBytes = 52428800
+// MaxUploadBytes is the largest image upload (50 MB); MaxAudioBytes the largest audio upload (300 MB, API 1.159: a
+// 600 s 48 kHz stereo float WAV is about 230 MB).
+const MaxUploadBytes, MaxAudioBytes = 52428800, 314572800
 
 // UploadTypes maps each content type an upload may have to its key's extension.
 var UploadTypes = map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "audio/wav": "wav",
-	"audio/mpeg": "mp3", "audio/mp4": "m4a"}
+	"audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/flac": "flac"}
 
 // UploadLimits is GET /uploads/limits (API 1.38): what the web optimises an upload to.
 type UploadLimits struct {
@@ -480,14 +481,16 @@ func (b *UploadCreate) Validate() string {
 	case b.Filename == "" || utf8.RuneCountInString(b.Filename) > 255:
 		return "filename must be 1-255 characters"
 	case UploadTypes[b.ContentType] == "" && !b.IsVideo():
-		return "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded"
+		return "only png, jpeg and webp images, wav, mp3, m4a and flac audio or mp4 video can be uploaded"
 	case b.Bytes < 1:
 		return "bytes must be at least 1"
 	case b.IsVideo():
 		return b.validVideo()
 	case b.Width != 0 || b.Height != 0 || b.Video != nil:
 		return "width, height and video are for a video only"
-	case b.Bytes > MaxUploadBytes:
+	case b.Audio() && b.Bytes > MaxAudioBytes:
+		return "audio is larger than 300 MB"
+	case !b.Audio() && b.Bytes > MaxUploadBytes:
 		return "file is larger than 50 MB"
 	case !b.Audio() && b.DurationS != nil:
 		return "duration_s is for audio only"

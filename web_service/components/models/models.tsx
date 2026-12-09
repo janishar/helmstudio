@@ -20,12 +20,15 @@ import {
   HardDrive,
   MoreHorizontal,
   PanelRight,
+  Power,
   Trash2,
   X,
 } from "lucide-react";
 import { FoldersChip, reveal, revealOff } from "@/components/models/folders";
 import { LorasTab } from "@/components/models/loras";
+import { readOff } from "@/components/models/off";
 import { useUser } from "@/components/shell";
+import { Switch } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
 import {
@@ -114,7 +117,22 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
   const bind = useCallback((r: Row | null) => {
     row.current = r;
   }, []);
-  const all = forHost(list?.models ?? [], host);
+  // plan 70 (M18, M19): off models last; the Off n chip, pressed, lists only them
+  const [offOnly, setOffOnly] = useState(false);
+  const offN = (list?.models ?? []).filter((m) => m.off).length;
+  if (offOnly && !offN && list) setOffOnly(false); // the last one turned on: the filter goes with its chip
+  const all = byOff(forHost(list?.models ?? [], host)).filter((m) => !offOnly || m.off);
+  // the caller's switch for the whole model (PUT/DELETE …/off); turning off also frees its memory on the hosts
+  const turn = (m: Model, off: boolean) => {
+    const path = { params: { path: { model: m.id } } };
+    return ok(
+      off
+        ? api.PUT("/v1/studio/models/{model}/off", path)
+        : api.DELETE("/v1/studio/models/{model}/off", path),
+    )
+      .then(() => (setMenuError(""), reload(), void readOff())) // Magic's 30 s off read, fresh
+      .catch((e) => setMenuError(message(e)));
+  };
   // ?model=<id or family> (a "Models ›" link, RedesignShell 3.6): pick it, scroll to it, ring it for 1.5 s, once
   const aimed = target
     ? list?.models.find((x) => x.id === target || x.family === target)
@@ -178,7 +196,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
     const plan = downloadPlan(list, v, target);
     const on = v.hosts.find((h) => h.host === target);
     return {
-      title: `${m.title} · ${v.title}`,
+      title: m.off ? `${m.title} · Off` : `${m.title} · ${v.title}`,
       then: () => setSel({ model: m.id, variant: v.id }),
       items: [
         {
@@ -187,6 +205,14 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
           icon: PanelRight,
           onPick: () => setSel({ model: m.id, variant: v.id }),
         },
+        // M20: the whole model, for the caller (every user)
+        {
+          id: m.off ? "model.turn_on" : "model.turn_off",
+          label: m.off ? "Turn on" : "Turn off",
+          icon: Power,
+          onPick: () => void turn(m, !m.off),
+        },
+        "-",
         {
           id: "variant.licence",
           label: "Licence",
@@ -307,6 +333,17 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
         )
       }
     >
+      {tab === "models" && offN > 0 && (
+        <button
+          type="button"
+          className="chip h-chip-sm"
+          aria-pressed={offOnly}
+          onClick={() => setOffOnly((x) => !x)}
+        >
+          Off {offN}
+          {offOnly && " ×"}
+        </button>
+      )}
       {admin && running.length > 0 && (
         <button
           type="button"
@@ -404,6 +441,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
           host={host}
           jobs={jobs}
           onChanged={reload}
+          onTurn={(off) => void turn(model, off)}
           ask={ask?.m === model.id && ask.v === variant.id ? ask : null}
           onMenu={(e) => {
             const mm = list.models.find((x) => x.id === model.id)!;
@@ -418,6 +456,9 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
     </>
   );
 }
+
+/** Off models last, each side in its order (M18). */
+export const byOff = (ms: Model[]) => [...ms.filter((m) => !m.off), ...ms.filter((m) => m.off)];
 
 /** A copy's word in Copies (frames 1, 5c): used, spare, partial, hash mismatch, not connected. */
 const copyWord = (c: S<"ModelCopy">, used: string | null | undefined) =>
@@ -489,9 +530,9 @@ function ModelSection({
       aria-label={m.title}
       // M1: the picked row carries the ring, not its model
       data-selected={selected || undefined}
-      className="panel flex flex-col gap-3 p-4"
+      className={`panel flex flex-col gap-3 p-4 ${m.off ? "model-off" : ""}`}
     >
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="mh flex flex-wrap items-center gap-2.5">
         <span
           aria-hidden
           className="tile size-[30px] rounded-field"
@@ -501,6 +542,7 @@ function ModelSection({
           <Marked text={m.title} q={q} />
         </h2>
         <span className="tag">{mediaText(m)}</span>
+        {m.off && <span className="tag off-tag">Off</span>}
         {runtimeTags(m).map((r) => (
           <span key={r} className="tag">
             {r}
@@ -710,8 +752,9 @@ function VariantCard({
     <div
       onClick={onPick}
       onContextMenu={onMenu}
+      data-picked={picked || undefined}
       // a variant's row (S5, M1): name, source, tags, size, its hosts' dots and the ⋯ on one line
-      className={`flex min-w-0 cursor-pointer flex-wrap items-center gap-2 rounded-[14px_14px_14px_6px] px-3 py-2 hover:bg-s3 ${picked ? "bg-s4 outline-1 outline-a1" : ""}`}
+      className={`vrow flex min-w-0 cursor-pointer flex-wrap items-center gap-2 rounded-[14px_14px_14px_6px] px-3 py-2 hover:bg-s3 ${picked ? "bg-s4 outline-1 outline-a1" : ""}`}
     >
       <button
         type="button"
@@ -886,11 +929,14 @@ function VariantPanel({
   bind,
   ask,
   onMenu,
+  onTurn,
 }: {
   list: List;
   m: Model;
   v: Variant;
   admin: boolean;
+  /** M18: the panel's On switch (the whole model, for the caller) */
+  onTurn?: (off: boolean) => void;
   host: string;
   jobs: S<"ModelJob">[];
   onChanged: () => void;
@@ -967,6 +1013,7 @@ function VariantPanel({
           <h2 className="min-w-0 flex-auto truncate font-display text-base leading-5 font-bold">
             {m.title} · {v.title}
           </h2>
+          {m.off && <span className="tag off-tag">Off</span>}
           {onMenu && (
             <button
               type="button"
@@ -980,6 +1027,12 @@ function VariantPanel({
         </div>
         <span className="mono text-[12px] break-all text-t2">{folderOf(list, v, shown)}</span>
       </div>
+      {onTurn && (
+        <div className="flex items-center justify-between gap-2.5 text-[13px] font-medium">
+          On
+          <Switch on={!m.off} label="On" onClick={() => onTurn(!m.off)} />
+        </div>
+      )}
       {on && (
         <span className="flex items-center gap-2 text-[13px]" title={on.mismatch?.join(", ")}>
           <Dot state={on.state} />

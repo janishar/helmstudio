@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Minus, Plus, TriangleAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { ErrorNote } from "@/components/kit";
+import { useOffToast } from "@/components/models/off";
 import { PromptArea } from "@/components/create/prompt";
 import { frameTake } from "@/components/create/frame-in";
 import { useHosts } from "@/components/create/memory-chip";
@@ -106,7 +107,12 @@ export function ShotComposer({
   onDone: (t: Timeline, note?: string) => void;
   onClose: () => void;
 }) {
-  const video = useMemo(() => workflows.filter((w) => mediaOf(w) === "video"), [workflows]);
+  // plan 70: a redo's workflow on an off model, turned on from its toast, joins the list
+  const [turnedOn, setTurnedOn] = useState<string[]>([]);
+  const video = useMemo(
+    () => workflows.filter((w) => mediaOf(w) === "video" && (!w.off || turnedOn.includes(w.id))),
+    [workflows, turnedOn],
+  );
   const g = new Grid(doc.target);
   const { prev, next, at } = neighbours(doc, facts, slot);
   const here = "clip" in slot ? doc.tracks[0].clips.find((c) => c.id === slot.clip) : undefined;
@@ -127,6 +133,7 @@ export function ShotComposer({
   const [count, setCount] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const offToast = useOffToast(setError);
   const library = useLibrary();
   // Run on, as Create's (docs/mock/Timeline.dc.html, RunOn.dc.html): "" = Auto
   const hosts = useHosts();
@@ -149,6 +156,10 @@ export function ShotComposer({
         const w = workflows.find((x) => x.id === r.workflow_id);
         if (stop) return;
         if (!w) return setError(`The workflow ${r.workflow_id} is not available any more.`);
+        // CD17: its model is off: the toast's Turn on fills the form (the toast unread: it fills anyway)
+        const on = () => setTurnedOn((x) => [...x, w.id]);
+        if (w.off && !turnedOn.includes(w.id))
+          return void offToast.forWorkflow(w, on).then((shown) => shown || on());
         setWorkflowId(w.id);
         const p = fieldsOf(w).find((f) => f.param.type === "text");
         setRaws({
@@ -162,7 +173,7 @@ export function ShotComposer({
     };
     // the assistant's prompt is read once, as the composer opens
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [redoTake, workflows]);
+  }, [redoTake, workflows, turnedOn]);
 
   const workflow = video.find((w) => w.id === workflowId);
   // docs/mock/ErrorStates.dc.html b3: no runner for its env (or its Run on host offline) greys Generate, with the
@@ -515,6 +526,7 @@ export function ShotComposer({
       )}
       {!video.length && <p className="m-0 text-[13px] text-t2">No video workflow is installed.</p>}
       {error && <ErrorNote>{error}</ErrorNote>}
+      {offToast.node}
       <div className="flex items-center justify-end gap-2">
         <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel

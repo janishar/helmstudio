@@ -193,22 +193,33 @@ export function Controls({
   );
 }
 
-/** A segmented control (the board's .seg). */
+/** A segmented control (the board's .seg). `off`: options turned off, each with its reason as the tooltip. */
 export function Seg<T extends string>({
   label,
   value,
   options,
   onChange,
+  off,
+  className = "",
 }: {
   label: string;
   value: T;
   options: [T, string][];
   onChange: (v: T) => void;
+  off?: Partial<Record<T, string>>;
+  className?: string;
 }) {
   return (
-    <div className="seg" role="group" aria-label={label}>
+    <div className={`seg ${className}`} role="group" aria-label={label}>
       {options.map(([v, l]) => (
-        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
+        <button
+          key={v}
+          type="button"
+          aria-pressed={v === value}
+          aria-disabled={off?.[v] ? true : undefined}
+          title={off?.[v]}
+          onClick={() => !off?.[v] && onChange(v)}
+        >
           {l}
         </button>
       ))}
