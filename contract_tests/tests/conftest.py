@@ -92,7 +92,7 @@ SERIAL = {
     # the fake host: its models and folders, the fake hub, its plugins, pins and idle unloads, the second host (stops
     # and kills runners), the queue's positions, the fake runner stopped (test_mux)
     "test_models", "test_model_folders", "test_plugin_runs", "test_skills", "test_hosts", "test_hosts_admin",
-    "test_queue", "test_mux::test_no_live_ffmpeg_host_is_409",
+    "test_queue", "test_mux::test_no_live_ffmpeg_host_is_409", "test_model_off",
     # the thumbs queue: one owner's job every 10 s, so every worker's new takes are ahead of this one's
     "test_thumbs::test_an_upload_gets_a_thumbnail_from_the_thumbs_job",
 }  # fmt: skip

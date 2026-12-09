@@ -100,9 +100,9 @@ def structured(res: dict) -> dict:
 def test_mcp_runs_echo_waits_and_gets_the_take(mcp, api, echo_done):
     tools = {t["name"]: t for t in mcp.rpc("tools/list", {})["tools"]}
     assert {"run_workflow", "wait_run", "get_take", "delete_take"} <= set(tools)
-    assert {"sessions", "hosts", "models", "get_run", "read_model_guide"} <= set(
+    assert {"sessions", "hosts", "models", "get_run", "read_model_guide", "edit_model"} <= set(
         tools
-    )  # alpha.13 row 18
+    )  # alpha.13 row 18; edit_model alpha.14 row 5
     assert tools["delete_take"]["annotations"]["destructiveHint"] is True
 
     run = structured(mcp.tool("run_workflow", {"workflow_id": "echo", "inputs": QUICK}))
