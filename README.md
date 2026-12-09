@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.13: the Mixer</strong>, Image → SVG, and video and any PDF for the Assistant.
+  <strong>New in alpha.14: YuE2 songs</strong>, turning a model off, and FLAC and larger audio uploads.
 </p>
 
 <p align="center">
