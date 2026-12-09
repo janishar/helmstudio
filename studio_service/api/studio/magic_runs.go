@@ -355,12 +355,17 @@ func (s *Service) MagicKinds(ctx context.Context, caller common.Caller) (dto.Mag
 	if !s.registry.Ready() {
 		return dto.MagicKinds{}, network.NewServiceUnavailableError("studio is starting; try again", nil)
 	}
-	out := magicKinds(s.registry.Workflows())
-	err := s.tx(ctx, caller, func(tx pgx.Tx) error { // API 1.129: the caller's saved sheet layouts
-		var err error
-		out.SheetLayouts, err = listSheetLayouts(ctx, tx, caller.ID)
+	var off offSet
+	var layouts []dto.MagicSheetLayout
+	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) { // API 1.129: the caller's saved sheet layouts
+		if off, err = s.offModels(ctx, tx); err != nil { // API 1.161: off models left out
+			return err
+		}
+		layouts, err = listSheetLayouts(ctx, tx, caller.ID)
 		return err
 	})
+	out := magicKinds(off.visible(s.registry.Workflows()))
+	out.SheetLayouts = layouts
 	return out, err
 }
 
@@ -1975,10 +1980,22 @@ func (s *Service) RunMagicBoard(ctx context.Context, caller common.Caller, id st
 		}
 		draws := panelDraws(body.MagicPick)
 		named := body.Blocks != nil || body.Panels != nil
-		ws := s.registry.Workflows()
+		all := s.registry.Workflows()
+		off, err := s.offModels(ctx, tx)
+		if err != nil {
+			return err
+		}
 		for _, b := range blocks {
 			name := strings.Split(b.Name, " · ")[0]
-			why := whyNot(ws, d, b)
+			// API 1.161: a block on an off model is skipped with why (a named one is the 409); one with no model
+			// defaults to a model that is not off
+			why := off.blockOff(all, b)
+			if why != "" && named {
+				return network.NewConflictError(name+": "+why, nil)
+			}
+			if why == "" {
+				why = whyNot(off.pickable(all, b.Request), d, b)
+			}
 			if why == "" && status[b.ID].Status == "running" && b.Kind != "frame" { // a frame: per panel (runPanels)
 				if named {
 					return network.NewConflictError(name+" is already running", nil)
@@ -2059,17 +2076,20 @@ func (s *Service) runBlock(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	}
 	// API 1.124: Draft, then upscale: a current draft is upscaled again when the canvas or the model changed, else
 	// the request runs at the draft size and its take is upscaled when it succeeds (ChainUpscale)
-	target, draft := d, draftFor(s.registry.Workflows(), d, b)
+	ws, err := s.blockWorkflows(ctx, tx, b.Request) // API 1.161: no model: not an off one
+	if err != nil {
+		return nil, err
+	}
+	target, draft := d, draftFor(ws, d, b)
 	if draft != nil {
 		if runs, done, err := s.upscaleDraft(ctx, tx, caller, row, d, b, draft); done || err != nil {
 			return runs, err
 		}
 		target = draftDoc(d, draft)
 	}
-	w, _ := magicModel(s.registry.Workflows(), b.Kind, b.Request)
+	w, _ := magicModel(ws, b.Kind, b.Request)
 	first, last, _ := pickRefs(d, b)
 	var pics magicPics
-	var err error
 	// only the picks its model takes: a request keeps first, last and refs across a model switch (API 1.116)
 	if _, ok := w.Standard.Fields["first"]; ok {
 		if pics.First, err = s.magicPicture(ctx, tx, row.OwnerID, d, b, first, "last", "first"); err != nil {
@@ -2165,7 +2185,11 @@ func (s *Service) runTurns(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	var out []dto.Run
 	for _, i := range todo {
 		tb := turnBlock(b, i)
-		w, _ := magicModel(s.registry.Workflows(), tb.Kind, tb.Request)
+		ws, err := s.blockWorkflows(ctx, tx, tb.Request) // API 1.161: no model: not an off one
+		if err != nil {
+			return nil, err
+		}
+		w, _ := magicModel(ws, tb.Kind, tb.Request)
 		run, err := s.createRun(ctx, tx, caller, session, &dto.RunRequest{WorkflowID: w.ID,
 			Inputs: standardInputs(w, d, tb, magicPics{}, blockVoice(d, tb), runSeed), Host: hostOf(b)})
 		if err != nil {
@@ -2503,7 +2527,11 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 		}
 		return panelBlock(b, ps[0], look), len(ps), nil
 	}
-	ws := s.registry.Workflows()
+	all := s.registry.Workflows()
+	off, err := s.offModels(ctx, tx)
+	if err != nil {
+		return err
+	}
 	total, runs, known, unknownRun := 0.0, 0.0, true, false // runs: the total without board frames (they never ask)
 	anyRun := false                                         // a run that is not a board frame: a limit of 0 always asks for it
 	lanes := map[string]*dto.MagicPlanLane{}
@@ -2519,7 +2547,12 @@ func (s *Service) planBlocks(ctx context.Context, tx pgx.Tx, caller common.Calle
 			lanes[b.Lane] = lane
 		}
 		lane.Blocks++
-		if why := whyNot(ws, d, b); why != "" {
+		ws := off.pickable(all, b.Request) // API 1.161: no model: not an off one
+		why := off.blockOff(all, b)
+		if why == "" {
+			why = whyNot(ws, d, b)
+		}
+		if why != "" {
 			pb.Reason = &why
 			out.Blocks = append(out.Blocks, pb)
 			continue

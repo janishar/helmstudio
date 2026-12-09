@@ -206,6 +206,19 @@ API: **1.161** (1.159 and 1.160 go to other alpha.14 branches).
   shell's `press`, which no role gates, so they are open to every user with no schema change. `edit_model` is offered
   on every screen (not scoped to Models) and joins `check_api.py` `CARDLESS_WRITES` (point 9). YAML: `off` is quoted
   (`'off'`) wherever it is a key, a name or a value, or it parses as false.
+- **Phase 2 (studio).** Migration `00093_model_off.sql` (model id per row, `app_can_see` policy, FORCE RLS). Off is
+  read as `owner_id = current_setting('app.user_id')` plus RLS, so `runnable` needs no new caller argument and a System
+  transaction (a session's naming run) sees nothing off. The off check sits in `runnable` (every `createRun` path) and
+  `againHosts`; a run that names an off model is 409 `<Title> is off`. Magic: a block that names an off model is
+  skipped with `<Title> is off` (named in `run_blocks`: 409 `<Block>: <Title> is off`; the plan lists the same reason
+  for To fix); a block with no `model` resolves among the models not off (run, plan, turns, panels and Make views
+  alike), so an off default is skipped, not refused. The informational reads (`bigWarnings`, a shot's `reads`) keep
+  the full list. The model guides' 409 is a check in the handler before the guide read. Unload on off: studio sends,
+  for each present hosts key (not `server`), one `req.runner.unload` per env naming its resident entries of the model,
+  through the admin's queue (`queueUnloads`, split out of `AdminUnload`; a busy env after its run); a PUT on a model
+  already off unloads again (harmless). Another user may still have the model on: it just loads again on their next
+  run (accepted: memory is shared). `edit_model` is served by studio through its own PUT/DELETE and answers the model
+  as `GET /models` lists it (or `{id, off}` for a model no host publishes).
 
 ## Open points (resolved above)
 

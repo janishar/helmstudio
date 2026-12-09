@@ -718,8 +718,12 @@ func (s *Service) PlanMagicViews(ctx context.Context, caller common.Caller, id, 
 		if err != nil {
 			return err
 		}
+		off, err := s.offModels(ctx, tx) // API 1.161: the default is a model that is not off
+		if err != nil {
+			return err
+		}
 		return s.planBlocks(ctx, tx, caller, row.OwnerID, row.ID, d, viewBlocks(d, a, v, views,
-			viewModel(s.registry.Workflows(), v.Model), spec), &out, nil)
+			viewModel(off.visible(s.registry.Workflows()), v.Model), spec), &out, nil)
 	})
 	return out, err
 }
@@ -766,7 +770,12 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 		if busy != "" {
 			return network.NewConflictError(busy+" is already being made", nil)
 		}
-		w, why := magicModel(s.registry.Workflows(), "image", map[string]any{"model": viewModel(s.registry.Workflows(), body.Model)})
+		off, err := s.offModels(ctx, tx) // API 1.161: the default is a model that is not off; a named off one is the 409
+		if err != nil {
+			return err
+		}
+		all := s.registry.Workflows()
+		w, why := magicModel(all, "image", map[string]any{"model": viewModel(off.visible(all), body.Model)})
 		if why != "" {
 			return network.NewUnprocessableError(why, nil)
 		}
