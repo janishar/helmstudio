@@ -109,7 +109,7 @@ import { menuGroups, openMenu, type Item, type MenuItem } from "@/components/con
 import { PANEL, RenameForm, TakePanel } from "@/components/gallery/gallery";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
-import { openTakeDialog, svgDownload, takeGroups } from "@/components/take/dialogs";
+import { openTakeDialog, scoreItem, svgDownload, takeGroups } from "@/components/take/dialogs";
 import { ElementEditor, ElementsPicker } from "@/components/create/elements";
 import {
   AddToTimeline,
@@ -1027,6 +1027,13 @@ export function Create({
   const instrumentalOn =
     !!instrumental &&
     (raws[instrumental.key] ?? toRaw(instrumental.initial, instrumental.param)) === true;
+  // a rule that would refuse Instrumental on (Plan off: "Needs a plan") greys the switch, the rule's text on hover
+  const instrumentalWhy =
+    instrumental && !instrumentalOn
+      ? ruleErrors(workflow, all, { ...raws, [instrumental.key]: true }, fields)
+          .find((r) => r.key === instrumental.key)
+          ?.text.replace(/^[^:]*: /, "")
+      : undefined;
   const shortTexts = musical ? quick.filter((f) => f.param.type === "string") : [];
   const chipGroups = musical
     ? (workflow?.studio?.groups ?? []).flatMap((g) => {
@@ -1958,6 +1965,7 @@ export function Create({
                   off: uses === null ? "Reading what it fits" : `Not on ${takeModel(t)}`,
                 };
           }),
+          scoreItem(t), // plan 69 phase 5: after Extend…
           cls === "sound" &&
             !!video && {
               id: "take.save_with_video",
@@ -3458,13 +3466,15 @@ export function Create({
                   id={idOf(lyricsAll.key)}
                   label={lyricsAll.param.label ?? lyricsAll.param.name}
                   tags={lyricsAll.param.tags ?? []}
+                  max={lyricsAll.param.max}
                   value={String(raws[lyricsAll.key] ?? toRaw(lyricsAll.initial, lyricsAll.param))}
                   onChange={(v) => change(lyricsAll.key, v)}
                   hidden={!fields.includes(lyricsAll)}
-                  error={errors[lyricsAll.key]}
+                  error={errors[lyricsAll.key] ?? (instrumental && errors[instrumental.key])}
                   instrumental={
                     instrumental && {
                       on: instrumentalOn,
+                      why: instrumentalWhy,
                       set: (on) => change(instrumental.key, on),
                     }
                   }
@@ -3584,6 +3594,7 @@ export function Create({
                   spoken={audio}
                   kindModels={kindModels}
                   values={valueChips}
+                  labeled={musical}
                   autoTexts={autoTexts}
                   groups={chipGroups}
                   greyed={lacks.chips}

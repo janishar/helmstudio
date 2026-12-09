@@ -1788,6 +1788,7 @@ export function Chips({
   stage1,
   values = [],
   autoTexts = {},
+  labeled,
   groups = [],
   greyed = [],
   off = {},
@@ -1799,6 +1800,8 @@ export function Chips({
   /** a value chip's text and tooltip while it is on Auto, when Auto is known ("0:05 · video": MMAudio's Length
    * follows the clip) */
   autoTexts?: Record<string, { text: string; title: string }>;
+  /** a song's enum chips say what they set ("Plan: Full", docs/mock/CreateMusicSound.dc.html frame 8) */
+  labeled?: boolean;
   /** quick settings shown as one chip with one popup (`studio.groups`, TempoKey: "BPM · key") */
   groups?: { label: string; fields: Field[] }[];
   /** chips another model of the kind has and this one lacks, greyed in place with why ("Not on MiniMax Music 3") */
@@ -2095,6 +2098,8 @@ export function Chips({
         const id = `val-pop-${idOf(f.key)}`;
         const label = f.param.label ?? f.param.name;
         const follows = isAuto(f.param, rawOf(f, raws)) ? autoTexts[f.key] : undefined;
+        const text = (r: Raw) =>
+          labeled && f.param.type === "enum" ? `${label}: ${chipText(f, r)}` : chipText(f, r);
         if (off[f.key])
           return (
             <span
@@ -2103,7 +2108,7 @@ export function Chips({
               title={off[f.key]}
               className={`${chip} inline-flex cursor-not-allowed items-center text-t2 opacity-45`}
             >
-              {chipText(f, rawOf(f, raws))}
+              {text(rawOf(f, raws))}
             </span>
           );
         return (
@@ -2111,7 +2116,7 @@ export function Chips({
             key={f.key}
             id={id}
             label={label}
-            text={follows?.text ?? chipText(f, rawOf(f, raws))}
+            text={follows?.text ?? text(rawOf(f, raws))}
             title={follows?.title ?? label}
             open={pop === id}
             setOpen={setPop}
