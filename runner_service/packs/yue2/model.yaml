@@ -74,8 +74,9 @@ stages:
              option_help: {melody: melody only, full: melody and chords},
              help: "Melody keeps the tune and lets the new style choose the harmony (the maker's pick); Full keeps the chords too."}
     phases: [{id: load, label: Load SheetSage2}, {id: transcribe, label: Transcribe}]
-    # measured (phase 0b, a 2:07 song, CPU, 4 threads): 2.5 GB, the child's whole peak; 30 s
-    peak_gb: "3"
+    # measured (phase 4, a 2:07 song through the runner, CPU, 4 threads): 31 s, the child's RSS peak 4.5 GB (its
+    # footprint 2.5 GB in phase 0b); the runner loads nothing for it
+    peak_gb: "5"
     stall_s: 960                  # the child's own idle limit is 900 s (one long transcribe call)
   # plan 69 phase 5 (workflow yue2-score): an edited score, checked before any weight loads; compose sings it as it is
   score:
