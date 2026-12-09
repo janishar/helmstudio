@@ -2918,7 +2918,7 @@
     },
     "edit_model": {
       "description": "Turn a whole model off for you (set {off: true}: hidden where you pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). Weights, takes and saved work are kept. Off is the user's choice: never turn one on without asking.",
-      "mcp_description": "Turn a whole model off for the user (set {off: true}: hidden where they pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). No card: one call undoes it. Weights, takes and saved work are kept.",
+      "mcp_description": "Turn a whole model off for the user (set {off: true}: hidden where they pick, runs refused, unloaded from the machines' memory) or on (set {off: null}). No card over MCP: one call undoes it. Weights, takes and saved work are kept.",
       "surfaces": [
         "assistant",
         "mcp"

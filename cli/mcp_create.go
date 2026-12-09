@@ -101,6 +101,7 @@ func (s *mcpServer) createHandlers() map[string]toolFunc {
 			}
 			return s.send(ctx, http.MethodPatch, "/loras/"+url.PathEscape(l.ID), in.pick("name"), http.StatusOK)
 		}),
+		"edit_model": plain(s.editModel),
 		"edit_lora": plain(func(ctx context.Context, in args) (any, error) {
 			path := "/loras/" + in.esc("lora_id")
 			switch {
@@ -115,6 +116,37 @@ func (s *mcpServer) createHandlers() map[string]toolFunc {
 			return s.send(ctx, http.MethodPatch, path, in.pick("name"), http.StatusOK)
 		}),
 	}
+}
+
+// editModel is edit_model: set.off true is PUT, null is DELETE .../off; the answer is the model, re-read.
+func (s *mcpServer) editModel(ctx context.Context, in args) (any, error) {
+	set, _ := in["set"].(map[string]any)
+	method, want := http.MethodDelete, "turned on"
+	if set["off"] == true {
+		method, want = http.MethodPut, "turned off"
+	} else if v, ok := set["off"]; !ok || v != nil {
+		return nil, errors.New("set {off: true} or {off: null}")
+	}
+	if err := s.c.callCtx(ctx, method, "/v1/studio/models/"+in.esc("model")+"/off", nil, http.StatusNoContent, nil); err != nil {
+		return nil, err
+	}
+	b, err := s.get(ctx, "/models")
+	if err != nil {
+		return nil, err
+	}
+	var l struct {
+		Models []json.RawMessage `json:"models"`
+	}
+	_ = json.Unmarshal(b, &l)
+	for _, m := range l.Models {
+		var id struct {
+			ID string `json:"id"`
+		}
+		if _ = json.Unmarshal(m, &id); id.ID == in.str("model") {
+			return m, nil
+		}
+	}
+	return map[string]any{"id": in.str("model"), "off": method == http.MethodPut, "note": want}, nil
 }
 
 func imageRefs(v any) []map[string]any {
