@@ -7,6 +7,10 @@ time, never beside another process that holds a model.
 
     uv run --extra torch --extra revoice --extra seedvr2 --extra yue2 python tests/test_yue2_golden.py
     uv run --extra torch --extra revoice --extra seedvr2 --extra yue2 pytest -m gpu -s tests/test_yue2_golden.py
+
+Also a cover (a made-up 32 s tune as the Source, SheetSage2 in its child: needs the Covers add-on and `make
+sheetsage`) and a score render (the golden's own ABC through yue2-score). They have no upstream reference, so they
+check the score and that the audio is sound, not a hash.
 """
 
 import hashlib
@@ -24,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
+import test_qwen_golden
 from test_qwen_golden import Bench
 
 GOLDEN = HERE / "golden" / "yue2"
@@ -67,6 +72,48 @@ def case(bench: SongBench) -> dict:
     return r
 
 
+SRC_KEY = "u/golden/cover-source.wav"
+LYRICS = "[Verse]\nSmall lights wake along the street\nMorning on my tired feet\n\n[Chorus]\nCarry me on, carry me home\nI will not walk alone"
+
+
+def source_wav(seconds: int = 32, rate: int = 22050) -> bytes:
+    """A made-up tune (C major, 100 BPM, decaying tones over a bass): enough notes for SheetSage2, no repo file."""
+    tune = [60, 62, 64, 67, 64, 62, 60, 64, 67, 69, 67, 64, 62, 64, 62, 60]
+    beat = 0.6
+    x = np.zeros(seconds * rate)
+    t = np.arange(int(beat * rate)) / rate
+    for i in range(int(seconds / beat)):
+        t0 = int(i * beat * rate)
+        for note, gain in ((tune[i % 16] + 12, 0.5), (tune[i // 4 * 4 % 16] - 12, 0.3)):
+            f = 440 * 2 ** ((note - 69) / 12)
+            tone = sum(np.sin(2 * np.pi * f * k * t) / k for k in (1, 2, 3)) * np.exp(-3 * t)
+            x[t0 : t0 + len(t)] += gain * tone[: len(x) - t0]
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1), w.setsampwidth(2), w.setframerate(rate)
+        w.writeframes((x / np.abs(x).max() * 0.8 * 32767).astype("<i2").tobytes())
+    return buf.getvalue()
+
+
+def audio_value(data: bytes, seconds: float) -> dict:
+    return {"take_id": "00000000-0000-4000-8000-0000000000a1", "kind": "audio", "key": SRC_KEY,
+            "content_type": "audio/wav", "bytes": len(data), "etag": hashlib.sha256(data).hexdigest()[:32],
+            "duration_s": seconds, "has_audio": True}  # fmt: skip
+
+
+def workflow(bench: SongBench, wid: str) -> dict:
+    wf = next(w for p in bench.packs for w in p.workflows if w["id"] == wid)
+    return json.loads(json.dumps(wf["nodes"]))
+
+
+def check_audio(r: dict) -> float:
+    """48 kHz stereo, finite, audible; the length in seconds."""
+    pcm, rate = frames(r["png"])
+    x = np.frombuffer(pcm, "<i2").astype(np.float64) / 32767
+    assert rate == 48000 and len(x) and np.isfinite(x).all() and np.abs(x).max() > 0.05 and (x**2).mean() ** 0.5 > 0.005
+    return round(len(pcm) / 4 / rate, 1)
+
+
 @pytest.fixture(scope="module")
 def bench():
     pytest.importorskip("torch")
@@ -88,6 +135,50 @@ def test_matches_the_golden(bench):
     r = case(bench)
     print(NAME, {k: r[k] for k in KEYS})
     assert r["ok"] and r["exact"]
+
+
+@pytest.fixture
+def source(monkeypatch):
+    """The made-up tune as a Source value, served to the graph in place of tests/golden files."""
+    data = source_wav()
+
+    async def fetch(key, limit, etag=None):
+        return data[: limit + 1] if key == SRC_KEY else None
+
+    monkeypatch.setattr(test_qwen_golden, "fetch", fetch)  # Bench.run hands this to ctx.fetch
+    return audio_value(data, 32.0)
+
+
+@pytest.mark.gpu
+def test_a_cover_of_a_made_up_tune_sings_its_melody(bench, source):
+    nodes = workflow(bench, "yue2-cover")
+    nodes["prompt"]["params"]["text"] = "English, gentle folk, acoustic guitar, warm male voice, 100 BPM"
+    nodes["seed"]["params"]["seed"] = 831001
+    nodes["transcribe"]["params"] |= {"source": source, "plan": "melody"}
+    nodes["compose"]["params"]["lyrics"] = LYRICS
+    t = time.monotonic()
+    r = bench.run(nodes)
+    abc, plan = r["meta"]["score"]
+    assert plan == "melody" and b"K:" in abc and b"V:Vocal" in abc.replace(b"V: ", b"V:")
+    print("cover", {"duration_s": check_audio(r), "abc_chars": len(abc), "s": r["s"], "peak_gb": r["peak_gb"],
+                    "total_s": round(time.monotonic() - t, 1)})  # fmt: skip
+
+
+@pytest.mark.gpu
+def test_a_score_render_keeps_its_score_and_sings_it(bench, source):
+    s = json.loads((GOLDEN / f"{NAME}.json").read_text())
+    abc = (GOLDEN / f"{NAME}.abc").read_bytes()
+    nodes = workflow(bench, "yue2-score")
+    nodes["prompt"]["params"]["text"] = s["prompt"]
+    nodes["seed"]["params"]["seed"] = s["seed"]
+    nodes["score"]["params"] |= {"abc": abc.decode(), "source": source}  # the stage reads only the ABC
+    nodes["compose"]["params"] |= {"lyrics": s["lyrics"], "plan": s["plan"]}
+    t = time.monotonic()
+    r = bench.run(nodes)
+    assert r["meta"]["score"] == (abc, "full")  # sung as it is
+    dur = check_audio(r)
+    assert abs(dur - s["duration_s"]) < 0.25 * s["duration_s"]
+    print("score", {"duration_s": dur, "s": r["s"], "peak_gb": r["peak_gb"], "total_s": round(time.monotonic() - t, 1)})
 
 
 if __name__ == "__main__":

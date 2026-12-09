@@ -105,6 +105,16 @@ def test_the_video_guides_carry_the_official_prompt_guides():
         }
 
 
+def test_the_yue2_guide_names_its_tasks_and_sources():
+    """plan 69: the guide covers the three workflows and the Assistant's score tools, tags its claims [maker] or
+    [pack], and links the maker's docs (the official prompt guide, covers, editing)."""
+    text = (pack.PACKS / "yue2/assistant.md").read_text()
+    for words in ("`yue2`", "`yue2-cover`", "`yue2-score`", "`get_score`", "`render_score`", "[maker]", "[pack]",
+                  "YuE/blob/main/docs/generation.md", "docs/covers.md", "docs/editing.md", "huggingface.co/m-a-p/YuE2-3B"):  # fmt: skip
+        assert words in text, words
+    assert [r["name"] for r in spec(pack.PACKS / "yue2")["recipes"]] == ["song", "instrumental", "fast"]
+
+
 def test_guide_files_are_published_and_a_bad_one_stops_the_runner(tmp_path):
     values, _, _ = registry.build("fake")
     (g,) = values["guides"]["guides"]

@@ -298,6 +298,10 @@ func TestRegenerateYuE2(t *testing.T) {
 					"repaint": map[string]any{"kind": "echo/repaint", "in": map[string]any{"text": "prompt.text"},
 						"params": map[string]any{"source": nil, "span": map[string]any{"start": 0, "end": 30}, "seed": -1}},
 					"output": map[string]any{"kind": "output", "in": map[string]any{"media": "repaint.audio"}}}
+				if id == "yue2-cover" { // the real workflow's transcribe node (its Plan), beside the echo that runs
+					c["nodes"].(map[string]any)["transcribe"] = map[string]any{"kind": "yue2/transcribe",
+						"params": map[string]any{"plan": "melody"}}
+				}
 				list = append(list, c)
 			}
 		}
@@ -305,6 +309,19 @@ func TestRegenerateYuE2(t *testing.T) {
 	flows["workflows"] = list
 	raw, _ = json.Marshal(flows)
 	if err := e.registry.SetRegistry("fake.fake.workflows", raw); err != nil {
+		t.Fatal(err)
+	}
+	fixture, err := os.ReadFile(filepath.Join("..", "..", "contracts", "fixtures", "registry", "nodes.valid.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nodes map[string]any
+	_ = json.Unmarshal(fixture, &nodes)
+	nodes["nodes"] = append(nodes["nodes"].([]any), map[string]any{"kind": "yue2/transcribe", "title": "Transcribe", "family": "yue2",
+		"params": []any{map[string]any{"name": "plan", "type": "enum", "label": "Plan", "default": "melody", "enum": []string{"melody", "full"}}},
+		"inputs": []any{}, "outputs": []any{map[string]any{"name": "score", "type": "Text"}}, "help": "Fake: only its Plan param is read (the echo node takes the song)."})
+	raw, _ = json.Marshal(nodes)
+	if err := e.registry.SetRegistry("fake.fake.nodes", raw); err != nil {
 		t.Fatal(err)
 	}
 	song, other := e.audioTake(userA, 30), e.audioTake(userA, 30)
@@ -379,6 +396,9 @@ func TestRegenerateYuE2(t *testing.T) {
 	// plan 69 phase 4: the cover's Plan, checked; a Source over 6:00 refused (the Mixer and POST …/runs alike)
 	if d := ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "plan": "chords"}, 422)["detail"]; d != "plan is melody or full" {
 		t.Fatal(d)
+	}
+	if run = runOf(ask(map[string]any{"base_revision": 4, "clips": []string{"c2"}, "mode": "cover", "variant": "yue2", "text": "Jazz", "plan": "full"}, 202)); !strings.Contains(flatInputs(run), "transcribe.plan=full") {
+		t.Fatal(flatInputs(run)) // the Mixer's Plan reaches the transcribe node
 	}
 	long := e.audioTake(userA, 400)
 	e.exec(`UPDATE takes SET sound = 'music' WHERE id = $1`, long)
