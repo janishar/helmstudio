@@ -42,6 +42,8 @@ func TestMCPMixer(t *testing.T) {
 	f.extra["PATCH "+base] = record(200, `{"id":"`+id+`","name":"Hill 2","revision":3}`)
 	const song = "dddddddd-0000-4000-8000-000000000002"
 	f.extra["POST /v1/studio/takes/"+song+"/stems"] = record(202, `{"id":"eeeeeeee-0000-4000-8000-000000000001","workflow_id":"split-6"}`)
+	f.extra["GET /v1/studio/takes/"+song+"/score"] = record(200, `{"abc":"X:1","plan":"full","sections":[],"tempo":null}`)
+	f.extra["POST /v1/studio/takes/"+song+"/score"] = record(202, `{"id":"eeeeeeee-0000-4000-8000-000000000002","workflow_id":"yue2-score"}`)
 	ops := []any{map[string]any{"op": "track", "id": "t1", "set": map[string]any{"gain_db": -4.5}}}
 	outs := map[string]map[string]any{}
 	for _, c := range []struct {
@@ -58,6 +60,8 @@ func TestMCPMixer(t *testing.T) {
 		{"rename_mix", map[string]any{"mix_id": id, "name": "Hill 2"}},
 		{"delete_mix", map[string]any{"mix_id": id}},
 		{"split_stems", map[string]any{"take_id": song, "model": "bs-roformer-sw"}},
+		{"get_score", map[string]any{"take_id": song}},
+		{"render_score", map[string]any{"take_id": song, "abc": "X:1", "plan": "melody"}},
 	} {
 		res, out := call(t, cs, c.tool, c.in)
 		if res.IsError {
@@ -76,6 +80,8 @@ func TestMCPMixer(t *testing.T) {
 		"PATCH " + base + "? map[name:Hill 2]",
 		"DELETE " + base + "? map[]",
 		"POST /v1/studio/takes/" + song + "/stems? map[model:bs-roformer-sw]",
+		"GET /v1/studio/takes/" + song + "/score? map[]",
+		"POST /v1/studio/takes/" + song + "/score? map[abc:X:1 plan:melody]",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -97,6 +103,12 @@ func TestMCPMixer(t *testing.T) {
 	}
 	if o := outs["split_stems"]; o["workflow_id"] != "split-6" { // API 1.150: the run
 		t.Errorf("split: %v", o)
+	}
+	if o := outs["get_score"]; o["plan"] != "full" { // API 1.159
+		t.Errorf("get_score: %v", o)
+	}
+	if o := outs["render_score"]; o["workflow_id"] != "yue2-score" {
+		t.Errorf("render_score: %v", o)
 	}
 }
 

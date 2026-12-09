@@ -6442,6 +6442,40 @@ it"; plan 66's "Decided by the owner").
     seconds heard (the range plus 30 s each side).
   - Fake: echo-repaint stands in (its source the first context take, its span the range).
 
+## YuE2 songs (API 1.159; alpha.14 row 6, plan 69, boards docs/mock/CreateMusicSound.dc.html 8e, ContextMenus 31, MixerRegenerateBoard RG7; normative)
+
+YuE2-3B writes a whole song from a style and lyrics, planning melody and chords as an ABC score first (owner,
+2026-12-09: "Approve, build it"; plan 69's decisions). Three workflows of the `yue2` family (registry, no schema
+change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by SheetSage2, then sung in a new style),
+`yue2-score` (Source: a YuE2 take; `score.abc` a `text` param, its `max` 65536: a text param has no lower cap).
+
+- **The score** (`Take.score` `TakeScore {url, bytes, plan}`, kind audio only): a YuE2 take made with Plan `full` or
+  `melody`, every cover and every score render keeps the ABC it was planned from as a side file
+  `<output_prefix><index>.abc` (UTF-8 text) under `u/<owner_id>/`, beside the WAV. The runner names it in
+  `evt.run.output` `score {key, bytes, plan}` (as the SVG's `svg {key, bytes}`), written before the event; never the
+  text in a message. Plan Off, and every other model, has no score. files serves it as text/plain; the sweep deletes
+  it with its take.
+- **Read it**: `GET /v1/studio/takes/{take_id}/score` → `Score {abc, plan, sections, tempo}`: `sections` the ABC's
+  section markers in order with their first line (the editor's Sections list), `tempo` the first `Q:` line's BPM or
+  null. 404 `No score` for a take without one.
+- **Render an edit**: `POST /v1/studio/takes/{take_id}/score` `ScoreRender {abc, plan?}` → 202 `Run` of `yue2-score`:
+  the take in Source, `abc`, `plan` (absent: the score's own) and the take's own style, lyrics, guidance and seed (as
+  `again`), in the take's session (else the caller's newest); its take is a version of the source (its stack). Studio
+  refuses only an empty or oversize ABC (422 `Score empty`, `Score over 64 KB`: over 65,536 UTF-8 bytes) and a take
+  without a score (422 `No score`); the run's first stage checks the ABC (the vendored `abc_tools.py`) and fails with
+  a short reason (`Bar 12: 5 beats`). 409s as Split stems (`Can't render: …`). The same two 422s on POST …/runs for
+  `yue2-score`.
+- **Covers**: `yue2-cover` with a Source over 6 min is 422 `Source over 6:00` (POST …/runs, and the Mixer's cover).
+- **Mixer** (`MixRegenerate.variant` `yue2`): `cover` runs `yue2-cover` on the clip's take and `new_take` reruns the
+  clip's take's own YuE2 workflow (`yue2`, `yue2-cover` or `yue2-score`, its `made_with`) with a new seed; whole clip
+  only, placed as a version with crossfades as any. A range, `repaint` or `new_part` with `yue2` is 422 `YuE2: whole
+  song only`. `new_take` on a clip whose take YuE2 made picks YuE2 without `variant`; Repaint, Lego and a range on
+  such a clip run ACE-Step as on any clip. `MixRegen.step` is `repaint` for the YuE2 run too.
+- **Tools** (surfaces assistant and mcp, served by studio, core: every screen): `get_score {take_id}` → `Score`
+  (read only); `render_score {take_id, abc, plan?}` → the `Run` (the generate card first; over helm mcp at once,
+  `wait_run` waits for its take, as split_stems). `regenerate_part`'s `variant` gains `yue2`. `run_workflow` runs the three
+  workflows as any (`use` puts a take in Source).
+
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 
 - `DELETE /v1/studio/runs/{run_id}` removes a **finished** run (`failed`, `cancelled` or `succeeded`) from its

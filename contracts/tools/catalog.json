@@ -4364,9 +4364,10 @@
               "xl-turbo",
               "xl-sft",
               "base-2b",
-              "xl-base"
+              "xl-base",
+              "yue2"
             ],
-            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only"
+            "description": "absent: xl-turbo (fast); xl-sft best, ~9x slower; Lego (new_part, via lego): base-2b (absent) or xl-base, the bases for Lego only; yue2 (from API 1.159): YuE2 for cover and new_take, whole clip only (new_take on a YuE2 clip picks it without this)"
           },
           "track": {
             "type": "string",
@@ -4416,6 +4417,86 @@
             "description": "wait: the mix's revision once placed"
           }
         }
+      }
+    },
+    "get_score": {
+      "description": "A YuE2 take's score (ABC): its plan, sections and tempo, to edit and render with render_score. \"No score\" for a take without one (Plan Off, another model).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": true,
+      "roles": [],
+      "routes": [
+        "GET /v1/studio/takes/{take_id}/score"
+      ],
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a YuE2 song take"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Score",
+        "description": "from API 1.159 (contracts/README.md, YuE2 songs)"
+      }
+    },
+    "render_score": {
+      "description": "Render an edited YuE2 score as a new take, a version of take_id (the take's own style, lyrics and seed). Keep the voices Vocal and Ins; a section moved or cut needs the same change in the lyrics. Renders the whole song again. Uses GPU: the card shows the estimate.",
+      "mcp_description": "Render an edited YuE2 score (get_score's abc, changed) as a new take, a version of take_id; keep the voices Vocal and Ins. Returns the run (wait_run).",
+      "surfaces": [
+        "assistant",
+        "mcp"
+      ],
+      "served_by": "studio",
+      "read_only": false,
+      "roles": [],
+      "routes": [
+        "POST /v1/studio/takes/{take_id}/score",
+        "GET /v1/studio/runs/{run_id}"
+      ],
+      "card": "generate",
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "take_id",
+          "abc"
+        ],
+        "properties": {
+          "take_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "a YuE2 take with a score (get_score)"
+          },
+          "abc": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 65536,
+            "description": "the whole edited ABC, at most 64 KB"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "full",
+              "melody"
+            ],
+            "description": "absent: the score's own"
+          }
+        }
+      },
+      "output": {
+        "$ref": "../openapi.yaml#/components/schemas/Run",
+        "description": "the yue2-score run (from API 1.159, contracts/README.md YuE2 songs); its take is a version of take_id"
       }
     },
     "code_styles": {

@@ -36,6 +36,13 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 		"split_stems": plain(func(ctx context.Context, in args) (any, error) {
 			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/stems", in.pick("model"), http.StatusAccepted)
 		}),
+		// API 1.159 (contracts/README.md, YuE2 songs): a YuE2 take's score, and an edited one rendered (the run; wait_run)
+		"get_score": plain(func(ctx context.Context, in args) (any, error) {
+			return s.get(ctx, "/takes/"+in.esc("take_id")+"/score")
+		}),
+		"render_score": plain(func(ctx context.Context, in args) (any, error) {
+			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/score", in.pick("abc", "plan"), http.StatusAccepted)
+		}),
 		"list_mixes": plain(func(ctx context.Context, in args) (any, error) {
 			if q := in.str("q"); q != "" {
 				return s.get(ctx, "/mixer/mixes?q="+url.QueryEscape(q))

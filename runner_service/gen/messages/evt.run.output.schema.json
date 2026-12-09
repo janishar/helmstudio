@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/messages/evt.run.output.schema.json",
   "title": "runner → studio: one output object written",
-  "description": "Subject evt.run.<host>.<session_id>.output (stream EVT), Nats-Msg-Id <run_id>:<attempt>:<seq>. Sent after the object is fully written to the object store, before the terminal status. `key` is under the command's output_prefix: an image is <output_prefix><index>.png, a video <output_prefix><index>.mp4 (H.264 yuv420p + AAC, moov atom first: -movflags +faststart) with its poster <output_prefix><index>.poster.png (frame 0, the video's size), both written before this event; from API 1.30 an audio output <output_prefix><index>.wav (RIFF WAVE, PCM 16-bit, mono or from API 1.79 stereo, the model's own sample rate). From API 1.48 an image or video output may carry `thumb`: <output_prefix><index>.thumb.webp, written before the main object. From API 1.153 an image output may be an SVG (contracts/README.md, Image to SVG): `format: svg` with `svg`: <output_prefix><index>.svg (image/svg+xml, sanitised), written before this event; `key` is then its PNG poster.",
+  "description": "Subject evt.run.<host>.<session_id>.output (stream EVT), Nats-Msg-Id <run_id>:<attempt>:<seq>. Sent after the object is fully written to the object store, before the terminal status. `key` is under the command's output_prefix: an image is <output_prefix><index>.png, a video <output_prefix><index>.mp4 (H.264 yuv420p + AAC, moov atom first: -movflags +faststart) with its poster <output_prefix><index>.poster.png (frame 0, the video's size), both written before this event; from API 1.30 an audio output <output_prefix><index>.wav (RIFF WAVE, PCM 16-bit, mono or from API 1.79 stereo, the model's own sample rate). From API 1.48 an image or video output may carry `thumb`: <output_prefix><index>.thumb.webp, written before the main object. From API 1.153 an image output may be an SVG (contracts/README.md, Image to SVG): `format: svg` with `svg`: <output_prefix><index>.svg (image/svg+xml, sanitised), written before this event; `key` is then its PNG poster. From API 1.159 an audio output may carry `score`: <output_prefix><index>.abc, the ABC score YuE2 planned it from (contracts/README.md, YuE2 songs), written before this event.",
   "allOf": [
     {
       "$ref": "envelope.schema.json"
@@ -311,6 +311,39 @@
               "minimum": 1
             }
           }
+        },
+        "score": {
+          "type": "object",
+          "required": [
+            "key",
+            "bytes",
+            "plan"
+          ],
+          "additionalProperties": false,
+          "description": "API 1.159, kind audio only (YuE2 with Plan Full or Melody, a cover, a score render; absent otherwise): the ABC score the take was planned from, written before this event (contracts/README.md, YuE2 songs)",
+          "properties": {
+            "key": {
+              "allOf": [
+                {
+                  "$ref": "defs.schema.json#/$defs/objectKey"
+                },
+                {
+                  "pattern": "/[0-9]+\\.abc$"
+                }
+              ],
+              "description": "<output_prefix><index>.abc (UTF-8 text)"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "plan": {
+              "enum": [
+                "full",
+                "melody"
+              ]
+            }
+          }
         }
       },
       "allOf": [
@@ -424,6 +457,20 @@
               "required": [
                 "svg"
               ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "score"
+            ]
+          },
+          "then": {
+            "properties": {
+              "kind": {
+                "const": "audio"
+              }
             }
           }
         }

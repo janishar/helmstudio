@@ -608,7 +608,9 @@ export interface paths {
          *     audio a mention in a prompt param is `prompt.text: mentions are not read aloud; use a dialogue script`. From
          *     1.91 a media param of a workflow with a sound class takes only an audio take of that class, unless it accepts
          *     video (the offers' rule, contracts/README.md, Music and sound: offers by class): `repaint.source: take <id> is
-         *     voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. When no host is eligible (none live with the env and the workflow),
+         *     voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. From 1.159
+         *     (contracts/README.md, YuE2 songs): `yue2-cover` with a Source over 6 min is 422 `Source over 6:00`; `yue2-score`
+         *     with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. When no host is eligible (none live with the env and the workflow),
          *     the run is created already `failed` with error `no live host for env <env>` (still 202) and nothing is sent.
          *     From 1.18 a host is eligible only with the run's model variant present at its precision and room for its
          *     planned peak; the other failure texts are in contracts/README.md, Several hosts: eligibility. From 1.35 a
@@ -1307,6 +1309,37 @@ export interface paths {
          *     Split needs a session`, the open-runs cap; 422 `Not audio`, `Over 600 s`, `Already a stem`.
          */
         post: operations["studioSplitStems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * From 1.159: a YuE2 take's score (ABC), its sections and tempo
+         * @description contracts/README.md, YuE2 songs (plan 69). 404 the take unknown, another user's or deleted, and `No score` for
+         *     a take without `score` (Plan Off, any other model).
+         */
+        get: operations["studioGetScore"];
+        put?: never;
+        /**
+         * From 1.159: render an edited score as a new take (a run of `yue2-score`, a version of the take)
+         * @description contracts/README.md, YuE2 songs (plan 69). Runs `yue2-score` with the take in Source, `abc`, `plan` and the
+         *     take's own style, lyrics, guidance and seed (as `again`), in the take's session, else the caller's newest. Its
+         *     take is a version of this one (its stack). The run's first stage checks the ABC and fails with a short reason
+         *     (`Bar 12: 5 beats`). 404 the take unknown, another user's, deleted or not ready; 409 `Can't render: no runner
+         *     that can render is on; start the Mac's runner and ask again.`, `Can't render: YuE2-3B is not on this Mac;
+         *     download it in Models and ask again.`, `open Create once first: Render needs a session`, the open-runs cap;
+         *     422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`.
+         */
+        post: operations["studioRenderScore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4435,7 +4468,9 @@ export interface paths {
          *     `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base; from 1.157 the XL base by `variant`): `new_part`
          *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
          *     against its song's other stems. 422 `Name the part`, `One clip for a new part`, `16 tracks at most`, `Lego
-         *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`.
+         *     can't cover`, `Lego can't make other`, `No other parts on the mix`, `Clips out of line`. From 1.159 (YuE2 songs)
+         *     `variant: yue2` runs YuE2 for `cover` (`yue2-cover`) and `new_take`, whole clip only: 422 `YuE2: whole song only`
+         *     (a range, repaint or new_part), `Source over 6:00`; `new_take` on a clip whose take YuE2 made picks YuE2 without it.
          */
         post: operations["studioRegenerateMix"];
         delete?: never;
@@ -6650,6 +6685,38 @@ export interface components {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
         };
+        /** @description from 1.159 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed */
+        TakeScore: {
+            url: components["schemas"]["SignedUrl"];
+            bytes: number;
+            plan: components["schemas"]["ScorePlan"];
+        };
+        /**
+         * @description from 1.159: full = melody and chords (voices Vocal and Ins, chords in Ins), melody = the melody only
+         * @enum {string}
+         */
+        ScorePlan: "full" | "melody";
+        /** @description from 1.159: a take's score as the Score editor and get_score read it */
+        Score: {
+            /** @description the ABC text */
+            abc: string;
+            plan: components["schemas"]["ScorePlan"];
+            /** @description its sections in order, from the ABC's section markers (a `%` comment or `P:` naming [Verse], [Chorus]…) */
+            sections: {
+                name: string;
+                /** @description its first line, from 1 */
+                line: number;
+            }[];
+            /** @description BPM, from the first `Q:` line; null without one */
+            tempo: number | null;
+        };
+        /** @description from 1.159: POST /v1/studio/takes/{take_id}/score, an edited score rendered as a new take */
+        ScoreRender: {
+            /** @description the edited ABC; blank: 422 `Score empty`; over 64 KB (UTF-8 bytes): 422 `Score over 64 KB` */
+            abc: string;
+            /** @description absent: the take's score's own */
+            plan?: components["schemas"]["ScorePlan"];
+        };
         /**
          * @description from 1.79 (contracts/README.md, Music and sound): what an audio take or workflow is: music (songs), sound (effects, ambience) or voice (speech); a class on kind audio, never a take kind of its own
          * @enum {string}
@@ -6673,6 +6740,8 @@ export interface components {
             format?: components["schemas"]["TakeFormat"];
             /** @description from 1.153, format svg only: the SVG file (Download offers it beside the PNG poster at `url`) */
             svg?: components["schemas"]["TakeSvg"];
+            /** @description from 1.159, kind audio only: a YuE2 take's score (Plan Full or Melody, every cover and score render); absent otherwise (Plan Off, any other model) */
+            score?: components["schemas"]["TakeScore"];
             source: components["schemas"]["TakeSource"];
             title: string;
             /** @description the file: an image, or a video's MP4 (GET /files serves Range requests) */
@@ -6745,7 +6814,7 @@ export interface components {
             facts_note?: string;
             /** @description from 1.137, a code shot's take only (absent otherwise): Made with's style, writer and tokens; the Code mark */
             code?: components["schemas"]["TakeCode"];
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
         TakeCode: {
             style: components["schemas"]["CodeStyleRef"];
             /** @description the style's title when its pack is still there */
@@ -12169,10 +12238,10 @@ export interface components {
              */
             via?: "song" | "stem" | "lego";
             /**
-             * @description the ACE-Step model (absent: xl-turbo). Lego (new_part, via lego; from 1.157): base-2b (absent, or any other value) or xl-base; the two bases are for Lego only (422 `variant is turbo-2b, xl-turbo or xl-sft`)
+             * @description the ACE-Step model (absent: xl-turbo; new_take on a clip whose take YuE2 made: yue2). Lego (new_part, via lego; from 1.157): base-2b (absent, or any other value) or xl-base; the two bases are for Lego only (422 `variant is turbo-2b, xl-turbo or xl-sft`). From 1.159 yue2: YuE2 for cover and new_take, whole clip only (422 `YuE2: whole song only`)
              * @enum {string}
              */
-            variant?: "turbo-2b" | "xl-turbo" | "xl-sft" | "base-2b" | "xl-base";
+            variant?: "turbo-2b" | "xl-turbo" | "xl-sft" | "base-2b" | "xl-base" | "yue2";
             /**
              * @description runs at once (absent: 1): the first done is placed, the other kept as a version
              * @enum {integer}
@@ -15608,6 +15677,63 @@ export interface operations {
         };
         responses: {
             /** @description the split run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioGetScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the score */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Score"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    studioRenderScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreRender"];
+            };
+        };
+        responses: {
+            /** @description the render run, queued */
             202: {
                 headers: {
                     [name: string]: unknown;

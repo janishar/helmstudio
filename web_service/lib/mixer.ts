@@ -934,10 +934,10 @@ export function regenEstimate(
 ): number {
   if (variant === "base-2b" || variant === "xl-base")
     return Math.round(LEGO_PER_S[variant] * (rangeS > 0 ? Math.min(songS, rangeS + 60) : songS));
-  let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0 }[variant];
+  let perS = { "turbo-2b": 0.1, "xl-turbo": 0.15, "xl-sft": 1.0, yue2: 2.0 }[variant]; // yue2: plan 69, ~2x the song
   let heardS = songS;
   if (mode === "repaint") {
-    perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26 }[variant];
+    perS = { "turbo-2b": 0.1, "xl-turbo": 0.14, "xl-sft": 1.26, yue2: 2.0 }[variant];
     heardS = Math.min(songS, rangeS + 60);
   }
   let s = perS * heardS; // the split runs on the whole song
