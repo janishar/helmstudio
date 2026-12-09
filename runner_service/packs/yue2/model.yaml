@@ -16,7 +16,7 @@ licences:                        # the Models card line (plan 69 decision 5)
   sheetsage2-cc-by-nc: {title: "CC BY-NC 4.0", url: https://huggingface.co/m-a-p/SheetSage2}
 model:
   help: The weights to load.
-  variant: {label: Variant, help: "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-15 GB."}
+  variant: {label: Variant, help: "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-21 GB."}
   precision: {label: Precision, help: "Fixed: the model in bf16, the VAE in float32 (upstream's preset)."}
 variants:
   base:
@@ -56,6 +56,12 @@ components:
         - {repo: m-a-p/MERT-v2-FullSong, revision: ef3b0e441d17b9f6ecd3b031d8d6d2d8f25fc683, dir: SheetSage2/MERT-v2-FullSong,
            allow_patterns: [config.json, preprocessor_config.json, weights_manifest.json, "*_mert2.py", model.safetensors,
                             LICENSE, THIRD_PARTY_NOTICES.md]}
+# compose's token budgets over upstream's GenerationConfig (abc 4,096, semantic 9,000: songs cut at 6:00). Owner,
+# 2026-12-09: "in yue2 use maximum limits as tested in the app as well". The 24,576-token context holds the prefix
+# (instruction, style, lyrics), the plan and the song: 5,500 + 18,500 (12:20 at 25 a second) is the largest pair that
+# leaves room for long lyrics. Tested: 3,622 characters of lyrics, a 3,546-token plan, a 7:19 song, neither cut
+# (901 s, 15.7 GB peak). torch.py plan_budget shares the context and refuses lyrics too long for it
+sampling: {abc: {max_tokens: 5500}, semantic: {max_tokens: 18500}}
 plan_media: {audio: {duration_s: 30, has_audio: true, in: 0, out: 30}}
 stages:
   # plan 69 phase 4 (workflow yue2-cover): the Source's melody as a score, by SheetSage2 in its own env (a child
@@ -93,12 +99,12 @@ stages:
   compose:
     title: Compose
     component: model
-    help: "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 4,096 tokens or a song over 6 minutes is cut there. A score wired in is sung as it is."
+    help: "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens or a song over about 12 minutes is cut there. A score wired in is sung as it is."
     uses: [model]
     inputs: {model: Model, prompt: Text, seed: Seed, score: {type: Text, optional: true}}
     outputs: {song: Conditioning}
     params:
-      lyrics: {type: text, label: Lyrics, default: "", min: 0, max: 1400, tags: [verse, chorus, bridge, intro, outro],
+      lyrics: {type: text, label: Lyrics, default: "", min: 0, max: 4000, tags: [verse, chorus, bridge, intro, outro],
                when: "instrumental == false",
                help: "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length: about 12 sung lines a minute."}
       instrumental: {type: bool, label: Instrumental, default: false,
@@ -110,8 +116,9 @@ stages:
       guidance: {type: float, label: Guidance, default: 0, auto: true, min: 1, max: 1.5, step: 0.05,
                  help: "Auto: 1.0 (1.01 with Plan off). Higher follows the style more closely; not a sure gain."}
     # measured (torch 2.15 MPS, the process footprint every 50 ms, tests/test_yue2_golden.py): 1.7 GB above the
-    # resident 7.25 (a 68 s song); the static KV cache is sized for the whole budget (prefix + 9,000 tokens), so flat
-    peak_gb: "3"
+    # resident 7.25 (a 68 s song, the KV cache sized for prefix + 9,000 tokens). The static KV cache (0.115 MB a token)
+    # is sized for the whole budget, so flat in length: at the 18,500 budget up to 2.8 GB, twice with a CFG pass
+    peak_gb: "6"
     stall_s: 300                  # a cancel point every token
   synth:
     title: Synth
@@ -121,8 +128,9 @@ stages:
     inputs: {model: Model, song: Conditioning}
     outputs: {latent: Latent}
     # measured 1.7 GB above the resident 7.25 at 68 s; grows with the song (the prefix's KV per chunk and the step's
-    # activations): the 6-minute worst case (15.2 GB in all, plan 69) less the weights
-    peak_gb: "8"
+    # activations): 15.2 GB in all at 6:00, 15.7 at 7:19 (the run at the budgets above), so the line through 127 s
+    # (9.8) and 439 s is 7.4 + 0.019 a second: about 21.4 GB in all at the 12:20 cap, less the weights
+    peak_gb: "14"
     stall_s: 300                  # a cancel point every half step
   decode:
     title: Decode

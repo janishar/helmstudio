@@ -1064,10 +1064,10 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     );
     const composer = screen.getByRole("form", { name: "Composer" });
     const lyrics = (await within(composer).findByRole("textbox", { name: "Lyrics" })) as HTMLTextAreaElement;
-    expect(lyrics.maxLength).toBe(1400);
-    expect(within(composer).getByText("0 / 1,400").className).toContain("text-t2");
-    fireEvent.change(lyrics, { target: { value: "a".repeat(1300) } });
-    expect(within(composer).getByText("1,300 / 1,400").className).toContain("text-warn");
+    expect(lyrics.maxLength).toBe(4000);
+    expect(within(composer).getByText("0 / 4,000").className).toContain("text-t2");
+    fireEvent.change(lyrics, { target: { value: "a".repeat(3900) } });
+    expect(within(composer).getByText("3,900 / 4,000").className).toContain("text-warn");
     // Plan's popup: labels, not raw values
     const plan = await within(composer).findByText("Plan: Full");
     fireEvent.click(plan);

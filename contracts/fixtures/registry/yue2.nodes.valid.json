@@ -100,7 +100,7 @@
           ],
           "default": "base",
           "label": "Variant",
-          "help": "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-15 GB."
+          "help": "YuE2-3B: plans melody and chords as a score, then sings the song. About 2x real time on a Mac, 10-21 GB."
         },
         {
           "name": "precision",
@@ -193,7 +193,7 @@
           "label": "Lyrics",
           "default": "",
           "min": 0,
-          "max": 1400,
+          "max": 4000,
           "tags": [
             "verse",
             "chorus",
@@ -272,7 +272,7 @@
         }
       ],
       "component": "model",
-      "help": "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 4,096 tokens or a song over 6 minutes is cut there. A score wired in is sung as it is."
+      "help": "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens or a song over about 12 minutes is cut there. A score wired in is sung as it is."
     },
     {
       "kind": "yue2/synth",

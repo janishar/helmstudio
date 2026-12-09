@@ -2,9 +2,11 @@
 YuE2Pipeline runs a request (pipeline.py: plan, generate_semantic, synthesize, decode), with the components loaded by
 the pack and kept by the runner's residency manager:
 
-- compose: the ABC plan (Plan Full or Melody; up to 4,096 tokens), then the semantic tokens (25 a second, up to 9,000:
-  6 minutes), both with yue2.sampling.generate_tokens on the 3B model; a cancel point and a progress step every token.
-  A cap hit still makes a song (logged "cut at cap"; plan 69 decision 8). A wired `score` (a cover's transcription, an
+- compose: the ABC plan (Plan Full or Melody; up to 5,500 tokens), then the semantic tokens (25 a second, up to 18,500:
+  12:20), both with yue2.sampling.generate_tokens on the 3B model; a cancel point and a progress step every token. The
+  budgets are model.yaml `sampling` (owner, 2026-12-09: the maximum limits as tested); lyrics that leave them no room
+  in the 24,576-token context are refused before the weights load ("Lyrics too long for YuE2", plan_budget). A cap
+  hit still makes a song (logged "cut at cap"; plan 69 decision 8). A wired `score` (a cover's transcription, an
   edited score: phases 4 and 5) is sung as it is, as upstream's `abc=` request.
 - synth: yue2.nar.synthesize, the same checkpoint's flow-matching expert, 32 midpoint steps from the seed's noise; a
   cancel point every half step, a progress step every step.
@@ -27,7 +29,7 @@ import logging
 import os
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -40,7 +42,6 @@ from core.loaders_torch import free
 log = logging.getLogger("yue2")
 
 RATE = 48000
-ABC_CAP = 4096  # GenerationConfig().abc.max_tokens: a longer given score does not fit the plan's budget
 VAE_TILE = 1024  # YuE2Pipeline's vae_core_frames above a 12 GB budget
 PLAN_TAGS = "[Intro]\n\n[Verse]\n\n[Chorus]\n\n[Outro]\n"  # instrumental.py's planner-only lyrics
 QUIET = ("no vocals", "no singing", "no choir", "no spoken words")  # instrumental.py prepare()
@@ -125,9 +126,9 @@ def wired_plan(abc: str, plan: str) -> str:
         return plan
 
 
-def song_tokens(abc: str | None, lyrics: str) -> int:
+def song_tokens(abc: str | None, lyrics: str, cap: int) -> int:
     """About how many semantic tokens the song takes (progress only): the score's length at its tempo, else the
-    lyrics' (~0.2 s a character, plan 69), 25 a second, within upstream's 200..9,000."""
+    lyrics' (~0.2 s a character, plan 69), 25 a second, within 200 (upstream's minimum) and the budget `cap`."""
     seconds = len(lyrics) * 0.2
     if abc:
         from packs.yue2.vendor.abc_tools import parse_abc
@@ -137,14 +138,43 @@ def song_tokens(abc: str | None, lyrics: str) -> int:
             seconds = float(score.voices["Vocal"].time * 60 / score.bpm)
         except ValueError, KeyError, TypeError, ZeroDivisionError:  # a score the checker cannot read still sings
             log.info("song_tokens: the score does not parse; the lyrics' estimate")
-    return int(min(max(seconds * 25, 200), 9000))
+    return int(min(max(seconds * 25, 200), cap))
+
+
+def generation_config(model):
+    """Upstream's GenerationConfig with the pack's token budgets (model.yaml `sampling`)."""
+    from yue2.protocol import GenerationConfig
+
+    return GenerationConfig.from_dict(model.pack.spec["sampling"])
+
+
+TOO_LONG = "Lyrics too long for YuE2"
+
+
+def plan_budget(request, tok, config) -> int:
+    """The plan's token budget: the pack's abc max_tokens, or less where the prefix (instruction, style, lyrics) leaves
+    less beside the song's whole semantic budget in the 24,576-token context (upstream refuses a prefix + budget over
+    it). Refused ("Lyrics too long for YuE2") when that room is under what the request needs: a wired score its own
+    tokens, a plan about one token a lyrics character (long runs: 3,546 for 3,622, 4,521 for 4,290), Plan off none."""
+    from yue2.protocol import CONTEXT, token_prefixes
+
+    room = CONTEXT - len(token_prefixes(request, tok, [])) - config.semantic.max_tokens
+    if request.cot == "off":
+        need = 0
+    elif request.abc is not None:
+        need = len(tok.encode(request.abc))
+    else:
+        need = min(len(request.lyrics), config.abc.max_tokens)
+    if room < need:
+        raise RunError(TOO_LONG)
+    return min(config.abc.max_tokens, room)
 
 
 # --- stages
 
 PACK = Path(__file__).resolve().parent
 SHEETSAGE = PACK.parents[1] / "envs/sheetsage/.venv/bin/python"  # make sheetsage (uv sync --project envs/sheetsage)
-COVER_MAX_S = 360  # studio refuses a longer Source first (422 "Source over 6:00")
+COVER_MAX_S = 360  # SheetSage2's 6:00 (studio refuses a longer Source first: 422 "Source over 6:00")
 TRANSCRIBE_PHASES = {"load": ("loading SheetSage2", "load"), "transcribe": ("transcribing", "transcribe")}
 
 
@@ -243,24 +273,26 @@ def _tokens(ctx, lm, prefix, sampling, seed, phase, of, **kw) -> list[int]:
 
 @torch.no_grad()
 def compose(ctx, params: dict, inputs: dict) -> dict:
-    from yue2.protocol import CODEC_OFFSET, GenerationConfig, SongRequest, negative_prefix, token_prefixes
+    from yue2.protocol import CODEC_OFFSET, SongRequest, negative_prefix, token_prefixes
 
     model, seed, score = inputs["model"], inputs["seed"], inputs.get("score")
     style, plan, cfg = inputs["prompt"].strip(), params["plan"], params["guidance"] or None
     if not style:
         raise RunError(f"{ctx.node}: describe the song (language, genre, instruments, voice, tempo)")
-    tok, config = tokenizer(model.folder("model")), GenerationConfig()
+    tok, config = tokenizer(model.folder("model")), generation_config(model)
+    abc_cap = config.abc.max_tokens
     if score is not None and plan != "off":
         plan = wired_plan(score, plan)
-    lm = ctx.component(model, "model")
     try:
         # a wired score with no words to sing (a cover with its Lyrics empty) is sung as an instrumental
         if params["instrumental"] or (score is not None and not params["lyrics"].strip()):
             if plan == "off":
                 raise RunError(f"{ctx.node}: Instrumental needs a plan")
             if score is None:  # YuE2 writes the score first, from the style and section tags only
-                ids = _tokens(ctx, lm, token_prefixes(SongRequest(style, PLAN_TAGS, plan, seed), tok), config.abc,
-                              seed, "abc", ABC_CAP)  # fmt: skip
+                tags = SongRequest(style, PLAN_TAGS, plan, seed)
+                n = plan_budget(tags, tok, config)
+                ids = _tokens(ctx, ctx.component(model, "model"), token_prefixes(tags, tok),
+                              replace(config.abc, max_tokens=n), seed, "abc", n)  # fmt: skip
                 score = tok.decode(ids)
             score, plan, style, lyrics = instrumental(score, style)
         else:
@@ -268,18 +300,22 @@ def compose(ctx, params: dict, inputs: dict) -> dict:
         request = SongRequest(style, lyrics, plan, seed, abc=score, cfg_scale=cfg)
     except ValueError as e:  # a score that does not convert, or one with Plan off
         raise RunError(f"{ctx.node}: {e}") from e
+    if request.abc is not None and len(tok.encode(request.abc)) > abc_cap:
+        raise RunError(f"{ctx.node}: the score is over {abc_cap:,} tokens")
+    budget = plan_budget(request, tok, config)  # sung lyrics: before the weights load
+    lm = ctx.component(model, "model")
     if request.cot == "off":
         ids, abc = [], None
     elif request.abc is not None:
         ids, abc = tok.encode(request.abc), request.abc
-        if len(ids) > ABC_CAP:
-            raise RunError(f"{ctx.node}: the score is over {ABC_CAP:,} tokens")
     else:
-        ids = _tokens(ctx, lm, token_prefixes(request, tok), config.abc, seed, "abc", ABC_CAP)
+        ids = _tokens(ctx, lm, token_prefixes(request, tok), replace(config.abc, max_tokens=budget), seed, "abc",
+                      budget)  # fmt: skip
         abc = tok.decode(ids)
     prefix = token_prefixes(request, tok, ids)
     negative = negative_prefix(request, tok, ids) if request.guidance != 1 else None
-    codes = _tokens(ctx, lm, prefix, config.semantic, seed, "semantic", song_tokens(abc, request.lyrics),
+    cap = config.semantic.max_tokens
+    codes = _tokens(ctx, lm, prefix, config.semantic, seed, "semantic", song_tokens(abc, request.lyrics, cap),
                     negative=negative, cfg_scale=request.guidance, legacy_off=request.cot == "off")  # fmt: skip
     return {"song": Song(prefix, [t - CODEC_OFFSET for t in codes], seed, abc, request.cot)}
 

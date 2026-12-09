@@ -91,7 +91,7 @@
           "memory": [
             {
               "precision": "bf16",
-              "peak_gb": 15.26,
+              "peak_gb": 21.26,
               "components": [
                 {
                   "component": "model",

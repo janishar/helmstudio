@@ -2,10 +2,10 @@
 
 ## Card
 YuE2-3B writes a whole song, vocals included, from a style and lyrics with section tags: a 3B model that first plans
-melody and chords as a score (ABC), then the audio, 48 kHz stereo, up to 6 minutes. Workflows: YuE2 (song),
+melody and chords as a score (ABC), then the audio, 48 kHz stereo, up to about 12 minutes. Workflows: YuE2 (song),
 YuE2 Cover (a source song's melody, sung in a new style), YuE2 Score (render an edited score). Top score on its makers'
 song benchmark, but more sung-word errors than MiniMax Music 3. About 2x real time on a Mac (2 min of song in 4 min),
-10-15 GB. No BPM, key, Length or reference fields; the lyrics set the length. Cannot Repaint, Extend or Lego: ACE-Step
+10-21 GB. No BPM, key, Length or reference fields; the lyrics set the length. Cannot Repaint, Extend or Lego: ACE-Step
 does that on its takes. Mac path is experimental upstream.
 
 ## Good at
@@ -17,7 +17,8 @@ does that on its takes. Mac path is experimental upstream.
 ## Weak at
 - Sung words: phoneme errors 8.4 % (MiniMax 6.3 %, ACE-Step 7.5 %). Check the words of each take. [maker]
 - Voice: the style guides the singer, it does not guarantee one; there is no voice reference. [maker]
-- Length: no Length field. Too many lyrics hit the plan or 6-minute cap and the song is cut. [maker] [pack]
+- Length: no Length field; the lyrics set the length. Up to about 12 minutes (a 5,500-token plan, 18,500 song
+  tokens); untested past about 7 minutes: full lyrics of 3,622 characters sang 7:19, neither cut. [pack]
 - Instrumentals are not guaranteed voice-free. [maker]
 - Covers keep the melody, not the singer or the sound; transcription errors carry into the cover. [maker]
 - No part edits: Repaint, Extend and Lego on a YuE2 take run on ACE-Step. A score edit renders the whole song again,
@@ -40,7 +41,8 @@ does that on its takes. Mac path is experimental upstream.
 - **Plan** `compose.plan`: Full plans melody and chords (default, the maker's), Melody plans the melody only, Off
   skips the plan (faster, no score). [maker]
 - **Lyrics** `compose.lyrics`: the words to sing, section tags on their own lines: [Intro], [Verse], [Chorus],
-  [Bridge], [Outro]. Up to 1,400 characters. [maker] [pack]
+  [Bridge], [Outro]. Up to 4,000 characters; too long for the model's context: "Lyrics too long for YuE2".
+  [maker] [pack]
 - **Instrumental** `compose.instrumental`: empty lyrics; the planned melody moves to an instrument. Needs Plan Full or
   Melody. Listen before calling it voice-free. [maker] [pack]
 - **Guidance** `compose.guidance`: Auto (1.0; 1.01 with Plan off). 1.2 is the maker's experiment, not a sure gain. [maker]
@@ -58,13 +60,13 @@ does that on its takes. Mac path is experimental upstream.
   changes in the style ("quiet chest voice in verses, belted high notes in choruses"). [maker] [pack]
 - Say what is there ("ends on a final hit"), not "no X": there is no negative prompt. For an instrumental the maker's
   own style starts "Instrumental," and names the lead instrument ("warm solo piano"). [maker] [pack]
-- Lyrics budget: about 12 sung lines a minute at 120 BPM; up to ~60 lines for a 5-minute song. Longer: make parts with
-  the same style word for word and the same seed, and join them in the Mixer. [pack, estimate to verify]
+- Lyrics budget: about 12 sung lines a minute at 120 BPM; the whole song's lyrics go in one take (684 words sang 7:19).
+  [pack]
 
 ## Pitfalls
-- A take cut at 6 minutes, or with later lyrics missing: too many lyrics for the plan. Shorten them. [pack]
+- Later lyrics missing: the plan hit its 5,500 tokens. Shorten the lyrics. [pack]
 - Do not raise Guidance to fix words; rewrite the lyrics or try another seed. [maker]
-- A take ends at 6:00: it was cut; the take's length is the only sign. [pack]
+- A take ends near 12:20: it was cut; the take's length is the only sign. [pack]
 - A score that fails the check: fix the bar or line the reason names; do not drop the Vocal or Ins voice. [maker]
 
 ## Recipes

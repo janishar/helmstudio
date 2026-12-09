@@ -584,7 +584,7 @@ export function LyricsBox({
   id: string;
   label: string;
   tags: string[];
-  /** the param's cap: the box stops there and counts under the text ("1,212 / 1,400", `warn` in the last 100) */
+  /** the param's cap: the box stops there and counts under the text ("3,812 / 4,000", `warn` in the last 100) */
   max?: number;
   value: string;
   onChange: (v: string) => void;

@@ -11,6 +11,7 @@ import types
 from pathlib import Path
 
 import pytest
+import yaml
 from conftest import CONTRACTS, IMPLS, FakeJS, FakeMsg, consumer
 from test_voices import speak_command
 
@@ -24,6 +25,7 @@ pytest.importorskip("yue2", reason="the yue2 extra")
 from yue2 import protocol, sampling
 
 FIXTURES = CONTRACTS / "fixtures/registry"
+SPEC = yaml.safe_load((Path(__file__).parents[1] / "packs/yue2/model.yaml").read_text())
 ABC = (Path(__file__).parent / "golden/yue2/song-s831001.abc").read_text()  # a score YuE2 planned (the golden's)
 
 
@@ -63,9 +65,9 @@ def test_instrumental_moves_the_vocal_melody_to_ins():
 
 
 def test_progress_estimates_the_song_from_its_score_else_its_lyrics():
-    assert 200 < y.song_tokens(ABC, "") < 9000
-    assert y.song_tokens(None, "x" * 100) == 500  # 0.2 s a character, 25 tokens a second
-    assert y.song_tokens("not a score", "") == 200 and y.song_tokens(None, "x" * 5000) == 9000
+    assert 200 < y.song_tokens(ABC, "", 18500) < 9000
+    assert y.song_tokens(None, "x" * 100, 18500) == 500  # 0.2 s a character, 25 tokens a second
+    assert y.song_tokens("not a score", "", 18500) == 200 and y.song_tokens(None, "x" * 5000, 18500) == 18500
 
 
 def test_the_score_stage_checks_the_abc_and_fails_short():
@@ -105,7 +107,7 @@ class Tok:
 @pytest.fixture
 def fake(monkeypatch):
     """compose with generate_tokens faked: the abc phase plans ABC, the semantic one 300 codes; records each call."""
-    calls, steps = [], []
+    calls, steps, loads = [], [], []
     state = {"cut": False, "cancel_at": None}
 
     def generate_tokens(model, prefix, sampling, seed, phase, cancelled=None, on_token=None, **kw):
@@ -124,8 +126,9 @@ def fake(monkeypatch):
         if state["cancel_at"] is not None:
             raise Cancelled
 
-    model = types.SimpleNamespace(folder=lambda component=None: Path("/nowhere"))
-    ctx = types.SimpleNamespace(node="compose", check=check, component=lambda m, c: "lm",
+    model = types.SimpleNamespace(folder=lambda component=None: Path("/nowhere"),
+                                  pack=types.SimpleNamespace(spec=SPEC))  # fmt: skip
+    ctx = types.SimpleNamespace(node="compose", check=check, component=lambda m, c: loads.append(c) or "lm",
                                 progress=lambda *a: steps.append(a))  # fmt: skip
 
     def run(prompt="English, piano pop", score=None, **params):
@@ -133,7 +136,7 @@ def fake(monkeypatch):
         inputs = {"model": model, "prompt": prompt, "seed": 7} | ({"score": score} if score is not None else {})
         return y.compose(ctx, p, inputs)["song"]
 
-    return types.SimpleNamespace(run=run, calls=calls, steps=steps, state=state)
+    return types.SimpleNamespace(run=run, calls=calls, steps=steps, state=state, model=model, loads=loads)
 
 
 def text(prefix: list[int]) -> str:
@@ -143,7 +146,7 @@ def text(prefix: list[int]) -> str:
 def test_compose_plans_then_sings_the_plan_as_upstream_does(fake):
     song = fake.run()
     abc, sem = fake.calls
-    assert (abc["phase"], abc["max"], sem["phase"], sem["max"]) == ("abc", 4096, "semantic", 9000)
+    assert (abc["phase"], abc["max"], sem["phase"], sem["max"]) == ("abc", 5500, "semantic", 18500)
     assert abc["seed"] == sem["seed"] == song.seed == 7
     assert sem["cfg_scale"] == 1.0 and sem["negative"] is None and not sem["legacy_off"]  # Auto: 1.0, no CFG pass
     assert song.abc == ABC and song.plan == "full" and song.tokens == [i % 7 for i in range(300)]
@@ -170,8 +173,8 @@ def test_a_wired_score_is_sung_as_it_is(fake):
     (sem,) = fake.calls
     assert sem["phase"] == "semantic" and song.abc == ABC and song.plan == "melody"
     assert "Generate a melody-only ABC" in text(song.prefix) and ABC in text(song.prefix)
-    with pytest.raises(RunError, match="compose: the score is over 4,096 tokens"):
-        fake.run(score="X" * 4097)
+    with pytest.raises(RunError, match="compose: the score is over 5,500 tokens"):
+        fake.run(score="X" * 5501)
     with pytest.raises(RunError, match="compose: describe the song"):
         fake.run(prompt="  ")
 
@@ -201,6 +204,35 @@ def test_instrumental_plans_from_tags_then_sings_the_moved_score(fake):
     assert style in text(sem["prefix"]) and lyrics in text(sem["prefix"]) and "ignored" not in text(sem["prefix"])
     with pytest.raises(RunError, match="compose: Instrumental needs a plan"):
         fake.run(instrumental=True, plan="off")
+
+
+def test_the_budgets_are_the_packs_config(fake, monkeypatch):
+    """Owner, 2026-12-09: the maximum limits as tested (abc 5,500, semantic 18,500), read from model.yaml `sampling`;
+    the other sampling values stay upstream's."""
+    assert SPEC["sampling"] == {"abc": {"max_tokens": 5500}, "semantic": {"max_tokens": 18500}}
+    config = y.generation_config(fake.model)
+    assert config.abc == dataclasses.replace(protocol.GenerationConfig().abc, max_tokens=5500)
+    assert config.semantic == dataclasses.replace(protocol.Sampling(), max_tokens=18500)
+    monkeypatch.setitem(SPEC, "sampling", {"abc": {"max_tokens": 3000}, "semantic": {"max_tokens": 12000}})
+    fake.run()
+    assert [c["max"] for c in fake.calls] == [3000, 12000]
+
+
+def test_lyrics_too_long_for_the_context_are_refused_before_the_weights(fake):
+    """The prefix, the plan and the song's 18,500 tokens share the 24,576 context: the plan gets what the prefix
+    leaves (up to 5,500); lyrics leaving less than the plan they need are refused before the weights load."""
+    request = protocol.SongRequest("English, piano pop", "a" * 2500, "full", 7)
+    room = protocol.CONTEXT - len(protocol.token_prefixes(request, Tok(), [])) - 18500
+    assert 2500 <= room < 5500  # one test token a character: 2,500 characters leave a smaller plan budget
+    fake.run(lyrics="a" * 2500)
+    assert [c["max"] for c in fake.calls] == [room, 18500]
+    fake.calls.clear()
+    for lyrics, plan in (("a" * 4000, "full"), ("a" * 6100, "off")):
+        with pytest.raises(RunError, match="^Lyrics too long for YuE2$"):
+            fake.run(lyrics=lyrics, plan=plan)
+    assert fake.calls == [] and fake.loads == ["model"]  # only the first run's
+    fake.run(lyrics="a" * 4000, plan="off")  # Plan off needs no plan room
+    assert [c["max"] for c in fake.calls] == [18500]
 
 
 def test_a_cap_hit_still_sings_and_is_logged(fake, caplog):
