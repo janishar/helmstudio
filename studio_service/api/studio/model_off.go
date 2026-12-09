@@ -131,7 +131,8 @@ func (s *Service) GuideOff(ctx context.Context, caller common.Caller, family str
 }
 
 // TurnModelOff answers PUT /models/{model}/off: the caller's row, then the model's resident entries unloaded on every
-// host (a system action, as the admin's Unload: at once to an idle env, after its run to a busy one).
+// host (a system action, as the admin's Unload: at once to an idle env, after its run to a busy one), only when the
+// row is new.
 func (s *Service) TurnModelOff(ctx context.Context, caller common.Caller, model string) error {
 	if err := s.ready(); err != nil {
 		return err
@@ -143,12 +144,14 @@ func (s *Service) TurnModelOff(ctx context.Context, caller common.Caller, model 
 	if !published {
 		return errNotFound
 	}
+	added := false
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO model_off (owner_id, model) VALUES ($1, $2) ON CONFLICT DO NOTHING`, caller.ID, model)
+		tag, err := tx.Exec(ctx, `INSERT INTO model_off (owner_id, model) VALUES ($1, $2) ON CONFLICT DO NOTHING`, caller.ID, model)
+		added = tag.RowsAffected() == 1
 		return err
 	})
-	if err != nil {
-		return err
+	if err != nil || !added {
+		return err // already off: no unload again (another user's shared model, the host queue)
 	}
 	return s.unloadModel(ctx, model)
 }

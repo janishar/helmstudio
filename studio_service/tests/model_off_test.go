@@ -51,7 +51,13 @@ func TestModelOff(t *testing.T) {
 		t.Fatal(asked)
 	}
 	mu.Unlock()
-	e.call(userA, "PUT", "/v1/studio/models/echo/off", nil, 204) // idempotent
+	e.call(userA, "PUT", "/v1/studio/models/echo/off", nil, 204) // idempotent: already off, no second unload
+	d.Settle()
+	mu.Lock()
+	if len(asked) != 1 {
+		t.Fatal(asked)
+	}
+	mu.Unlock()
 
 	offOf := func(user string) any {
 		for _, m := range e.call(user, "GET", "/v1/studio/models", nil, 200)["models"].([]any) {

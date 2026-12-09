@@ -4292,7 +4292,8 @@ Owner, 2026-12-09: "do we have the feature where i tun of a model and its option
   look at) take the first model not off.
 - **Listed** on the Models page: `GET /v1/studio/models` keeps every model, each with `off` (the caller's).
 - **Refused**: a run, run plan, batch (a workflow or a pipeline step), batch Again, timeline New shot or re-render,
-  Magic run (a block on an off model is skipped with why; a named one is the 409), Magic revoice or upscale, Mixer
+  Magic run (a block on an off model is skipped with why `<Title> is off`; a named one is the 409
+  `<Block>: <Title> is off`), Magic revoice or upscale, Mixer
   regenerate, split stems, revoice, upscale, listen or code shot that names an off model is 409 `<Title> is off`;
   `GET /v1/studio/model-guides/{family}` (and its files) too.
 - **Kept**: runs already queued or running and batches already started run on (a batch's rows come from its

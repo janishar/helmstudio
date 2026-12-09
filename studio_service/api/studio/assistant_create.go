@@ -424,7 +424,7 @@ func editModel(call magicCall, raw json.RawMessage) message.ToolsReply {
 			return message.ToolsReply{Result: m}
 		}
 	}
-	return message.ToolsReply{Result: map[string]any{"id": a.Model, "off": a.Set.Off != nil}}
+	return toolErr("not_found", "%s not found", a.Model) // no host publishes it (its off row, if any, is gone)
 }
 
 func editTake(call magicCall, raw json.RawMessage) message.ToolsReply {

@@ -1563,6 +1563,9 @@ export function Create({
       draftSent(prompt ? raws[prompt.key] : undefined, sid, sideOf(workflow));
       return { ids: queuedIds, error: "" };
     } catch (err) {
+      // CD17: a stale pick on an off model (409 `<Title> is off`): Turn on, then this Generate again
+      if (offToast.forError(err, () => void reloadWorkflows().then(() => send(w, fields))))
+        return { ids: queuedIds, error: message(err) };
       // a dialogue's line errors go on its lines (API 1.32), the rest as before
       const sc =
         scriptField && err instanceof ApiError && err.status === 422

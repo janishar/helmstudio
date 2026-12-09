@@ -94,4 +94,33 @@ describe("Models: a model off (plan 70)", () => {
     fireEvent.click(sw);
     await waitFor(() => expect(calls).toEqual(["DELETE ltx-2.5"]));
   });
+
+  it("the last one turned on drops the Off filter; Magic's off read is read again", async () => {
+    let off = true;
+    let reads = 0;
+    const at = (v: boolean) => () => ((off = v), { status: 204 });
+    answer("GET", {
+      "/v1/studio/models": () => ({
+        data: { ...list, models: list.models.map((m) => (m.off ? { ...m, off } : m)) },
+      }),
+      "/v1/studio/workflows": () => (reads++, { data: { workflows: [] } }),
+    });
+    answer("PUT", { "/v1/studio/models/{model}/off": at(true) });
+    answer("DELETE", { "/v1/studio/models/{model}/off": at(false) });
+    render(<ModelsScreen tab="models" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Off 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Distilled" }));
+    const sw = () =>
+      within(screen.getByRole("complementary", { name: "Selected model" })).getByRole("switch", {
+        name: "On",
+      });
+    fireEvent.click(sw());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Off 1/ })).toBeNull());
+    expect(reads).toBe(1);
+    fireEvent.click(sw()); // off again: the chip comes back unpressed, every model listed
+    const chip = await screen.findByRole("button", { name: "Off 1" });
+    expect(chip.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("region", { name: "Qwen Image 2.1" })).toBeTruthy();
+    await waitFor(() => expect(reads).toBe(2));
+  });
 });

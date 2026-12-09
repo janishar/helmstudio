@@ -121,9 +121,9 @@ func (s *mcpServer) createHandlers() map[string]toolFunc {
 // editModel is edit_model: set.off true is PUT, null is DELETE .../off; the answer is the model, re-read.
 func (s *mcpServer) editModel(ctx context.Context, in args) (any, error) {
 	set, _ := in["set"].(map[string]any)
-	method, want := http.MethodDelete, "turned on"
+	method := http.MethodDelete
 	if set["off"] == true {
-		method, want = http.MethodPut, "turned off"
+		method = http.MethodPut
 	} else if v, ok := set["off"]; !ok || v != nil {
 		return nil, errors.New("set {off: true} or {off: null}")
 	}
@@ -146,7 +146,7 @@ func (s *mcpServer) editModel(ctx context.Context, in args) (any, error) {
 			return m, nil
 		}
 	}
-	return map[string]any{"id": in.str("model"), "off": method == http.MethodPut, "note": want}, nil
+	return nil, errors.New(in.str("model") + " not found") // no host publishes it (its off row, if any, is gone)
 }
 
 func imageRefs(v any) []map[string]any {

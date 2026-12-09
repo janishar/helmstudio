@@ -86,7 +86,11 @@ function create(workflows: S<"Workflow">[], runs: S<"Run">[] = [], reuse?: strin
     "/v1/studio/sessions/{session_id}/takes": () => ({ data: { takes: [] } }),
     "/v1/studio/library": () => ({ data: { items: [] } }),
     "/v1/studio/loras": () => ({ data: { loras: [] } }),
-    "/v1/studio/hosts": () => ({ data: { hosts: [] } }),
+    "/v1/studio/hosts": () => ({
+      data: {
+        hosts: [{ host: "mac", env: "fake", state: "idle", updated_at: new Date().toISOString() }],
+      },
+    }),
     "/v1/studio/runs/{run_id}": () => ({ data: runs[0] }),
     "/v1/studio/models": () => ({ data: { hosts: [], models: [{ ...h3Model, off: !on }] } }),
     "/v1/studio/workflows": () => {
@@ -173,5 +177,21 @@ describe("Create: a model off (plan 70)", () => {
       ]),
     );
     expect(screen.queryByText(/not available any more/)).toBeNull();
+  });
+
+  it("CD17: Generate on a stale pick refused as off shows the toast; Turn on generates again", async () => {
+    const calls = create([echo]); // the 409 names the model: the toast finds it by title
+    fireEvent.change(await screen.findByLabelText("Prompt"), { target: { value: "a fox" } });
+    fireEvent.submit(screen.getByRole("form", { name: "Composer" }));
+    const toast = (await screen.findByText("MiniMax H3 is off")).closest<HTMLElement>(".toast")!;
+    fireEvent.click(within(toast).getByRole("button", { name: "Turn on" }));
+    expect(await screen.findByText("Turned on · MiniMax H3")).toBeTruthy();
+    await waitFor(() =>
+      expect(calls.filter((c) => c !== "GET workflows")).toEqual([
+        "POST run",
+        "DELETE minimax-h3",
+        "POST run",
+      ]),
+    );
   });
 });

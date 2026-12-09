@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { FoldersChip, reveal, revealOff } from "@/components/models/folders";
 import { LorasTab } from "@/components/models/loras";
+import { readOff } from "@/components/models/off";
 import { useUser } from "@/components/shell";
 import { Switch } from "@/components/hub";
 import { api, message, ok, type S } from "@/lib/api";
@@ -119,7 +120,8 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
   // plan 70 (M18, M19): off models last; the Off n chip, pressed, lists only them
   const [offOnly, setOffOnly] = useState(false);
   const offN = (list?.models ?? []).filter((m) => m.off).length;
-  const all = byOff(forHost(list?.models ?? [], host)).filter((m) => !offOnly || !offN || m.off);
+  if (offOnly && !offN && list) setOffOnly(false); // the last one turned on: the filter goes with its chip
+  const all = byOff(forHost(list?.models ?? [], host)).filter((m) => !offOnly || m.off);
   // the caller's switch for the whole model (PUT/DELETE …/off); turning off also frees its memory on the hosts
   const turn = (m: Model, off: boolean) => {
     const path = { params: { path: { model: m.id } } };
@@ -128,7 +130,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
         ? api.PUT("/v1/studio/models/{model}/off", path)
         : api.DELETE("/v1/studio/models/{model}/off", path),
     )
-      .then(() => (setMenuError(""), reload()))
+      .then(() => (setMenuError(""), reload(), void readOff())) // Magic's 30 s off read, fresh
       .catch((e) => setMenuError(message(e)));
   };
   // ?model=<id or family> (a "Models ›" link, RedesignShell 3.6): pick it, scroll to it, ring it for 1.5 s, once

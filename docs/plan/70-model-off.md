@@ -216,9 +216,10 @@ API: **1.161** (1.159 and 1.160 go to other alpha.14 branches).
   the full list. The model guides' 409 is a check in the handler before the guide read. Unload on off: studio sends,
   for each present hosts key (not `server`), one `req.runner.unload` per env naming its resident entries of the model,
   through the admin's queue (`queueUnloads`, split out of `AdminUnload`; a busy env after its run); a PUT on a model
-  already off unloads again (harmless). Another user may still have the model on: it just loads again on their next
+  already off unloads nothing (only a new row unloads: review fix, so repeated PUTs don't evict a shared model or
+  fill the host queue). Another user may still have the model on: it just loads again on their next
   run (accepted: memory is shared). `edit_model` is served by studio through its own PUT/DELETE and answers the model
-  as `GET /models` lists it (or `{id, off}` for a model no host publishes).
+  as `GET /models` lists it; a model no host publishes is `<model> not found` (review fix: the output stays `Model`).
 - **Phase 3 (web).** Create keeps two lists: every workflow (`off=include`: old takes' and runs' lookups, Retry's seed,
   Made with) and the pickable ones (picker, kind row, default, the Assistant's). The remembered workflow, or the
   session's last, on an off model falls back to the first one left of its kind, else the first left. Retry finds the
@@ -231,6 +232,13 @@ API: **1.161** (1.159 and 1.160 go to other alpha.14 branches).
   model; To fix's Off group rows' ⋯ hold Open; the block dialog's Run says `<Title> is off`. Mixer: the two model ids
   (`ace-step-1.5`, `stems-v1`) and their words live in `lib/mixer.ts` (`mixerOff`), read once from `GET /models` when
   the Mixer opens. The design-system copy already matches the build (no change).
+- **Review fixes.** A turn on the Models page reads Magic's off map again (no 30 s stale map); the Off filter drops
+  when the last off model is turned on; a Timeline redo from a clip on an off model shows the CD17 toast (Turn on fills
+  the composer); a Generate refused 409 `<Title> is off` (a stale pick) meets the same toast; `edit_model` on a model no
+  host publishes answers `<model> not found` (its output stays `Model`); the contract says `<Block>: <Title> is off`
+  for a named Magic block. **For the owner (not changed):** the workflows studio picks itself in Magic revoice and
+  upscale and the Mixer (`pickRun`, `designWorkflow`, `soundWorkflow`) refuse with 409 `<Title> is off` when their
+  model is off, rather than falling back to the next candidate not off.
 
 ## Open points (resolved above)
 

@@ -3909,7 +3909,7 @@ export interface paths {
          *     `revision` is not the current one; the run's own 409 at 100 runs queued or running. The Assistant asks first
          *     above the user's limit (…/plan's `ask`); a run asked for here is the user's.
          *     From 1.161 a block on a model the caller turned off is skipped with why `<Title> is off` (Blocks to fix), and a
-         *     named one is the 409 `<Title> is off` (contracts/README.md, Models: off).
+         *     named one is the 409 `<Block>: <Title> is off` (contracts/README.md, Models: off).
          */
         post: operations["studioRunMagicBoard"];
         delete?: never;
