@@ -37,6 +37,8 @@ import {
   songOf,
   yue2Cover,
   yue2CoverNow,
+  regenModel,
+  type MixerOff,
 } from "@/lib/mixer";
 import { useTakes } from "@/lib/take-cache";
 
@@ -48,6 +50,7 @@ export type Snap = "beat" | "tenth";
 export function RegenPopover({
   mix,
   doc,
+  off,
   ask,
   range,
   snap,
@@ -58,6 +61,8 @@ export function RegenPopover({
 }: {
   mix: Mix;
   doc: MixDoc;
+  /** plan 70 (RG7): the caller's off models; each item on one greyed with its reason, no fallback */
+  off: MixerOff;
   ask: Asking;
   range: Range | null;
   snap: Snap;
@@ -156,10 +161,17 @@ export function RegenPopover({
   const wanted = picked ?? (!span && yue && yueRow && mode !== "repaint" ? "yue2" : "xl-turbo");
   const variant: Variant = wanted === "yue2" && (span || !yueRow) ? "xl-turbo" : wanted;
   const yue2 = variant === "yue2";
+  // plan 70 (RG7): the pick's own model off, then Via song's split
+  const offNow = off[lego || !yue2 ? "ace" : "yue2"] ?? (split ? off.split : undefined);
+  const why = bad || offNow;
   const est =
     (lego
       ? regenEstimate(mode, legoModel, "", songS, span ? len : 0)
       : regenEstimate(mode, variant, split, songS, len)) * takes;
+  const tabOff = (k: RegenMode) =>
+    (k === "repaint" || k === "new_part") && !span
+      ? "⌥ drag a range"
+      : off[regenModel(k, yue && !alone, coverOn, k === "repaint" || k === "new_part" || !!span)];
   const chip = (label: string, items: Item[], title: string) => (
     <button
       type="button"
@@ -207,8 +219,8 @@ export function RegenPopover({
               type="button"
               role="tab"
               aria-selected={mode === k}
-              disabled={(k === "repaint" || k === "new_part") && !span}
-              title={(k === "repaint" || k === "new_part") && !span ? "⌥ drag a range" : undefined}
+              disabled={!!tabOff(k)}
+              title={tabOff(k)}
               onClick={() => onMode(k)}
             >
               {MODE_WORDS[k]}
@@ -298,6 +310,7 @@ export function RegenPopover({
                 id: "via.song",
                 label: "Song, then split",
                 checked: v === "song",
+                off: off.split,
                 onPick: () => setVia("song"),
               },
               {
@@ -318,7 +331,7 @@ export function RegenPopover({
                     ? "Repaint or New take"
                     : clips.length > 1
                       ? "One stem"
-                      : undefined,
+                      : off.ace,
                 onPick: () => setVia("lego"),
               },
             ],
@@ -332,6 +345,7 @@ export function RegenPopover({
                 label,
                 meta: x === legoModel ? undefined : note,
                 checked: x === legoModel,
+                off: off.ace,
                 onPick: () => setLegoModel(x),
               })),
               "Model",
@@ -344,6 +358,7 @@ export function RegenPopover({
                   label,
                   meta: x === variant ? undefined : note,
                   checked: x === variant,
+                  off: off.ace,
                   onPick: () => setVariant(x),
                 })),
                 ...(yueRow
@@ -351,7 +366,7 @@ export function RegenPopover({
                       {
                         id: "model.yue2",
                         label: "YuE2",
-                        off: span ? "whole song" : undefined,
+                        off: span ? "whole song" : off.yue2,
                         checked: yue2,
                         onPick: () => setVariant("yue2"),
                       },
@@ -390,16 +405,16 @@ export function RegenPopover({
       {/* the dialog footer (Modal, row 41): a reason wraps inside, Cancel and the key stay on one line at 40 px */}
       <div className="mfoot rg-ft">
         <span
-          className={`mfoot-st${bad || error ? " rg-err" : ""}`}
+          className={`mfoot-st${why || error ? " rg-err" : ""}`}
           role={error ? "alert" : undefined}
         >
-          {bad || error || `≈ ${clock(est)}`}
+          {why || error || `≈ ${clock(est)}`}
         </span>
         <span className="grow" />
         <button type="button" className="ghost h-key" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="key" disabled={!!bad || busy} onClick={() => void go()}>
+        <button type="button" className="key" disabled={!!why || busy} onClick={() => void go()}>
           {MODE_WORDS[mode]}
         </button>
       </div>

@@ -18,7 +18,7 @@ vi.mock("@/lib/take-cache", () => ({
 }));
 
 import { RegenPopover, RegenRows, VersionRows } from "@/components/mixer/regen";
-import type { Mix, Regen } from "@/lib/mixer";
+import type { Mix, MixerOff, Regen } from "@/lib/mixer";
 
 const T = "11111111-1111-4111-8111-111111111111";
 const S = "33333333-3333-4333-8333-333333333333";
@@ -67,12 +67,14 @@ afterEach(cleanup);
 function pop(
   range: { from: number; to: number } | null,
   mode: "repaint" | "cover" | "new_take" | "new_part" = "repaint",
+  off: MixerOff = {},
 ) {
   const fns = { setSnap: vi.fn(), onMode: vi.fn(), onClose: vi.fn(), onDone: vi.fn() };
   render(
     <RegenPopover
       mix={mix}
       doc={mix.doc}
+      off={off}
       ask={{ mode, clips: ["c1"] }}
       range={range && { clips: ["c1"], ...range }}
       snap="beat"
@@ -216,6 +218,33 @@ describe("A YuE2 song (plan 69, board RG8)", () => {
   it("an ACE-Step song's New take stays ACE-Step", () => {
     pop(null, "new_take");
     expect(screen.getByText("XL turbo ▾")).toBeTruthy();
+  });
+
+  it("plan 70 (RG7): ACE-Step off greys only ACE-Step's items; YuE2 off greys New take and YuE2 Cover", async () => {
+    yue.made[S] = "yue2";
+    regenerate.mockReset().mockResolvedValue({ id: "g" });
+    const tab = (name: string) =>
+      screen.getAllByRole("tab").find((x) => x.textContent === name) as HTMLButtonElement;
+    const go = (name: string) =>
+      screen.getAllByRole("button", { name }).find((x) => x.getAttribute("role") !== "tab")!;
+    const f = pop(null, "new_take", { ace: "ACE-Step is off" });
+    expect(tab("New take").disabled).toBe(false);
+    expect(tab("Cover").disabled).toBe(false); // YuE2 Cover
+    fireEvent.click(screen.getByText("YuE2 ▾"));
+    expect(screen.getByText("XL turbo").closest("[aria-disabled=true]")).toBeTruthy();
+    fireEvent.click(go("New take"));
+    await vi.waitFor(() => expect(f.onDone).toHaveBeenCalled());
+    cleanup();
+    pop({ from: 48, to: 80 }, "repaint", { ace: "ACE-Step is off" });
+    expect(tab("Repaint").title).toBe("ACE-Step is off");
+    expect(document.querySelector(".mfoot-st")?.textContent).toBe("ACE-Step is off");
+    expect((go("Repaint") as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    pop(null, "new_take", { yue2: "YuE2 is off" });
+    expect(tab("New take").title).toBe("YuE2 is off");
+    expect(tab("Cover").title).toBe("YuE2 is off");
+    expect(document.querySelector(".mfoot-st")?.textContent).toBe("YuE2 is off");
+    expect((go("New take") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

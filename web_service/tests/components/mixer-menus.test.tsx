@@ -222,13 +222,50 @@ describe("Mixer menus", () => {
   it("on a YuE2 song, Regenerate part › Cover and New take say YuE2 (plan 69, ContextMenus 32)", () => {
     const sub = () =>
       (
-        clipMenu(actOn(), "c1").find((x) => !!x && x !== "-" && x.id === "clip.regenerate") as {
+        clipMenu(actOn({ range: null }), "c1").find(
+          (x) => !!x && x !== "-" && x.id === "clip.regenerate",
+        ) as {
           items: MenuItem[];
         }
       ).items.map((x) => `${x.label}${x.meta ? ` · ${x.meta}` : ""}`);
     expect(sub()).toEqual(["Repaint section", "Cover", "New take", "New part"]);
     made[T] = "yue2-score";
     expect(sub()).toEqual(["Repaint section", "Cover · YuE2", "New take · YuE2", "New part"]);
+    delete made[T];
+  });
+
+  it("plan 70 (RG7): on a YuE2 song each Regenerate item greys when its own model is off", () => {
+    made[T] = "yue2";
+    const sub = (off: Record<string, boolean>) => {
+      const a = actOn({
+        range: null,
+        modelsOff: mixerOff(Object.entries(off).map(([id, o]) => ({ id, off: o }))),
+      });
+      const it = clipMenu(a, "c1").find((x) => !!x && x !== "-" && x.id === "clip.regenerate") as {
+        off?: string;
+        items: MenuItem[];
+      };
+      return [it.off, ...it.items.map((x) => `${x.label}: ${x.off ?? "on"}`)];
+    };
+    expect(sub({ "ace-step-1.5": true })).toEqual([
+      undefined,
+      "Repaint section: ACE-Step is off",
+      "Cover: on",
+      "New take: on",
+      "New part: ACE-Step is off",
+    ]);
+    expect(sub({ "yue2-3b": true })).toEqual([
+      undefined,
+      "Repaint section: on",
+      "Cover: YuE2 is off",
+      "New take: YuE2 is off",
+      "New part: on",
+    ]);
+    const a = actOn({ range: null, modelsOff: mixerOff([{ id: "yue2-3b", off: true }]) });
+    expect((mixerPress(a, "c1", "clip.regenerate.new_take") as Outcome).error).toMatch(
+      /YuE2 is off/,
+    );
+    expect(a.regen).not.toHaveBeenCalled();
     delete made[T];
   });
 
@@ -239,7 +276,7 @@ describe("Mixer menus", () => {
         { id: "stems-v1", off: false },
       ]),
     ).toEqual({
-      regen: "ACE-Step off",
+      ace: "ACE-Step is off",
     });
     const a = actOn({
       modelsOff: mixerOff([
@@ -249,10 +286,14 @@ describe("Mixer menus", () => {
     });
     const item = (items: Item[], id: string) =>
       allItems(items).find((x) => x.id === id) as Item & { off?: string };
-    expect(item(clipMenu(a, "c1"), "clip.regenerate").off).toBe("ACE-Step off");
-    expect((mixerPress(a, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(/ACE-Step off/);
-    expect(item(addMenu(a), "mix.split_stems").off).toBe("Stems off");
-    expect(item(stripMenu(a, a.doc.tracks[0]), "strip.split_stems").off).toBe("Stems off");
+    expect(item(clipMenu(a, "c1"), "clip.regenerate").off).toBe("ACE-Step is off");
+    expect((mixerPress(a, "c1", "clip.regenerate.cover") as Outcome).error).toMatch(
+      /ACE-Step is off/,
+    );
+    expect(item(addMenu(a), "mix.new_part").off).toBe("ACE-Step is off");
+    expect(item(rangeMenu(a), "range.cover").off).toBe("ACE-Step is off");
+    expect(item(addMenu(a), "mix.split_stems").off).toBe("Stems is off");
+    expect(item(stripMenu(a, a.doc.tracks[0]), "strip.split_stems").off).toBe("Stems is off");
     expect(a.regen).not.toHaveBeenCalled();
   });
 
