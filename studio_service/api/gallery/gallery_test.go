@@ -219,6 +219,9 @@ func TestBodies(t *testing.T) {
 		{dto.UploadCreate{Filename: "a.mp3", ContentType: "audio/mpeg", Bytes: 1, DurationS: &seconds[1]}, "audio is longer than 600 s"},
 		{dto.UploadCreate{Filename: "a.png", ContentType: "image/png", Bytes: 1, DurationS: &seconds[0]}, "duration_s is for audio only"},
 		{dto.UploadCreate{Filename: "a.png", ContentType: "image/png", Bytes: dto.MaxUploadBytes + 1}, "file is larger than 50 MB"},
+		// API 1.159: audio up to 300 MB
+		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: dto.MaxAudioBytes, DurationS: &seconds[0]}, ""},
+		{dto.UploadCreate{Filename: "a.wav", ContentType: "audio/wav", Bytes: dto.MaxAudioBytes + 1, DurationS: &seconds[0]}, "audio is larger than 300 MB"},
 		{dto.UploadCreate{Filename: "a.png", ContentType: "image/png"}, "bytes must be at least 1"},
 		{dto.UploadCreate{ContentType: "image/png", Bytes: 1}, "filename must be 1-255 characters"},
 		// API 1.79: an audio upload's class

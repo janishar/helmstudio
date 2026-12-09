@@ -409,8 +409,9 @@ func (b *TakePatch) Validate() string {
 	return ""
 }
 
-// MaxUploadBytes is the largest upload (50 MB).
-const MaxUploadBytes = 52428800
+// MaxUploadBytes is the largest image upload (50 MB); MaxAudioBytes the largest audio upload (300 MB, API 1.159: a
+// 600 s 48 kHz stereo float WAV is about 230 MB).
+const MaxUploadBytes, MaxAudioBytes = 52428800, 314572800
 
 // UploadTypes maps each content type an upload may have to its key's extension.
 var UploadTypes = map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "audio/wav": "wav",
@@ -472,7 +473,9 @@ func (b *UploadCreate) Validate() string {
 		return b.validVideo()
 	case b.Width != 0 || b.Height != 0 || b.Video != nil:
 		return "width, height and video are for a video only"
-	case b.Bytes > MaxUploadBytes:
+	case b.Audio() && b.Bytes > MaxAudioBytes:
+		return "audio is larger than 300 MB"
+	case !b.Audio() && b.Bytes > MaxUploadBytes:
 		return "file is larger than 50 MB"
 	case !b.Audio() && b.DurationS != nil:
 		return "duration_s is for audio only"

@@ -227,6 +227,11 @@ describe("checkFile", () => {
       "file is larger than 2 GB",
     );
     expect(checkSize({ size: 52_428_801 } as Blob, "video/mp4")).toBeNull();
+    // API 1.159: audio up to 300 MB
+    expect(checkSize({ size: 314_572_800 } as Blob, "audio/wav")).toBeNull();
+    expect(checkSize({ size: 314_572_801 } as Blob, "audio/wav")).toBe(
+      "audio is larger than 300 MB",
+    );
   });
 });
 

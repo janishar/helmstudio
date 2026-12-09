@@ -34,11 +34,12 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.PUT("/*path", c.uploadHandler)
 }
 
-// MaxUpload is the largest image or audio upload a link may carry (50 MB); MaxLoraUpload the largest LoRA (2 GiB). studio_service
-// signs nothing larger.
+// MaxUpload is the largest image upload a link may carry (50 MB); MaxAudioUpload the largest audio upload (300 MB, API
+// 1.159); MaxLoraUpload the largest LoRA (2 GiB). studio_service signs nothing larger.
 const (
-	MaxUpload     = 52428800
-	MaxLoraUpload = 2147483648
+	MaxUpload      = 52428800
+	MaxAudioUpload = 314572800
+	MaxLoraUpload  = 2147483648
 	// MaxImportVideo caps an imported video (contracts/README.md, Import: mp4 at most 2 GB)
 	MaxImportVideo = 2147483648
 )
@@ -61,11 +62,11 @@ var audioUploadKey = regexp.MustCompile(`^u/[^/]+/uploads/[^/]+\.(wav|mp3|m4a)$`
 var audioTypes = map[string]string{"wav": "audio/wav", "mp3": "audio/mpeg", "m4a": "audio/mp4"}
 
 // uploadLimit is the cap and the allowed content types of a key: a LoRA key takes application/octet-stream up to
-// 2 GiB, an import's or (1.152) a video upload's .mp4 key video/mp4 up to 2 GiB, an audio upload's key its wav, mp3 or m4a type up to 50 MB, any
+// 2 GiB, an import's or (1.152) a video upload's .mp4 key video/mp4 up to 2 GiB, an audio upload's key its wav, mp3 or m4a type up to 300 MB, any
 // other key an image up to 50 MB.
 func uploadLimit(key string) (int64, func(string) bool) {
 	if m := audioUploadKey.FindStringSubmatch(key); m != nil {
-		return MaxUpload, func(ct string) bool { return ct == audioTypes[m[1]] }
+		return MaxAudioUpload, func(ct string) bool { return ct == audioTypes[m[1]] }
 	}
 	if loraKey.MatchString(key) {
 		return MaxLoraUpload, func(ct string) bool { return ct == "application/octet-stream" }

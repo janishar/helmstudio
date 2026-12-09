@@ -510,7 +510,7 @@ def test_audio_upload_refusals(api, anon):
             "only png, jpeg and webp images, wav, mp3 and m4a audio or mp4 video can be uploaded",
         ),
         ({"duration_s": 600.5}, "audio is longer than 600 s"),
-        ({"bytes": 52428801}, None),  # over 50 MB
+        ({"bytes": 314572801}, "audio is larger than 300 MB"),  # API 1.159 (was 50 MB)
         ({"duration_s": None}, None),  # required for audio
         ({"content_type": "image/png"}, None),  # refused for an image
     ):

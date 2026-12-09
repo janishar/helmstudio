@@ -1,10 +1,11 @@
 """Uploads: POST /uploads, PUT the bytes to the signed /files link, complete; the checks on each step."""
 
 import io
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import parse_qs, urlsplit
 
-from helpers import NO_SUCH_ID, STUDIO, all_takes, ok, png_bytes
+from helpers import NO_SUCH_ID, STUDIO, all_takes, ok, png_bytes, upload
 from PIL import Image
 
 
@@ -112,6 +113,37 @@ def test_create_rejects_bad_requests(api):
     for ct, ext in (("image/jpeg", "jpg"), ("image/webp", "webp")):
         up = ok(api.post(f"{STUDIO}/uploads", json=good | {"content_type": ct}), 201)
         assert split(up["upload_url"])[0].endswith(f"/{up['take_id']}.{ext}")
+
+
+def test_audio_takes_300_mb_an_image_50(api, anon):
+    """API 1.159: a long WAV (about 100 MB) uploads directly; an image over 50 MB and audio over 300 MB are refused."""
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:  # 520 s of 48 kHz stereo 16-bit silence: 99.8 MB
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(48000)
+        w.writeframes(bytes(4 * 48000 * 520))
+    data = buf.getvalue()
+    assert len(data) > 52428800
+    take = upload(api, anon, data, "long.wav", content_type="audio/wav", duration_s=520)
+    assert (take["kind"], take["bytes"]) == ("audio", len(data))
+    for body, text in (
+        (
+            {"filename": "a.png", "content_type": "image/png", "bytes": 52428801},
+            "file is larger than 50 MB",
+        ),
+        (
+            {
+                "filename": "a.wav",
+                "content_type": "audio/wav",
+                "bytes": 314572801,
+                "duration_s": 600,
+            },
+            "audio is larger than 300 MB",
+        ),
+    ):
+        r = api.post(f"{STUDIO}/uploads", json=body)
+        assert (r.status_code, r.json()["detail"]) == (422, text), r.text
 
 
 def test_a_text_file_is_not_an_image(api, anon):

@@ -160,7 +160,7 @@ func (s *Service) inspect(ctx context.Context, row model.Take) (width, height in
 	hash := md5.New()
 	head, err := io.ReadAll(io.LimitReader(io.TeeReader(body, hash), headBytes))
 	if err == nil {
-		_, err = io.Copy(hash, body) // the rest, for the hash (at most 50 MB)
+		_, err = io.Copy(hash, body) // the rest, for the hash (at most 300 MB, streamed)
 	}
 	if err != nil {
 		return 0, 0, "", "", network.NewServiceUnavailableError("could not read the upload; try again", err)
