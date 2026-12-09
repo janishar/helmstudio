@@ -99,7 +99,12 @@ export function TextFields({
     .map((f) => (
       <div
         key={f.key}
-        className={`flex min-w-0 flex-col gap-1 ${kind === "music" && f.param.name === "text" ? "" : "flex-1"}`}
+        // a song's style: contents, so its box is the composer's own flex item and gives way in a short window (StyleField)
+        className={
+          kind === "music" && f.param.name === "text"
+            ? "contents"
+            : "flex min-w-0 flex-1 flex-col gap-1"
+        }
       >
         <label htmlFor={idOf(f.key)} className="sr-only">
           {f.param.label ?? f.param.name}

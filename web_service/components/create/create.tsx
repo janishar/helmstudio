@@ -2238,8 +2238,9 @@ export function Create({
   // no run and no take yet: the title and the composer under it with the open look group's looks
   // (docs/mock/Direct.dc.html); the first run brings the Stage
   const empty = !runs?.length && !takes.length;
-  // a song with its lyrics showing: in a short window its composer gives way to the stage (alpha.12 row 43)
-  const giveWay = !empty && !!lyricsAll && fields.includes(lyricsAll);
+  // a song (instrumental too: its style box shrinks) or lyrics showing: in a short window the composer gives way to the
+  // stage (alpha.12 row 43, alpha.14 row 9)
+  const giveWay = !empty && (kind === "music" || (!!lyricsAll && fields.includes(lyricsAll)));
   const lookTiles = tiles.flatMap((t) => tileGroup(t) ?? []);
   // the tile opened last, else the first look tile
   const openGroup =

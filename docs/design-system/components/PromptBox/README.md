@@ -36,7 +36,7 @@ Music's style field reads Tags or Text, for a maker's long caption (MiniMax Musi
 
 - Toggle: a Seg "Tags | Text" at the field's right edge in both looks (28px buttons, 2px track padding, on `p0`).
 - Tags: as above (comma or Enter ends one).
-- Text: a plain textarea in the same `s1` field, the Lyrics body type (15/21 `t1b`), line breaks kept and sent as typed. It grows with its text from 2 lines to 8 (168px), then scrolls inside; the Expand square sits by the toggle (shown while it overflows or on focus) and opens the big editor (the Lyrics one) titled "Style".
+- Text: a plain textarea in the same `s1` field, the Lyrics body type (15/21 `t1b`), line breaks kept and sent as typed. It grows with its text into the space left, up to 8 lines (168px): in a short composer it gives way first, down to 2 lines (the box 91px), before the lyrics, so the lyrics and the chip row stay in view; then it scrolls inside (alpha.14 row 9). The Expand square sits by the toggle (always shown) and opens the big editor (the Lyrics one) titled "Style".
 - Auto: a value with a line break or over 300 characters opens in Text (typed, pasted, Retry, Use these settings, the Assistant); shorter, one line: Tags. A pick by hand holds until the value is set from outside again.
 - Tags is off (0.5, title "Line breaks") while the text has a line break. Text to Tags splits at the commas (trimmed, empties dropped); Tags to Text joins them with ", ".
 - Count: "3712 / 4000" (`mono` 11px `t2`, under the box, as the other text fields) shows from 3600 characters; at the max the box takes no more.
