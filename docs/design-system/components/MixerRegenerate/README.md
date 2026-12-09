@@ -76,7 +76,7 @@ Every piece uses tokens; the running lane and badges stay white on black stripes
 
 ### Model off (alpha.14 row 5, plan 70; MixerRegenerateBoard RG7)
 
-- ACE-Step off: Regenerate part greyed with "ACE-Step off" on the right (clip menu) and the inspector's button greyed, the reason on hover. Stems off: Add + › Split stems greyed "Stems off". The Model chip lists only on models' variants.
+- Each Regenerate item greys on its own model (alpha.14 row 10), the reason on the right: "ACE-Step is off" (Repaint, New part, a range, Lego, Cover and New take on other songs), "YuE2 is off" (New take on a YuE2 song, YuE2 Cover). All items off: Regenerate part greyed with the reason, the inspector's button too (reason on hover). Popover: the same on its tabs, Model and Via rows, and the footer reason with the key greyed. Stems off: Add + › Split stems and Via › Song, then split greyed "Stems is off". No fallback to another model.
 
 ## A YuE2 clip (RG8, plan 69, built in phases 6 and 4)
 

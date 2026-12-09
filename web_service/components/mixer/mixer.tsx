@@ -625,7 +625,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     return () => e.preview(selClip.id, null);
   }, [ready, selClip?.id, selClip?.take_id, heardTake]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // plan 70: ACE-Step or Stems turned off by the caller (GET /models, once): Regenerate part, Split stems greyed
+  // plan 70: ACE-Step, YuE2 or Stems turned off by the caller (GET /models, once): their items greyed (mixerOff)
   const [modelsOff, setModelsOff] = useState<MixerOff>({});
   useEffect(() => {
     ok(api.GET("/v1/studio/models")).then(
@@ -954,6 +954,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             setRange,
             snap: snapT,
             ask: (mode, clips) => setAsking({ mode, clips }),
+            modelsOff,
             regens: mix.regens ?? [],
             stopRegen: (id) =>
               void stopRegen(mix.id, id)
@@ -978,6 +979,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       zoomTo,
       range,
       snapT,
+      modelsOff,
     ],
   );
   const picked = sel[0] ? find(doc, sel[0]) : {};
@@ -1307,6 +1309,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           key={asking.clips.join()}
           mix={mix}
           doc={doc}
+          off={modelsOff}
           ask={asking}
           range={range}
           snap={snap}

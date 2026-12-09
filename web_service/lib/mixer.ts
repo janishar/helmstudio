@@ -714,11 +714,13 @@ export async function renderMix(
   return job;
 }
 
-/** Plan 70: the models the Mixer runs, by model id (GET /v1/studio/models), and the word when the caller turned one
- * off: Regenerate part (Repaint, Cover, New take, Lego's New part) on ACE-Step, Split stems on Stems. */
+/** Plan 70: the models the Mixer runs, by model id (GET /v1/studio/models), and the reason when the caller turned one
+ * off: ACE-Step (Repaint, Cover, New take, Lego's New part), YuE2 (plan 69: New take on a YuE2 song, YuE2 Cover),
+ * Stems (Split stems, Via song). */
 const MIXER_MODELS = {
-  regen: ["ace-step-1.5", "ACE-Step off"],
-  split: ["stems-v1", "Stems off"],
+  ace: ["ace-step-1.5", "ACE-Step is off"],
+  yue2: ["yue2-3b", "YuE2 is off"],
+  split: ["stems-v1", "Stems is off"],
 } as const;
 export type MixerOff = Partial<Record<keyof typeof MIXER_MODELS, string>>;
 export const mixerOff = (models: Pick<S<"Model">, "id" | "off">[]): MixerOff =>
@@ -727,6 +729,16 @@ export const mixerOff = (models: Pick<S<"Model">, "id" | "off">[]): MixerOff =>
       models.some((m) => m.id === id && m.off) ? [[k, why]] : [],
     ),
   );
+/** The model a Regenerate mode runs (plan 69, studio's mixer_regen.go): YuE2 for a whole clip's New take on a YuE2
+ * song, and its Cover where YuE2 Cover is offered; ACE-Step for the rest (a range, Repaint, New part, Lego). No
+ * fallback (plan 70): when it is off the item is greyed with its reason. */
+export const regenModel = (
+  mode: RegenMode,
+  yue: boolean,
+  cover: boolean,
+  span: boolean,
+): "ace" | "yue2" =>
+  !span && yue && (mode === "new_take" || (mode === "cover" && cover)) ? "yue2" : "ace";
 
 /** The parts each model makes (README, Stems), in the run's order. */
 export const STEM_MODELS: [S<"StemModel">, string, Stem[]][] = [
