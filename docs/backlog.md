@@ -298,3 +298,13 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   model card as for Janishar/MiniMax-H3-int8, then add it as the int8 download source in packs/ltx/model.yaml. First read
   the full licence (it is in Lightricks/LTX-2.5's model card, no LICENSE file). Alternative noted: ask dgrauet for public
   access to dgrauet/ltx-2.5-mlx-q8 (same author as our MLX code; its layout needs a loader path).
+
+## Waveform look: Wave (Audacity-style) and Bars (owner, 2026-12-11: "okay move this to backlog")
+
+- Planned in [plan 76](plan/76-waveform-look.md) with board docs/mock/WaveformLook.dc.html (W1-W5; was alpha.15 row 4):
+  a per-device setting, Wave the default (owner: "current and audacity version only, audacity default"): signed min to
+  max per pixel column with an RMS core in a lighter tone; Bars is today's look. Browser only, about 16.5 h. The owner
+  did not like a Frequency/RGB look (dropped). The board is drawn but not yet approved.
+- Add with it (owner asked, 2026-12-11): zoom in Create's player and the full-screen media viewer (pinch, cmd-scroll,
+  - / +) and follow (while zoomed and playing, the waveform scrolls under a fixed centre playhead); about 6-8 h more,
+  board frames first.

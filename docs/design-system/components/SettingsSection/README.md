@@ -48,3 +48,10 @@ Owner, 2026-12-08: "make setting righ pannel with come on extra config as dialog
 - Settings pages are at most 960px wide (owner: "make max width it streach to whole width which does not look good").
 - The Assistant page's cards go one column when narrowed (`@container` 640px); the cache bars are flexible (owner: "ui").
 - Plugins rows (owner: "clutered", "looks very basic now"): the kind's glyph alone, 18px in the kind's colour, top-aligned by the title (skill `#b9a3ff` BookOpen, model provider `#ff9a6e` Bot, assistant tools `#7fd8a8` Wrench, code styles `#8cc4ff` Code2); then the name, kind tag and status on one line; one truncated line of the plugin's description. Version, source and Address are in its details panel.
+
+### Waveform (plan 76, board WaveformLook W1; not built)
+
+Appearance, under Theme: a second radio group, legend "Waveform · this device", two cards in the theme cards' look
+(`s2`, 16/16/16/6, the `a1` ring and check when picked), each painted in its look in `a2`: "Wave" (the default, first)
+and "Bars". Applies at once, kept in this browser as the theme is; every real waveform (Create's player and variation
+cards, the Timeline's and Magic's audio, the Mixer's pills and Inspector) follows it.
