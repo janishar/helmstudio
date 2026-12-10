@@ -213,6 +213,7 @@ H3 Image int8 t2i: 108.5 s total, peaks 26.5 / 37.0 GB (encode / sample) with th
 9. **Saved things that still pin `base`** (user workflows, takes' "again" settings, a Magic request's Advanced
    variant) fail on a Mac without the bf16 folders ("model minimax-h3 variant base … missing"); Create re-pins them to
    the present default, Magic, MCP and the Assistant do not. No migration (they are the user's own choice of Base).
+   Decided (owner, 2026-12-10: "ignore the backsupport"): no back support for them.
 10. The H3 Image enhancer stage loads through `default_model` (the first variant, Base): it reads only the
     enhancer's own folder, so it works without the bf16 folder (not changed).
 11. Fixed on the branch: the stored-int8 detection in `core/loaders_torch.py` also caught LTX's DmitryDB ConvRot files
