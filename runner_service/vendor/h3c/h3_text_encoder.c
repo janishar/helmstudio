@@ -47,6 +47,10 @@ typedef struct {
     h3_gpu_tensor *gate;
     h3_gpu_tensor *up;
     h3_gpu_tensor *down;
+    /* helmstudio (patches/h3-int8.diff): with int8 files the seven linears
+     * above are I8 and these their F32 row scales (NULL with BF16 files). */
+    h3_gpu_tensor *query_scale, *key_scale, *value_scale;
+    h3_gpu_tensor *attention_output_scale, *gate_scale, *up_scale, *down_scale;
 } text_layer_weights;
 
 typedef struct {
@@ -56,10 +60,12 @@ typedef struct {
     size_t deferred_count;
     char *error;
     size_t error_size;
+    int int8; /* helmstudio: the language layers' linears are stored I8 */
 } load_context;
 
 typedef struct {
     const h3_weight_store *store;
+    int int8;
     int layer;
     text_layer_weights *weights;
     int lane;
@@ -121,6 +127,27 @@ static h3_gpu_tensor *load_2d(load_context *load, const char *name,
                                             load->error_size));
 }
 
+/* helmstudio: an I8 linear and its F32 scales, both deferred. */
+static h3_gpu_tensor *load_2d_int8(load_context *load, const char *name,
+                                   uint64_t rows, uint64_t columns,
+                                   h3_gpu_tensor **scales) {
+    h3_gpu_tensor *weight = NULL;
+    *scales = NULL;
+    if (!h3_weight_load_int8(load->store, load->gpu, name, rows, columns,
+                             &weight, scales, load->error, load->error_size))
+        return NULL;
+    if (!defer(load, weight)) {
+        h3_gpu_tensor_free(*scales);
+        *scales = NULL;
+        return NULL;
+    }
+    if (!defer(load, *scales)) {
+        *scales = NULL;
+        return NULL;
+    }
+    return weight;
+}
+
 static int text_prefetch_threads(void) {
     const char *value = getenv("H3_QWEN_PREFETCH");
     if (!value || !*value) return 8;
@@ -160,7 +187,9 @@ static int layer_weights_load(load_context *load, int layer,
 #define LOAD_2D(field, suffix, rows, columns) do {                              \
     char name[192];                                                             \
     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                     \
-    weights->field = load_2d(load, name, rows, columns);                        \
+    weights->field = load->int8 ?                                               \
+        load_2d_int8(load, name, rows, columns, &weights->field##_scale) :     \
+        load_2d(load, name, rows, columns);                                     \
     if (!weights->field) return 0;                                              \
 } while (0)
     LOAD_1D(input_norm, "input_layernorm.weight", TEXT_HIDDEN);
@@ -191,41 +220,66 @@ static h3_gpu_tensor *allocate_bf16(load_context *load, size_t elements) {
     return tensor;
 }
 
+/* helmstudio: an I8 or F32 prefetch buffer. */
+static h3_gpu_tensor *allocate_other(load_context *load, size_t elements,
+                                     int i8) {
+    h3_gpu_tensor *tensor = defer(
+        load, i8 ? h3_gpu_tensor_new_i8(load->gpu, elements) :
+                   h3_gpu_tensor_new_f32(load->gpu, elements));
+    if (!tensor) {
+        fail(load->error, load->error_size,
+             "cannot allocate prefetched Qwen weight: %s",
+             h3_gpu_error(load->gpu));
+    }
+    return tensor;
+}
+
 static int layer_weights_allocate(load_context *load,
                                   text_layer_weights *weights) {
 #define ALLOCATE(field, elements) do {                                         \
     weights->field = allocate_bf16(load, (elements));                          \
     if (!weights->field) return 0;                                              \
 } while (0)
+#define ALLOCATE_LINEAR(field, rows, columns) do {                             \
+    if (!load->int8) {                                                          \
+        ALLOCATE(field, (size_t)(rows) * (columns));                            \
+    } else if (!(weights->field = allocate_other(                              \
+                     load, (size_t)(rows) * (columns), 1)) ||                   \
+               !(weights->field##_scale = allocate_other(load, (rows), 0))) {  \
+        return 0;                                                               \
+    }                                                                           \
+} while (0)
     ALLOCATE(input_norm, TEXT_HIDDEN);
-    ALLOCATE(query, (size_t)TEXT_QUERY_DIM * TEXT_HIDDEN);
-    ALLOCATE(key, (size_t)TEXT_KV_DIM * TEXT_HIDDEN);
-    ALLOCATE(value, (size_t)TEXT_KV_DIM * TEXT_HIDDEN);
+    ALLOCATE_LINEAR(query, TEXT_QUERY_DIM, TEXT_HIDDEN);
+    ALLOCATE_LINEAR(key, TEXT_KV_DIM, TEXT_HIDDEN);
+    ALLOCATE_LINEAR(value, TEXT_KV_DIM, TEXT_HIDDEN);
     ALLOCATE(query_norm, TEXT_HEAD_DIM);
     ALLOCATE(key_norm, TEXT_HEAD_DIM);
-    ALLOCATE(attention_output, (size_t)TEXT_HIDDEN * TEXT_QUERY_DIM);
+    ALLOCATE_LINEAR(attention_output, TEXT_HIDDEN, TEXT_QUERY_DIM);
     ALLOCATE(post_norm, TEXT_HIDDEN);
-    ALLOCATE(gate, (size_t)TEXT_INTERMEDIATE * TEXT_HIDDEN);
-    ALLOCATE(up, (size_t)TEXT_INTERMEDIATE * TEXT_HIDDEN);
-    ALLOCATE(down, (size_t)TEXT_HIDDEN * TEXT_INTERMEDIATE);
+    ALLOCATE_LINEAR(gate, TEXT_INTERMEDIATE, TEXT_HIDDEN);
+    ALLOCATE_LINEAR(up, TEXT_INTERMEDIATE, TEXT_HIDDEN);
+    ALLOCATE_LINEAR(down, TEXT_HIDDEN, TEXT_INTERMEDIATE);
 #undef ALLOCATE
+#undef ALLOCATE_LINEAR
     return 1;
 }
 
-static int read_weight_bf16(const h3_weight_store *store, const char *name,
-                            int ndim, const uint64_t *shape,
-                            h3_gpu_tensor *destination,
-                            char *error, size_t error_size) {
+static int read_weight(const h3_weight_store *store, const char *name,
+                       h3_dtype dtype, int ndim, const uint64_t *shape,
+                       h3_gpu_tensor *destination,
+                       char *error, size_t error_size) {
     const h3_st_header *header = NULL;
     const h3_st_tensor *tensor = h3_weight_find(store, name, &header);
     if (!tensor) {
         fail(error, error_size, "required weight is absent: %s", name);
         return 0;
     }
-    if (tensor->dtype != H3_DTYPE_BF16 || tensor->ndim != ndim) {
+    if (tensor->dtype != dtype || tensor->ndim != ndim) {
         fail(error, error_size,
-             "weight %s has dtype/rank %s/%d, expected BF16/%d", name,
-             h3_dtype_name(tensor->dtype), tensor->ndim, ndim);
+             "weight %s has dtype/rank %s/%d, expected %s/%d", name,
+             h3_dtype_name(tensor->dtype), tensor->ndim,
+             h3_dtype_name(dtype), ndim);
         return 0;
     }
     uint64_t elements = 1;
@@ -243,9 +297,15 @@ static int read_weight_bf16(const h3_weight_store *store, const char *name,
         elements *= shape[dimension];
     }
     if (elements > SIZE_MAX ||
-        !h3_gpu_tensor_read_file_bf16(destination, header->path,
-                                      tensor->file_offset, (size_t)elements,
-                                      error, error_size)) {
+        (dtype == H3_DTYPE_BF16 ?
+            !h3_gpu_tensor_read_file_bf16(destination, header->path,
+                                          tensor->file_offset,
+                                          (size_t)elements, error, error_size) :
+            (h3_gpu_tensor_bytes(destination) !=
+                 elements * h3_dtype_size(dtype) ||
+             !h3_gpu_tensor_read_file(destination, header->path,
+                                      tensor->file_offset, error,
+                                      error_size)))) {
         if (error && error_size && !error[0])
             fail(error, error_size, "cannot prefetch %s", name);
         return 0;
@@ -253,8 +313,8 @@ static int read_weight_bf16(const h3_weight_store *store, const char *name,
     return 1;
 }
 
-static int layer_weights_read_lane(const h3_weight_store *store, int layer,
-                                   text_layer_weights *weights,
+static int layer_weights_read_lane(const h3_weight_store *store, int int8,
+                                   int layer, text_layer_weights *weights,
                                    int lane, int lanes,
                                    char *error, size_t error_size) {
     char prefix[96];
@@ -269,18 +329,25 @@ static int layer_weights_read_lane(const h3_weight_store *store, int layer,
     char name[192];                                                             \
     uint64_t shape[] = {width};                                                 \
     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
-    if (selected && !read_weight_bf16(                                         \
-                          store, name, 1, shape, weights->field,               \
-                          error, error_size)) return 0;                         \
+    if (selected && !read_weight(                                              \
+                          store, name, H3_DTYPE_BF16, 1, shape,                \
+                          weights->field, error, error_size)) return 0;         \
 } while (0)
 #define READ_2D(field, suffix, rows, columns) do {                             \
     int selected = item++ % lanes == lane;                                     \
     char name[192];                                                             \
     uint64_t shape[] = {rows, columns};                                         \
     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
-    if (selected && !read_weight_bf16(                                         \
-                          store, name, 2, shape, weights->field,               \
-                          error, error_size)) return 0;                         \
+    if (selected && !read_weight(                                              \
+                          store, name, int8 ? H3_DTYPE_I8 : H3_DTYPE_BF16, 2,  \
+                          shape, weights->field, error, error_size)) return 0; \
+    if (int8) {                                                                 \
+        char scale_name[208];                                                   \
+        snprintf(scale_name, sizeof(scale_name), "%s_scale", name);            \
+        if (item++ % lanes == lane && !read_weight(                            \
+                store, scale_name, H3_DTYPE_F32, 1, shape,                     \
+                weights->field##_scale, error, error_size)) return 0;          \
+    }                                                                           \
 } while (0)
     int item = 0;
     READ_1D(input_norm, "input_layernorm.weight", TEXT_HIDDEN);
@@ -303,7 +370,7 @@ static int layer_weights_read_lane(const h3_weight_store *store, int layer,
 static void *layer_prefetch_main(void *opaque) {
     text_layer_prefetch *prefetch = opaque;
     prefetch->ok = layer_weights_read_lane(
-        prefetch->store, prefetch->layer, prefetch->weights,
+        prefetch->store, prefetch->int8, prefetch->layer, prefetch->weights,
         prefetch->lane, prefetch->lanes,
         prefetch->error, sizeof(prefetch->error));
     return NULL;
@@ -323,7 +390,7 @@ static void prefetch_slot_retire(text_prefetch_slot *slot) {
 
 static int prefetch_slot_start(text_prefetch_slot *slot,
                                const h3_weight_store *store, h3_gpu *gpu,
-                               int layer, int lanes,
+                               int layer, int lanes, int int8,
                                char *error, size_t error_size) {
     if (!slot || slot->occupied || lanes < 1 || lanes > 8) return 0;
     memset(slot, 0, sizeof(*slot));
@@ -335,6 +402,7 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
     slot->load.gpu = gpu;
     slot->load.error = error;
     slot->load.error_size = error_size;
+    slot->load.int8 = int8;
     if (!layer_weights_allocate(&slot->load, &slot->weights)) {
         prefetch_slot_retire(slot);
         return 0;
@@ -342,6 +410,7 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
     for (int lane = 0; lane < lanes; lane++) {
         text_layer_prefetch *prefetch = &slot->prefetch[lane];
         prefetch->store = store;
+        prefetch->int8 = int8;
         prefetch->layer = layer;
         prefetch->weights = &slot->weights;
         prefetch->lane = lane;
@@ -351,7 +420,7 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
             slot->started[lane] = 1;
         } else {
             prefetch->ok = layer_weights_read_lane(
-                store, layer, &slot->weights, lane, lanes,
+                store, int8, layer, &slot->weights, lane, lanes,
                 prefetch->error, sizeof(prefetch->error));
         }
     }
@@ -415,19 +484,26 @@ static int encode_layer(h3_gpu *gpu, const text_layer_weights *weight,
                         h3_gpu_tensor *gate, h3_gpu_tensor *up,
                         h3_gpu_tensor *mlp_output,
                         h3_gpu_tensor *rope_cos, h3_gpu_tensor *rope_sin,
+                        h3_gpu_tensor *int8_input, h3_gpu_tensor *int8_scales,
+                        uint32_t int8_rows,
                         int layer, char *error, size_t error_size) {
 #define OP(call, label) do {                                                    \
     if (!gpu_operation(gpu, (call), error, error_size, label, layer)) return 0; \
 } while (0)
+/* helmstudio (patches/h3-int8.diff): an I8 linear (scale set) runs the M5
+ * int8 kernel on int8_rows rows (at least 128: the prompt rows plus padding
+ * rows, dropped after: every row is quantized and multiplied on its own). */
+#define LINEAR(out, in, w, in_dim, out_dim)                                     \
+    ((w##_scale) ?                                                              \
+        h3_gpu_linear_int8_bf16(gpu, out, int8_input, int8_scales, in, w,       \
+                                w##_scale, int8_rows, in_dim, out_dim, 0) :     \
+        h3_gpu_linear_bf16(gpu, out, in, w, NULL, tokens, in_dim, out_dim))
     OP(h3_gpu_rms_norm_bf16(gpu, norm, hidden, weight->input_norm,
                              tokens, TEXT_HIDDEN, TEXT_RMS_EPSILON),
        "input RMSNorm");
-    OP(h3_gpu_linear_bf16(gpu, query, norm, weight->query, NULL, tokens,
-                           TEXT_HIDDEN, TEXT_QUERY_DIM), "query projection");
-    OP(h3_gpu_linear_bf16(gpu, key, norm, weight->key, NULL, tokens,
-                           TEXT_HIDDEN, TEXT_KV_DIM), "key projection");
-    OP(h3_gpu_linear_bf16(gpu, value, norm, weight->value, NULL, tokens,
-                           TEXT_HIDDEN, TEXT_KV_DIM), "value projection");
+    OP(LINEAR(query, norm, weight->query, TEXT_HIDDEN, TEXT_QUERY_DIM), "query projection");
+    OP(LINEAR(key, norm, weight->key, TEXT_HIDDEN, TEXT_KV_DIM), "key projection");
+    OP(LINEAR(value, norm, weight->value, TEXT_HIDDEN, TEXT_KV_DIM), "value projection");
     OP(h3_gpu_head_rms_norm_bf16(gpu, query, weight->query_norm, tokens,
                                   TEXT_QUERY_HEADS, TEXT_HEAD_DIM,
                                   TEXT_RMS_EPSILON), "query RMSNorm");
@@ -441,25 +517,21 @@ static int encode_layer(h3_gpu *gpu, const text_layer_weights *weight,
                                TEXT_QUERY_HEADS, TEXT_KV_HEADS, TEXT_HEAD_DIM,
                                1.0f / sqrtf((float)TEXT_HEAD_DIM)),
        "causal GQA");
-    OP(h3_gpu_linear_bf16(gpu, attention_output, attention_heads,
-                           weight->attention_output, NULL, tokens,
-                           TEXT_QUERY_DIM, TEXT_HIDDEN),
+    OP(LINEAR(attention_output, attention_heads, weight->attention_output, TEXT_QUERY_DIM, TEXT_HIDDEN),
        "attention output projection");
     OP(h3_gpu_add_bf16(gpu, hidden, hidden, attention_output,
                         tokens * TEXT_HIDDEN), "attention residual");
     OP(h3_gpu_rms_norm_bf16(gpu, norm, hidden, weight->post_norm, tokens,
                              TEXT_HIDDEN, TEXT_RMS_EPSILON),
        "post-attention RMSNorm");
-    OP(h3_gpu_linear_bf16(gpu, gate, norm, weight->gate, NULL, tokens,
-                           TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP gate");
-    OP(h3_gpu_linear_bf16(gpu, up, norm, weight->up, NULL, tokens,
-                           TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP up");
+    OP(LINEAR(gate, norm, weight->gate, TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP gate");
+    OP(LINEAR(up, norm, weight->up, TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP up");
     OP(h3_gpu_silu_mul_bf16(gpu, gate, gate, up,
                              tokens * TEXT_INTERMEDIATE), "fused SwiGLU");
-    OP(h3_gpu_linear_bf16(gpu, mlp_output, gate, weight->down, NULL, tokens,
-                           TEXT_INTERMEDIATE, TEXT_HIDDEN), "MLP down");
+    OP(LINEAR(mlp_output, gate, weight->down, TEXT_INTERMEDIATE, TEXT_HIDDEN), "MLP down");
     OP(h3_gpu_add_bf16(gpu, hidden, hidden, mlp_output,
                         tokens * TEXT_HIDDEN), "MLP residual");
+#undef LINEAR
 #undef OP
     return 1;
 }
@@ -523,12 +595,26 @@ static int text_encode_bf16_impl(
         return 0;
     }
     h3_gpu_profile_set_label(gpu, "Qwen text encoder");
-    load_context load = {store, gpu, {NULL}, 0, error, error_size};
+    /* helmstudio (patches/h3-int8.diff): int8 language layers on disk */
+    int int8 = h3_weight_dtype(store,
+        "model.language_model.layers.0.mlp.gate_proj.weight") == H3_DTYPE_I8;
+    if (int8 && !h3_gpu_has_int8_mlp(gpu)) {
+        fail(error, error_size, "int8 text encoder weights need the M5 int8 "
+                                "path: use the BF16 files");
+        h3_gpu_free(gpu);
+        h3_weight_store_free(store);
+        return 0;
+    }
+    load_context load = {store, gpu, {NULL}, 0, error, error_size, int8};
     uint32_t tokens = (uint32_t)token_count;
+    /* the int8 linears' rows: activations hold the padding rows too */
+    uint32_t int8_rows = int8 && tokens < 128 ? 128 : tokens;
+    size_t rows = int8 ? int8_rows : token_count;
+    size_t int8_padded = ((size_t)int8_rows + 127) / 128 * 128;
     size_t hidden_count = token_count * TEXT_HIDDEN;
-    size_t query_count = token_count * TEXT_QUERY_DIM;
-    size_t kv_count = token_count * TEXT_KV_DIM;
-    size_t intermediate_count = token_count * TEXT_INTERMEDIATE;
+    size_t query_count = rows * TEXT_QUERY_DIM;
+    size_t kv_count = rows * TEXT_KV_DIM;
+    size_t intermediate_count = rows * TEXT_INTERMEDIATE;
 
     float *cosines = malloc(token_count * TEXT_ROPE_HALF * sizeof(*cosines));
     float *sines = malloc(token_count * TEXT_ROPE_HALF * sizeof(*sines));
@@ -575,15 +661,20 @@ static int text_encode_bf16_impl(
     free(cosines);
     free(sines);
     h3_gpu_tensor *hidden = h3_gpu_tensor_new_bf16(gpu, hidden_count);
-    h3_gpu_tensor *norm = h3_gpu_tensor_new_bf16(gpu, hidden_count);
+    h3_gpu_tensor *norm = h3_gpu_tensor_new_bf16(gpu, rows * TEXT_HIDDEN);
     h3_gpu_tensor *query = h3_gpu_tensor_new_bf16(gpu, query_count);
     h3_gpu_tensor *key = h3_gpu_tensor_new_bf16(gpu, kv_count);
     h3_gpu_tensor *value = h3_gpu_tensor_new_bf16(gpu, kv_count);
     h3_gpu_tensor *attention_heads = h3_gpu_tensor_new_bf16(gpu, query_count);
-    h3_gpu_tensor *attention_output = h3_gpu_tensor_new_bf16(gpu, hidden_count);
+    h3_gpu_tensor *attention_output =
+        h3_gpu_tensor_new_bf16(gpu, rows * TEXT_HIDDEN);
     h3_gpu_tensor *gate = h3_gpu_tensor_new_bf16(gpu, intermediate_count);
     h3_gpu_tensor *up = h3_gpu_tensor_new_bf16(gpu, intermediate_count);
-    h3_gpu_tensor *mlp_output = h3_gpu_tensor_new_bf16(gpu, hidden_count);
+    h3_gpu_tensor *mlp_output = h3_gpu_tensor_new_bf16(gpu, rows * TEXT_HIDDEN);
+    h3_gpu_tensor *int8_input = int8 ? h3_gpu_tensor_new_i8(
+        gpu, int8_padded * TEXT_INTERMEDIATE) : NULL;
+    h3_gpu_tensor *int8_scales = int8 ? h3_gpu_tensor_new_f32(
+        gpu, int8_padded) : NULL;
     h3_gpu_tensor *deepstack[3] = {NULL, NULL, NULL};
     if (span_count) {
         uint16_t *values = calloc(hidden_count, sizeof(*values));
@@ -607,12 +698,14 @@ static int text_encode_bf16_impl(
     h3_gpu_tensor *activations[] = {
         ids, rope_cos, rope_sin, hidden, norm, query, key, value,
         attention_heads, attention_output, gate, up, mlp_output,
-        deepstack[0], deepstack[1], deepstack[2]
+        deepstack[0], deepstack[1], deepstack[2], int8_input, int8_scales
     };
     int ok = 1;
     for (size_t index = 0; index < sizeof(activations) / sizeof(*activations);
          index++) {
-        if (!activations[index] && (index < 13 || span_count)) ok = 0;
+        if (!activations[index] &&
+            (index < 13 || (index < 16 && span_count) || (index >= 16 && int8)))
+            ok = 0;
     }
     if (!ok) {
         fail(error, error_size, "cannot allocate Qwen activations: %s",
@@ -658,7 +751,7 @@ static int text_encode_bf16_impl(
          index < prefetch_depth && next_prefetch_layer < layer_count;
          index++, next_prefetch_layer++) {
         if (!prefetch_slot_start(&slots[index], store, gpu,
-                                 next_prefetch_layer, prefetch_threads,
+                                 next_prefetch_layer, prefetch_threads, int8,
                                  error, error_size)) {
             prefetch_slots_retire(slots, prefetch_depth);
             goto cleanup;
@@ -670,7 +763,8 @@ static int text_encode_bf16_impl(
                           "layer stream begin", layer) &&
             encode_layer(gpu, &weights, tokens, hidden, norm, query, key,
                          value, attention_heads, attention_output, gate, up,
-                         mlp_output, rope_cos, rope_sin, layer,
+                         mlp_output, rope_cos, rope_sin, int8_input,
+                         int8_scales, int8_rows, layer,
                          error, error_size) &&
             (!(layer < 3 && span_count) ||
              gpu_operation(gpu, h3_gpu_add_bf16(
@@ -710,7 +804,7 @@ static int text_encode_bf16_impl(
             if (next_prefetch_layer < layer_count) {
                 if (!prefetch_slot_start(
                         next, store, gpu, next_prefetch_layer,
-                        prefetch_threads, error, error_size)) {
+                        prefetch_threads, int8, error, error_size)) {
                     prefetch_slots_retire(slots, prefetch_depth);
                     goto cleanup;
                 }
@@ -772,6 +866,8 @@ early_cleanup:
     h3_gpu_tensor_free(gate);
     h3_gpu_tensor_free(up);
     h3_gpu_tensor_free(mlp_output);
+    h3_gpu_tensor_free(int8_input);
+    h3_gpu_tensor_free(int8_scales);
     for (size_t index = 0; index < 3; index++)
         h3_gpu_tensor_free(deepstack[index]);
     retire_deferred(&load);

@@ -16,4 +16,9 @@
 int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
                   uint64_t cols);
 
+/* patches/h3-int8.diff: the same for an int8 weight stored on disk (I8 rows
+ * x cols, F32 scale per row), both rewritten in place. */
+int h3_lora_apply_int8(const char *name, h3_gpu_tensor *q, h3_gpu_tensor *scales,
+                       uint64_t rows, uint64_t cols);
+
 #endif

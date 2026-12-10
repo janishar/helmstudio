@@ -53,6 +53,18 @@ h3_gpu_tensor *h3_gpu_tensor_load_bf16(h3_gpu *gpu, const char *path,
                                        uint64_t file_offset, size_t elements);
 h3_gpu_tensor *h3_gpu_tensor_load_f32(h3_gpu *gpu, const char *path,
                                       uint64_t file_offset, size_t elements);
+/* helmstudio (patches/h3-int8.diff): an I8 payload, loaded as the BF16 one
+ * (mapped zero-copy under the same rules). */
+h3_gpu_tensor *h3_gpu_tensor_load_i8(h3_gpu *gpu, const char *path,
+                                     uint64_t file_offset, size_t elements);
+/* helmstudio: fill an existing shared buffer of any dtype (its whole byte
+ * size) from a file, as h3_gpu_tensor_read_file_bf16. */
+int h3_gpu_tensor_read_file(h3_gpu_tensor *tensor, const char *path,
+                            uint64_t file_offset, char *error,
+                            size_t error_size);
+/* helmstudio: a shared tensor's CPU-visible bytes (NULL for none). */
+void *h3_gpu_tensor_contents(const h3_gpu_tensor *tensor);
+size_t h3_gpu_tensor_bytes(const h3_gpu_tensor *tensor);
 /* Fill an existing shared BF16 buffer from a file. The tensor and its
  * accounting are unchanged, so this may run on an I/O thread while another
  * tensor is in flight on the GPU. */

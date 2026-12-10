@@ -46,7 +46,9 @@ BAR = 30.0  # dB, image modes (below the 36.9-39.8 dB spread of repeated runs)
 # first + last frame spreads wider too (robust pass: the pack 25.8-27.0 dB, the raw binary 30.0, with pixel-equal inputs)
 BARS = {"ref2va-silent-video": 27.0, "fl2va-first-last": 25.0}
 # the old speed enum's flags as API 1.37 params (the templates open on Default: 45 layers, reuse 2)
-SPEED = {"exact": {"layers": 50, "reuse": 1, "core_reuse": 1, "token_reduction": False, "render": "Full"}}
+SPEED = {
+    "exact": {"layers": 50, "reuse": 1, "core_reuse": 1, "token_reduction": False, "render": "Full", "lora": "none"}
+}
 
 
 def image_value(n: int, rel: str) -> dict:
@@ -100,6 +102,8 @@ class Bench:
         self.residency = Residency(ln.total_gb() - 12, free=ln.free, measure=ln.measure_gb)
         self.cache = self.g.Cache()
 
+    variant = "base"  # plan 71: base-int8 (its int8 text encoder: by eye, not bit for bit)
+
     def nodes(self, name: str) -> dict:
         s = settings(name)
         files = {role: f"{CASES[name]}/{x['file']}" for role, x in s["inputs"].items()}
@@ -113,10 +117,11 @@ class Bench:
         nodes = json.loads(json.dumps(self.workflows[f"minimax-h3-{wid}"]["nodes"]))
         nodes["prompt"]["params"]["text"] = s["prompt"]
         nodes["seed"]["params"]["seed"] = s["seed"]
+        nodes["model"]["params"]["variant"] = self.variant
         nodes["canvas"]["params"] |= {"width": s["width"], "height": s["height"]}
         nodes["duration"]["params"]["frames"] = s["frames"]
         # the goldens name their speed (exact, before API 1.37) or, from 1.37, the generate params they set
-        nodes["generate"]["params"] |= {"steps": s["steps"]} | (s.get("params") or SPEED[s["speed"]])
+        nodes["generate"]["params"] |= {"steps": s["steps"]} | {"lora": "none"} | (s.get("params") or SPEED[s["speed"]])
         if "first" in files:
             nodes["first"]["params"]["image"] = image_value(1, files["first"])
         if "last" in files:
@@ -226,8 +231,10 @@ def test_matches_the_golden(bench, name):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cases", nargs="*", default=["t2v"], choices=list(CASES))
+    ap.add_argument("--variant", default="base")
     args = ap.parse_args()
     b, failed = Bench(), False
+    b.variant = args.variant
     for name in args.cases:
         r = case(b, name)
         failed |= not r["ok"]

@@ -3733,12 +3733,13 @@
               "name": "variant",
               "type": "enum",
               "label": "Variant",
-              "default": "base",
+              "default": "base-int8",
               "enum": [
                 "base",
-                "base-fp8"
+                "base-fp8",
+                "base-int8"
               ],
-              "help": "fp8: smaller community weights, NVIDIA hosts only."
+              "help": "fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, Macs."
             },
             {
               "name": "precision",
@@ -3749,7 +3750,7 @@
                 "int8",
                 "fp8"
               ],
-              "help": "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored."
+              "help": "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored. Base int8: int8, as stored."
             }
           ],
           "inputs": [],
@@ -4029,11 +4030,12 @@
               "type": "enum",
               "enum": [
                 "base",
-                "base-fp8"
+                "base-fp8",
+                "base-int8"
               ],
-              "default": "base",
+              "default": "base-int8",
               "label": "Variant",
-              "help": "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only."
+              "help": "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, M5 Macs only."
             },
             {
               "name": "precision",
@@ -4044,7 +4046,7 @@
               ],
               "default": "int8",
               "label": "Precision",
-              "help": "Base: stored bf16; the h3 binary quantizes the transformer to int8 at load on M5 (other Macs keep bf16). Base fp8: fp8, as stored."
+              "help": "Base: stored bf16; the h3 binary quantizes the transformer to int8 at load on M5 (other Macs keep bf16). Base fp8: fp8, as stored. Base int8: int8, as stored."
             }
           ],
           "inputs": [],
@@ -4119,7 +4121,7 @@
                 49,
                 50
               ],
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "option_help": {
                 "50": "exact",
                 "45": "fast",
@@ -4140,7 +4142,7 @@
                 2,
                 3
               ],
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "option_help": {
                 "1": "every step fresh",
                 "2": "at 20 steps, 11 fresh passes",
@@ -4164,7 +4166,7 @@
                 5,
                 6
               ],
-              "when": "model.variant == 'base' && generate.reuse == 1",
+              "when": "model.variant != 'base-fp8' && generate.reuse == 1",
               "option_help": {
                 "1": "every step",
                 "4": "fast",
@@ -4182,7 +4184,7 @@
                 "75%",
                 "62.5%"
               ],
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "option_help": {
                 "Full": "the canvas size",
                 "75%": "faster, a little softer",
@@ -4190,7 +4192,7 @@
               },
               "rules": [
                 {
-                  "when": "model.variant == 'base' && render != 'Full' && gcd(canvas.width / 32, canvas.height / 32) == 1",
+                  "when": "model.variant != 'base-fp8' && render != 'Full' && gcd(canvas.width / 32, canvas.height / 32) == 1",
                   "error": "the canvas {canvas.width} × {canvas.height} has no smaller size of the same shape; use Full"
                 }
               ],
@@ -4201,14 +4203,14 @@
               "type": "bool",
               "label": "Token reduction",
               "default": false,
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "rules": [
                 {
-                  "when": "model.variant == 'base' && token_reduction && layers <= 40 && reuse == 3",
+                  "when": "model.variant != 'base-fp8' && token_reduction && layers <= 40 && reuse == 3",
                   "error": "token reduction with 40 layers or fewer and reuse 3 gives colour ringing; use reuse 2 or more layers"
                 },
                 {
-                  "when": "model.variant == 'base' && token_reduction && canvas.width == canvas.height && (render == 'Full' && canvas.width == 256 || render == '75%' && (canvas.width == 320 || canvas.width == 352) || render == '62.5%' && (canvas.width == 384 || canvas.width == 416))",
+                  "when": "model.variant != 'base-fp8' && token_reduction && canvas.width == canvas.height && (render == 'Full' && canvas.width == 256 || render == '75%' && (canvas.width == 320 || canvas.width == 352) || render == '62.5%' && (canvas.width == 384 || canvas.width == 416))",
                   "error": "token reduction does not run when h3 renders 256 × 256; switch it off or render larger"
                 }
               ],

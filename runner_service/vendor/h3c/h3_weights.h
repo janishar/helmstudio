@@ -31,4 +31,17 @@ h3_gpu_tensor *h3_weight_load_f32(const h3_weight_store *store, h3_gpu *gpu,
                                   const uint64_t *shape,
                                   char *error, size_t error_size);
 
+/* helmstudio (patches/h3-int8.diff): int8 weights on disk. A quantized
+ * Linear `X.weight` is I8 [rows, columns] with `X.weight_scale` F32 [rows]
+ * (weight = q * scale per row); everything else is as in the BF16 files. */
+h3_dtype h3_weight_dtype(const h3_weight_store *store, const char *name);
+const h3_st_header *h3_weight_store_header(const h3_weight_store *store,
+                                           size_t index);
+/* Load `name` (I8) and `name`_scale (F32); a LoRA (H3_LORA) is merged into a
+ * transformer weight as it loads. 0 with the error set on a failure. */
+int h3_weight_load_int8(const h3_weight_store *store, h3_gpu *gpu,
+                        const char *name, uint64_t rows, uint64_t columns,
+                        h3_gpu_tensor **weight, h3_gpu_tensor **scales,
+                        char *error, size_t error_size);
+
 #endif

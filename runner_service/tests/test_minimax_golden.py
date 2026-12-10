@@ -5,6 +5,7 @@ settings and compares the PNG with tests/golden/compare.py (bar 30 dB across sta
 real weights (25-31 GB each, never two at a time): never alongside another process that holds a model.
 
     uv run --extra torch python tests/test_minimax_golden.py [t2i-1024-s42 edit-1024-s42 enhance-t2i-s42] [--checks]
+        [--variant base-int8]
     uv run --extra torch pytest -m gpu -s tests/test_minimax_golden.py
 
 --checks (after the cases): a seed change re-runs sample and decode, not encode; the transformer + VAE stay resident
@@ -41,8 +42,9 @@ def settings(name: str) -> dict:
 
 
 class MiniMaxBench(Bench):
-    def __init__(self) -> None:
+    def __init__(self, variant: str = "base") -> None:
         super().__init__()
+        self.variant = variant  # plan 71: base-int8 holds the same bytes, so it matches the goldens too
         self.workflow = next(w for p in self.packs for w in p.workflows if w["id"] == "minimax-h3-image")
 
     def nodes(self, case: dict) -> dict:
@@ -56,6 +58,7 @@ class MiniMaxBench(Bench):
             {"image": ref_value(i, r["source"].removeprefix("tests/golden/"))} for i, r in enumerate(case.get("refs", []), 1)
         ]  # fmt: skip
         nodes["sample"]["params"]["sampler"] = case.get("sampler", "euler")
+        nodes["model"]["params"]["variant"] = self.variant
         # enhance is bypassed: spliced out as studio does (its outputs rewired to the pass-through inputs)
         del nodes["enhance"]
         nodes["encode"]["in"]["prompt"], nodes["sample"]["in"]["canvas"] = (
@@ -138,8 +141,9 @@ if __name__ == "__main__":
     ap.add_argument("cases", nargs="*", default=["t2i-1024-s42"], choices=list(CASES))
     ap.add_argument("--checks", action="store_true")
     ap.add_argument("--out", type=Path)
+    ap.add_argument("--variant", default="base")
     args = ap.parse_args()
-    b = MiniMaxBench()
+    b = MiniMaxBench(args.variant)
     failed = False
     for name in args.cases:
         r = case(b, name, args.out)

@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch test-code lint gen image image-cuda h3 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
+.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -42,6 +42,24 @@ gen:
 # with cwd = vendor/h3c (h3_shaders.metal is compiled at run time). Needs Metal: macOS only.
 h3:
 	$(MAKE) -C vendor/h3c -j8 h3
+
+# plan 71: the int8 variants' folders (base-int8 of minimax_h3 and minimax_h3_image) from the bf16 ones, about 3 min
+# warm: h3 --save-int8 for both transformers (h3's own quantizer: bit for bit what it holds today),
+# tools/int8_export.py for the shared text encoder and H3 Image's transformer (the torch loader's quantizer), the rest
+# cloned (APFS cp -c: no extra space, and it outlives the bf16 folders; H3 Image's 2.3 GB copied: it may sit on another
+# disk behind a link). ~165 GB written; the bf16 folders stay. INT8_MODELS: the models folder.
+INT8_MODELS ?= $(or $(HELMSTUDIO_MODELS),$(HOME)/GenAI/models)
+H3_INT8 := $(INT8_MODELS)/MiniMax-H3-int8
+H3I_INT8 := $(INT8_MODELS)/MiniMax-H3-Image-int8
+h3-int8: h3
+	cd vendor/h3c && for p in FL2VA Ref2VA; do ./h3 --save-int8 "$(INT8_MODELS)/MiniMax-H3/$$p/transformer" -o "$(H3_INT8)/$$p/transformer" || exit 1; done
+	$(UV) run --extra torch python tools/int8_export.py "$(INT8_MODELS)/MiniMax-H3/Ref2VA/text_encoder" "$(H3_INT8)/Ref2VA/text_encoder" --quantize "*.language_model.layers.*"
+	for c in video_vae audio_vae tokenizer processor model_index.json; do cp -cR "$(INT8_MODELS)/MiniMax-H3/Ref2VA/$$c" "$(H3_INT8)/Ref2VA/"; done
+	cp -c "$(INT8_MODELS)/MiniMax-H3/model_index.json" "$(H3_INT8)/"; cp -c "$(INT8_MODELS)/MiniMax-H3/FL2VA/model_index.json" "$(H3_INT8)/FL2VA/"
+	for c in text_encoder tokenizer video_vae audio_vae processor; do ln -sfn "../Ref2VA/$$c" "$(H3_INT8)/FL2VA/$$c"; done
+	$(UV) run --extra torch python tools/int8_export.py "$(INT8_MODELS)/MiniMax-H3-Image/transformer_diffusers" "$(H3I_INT8)/transformer_diffusers" --quantize "*blocks.*"
+	for c in LICENSE model_index.json modular_model_index.json processor scheduler tokenizer vae_diffusers; do cp -R "$(INT8_MODELS)/MiniMax-H3-Image/$$c" "$(H3I_INT8)/"; done
+	ln -sfn "$(H3_INT8)/Ref2VA/text_encoder" "$(H3I_INT8)/text_encoder"
 
 # the env native's zonos3-server (packs/zonos3): the pinned ZONOS3 ggml server in vendor/zonos3 (VERSION), CMake +
 # Apple clang + cargo (the textnorm library), static, Metal library embedded, offline (no crates.io, no git fetch);
