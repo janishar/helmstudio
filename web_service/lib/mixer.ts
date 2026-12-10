@@ -692,11 +692,12 @@ const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 const ended = (s: string) => s === "failed" || s === "cancelled";
 
 /** POST …/render at the mix's revision (README, Mixer: render), then the media job asked about once a second until it
- * succeeds; a failed or cancelled one throws its detail. */
+ * succeeds; a failed or cancelled one throws its detail. `onStep` gets the job's progress (0..1; 0 before the first). */
 export async function renderMix(
   m: Pick<Mix, "id" | "revision">,
   body: Omit<S<"MixRender">, "revision">,
   wait = sleep,
+  onStep?: (f: number) => void,
 ): Promise<S<"MediaJob">> {
   let job = await ok(
     api.POST("/v1/studio/mixer/mixes/{mix_id}/render", {
@@ -706,12 +707,28 @@ export async function renderMix(
   );
   while (job.status !== "succeeded") {
     if (ended(job.status)) throw new Error(job.failure?.detail ?? `Render ${job.status}.`);
+    onStep?.(job.progress ? job.progress.frames / Math.max(1, job.progress.total) : 0);
     await wait(1000);
     job = await ok(
       api.GET("/v1/studio/media-jobs/{job_id}", { params: { path: { job_id: job.id } } }),
     );
   }
   return job;
+}
+
+/** Export's render body (MX6): stems, or a master when a loudness is picked (or as mixed, when the master's reference
+ * match or limiter is on), else the mix; a mix or master take titled as the file saved (alpha.15 row 8: it was
+ * `<mix> · Master` though Mix MP3 was picked). */
+export function exportBody(
+  r: { kind: "mix" | "stems"; lufs: number | null; name: string },
+  master: Pick<MixDoc["master"], "reference" | "limiter">,
+): Omit<S<"MixRender">, "revision"> {
+  if (r.kind === "stems") return { mode: "stems" };
+  const name = r.name.trim().slice(0, 80) || undefined;
+  if (r.lufs != null) return { mode: "master", lufs: r.lufs as S<"MixLUFS">, name };
+  return master.reference?.match || master.limiter?.on
+    ? { mode: "master", lufs: null, name }
+    : { mode: "mix", name };
 }
 
 /** Plan 70: the models the Mixer runs, by model id (GET /v1/studio/models), and the reason when the caller turned one

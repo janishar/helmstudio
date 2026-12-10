@@ -14,6 +14,7 @@ from conftest import CONTRACTS, FakeStore
 from test_media import run
 
 from core import media, mixmatch
+from messaging import media as media_jobs
 from messaging import schemas
 
 pytestmark = pytest.mark.skipif(media.detect() is None, reason="needs ffmpeg >= 6 with libx264")
@@ -54,17 +55,27 @@ def loudness(data: bytes) -> float:
     return float(err.rsplit("I:", 1)[1].split("LUFS")[0])
 
 
-async def test_a_master_matches_the_reference_and_reaches_its_target():
+async def test_a_master_matches_the_reference_and_reaches_its_target(monkeypatch):
     """Both tones summed, {match} from the reference (input 1) and {loudness} to -16 LUFS: mix.wav, 48 kHz stereo,
-    2 s, within a dB of the target."""
+    2 s, within a dB of the target; API 1.163 its progress over its three passes (match, loudness, output: 6 s)."""
+    monkeypatch.setattr(media_jobs, "PROGRESS", 0.0)
+    monkeypatch.setattr(media_jobs, "POLL", 0.001)
     graph = (f"[0:a:0]{CLIP}[a];[1:a:0]{CLIP}[b];[a][b]amix=inputs=2:normalize=0,{{match}},{{loudness}},"
              "alimiter=limit=0.891251:level=false:latency=true,atrim=end_sample=96000[out]")  # fmt: skip
     s = store()
     out = [{"name": "mix", "args": [*HEAD, "-i", "{in:0}", "-i", "{in:1}", "-filter_complex", graph, *TAIL]}]
-    end = (await run(mix_command("master", out, loudness={"lufs": -16}, match={"reference": 1, "strength": 0.7}), s))[
-        -1
-    ]
-    d = end["data"]
+    events = await run(mix_command("master", out, loudness={"lufs": -16}, match={"reference": 1, "strength": 0.7}), s)
+    d = events[-1]["data"]
+    progress = [(e["data"]["frames"], e["data"]["total"]) for e in events if e["type"] == "evt.media.progress"]
+    # a 2 s render may end before a look at ffmpeg: whatever came counts up to the passes' 6 s
+    frames = [f for f, t in progress if t == 6]
+    assert len(frames) == len(progress) and frames == sorted(set(frames)) and all(0 <= f <= 6 for f in frames)
+    assert (
+        media_jobs._passes(
+            mix_command("master", out, loudness={"lufs": -16}, match={"reference": 1, "strength": 1})["data"]["mix"]
+        )(out[0])
+        == 3
+    )
     assert d["status"] == "succeeded", d
     r = d["result"]
     assert r["key"] == f"{PREFIX}mix.wav" and abs(r["seconds"] - 2) < 0.01 and r["bytes"] > 0

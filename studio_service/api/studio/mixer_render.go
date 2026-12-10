@@ -130,12 +130,27 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 		if !live {
 			return network.NewConflictError(noHost, nil)
 		}
-		title := row.Name + " · " + map[string]string{"mix": "Mix", "master": "Master", "stems": "Stems", "send": "Send"}[body.Mode]
+		title := row.Name + " · " + map[string]string{"mix": "Mix", "master": "Master", "stems": "Stems"}[body.Mode]
 		if body.Mode == "send" || body.Mode == "takes" {
 			title = row.Name
-			if body.Name != nil {
-				title = strings.TrimSpace(*body.Name)
-			}
+		}
+		if body.Name != nil { // API 1.163: a mix's or master's take is titled as the file the caller saves (alpha.15 row 8)
+			title = strings.TrimSpace(*body.Name)
+		}
+		// alpha.15 row 8: the same request while its render is open answers that job (a second click starts none); any
+		// other request renders on its own. The owner's media lock (insertMediaJob's) makes the check and the insert one step
+		settings, _ := json.Marshal(map[string]any{"lufs": body.LUFS, "no_target": body.NoTarget})
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('media:' || $1::text))`, caller.ID); err != nil {
+			return err
+		}
+		same, err := collect[mediaRow](ctx, tx, `SELECT `+mediaCols+` FROM media_jobs WHERE owner_id = $1 AND kind = 'mix'
+			AND mix_id = $2 AND revision = $3 AND mode = $4 AND timeline_name = $5 AND settings = $6::jsonb
+			AND status IN ('queued', 'running') LIMIT 1`, caller.ID, row.ID, row.Revision, body.Mode, title, string(settings))
+		if err != nil {
+			return err
+		} else if len(same) > 0 {
+			out = same[0]
+			return nil
 		}
 		parents, _ := json.Marshal(takes)
 		runMode := body.Mode // takes (API 1.154) renders as a send: the runner's modes are mix, master, stems, send
@@ -144,7 +159,7 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 		}
 		jobID := utility.NewID()
 		out, err = insertMediaJob(ctx, tx, mediaRow{ID: jobID, OwnerID: caller.ID, Kind: "mix", Host: env.Host, Env: env.Env,
-			MixID: &row.ID, Revision: &row.Revision, Mode: &body.Mode, TimelineName: &title, Parents: parents},
+			MixID: &row.ID, Revision: &row.Revision, Mode: &body.Mode, TimelineName: &title, Parents: parents, Settings: json.RawMessage(settings)},
 			mediaCommand{Kind: "mix", Inputs: inputs, OutputPrefix: common.OwnerPrefix(caller.ID) + "mixes/" + jobID + "/",
 				Mix: &mediaMix{MixID: row.ID, Revision: row.Revision, Mode: runMode, Render: render}})
 		return err

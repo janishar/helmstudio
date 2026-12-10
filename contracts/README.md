@@ -6241,11 +6241,17 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   of the FX returns it feeds, no master: one WAV each in `stems.zip`), `send` (the stems as audio takes, then a new
   sequence: V1 a hold of the mix's length, each stem on its own audio track named as its track or group, at
   0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target, null
-  (alpha.13 row 7) renders none (as mixed, the reference match and limiters kept); `name` (send only) the
-  sequence's (absent: the mix's name). 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
+  (alpha.13 row 7) renders none (as mixed, the reference match and limiters kept); `name` the sequence's and its
+  takes' (send, takes; absent: the mix's name), from 1.163 a mix's or master's take title (absent: `<mix> · Mix` or
+  `<mix> · Master`), never stems. 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
   `Nothing plays: add a clip, or unmute a track.`, `The reference take is gone.`, `A take this mix plays is gone or not
-  ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is for a
-  send`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job).
+  ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is not for
+  stems`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job). From 1.163 (alpha.15
+  row 8) the same request (revision, mode, lufs, name) while its render is queued or running answers that job (202) and
+  starts none (a second click); any other request renders on its own.
+- **Progress** (API 1.163): the runner reads ffmpeg's `out_time_us` on each pass (a master's match and loudness
+  passes, then each output) and sends `evt.media.progress` with `frames` the seconds rendered so far and `total` the
+  passes' whole seconds summed; studio keeps it as `MediaJob.progress` (`frames / total` the share done).
 - **Mute, solo and length**: a mix or master plays the audible tracks (not muted; soloed when any is); stems and send
   every unmuted one. Every output is the mix's length (its last clip's end) plus the longest ring-out of what plays
   (a reverb bus's room decay × size and pre-delay; a delay's or delay bus's last echo; a chorus bus's 30 ms), at
@@ -6265,8 +6271,8 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   (`verify`). Result: mix and master `{key: <prefix>mix.wav, bytes, etag, seconds}`; stems `{key:
   <prefix>stems.zip, bytes, etag}` (members `<name>.wav`, names `<n> <track name>` with `/ \ : * ? " < > |` as `-`);
   send `{stems: [{index, key: <prefix><i>.wav, bytes, etag, seconds}]}`.
-- **What it makes**: a mix or master: an audio take (source `mix`, sound `music`, title `<mix> · Mix` or `<mix> ·
-  Master`, `audio {duration_s, sample_rate 48000, channels 2, sections}` from the mix's sections, `parents` the takes
+- **What it makes**: a mix or master: an audio take (source `mix`, sound `music`, title `name`, else `<mix> · Mix` or
+  `<mix> · Master`, `audio {duration_s, sample_rate 48000, channels 2, sections}` from the mix's sections, `parents` the takes
   it read); stems: no take, `MediaJob.url` the ZIP signed once it succeeded; send: an audio take per stem (source
   `mix`, `<mix> · <track>`) and the sequence (the Timeline's rules and its 100 cap: when either refuses, the job fails
   with it and the stems stay in the Gallery), `MediaJob.timeline_id` its id.

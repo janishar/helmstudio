@@ -137,7 +137,7 @@ class MediaJobs:
                     job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio, "mix": self.mix}.get(
                         data["kind"], self.frame
                     )
-                    result = await job(data, tmp, cancel)
+                    result = await (job(data, events, tmp, cancel) if job == self.mix else job(data, tmp, cancel))
                 status = "succeeded"
         except Cancelled:
             status = "cancelled"
@@ -388,23 +388,26 @@ class MediaJobs:
             raise MediaError("verify", f"the output has {info['frames']} frames, not {ex['frames']}")
         return info
 
-    async def _ffmpeg(self, argv: list[str], total: int, events, cancel: asyncio.Event, tmp: Path) -> str:
+    async def _ffmpeg(
+        self, argv: list[str], total: int, events, cancel: asyncio.Event, tmp: Path, at: tuple[int, int] | None = None
+    ) -> str:
         """ffmpeg in its own process group (a list, never a shell), progress from its `frame=N` lines only when the
-        count moved; a cancel stops the group (SIGTERM, KILL_AFTER, SIGKILL) and raises Cancelled; past its deadline
+        count moved (`at` (done, of), API 1.163 a mix's passes: done + the seconds of its `out_time_us=` lines of of); a cancel stops the group (SIGTERM, KILL_AFTER, SIGKILL) and raises Cancelled; past its deadline
         (DEADLINE_BASE + DEADLINE_PER_FRAME × total, at most DEADLINE_MAX) it is stopped: MediaError ffmpeg; a
         non-zero exit is MediaError ffmpeg with its last error line. Its stderr's last 64 KB is answered."""
         proc = await asyncio.create_subprocess_exec(
             media.FFMPEG, *argv, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, cwd=tmp, start_new_session=True,
         )  # fmt: skip
-        state = {"frames": 0}
+        state = {"frames": at[0] if at else 0}
         err = bytearray()
+        key, scale = (b"out_time_us=", 1_000_000) if at else (b"frame=", 1)
 
         async def read_progress() -> None:
             async for line in proc.stdout:
-                if line.startswith(b"frame="):
-                    with contextlib.suppress(ValueError):
-                        state["frames"] = int(line[6:].strip())
+                if line.startswith(key):
+                    with contextlib.suppress(ValueError):  # out_time_us=N/A before the first packet
+                        state["frames"] = (at[0] if at else 0) + int(line[len(key) :].strip()) // scale
 
         async def read_err() -> None:
             while chunk := await proc.stderr.read(1 << 14):
@@ -413,9 +416,9 @@ class MediaJobs:
 
         readers = asyncio.gather(read_progress(), read_err())
         waiter = asyncio.create_task(proc.wait())
-        start = at = time.monotonic()
+        start = last = time.monotonic()
         deadline = start + min(DEADLINE_BASE + DEADLINE_PER_FRAME * total, DEADLINE_MAX)
-        sent = None
+        sent = at[0] if at else None  # a mix's next pass starts where the last one was sent
         try:
             while not waiter.done():
                 await asyncio.wait({waiter}, timeout=POLL)
@@ -426,12 +429,13 @@ class MediaJobs:
                 if now > deadline:
                     await self._stop(proc, waiter)
                     raise MediaError("ffmpeg", f"timed out after {round(now - start)} s at frame {n} of {total}")
-                if n != sent and now - at >= PROGRESS:
-                    d = {"frames": n, "total": total}
-                    if 0 < n < total:
-                        d["eta_s"] = round((now - start) / n * (total - n), 1)
+                if n != sent and now - last >= PROGRESS:
+                    of = at[1] if at else total
+                    d = {"frames": min(n, of), "total": of}
+                    if 0 < n < of and not at:
+                        d["eta_s"] = round((now - start) / n * (of - n), 1)
                     await events.publish("progress", d)
-                    sent, at = n, now
+                    sent, last = n, now
             await readers
         finally:
             if proc.returncode is None:  # cancelled from outside (shutdown) or a publish failed
@@ -555,25 +559,30 @@ class MediaJobs:
                 shutil.rmtree(work, ignore_errors=True)
         return {"facts": out}
 
-    async def mix(self, data: dict, tmp: Path, cancel: asyncio.Event) -> dict:
+    async def mix(self, data: dict, events: MediaEvents, tmp: Path, cancel: asyncio.Event) -> dict:
         """API 1.149 (README, Mixer: render): each of studio's outputs rendered to a 48 kHz stereo WAV; a master's
         `{match}` filled from the reference match (core.mixmatch on a first pass with it and `{loudness}` as anull)
         and its `{loudness}` from a measuring pass (loudnorm's integrated loudness at that point): the gain to the
         target (the reference's own loudness when the target is null). mix and master: mix.wav; stems: stems.zip of
-        <name>.wav; send: <i>.wav each."""
+        <name>.wav; send: <i>.wav each. API 1.163: progress in seconds rendered over every pass."""
         mx = data["mix"]
         paths, _ = await self._fetch(data["inputs"], tmp, cancel)
         budget = max(1, round(mx["seconds"]))  # ffmpeg's deadline: DEADLINE_BASE + a second per second of the mix
         prefix, mode = data["output_prefix"], mx["mode"]
+        done, of = 0, budget * sum(map(_passes(mx), mx["outputs"]))
 
         async def render(args: list[str], out: Path, fill: dict[str, str], loglevel: str = "error") -> str:
+            nonlocal done
             args = [a if a.startswith("{") else _fill(a, fill) for a in args]
             if loglevel != "error":
                 args = [loglevel if i and args[i - 1] == "-loglevel" else a for i, a in enumerate(args)]
+            if "-progress" not in args:  # the runner's own: studio's mix graphs carry none
+                args = ["-progress", "pipe:1", *args]
             argv = media.build(args, paths, out=out, venc_args=[], listfile=None)
-            err = await self._ffmpeg(argv, budget, _Quiet(), cancel, tmp)
+            err = await self._ffmpeg(argv, budget, events, cancel, tmp, at=(done, of))
             if cancel.is_set():
                 raise Cancelled
+            done += budget
             return err
 
         files = []
@@ -621,6 +630,19 @@ class MediaJobs:
             size, etag = await self._upload(key, path, "audio/wav", cancel)
             stems.append({"index": i, "key": key, "bytes": size, "etag": etag, "seconds": round(seconds, 3)})
         return {"stems": stems}
+
+
+def _passes(mx: dict):
+    """An output's ffmpeg passes: a master's match pass (with a reference), its loudness pass (with a target, or the
+    reference's), then the output."""
+    target = (mx.get("loudness") or {}).get("lufs")
+
+    def passes(o: dict) -> int:
+        graph = next((a for a in o["args"] if "{match}" in a or "{loudness}" in a), "")
+        match = "{match}" in graph and bool(mx.get("match"))
+        return 1 + match + ("{loudness}" in graph and (target is not None or match))
+
+    return passes
 
 
 def _fill(arg: str, fill: dict[str, str]) -> str:

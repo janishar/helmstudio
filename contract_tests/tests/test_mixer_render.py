@@ -86,11 +86,16 @@ def test_render_mix_master_stems_and_send(mixer, anon, api_b):
     wav = anon.get(take["url"])
     assert wav.status_code == 200 and wav.content[:4] == b"RIFF"
 
-    # alpha.13 row 7: a master with lufs null (as mixed, the limiters kept)
+    # alpha.13 row 7: a master with lufs null (as mixed, the limiters kept); API 1.163 (alpha.15 row 8): its take
+    # titled as the file saved
     done = wait_job(
-        mixer, render(mixer, url, {"revision": 2, "mode": "master", "lufs": None})["id"]
+        mixer,
+        render(mixer, url, {"revision": 2, "mode": "master", "lufs": None, "name": "Render final"})[
+            "id"
+        ],
     )
     assert done["status"] == "succeeded", done
+    assert ok(mixer.get(f"{STUDIO}/takes/{done['take_id']}"))["title"] == "Render final"
 
     # the mix as mixed
     done = wait_job(mixer, render(mixer, url, {"revision": 2, "mode": "mix"})["id"])

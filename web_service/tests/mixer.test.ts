@@ -11,6 +11,7 @@ import {
   dbText,
   editMix,
   renderMix,
+  exportBody,
   splitStems,
   faderDb,
   faderTop,
@@ -309,12 +310,19 @@ describe("calls to studio", () => {
       .mockResolvedValue(ok({ id: "j1", status: "queued" }) as never);
     const get = vi
       .spyOn(api, "GET")
-      .mockResolvedValueOnce(ok({ id: "j1", status: "running" }) as never)
+      .mockResolvedValueOnce(
+        ok({ id: "j1", status: "running", progress: { frames: 3, total: 4 } }) as never,
+      )
       .mockResolvedValueOnce(ok({ id: "j1", status: "succeeded", take_id: "t9" }) as never);
-    const job = await renderMix({ id: "m1", revision: 4 }, { mode: "master", lufs: -14 }, () =>
-      Promise.resolve(),
+    const steps: number[] = [];
+    const job = await renderMix(
+      { id: "m1", revision: 4 },
+      { mode: "master", lufs: -14 },
+      () => Promise.resolve(),
+      (f) => steps.push(f),
     );
     expect(job.take_id).toBe("t9");
+    expect(steps.at(-1)).toBe(0.75); // MX6b: the job's progress
     expect(post.mock.calls[0][1]).toMatchObject({
       body: { mode: "master", lufs: -14, revision: 4 },
     });
@@ -325,6 +333,26 @@ describe("calls to studio", () => {
     await expect(
       renderMix({ id: "m1", revision: 4 }, { mode: "mix" }, () => Promise.resolve()),
     ).rejects.toThrow("ffmpeg broke");
+  });
+
+  it("Export's body: a master or mix take titled as the file saved; stems unnamed (alpha.15 row 8)", () => {
+    const off = { reference: null, limiter: null } as never;
+    const on = { reference: { take_id: "t1", strength: 70, match: true }, limiter: null } as never;
+    expect(exportBody({ kind: "mix", lufs: -14, name: " Hill " }, off)).toEqual({
+      mode: "master",
+      lufs: -14,
+      name: "Hill",
+    });
+    expect(exportBody({ kind: "mix", lufs: null, name: "Hill" }, off)).toEqual({
+      mode: "mix",
+      name: "Hill",
+    });
+    expect(exportBody({ kind: "mix", lufs: null, name: "" }, on)).toEqual({
+      mode: "master",
+      lufs: null,
+      name: undefined,
+    });
+    expect(exportBody({ kind: "stems", lufs: null, name: "Hill" }, on)).toEqual({ mode: "stems" });
   });
 
   it("splits a take and answers its stems in order with their parts", async () => {
@@ -511,7 +539,10 @@ describe("engine graph", () => {
     expect(planOf(solo).tracks.map((t) => t.on)).toEqual([true, false]);
     expect(planOf(solo).fx[0].on).toBe(true);
     // a solo under a muted group silences nothing else
-    const both = doc([track({ out: "b2", solo: true }), track({ id: "t2", out: "b4" })], muted.buses);
+    const both = doc(
+      [track({ out: "b2", solo: true }), track({ id: "t2", out: "b4" })],
+      muted.buses,
+    );
     expect(planOf(both).tracks.map((t) => t.on)).toEqual([false, true]);
   });
 

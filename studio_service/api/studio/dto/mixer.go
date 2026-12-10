@@ -246,7 +246,7 @@ func (b *MixRender) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// Validate checks the mode, and lufs (master only) and name (send only).
+// Validate checks the mode, and lufs (master only) and name (not stems; API 1.163: a mix's or master's take title).
 func (b *MixRender) Validate() string {
 	switch {
 	case b.Revision < 1:
@@ -257,8 +257,8 @@ func (b *MixRender) Validate() string {
 		return "lufs is for a master"
 	case b.LUFS != nil && !slices.Contains(mixer.LUFS, *b.LUFS):
 		return "lufs is -14, -16 or -9"
-	case b.Name != nil && b.Mode != "send":
-		return "name is for a send"
+	case b.Name != nil && b.Mode == "stems":
+		return "name is not for stems"
 	}
 	return boardName(b.Name)
 }

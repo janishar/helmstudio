@@ -4478,8 +4478,8 @@ export interface paths {
          *     target (`lufs`, else the master's, else the reference's) and limiters; `stems` each unmuted track alone as a WAV
          *     in one ZIP (`MediaJob.url` once it succeeded); `send` the stems as audio takes, then a new sequence with each on
          *     its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
-         *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, or the
-         *     open media jobs limit; 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
+         *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, the
+         *     or the open media jobs limit (from 1.163 the same request while its render is open answers that job, starting none); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
          *     more than 8 tracks.
          */
         post: operations["studioRenderMix"];
@@ -11107,7 +11107,7 @@ export interface components {
             mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | "takes" | null;
             /** @description export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise */
             reason?: string | null;
-            /** @description export: frames written of the sequence's frames (a succeeded export: all of them); null before the first progress and for frame jobs */
+            /** @description export: frames written of the sequence's frames (a succeeded export: all of them); from 1.163 mix: seconds rendered of its passes' seconds (frames/total is the share done); null before the first progress and for other jobs */
             progress: {
                 frames: number;
                 total: number;
@@ -12371,7 +12371,7 @@ export interface components {
             mode: "mix" | "master" | "stems" | "send" | "takes";
             /** @description master only: the target (absent: the master's, else the reference's when it matches; null, alpha.13 row 7: none, as mixed, the reference match and limiters kept) */
             lufs?: components["schemas"]["MixLUFS"] | null;
-            /** @description send only: the sequence's name (absent: <mix>) */
+            /** @description send and takes: the sequence's and its takes' name (absent: <mix>); from 1.163 mix and master: the take's title (absent: <mix> · Mix or <mix> · Master); not for stems */
             name?: string;
         };
         /** @description from 1.149: the mix at a time; loudness is an estimate: a take's measured integrated loudness (Take facts) plus its level, no effects or pan law */
