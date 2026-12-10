@@ -6497,7 +6497,8 @@ it"; plan 66's "Decided by the owner").
 YuE2-3B writes a whole song from a style and lyrics, planning melody and chords as an ABC score first (owner,
 2026-12-09: "Approve, build it"; plan 69's decisions). Three workflows of the `yue2` family (registry, no schema
 change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by SheetSage2, then sung in a new style),
-`yue2-score` (Source: a YuE2 take; `score.abc` a `text` param, its `max` 65536: a text param has no lower cap).
+`yue2-score` (Source: a YuE2 take; `score.abc` a `text` param, its `max` 65536: a text param has no lower cap;
+`action` `Edit score`, so Create's model lists leave it out: reached by a take's Edit score… only; alpha.15 row 3).
 
 - **The score** (`Take.score` `TakeScore {url, bytes, plan}`, kind audio only): a YuE2 take made with Plan `full` or
   `melody`, every cover and every score render keeps the ABC it was planned from as a side file
