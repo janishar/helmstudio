@@ -730,12 +730,15 @@ export const ASPECTS: [string, number][] = [
   ["16:9", 16 / 9],
   ["9:16", 9 / 16],
 ];
+/** Canvas kinds measured above 4 MP (MiniMax H3 Image): their Size chip goes to 16 MP.
+ * ponytail: by kind; a schema hint on the canvas would make this generic. */
+export const HIGH_MP_CANVAS = new Set(["minimax-h3-image/canvas"]);
 /** The canvas size choices, in megapixels (10^6 pixels), before a canvas's bounds narrow them (megapixelChoices). */
 export const MEGAPIXELS = [0.25, 0.5, 1, 2, 4, 8, 16];
 
 /** The size choices a canvas with sides in [min, max] can reach at every aspect (at least one), at most `top` MP:
- * above 4 MP only for a family measured there (form.tsx: a FIRST_REF_CANVAS; Qwen's sample at 8 MP is over the
- * 52 GB budget in bf16). */
+ * above 4 MP only for a family measured there (HIGH_MP_CANVAS; Qwen's sample at 8 MP is over the 52 GB budget in
+ * bf16; Ideogram is measured at 1 MP only). */
 export function megapixelChoices(min = 0, max = Infinity, top = 4) {
   const r = Math.max(...ASPECTS.map(([, x]) => Math.max(x, 1 / x)));
   const ok = MEGAPIXELS.filter(

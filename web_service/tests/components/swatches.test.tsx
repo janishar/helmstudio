@@ -83,6 +83,7 @@ describe("swatches lib", () => {
     expect(c.ids).toEqual(["swatch.copy_hex", "swatch.remove"]);
     expect(c.noId).toEqual([]);
     expect(c.unlisted).toEqual([]);
+    expect((m.items[2] as { keys?: string }).keys).toBeTruthy();
   });
 });
 
@@ -96,6 +97,8 @@ describe("the swatches field", () => {
     expect(onChange).not.toHaveBeenCalled();
     fireEvent(input, new Event("change"));
     expect(last()).toEqual(["#E4572E", "#2E8B8B"]);
+    // reset off the colour, so picking it again (after a remove) still fires change
+    expect(input.value).toBe("#2e8b8a");
   });
 
   it("each swatch shows its hex; × removes it", () => {
@@ -109,6 +112,12 @@ describe("the swatches field", () => {
     expect(within(list).getByText("#1F2A44").getAttribute("role")).toBe("tooltip");
     fireEvent.click(screen.getByRole("button", { name: "Remove #E4572E" }));
     expect(last()).toEqual(["#1F2A44"]);
+  });
+
+  it("Delete on a focused swatch removes it", () => {
+    const { last } = mount(["#E4572E", "#1F2A44"]);
+    fireEvent.keyDown(screen.getByRole("listitem", { name: "#1F2A44" }), { key: "Delete" });
+    expect(last()).toEqual(["#E4572E"]);
   });
 
   it("right-click: Copy hex copies, Remove removes", async () => {

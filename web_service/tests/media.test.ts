@@ -31,6 +31,7 @@ import {
   carry,
   carryKind,
   fields,
+  HIGH_MP_CANVAS,
   megapixelChoices,
   readValue,
   sections,
@@ -194,6 +195,8 @@ describe("the frame grid and the Duration slider", () => {
     expect(megapixelChoices(256, 4096)).toEqual([0.25, 0.5, 1, 2, 4]); // 8 MP only when allowed (Qwen bf16 at 8 MP > 52 GB)
     expect(megapixelChoices(256, 4096, Infinity)).toEqual([0.25, 0.5, 1, 2, 4, 8]);
     expect(megapixelChoices(256, 8192, Infinity)).toEqual([0.25, 0.5, 1, 2, 4, 8, 16]); // minimax-h3-image's bounds
+    // Ideogram follows its first reference but is measured at 1 MP only: capped at 4 MP
+    expect([...HIGH_MP_CANVAS]).toEqual(["minimax-h3-image/canvas"]);
     expect(aspectOf(704, 448, 64)).toBe("3:2");
     expect(aspectOf(704, 448)).toBeNull();
     const s = sizeFor(3 / 2, 0.25, 64, 128, 1920);

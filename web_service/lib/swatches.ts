@@ -3,7 +3,7 @@
 // image takes an image's 5 main colours in the browser: drawn at 64 px, k-means (k = 5, 12 passes, seeds spread over
 // the pixels by brightness), the clusters biggest first. No server call.
 import { Copy, X } from "lucide-react";
-import type { Item } from "@/components/context-menu";
+import { key, type Item } from "@/components/context-menu";
 import type { S } from "@/lib/api";
 import { itemSpecs } from "@/lib/video";
 
@@ -85,6 +85,11 @@ export const addColours = (have: string[], add: string[], max: number) => {
   return out;
 };
 
+/** The colour the picker is reset to after an add: `hex` with blue's lowest bit flipped, so picking the same colour
+ * again still fires `change` (it fires only when the value changes) and the picker opens where it was. */
+export const nudge = (hex: string) =>
+  `#${hex.slice(1, 5)}${(parseInt(hex.slice(5, 7), 16) ^ 1).toString(16).padStart(2, "0")}`;
+
 /** A swatch's right-click menu (docs/mock/ContextMenus.dc.html, Create · a colour swatch): Copy hex, Remove. */
 export const swatchMenu = (hex: string, remove: () => void): { title: string; items: Item[] } => ({
   title: hex,
@@ -96,6 +101,6 @@ export const swatchMenu = (hex: string, remove: () => void): { title: string; it
       onPick: () => void navigator.clipboard?.writeText(hex),
     },
     "-",
-    { id: "swatch.remove", label: "Remove", icon: X, danger: true, onPick: remove },
+    { id: "swatch.remove", label: "Remove", icon: X, danger: true, keys: key("Delete"), onPick: remove },
   ],
 });

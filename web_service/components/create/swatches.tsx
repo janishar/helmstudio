@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, Plus, X } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { addColours, imageColours, swatchKey, swatchMenu } from "@/lib/swatches";
+import { addColours, imageColours, nudge, swatchKey, swatchMenu } from "@/lib/swatches";
 import type { Field, Raw, Update } from "@/lib/workflow";
 
 const DOT = "size-[26px] shrink-0 rounded-full";
@@ -56,7 +56,9 @@ export function Swatches({
     const el = picker.current;
     const pick = () => {
       const { list, set, max } = latest.current;
-      if (el) set(addColours(list, [el.value], max));
+      if (!el) return;
+      set(addColours(list, [el.value], max));
+      el.value = nudge(el.value);
     };
     el?.addEventListener("change", pick);
     return () => el?.removeEventListener("change", pick);

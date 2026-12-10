@@ -40,6 +40,7 @@ import {
   chipText,
   display,
   fpsKey,
+  HIGH_MP_CANVAS,
   isAuto,
   megapixelChoices,
   megapixelsOf,
@@ -803,8 +804,7 @@ function CanvasPicker({
   const grid = width.param.step ?? 1;
   const min = Math.max(width.param.min ?? 0, height.param.min ?? 0);
   const max = Math.min(width.param.max ?? Infinity, height.param.max ?? Infinity);
-  // ponytail: by kind, like FIRST_REF_CANVAS; a schema hint on the canvas would make this generic
-  const choices = megapixelChoices(min, max, FIRST_REF_CANVAS.has(width.kind ?? "") ? Infinity : 4);
+  const choices = megapixelChoices(min, max, HIGH_MP_CANVAS.has(width.kind ?? "") ? Infinity : 4);
   const fit = (ratio: number, mp: number) => sizeFor(ratio, mp, grid, min, max);
   // a size picked is fixed: in an edit, Auto would follow a reference instead
   const set = (s: { width: number; height: number }) => {
