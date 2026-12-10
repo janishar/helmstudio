@@ -804,8 +804,12 @@ func (s *Service) MakeMagicViews(ctx context.Context, caller common.Caller, id, 
 				return err
 			}
 			var drawn *magic.SheetSpec // API 1.128: the spec a sheet is drawn in, kept with its take when it lands
-			if isSheet(view) {
-				drawn = spec
+			if isSheet(view) && spec != nil {
+				c := *spec // API 1.163: with the detail it is drawn with (a prop's or place's), for the dialog to show again
+				if a.Kind != "character" {
+					c.Detail = strings.TrimSpace(deref(body.Detail))
+				}
+				drawn = &c
 			}
 			if _, err := tx.Exec(ctx, `INSERT INTO magic_runs (run_id, owner_id, board_id, block, inputs_hash, seed, via,
 				asset, label, first, spec) VALUES ($1, $2, $3, '', '', -1, $4, $5, $6, $7, $8)`, run.ID, row.OwnerID, row.ID,

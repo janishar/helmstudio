@@ -5456,7 +5456,7 @@ A sheet is a **spec**: boxes on one picture, each a pose or view of the asset si
 "make every sheet dynamic as per the context"). It replaces the fixed grids of 1.127 above; a sheet made before 1.128
 reads as its kind's default spec, which is that grid, so old panels cut the same boxes (no data migration).
 
-- **MagicSheetSpec** `{layout, boxes, found?, layout_off?}`; **MagicSheetBox** `{name, tags, pose, scene?, x, y, w,
+- **MagicSheetSpec** `{layout, boxes, found?, layout_off?, detail?}`; **MagicSheetBox** `{name, tags, pose, scene?, x, y, w,
   h}`. The boxes are rows, top to bottom, each left to right: a row's boxes are one height and fill the width, the rows
   fill the height. `w` and `h` are a quarter, a third, a half, two thirds, three quarters or the whole (studio snaps a
   value within 0.02 of one and stores the exact fraction, puts the boxes in reading order and sets `x` and `y` from the
@@ -5477,8 +5477,9 @@ reads as its kind's default spec, which is that grid, so old panels cut the same
   | `place` | place | ½: Wide, Reverse; ½: Key area, Plan |
 
 - **Where it lives.** `MagicAsset.spec`: the boxes of the asset's next sheet (the `asset` op's `set.spec`, snapped and
-  checked, `found` and `layout_off` dropped; null takes it off). `MagicAsset.specs`: studio's, each sheet take's spec
-  as drawn, by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
+  checked, `found`, `layout_off` and `detail` dropped; null takes it off; from 1.163 a first sheet that lands sets it, when
+  absent, to the boxes it was drawn in, so a redraw over any path keeps them). `MagicAsset.specs`: studio's, each sheet take's spec
+  as drawn (from 1.163 with `detail`, the Make views `detail` it was drawn with), by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
   back). A new `kind` drops both (its sheets read as the new kind's default); a landing sheet's spec of another kind's
   layout is not kept. The agent view's asset carries `spec`. The defaults are `fixtures/magic/sheet-layouts.json`
   (studio's and the web's copies are checked against it).
