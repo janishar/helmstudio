@@ -180,7 +180,7 @@ def readme_model_yaml() -> dict:
 
 def safetensors_file(path: Path, tensors: dict[str, tuple[str, list[int]]]) -> None:
     """A safetensors file of zeros: name → (dtype, shape)."""
-    size = {"BF16": 2, "F32": 4, "I8": 1}
+    size = {"BF16": 2, "F32": 4, "I8": 1, "U32": 4}
     header, offset = {}, 0
     for name, (dtype, shape) in tensors.items():
         n = size[dtype]
