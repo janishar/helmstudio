@@ -1,0 +1,119 @@
+# Ideogram 4.6 Dev on torch (plan 77): text to image, and an edit of up to 8 references, in one model; the mode is set
+# by encode.refs, as Qwen Image and MiniMax H3 Image. The official code is vendored (vendor/VENDORED.md, Apache-2.0)
+# and its pipeline split into the stages below (torch.py). Generates exactly the canonical ideogram-4-6 node schemas
+# (tests/test_packs.py). In sequence, as H3 Image: encode is `alone` and unloads the text encoder after itself, so a
+# run holds the text encoder, then the transformer (W0: peak 15.1 GB vs 28.9 with both resident, ~10 s more a run).
+# peak_gb: measured on MPS (64 GB, torch 2.15, int8) by the plan 77 W2 runs; see the numbers there.
+id: ideogram-4.6
+family: ideogram-4-6
+title: Ideogram 4.6
+runtimes:
+  torch: {env: torch, devices: [mps]}   # validated on MPS only; CUDA (official fp8 / nf4) is the backlog's
+model:
+  help: The weights to load.
+  variant: {label: Variant, help: "Dev: Ideogram 4.6, 12 fixed steps."}
+  precision:
+    label: Precision
+    enum: [int8, bf16]
+    default: int8
+    help: "int8 quantizes the transformer and text encoder at load: about 15 GB. bf16: about 48 GB."
+media: [image]
+licences:
+  ideogram-4-6-non-commercial: {title: "Non-commercial · commercial under US$1M revenue",
+                                url: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev}
+variants:
+  # The official repo in diffusers layout (the magic prompt LoRA is plan 77 W3's add-on, not fetched here). Bytes from
+  # the files at this revision (the folder's .cache/huggingface/download sidecars), 2026-12-11.
+  dev:
+    dir: Ideogram-4.6-dev
+    title: Dev
+    source: {repo: ideogram-ai/Ideogram-4.6-dev, revision: 3293483fef40536b15b2edbb9696ecb870432493,
+             allow_patterns: [model_index.json, "transformer/*", "text_encoder/*", "vae/*", "tokenizer/*", "scheduler/*"],
+             licence: ideogram-4-6-non-commercial, must_accept: true, gated: true, bytes: 35032658905}
+components:
+  transformer:                    # 34 blocks: to_q/k/v, to_out.0, w1-w3 and adaln_modulation int8 (272 Linears)
+    files: "transformer/*.safetensors"
+    dtype: bf16
+    precision: [bf16, int8]
+    quantize: ["layers.*"]
+  text_encoder:                   # the whole Qwen3-VL (encode reads its language model; the vision tower is W3's)
+    files: "text_encoder/*.safetensors"
+    dtype: bf16
+    precision: [bf16, int8]
+    quantize: ["language_model.layers.*"]
+  vae: {files: "vae/*.safetensors", dtype: bf16, precision: [bf16]}   # Ideogram's own AutoEncoder (torch.py build)
+stages:
+  canvas:
+    title: Canvas
+    help: "The output size in pixels; auto follows the first reference in an edit."
+    params:
+      mode: {type: enum, label: Size, default: auto, enum: [auto, fixed],
+             help: "auto: with references, the first reference's own size; without, width × height. fixed: always width × height."}
+      width:
+        label: Width
+        type: int
+        default: 1024
+        min: 256
+        max: 8192
+        step: 16
+        rules:
+          - {when: "width * height > 16777216", error: "at most 4096 × 4096 pixels ({width} × {height})"}
+          - {when: "max(width, height) > 6 * min(width, height)", error: "at most 6:1 ({width} × {height})"}
+      height: {label: Height, type: int, default: 1024, min: 256, max: 8192, step: 16}
+    outputs: {canvas: Canvas}
+  encode:
+    title: Encode
+    component: text encoder
+    help: "Encodes the prompt and up to 8 reference images; with references the run is an edit."
+    uses: [text_encoder, vae]     # the VAE encodes the references
+    unload_after: [text_encoder]
+    alone: true                   # the text encoder never sits beside the transformer (in sequence)
+    inputs: {model: Model, prompt: Text}
+    outputs: {cond: Conditioning}
+    params:
+      refs: {type: rows, label: References, default: [], min: 0, max: 8, item: {image: Image},
+             mention: "image {n}",
+             # the official prompt guide (docs/prompting.md, Prompting with reference images): references by position,
+             # "image 1", "image 2", each a direct instruction naming the image it comes from
+             wording: {style: image, role: "Use {tag} as {layout}.", role_view: "{name} is from {tag}.", role_cell: "Use {tag} as {layout}.",
+                       once: "Draw {name} from {tag} exactly once.", place: "Show one view of {name} from {tag}.",
+                       material: "A new picture: {tags} {be} reference material only, not the canvas.",
+                       single: "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                       look: "Use only the colour, light and texture of {tag}, not its people or places."},
+             help: "Images to edit or combine, in order; the prompt names them image 1, image 2, … Alpha is dropped."}
+      palette: {type: rows, label: Palette, default: [], min: 0, max: 16, when: "len(refs) == 0",
+                item: {hex: {type: string, label: Colour, default: "#000000", min: 7, max: 7}},
+                help: "Up to 16 colours (#RRGGBB) the image is drawn in; text to image only."}
+    # measured (W2, footprint above the int8 text encoder): 3.0 GB text only, 7.3 with one 1 MP reference (its VAE
+    # encode), 7.8 with two. ponytail: past two references extrapolated at 0.6 GB each
+    peak_gb: "3 + 4.3 * min(images, 1) * max(1, mp_in) + 0.6 * images"
+  sample:
+    title: Sample
+    component: transformer
+    help: "Denoises from the seed's noise in 12 fixed steps (no steps, CFG or negative prompt)."
+    uses: [transformer]
+    inputs: {model: Model, cond: Conditioning, canvas: Canvas, seed: Seed}
+    outputs: {latent: Latent}
+    # measured at 1024² (above transformer + VAE): 3.9-4.2 GB text only, 4.6 with one or two 1 MP references; W0
+    # (resident, with the mask) grew ~1 GB a reference up to 8. ponytail: past two references from W0's slope
+    peak_gb: "0.3 + 3.4 * mp + min(images * max(1, mp_in), 20)"
+    stall_s: 600
+  decode:
+    title: Decode
+    component: vae
+    help: "Turns the latent into an RGB image with the VAE; snapback restores what an edit left unchanged."
+    uses: [vae]
+    inputs: {model: Model, latent: Latent}
+    outputs: {image: Image}
+    params:
+      snapback: {type: bool, label: Snapback, default: true, when: "len(encode.refs) > 0",
+                 help: "Restores the pixels the edit did not change from image 1. Off for restyles."}
+    peak_gb: "0.5 + 7.2 * mp"   # measured 7.4 GB above transformer + VAE at 1024² (8.2 with snapback on an edit)
+
+recipes:
+  - {name: standard, title: Standard 1 MP, workflow: ideogram-4-6,
+     params: {canvas.mode: fixed, canvas.width: 1024, canvas.height: 1024}}
+  - {name: edit, title: Edit, workflow: ideogram-4-6, params: {canvas.mode: auto, decode.snapback: true},
+     note: "Put the references in first; the output is image 1's size."}
+  - {name: restyle, title: Restyle, workflow: ideogram-4-6, params: {canvas.mode: auto, decode.snapback: false},
+     note: "Snapback off: the whole image may change."}

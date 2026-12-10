@@ -103,4 +103,4 @@ addopts = "-m 'not gpu'"
 [tool.ruff]
 line-length = 120
 target-version = "py314"
-extend-exclude = ["gen", "packs/ltx/vendor", "packs/qwen3_tts/vendor", "packs/mmaudio/vendor", "packs/unlimited_svg/vendor", "packs/yue2/vendor"]  # vendored unchanged (packs/ltx/vendor/VENDORED.md)
+extend-exclude = ["gen", "packs/ltx/vendor", "packs/qwen3_tts/vendor", "packs/mmaudio/vendor", "packs/unlimited_svg/vendor", "packs/yue2/vendor", "packs/ideogram/vendor"]  # vendored unchanged (packs/ltx/vendor/VENDORED.md)

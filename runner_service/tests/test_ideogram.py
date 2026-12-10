@@ -1,0 +1,152 @@
+"""The ideogram pack without a real run (plan 77): its models entry equals the canonical fixture (nodes and workflows in
+test_packs), the vendor patches (split q/k/v = the official fused attention, no mask for one sample = the segment
+mask, the MPS schedule = float64's), the size rules (references on the 32 px grid, scaled into the token budget, the
+auto canvas = the first reference's size), the palette (a plain prompt wrapped into the minimal caption, a JSON one
+merged, both passing the official verifier), the cv2-free snapback, and every checkpoint key in its meta module (the
+real headers, when the weights are on this host)."""
+
+import json
+import math
+import types
+
+import numpy as np
+import pytest
+from conftest import CONTRACTS
+from PIL import Image
+
+from core import pack
+from core.graph import RunError
+
+ig = pytest.importorskip("packs.ideogram.torch", reason="the torch env")
+torch = pytest.importorskip("torch")
+from ideogram4 import modeling_ideogram4_6 as M  # vendor/, on sys.path once the pack imports
+from ideogram4.caption_verifier import CaptionVerifier
+from ideogram4.scheduler import LogitNormalSchedule
+from ideogram4.snapback import diff_snapback
+
+ROOT = pack.models_root() / "Ideogram-4.6-dev"
+
+
+def test_models_entry_matches_the_fixture(torch_values):
+    (got,) = [m for m in torch_values["models"]["models"] if m["family"] == "ideogram-4-6"]
+    (want,) = json.loads((CONTRACTS / "fixtures/registry/ideogram-4-6.models.valid.json").read_text())["models"]
+    keys = ("id", "family", "title", "media", "runtimes")
+    assert {k: got.get(k) for k in keys} == {k: want.get(k) for k in keys}
+    assert got["variants"][0]["source"] == want["variants"][0]["source"]
+
+
+def fused_attention(att: M.Ideogram4_6Attention, x, segment_ids, cos, sin):
+    """The official attention (commit 8d4685de): one fused qkv Linear, o, the segment mask always."""
+    b, n, _ = x.shape
+    qkv = x @ torch.cat([att.to_q.weight, att.to_k.weight, att.to_v.weight]).T
+    q, k, v = qkv.view(b, n, 3, att.num_heads, att.head_dim).unbind(dim=2)
+    q, k = att.norm_q(q).transpose(1, 2), att.norm_k(k).transpose(1, 2)
+    q, k = M._apply_rotary_pos_emb(q, k, cos, sin)
+    mask = (segment_ids.unsqueeze(2) == segment_ids.unsqueeze(1)).unsqueeze(1)
+    out = torch.nn.functional.scaled_dot_product_attention(q, k, v.transpose(1, 2), attn_mask=mask)
+    return out.transpose(1, 2).reshape(b, n, att.hidden_size) @ att.to_out[0].weight.T
+
+
+def test_split_qkv_and_no_mask_equal_the_official_attention():
+    torch.manual_seed(0)
+    att = M.Ideogram4_6Attention(128, 4).eval()
+    x = torch.randn(1, 10, 128)
+    rope = M.Ideogram4_6MRoPE(32, 10000, (6, 5, 5))
+    cos, sin = rope(torch.randint(0, 50, (1, 10, 3)))
+    ones = torch.ones(1, 10, dtype=torch.long)
+    with torch.no_grad():
+        want = fused_attention(att, x, ones, cos, sin)
+        assert torch.allclose(att(x, ones, cos, sin), want, atol=1e-5)
+        assert torch.allclose(att(x, None, cos, sin), want, atol=1e-5)  # one sample: no mask
+
+
+@pytest.mark.skipif(not torch.backends.mps.is_available(), reason="MPS")
+def test_mps_schedule_matches_float64():
+    s = LogitNormalSchedule(mean=1.25 + 0.25 * math.log(4), std=2.25)
+    t = torch.linspace(0, 1, 13)
+    assert (s(t.to("mps")).cpu() - s(t)).abs().max() < 1e-5
+
+
+def test_references_go_on_the_32_px_grid_and_into_the_token_budget():
+    assert ig.ref_sizes([(1000, 700)]) == [(992, 672)]
+    sizes = ig.ref_sizes([(2048, 2048)] * 8)  # 8 × 4096 tokens: scaled down alike
+    assert sum(w * h for w, h in sizes) // 32**2 <= ig.MAX_REF_TOKENS
+    assert all(w % 32 == 0 and h % 32 == 0 for w, h in sizes) and len(set(sizes)) == 1
+    with pytest.raises(RunError, match="image 2: under 256 px"):
+        ig.ref_sizes([(1024, 1024), (200, 400)])
+    with pytest.raises(RunError, match="image 1: wider than 6:1"):
+        ig.ref_sizes([(4000, 600)])
+
+
+def test_auto_canvas_is_the_first_reference_size():
+    ref = Image.new("RGB", (1000, 700))
+    assert ig.output_size({"mode": "auto", "width": 1024, "height": 1024}, ref) == ((992, 672), (1000, 700))
+    assert ig.output_size({"mode": "auto", "width": 1024, "height": 1024}, Image.new("RGB", (832, 1216))) == (
+        (832, 1216),
+        None,
+    )
+    assert ig.output_size({"mode": "fixed", "width": 1024, "height": 768}, ref) == ((1024, 768), None)
+    assert ig.output_size({"mode": "auto", "width": 1024, "height": 768}, None) == ((1024, 768), None)
+    assert ig.check_canvas({"width": 4096, "height": 4112}, set(), {}) == ": over 4096 × 4096 pixels (4096 × 4112)"
+    assert ig.check_canvas({"width": 1600, "height": 256}, set(), {}) == ": wider than 6:1 (1600 × 256)"
+    assert ig.check_canvas({"width": 1024, "height": 1024}, set(), {}) is None
+
+
+def test_palette_wraps_a_plain_prompt_and_merges_into_json():
+    v = CaptionVerifier()
+    colours = ig.palette_of("encode", [{"hex": "#1b1b2f"}, {"hex": "#E43F5A"}, {"hex": "#1B1B2F"}])
+    assert colours == ["#1B1B2F", "#E43F5A"]
+    plain = ig.with_palette('A sign that reads "HELMSTUDIO"', colours)
+    assert v.verify_raw(plain) == [] and json.loads(plain)["style_description"]["color_palette"] == colours
+    photo = {"aesthetics": "calm", "lighting": "soft", "photo": "35mm", "medium": "photograph"}
+    caption = {"high_level_description": "A boat.", "style_description": photo,
+               "compositional_deconstruction": {"background": "sea", "elements": []}}  # fmt: skip
+    merged = json.loads(ig.with_palette(json.dumps(caption), colours))
+    assert merged["style_description"] == photo | {"color_palette": colours}
+    del caption["style_description"]
+    added = ig.with_palette(json.dumps(caption), colours)
+    assert v.verify_raw(added) == [] and list(json.loads(added)) == [
+        "high_level_description",
+        "style_description",
+        "compositional_deconstruction",
+    ]
+    assert ig.with_palette("A boat.", []) == "A boat."
+    with pytest.raises(RunError, match=r"encode.palette\[1\]: '#FFF' is not #RRGGBB"):
+        ig.palette_of("encode", [{"hex": "#FFF"}])
+
+
+def test_encode_refuses_a_bad_caption_before_loading():
+    ctx = types.SimpleNamespace(node="encode", component=lambda *a: pytest.fail("loaded"))
+    with pytest.raises(RunError, match="encode: caption: root: 'compositional_deconstruction' must exist"):
+        ig.encode(ctx, {"refs": [], "palette": []}, {"prompt": '{"high_level_description": "x"}', "model": None})
+    with pytest.raises(RunError, match="encode: empty prompt"):
+        ig.encode(ctx, {"refs": [], "palette": []}, {"prompt": " ", "model": None})
+
+
+def test_snapback_restores_what_did_not_change():
+    rng = np.random.default_rng(0)
+    ref = Image.fromarray(rng.integers(0, 255, (256, 256, 3), dtype=np.uint8))
+    assert np.array_equal(np.asarray(diff_snapback(ref, ref)), np.asarray(ref))
+    out = np.asarray(ref).copy()
+    out[96:160, 96:160] = 255  # an edit in the middle
+    got = np.asarray(diff_snapback(Image.fromarray(out), ref))
+    assert np.array_equal(got[:8, :8], np.asarray(ref)[:8, :8])  # far away: the reference
+    assert (got[120:136, 120:136] > 200).all()  # the edit kept
+
+
+@pytest.mark.skipif(not (ROOT / "vae").is_dir(), reason="the Ideogram-4.6-dev weights are not on this host")
+@pytest.mark.parametrize("component", ["transformer", "text_encoder", "vae"])
+def test_every_checkpoint_key_has_its_place(component):
+    """The real headers against the meta module (no weights read): every key renamed into a parameter or buffer of
+    the right shape (the VAE's 2-D attention weights through tensor_hook), and every parameter filled."""
+    model = types.SimpleNamespace(folder=lambda c=None: ROOT)
+    meta = ig.build(component, model)
+    names = dict(meta.named_parameters()) | dict(meta.named_buffers())
+    hook = ig.tensor_hook(component, model) or (lambda n, t: t)
+    keys = {}
+    for p in sorted(ROOT.glob(f"{component}/*.safetensors")):
+        for k, t in pack.header(p).items():
+            keys[ig.rename(component, k)] = list(hook(ig.rename(component, k), torch.empty(t["shape"], device="meta")).shape)  # fmt: skip
+    assert not set(keys) - set(names)
+    assert [n for n, _ in meta.named_parameters() if n not in keys] == []
+    assert all(list(names[k].shape) == s for k, s in keys.items())
