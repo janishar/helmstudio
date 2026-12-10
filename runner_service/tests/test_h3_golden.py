@@ -121,7 +121,7 @@ class Bench:
         nodes["canvas"]["params"] |= {"width": s["width"], "height": s["height"]}
         nodes["duration"]["params"]["frames"] = s["frames"]
         # the goldens name their speed (exact, before API 1.37) or, from 1.37, the generate params they set
-        nodes["generate"]["params"] |= {"steps": s["steps"]} | (s.get("params") or SPEED[s["speed"]])
+        nodes["generate"]["params"] |= {"steps": s["steps"]} | {"lora": "none"} | (s.get("params") or SPEED[s["speed"]])
         if "first" in files:
             nodes["first"]["params"]["image"] = image_value(1, files["first"])
         if "last" in files:
