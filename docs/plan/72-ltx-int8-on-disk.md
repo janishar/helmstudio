@@ -95,8 +95,8 @@ The owner removes the bf16 files afterwards, by hand (copies stay on the Backup)
 
 - **Loader** (`core/loaders_mlx.py` `load`): a `X.weight` uint32 with `X.scales` beside it is taken as stored (no
   `mx.quantize`), kept in the quantized set whatever the globs say, so `_bake` and `nn.quantize` treat it as before. A
-  file whose metadata says `helm_quant: mlx` at other bits or group (int4, bf16) is refused: `<file> is int8: bf16
-  needs the bf16 file`. bf16 files take the old path.
+  file whose metadata says `helm_quant: mlx` at other bits or group (int4, bf16) is refused when the component reads
+  one of its uint32 weights: `<file> is int8: bf16 needs the bf16 file` (§7 item 2). bf16 files take the old path.
 - **Files** (`core/pack.py`): a component's `files` (or a variant's) may hold a map `{int8: glob, bf16: glob}`, one
   file's alternatives: the run precision's file when present, else bf16's, else the first present. Every glob of a
   map counts for presence, ownership and deletes (`component_globs`). `size_gb` counts a stored U32 weight as it is.
@@ -160,8 +160,11 @@ Whole runs, cold, int8 vs bf16: t2v 71.1 vs 96.7 s, i2v 51.0 vs 58.9 s, lora 68.
 1. **int4 / bf16 once the bf16 files go:** not greyed in the UI (§5.1's default was greyed): the model node still
    offers them and a run fails at load with "… is int8: bf16 needs the bf16 file". Greying needs the models key to
    say why (a contract field); left for when the owner removes the files.
-2. **The connector reads the bf16 transformer and text encoder files while they are there** (its precision is bf16,
-   so its map picks bf16); the same tensors are in the int8 files, which it reads once the bf16 ones go.
+2. **The connector reads the bf16 transformer and text encoder files while they are there** (it has no precision, so
+   its map picks bf16); once they go it reads the int8 files, whose connector tensors are unquantized copies. The
+   loader refuses an int8 file at another precision only when the component reads one of its stored quantized
+   weights (a uint32 tensor), so the connector loads (fix after review, 2026-12-10; `tests/test_mlx.py`; proved with
+   the three bf16 files left out: t2v and a2v byte-equal to the int8 runs).
 3. **No download source** for the int8 files: a new host downloads bf16 and quantizes at load. Hugging Face
    publishing stays §5.4 (owner's call).
 4. **`tests/test_ltx_golden.py` builds its synthetic LoRA from the bf16 transformer's header** (and

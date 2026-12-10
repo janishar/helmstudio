@@ -236,6 +236,15 @@ def test_an_int8_file_loads_as_the_bf16_file_quantized_at_load(tmp_path, on_cpu)
         with pytest.raises(RunError, match="t-int8.safetensors is int8: .* needs the bf16 file"):
             loaders_mlx.load(Tiny(), [out], bits=bits, **kw)
 
+    class Norm(nn.Module):  # LTX's connector: only float tensors of the int8 file, loaded at bf16 (bits None)
+        def __init__(self):
+            super().__init__()
+            self.norm = nn.RMSNorm(64)
+
+    only = lambda k: k.removeprefix("m.") if k.startswith("m.norm") else None
+    a, b = (loaders_mlx.load(Norm(), [f], rename=only).norm.weight for f in (src, out))
+    assert mx.array_equal(a, b)
+
 
 @needs_mlx
 def test_ltx_renames_the_official_keys():
