@@ -21,6 +21,7 @@ from pathlib import Path
 
 from core import models
 from core import pack as packs
+from core.folders import complete as folder_complete
 from core.graph import Cancelled
 from core.media import MediaError as JobError  # one job-failure class: `cls` and a one-line detail
 
@@ -170,8 +171,46 @@ def checked(items: list[Item]) -> list[Item]:
     return items
 
 
-def plan(pack, vid: str, api, progress: Progress) -> tuple[list[Item], list[str], list[str]]:
-    """(the files to have on disk, shared components reused, shared components fetched separately). The variant's
+def linking(v: dict, own: Path, items: list[Item]) -> tuple[list[Item], dict[Path, str]]:
+    """model.yaml `links` (plan 73: {path in the variant's folder: its target, relative to the link's folder}):
+    (the items left, the links to make). A link is made, or one already there kept, when its target is fetched by
+    this plan (MiniMax H3's FL2VA/text_encoder → ../Ref2VA/text_encoder) or is a complete folder already inside the
+    same models folder, not through a link to another disk (H3 Image's text_encoder → ../MiniMax-H3/Ref2VA/
+    text_encoder); the source's files under it are then not fetched. Else the files under it are fetched: a link
+    there is removed first (the link only, never a target), so nothing is written through a link. A real folder at
+    its path is the variant's own copy, never linked or deleted: fetched into when the source has files under it,
+    else it must hold the target's files at their sizes (a partial copy fails the job: the user removes it)."""
+    root, make = packs.models_root(), {}
+    for path, target in v.get("links", {}).items():
+        at = own / path
+        t = Path(os.path.normpath(at.parent / target))
+        if not models.is_safe(path) or target.startswith("/") or not t.is_relative_to(root) or t == root:
+            raise JobError("internal", f"link {path[:200]} -> {target[:200]} leaves the models folder")
+        if models.linked(own, path):
+            raise JobError("internal", f"{own.name}/{path[:200]} is under a symlinked folder: remove the link by hand")
+        under = [it for it in items if Path(os.path.normpath(it.dest / it.path)).is_relative_to(t)]
+        if at.is_dir() and not at.is_symlink():
+            if any(it.dest == own and it.path.startswith(path + "/") for it in items):
+                continue  # fetched into
+            want = {Path(os.path.normpath(it.dest / it.path)).relative_to(t): it.size for it in under} or {
+                r: (t / r).stat().st_size for r in models.own_files(t)}  # fmt: skip
+            if {r: (at / r).stat().st_size for r in models.own_files(at)} != want or not want:
+                raise JobError("internal", f"{own.name}/{path[:200]} is a folder unlike {target[:200]}: remove it")
+            continue
+        top = root / t.relative_to(root).parts[0]
+        ready = t.is_dir() and models.inside(root, t) and folder_complete(top) and any(t.iterdir())
+        if under or ready:
+            items = [it for it in items if not (it.dest == own and it.path.startswith(path + "/"))]
+            if not at.exists():
+                make[at] = target
+        elif at.is_symlink():  # dangling, or to an unfinished target: the link only
+            at.unlink()
+    return items, make
+
+
+def plan(pack, vid: str, api, progress: Progress) -> tuple[list[Item], list[str], list[str], dict[Path, str]]:
+    """(the files to have on disk, shared components reused, shared components fetched separately, the links to
+    make: `linking`). The variant's
     `source`, then each of its `sources` (API 1.33: weights from a community repo beside the official configs), all
     into its folder (a source with a `dir`: into that folder, a component's own, as MiniMax's prompt enhancer)."""
     spec = pack.spec
@@ -215,7 +254,8 @@ def plan(pack, vid: str, api, progress: Progress) -> tuple[list[Item], list[str]
             items += [Item(osrc["repo"], ocommit, p, *otree[p], odest)
                       for p in matching(otree, osrc["allow_patterns"])
                       if models.component_of(pack, p, first) in (None, *lacking)]  # fmt: skip
-    return checked(items), reused, separate
+    items, links = linking(v, own, items)
+    return checked(items), reused, separate, links
 
 
 def complete(it: Item, progress: Progress) -> bool:
@@ -287,9 +327,9 @@ def download(pack, vid: str | None, *, endpoint: str, token: str | None, cache: 
     api = HfApi(endpoint=endpoint, token=token or False)
     try:
         if addon:
-            items, reused, separate = checked(addon_plan(pack, addon, api)), [], []
+            items, reused, separate, links = checked(addon_plan(pack, addon, api)), [], [], {}
         else:
-            items, reused, separate = plan(pack, vid, api, progress)
+            items, reused, separate, links = plan(pack, vid, api, progress)
     except JobError, Cancelled:
         raise
     except Exception as e:  # noqa: BLE001 (every hub error has a class)
@@ -327,6 +367,10 @@ def download(pack, vid: str | None, *, endpoint: str, token: str | None, cache: 
             progress.files_done += 1
             progress.current = 0
     progress.file = None
+    for at, target in links.items():  # relative, so the folder may move (or sit on another disk) whole
+        at.unlink(missing_ok=True)  # a dangling link (`linking`): never a folder
+        at.parent.mkdir(parents=True, exist_ok=True)
+        at.symlink_to(target, target_is_directory=True)
     for d in {it.dest for it in items}:
         (d / models.MARKER).unlink(missing_ok=True)
     out: dict = {"bytes": progress.fetched, "files": written}

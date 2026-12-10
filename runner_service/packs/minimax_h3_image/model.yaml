@@ -20,7 +20,18 @@ media: [image]
 licences:
   minimax-h3-image-community: {title: MiniMax-H3-Image Community License, url: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image}
 variants:
-  base: {dir: MiniMax-H3-Image, title: Base}   # text_encoder/ links into MiniMax-H3/Ref2VA/text_encoder
+  # Plan 73: the official repo (the diffusers transformer and VAE). Its text encoder is MiniMax H3's (the same files,
+  # by the HF API's hashes): linked to MiniMax-H3/Ref2VA/text_encoder when H3 is complete in the same models folder,
+  # else fetched (bytes counts it: 68649506878 without). Bytes from the HF API at this revision (2026-12-10).
+  base:
+    dir: MiniMax-H3-Image
+    title: Base
+    source: {repo: MiniMaxAI/MiniMax-H3-Image, revision: 8ced60068623def5b74b4d10558117cb61d6482d,
+             allow_patterns: [LICENSE, README.md, model_index.json, modular_model_index.json, "processor/*", "scheduler/*",
+                              "tokenizer/*", "text_encoder/*", "transformer_diffusers/*", "vae_diffusers/*"],
+             licence: minimax-h3-image-community, must_accept: true, gated: false, bytes: 135376017407}
+    links: {text_encoder: ../MiniMax-H3/Ref2VA/text_encoder}
+    stored: {text_encoder: bf16, transformer: bf16}
   # The alternate path for NVIDIA hosts (docs/plan/17-nvidia-quantized.md): unsloth's FP8 DiT (torchao per-row FP8,
   # the adaLN in curve form: torch.py) and Comfy-Org's int8 ConvRot text encoder (50 layers, no norm, no head); VAE,
   # tokenizer, processor and configs from the official repo. The enhancer is an optional add-on (API 1.36), downloaded

@@ -4080,7 +4080,15 @@ another), `Mac only` (only mlx or native in `runtimes`: both run on Apple silico
   the Hub's file list gives sizes and LFS hashes (`total_bytes`); free space < remaining + 1 GiB fails `disk_full`.
   Free space is checked again every 256 MiB streamed (below the rest + 0.5 GiB: `disk_full`), and a file streamed past
   its listed size fails `network`. A file is never written through a symlinked folder of the variant's (`… is under a
-  symlinked folder: remove the link by hand`), nor under `.cache/` in any letter case; two listed paths equal but for
+  symlinked folder: remove the link by hand`), nor under `.cache/` in any letter case; (plan 73) model.yaml's
+  per-variant `links {<path>: <relative target>}` are made as relative symlinks once the files land, when the target
+  is fetched by the same plan or is already a complete folder (no unfinished download) inside the same models folder,
+  not through a link to another disk; the source's files under a link are then not fetched (MiniMax H3 Base:
+  FL2VA/{text_encoder, video_vae, audio_vae, tokenizer, processor} → ../Ref2VA/…; H3 Image Base: text_encoder →
+  ../MiniMax-H3/Ref2VA/text_encoder, else its own copy is fetched). A real folder at the path is the variant's own
+  copy and is fetched into; a dangling link there is removed (the link, never a target) and the files fetched; a
+  target outside the models folder fails the plan (`internal`). Presence reads through links; delete removes a link,
+  never what it points to; two listed paths equal but for
   case fail the plan (`… twice`); files under a linked folder are not a variant's own copy. Each file is checked
   against its LFS SHA-256 after it lands (else it is deleted and the job fails `hash_mismatch`);
   hashes are recorded (the manifest's `sha256`). **Licence**: `ModelDownload.accept_licence` must be true when
@@ -4202,8 +4210,9 @@ an **extra variant** of the pack. model.yaml per variant, all optional:
   `must_accept`, `gated` and `bytes` of the whole download are `source`'s. Published as the variant's `sources`.
 
 From API 1.34 (the Models screen's truth): each component of a variant in the models key carries `stored`, the dtype
-most of its weight bytes have on disk, read from its safetensors headers (absent while its files are on no disk of
-the host, or for a format that does not say: GGUF, packed 4-bit). GET /v1/studio/models passes it on (from the
+most of its weight bytes have on disk, read from its safetensors headers (while its files are on no disk of the host:
+model.yaml's per-variant `stored: {<component>: <dtype>}`, the dtype its source holds, so MiniMax H3 Base shows `bf16 ·
+int8 at load` before a download (plan 73), else absent; absent too for a format that does not say: GGUF, packed 4-bit). GET /v1/studio/models passes it on (from the
 freshest key that reports it) with the variant's `devices`. The screen derives everything from them: a variant's
 note is `Mac only` when its devices (else its model's runtimes' devices) hold mps and not cuda, `NVIDIA only` for
 cuda and not mps, none for both; its tags are the stored dtype, then each precision other than it as `<p> at load`
