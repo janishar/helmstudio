@@ -290,3 +290,11 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   (plan 75 frames 8, 8a, 8b, 8g; 2c redrawn). The artifacts connector in that session could not see them ("not found";
   another account): reconnect it to the owner's account, then publish every docs/design-system and docs/mock file
   changed since then.
+
+## LTX-2.5 int8 on Hugging Face (owner, 2026-12-11: "move ltx huggingface upload to backlog")
+
+- Upload our three LTX-2.5 int8 files (plan 72; distilled and dev transformers 24.6 GB each, Gemma text encoder 16 GB,
+  on the T9 in ltx-2.5/) to a gated repo (users accept the LTX-2 Community License first), with LICENSE, NOTICE and a
+  model card as for Janishar/MiniMax-H3-int8, then add it as the int8 download source in packs/ltx/model.yaml. First read
+  the full licence (it is in Lightricks/LTX-2.5's model card, no LICENSE file). Alternative noted: ask dgrauet for public
+  access to dgrauet/ltx-2.5-mlx-q8 (same author as our MLX code; its layout needs a loader path).
