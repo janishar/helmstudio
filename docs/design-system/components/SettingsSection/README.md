@@ -52,7 +52,6 @@ Owner, 2026-12-08: "make setting righ pannel with come on extra config as dialog
 ### Waveform (plan 76, board WaveformLook W1; not built)
 
 Appearance, under Theme: a second radio group, legend "Waveform · this device", two cards in the theme cards' look
-(`s2`, 16/16/16/6, the `a1` ring and check when picked), each painted in its look (Loudness `a2` bars; Frequency the
-`wave-*` band colours), named "Loudness" (the default) and "Frequency". Applies at once, kept in this browser as the
-theme is; every real waveform (Create's player and variation cards, the Timeline's and Magic's audio, the Mixer's pills
-and Inspector) follows it.
+(`s2`, 16/16/16/6, the `a1` ring and check when picked), each painted in its look in `a2`: "Wave" (the default, first)
+and "Bars". Applies at once, kept in this browser as the theme is; every real waveform (Create's player and variation
+cards, the Timeline's and Magic's audio, the Mixer's pills and Inspector) follows it.

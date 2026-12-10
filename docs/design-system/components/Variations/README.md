@@ -8,7 +8,6 @@ Sound's variations as a grid on the stage. Variations are cheap, so Sound starts
 
 The consumer provides the variations (seed, length, audio), which are kept and the handlers.
 
-Frequency look (plan 76, board WaveformLook W3; not built): with Settings › Appearance › Waveform on Frequency, each bar of
-`wb` takes the band colour (`wave-low`, `wave-mid`, `wave-high` mixed by their shares squared) in place of `a2`; height
-unchanged; the kept ring stays `a2`. The stage player (WavePlayer) does the same: played bars in the band colour, the rest
-of them at 40% (W2).
+Wave look (plan 76, board WaveformLook W3; not built, the default): `wb` holds the Wave (design system "Waveform look")
+in `a2`'s two tones in place of the bars; the kept ring stays `a2`. The stage player (WavePlayer) the same, the part not
+played yet at 40% (W2).
