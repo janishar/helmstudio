@@ -150,14 +150,18 @@ assistant.md (above), GOTCHAS.md "Caps, not a length" (+ the Length and the ~6:3
 7. API version bump for a registry param? Default: none (plan 69: registry, no schema change), unless
    `make contracts-check` asks.
 
-## Left open (W1, W2, W5 built 2026-12-11)
+## Left open (W1-W5 built 2026-12-11; board OK'd by the owner the same day)
 
 - Built: `compose.seconds` on the node (model.yaml, fixtures, contracts README "YuE2 songs"), the runner's
-  `with_length`, the guides. Waiting for the owner's OK on the board: Create's quick row (`yue2.json`
-  `compose.seconds`), W4's web test, W6's real user test.
-- Workflow files carry no `seconds` value: the runner reads `params.get("seconds") or 0` (Auto), so the three
-  workflows' fixtures are unchanged; the chip build adds `compose.seconds: 0` to `yue2.json` with the quick row if
-  Create needs it there.
+  `with_length`, the guides, and Create's quick row (`yue2.json` `[compose.instrumental, compose.plan,
+  compose.seconds, seed.seed]`, its fixture too): the greyed "Not on YuE2" Length is now the Length chip (Auto, the
+  existing popup: Auto switch, slider 0:30 to 12:20, step 10 s, 390 → "6:30"). No web code; W4's check is in
+  `web_service/tests/components/audio-create.test.tsx` (the YuE2 case), not model-chip.test.tsx (no YuE2 there).
+- Workflow files carry no `seconds` value: Create's field takes the node schema's default (0, Auto) and the runner
+  reads `params.get("seconds") or 0`, so no `compose.seconds: 0` was added.
+- The claude.ai copies (Design System artifact and the boards canvas) were not updated: the artifacts tools see no
+  artifacts on this account ("not found" for both). `docs/design-system/` and `docs/mock/` hold the changes.
+- W6's real user test (Create, YuE2, Length 1:00) and the `helm run yue2 -p compose.seconds=60` check: to do on dev.
 - No "YuE2 section of the CLI docs" exists: the `helm run yue2 -p compose.seconds=390` example went into assistant.md's
   Length line instead.
 - test_packs[yue2] fails in this worktree because `yue2-cover` is not offered without `envs/sheetsage` set up
