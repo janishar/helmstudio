@@ -20,7 +20,10 @@ Measured 2026-12-09 (M5 Pro 64 GB, torch 2.15 MPS, transformers 5.23, yue2-infer
 - **Caps, not a length.** The plan stops at 5,500 ABC tokens and the song at 18,500 semantic tokens (12:20):
   model.yaml `sampling`, over upstream's 4,096 / 9,000 (owner, 2026-12-09: the maximum limits as tested; 3,622
   characters sang 7:19, neither cut, 15.7 GB). A cap hit still makes a take; the runner logs `<node>: cut at cap
-  (abc|semantic, N tokens)`. The lyrics box caps at 4,000 characters.
+  (abc|semantic, N tokens)`. The lyrics box caps at 4,000 characters. A Length (`compose.seconds`, plan 75) lowers
+  the song cap for one run to `min(round(seconds × 25), 18,500)` (`with_length`); `plan_budget` and the progress
+  estimate use the lowered cap, so a short Length leaves the plan more room. Auto (0) keeps 18,500. Past about 6 to
+  6.5 minutes the words turn muffled (plugins/long-songs), so a Length of 6:30 or less keeps them clear.
 - **One context.** Prefix (instruction, style, lyrics), plan and song share 24,576 tokens, and upstream refuses a prefix
   + budget over it. The song keeps its 18,500; the plan gets what is left, up to 5,500 (`plan_budget`). Lyrics leaving
   less than they need (about one plan token a character) are refused before the weights load: "Lyrics too long for

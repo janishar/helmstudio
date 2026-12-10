@@ -828,6 +828,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None, help="output dir (default: the case's golden dir)")
     ap.add_argument("--scratch", type=Path, default=Path(tempfile.gettempdir()), help="where the synthetic LoRA goes")
     args = ap.parse_args()
+    dit = MODELS / "ltx-2.5/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"
+    if not dit.is_file():  # the old studio reads the bf16 files; plan 72 keeps only int8 on this host
+        sys.exit(f"{dit} is gone (plan 72): copy the bf16 files back from the Backup to record")
     if args.cases and "auto-duration" in args.cases:
         out = args.out or GOLDEN / "ltx-auto-duration"
         out.mkdir(parents=True, exist_ok=True)

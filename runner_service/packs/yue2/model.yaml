@@ -99,14 +99,14 @@ stages:
   compose:
     title: Compose
     component: model
-    help: "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens or a song over about 12 minutes is cut there. A score wired in is sung as it is."
+    help: "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens is cut there; a song at its Length, else about 12 minutes. A score wired in is sung as it is."
     uses: [model]
     inputs: {model: Model, prompt: Text, seed: Seed, score: {type: Text, optional: true}}
     outputs: {song: Conditioning}
     params:
       lyrics: {type: text, label: Lyrics, default: "", min: 0, max: 4000, tags: [verse, chorus, bridge, intro, outro],
                when: "instrumental == false",
-               help: "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length: about 12 sung lines a minute."}
+               help: "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length, up to Length: about 12 sung lines a minute."}
       instrumental: {type: bool, label: Instrumental, default: false,
                      rules: [{when: "instrumental == true && plan == 'off'", error: "Needs a plan"}],
                      help: "No words: the planned melody moves to an instrument. Listen: not always voice-free."}
@@ -115,6 +115,10 @@ stages:
              help: "The score the song follows: Full plans melody and chords, Melody the melody only, Off none (faster, no score to edit)."}
       guidance: {type: float, label: Guidance, default: 0, auto: true, min: 1, max: 1.5, step: 0.05,
                  help: "Auto: 1.0 (1.01 with Plan off). Higher follows the style more closely; not a sure gain."}
+      # plan 75: the run's song cap, seconds x 25 tokens (never above sampling.semantic's 18,500); the name `seconds`
+      # is what Create's Length chip and Magic's length key read
+      seconds: {type: float, label: Length, default: 0, auto: true, min: 30, max: 740, step: 10,
+                help: "The longest the song may run; it is cut there. Auto: up to about 12 minutes, the words set it. Words muffle past about 6:30."}
     # measured (torch 2.15 MPS, the process footprint every 50 ms, tests/test_yue2_golden.py): 1.7 GB above the
     # resident 7.25 (a 68 s song, the KV cache sized for prefix + 9,000 tokens). The static KV cache (0.115 MB a token)
     # is sized for the whole budget, so flat in length: at the 18,500 budget up to 2.8 GB, twice with a CFG pass

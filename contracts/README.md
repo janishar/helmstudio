@@ -6515,6 +6515,10 @@ change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by Sh
   without a score (422 `No score`); the run's first stage checks the ABC (the vendored `abc_tools.py`) and fails with
   a short reason (`Bar 12: 5 beats`). 409s as Split stems (`Can't render: …`). The same two 422s on POST …/runs for
   `yue2-score`.
+- **Length** (plan 75, registry, no schema change): `compose.seconds` (`float`, label Length, `auto: true`, 0 = Auto,
+  30 to 740, step 10) caps the run's song at `min(round(seconds × 25), 18500)` semantic tokens; Auto keeps the pack's
+  18,500 (about 12:20). A Length shorter than the words cuts the song there (the take is kept, logged `cut at cap`);
+  no refusal rule. All three workflows carry it on their compose node.
 - **Covers**: `yue2-cover` with a Source over 6 min is 422 `Source over 6:00` (POST …/runs, and the Mixer's cover).
   Its first stage `yue2/transcribe` (Source, `plan` melody (default) or full) writes the Source's melody (full: with its
   chords) as a score with SheetSage2, the family's optional add-on `covers` (Optional add-ons: the node's `addons`;
