@@ -175,6 +175,88 @@
               }
             }
           ]
+        },
+        {
+          "id": "dev-int8",
+          "presence": "present",
+          "bytes": 19117385600,
+          "precisions": [
+            "int8"
+          ],
+          "title": "Dev int8",
+          "dir": "Ideogram-4.6-dev-int8",
+          "devices": [
+            "mps"
+          ],
+          "components": [
+            {
+              "component": "transformer",
+              "from_variant": "dev-int8",
+              "precisions": [
+                "bf16",
+                "int8"
+              ],
+              "stored": "int8",
+              "bytes": 9588192768
+            },
+            {
+              "component": "text_encoder",
+              "from_variant": "dev-int8",
+              "precisions": [
+                "bf16",
+                "int8"
+              ],
+              "stored": "int8",
+              "bytes": 9349542272
+            },
+            {
+              "component": "vae",
+              "from_variant": "dev-int8",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 168121390
+            }
+          ],
+          "memory": [
+            {
+              "precision": "int8",
+              "peak_gb": 17.14,
+              "components": [
+                {
+                  "component": "magic_prompt",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 1.94,
+                  "unloads_after": true
+                },
+                {
+                  "component": "text_encoder",
+                  "variant": "dev-int8",
+                  "precision": "int8",
+                  "gb": 8.71,
+                  "unloads_after": true
+                },
+                {
+                  "component": "transformer",
+                  "variant": "dev-int8",
+                  "precision": "int8",
+                  "gb": 8.93
+                },
+                {
+                  "component": "vae",
+                  "variant": "dev-int8",
+                  "precision": "bf16",
+                  "gb": 0.16
+                }
+              ],
+              "planned_at": {
+                "mp": 1.0486,
+                "frames": 0
+              }
+            }
+          ]
         }
       ]
     }

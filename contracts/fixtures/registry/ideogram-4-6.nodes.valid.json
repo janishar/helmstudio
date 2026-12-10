@@ -115,11 +115,12 @@
           "name": "variant",
           "type": "enum",
           "enum": [
-            "dev"
+            "dev",
+            "dev-int8"
           ],
           "default": "dev",
           "label": "Variant",
-          "help": "Dev: Ideogram 4.6, 12 fixed steps."
+          "help": "Dev: Ideogram 4.6, 12 fixed steps. Dev int8: the same, stored int8 (smaller, loads faster); Macs."
         },
         {
           "name": "precision",

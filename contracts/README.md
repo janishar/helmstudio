@@ -236,8 +236,9 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   auto|fixed, `width` / `height` 256–8192 step 16, default 1024 × 1024; auto with references = the **first**
   reference's **own** size (made at its size on the 32 px grid, at most 4096 × 4096 pixels, and resized back after
   decode); without, `width` × `height`; `width` rules: at most 4096 × 4096 pixels, at most 6:1; the runner refuses the
-  same before anything loads) · `model` (`ideogram-4-6/model`: `variant` dev, `precision` int8 | bf16, default int8:
-  int8 quantizes the transformer and text encoder at load) → `encode` (`ideogram-4-6/encode`, in `model`, `prompt`;
+  same before anything loads) · `model` (`ideogram-4-6/model`: `variant` dev | dev-int8 (plan 77 W8: the same int8 bytes
+  stored on disk, Macs, no download; default dev), `precision` int8 | bf16, default int8: dev quantizes the transformer
+  and text encoder at load) → `encode` (`ideogram-4-6/encode`, in `model`, `prompt`;
   `refs` rows 0–8 `{image: Image}`, mention `image {n}`, opened as RGB: alpha dropped; each reference on the 32 px
   grid, all scaled down alike to fit 20,480 reference tokens (32 × 32 px each), a side under 256 px or wider than 6:1
   refused `image <n>: under 256 px` | `wider than 6:1`; `palette` rows 0–16 `{hex: string}` (`#RRGGBB`, upper-cased,
