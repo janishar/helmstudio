@@ -4521,7 +4521,7 @@ export interface paths {
          *     stems of one song (one run serves them all). A stem goes Via song by default (its source song repainted or
          *     covered, split again, the stem's part kept); Stem only, and a track that is not a stem, work on the clip's take.
          *     202 `MixRegen` (state running); the result is placed at the mix's latest revision as one revision by studio
-         *     (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)`, `Can't regenerate: …` (no runner
+         *     (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)` (a base_revision ahead; an older one rebases on the latest: a clip gone or range off it there is 409 `That clip is gone.` / `Outside the clip` / `Clips out of line`), `Can't regenerate: …` (no runner
          *     that can, the model not on this Mac; as Split stems). 422 `Music only`, `Range 3-90 s`, `Outside the clip`,
          *     `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base; from 1.157 the XL base by `variant`): `new_part`
          *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
@@ -12283,7 +12283,7 @@ export interface components {
         };
         /** @description from 1.155: what to make again (contracts/README.md, Mixer: regenerate) */
         MixRegenerate: {
-            /** @description the mix's current revision */
+            /** @description the mix's revision as read; an older one rebases on the latest (alpha.15 row 7), one ahead is 409 */
             base_revision: number;
             /** @description one clip, or stems of one song (one run serves them all; Via song only) */
             clips: components["schemas"]["MixId"][];

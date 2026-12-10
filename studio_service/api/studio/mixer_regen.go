@@ -43,6 +43,9 @@ const (
 	legoXLPerS     = 0.85 // the XL base (alpha.13): 74.3 + 3.6 s for 92 s warm, 23.1 GB peak
 )
 
+// regenMoved are the refusals a mix saved since the caller read it can cause (409 then, else 422).
+var regenMoved = []string{"That clip is gone.", "Outside the clip", "Clips out of line"}
+
 // regenModels: the workflows a mode runs, in order of preference (the pack's, then the fake: a cover's fake is a
 // repaint of the whole take).
 var regenModels = map[string][]string{"repaint": {"ace-step-repaint", "echo-repaint"},
@@ -187,10 +190,16 @@ func (s *Service) regenerate(ctx context.Context, caller common.Caller, id strin
 		if err != nil {
 			return err
 		}
-		if body.BaseRevision != row.Revision {
+		if body.BaseRevision > row.Revision {
 			return staleMix(row)
 		}
+		// alpha.15 row 7: an older revision rebases on the latest (its clips by id, its range checked there); a clip
+		// gone or a range that no longer fits since is a 409. The result is placed under the mix's lock at the time.
 		plan, inputs, w, err := s.regenPlanOf(ctx, tx, row, body)
+		var refused *network.APIError
+		if body.BaseRevision < row.Revision && errors.As(err, &refused) && slices.Contains(regenMoved, refused.Message) {
+			return network.NewConflictError(refused.Message, nil)
+		}
 		if err != nil {
 			return err
 		}

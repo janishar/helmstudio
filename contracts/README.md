@@ -6428,7 +6428,7 @@ it"; plan 66's "Decided by the owner").
   range the samples are the source's); a cover `ace-step-cover`; the fake `echo-repaint` stands in for both (a cover:
   its span the whole take). Several `clips` must be stems of one song (Via song only): one run and one split serve
   them all.
-- **Refusals**: 409 `mix changed since you opened it (now revision <n>)`; 409 `Can't regenerate: no runner that can make
+- **Refusals**: 409 `mix changed since you opened it (now revision <n>)` only for a `base_revision` ahead of the mix's; an older one is applied to the latest revision (alpha.15 row 7: its clips by id, its range checked there), and a clip gone or a range that no longer fits there since is 409 `That clip is gone.` / `Outside the clip` / `Clips out of line` (422 at the current revision); 409 `Can't regenerate: no runner that can make
   regenerate is on; start the Mac's runner and ask again.`, `Can't regenerate: <ACE-Step XL turbo> is not on this Mac; download it in
   Models and ask again.` (the split's own, as Split stems). 422 `That clip is gone.`, `Music only` (a take of class
   voice or sound), `Range 3-90 s` (also a repaint without one), `Outside the clip`, `Source deleted` (Via song: the
