@@ -160,7 +160,7 @@ assistant.md (above), GOTCHAS.md "Caps, not a length" (+ the Length and the ~6:3
   Create needs it there.
 - No "YuE2 section of the CLI docs" exists: the `helm run yue2 -p compose.seconds=390` example went into assistant.md's
   Length line instead.
-- test_packs[yue2] still fails in a worktree only: `yue2-cover` is not offered without `envs/sheetsage` set up
+- test_packs[yue2] fails in this worktree because `yue2-cover` is not offered without `envs/sheetsage` set up
   (unchanged by this plan; nodes and the other two workflows match the fixtures).
 - No real model run: the cap is a plain `max_tokens` the token loop already honours (the "cut at cap" path is tested).
 
