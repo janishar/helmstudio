@@ -714,6 +714,21 @@ export async function renderMix(
   return job;
 }
 
+/** Export's render body (MX6): stems, or a master when a loudness is picked (or as mixed, when the master's reference
+ * match or limiter is on), else the mix; a mix or master take titled as the file saved (alpha.15 row 8: it was
+ * `<mix> · Master` though Mix MP3 was picked). */
+export function exportBody(
+  r: { kind: "mix" | "stems"; lufs: number | null; name: string },
+  master: Pick<MixDoc["master"], "reference" | "limiter">,
+): Omit<S<"MixRender">, "revision"> {
+  if (r.kind === "stems") return { mode: "stems" };
+  const name = r.name.trim().slice(0, 80) || undefined;
+  if (r.lufs != null) return { mode: "master", lufs: r.lufs as S<"MixLUFS">, name };
+  return master.reference?.match || master.limiter?.on
+    ? { mode: "master", lufs: null, name }
+    : { mode: "mix", name };
+}
+
 /** Plan 70: the models the Mixer runs, by model id (GET /v1/studio/models), and the reason when the caller turned one
  * off: ACE-Step (Repaint, Cover, New take, Lego's New part), YuE2 (plan 69: New take on a YuE2 song, YuE2 Cover),
  * Stems (Split stems, Via song). */

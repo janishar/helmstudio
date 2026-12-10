@@ -130,12 +130,24 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 		if !live {
 			return network.NewConflictError(noHost, nil)
 		}
-		title := row.Name + " · " + map[string]string{"mix": "Mix", "master": "Master", "stems": "Stems", "send": "Send"}[body.Mode]
+		// API 1.163 (alpha.15 row 8): one open render per mix and mode, so a second click starts no second render; the
+		// owner's media lock (insertMediaJob's) makes the check and the insert one step
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('media:' || $1::text))`, caller.ID); err != nil {
+			return err
+		}
+		var open bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM media_jobs WHERE kind = 'mix' AND mix_id = $1 AND mode = $2
+			AND status IN ('queued', 'running'))`, row.ID, body.Mode).Scan(&open); err != nil {
+			return err
+		} else if open {
+			return network.NewConflictError("Already rendering.", nil)
+		}
+		title := row.Name + " · " + map[string]string{"mix": "Mix", "master": "Master", "stems": "Stems"}[body.Mode]
 		if body.Mode == "send" || body.Mode == "takes" {
 			title = row.Name
-			if body.Name != nil {
-				title = strings.TrimSpace(*body.Name)
-			}
+		}
+		if body.Name != nil { // API 1.163: a mix's or master's take is titled as the file the caller saves (alpha.15 row 8)
+			title = strings.TrimSpace(*body.Name)
 		}
 		parents, _ := json.Marshal(takes)
 		runMode := body.Mode // takes (API 1.154) renders as a send: the runner's modes are mix, master, stems, send

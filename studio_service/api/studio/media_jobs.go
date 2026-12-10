@@ -1012,9 +1012,9 @@ func projectMedia[D interface{ Base() message.ModelBase }](ctx context.Context, 
 	})
 }
 
-// applyMediaProgress keeps an export's latest frame count.
+// applyMediaProgress keeps an export's latest frame count, and (API 1.163) a mix's seconds rendered.
 func applyMediaProgress(ctx context.Context, tx pgx.Tx, job mediaRow, data mediaProgress) error {
-	if job.Kind != "export" || data.Total < 1 {
+	if (job.Kind != "export" && job.Kind != "mix") || data.Total < 1 {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `UPDATE media_jobs SET progress = $2 WHERE id = $1`, job.ID,
