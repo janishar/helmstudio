@@ -1,0 +1,231 @@
+# Plan 77 · Ideogram 4.6 Dev pack
+
+[← Plan index](../README.md)
+
+Owner, 2026-12-11: "plan ideogram pack for this alpha", after downloading Ideogram 4.6 Dev and two test images of the
+same scene, the text "HELMSTUDIO" spelled right: bf16 on PyTorch MPS 126 s / 48 GB; int8 loaded in sequence (text
+encoder int8, unload, transformer int8, unload, VAE) 83.5 s / 15.1 GB. Also: "ideogram has many edit feature have
+you noted them" (yes: §4). alpha.15 row 16. Planning only: this doc, its index row and the release row. No code, no
+board drawn yet.
+
+**Status:** Planned, 2026-12-11.
+
+**Verdict.** A new torch pack `ideogram` (family `ideogram-4-6`, workflow `ideogram-4-6`, title "Ideogram 4.6",
+`action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
+Qwen Image and H3 Image do. No new env and no new dependency: the runner's transformers 5.23 fits Ideogram's
+`>=5.7,<5.40`; the official code is vendored (Apache-2.0), not installed. int8 at load on Macs first (the owner's
+script, as Qwen Image), then a `dev-int8` variant read off disk (plan 71) as the Mac default. Every edit feature of
+the official docs is mapped (§4); the local magic prompt ships as an optional Enhance add-on; the hosted LLM path and
+Hive safety do not (both send data out). Contract API 1.164 → 1.165 (registry data and a canvas rule). About
+**100 h**.
+
+## 1. Today
+
+| What | Where | Fact |
+|---|---|---|
+| Weights | `~/GenAI/models/Ideogram-4.6-dev` | diffusers layout: transformer 9.3B bf16 (18.6 GB, 2 shards), text_encoder Qwen3-VL (16.3 GB), vae (0.17 GB), tokenizer, scheduler, magic_prompt_lora (2.9 GB) |
+| Source | `ideogram-ai/Ideogram-4.6-dev` (Hub) | gated (auto); licence "Ideogram 4.6 Non-Commercial"; also an official fp8 repo (21 GB, not diffusers) and nf4 (CUDA/ROCm) |
+| Official code | `github.com/ideogram-oss/ideogram4.6`, clone `~/GenAI/ideogram-test/src` | package `ideogram4`: pipeline, modeling, autoencoder, scheduler, snapback, latent_norm, caption_verifier, magic_prompt, lora_magic_prompt, safety; needs transformers `>=5.7,<5.40`, torch `>=2.11`, peft, bitsandbytes |
+| Runner torch env | `runner_service/pyproject.toml:17-26`, `uv.lock` | torch 2.15.0, diffusers 0.43.0 (no Ideogram46Pipeline), transformers 5.23.0, Python 3.14 |
+| Owner's int8 script | `~/GenAI/ideogram-test/int8_seq.py`, `out/int8.log` | per-row Int8Linear as `core/loaders_torch.py`; text encoder 252 Linears (36 layers, language part only for t2i), transformer 204 Linears (34 blocks incl. adaln_modulation; q/k/v quantized apart then fused); TE load + encode 7.5 s (11 GB), transformer load + 12 steps 72.5 s (13.4 GB), VAE 0.9 s; test venv transformers 5.27, Python 3.12, a `create_causal_mask(past_key_values=…)` deprecation (removed in 5.40) |
+| MPS | official `scheduler.py` | `LogitNormalSchedule` uses float64 + `torch.special.ndtri`, not on MPS; fixed in the test as float32 + `sqrt(2)·erfinv(2t−1)` (max diff 3.6e-7) |
+| Sampling | `docs/inference.md` §Sampler Preset | one preset `V4_6_TURBO_12`: 12 steps, no CFG, no negative prompt |
+| Sizes | `docs/inference.md` §Supported Resolutions, §Reference image constraints | output sides multiples of 16, 256-8192, area ≤ 4096², aspect ≤ 6:1; references resized to the 32 px grid, area ≤ 4096², sides ≥ 256 (smaller raises), ≤ 20,480 reference tokens (32×32 px each) in all; prompt ≤ 2048 text tokens |
+| Edits | `docs/inference.md:122-160` | no size given: the output is the first reference's size (made on the 32 grid, resized back); snapback restores unchanged pixels from it, on by default |
+| Nearest packs | `packs/qwen_image`, `packs/minimax_h3_image` | Qwen: two add-on enhancers, both parts resident; H3 Image: own canvas kind (auto follows the first reference), `base-int8` mps-only variant with no download |
+| Canvas rule in code | `web_service/lib/refs.ts:84-111`, `studio_service/api/studio/mentions.go:454-486`, `contracts/check_mentions.py:67-88` | `FIRST_REF_CANVAS = {"minimax-h3-image/canvas"}`: first reference's aspect at the canvas area, 32 grid. Core canvas: last reference at 1 MP |
+| Loader | `runner_service/core/loaders_torch.py:460-621` | one checkpoint key to one module tensor (no fusing by rename); a pack may define `load_component`; stored I8 + `weight_scale` read as they are (plan 71) |
+
+## 2. Pack design
+
+### Env and code
+
+- Runner torch env, no extra, no own venv (memory "minimise duplicate model libs"): no clash shown. peft and
+  bitsandbytes are not needed: the magic-prompt LoRA runs through upstream's `HookedLora` forward hooks (which already
+  work on non-`nn.Linear` layers, so on `Int8Linear`); nf4 (bitsandbytes) is CUDA only, out of scope.
+- Vendor under `packs/ideogram/vendor/ideogram4/` with `VENDORED.md` (source commit, Apache-2.0, files changed), as
+  `packs/ltx/vendor`: modeling, autoencoder, scheduler, snapback, latent_norm, caption_verifier, constants,
+  sampler_configs, the magic-prompt system prompts, the HookedLora part of lora_magic_prompt. Not vendored: pipeline
+  (our stages replace it), magic_prompt's hosted clients, safety.py, quantized_loading.
+- Our changes are kept as `packs/ideogram/vendor/patches/mps.diff` (as `vendor/h3c/patches`): the scheduler's MPS
+  path, split q/k/v (below), the mask kwarg if phase 0 needs it. Each changed file says so in its header (the licence
+  asks for it).
+
+### model.yaml
+
+| Part | Value |
+|---|---|
+| Variant `dev` | dir `Ideogram-4.6-dev`, devices `[mps]`, source `ideogram-ai/Ideogram-4.6-dev` (gated, `must_accept`, licence `ideogram-4-6-non-commercial`, bytes ≈ 36 GB without the LoRA), `stored`: bf16 · int8 at load (plan 73). Precision `[int8, bf16]`, int8 the default on Macs |
+| Variant `dev-int8` | plan 71 style: dir `Ideogram-4.6-dev-int8`, devices `[mps]`, no download (made by `make ideogram-int8`), the Mac default once present; last in the build (W8) |
+| `transformer` | `transformer/*.safetensors`, quantize `transformer_blocks*` (204 Linears incl. adaln_modulation) |
+| `text_encoder` | the full Qwen3-VL (vision tower too: edits need it), quantize `*.language_model.layers.*` (252 Linears); one entry shared by encode and enhance |
+| `vae` | `vae/*.safetensors` through the pack's `load_component`: Ideogram's own AutoEncoder with its `convert_diffusers_state_dict`, not diffusers' |
+| Add-on `magic_prompt` | adapter + `lm_head.safetensors` + `system_prompts.json` (2.7 GB), same repo, under the variant folder |
+| Licence | `packs/ideogram/licences/ideogram-4-6-non-commercial.md`; Models card line "Non-commercial · commercial under US$1M revenue" (as YuE2's); weights never redistributed by us |
+| No `lora` block | no Ideogram LoRAs yet (TurboTime to backlog) |
+
+q/k/v: the checkpoint has diffusers `to_q/to_k/to_v/to_out.0`; upstream fuses them at load into one `qkv`. Our loader
+maps one key to one module, so the vendored attention keeps three Linears. Per-row int8 makes split equal fused, and
+the int8 export then needs no fuse either. Checked against the official fused module (W1).
+
+### Stages (nodes)
+
+| Node | Params | Notes |
+|---|---|---|
+| `ideogram-4-6/canvas` | `mode` auto \| fixed; `width`, `height` 256-8192 step 16 (default 1024 × 1024) | refused over 4096² area or past 6:1. auto with references = the first reference's own size (32 grid, resized back after decode); without = width × height |
+| `model` | variant, precision | as Qwen |
+| `enhance` (Magic prompt) | — | add-on `magic_prompt`; LoRA hooks on only while it generates. t2i: two calls (brief, then JSON caption) and picks the canvas aspect for auto; edit: one call with the references, an instruction caption. `reports: [text]`, `sees: {refs: text}`. Checked by the vendored CaptionVerifier. Bypassed in the template |
+| `encode` | `refs` rows (0-8), `mention: "image {n}"`, `palette` (≤ 16 `#RRGGBB`) | refs resized to the 32 grid and scaled down to fit 20,480 tokens (not refused); a side under 256 refused with a short reason. Palette merged into the JSON caption's `style_description.color_palette` |
+| `sample` | seed | 12 fixed steps, `V4_6_TURBO_12` (mu 1.25, std 2.25, alpha 0.25), no CFG: no steps or guidance param (the H3 Image way). Noise from a CPU generator as Qwen |
+| `decode` | `snapback` bool, default on | the Latent carries the first reference, so no new wire |
+
+Residency: int8 text encoder (~10 GB) + transformer (~9.5 GB) + VAE stay loaded together (the Qwen way), no `alone`
+or `unload_after`: well inside the Mac budget, and batch runs (plan 74) would get it free. `peak_gb` and
+`standard.seconds` are placeholders until measured (W5).
+
+### Surfaces (all from data)
+
+- Create: the workflow's `studio` block. Composer: prompt + `encode.refs`. Quick: elements, `enhance.bypass`,
+  `canvas.mode`, seed. Inspector groups: Canvas · Edit (`decode.snapback`) · Colour (`encode.palette`) · Enhance.
+  No steps chip.
+- "Use in…" on an image take offers `Edit · Ideogram 4.6` from `action: Edit` (contracts/README.md:2096, :2192),
+  beside Qwen and H3 Image; POST `/takes/{id}/use` fills reference 1. The top bar label from `editLabel` (refs.ts).
+- Magic: a `standard` block (kind image, model "Ideogram 4.6", fields prompt/refs/width/height/seed, `set
+  canvas.mode fixed`).
+- Assistant, helm run, helm mcp: from the node schemas (no code); `assistant.md` + `recipes` teach them (W6).
+- Right-click: nothing new to act on (a take is a take); the Use in submenu gains the row on its own. ContextMenus
+  board's Use in frame gets the row drawn.
+
+## 3. Licence
+
+Ideogram Non-Commercial Model Agreement (`model_licenses/LICENSE-IDEOGRAM-4-6-NON-COMMERCIAL`): commercial use only
+under US$1,000,000 revenue; a "Model Service" (hosting, API or programmatic access for third parties) needs Ideogram's
+written agreement. A product UI without a copy or programmatic access is not one. The admin accepts the licence
+before download (`must_accept`); the host needs a Hub token (gated auto repo). A shared deployment that exposes helm
+mcp or the API to others may count as a Model Service: one line in GOTCHAS.md and the licence file.
+
+## 4. Edit features (official docs) and where each goes
+
+| # | Feature (docs/prompting.md, docs/inference.md) | In this alpha |
+|---|---|---|
+| 1 | Precise one-sentence edits | prompt + `encode.refs` |
+| 2 | Several references by position, "image 1", "image 2"; ≤ 20,480 reference tokens | `encode.refs` (max 8), `mention: "image {n}"`; the pack fits the budget |
+| 3 | Output defaults to the first reference's size | `canvas` auto rule (§2) |
+| 4 | Snapback (on; off for subtle restyles) | `decode.snapback` under Edit |
+| 5 | Text editing (quote text exactly) | plain prompt; assistant.md teaches it |
+| 6 | Instruction caption JSON (high_level_instruction, content_change / content_that_stay_the_same, style_change / style_that_stay_the_same; entries `{type, desc}`) | written by Enhance (edit) or by the Assistant from assistant.md; checked by CaptionVerifier |
+| 7 | t2i JSON caption (high_level_description, style_description, compositional_deconstruction with bboxes 0-1000) | written by Enhance (two calls) or the Assistant; no caption editor in the UI |
+| 8 | Colour palette (≤ 16 per image, ≤ 5 per element) | `encode.palette` per image, a plain text field; per-element palettes only through a JSON caption |
+| 9 | Magic prompt, local (Qwen3-VL + LoRA) | `enhance` node + add-on `magic_prompt` |
+| 10 | Magic prompt, hosted (OpenRouter) | not shipped: sends prompts out |
+| 11 | Hive safety filter | not shipped: sends images out, needs keys |
+
+## 5. Work
+
+### W0. Spike on the runner env (≈ 3 h)
+
+Re-run `int8_seq.py` on the runner's env (transformers 5.23, Python 3.14): the mask kwarg name, MPS scheduler, one
+edit with two references (full Qwen3-VL), and a plain prompt wrapped into a minimal caption with a palette through
+CaptionVerifier (decides open point 2).
+
+### W1. Vendor and port (≈ 14 h)
+
+`vendor/ideogram4` (§2), `VENDORED.md`, `patches/mps.diff`: float32 erfinv schedule on MPS, split q/k/v attention.
+Check: our module vs the official fused one in bf16, same seed, ≥ 30 dB.
+
+### W2. torch.py stages (≈ 24 h)
+
+`canvas`, `encode` (text taps layers 0, 3, … 35; 13 hidden states; reference tokens through the VAE; token budget fit),
+`sample`, `decode` (snapback), `build`, `rename`, `load_component` for the VAE, Cond and Latent dataclasses as Qwen's.
+
+### W3. Enhance (≈ 14 h)
+
+The add-on, HookedLora on the resident text encoder (on only while generating), t2i two calls and edit one call with
+the official system prompts, `max_new_tokens` 4096, CaptionVerifier, palette merge, canvas aspect for auto.
+
+### W4. Contracts and data (≈ 14 h)
+
+Contracts first: README family section `ideogram-4-6` (like minimax-h3-image's), API 1.165,
+`fixtures/registry/ideogram-4-6.{nodes,workflows,models}.valid.json`, `graphs/palette.json`,
+`check_core.py:34` CANONICAL, `check_video.py:428` palette prefixes, `test_packs.py:26-31`. The canvas rule's three
+copies (`refs.ts`, `mentions.go`, `check_mentions.py`) become a small kind table: `minimax-h3-image/canvas` "first
+reference's aspect" and `ideogram-4-6/canvas` "first reference's own size", one fixture
+`contracts/fixtures/mentions/resolve.ideogram-canvas.json`. Then `model.yaml`, `workflows/ideogram-4-6.json`
+(studio + standard blocks), licence file. Upload limits (`check_graph.py:72`) unchanged.
+
+### W5. Goldens and measures (≈ 10 h)
+
+Recorded on MPS under `tests/golden/ideogram-*` with a Bench harness (as `test_minimax_golden.py`), 30 dB bar: t2i
+(text spelled), edit with one reference, two references by position, snapback on/off, int8 vs bf16. `peak_gb` and
+`standard.seconds` measured.
+
+### W6. Prompt guide (≈ 6 h)
+
+`assistant.md` from the official `docs/prompting.md` and `docs/inference.md` (sources linked; `## Card` ≤ 800 chars,
+file ≤ 24,576): plain vs JSON, the two caption schemas, "image N", quoted text, palette rules (uppercase, ≤ 16),
+snapback off for restyles. `recipes` (t2i, edit, two-reference, palette). `GOTCHAS.md` (MPS scheduler, split q/k/v,
+licence and Model Service, no hosted paths).
+
+### W7. Board, design system, docs (≈ 8 h)
+
+Board first, before W2's UI-facing data: `docs/mock/IdeogramOptions.dc.html`, fewest words, no scrolling:
+
+| Frame | Shows |
+|---|---|
+| I1 | Create, image: Ideogram 4.6 row, composer, quick chips (Enhance, Size, Seed) |
+| I2 | Edit with references: image 1, image 2 chips, "image 1" in the prompt, auto size = image 1 |
+| I3 | Inspector: Canvas · Edit (Snapback) · Colour (Palette) · Enhance |
+| I4 | Palette field: hex chips, the 16 cap, the short error |
+| I5 | Enhance result: the caption shown on the take (reports text) |
+| I6 | Models card: dev / dev-int8, licence line, accept before download |
+
+Plus: ContextMenus Use in frame gets `Edit · Ideogram 4.6`; design-system copy in `docs/design-system/` and the
+artifact updated for the palette field; README models table; docs index; release row.
+
+### W8. int8 on disk and `dev-int8` (≈ 4 h)
+
+`tools/int8_export.py --quantize "transformer_blocks*" "*.language_model.layers.*"`, a `make ideogram-int8` target,
+the variant. Folder ~36 → ~26 GB; no quantize pass at load. Check: bit for bit with int8 at load.
+
+### W9. Gates and the real user test (≈ 3 h)
+
+runner `make test lint`, `make contracts-check`, the contract tests touched (canvas, registry, mentions), the full
+`make test` once at the end. On dev, the owner signs in and watches in the browser pane: one text-to-image with a
+spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snapback.
+
+## 6. In this alpha and later
+
+| In | Later (backlog) |
+|---|---|
+| t2i, edit with up to 8 references, snapback, text editing, palette (per image), local Enhance, int8 at load, `dev-int8` on disk | JSON caption editor and bbox layout in the UI (the Assistant and Enhance write JSON now) |
+| Assistant, helm run, helm mcp from schemas + assistant.md | Swatch picker for the palette (a text field now) |
+| Use in, Magic standard block | TurboTime 4-step community LoRA (and a `lora` block) |
+| | CUDA: official fp8 / nf4 (no NVIDIA host now, memory gcp-for-cuda) |
+| | An Ask workflow; batch runs (plan 74) |
+| never | hosted magic prompt (OpenRouter), Hive safety |
+
+## 7. Open points (defaults taken)
+
+1. Max references: **8** (default) or 20.
+2. Palette with a plain prompt: **wrap into a minimal JSON caption** if CaptionVerifier accepts it (W0); else greyed
+   with "Needs Enhance". Palette on edits: not documented upstream, so t2i only unless W0 shows it works.
+3. Text encoder: **one full entry** (+1.2 GB for the vision tower on t2i) or two entries (language only for t2i).
+4. q/k/v: **split in the vendored module** or a fusing loader.
+5. Variants: **`dev`, then `dev-int8`** the Mac default once its folder exists.
+6. Residency: **both parts resident** or H3 Image's sequence (`alone`, `unload_after`) if the measured peak is high.
+
+## 8. Total
+
+| Item | Hours |
+|---|---|
+| W0 spike | 3 |
+| W1 vendor and port | 14 |
+| W2 stages | 24 |
+| W3 Enhance | 14 |
+| W4 contracts and data | 14 |
+| W5 goldens and measures | 10 |
+| W6 prompt guide | 6 |
+| W7 board, design system, docs | 8 |
+| W8 int8 on disk | 4 |
+| W9 gates, real user test | 3 |
+| **Total** | **≈ 100 h** (96 without W8) |
