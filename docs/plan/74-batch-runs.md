@@ -5,7 +5,7 @@
 Owner, 2026-12-10: "once loaded the model on each run is unmounted?", "yes", "such batch work also work for qwen,
 minimax and ltx etc". alpha.15 row 12.
 
-**Status:** Planned, 2026-12-10. Planning only: this doc, no code.
+**Status:** Backlog (owner, 2026-12-11: "drop it to backlog"); planned 2026-12-10, no code.
 
 **Verdict.** Keep one run per release and add a **prefill**: when studio releases a run, the command also carries
 the graphs of up to 8 of the same user's queued runs on the same model (`prefill`). Before its own sample, the runner

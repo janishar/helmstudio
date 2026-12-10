@@ -273,3 +273,10 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 
 - **SVG uploads** (plan 65 point 9): the user's own .svg into Gallery, sanitised like generated SVGs (+4 h). Owner,
   2026-12-08: "Backlog".
+
+## Batch runs for models that swap parts (owner, 2026-12-11: "drop it to backlog")
+
+- Planned in [plan 74](plan/74-batch-runs.md) (alpha.15 row 12): a released run also carries up to 8 of the user's
+  queued runs on the same model; the runner encodes their prompts first into its node cache, so the text encoder loads
+  once and the transformer stays loaded. About 24 h. Gain mostly MiniMax H3 Image (~42 s a picture, ~30 %); LTX small;
+  H3 video nothing after int8 (plan 71). Pick up with plan 74's defaults.
