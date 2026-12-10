@@ -78,7 +78,9 @@ const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_i
 
 func (r mediaRow) dto() dto.MediaJob {
 	settings := r.Settings
-	if r.Kind == "export" && settings == nil {
+	if r.Kind != "export" { // a mix's settings are its request's, kept to know the same render again (mixer_render.go)
+		settings = nil
+	} else if settings == nil {
 		settings = json.RawMessage("null")
 	}
 	return dto.MediaJob{Settings: settings, ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,

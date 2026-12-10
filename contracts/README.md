@@ -6246,8 +6246,9 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   `<mix> · Master`), never stems. 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
   `Nothing plays: add a clip, or unmute a track.`, `The reference take is gone.`, `A take this mix plays is gone or not
   ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is not for
-  stems`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job); from 1.163 (alpha.15
-  row 8) 409 `Already rendering.` while a render of this mix in the same mode is queued or running (a second click).
+  stems`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job). From 1.163 (alpha.15
+  row 8) the same request (revision, mode, lufs, name) while its render is queued or running answers that job (202) and
+  starts none (a second click); any other request renders on its own.
 - **Progress** (API 1.163): the runner reads ffmpeg's `out_time_us` on each pass (a master's match and loudness
   passes, then each output) and sends `evt.media.progress` with `frames` the seconds rendered so far and `total` the
   passes' whole seconds summed; studio keeps it as `MediaJob.progress` (`frames / total` the share done).

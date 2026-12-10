@@ -4479,7 +4479,7 @@ export interface paths {
          *     in one ZIP (`MediaJob.url` once it succeeded); `send` the stems as audio takes, then a new sequence with each on
          *     its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
          *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, the
-         *     open media jobs limit, or (from 1.163) a render of this mix in the same mode is still open (`Already rendering.`); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
+         *     or the open media jobs limit (from 1.163 the same request while its render is open answers that job, starting none); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
          *     more than 8 tracks.
          */
         post: operations["studioRenderMix"];

@@ -53,10 +53,6 @@ func TestMixRender(t *testing.T) {
 	if job["kind"] != "mix" || job["mode"] != "master" || job["revision"].(float64) != 2 || job["mix_id"] != mix["id"] {
 		t.Fatal(job)
 	}
-	// API 1.163 (alpha.15 row 8): a second click while it renders starts no second render
-	if r := render(map[string]any{"revision": 2, "mode": "master", "lufs": -16}, 409); r["detail"] != "Already rendering." {
-		t.Fatal(r)
-	}
 	_, sent := e.relay()
 	var command struct {
 		Inputs       []map[string]string `json:"inputs"`
@@ -79,6 +75,20 @@ func TestMixRender(t *testing.T) {
 		!strings.Contains(strings.Join(m.Outputs[0].Args, " "), "{match},{loudness},alimiter") {
 		t.Fatalf("%+v", command)
 	}
+	// alpha.15 row 8: the same request while it renders answers that job (a second click starts no render); a request
+	// that differs (lufs, name, a Send to Timeline's mix) renders on its own
+	if again := render(map[string]any{"revision": 2, "mode": "master", "lufs": -16, "name": "Hill final"}, 202); again["id"] != job["id"] {
+		t.Fatal(again)
+	}
+	others := map[string]bool{job["id"].(string): true}
+	for _, body := range []map[string]any{{"revision": 2, "mode": "master", "lufs": -14, "name": "Hill final"},
+		{"revision": 2, "mode": "master", "lufs": -16, "name": "Hill loud"}, {"revision": 2, "mode": "mix"}} {
+		others[render(body, 202)["id"].(string)] = true
+	}
+	if len(others) != 4 || e.count(`SELECT count(*) FROM media_jobs WHERE kind = 'mix' AND status = 'queued'`) != 4 {
+		t.Fatal(others)
+	}
+	e.exec(`UPDATE media_jobs SET status = 'failed' WHERE kind = 'mix' AND id <> $1`, job["id"])
 	jobID := job["id"].(string)
 	prefix := "u/" + userA + "/mixes/" + jobID + "/"
 	e.media(group, userA, jobID, "status", 1, map[string]any{"status": "running"})
