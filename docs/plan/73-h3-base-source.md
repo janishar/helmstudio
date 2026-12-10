@@ -49,11 +49,47 @@ Ref2VA's; H3 Image's text_encoder equals H3's Ref2VA/text_encoder. FL2VA and Ref
 3. No contract version bump: no field added; `stored`'s description now says the off-disk value comes from model.yaml
    (registry.schema.json, contracts/README.md), and the download section describes `links`.
 4. `stored` declared only for the bf16 weights (transformers, text encoder); VAEs left out (not checked).
-5. base-int8 variants unchanged (no source yet). When their repos are published, each gets `source` and the same
-   `links` (H3: FL2VA → ../Ref2VA; H3 Image: text_encoder → ../MiniMax-H3-int8/Ref2VA/text_encoder).
+5. base-int8 variants: sources added 2026-12-11 (§5).
 6. Web unchanged: with `stored: bf16` it already shows `bf16 · int8 at load`.
 
 ## 4. Left open
 
 - A real download of either Base was not run (owner: no weights). First real download is the check.
 - A hand-made Base folder has no sidecars: a download over it re-hashes every file (slow, once).
+
+## 5. base-int8 sources (2026-12-11, `feat/int8-download-source`)
+
+Owner, 2026-12-11: "we will push our converted weights on huggingface", "upload them now"; then these repos as the
+`base-int8` download source. No weights downloaded: HF API listings only; the test uses the fake hub.
+
+| Variant | Repo @ revision | Fetches | Bytes |
+|---|---|---|---|
+| H3 int8 (`MiniMax-H3-int8`) | MiniMaxAI/MiniMax-H3 @ 1cc7549f (`source`, licence must_accept) | model_index.json, FL2VA/model_index.json, Ref2VA/{model_index.json, video_vae, audio_vae, tokenizer, processor} (45 files) | 11,044,150,876 |
+| | Janishar/MiniMax-H3-int8 @ 5b623857 | LICENSE, NOTICE, README.md, FL2VA/transformer, Ref2VA/{transformer, text_encoder} (56 files) | 129,589,679,942 |
+| | total (`source.bytes`) | 101 files; links FL2VA/{text_encoder, video_vae, audio_vae, tokenizer, processor} → ../Ref2VA/… as Base | 140,633,830,818 |
+| H3 Image int8 (`MiniMax-H3-Image-int8`) | MiniMaxAI/MiniMax-H3-Image @ 8ced6006 (`source`, licence must_accept) | model_index.json, modular_model_index.json, processor, scheduler, tokenizer, vae_diffusers (16 files) | 2,359,969,062 |
+| | Janishar/MiniMax-H3-Image-int8 @ d0e57c54 | LICENSE, NOTICE, README.md, transformer_diffusers (17 files) | 33,277,718,020 |
+| | Janishar/MiniMax-H3-int8 @ 5b623857, `dir: MiniMax-H3-int8` | Ref2VA/text_encoder (23 files), into H3 int8's folder | 35,539,342,843 |
+| | total (`source.bytes`) | link text_encoder → ../MiniMax-H3-int8/Ref2VA/text_encoder | 71,177,029,925 |
+
+**H3 Image's text encoder.** The downloader has no fallback that fetches a linked folder from another repo under
+another path (a source's files land at their repo paths). So the text encoder is a source with `dir:
+MiniMax-H3-int8` (API 1.33): it lands where H3 int8 keeps it, files already there at the Hub's hash are kept, and the
+link is always made (its target is fetched by the same plan). The folder is the owner's layout in every case; the
+link's 35.5 GB is never fetched twice. Our repos' stray `.DS_Store` files are left out by the patterns.
+
+**Layout check** (HF listings vs `find` on `~/GenAI/models`, read only): the same paths and sizes, but for
+- H3 int8: the download adds LICENSE, NOTICE and README.md; the local `Ref2VA/.DS_Store` is not fetched. The five
+  FL2VA links are the same.
+- H3 Image int8: the download adds NOTICE and README.md (README from our repo, not the official one). The local
+  `text_encoder` link is absolute (`~/GenAI/models/MiniMax-H3-int8/Ref2VA/text_encoder`), the download's relative.
+
+**Left open**
+- H3 Image int8 fetched alone puts only `Ref2VA/text_encoder` in `MiniMax-H3-int8` (H3 int8 shows partial until it
+  is downloaded, then fetches the rest). Its job removes that folder's unfinished-download marker at its end, also
+  one an H3 int8 download left there.
+- `MiniMax-H3-int8` behind a link to another disk: the plan is refused (a write outside the models folder), where
+  Base would fetch its own copy. Move it back, or remove the link, then download.
+- With H3 int8 present, the H3 Image int8 plan checks its text encoder files against the Hub's hashes (35.5 GB read
+  once when the runner's hash store does not hold them yet).
+- No real download run (owner: no weights).

@@ -883,3 +883,53 @@ def test_a_declared_stored_dtype_stands_in_while_the_files_are_off_disk(pack):
     h3 = models.entry(pack)["variants"][0]
     assert h3["presence"] == "missing"
     assert {c["component"]: c.get("stored") for c in h3["components"]} == {"transformer": "bf16", "te": None}
+
+
+def test_int8_variants_mix_the_official_and_our_repo_and_fetch_a_linked_part_into_its_owner(pack):
+    """Plans 71 and 73: base-int8 of MiniMax H3 takes the unchanged parts from the official repo and the int8 weights
+    from ours, FL linked to Ref; H3 Image int8 fetches H3 int8's text encoder into H3's folder (a source `dir`) when
+    it is not there, then links it, and reuses it when it is."""
+    pack.spec["components"] = {"transformer": {"files": "Ref/transformer/*.safetensors"},
+                               "te": {"files": "Ref/te/*.safetensors"}}  # fmt: skip
+    te = {"Ref/te/x.safetensors": BLOB[:500][::-1], "Ref/te/config.json": b"{}"}
+    ours = {"h3_int8": {"repo": "t/h3-int8", "revision": "main", "allow_patterns": ["FL/transformer/*", "Ref/transformer/*", "Ref/te/*"]},
+            "te": {"repo": "t/h3-int8", "revision": "main", "dir": "H3", "allow_patterns": ["Ref/te/*"]},
+            "img": {"repo": "t/img-int8", "revision": "main", "allow_patterns": ["transformer/*"]}}  # fmt: skip
+    pack.spec["variants"] = {
+        "h3": {"dir": "H3", "source": source("t/h3", ["model_index.json", "Ref/model_index.json"]),
+               "sources": [ours["h3_int8"]], "links": {"FL/te": "../Ref/te"}},
+        "img": {"dir": "Img", "files": {"transformer": "transformer/*.safetensors", "te": "te/*.safetensors"},
+                "source": source("t/img", ["model_index.json"]), "sources": [ours["img"], ours["te"]],
+                "links": {"te": "../H3/Ref/te"}}}  # fmt: skip
+    repos = {"t_h3": Repo({"model_index.json": b"{}", "Ref/model_index.json": b"{}", "Ref/te/x.safetensors": BLOB[:500],
+                           "Ref/transformer/b.safetensors": BLOB[:400]}),
+             "t_h3_int8": Repo(te | {"FL/transformer/a.safetensors": BLOB[:30], "Ref/transformer/b.safetensors": BLOB[:40],
+                                     ".DS_Store": b"x"}),
+             "t_img": Repo({"model_index.json": b"{}", "te/x.safetensors": BLOB[:500]}),
+             "t_img_int8": Repo({"transformer/c.safetensors": BLOB[:20], "README.md": b"int8"})}  # fmt: skip
+    with hub_of(**repos) as hub:
+        api = HfApi(endpoint=hub.url, token=False)
+        items, _, _, links = download.plan(pack, "img", api, Progress())
+        assert [(it.repo, it.dest.name, it.path, it.size) for it in items] == [
+            ("t/img", "Img", "model_index.json", 2),
+            ("t/img-int8", "Img", "transformer/c.safetensors", 20),
+            ("t/h3-int8", "H3", "Ref/te/config.json", 2),
+            ("t/h3-int8", "H3", "Ref/te/x.safetensors", 500),
+        ]
+        assert links == {config.MODELS / "Img/te": "../H3/Ref/te"}
+        assert run(pack, "img", hub=hub) == {"bytes": 524, "files": 4}
+        assert (config.MODELS / "Img/te").readlink().as_posix() == "../H3/Ref/te"
+        assert (config.MODELS / "Img/te/x.safetensors").read_bytes() == BLOB[:500][::-1]  # ours, not the official
+        assert presence(pack) == {"h3": "partial", "img": "present"}
+        items, _, _, links = download.plan(pack, "h3", api, Progress())
+        assert sorted((it.repo, it.path) for it in items) == [
+            ("t/h3", "Ref/model_index.json"), ("t/h3", "model_index.json"), ("t/h3-int8", "FL/transformer/a.safetensors"),
+            ("t/h3-int8", "Ref/te/config.json"), ("t/h3-int8", "Ref/te/x.safetensors"),
+            ("t/h3-int8", "Ref/transformer/b.safetensors")]  # fmt: skip
+        assert links == {config.MODELS / "H3/FL/te": "../Ref/te"}
+        assert run(pack, "h3", hub=hub)["files"] == 4  # its text encoder already there at the Hub's hash
+        assert (config.MODELS / "H3/FL/te").readlink().as_posix() == "../Ref/te"
+        models.delete_variant(pack, "img")  # the link only; H3 complete: the next one links and fetches 2 files
+        assert (config.MODELS / "H3/Ref/te/x.safetensors").is_file()
+        assert run(pack, "img", hub=hub)["files"] == 2
+    assert presence(pack) == {"h3": "present", "img": "present"}
