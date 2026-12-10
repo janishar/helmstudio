@@ -5,11 +5,10 @@ as the pack does (text encoded alone, CPU noise; plan 77 Left open), so they gua
 read the t2i golden as image 1: re-record them after it. Loads real weights (17-26 GB a run, parts in sequence):
 never alongside another process that holds a model.
 
-    uv run --extra torch python tests/test_ideogram_golden.py [case ...] [--variant dev-int8] [--record]
+    uv run --extra torch python tests/test_ideogram_golden.py [case ...] [--record]
     uv run --extra torch pytest -m gpu -s tests/test_ideogram_golden.py
 
---variant dev-int8 (plan 77 W8): the int8 files hold the bytes dev quantizes at load, so the int8 cases must match
-bit for bit. Measured numbers: packs/ideogram/GOTCHAS.md."""
+Variant dev: bf16 files, int8 quantized at load (as Qwen Image). Measured numbers: packs/ideogram/GOTCHAS.md."""
 
 import argparse
 import json
@@ -42,9 +41,8 @@ CASES = {
 
 
 class IdeogramBench(Bench):
-    def __init__(self, variant: str = "dev") -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.variant = variant
         self.workflow = next(w for p in self.packs for w in p.workflows if w["id"] == "ideogram-4-6")
 
     def nodes(self, case: dict) -> dict:
@@ -56,7 +54,7 @@ class IdeogramBench(Bench):
         n["canvas"]["params"] |= {"width": 1024, "height": 1024, "mode": "auto" if refs else "fixed"}
         n["encode"]["params"]["refs"] = [{"image": ref_value(i, r)} for i, r in enumerate(refs, 1)]
         n["decode"]["params"]["snapback"] = case.get("snapback", True)
-        n["model"]["params"] |= {"variant": self.variant, "precision": case.get("precision", "int8")}
+        n["model"]["params"] |= {"variant": "dev", "precision": case.get("precision", "int8")}
         del n["enhance"]  # bypassed: spliced out as studio does (its outputs rewired to the pass-through inputs)
         n["encode"]["in"]["prompt"], n["sample"]["in"]["canvas"] = "prompt.text", "canvas.canvas"
         return n
@@ -100,10 +98,9 @@ def test_matches_the_golden(bench, name):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cases", nargs="*", default=list(CASES), choices=list(CASES))
-    ap.add_argument("--variant", default="dev")
     ap.add_argument("--record", action="store_true")
     args = ap.parse_args()
-    b = IdeogramBench(args.variant)
+    b = IdeogramBench()
     failed = False
     for name in args.cases:
         r = case(b, name, args.record)

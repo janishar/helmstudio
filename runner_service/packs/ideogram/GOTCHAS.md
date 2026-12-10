@@ -28,9 +28,6 @@ phys_footprint per node and `/usr/bin/time -l` for the process). Plan 77 holds t
 - **int8 vs bf16**: the same composition, 21.7 dB apart (t2i). bf16 is no slower on MPS once loaded, but needs ~26 GB.
 - **Snapback** (on by default with references) kept 92.9 % of image 1's pixels exactly in the text edit (mean
   difference 0.53); off: 0.3 % (mean 6.44). Ported from OpenCV to numpy + scipy (no cv2 in the env).
-- **dev-int8** (`make ideogram-int8`, ~15 s, 19 GB): `tools/int8_export.py` with the pack's globs (`layers.*`,
-  `language_model.layers.*`: the real module names). It holds the bytes dev quantizes at load, so its runs equal the
-  int8 goldens bit for bit. It shares the Magic prompt add-on with dev (read from dev's folder, where it downloads).
 - **Licence.** Ideogram 4.6 Non-Commercial: commercial use only under US$1M revenue; a "Model Service" (hosting, API
   or programmatic access for third parties) needs Ideogram's written agreement. A shared deployment that exposes helm
   mcp or the API to others may be one.

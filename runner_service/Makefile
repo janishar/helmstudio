@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 ideogram-int8 ltx-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
+.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 ltx-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -60,16 +60,6 @@ h3-int8: h3
 	$(UV) run --extra torch python tools/int8_export.py "$(INT8_MODELS)/MiniMax-H3-Image/transformer_diffusers" "$(H3I_INT8)/transformer_diffusers" --quantize "*blocks.*"
 	for c in LICENSE model_index.json modular_model_index.json processor scheduler tokenizer vae_diffusers; do cp -R "$(INT8_MODELS)/MiniMax-H3-Image/$$c" "$(H3I_INT8)/"; done
 	ln -sfn "$(H3_INT8)/Ref2VA/text_encoder" "$(H3I_INT8)/text_encoder"
-
-# plan 77 W8: Ideogram 4.6's dev-int8 folder from dev: transformer and text encoder through tools/int8_export.py (the
-# torch loader's quantizer: the same bytes dev quantizes at load), the VAE, tokenizer, configs and licence cloned (APFS
-# cp -c: no extra space, and it outlives the bf16 folder). The magic prompt add-on stays in dev's folder (dev-int8
-# shares it). 19 GB written in ~15 s (35 GB bf16); the bf16 folder stays.
-IG_INT8 := $(INT8_MODELS)/Ideogram-4.6-dev-int8
-ideogram-int8:
-	$(UV) run --extra torch python tools/int8_export.py "$(INT8_MODELS)/Ideogram-4.6-dev/transformer" "$(IG_INT8)/transformer" --quantize "layers.*"
-	$(UV) run --extra torch python tools/int8_export.py "$(INT8_MODELS)/Ideogram-4.6-dev/text_encoder" "$(IG_INT8)/text_encoder" --quantize "language_model.layers.*"
-	for c in vae tokenizer scheduler model_index.json model_licenses; do cp -cR "$(INT8_MODELS)/Ideogram-4.6-dev/$$c" "$(IG_INT8)/"; done
 
 # plan 72: LTX-2.5's int8 files beside the bf16 ones (tools/mlx_int8_export.py: the MLX loader's own quantize, so a
 # load holds the same bytes): the distilled and dev transformers and the Gemma text encoder, ~55 GB written; the bf16

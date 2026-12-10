@@ -7787,12 +7787,11 @@
               "name": "variant",
               "type": "enum",
               "enum": [
-                "dev",
-                "dev-int8"
+                "dev"
               ],
               "default": "dev",
               "label": "Variant",
-              "help": "Dev: Ideogram 4.6, 12 fixed steps. Dev int8: the same, stored int8 (smaller, loads faster); Macs."
+              "help": "Dev: Ideogram 4.6, 12 fixed steps."
             },
             {
               "name": "precision",
@@ -7897,6 +7896,12 @@
               "min": 0,
               "max": 16,
               "when": "len(refs) == 0",
+              "rules": [
+                {
+                  "when": "len(palette) > 0 && len(refs) > 0",
+                  "error": "palette: text to image only, no references or @elements"
+                }
+              ],
               "item": {
                 "hex": {
                   "type": "string",

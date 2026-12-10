@@ -24,7 +24,7 @@ pack's files, tests and measured runs (Sources).
 
 ## Weak at, or not known
 
-- A palette does nothing on an edit (measured): the Palette field is hidden with references [pack]. For a colour
+- A palette does nothing on an edit (measured): the Palette field is hidden with references, and a palette with references or an @element is refused [pack]. For a colour
   change in an edit, write it as a style change ("from brushed steel to pale oak") [docs].
 - More references are slower: about 1.5 min with one, 5 min with eight at 1 MP each [pack].
 - No transparency (references lose alpha), no LoRAs, no looks tiles, no Ask workflow [pack].
@@ -50,7 +50,7 @@ pack's files, tests and measured runs (Sources).
 - `encode.palette`: up to 16 rows `{hex: "#RRGGBB"}`, upper-cased [docs] [pack]. A plain prompt is wrapped into a
   minimal JSON caption with the palette; a JSON prompt gets it as `style_description.color_palette` [pack].
 - `decode.snapback`: on by default with references [docs]. Off for subtle restyles and whole-picture changes [docs].
-- `model.variant`: `dev` | `dev-int8` (the same int8 bytes stored on disk: loads faster, Macs; no download) [pack].
+- `model.variant`: `dev` (bf16 files; int8 is made at load) [pack].
 - `model.precision`: `int8` (default, about 17 GB a run) | `bf16` (about 26 GB, same composition) [pack].
 - `seed.seed`: -1 random [pack]. A new seed re-runs sample and decode only, unless Enhance is on [pack].
 - Quick tiles: elements, variant, No enhance, canvas mode [pack].
@@ -103,7 +103,7 @@ All Mac numbers: M5 Pro 64 GB, torch 2.15 MPS, int8, 1024 x 1024, parts loaded i
 - Edit, one reference: about 91 s (6.6 s a step); two: about 111 s (8.3 s a step), 17 GB [pack].
 - Eight 1 MP references: about 24 s a step, 5 min a run [pack].
 - Enhance: 1-4 min more (one token at a time on the Mac) [pack].
-- bf16: about 26 GB a run [pack]. Weights: dev 35 GB on disk, dev-int8 19 GB, the Magic prompt add-on 2.9 GB [pack].
+- bf16: about 26 GB a run [pack]. Weights: dev 35 GB on disk, the Magic prompt add-on 2.9 GB [pack].
 
 ## Pitfalls
 
