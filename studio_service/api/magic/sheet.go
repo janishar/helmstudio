@@ -34,12 +34,14 @@ type SheetRect struct {
 }
 
 // SheetSpec is a sheet's spec (MagicSheetSpec): the layout it started from and its boxes; on a sheet take also the
-// boxes found on the picture (by box, in order) or layout_off when they did not match.
+// boxes found on the picture (by box, in order) or layout_off when they did not match, and the detail it was drawn
+// with (API 1.163).
 type SheetSpec struct {
 	Layout    string      `json:"layout"`
 	Boxes     []SheetBox  `json:"boxes"`
 	Found     []SheetRect `json:"found,omitempty"`
 	LayoutOff bool        `json:"layout_off,omitempty"`
+	Detail    string      `json:"detail,omitempty"`
 }
 
 // SheetLayouts are the layouts a spec starts from, by kind (characters pick one; a prop's and a place's is their own).

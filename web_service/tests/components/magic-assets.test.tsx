@@ -244,6 +244,88 @@ describe("assets", () => {
     expect(rows.some((t) => /^Voice|^Make sheet/.test(t))).toBe(false);
   });
 
+  it("a sheet made elsewhere (the Assistant, helm mcp) shows its own settings; Redraw sheet reuses them (API 1.163)", async () => {
+    const { FAKE_KINDS } = await import("@/lib/magic-standard");
+    const { remember } = await import("@/lib/take-cache");
+    const image = FAKE_KINDS.kinds.find((k) => k.kind === "image")!;
+    studio.kinds = {
+      ...FAKE_KINDS,
+      kinds: FAKE_KINDS.kinds.map((k) =>
+        k === image
+          ? {
+              ...k,
+              models: [
+                ...k.models,
+                { ...k.models[0], workflow_id: "h3-image", name: "H3", family: "h3" },
+              ],
+            }
+          : k,
+      ),
+    };
+    remember([
+      {
+        id: "umb-sheet",
+        kind: "image",
+        width: 1024,
+        height: 1536,
+        made_with: { workflow_id: "h3-image", inputs: { "model.variant": "base" } },
+      } as never,
+    ]);
+    const box = (name: string, x: number) => ({
+      name,
+      tags: [],
+      pose: name,
+      x,
+      y: 0,
+      w: 0.5,
+      h: 1,
+    });
+    seedSample();
+    studio.boards[0].docs[0].assets = studio.boards[0].docs[0].assets.map((a) =>
+      a.id === "umbrella"
+        ? {
+            ...a,
+            sheet: ["umb-sheet", ...a.sheet],
+            views: { "umb-sheet": "Prop sheet" },
+            specs: {
+              "umb-sheet": {
+                layout: "prop",
+                boxes: [box("Front", 0), box("Clasp", 0.5)],
+                detail: "the brass clasp",
+              },
+            },
+          }
+        : a,
+    );
+    render(<MagicBoard />);
+    await screen.findByRole("toolbar", { name: "Board tools" });
+    await act(async () => {});
+    fireEvent.doubleClick(screen.getByRole("button", { name: "Asset @red-umbrella, Prop" }));
+    const dlg = screen.getByRole("dialog", { name: /Prop · @red-umbrella/ });
+    expect(
+      (within(dlg).getByRole("combobox", { name: "Sheet model" }) as HTMLSelectElement).value,
+    ).toBe("h3-image");
+    expect(within(dlg).getByRole("button", { name: /^1024 × 1536/ })).toBeTruthy();
+    expect((within(dlg).getByRole("textbox", { name: "Detail" }) as HTMLInputElement).value).toBe(
+      "the brass clasp",
+    );
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Redraw sheet/ }));
+    await waitFor(() =>
+      expect(studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body).toMatchObject({
+        views: [],
+        model: "h3-image",
+        width: 1024,
+        height: 1536,
+        detail: "the brass clasp",
+        spec: { layout: "prop", boxes: [{ name: "Front" }, { name: "Clasp" }] },
+      }),
+    );
+    const sent = studio.calls.filter((c) => c.path.endsWith("/views")).at(-1)?.body as {
+      spec: Record<string, unknown>;
+    };
+    expect(sent.spec).not.toHaveProperty("detail");
+  });
+
   it("an asset opened shows where it is used, lit on a small board", async () => {
     await board();
     fireEvent.doubleClick(screen.getByRole("button", { name: "Asset @mara, Character" }));

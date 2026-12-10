@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.162.0
+  version: 1.163.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -11040,8 +11040,8 @@ components:
         note: {type: string, maxLength: 4000}
         imported_from: {type: string, maxLength: 80, description: 'the take or Element it was copied from, for the record only'}
         views: {type: object, maxProperties: 50, additionalProperties: {type: string, minLength: 1, maxLength: 40}, description: 'from 1.83: names of sheet takes by take id ("Front", "Side"); only takes on its sheet. From 1.127 a take named `Turnaround`, `Prop sheet` or `Place sheet` is a sheet: a reference only, never a first or last frame (contracts/README.md, Magic: sheets and the Look book)'}
-        spec: {$ref: '#/components/schemas/MagicSheetSpec', description: 'from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found` or `layout_off`); absent: its kind''s default (contracts/README.md, Magic: sheets)'}
-        specs: {type: object, maxProperties: 50, additionalProperties: {$ref: '#/components/schemas/MagicSheetSpec'}, description: 'from 1.128, studio''s: each sheet take''s spec as drawn, with `found` or `layout_off`, by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind''s default spec'}
+        spec: {$ref: '#/components/schemas/MagicSheetSpec', description: 'from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found`, `layout_off` or `detail`; from 1.163 studio sets it to a first sheet''s boxes when that sheet lands, so a redraw keeps them); absent: its kind''s default (contracts/README.md, Magic: sheets)'}
+        specs: {type: object, maxProperties: 50, additionalProperties: {$ref: '#/components/schemas/MagicSheetSpec'}, description: 'from 1.128, studio''s: each sheet take''s spec as drawn, with `found` or `layout_off` (and from 1.163 `detail`), by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind''s default spec'}
     MagicSheetBox:
       type: object
       required: [name, tags, pose, x, y, w, h]
@@ -11076,6 +11076,7 @@ components:
         boxes: {type: array, minItems: 1, maxItems: 12, items: {$ref: '#/components/schemas/MagicSheetBox'}}
         found: {type: array, minItems: 1, maxItems: 12, items: {$ref: '#/components/schemas/MagicSheetRect'}, description: 'studio''s, on a drawn sheet: each box where it was really drawn (by box, in order); a frame''s cut is this box'}
         layout_off: {type: boolean, description: 'studio''s, on a drawn sheet: true when the panels found did not match the boxes (count or sizes); its panels send the whole picture, the app offers Redraw'}
+        detail: {type: string, minLength: 1, description: 'from 1.163, studio''s, on a drawn sheet: the key detail it was drawn with (make_views `detail`); the asset dialog shows it again'}
     MagicSheetLayout:
       type: object
       required: [id, name, kind, spec, made_at]
