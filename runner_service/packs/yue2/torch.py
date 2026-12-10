@@ -3,7 +3,8 @@ YuE2Pipeline runs a request (pipeline.py: plan, generate_semantic, synthesize, d
 the pack and kept by the runner's residency manager:
 
 - compose: the ABC plan (Plan Full or Melody; up to 5,500 tokens), then the semantic tokens (25 a second, up to 18,500:
-  12:20), both with yue2.sampling.generate_tokens on the 3B model; a cancel point and a progress step every token. The
+  12:20, or a lower Length: compose.seconds, plan 75), both with yue2.sampling.generate_tokens on the 3B model; a
+  cancel point and a progress step every token. The
   budgets are model.yaml `sampling` (owner, 2026-12-09: the maximum limits as tested); lyrics that leave them no room
   in the 24,576-token context are refused before the weights load ("Lyrics too long for YuE2", plan_budget). A cap
   hit still makes a song (logged "cut at cap"; plan 69 decision 8). A wired `score` (a cover's transcription, an
@@ -148,6 +149,15 @@ def generation_config(model):
     return GenerationConfig.from_dict(model.pack.spec["sampling"])
 
 
+def with_length(config, seconds: float):
+    """The config with the song cap lowered to a Length (compose.seconds, 25 tokens a second, plan 75); Auto (0) and a
+    Length past the pack's cap keep the pack's cap."""
+    if not seconds or seconds <= 0:
+        return config
+    cap = min(round(seconds * 25), config.semantic.max_tokens)
+    return replace(config, semantic=replace(config.semantic, max_tokens=cap))
+
+
 TOO_LONG = "Lyrics too long for YuE2"
 
 
@@ -285,7 +295,8 @@ def compose(ctx, params: dict, inputs: dict) -> dict:
     style, plan, cfg = inputs["prompt"].strip(), params["plan"], params["guidance"] or None
     if not style:
         raise RunError(f"{ctx.node}: describe the song (language, genre, instruments, voice, tempo)")
-    tok, config = tokenizer(model.folder("model")), generation_config(model)
+    tok = tokenizer(model.folder("model"))
+    config = with_length(generation_config(model), params.get("seconds") or 0)  # plan 75: the run's song cap
     abc_cap = config.abc.max_tokens
     if score is not None and plan != "off":
         plan = wired_plan(score, plan)
