@@ -449,3 +449,31 @@ def test_a_pth_counts_its_bytes_as_fp32_at_the_dtype_with_no_transient(tmp_path,
     m = pth_pack(tmp_path, monkeypatch, types.SimpleNamespace())
     size = (tmp_path / "models/Tiny/w.pth").stat().st_size
     assert m.gb("c") == (size // 4 * 2 / 2**30, 0.0)
+
+
+def test_a_stored_int8_build_loads_as_the_bf16_file_quantized_at_load(tmp_path):
+    """plan 71: tools/int8_export.py writes X.weight I8 + X.weight_scale; the loader reads them as they are and holds
+    the bytes it makes from the bf16 file; a bake there fails the run."""
+    import subprocess
+    import sys
+
+    torch.manual_seed(0)
+    ref = Tiny().to(torch.bfloat16)
+    src, out = tmp_path / "bf16", tmp_path / "int8"
+    src.mkdir()
+    save_file({k: v for k, v in ref.state_dict().items() if k != "freqs"}, str(src / "model.safetensors"))
+    (src / "config.json").write_text("{}")
+    tool = pack.PACKS.parent / "tools" / "int8_export.py"
+    subprocess.run([sys.executable, str(tool), str(src), str(out), "--quantize", "blocks.*", "--device", "cpu"],
+                   check=True, capture_output=True)  # fmt: skip
+    h = pack.header(out / "model.safetensors")
+    assert h["blocks.0.weight"]["dtype"] == "I8" and h["blocks.0.weight_scale"]["dtype"] == "F32"
+    assert h["head.weight"]["dtype"] == "BF16" and (out / "config.json").exists()
+    kw = {"dev": "cpu", "dtype": None}
+    want = lt.load(meta_tiny(), [src / "model.safetensors"], quantize=lambda n: n.startswith("blocks."), **kw)
+    got = lt.load(meta_tiny(), [out / "model.safetensors"], **kw)  # no quantize glob: the header decides
+    assert isinstance(got.blocks[0], lt.Int8Linear) and type(got.head) is nn.Linear
+    for k, v in want.state_dict().items():
+        assert torch.equal(got.state_dict()[k], v), k
+    with pytest.raises(lt.RunError, match="not available on stored int8 weights \\(blocks.0\\)"):
+        lt.load(meta_tiny(), [out / "model.safetensors"], bake={"blocks.0": []}, **kw)
