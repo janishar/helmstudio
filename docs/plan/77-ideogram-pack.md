@@ -8,7 +8,8 @@ encoder int8, unload, transformer int8, unload, VAE) 83.5 s / 15.1 GB. Also: "id
 you noted them" (yes: §4). alpha.15 row 16. Planning only: this doc, its index row and the release row. No code, no
 board drawn yet.
 
-**Status:** Planned, 2026-12-11; W0 spike done the same day (§5 W0, §7, Left open).
+**Status:** Planned, 2026-12-11; W0 spike done the same day (§5 W0, §7, Left open); W1, W2 and W4's contract part
+built the same day on `feat/ideogram-pack` (§5 W1, W2 results, Left open). Next: W3, the rest of W4, W5-W9.
 
 **Verdict.** A new torch pack `ideogram` (family `ideogram-4-6`, workflow `ideogram-4-6`, title "Ideogram 4.6",
 `action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
@@ -178,6 +179,31 @@ Check: our module vs the official fused one in bf16, same seed, ≥ 30 dB.
 `canvas`, `encode` (text taps layers 0, 3, … 35; 13 hidden states; reference tokens through the VAE; token budget fit),
 `sample`, `decode` (snapback), `build`, `rename`, `load_component` for the VAE, Cond and Latent dataclasses as Qwen's.
 
+**W1-W2 results** (2026-12-11, `packs/ideogram`, 9d25a7ad). Built as planned, with these facts:
+
+- `patches/mps.diff` holds the MPS schedule, the split q/k/v, no mask for one sample, and snapback ported to numpy +
+  scipy (OpenCV's 4 calls): 69-71 dB against the official cv2 output on the W0 edits (at most 1 level apart, 98-99 %
+  of pixels equal). One fix past a straight port: with nothing changed, scipy's distance transform measures to the
+  image border (OpenCV answers "far"), so an empty core now restores the whole reference.
+- The VAE needs no `load_component`: `rename` uses Ideogram's own key rewrite and `tensor_hook` makes the mid
+  attention's 2-D weights 4-D. Every checkpoint key lands in its meta module (tests/test_ideogram.py, real headers).
+- quantize globs are the real names: `layers.*` (transformer, 272 Linears split) and `language_model.layers.*`
+  (W8's `int8_export.py` takes these, not `transformer_blocks*` / `*.language_model.layers.*`).
+- Real runs, M5 Pro 64 GB, int8, 1024², seed 42, through graph.run with a real residency manager (cold start):
+
+| Run | Time | Steps | Footprint peak |
+|---|---|---|---|
+| t2i (encode 5.8 s, sample incl. transformer load 62.2 s, decode 5.7 s) | 73.8 s | 5.1 s/step | 16.5 GB sampled, 18.6 GB process peak |
+| edit, 1 reference ("HELMSTUDIO" → "IDEOGRAM", red scarf; snapback kept 92.9 % of pixels) | 91.1 s | 6.6 s/step | 17.3 GB |
+| edit, 2 references (the hat from image 2 on the fox) | 111.1 s | 8.3 s/step | 17.2 GB |
+| t2i with a 5-colour palette | 72.6 s | 5.1 s/step | 17.1 GB |
+
+- **Parity**: with the official full-length text encoding and device noise, the pack's PNG is bit-identical to the W0
+  official run (inf dB): split q/k/v, no mask, int8, sampling and decode are exact. The pack encodes the text tokens
+  alone (Left open): text features differ by bf16 noise (0.2 % relative), and that drift gives 23.2 dB against the
+  official image, same composition.
+- Memory plan (models fixture): int8 17.13 GB, bf16 25.49 GB at 1024² (`peak_gb` fitted from these runs).
+
 ### W3. Enhance (≈ 14 h)
 
 The add-on, HookedLora on the resident text encoder (on only while generating), t2i two calls and edit one call with
@@ -265,6 +291,29 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
   conversion) to numpy + scipy.ndimage (scipy 1.18 is in the env), checked against the official output (≥ 40 dB) in
   W1; no new dependency. Fallback if it falls short: `opencv-python-headless` in the runner env.
 - **Vendoring** leaves out the package `__init__` (it imports peft, bitsandbytes, requests via the hosted paths).
+- **Text encoded alone** (W2, my call): encode runs Qwen3-VL over the prompt's tokens only, not the whole packed
+  sequence the official pipeline feeds it (text + 4096 image slots at 1 MP); the causal mask makes the result the same
+  up to bf16 noise, encode no longer depends on the canvas (a new size re-runs sample only) and it is ~3 s faster.
+  Cost: 23.2 dB against the official pixels instead of bit-identical. Switching back is a few lines in `encode` if the
+  goldens (W5) should match upstream exactly.
+- **Noise from a CPU generator** (plan §2), so pixels repeat across devices; the official pipeline draws on the device.
+- **Palette as rows** (W4): the registry has no array-of-strings param, so `encode.palette` is rows of `{hex}` (0-16,
+  `#RRGGBB`, upper-cased by the runner); W7's swatch widget is picked from that shape. Hidden with references by
+  `when: "len(refs) == 0"`; Snapback shown only with them by `when: "len(encode.refs) > 0"` (the board's I2/I3 redraw
+  still stands).
+- **Studio layout** (W4): quick `elements`, `model.variant`, `canvas.mode`; inspector Canvas (width, height), Edit
+  (snapback), Colour (palette), Quality (precision, seed). The board's Quality also lists Variant, but a path may sit
+  in one place only (`studio_duplicate`): Variant stays the quick chip. No Enhance node yet: W3 adds it (nodes,
+  workflow and palette fixtures change then).
+- **Reference budget**: references over 20,480 tokens are scaled down alike (2 % under the bound each try) instead of
+  refused; a side under 256 px or past 6:1 after that is refused `image <n>: …`.
+- **assistant.md and recipes** are minimal now (every pack must have them: tests/test_guides.py); W6 writes the guide.
+  The `wording` lines (role "Use {tag} as {layout}.", role_view "{name} is from {tag}.", …) are mine, from
+  docs/prompting.md's "image N" rule: W6 to review.
+- **Devices**: the runtime publishes on `mps` only (CUDA untested; fp8/nf4 is the backlog's).
+- The kind table also feeds web `lib/mentions.ts` (a fourth reader of refs.ts's `FIRST_REF_CANVAS`, now a Map).
+- Runner gates ran on the main checkout's torch venv from the worktree (`make test`'s own `uv run` would build a new
+  venv): `tests/test_plugin_runs.py` fails 4 there with or without this change.
 - Spike outputs and script are not kept in the repo (they ran from a scratch folder against
   `~/GenAI/ideogram-test`); W5 records the goldens.
 
