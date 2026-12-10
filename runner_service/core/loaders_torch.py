@@ -483,9 +483,10 @@ def load(
     fp8 = {name.rpartition(".")[0] for h in headers.values() for k, t in h.items()
            if t["dtype"].startswith("F8") and len(t["shape"]) == 2
            and (name := rename(k)) is not None and name.endswith(".weight")}  # fmt: skip
-    # plan 71: a stored int8 build (tools/int8_export.py): X.weight I8 + X.weight_scale, read as they are
+    # plan 71: a stored int8 build (tools/int8_export.py): X.weight I8 + X.weight_scale, read as they are; not a file
+    # whose scale the pack's rename drops (LTX's DmitryDB ConvRot: its tensor_hook dequantizes the weight)
     i8 = {name.rpartition(".")[0] for h in headers.values() for k, t in h.items()
-          if t["dtype"] == "I8" and len(t["shape"]) == 2 and f"{k}_scale" in h
+          if t["dtype"] == "I8" and len(t["shape"]) == 2 and f"{k}_scale" in h and rename(f"{k}_scale") is not None
           and (name := rename(k)) is not None and name.endswith(".weight")}  # fmt: skip
     for parent_name, parent in list(module.named_modules()):
         for child_name, child in list(parent.named_children()):
