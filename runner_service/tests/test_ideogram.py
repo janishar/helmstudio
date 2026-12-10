@@ -134,8 +134,40 @@ def test_snapback_restores_what_did_not_change():
     assert (got[120:136, 120:136] > 200).all()  # the edit kept
 
 
+def test_magic_prompt_hooks_add_the_lora_only_inside_the_block():
+    """hooked: out + B(A(x)) · alpha / r on each target (by the flat parameter names lora_name gives), gone after."""
+    torch.manual_seed(0)
+    te = torch.nn.Sequential(torch.nn.Linear(8, 8), torch.nn.Linear(8, 4))
+    key = ig.LORA_PREFIX + "1.lora_{}.weight"
+    a, b = torch.randn(2, 8), torch.randn(4, 2)
+    assert ig.rename("magic_prompt", key.format("A")) == "lora.1__A"
+    mp = types.SimpleNamespace(lora={ig.lora_name(key.format("A")): a, ig.lora_name(key.format("B")): b})
+    x = torch.randn(3, 8)
+    plain = te(x)
+    with ig.hooked(te, mp, 0.25):
+        assert torch.allclose(te(x), plain + (te[0](x) @ a.T @ b.T) * 0.25, atol=1e-5)
+    assert torch.equal(te(x), plain)
+    with pytest.raises(RunError, match="magic_prompt: unknown key"):
+        ig.rename("magic_prompt", "base_model.model.model.x.weight")
+
+
+def test_auto_canvas_takes_the_brief_aspect_at_the_canvas_area():
+    cv = {"mode": "auto", "width": 1024, "height": 1024}
+    assert ig.auto_canvas(cv, "16:9") == {"width": 1360, "height": 768, "mode": "fixed"}
+    assert ig.auto_canvas(cv, "9:16") == {"width": 768, "height": 1360, "mode": "fixed"}
+    assert ig.auto_canvas(cv, "10:1") == {"width": 2496, "height": 416, "mode": "fixed"}  # at most 6:1
+    assert ig.auto_canvas(cv, "auto") == cv and ig.auto_canvas(cv, None) == cv
+
+
+def test_enhance_refuses_an_empty_prompt_before_loading():
+    ctx = types.SimpleNamespace(node="enhance", component=lambda *a: pytest.fail("loaded"))
+    cv = {"mode": "auto", "width": 1024, "height": 1024}
+    with pytest.raises(RunError, match="enhance: empty prompt"):
+        ig.enhance(ctx, {}, {"prompt": " ", "model": None, "canvas": cv, "seed": 1})
+
+
 @pytest.mark.skipif(not (ROOT / "vae").is_dir(), reason="the Ideogram-4.6-dev weights are not on this host")
-@pytest.mark.parametrize("component", ["transformer", "text_encoder", "vae"])
+@pytest.mark.parametrize("component", ["transformer", "text_encoder", "vae", "magic_prompt"])
 def test_every_checkpoint_key_has_its_place(component):
     """The real headers against the meta module (no weights read): every key renamed into a parameter or buffer of
     the right shape (the VAE's 2-D attention weights through tensor_hook), and every parameter filled."""
@@ -144,7 +176,8 @@ def test_every_checkpoint_key_has_its_place(component):
     names = dict(meta.named_parameters()) | dict(meta.named_buffers())
     hook = ig.tensor_hook(component, model) or (lambda n, t: t)
     keys = {}
-    for p in sorted(ROOT.glob(f"{component}/*.safetensors")):
+    files = "magic_prompt_lora" if component == "magic_prompt" else component
+    for p in sorted(ROOT.glob(f"{files}/*.safetensors")):
         for k, t in pack.header(p).items():
             keys[ig.rename(component, k)] = list(hook(ig.rename(component, k), torch.empty(t["shape"], device="meta")).shape)  # fmt: skip
     assert not set(keys) - set(names)

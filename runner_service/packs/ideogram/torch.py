@@ -1,5 +1,5 @@
 """Ideogram 4.6 Dev stages on torch: the official pipeline (vendor/, Ideogram4_6Pipeline.__call__ at commit 8d4685de)
-split into canvas, encode, sample and decode, every component loaded by the core loader (plan 77).
+split into enhance, canvas, encode, sample and decode, every component loaded by the core loader (plan 77).
 
 Same settings as the official pipeline: the chat-formatted prompt (with the generation prompt only without
 references) through Qwen3-VL's language model, its hidden states at layers 0, 3, … 35 stacked; references snapped to
@@ -10,17 +10,24 @@ changing the result: the text encoder reads the text tokens only (the causal mas
 irrelevant to them), the noise comes from a CPU generator (the same seed, the same noise on every device), the vendor
 patches (VENDORED.md: MPS schedule, split q/k/v, no mask for one sample, snapback without OpenCV), and references over
 the 20,480-token budget are scaled down to fit instead of refused. A palette (text to image only) wraps a plain prompt
-into the minimal JSON caption (plan 77 W0) or is merged into a JSON prompt's style_description."""
+into the minimal JSON caption (plan 77 W0) or is merged into a JSON prompt's style_description. Enhance is the
+official local magic prompt (W3): its LoRA hooked onto the loaded text encoder only while it generates, the prompts
+built and the answers parsed as the LoRA was trained (vendor/ideogram4/lora_magic_prompt.py); nothing is sent out."""
 
 import json
+import logging
+import math
 import re
+import struct
 import sys
+import time
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
 import accelerate
 import torch
+import torch.nn.functional as F
 from PIL import Image
 
 from core.graph import RunError
@@ -37,6 +44,12 @@ from ideogram4.constants import (
     QWEN3_VL_ACTIVATION_LAYERS,
 )
 from ideogram4.latent_norm import get_latent_norm
+from ideogram4.lora_magic_prompt import (
+    DEFAULT_MAX_NEW_TOKENS,
+    expand_as_trained,
+    load_system_prompts,
+    lowest_terms_aspect,
+)
 from ideogram4.modeling_ideogram4_6 import Ideogram4_6Config, Ideogram4_6Transformer
 from ideogram4.sampler_configs import PRESETS_4_6
 from ideogram4.scheduler import get_schedule_for_resolution, make_step_intervals
@@ -54,6 +67,10 @@ MAX_PIXELS = 4096 * 4096
 MIN_SIDE, MAX_SIDE, MAX_RATIO = 256, 8192, 6
 AE_CHANNELS = 32
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+LORA_DIR = "magic_prompt_lora"  # the add-on's folder in the variant's (the official repo's layout)
+LORA_PREFIX = "base_model.model.model."  # PEFT's wrapper, then the generator's `model`: the text encoder
+
+log = logging.getLogger(__name__)
 
 
 @dataclass
@@ -75,8 +92,22 @@ class Latent:
 # --- components
 
 
+def lora_name(key: str) -> str:
+    """An adapter key `base_model.model.model.<module>.lora_A.weight` → its MagicPrompt.lora entry `<module with __
+    for .>__A` (a parameter name holds no dot)."""
+    path, part, _ = key[len(LORA_PREFIX) :].rsplit(".", 2)
+    return f"{path.replace('.', '__')}__{part[-1]}"
+
+
 def rename(component: str, key: str) -> str | None:
-    """The diffusers VAE keys → Ideogram's AutoEncoder (its own convert_diffusers_state_dict, key by key)."""
+    """The diffusers VAE keys → Ideogram's AutoEncoder (its own convert_diffusers_state_dict, key by key); the magic
+    prompt's adapter keys → MagicPrompt's flat parameters (lm_head as it is)."""
+    if component == "magic_prompt":
+        if key.startswith(LORA_PREFIX) and key.endswith((".lora_A.weight", ".lora_B.weight")):
+            return f"lora.{lora_name(key)}"
+        if key == "lm_head.weight":
+            return key
+        raise RunError(f"magic_prompt: unknown key {key}")
     if component == "vae":
         if (name := _rewrite_diffusers_key(key)) is None:
             raise RunError(f"vae: unknown key {key}")
@@ -93,9 +124,33 @@ def tensor_hook(component: str, model):
     )
 
 
+class MagicPrompt(torch.nn.Module):
+    """The magic prompt add-on: the language-model head the text encoder is stored without, and the LoRA's A and B
+    per target module (`lora` keys from lora_name), hooked onto the text encoder by `hooked` while it generates."""
+
+    def __init__(self, shapes: dict, vocab: int, hidden: int) -> None:
+        super().__init__()
+        self.lm_head = torch.nn.Linear(hidden, vocab, bias=False)
+        self.lora = torch.nn.ParameterDict(
+            {n: torch.nn.Parameter(torch.empty(shape), requires_grad=False) for n, shape in shapes.items()}
+        )
+
+
+def safetensors_shapes(path: Path) -> dict:
+    with open(path, "rb") as f:
+        header = json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
+    return {k: v["shape"] for k, v in header.items() if k != "__metadata__"}
+
+
 def build(component: str, model):
     """The component on the meta device (buffers made in __init__, the rotary frequencies, stay real float32)."""
     folder = model.folder(component)
+    if component == "magic_prompt":
+        lora = folder / LORA_DIR
+        shapes = {lora_name(k): s for k, s in safetensors_shapes(lora / "adapter_model.safetensors").items()}
+        vocab, hidden = safetensors_shapes(lora / "lm_head.safetensors")["lm_head.weight"]
+        with torch.device("meta"):
+            return MagicPrompt(shapes, vocab, hidden)
     with accelerate.init_empty_weights(include_buffers=False):
         if component == "transformer":
             return Ideogram4_6Transformer(Ideogram4_6Config())
@@ -171,6 +226,146 @@ def check_canvas(params: dict, wired: set, models: dict) -> str | None:
 
 def canvas(ctx, params: dict, inputs: dict) -> dict:
     return {"canvas": {"width": params["width"], "height": params["height"], "mode": params["mode"]}}
+
+
+# --- enhance (the local magic prompt)
+
+
+@lru_cache(maxsize=1)
+def magic_tools(lora: Path):
+    """The processor, sampling settings and system prompts the LoRA was trained with (its own folder)."""
+    from transformers import AutoProcessor, GenerationConfig
+
+    config = GenerationConfig.from_pretrained(lora)
+    config.max_new_tokens = DEFAULT_MAX_NEW_TOKENS  # the cap upstream serves it with (one config, no extra kwargs)
+    return AutoProcessor.from_pretrained(lora), config, load_system_prompts(str(lora))
+
+
+class hooked:
+    """The LoRA on the text encoder for the `with` block: each target module's output plus B(A(x)) · alpha / r, as
+    upstream's HookedLora (PEFT cannot wrap Int8Linear); the hooks are gone after it, so encode reads the plain
+    encoder."""
+
+    def __init__(self, te, mp: MagicPrompt, scale: float) -> None:
+        self.te, self.mp, self.scale = te, mp, scale
+
+    def __enter__(self):
+        def hook(a, b):
+            return lambda module, args, out: (out + F.linear(F.linear(args[0].to(a.dtype), a), b) * self.scale).to(
+                out.dtype
+            )
+
+        names = {n[: -len("__A")] for n in self.mp.lora if n.endswith("__A")}
+        self.handles = [
+            self.te.get_submodule(n.replace("__", ".")).register_forward_hook(
+                hook(self.mp.lora[f"{n}__A"], self.mp.lora[f"{n}__B"]))
+            for n in sorted(names)
+        ]  # fmt: skip
+        return self
+
+    def __exit__(self, *exc) -> None:
+        for h in self.handles:
+            h.remove()
+
+
+class _Tokens:
+    """A cancel point per generated token, progress every 16 (one bar over the whole enhance)."""
+
+    def __init__(self, ctx, start: int, done: list) -> None:
+        self.ctx, self.start, self.done = ctx, start, done
+
+    def __call__(self, input_ids, scores, **kwargs) -> bool:
+        self.ctx.check()
+        n = self.done[0] + input_ids.shape[1] - self.start
+        if n % 16 == 0:
+            self.ctx.progress(min(n, DEFAULT_MAX_NEW_TOKENS), DEFAULT_MAX_NEW_TOKENS, "enhancing")
+        return False
+
+
+class _Failed(Exception):
+    """A failure inside generation, passed through the parsers' except as itself."""
+
+
+def auto_canvas(cv: dict, ratio: str | None) -> dict:
+    """The brief's aspect at the canvas's area on the 16 px grid (auto, text to image); else the canvas as it is."""
+    try:
+        w, h = (int(x) for x in str(ratio).split(":"))
+        r = min(max(w / h, 1 / MAX_RATIO), MAX_RATIO)
+    except ValueError, ZeroDivisionError:
+        return dict(cv)
+    area = cv["width"] * cv["height"]
+    height = max(MIN_SIDE, round(math.sqrt(area / r) / GRID) * GRID)
+    width = max(MIN_SIDE, round(height * r / GRID) * GRID)
+    return {"width": width, "height": height, "mode": "fixed"}
+
+
+@torch.no_grad()
+def enhance(ctx, params: dict, inputs: dict) -> dict:
+    from transformers import Qwen3VLForConditionalGeneration, StoppingCriteriaList
+
+    prompt, model, cv, seed = inputs["prompt"], inputs["model"], inputs["canvas"], inputs["seed"]
+    if not prompt.strip():
+        raise RunError(f"{ctx.node}: empty prompt")
+    images = [r["image"].convert("RGB") for r in params.get("refs") or []]
+    mp = ctx.component(model, "magic_prompt")  # first: a missing add-on fails here with its title
+    te = ctx.component(model, "text_encoder")
+    lora = model.folder("magic_prompt") / LORA_DIR
+    processor, config, system = magic_tools(lora)
+    scale = json.loads((lora / "adapter_config.json").read_text())
+    scale = scale["lora_alpha"] / scale["r"]
+    with accelerate.init_empty_weights():
+        gen = Qwen3VLForConditionalGeneration(te.config)
+    gen.model, gen.lm_head = te, mp.lm_head
+    gen.eval()
+    torch.manual_seed(seed)
+    answers, done = [], [0]
+
+    def generate(system_prompt: str, content: list) -> str:
+        try:
+            return generated(system_prompt, content)
+        except RuntimeError as e:  # the device's (out of memory): not a parse error below
+            raise _Failed() from e
+
+    def generated(system_prompt: str, content: list) -> str:
+        turns = [{"role": "system", "content": system_prompt}, {"role": "user", "content": content}]
+        batch = processor.apply_chat_template(turns, add_generation_prompt=True, tokenize=True, return_dict=True,
+                                              return_tensors="pt").to(ctx.device)  # fmt: skip
+        n_in = batch["input_ids"].shape[1]
+        t = time.monotonic()
+        out = gen.generate(**batch, generation_config=config,
+                           stopping_criteria=StoppingCriteriaList([_Tokens(ctx, n_in, done)]))  # fmt: skip
+        new = out[0, n_in:]
+        done[0] += len(new)
+        log.info("enhance: %d prompt tokens, %d new in %.0f s", n_in, len(new), time.monotonic() - t)
+        eos = config.eos_token_id if isinstance(config.eos_token_id, list) else [config.eos_token_id]
+        if len(new) >= DEFAULT_MAX_NEW_TOKENS and int(new[-1]) not in eos:
+            raise RunError(f"{ctx.node}: the magic prompt ran past {DEFAULT_MAX_NEW_TOKENS} tokens")
+        answers.append(processor.decode(new, skip_special_tokens=True))
+        return answers[-1]
+
+    # auto without references: the brief picks the aspect (its system prompt: never "auto"); else the canvas's own
+    aspect = "auto" if cv["mode"] == "auto" else lowest_terms_aspect(cv["width"], cv["height"])
+    ctx.progress(0, DEFAULT_MAX_NEW_TOKENS, "enhancing")
+    try:
+        with hooked(te, mp, scale):
+            caption = expand_as_trained(generate, system, lambda im: {"type": "image", "image": im}, prompt, aspect,
+                                        images).caption  # fmt: skip
+    except _Failed as e:
+        raise e.__cause__ from None
+    except (RuntimeError, json.JSONDecodeError) as e:  # the vendored parsers' refusals
+        log.warning("magic prompt answer without a caption: %s", (answers or [""])[-1][-2000:])
+        raise RunError(f"{ctx.node}: the magic prompt gave no caption") from e
+    if issues := verifier().verify_raw(caption):
+        log.warning("magic prompt caption refused (%s): %s", issues[0], caption[:2000])
+        raise RunError(f"{ctx.node}: the magic prompt gave no valid caption ({issues[0]})")
+    ctx.progress(DEFAULT_MAX_NEW_TOKENS, DEFAULT_MAX_NEW_TOKENS, "enhancing")
+    if images or cv["mode"] != "auto":
+        return {"text": caption, "canvas": dict(cv)}
+    try:
+        ratio = json.loads(answers[0].strip().removeprefix("```json").removesuffix("```")).get("aspect_ratio")
+    except json.JSONDecodeError, AttributeError:
+        ratio = None
+    return {"text": caption, "canvas": auto_canvas(cv, ratio)}
 
 
 # --- encode

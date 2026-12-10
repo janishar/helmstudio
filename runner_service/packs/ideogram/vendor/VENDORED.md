@@ -19,10 +19,15 @@ weights are under Ideogram's own non-commercial licence, `../licences/ideogram-4
     Euclidean distance transform (OpenCV's is a 5 × 5 mask), the elliptical dilation as the pixels within `feather`
     of the core, and OpenCV's sRGB ↔ Lab formulas. Checked against the official cv2 output on the W0 edits: 69-71 dB,
     at most 1 level apart, 98-99 % of pixels equal.
+  - `lora_magic_prompt.py` (plan 77 W3, its own `patches/magic_prompt.diff`): only the prompt building and answer
+    parsing of the local magic prompt, with the three helpers it imports from `magic_prompt.py` inlined; the model
+    classes, `HookedLora` and the hub download left out (`../torch.py` loads the adapter through the runner's loader
+    and adds its `B(A(x)) · alpha / r` hooks itself), so no peft, accelerate, requests or huggingface_hub.
 - **Not vendored:** the package `__init__` (it imports peft, bitsandbytes and the hosted magic prompts), the pipeline
-  (`../torch.py` holds its stages), `quantized_loading`, `magic_prompt` (hosted), `lora_magic_prompt` and the system
-  prompts (plan 77 W3), `safety` (Hive: never shipped).
+  (`../torch.py` holds its stages), `quantized_loading`, `magic_prompt` (hosted: OpenRouter, never shipped), the
+  system prompts (the add-on's own `system_prompts.json` is read, the ones the LoRA was trained with), `safety`
+  (Hive: never shipped).
 
 `../torch.py` puts this folder on `sys.path`, so the modules import each other as `ideogram4.*`, as upstream. ruff
 skips it (pyproject `extend-exclude`). Moving the pin: copy the files again from the new commit, re-apply
-`patches/mps.diff` and re-run `tests/test_ideogram.py`.
+`patches/mps.diff` and `patches/magic_prompt.diff` and re-run `tests/test_ideogram.py`.

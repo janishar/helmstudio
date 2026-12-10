@@ -5,8 +5,9 @@
 Ideogram 4.6 (workflow `ideogram-4-6`) makes stills from text and edits or combines up to 8 reference images (any
 reference makes the run an edit). Strong at text inside the picture: quote the exact words. 12 fixed steps, no steps,
 CFG or negative prompt. Colour palette (up to 16 colours) on text to image only. Edits keep image 1's size and
-restore what did not change (snapback; off for restyles). About 1.5 min and 15 GB a 1 MP run on a 64 GB Mac (int8).
-Non-commercial licence; commercial use only under US$1M revenue.
+restore what did not change (snapback; off for restyles). About 1.5 min and 17 GB a 1 MP run on a 64 GB Mac (int8).
+Enhance (`enhance.bypass` false, the Magic prompt add-on) rewrites a short idea into the JSON caption on the host: 1-4
+min more. Non-commercial licence; commercial use only under US$1M revenue.
 
 ## Good at
 
@@ -15,6 +16,9 @@ Tags: [pack] = this pack's files and tests, [docs] = the makers' prompting and i
 - Text in the picture: write it in quotes, exactly as it should read; the W0 runs spelled "HELMSTUDIO" and changed
   it to "IDEOGRAM" in an edit [pack].
 - Edits by position: "put the hat from image 2 on the fox in image 1" [docs] [pack].
+- Enhance: Ideogram's own magic prompt (a LoRA on the text encoder, run locally) turns a short idea into the JSON
+  caption, and on an auto canvas without references picks the aspect; with references it writes the edit's instruction
+  caption from them [pack] [docs].
 - Colour palettes: `encode.palette` steers the main colours of a text-to-image run [docs] [pack].
 - Sizes 256 to 8192 per side on a 16 px grid, at most 4096 × 4096 pixels and 6:1 [docs].
 
