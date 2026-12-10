@@ -280,3 +280,13 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   queued runs on the same model; the runner encodes their prompts first into its node cache, so the text encoder loads
   once and the transformer stays loaded. About 24 h. Gain mostly MiniMax H3 Image (~42 s a picture, ~30 %); LTX small;
   H3 video nothing after int8 (plan 71). Pick up with plan 74's defaults.
+
+## Sync the claude.ai artifacts (owner, 2026-12-11: "add a backlog to upadte the artifact")
+
+- The repo copies are the source now (CLAUDE.md "Design system"); the claude.ai Design System
+  (https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) and the boards canvas
+  (https://claude.ai/artifact/M6HPauDMh4q6R2dMbCe8zR) are behind since 2026-12-11: at least
+  docs/design-system/components/LyricsBox/README.md, components/TempoKey/README.md and docs/mock/CreateMusicSound.dc.html
+  (plan 75 frames 8, 8a, 8b, 8g; 2c redrawn). The artifacts connector in that session could not see them ("not found";
+  another account): reconnect it to the owner's account, then publish every docs/design-system and docs/mock file
+  changed since then.
