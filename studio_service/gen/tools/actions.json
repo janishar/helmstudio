@@ -1050,6 +1050,16 @@
       "ref"
      ]
     },
+    "swatch.remove": {
+     "on": [
+      "swatch"
+     ]
+    },
+    "swatch.copy_hex": {
+     "on": [
+      "swatch"
+     ]
+    },
     "speaker.pick_voice": {
      "on": [
       "speaker"

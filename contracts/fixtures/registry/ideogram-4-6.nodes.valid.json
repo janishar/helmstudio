@@ -130,7 +130,7 @@
           ],
           "default": "int8",
           "label": "Precision",
-          "help": "int8 quantizes the transformer and text encoder at load: about 15 GB. bf16: about 48 GB."
+          "help": "int8 quantizes the transformer and text encoder at load: about 17 GB a run. bf16: about 26 GB."
         }
       ],
       "inputs": [],
@@ -141,6 +141,45 @@
         }
       ],
       "help": "The weights to load."
+    },
+    {
+      "kind": "ideogram-4-6/enhance",
+      "title": "Enhance prompt",
+      "family": "ideogram-4-6",
+      "params": [],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "Model"
+        },
+        {
+          "name": "prompt",
+          "type": "Text"
+        },
+        {
+          "name": "canvas",
+          "type": "Canvas"
+        },
+        {
+          "name": "seed",
+          "type": "Seed"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "text",
+          "type": "Text"
+        },
+        {
+          "name": "canvas",
+          "type": "Canvas"
+        }
+      ],
+      "component": "magic prompt",
+      "help": "Rewrites the prompt into Ideogram's JSON caption with its magic prompt, on this machine: two calls without references (and an aspect for an auto canvas), one with them. Bypassed: the prompt and canvas pass through.",
+      "addons": [
+        "magic_prompt"
+      ]
     },
     {
       "kind": "ideogram-4-6/encode",

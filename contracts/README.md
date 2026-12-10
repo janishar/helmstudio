@@ -222,7 +222,17 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   `fp32` from 1.20 (the VAE: registry components, hosts `resident`, `req.runner.unload`, openapi `Precision`).
 - **The ideogram-4-6 family (torch, API 1.165, alpha.15 row 16;** docs/plan/77-ideogram-pack.md**).** Workflow
   `ideogram-4-6` (title `Ideogram 4.6`, action Edit), Ideogram 4.6 Dev: text-to-image, and an edit of up to 8
-  references when `encode.refs` is not empty. What differs from qwen-image: `canvas` (`ideogram-4-6/canvas`: `mode`
+  references when `encode.refs` is not empty. What differs from qwen-image: `enhance` (`ideogram-4-6/enhance`, plan 77
+  W3, bypassed in the template, quick chip `No enhance`; in `model`, `prompt`, `canvas`, `seed`; out `text`, `canvas`;
+  no params; `addons: [magic_prompt]`, the optional add-on **Magic prompt** (`magic_prompt_lora/` of the variant's
+  own repo, into the variant's folder: Ideogram's magic prompt LoRA and the language-model head, 2.7 GB): the LoRA on
+  the loaded text encoder, only while it generates, with the system prompts, chat template and sampling settings it
+  was trained with; without references two calls (a brief, then the JSON caption), with them one (the instruction
+  caption, the references shown to it); the answer is checked by the caption verifier, refused `enhance: the magic
+  prompt gave no caption` | `… gave no valid caption (<its first problem>)`; canvas `auto` without references: the
+  brief's aspect at the canvas's area, on the 16 px grid, replaces the canvas aspect; else the canvas passes through.
+  It samples with the run's seed on the device RNG. Runs on the host only: the hosted magic prompt and the Hive
+  safety filter are never shipped. `resolved.texts` `{"enhance.text": …}` as minimax-h3-image) · `canvas` (`ideogram-4-6/canvas`: `mode`
   auto|fixed, `width` / `height` 256–8192 step 16, default 1024 × 1024; auto with references = the **first**
   reference's **own** size (made at its size on the 32 px grid, at most 4096 × 4096 pixels, and resized back after
   decode); without, `width` × `height`; `width` rules: at most 4096 × 4096 pixels, at most 6:1; the runner refuses the
@@ -231,16 +241,20 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   `refs` rows 0–8 `{image: Image}`, mention `image {n}`, opened as RGB: alpha dropped; each reference on the 32 px
   grid, all scaled down alike to fit 20,480 reference tokens (32 × 32 px each), a side under 256 px or wider than 6:1
   refused `image <n>: under 256 px` | `wider than 6:1`; `palette` rows 0–16 `{hex: string}` (`#RRGGBB`, upper-cased,
-  `when: "len(refs) == 0"`: text-to-image only, an edit ignores it), which wraps a plain prompt into the model's
+  `when: "len(refs) == 0"`: text-to-image only, an edit ignores it; Create draws a rows param whose only item is a
+  7-character string as colour swatches: `+` the system colour picker, From image 5 colours by k-means in the browser,
+  the hex on hover, a swatch's right-click menu Remove `swatch.remove` and Copy hex `swatch.copy_hex`, tools/actions.json
+  `create`), which wraps a plain prompt into the model's
   minimal JSON caption or sets a JSON prompt's `style_description.color_palette`; a prompt that is a JSON object is
   checked by the official caption verifier, refused `encode: caption: <its first problem>`; at most 2048 prompt
   tokens) → `sample` (`ideogram-4-6/sample`, in `model`, `cond`, `canvas`, `seed`; no params: 12 fixed steps of the
   official `V4_6_TURBO_12` preset, no steps / CFG / negative prompt; the noise from a CPU generator) → `decode`
   (`ideogram-4-6/decode`; `snapback` bool default true, `when: "len(encode.refs) > 0"`: when the image is the first
-  reference's size, the pixels the edit did not change are restored from it) → `output`. No lora-stack, no enhance
-  yet (plan 77 W3), no ask workflow. Progress phases: `encoding`, `loading transformer`, `sampling`, `decoding`.
-  **Memory**: in sequence, as minimax-h3-image: `encode` is `alone` and unloads the text encoder after itself, so the
-  text encoder and the transformer never sit together. **Licence**: Ideogram's non-commercial agreement (commercial
+  reference's size, the pixels the edit did not change are restored from it) → `output`. `encode.prompt` =
+  `enhance.text`, `sample.canvas` = `enhance.canvas`. No lora-stack, no ask workflow. Progress phases: `enhancing`,
+  `encoding`, `loading transformer`, `sampling`, `decoding`.
+  **Memory**: in sequence, as minimax-h3-image: `enhance` and `encode` are `alone`, enhance unloads the add-on and
+  encode the text encoder after themselves, so the text encoder and the transformer never sit together. **Licence**: Ideogram's non-commercial agreement (commercial
   use only under US$1M revenue, no Model Service): the variant's source is gated and `must_accept`. A take's "Use in…"
   offers `Edit · Ideogram 4.6` (action Edit, `encode.refs`).
 - **The minimax-h3 family (native, API 1.21, M7 pack 3;** docs/reference-notes/minimax-h3.md**).** MiniMax H3 video

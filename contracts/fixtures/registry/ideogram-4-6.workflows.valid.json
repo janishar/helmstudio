@@ -39,11 +39,21 @@
             "precision": "int8"
           }
         },
+        "enhance": {
+          "kind": "ideogram-4-6/enhance",
+          "bypass": true,
+          "in": {
+            "model": "model.model",
+            "prompt": "prompt.text",
+            "canvas": "canvas.canvas",
+            "seed": "seed.seed"
+          }
+        },
         "encode": {
           "kind": "ideogram-4-6/encode",
           "in": {
             "model": "model.model",
-            "prompt": "prompt.text"
+            "prompt": "enhance.text"
           },
           "params": {
             "refs": [],
@@ -55,7 +65,7 @@
           "in": {
             "model": "model.model",
             "cond": "encode.cond",
-            "canvas": "canvas.canvas",
+            "canvas": "enhance.canvas",
             "seed": "seed.seed"
           }
         },
@@ -84,6 +94,7 @@
         "quick": [
           "elements",
           "model.variant",
+          "enhance.bypass",
           "canvas.mode"
         ],
         "inspector": [
@@ -113,7 +124,10 @@
               "seed.seed"
             ]
           }
-        ]
+        ],
+        "labels": {
+          "enhance.bypass": "No enhance"
+        }
       },
       "standard": {
         "kind": "image",

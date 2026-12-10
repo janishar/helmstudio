@@ -21,6 +21,28 @@
           ]
         }
       ],
+      "addons": [
+        {
+          "component": "magic_prompt",
+          "title": "Magic prompt",
+          "tag": "magic_prompt_lora",
+          "help": "Ideogram's magic prompt LoRA (2.7 GB). Enhance rewrites the prompt with it on this machine; without it Enhance is off.",
+          "dir": "Ideogram-4.6-dev",
+          "presence": "present",
+          "bytes": 2924571744,
+          "source": {
+            "repo": "ideogram-ai/Ideogram-4.6-dev",
+            "revision": "3293483fef40536b15b2edbb9696ecb870432493",
+            "allow_patterns": [
+              "magic_prompt_lora/*"
+            ],
+            "licence": "ideogram-4-6-non-commercial",
+            "must_accept": true,
+            "gated": true,
+            "bytes": 2936008625
+          }
+        }
+      ],
       "variants": [
         {
           "id": "dev",
@@ -85,6 +107,13 @@
               "peak_gb": 25.49,
               "components": [
                 {
+                  "component": "magic_prompt",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 1.94,
+                  "unloads_after": true
+                },
+                {
                   "component": "text_encoder",
                   "variant": "dev",
                   "precision": "bf16",
@@ -113,6 +142,13 @@
               "precision": "int8",
               "peak_gb": 17.13,
               "components": [
+                {
+                  "component": "magic_prompt",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 1.94,
+                  "unloads_after": true
+                },
                 {
                   "component": "text_encoder",
                   "variant": "dev",
