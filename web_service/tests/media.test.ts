@@ -5,6 +5,7 @@ import qwenNodes from "../../contracts/fixtures/registry/qwen-image.nodes.valid.
 import qwenWorkflows from "../../contracts/fixtures/registry/qwen-image.workflows.valid.json";
 import echoNodes from "../../contracts/fixtures/registry/nodes.valid.json";
 import echoWorkflows from "../../contracts/fixtures/registry/workflows.valid.json";
+import yue2Workflows from "../../contracts/fixtures/registry/yue2.workflows.valid.json";
 import type { S } from "@/lib/api";
 import {
   durationText,
@@ -287,6 +288,10 @@ describe("the sound classes as kinds (plan 38, docs/mock/CreateMusicSound.dc.htm
     expect(workflowFor(ws, [{ workflow_id: "ace" }], "music")).toBe("ace");
     expect(workflowFor(ws, [], "sound")).toBe("sfx");
     expect(workflowFor(ws, [], "sound", "foley")).toBe("foley");
+  });
+  it("lists YuE2 once: Score is a take action (alpha.15 row 3), Cover too", () => {
+    const yue = yue2Workflows.workflows.map((x) => ({ ...x, sound: "music" }) as unknown as S<"Workflow">);
+    expect(kindTemplates(yue, "music").map((x) => x.id)).toEqual(["yue2"]);
   });
   it("reads a sound's line: rate and channels", () => {
     expect(soundText({ sample_rate: 44100, channels: 2 })).toBe("44.1 kHz stereo");
