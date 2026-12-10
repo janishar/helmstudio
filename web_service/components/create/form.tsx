@@ -1281,6 +1281,9 @@ function Editor({
   }, [focus]);
   // API 1.79 `auto: true`: 0 is Auto (the model or its plan picks it); the number shows empty, the slider idles
   const auto = p.auto === true && Number(raw) === 0 && String(raw) !== "";
+  // a length (docs/mock/CreateMusicSound.dc.html 2c, 8g): its clock beside the label, the slider, Auto; no number
+  // box, no help
+  const len = p.type === "float" && p.name === "seconds" && p.min != null && p.max != null;
   const num = (
     <input
       id={id}
@@ -1310,10 +1313,17 @@ function Editor({
         }
       }}
     >
-      <span className="flex items-center text-[12px] text-t2">
-        {p.type === "enum" || choices ? label : <label htmlFor={id}>{label}</label>}
-        {p.help && <Info>{p.help}</Info>}
-      </span>
+      {len ? (
+        <span className="flex items-center justify-between gap-2">
+          <label htmlFor={id}>{label}</label>
+          <span className="mono text-[12px]">{chipText(f, raw)}</span>
+        </span>
+      ) : (
+        <span className="flex items-center text-[12px] text-t2">
+          {p.type === "enum" || choices ? label : <label htmlFor={id}>{label}</label>}
+          {p.help && <Info>{p.help}</Info>}
+        </span>
+      )}
       {p.type === "enum" || choices ? (
         // API 1.47: a short menu whose values have lines is a list (docs/mock/H3Options.dc.html: Render, Reuse, LoRA)
         <div
@@ -1366,10 +1376,12 @@ function Editor({
         </div>
       ) : (
         <>
-          {num}
+          {!len && num}
           {p.min != null && p.max != null && (
             <Range
+              id={len ? id : undefined}
               aria-label={label}
+              aria-valuetext={len ? chipText(f, raw) : undefined}
               min={p.min}
               max={p.max}
               step={p.step ?? (p.type === "float" ? "any" : 1)}
@@ -1381,7 +1393,7 @@ function Editor({
           {p.auto === true && !noAuto && (
             <AutoRow
               on={auto}
-              note={p.help}
+              note={len ? undefined : p.help}
               onChange={(on) => onChange(f.key, on ? "0" : String(p.min ?? 1))}
             />
           )}

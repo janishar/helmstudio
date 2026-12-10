@@ -1093,7 +1093,15 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     fireEvent.click(auto);
     const slider = within(lpop).getByRole("slider", { name: "Length", hidden: true }) as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["30", "740", "10"]);
+    // board 8g: no number box, no help line; the clock beside the label, announced on the slider
+    expect(within(lpop).queryByRole("spinbutton", { hidden: true })).toBeNull();
+    expect(within(lpop).queryByText(/cut there/)).toBeNull();
     fireEvent.change(slider, { target: { value: "390" } });
     await waitFor(() => expect(length.textContent).toBe("6:30"));
+    expect(within(lpop).getByText("6:30")).toBeTruthy();
+    expect(slider.getAttribute("aria-valuetext")).toBe("6:30");
+    expect(auto.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(auto);
+    await waitFor(() => expect(length.textContent).toBe("Auto"));
   });
 });
