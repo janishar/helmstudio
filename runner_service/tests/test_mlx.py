@@ -150,6 +150,29 @@ def test_ltx_sizes_come_from_the_headers(tmp_path, monkeypatch):
 
 
 @needs_mlx
+def test_ltx_reads_the_int8_file_at_int8_and_the_bf16_file_else(tmp_path, monkeypatch):
+    """Plan 72: a {int8, bf16} files map picks the precision's file when present, else the first present; a stored
+    U32 weight counts its own bytes."""
+    _, _, p = ltx()
+    monkeypatch.setattr("config.MODELS", tmp_path)
+    pack._sizes.clear()
+    d = tmp_path / "ltx-2.5/diffusion_models"
+    q = {"model.diffusion_model.transformer_blocks.0.attn1.to_q.weight": ("U32", [64, 32]),
+         "model.diffusion_model.transformer_blocks.0.attn1.to_q.scales": ("BF16", [64, 2]),
+         "model.diffusion_model.transformer_blocks.0.attn1.to_q.biases": ("BF16", [64, 2])}  # fmt: skip
+    safetensors_file(d / "ltx-2.5-22b-distilled-transformer-int8.safetensors", q)
+    files = lambda prec: [f.name for f in pack.ModelRef(p, "distilled", prec).files("transformer")]
+    assert files("int8") == files("bf16") == ["ltx-2.5-22b-distilled-transformer-int8.safetensors"]
+    assert pack.ModelRef(p, "distilled", "int8").gb("transformer")[0] * 2**30 == 64 * 32 * 4 + 2 * 64 * 2 * 2
+    safetensors_file(
+        d / "ltx-2.5-22b-distilled-transformer-bf16.safetensors",
+        {"model.diffusion_model.transformer_blocks.0.attn1.to_q.weight": ("BF16", [64, 128])},
+    )
+    assert files("int8") == ["ltx-2.5-22b-distilled-transformer-int8.safetensors"]
+    assert files("bf16") == files("int4") == ["ltx-2.5-22b-distilled-transformer-bf16.safetensors"]
+
+
+@needs_mlx
 def test_mlx_loader_renames_converts_quantizes_and_loads_strictly(tmp_path, on_cpu):
     from core import loaders_mlx
 
@@ -177,6 +200,41 @@ def test_mlx_loader_renames_converts_quantizes_and_loads_strictly(tmp_path, on_c
     assert isinstance(plain.proj, nn.Linear) and mx.array_equal(plain.proj.weight, w)
     with pytest.raises(ValueError):  # strict: the module's norm.weight is not in the file
         loaders_mlx.load(Tiny(), [f], rename=lambda k: k.removeprefix("m.") if k.startswith("m.proj") else None)
+
+
+@needs_mlx
+def test_an_int8_file_loads_as_the_bf16_file_quantized_at_load(tmp_path, on_cpu):
+    """Plan 72: tools/mlx_int8_export.py writes what the loader quantizes at load, so both files give the same
+    arrays, a LoRA bake included; the int8 file at another precision is refused."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import mlx_int8_export
+    from mlx.utils import tree_flatten
+
+    from core import loaders_mlx
+
+    class Tiny(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.proj = nn.Linear(128, 64)
+            self.norm = nn.RMSNorm(64)
+
+    src, out = tmp_path / "t-bf16.safetensors", tmp_path / "t-int8.safetensors"
+    mx.save_safetensors(str(src), {"m.proj.weight": mx.random.normal((64, 128)).astype(mx.bfloat16),
+                                   "m.proj.bias": mx.zeros((64,)), "m.norm.weight": mx.ones((64,))},
+                        metadata={"config": "{}"})  # fmt: skip
+    rename = lambda c, k: k.removeprefix("m.") if k.startswith("m.") else None
+    fake = SimpleNamespace(component=lambda c: {"dtype": "stored", "quantize": ["proj"]},
+                           module=SimpleNamespace(rename=rename))  # fmt: skip
+    assert mlx_int8_export.export(fake, "c", src, out)[0] == 1
+    tensors, meta = mx.load(str(out), return_metadata=True)
+    assert tensors["m.proj.weight"].dtype == mx.uint32 and meta["config"] == "{}" and meta["helm_quant"] == "mlx"
+    lora = {"proj": [(mx.ones((2, 128)), mx.ones((64, 2)), 0.5)]}
+    kw = {"rename": lambda k: rename("c", k), "quantize": lambda name: name == "proj", "bake": lora}
+    a, b = (dict(tree_flatten(loaders_mlx.load(Tiny(), [f], bits=8, **kw).parameters())) for f in (src, out))
+    assert a.keys() == b.keys() and all(a[k].dtype == b[k].dtype and mx.array_equal(a[k], b[k]) for k in a)
+    for bits in (None, 4):
+        with pytest.raises(RunError, match="t-int8.safetensors is int8: .* needs the bf16 file"):
+            loaders_mlx.load(Tiny(), [out], bits=bits, **kw)
 
 
 @needs_mlx

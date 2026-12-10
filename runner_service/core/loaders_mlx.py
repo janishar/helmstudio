@@ -8,7 +8,9 @@ convert (the pack's optional `convert(component, name, value)`, e.g. conv weight
 with an explicit component `dtype`; `stored` keeps each tensor's own dtype) → quantize (at int8 / int4, the 2-D
 `.weight`s whose module matches the component's `quantize` globs: `mx.quantize`, group 64, one tensor at a time,
 after the kept tensors are evaluated: quantizing can evict lazy buffers) → `nn.quantize` on exactly those Linears →
-`load_weights(strict=True)`: a missing or extra key fails the load. Nothing is written anywhere. A pack whose library
+`load_weights(strict=True)`: a missing or extra key fails the load. Nothing is written anywhere. A file written by
+tools/mlx_int8_export.py (plan 72: `X.weight` uint32 + `X.scales` + `X.biases`, metadata helm_quant "mlx") is read as
+it is, those Linears quantized whatever the globs say; at another precision it is refused. A pack whose library
 loads its own checkpoint format (llm: mlx-vlm) defines `load_component(component, model, ctx)` instead.
 
 LoRA (contracts/README.md "LoRAs", MLX bake and adapter). The rows of mode bake are normalised against
@@ -240,7 +242,11 @@ def load(
     each quantized tensor and each baked module (a cancel point)."""
     weights: dict[str, mx.array] = {}
     for path in files:
-        for key, value in mx.load(str(path)).items():
+        tensors, meta = mx.load(str(path), return_metadata=True)
+        if meta.get("helm_quant") == "mlx" and (int(meta["bits"]), int(meta["group_size"])) != (bits, GROUP):
+            asked = f"int{bits}" if bits else "bf16"
+            raise RunError(f"{path.name} is int{meta['bits']}: {asked} needs the bf16 file")
+        for key, value in tensors.items():
             name = rename(key)
             if name is None:
                 continue
@@ -250,16 +256,19 @@ def load(
             if dtype is not None and mx.issubdtype(value.dtype, mx.floating) and value.dtype != dtype:
                 value = value.astype(dtype)
             weights[name] = value
-    layers = set()
+    # stored quantized (plan 72, tools/mlx_int8_export.py): weight, scales and biases as mx.quantize gave them
+    stored = {layer for n in weights if n.endswith(".scales") and (layer := n.removesuffix(".scales"))
+              and (w := weights.get(f"{layer}.weight")) is not None and w.dtype == mx.uint32}  # fmt: skip
+    layers = set(stored)
     if bits:
-        layers = {
+        layers |= {
             n.removesuffix(".weight")
             for n, v in weights.items()
             if n.endswith(".weight") and v.ndim == 2 and v.shape[-1] % GROUP == 0
-            and quantize(n.removesuffix(".weight"))
+            and quantize(n.removesuffix(".weight")) and n.removesuffix(".weight") not in stored
         }  # fmt: skip
         mx.eval(*(v for n, v in weights.items() if n.removesuffix(".weight") not in layers))
-        for layer in sorted(layers):
+        for layer in sorted(layers - stored):
             check()
             w = weights.pop(f"{layer}.weight")
             q, scales, biases = mx.quantize(w, group_size=GROUP, bits=bits)

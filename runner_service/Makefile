@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
+.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 ltx-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -60,6 +60,16 @@ h3-int8: h3
 	$(UV) run --extra torch python tools/int8_export.py "$(INT8_MODELS)/MiniMax-H3-Image/transformer_diffusers" "$(H3I_INT8)/transformer_diffusers" --quantize "*blocks.*"
 	for c in LICENSE model_index.json modular_model_index.json processor scheduler tokenizer vae_diffusers; do cp -R "$(INT8_MODELS)/MiniMax-H3-Image/$$c" "$(H3I_INT8)/"; done
 	ln -sfn "$(H3_INT8)/Ref2VA/text_encoder" "$(H3I_INT8)/text_encoder"
+
+# plan 72: LTX-2.5's int8 files beside the bf16 ones (tools/mlx_int8_export.py: the MLX loader's own quantize, so a
+# load holds the same bytes): the distilled and dev transformers and the Gemma text encoder, ~55 GB written; the bf16
+# files stay. A file already there is skipped.
+LTX_DIR := $(INT8_MODELS)/ltx-2.5
+LTX_INT8 := transformer:diffusion_models/ltx-2.5-22b-distilled-transformer transformer:diffusion_models/ltx-2.5-22b-dev-transformer \
+	text_encoder:text_encoders/gemma4-12b-with-proj-ltx-2.5
+ltx-int8:
+	for x in $(LTX_INT8); do c=$${x%%:*}; f="$(LTX_DIR)/$${x#*:}"; [ -e "$$f-int8.safetensors" ] || \
+		$(UV) run --project envs/mlx python tools/mlx_int8_export.py ltx $$c "$$f-bf16.safetensors" "$$f-int8.safetensors" || exit 1; done
 
 # the env native's zonos3-server (packs/zonos3): the pinned ZONOS3 ggml server in vendor/zonos3 (VERSION), CMake +
 # Apple clang + cargo (the textnorm library), static, Metal library embedded, offline (no crates.io, no git fetch);
