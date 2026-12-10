@@ -8,7 +8,7 @@ encoder int8, unload, transformer int8, unload, VAE) 83.5 s / 15.1 GB. Also: "id
 you noted them" (yes: §4). alpha.15 row 16. Planning only: this doc, its index row and the release row. No code, no
 board drawn yet.
 
-**Status:** Planned, 2026-12-11.
+**Status:** Planned, 2026-12-11; W0 spike done the same day (§5 W0, §7, Left open).
 
 **Verdict.** A new torch pack `ideogram` (family `ideogram-4-6`, workflow `ideogram-4-6`, title "Ideogram 4.6",
 `action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
@@ -79,9 +79,8 @@ the int8 export then needs no fuse either. Checked against the official fused mo
 | `sample` | seed | 12 fixed steps, `V4_6_TURBO_12` (mu 1.25, std 2.25, alpha 0.25), no CFG: no steps or guidance param (the H3 Image way). Noise from a CPU generator as Qwen |
 | `decode` | `snapback` bool, default on | the Latent carries the first reference, so no new wire |
 
-Residency: int8 text encoder (~10 GB) + transformer (~9.5 GB) + VAE stay loaded together (the Qwen way), no `alone`
-or `unload_after`: well inside the Mac budget, and batch runs (plan 74) would get it free. `peak_gb` and
-`standard.seconds` are placeholders until measured (W5).
+Residency: in sequence, H3 Image's `alone` and `unload_after` (W0: peak 15.1 GB vs 28.9 GB with both parts
+resident, for ≈ 10 s more a run). `peak_gb` and `standard.seconds` from W0 until W5 re-measures them.
 
 ### Surfaces (all from data)
 
@@ -130,11 +129,44 @@ mcp or the API to others may count as a Model Service: one line in GOTCHAS.md an
 
 ## 5. Work
 
-### W0. Spike on the runner env (≈ 3 h)
+### W0. Spike on the runner env (≈ 3 h) · done 2026-12-11
 
 Re-run `int8_seq.py` on the runner's env (transformers 5.23, Python 3.14): the mask kwarg name, MPS scheduler, one
 edit with two references (full Qwen3-VL), and a plain prompt wrapped into a minimal caption with a palette through
 CaptionVerifier (decides open point 2).
+
+**Results.** Runner torch env (Python 3.14.10, torch 2.15.0, transformers 5.23.0), the official code with the MPS
+schedule fix, int8 per row as `int8_seq.py`, M5 Pro 64 GB, 1024 × 1024, seed 42, 12 steps. Peak = process footprint
+(`/usr/bin/time -l`); "MPS" = driver memory.
+
+| Run | Time | Memory |
+|---|---|---|
+| t2i, in sequence (`int8_seq.py` as is) | 82 s (TE 7.9 s, transformer load + 12 steps 70.3 s, VAE 0.8 s) | peak 15.1 GB; pixels equal to the resident run |
+| Load both parts + VAE together | 11 s (TE 4 s, transformer 6 s, VAE 0.5 s) | MPS 18.7 GB at rest |
+| t2i, resident | 72 s (encode 3.8 s, 5.6 s/step, decode 0.6-1.1 s) | peak 28.9 GB (MPS 25.9) |
+| Edit, 1 reference | 97 s (7.6 s/step) | MPS 23.8 GB |
+| Edit, 2 references | 125 s (9.8 s/step) | peak 32.2 GB (MPS 26-29) |
+| 4 / 8 / 20 references (1 MP each, timing steps) | 13.6 / 24.1 / 70.8 s per step (8 refs: ≈ 5 min a run; 20: ≈ 14 min) | MPS 27.8 / 34.0 / 44.0 GB; 20 refs peak 48.4 GB |
+
+- transformers 5.23: `create_causal_mask(past_key_values=None)` runs with no warning; nothing to patch for now (the
+  5.40 removal is outside the runner's pin).
+- Edits need **no vision tower**: references go through the VAE only; the pipeline uses `text_encoder.language_model`
+  alone. The vision part is used only by the magic prompt on edits (W3).
+- Attention mask: at batch 1 the segment mask is all True; passing `attn_mask=None` gives the same latents (max diff
+  0.0) and is 5-12 % faster (2 refs 10.0 → 9.5 s/step, 8 refs 27.3 → 24.1). Goes into `patches/mps.diff` (W1).
+- Palette, t2i: CaptionVerifier accepts a plain prompt wrapped as `{"high_level_description": <prompt>,
+  "style_description": {"aesthetics": "", "lighting": "", "photo": "", "medium": "", "color_palette": [...]},
+  "compositional_deconstruction": {"background": "", "elements": []}}` (all five style keys, in order, are required
+  once `style_description` is there; `compositional_deconstruction` is required). It moves the colours (pixels near
+  the palette 19 % → 31 %; mean RGB 139/135/133 → 124/128/144) and the sign text stays right. Hexes appended as plain
+  text moved them too (36 %) but drew a red star from `#E43F5A` on the sign: the JSON wrap is the way.
+- Palette, edits: no effect. As a `style_change_instructions` entry `{"type": "color_palette", ...}` in a minimal
+  instruction caption (verifier ok), or as the whole edit ("Recolour image 1 to the palette …"): pixels near the
+  palette 19 % → 22 %, the image unchanged. Text editing works ("HELMSTUDIO" → "IDEOGRAM" with a red scarf); two
+  references by position work (the hat from image 2 on the fox of image 1).
+- Snapback (official, cv2): 92-97 % of pixels restored exactly; mean difference from the reference 7.9 → 0.7. **cv2
+  (OpenCV) is not in the runner env**, nor are peft and bitsandbytes (the package `__init__` imports them; the spike
+  stubbed all three).
 
 ### W1. Vendor and port (≈ 14 h)
 
@@ -212,15 +244,29 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 | | An Ask workflow; batch runs (plan 74) |
 | never | hosted magic prompt (OpenRouter), Hive safety |
 
-## 7. Open points (defaults taken)
+## 7. Open points (settled by W0, 2026-12-11)
 
-1. Max references: **8** (default) or 20.
-2. Palette with a plain prompt: **wrap into a minimal JSON caption** if CaptionVerifier accepts it (W0); else greyed
-   with "Needs Enhance". Palette on edits: not documented upstream, so t2i only unless W0 shows it works.
-3. Text encoder: **one full entry** (+1.2 GB for the vision tower on t2i) or two entries (language only for t2i).
-4. q/k/v: **split in the vendored module** or a fusing loader.
-5. Variants: **`dev`, then `dev-int8`** the Mac default once its folder exists.
-6. Residency: **both parts resident** or H3 Image's sequence (`alone`, `unload_after`) if the measured peak is high.
+1. Max references: **8**. 8 at 1 MP ≈ 5 min a run, MPS 34 GB resident; 20 ≈ 14 min and 44 GB.
+2. Palette: **t2i only, wrapped into the minimal JSON caption** (W0); a JSON prompt (Enhance, Assistant) gets it merged
+   into `style_description.color_palette`. With references it does nothing, so the Colour group is off then (Left open).
+3. Text encoder: **one full entry** kept (simplest; the vision tower, ~1.2 GB bf16, is needed by Enhance on edits);
+   `encode` calls `language_model` only.
+4. q/k/v: **split in the vendored module** (unchanged).
+5. Variants: **`dev`, then `dev-int8`** (unchanged).
+6. Residency: **in sequence** (H3 Image's `alone`, `unload_after`): peak 15.1 GB vs 28.9 GB resident (32 GB with two
+   references) for ≈ 10 s more a run (82 vs 72 s); the board's "int8 15 GB" stays true.
+
+## Left open
+
+- **Colour with references** (W0, my call): hex palettes do not change edits, so the Colour group shows only without
+  references (as Edit shows only with one). Board I2/I3 draw "Colour 3 / 16" in the edit state: redraw those frames
+  in W7 (boards follow design changes).
+- **Snapback without cv2** (my call): port its four OpenCV calls (GaussianBlur, distanceTransform, dilate, Lab
+  conversion) to numpy + scipy.ndimage (scipy 1.18 is in the env), checked against the official output (≥ 40 dB) in
+  W1; no new dependency. Fallback if it falls short: `opencv-python-headless` in the runner env.
+- **Vendoring** leaves out the package `__init__` (it imports peft, bitsandbytes, requests via the hosted paths).
+- Spike outputs and script are not kept in the repo (they ran from a scratch folder against
+  `~/GenAI/ideogram-test`); W5 records the goldens.
 
 ## 8. Total
 
