@@ -5,9 +5,9 @@
 Owner, 2026-12-10: "find out if we can quantize the minimax h3 to 8 bits so that the size on the disk and while loads
 can be saved", "we will also do the same for minimax image h3", "lets focus on h3.c what will it take to remove in
 memory int8 conversion", "can we support both modes?", "i will also use int8 only in minimax image", "ignore int4",
-"write a plan". alpha.15 row 13. Planning only.
+"write a plan", "okay begin in new branch". alpha.15 row 13.
 
-**Status:** Plan, 2026-12-10. Nothing built.
+**Status:** Built, 2026-12-10, on `feat/int8-on-disk` (W1-W7; §7 Built, §8 Left open). Not merged.
 
 **Verdict.** Both models already run int8 on a Mac, but convert bf16 to int8 at every load. Store the int8 instead:
 one-off converters write int8 weights plus per-row scales, the loaders read them as they are, and bf16 files keep
@@ -132,3 +132,72 @@ VAEs, tokenizers and the enhancer (NVFP4, T9) are unchanged. Per H3 run: DiT 34.
    rotation per 256). Default: not used; our own files.
 4. **Non-M5 Macs:** int8 variant refused there; they keep Base. Default: yes.
 5. **int4:** dropped (owner, "ignore int4").
+
+## 7. Built (2026-12-10)
+
+- **h3.c** (`runner_service/vendor/h3c`, saved as `patches/h3-int8.diff` after `h3-lora.diff`; VERSION says so):
+  `h3_gpu_tensor_load_i8` (mapped like BF16), `h3_weight_load_int8` (`X.weight` I8 + `X.weight_scale` F32),
+  `h3_dit.c` reads a core block's four linears as stored (no `quantize_block_*`) and refuses an int8 file with no M5
+  int8 path, `--ssd-streaming`, a `--use-slower-bf16-*` flag, `H3_DISABLE_FUSED_MLP`, the keep-bf16 / disable-int8
+  settings or a sequence under 128 rows; a BF16 tensor where I8 is expected fails by its dtype ("mixed"). The text
+  encoder runs its 7 language linears on `h3_gpu_linear_int8_bf16` when stored I8, its activations padded to 128 rows.
+  `h3 --save-int8 SRC -o OUT` (`h3_int8.c`) writes the §2 files with the load-time kernel (refused with `H3_LORA`).
+  `h3_lora_apply_int8`: dequantize, add, re-quantize with the seeded stochastic rounding and a new row scale
+  (absmax / 127 of the merged row, not the base's: no clamping).
+- **torch:** `core/loaders_torch.py` `int8_quantize` (Int8Linear's quantizer, shared); a Linear whose stored weight is
+  I8 with an `X.weight_scale` beside it becomes an Int8Linear filled as stored (whatever the globs say); a bake there
+  fails the run. `tools/int8_export.py` writes the §2 files with that quantizer on the device (MPS).
+- **Packs:** variant `base-int8` (title Base int8, `devices: [mps]`) in both, so the UI shows "Base · int8" as it shows
+  "Base · fp8"; `minimax_h3`'s h3-only params now show for every variant but base-fp8 (`model.variant != 'base-fp8'`),
+  Turbo add-ons cover base-int8. Contract fixtures (registry nodes, palette) follow: the variant enum, help, `when`.
+  peak_gb formulas kept (they only go down: re-measure later).
+- **W7:** `make -C runner_service h3-int8` (INT8_MODELS = the models folder). Run on the owner's copies: all four parts.
+
+| Part | Where | Size | Export |
+|---|---|---|---|
+| FL2VA transformer | `~/GenAI/models/MiniMax-H3-int8/FL2VA/transformer` | 47.0 GB (was 66.3) | 24 s (warm) |
+| Ref2VA transformer | `~/GenAI/models/MiniMax-H3-int8/Ref2VA/transformer` | 47.0 GB | 43 s |
+| Text encoder (448 linears, 64 layers) | `~/GenAI/models/MiniMax-H3-int8/Ref2VA/text_encoder` | 35.5 GB (was 66.7) | 26 s |
+| H3 Image transformer (362 linears) | `/Volumes/ALI T9/models/MiniMax-H3-Image-int8` (linked from `~/GenAI/models`) | 33.3 GB (was 66.3) | 51 s |
+
+The rest of `MiniMax-H3-int8` (VAEs, tokenizer, processor, model_index) is APFS-cloned from the bf16 folder (no extra
+space, independent of it); H3 Image's small parts and VAE are copied; its `text_encoder/` links to
+`MiniMax-H3-int8/Ref2VA/text_encoder`.
+
+**Checks (M5 Pro 64 GB, 512 × 512 × 22, seed 42, exact flags):**
+
+| Case | Result |
+|---|---|
+| t2v, int8 transformer + bf16 text encoder (raw h3) | bit for bit: MP4, RGB24, PCM and PPM hashes = golden |
+| t2v, bf16 files, new binary | bit for bit (raw h3 and the pack's test_h3_golden) |
+| t2v-turbo, bf16 files, new binary (LoRA merge refactored) | bit for bit |
+| fl2va-first, int8 transformer | 38.7 dB vs golden (repeat runs of bf16: 37-40 dB) |
+| ref2va-image, int8 Ref2VA transformer | 45.7 dB vs golden |
+| t2v, all int8 (text encoder too) | 26.2 dB, by eye the same scene (repeats bit for bit) |
+| t2v-turbo, int8 transformer | 20.3 dB, by eye the same fox and quality, framing shifted |
+| H3 Image t2i-1024-s42, variant base-int8 (both int8 files) | bit for bit (PNG = golden on torch 2.15) |
+| Text encoder file vs the torch loader's MPS quantize | 25 sampled linears equal; copied tensors equal |
+
+**Time and memory (h3 t2v at the golden size, warm cache; child phys_footprint):**
+
+| | bf16 files | int8 transformer | all int8 |
+|---|---|---|---|
+| Peak footprint | 18.47 GB | 9.78 GB | 9.82 GB (pack) |
+| Wall | 37.8 s | 36.1 s | 33.2 s (pack) |
+| load transformer core | 9.8 s, 34.5 GB read | 0.6 s (mapped; pages fault in during the first step) | |
+| Turbo (8 steps) | 62 s, 23.2 GB (golden) | 56.3 s, 24.8 GB (merge 22 s vs 15 s) | |
+
+H3 Image int8 t2i: 108.5 s total, peaks 26.5 / 37.0 GB (encode / sample) with the transformer read from the T9.
+
+## 8. Left open (defaults taken)
+
+1. **peak_gb** of both packs not re-measured for base-int8 (int8 H3 t2v peaks ~9 GB under bf16): the old formulas stay.
+2. **Turbo on int8** is a new merge (row scale from the merged row): 20 dB from the bf16 Turbo golden, same look by
+   eye; the merge takes ~7 s longer (CPU). No golden recorded for it yet.
+3. **Int8 text encoder** in h3 is new maths (26 dB on t2v, by eye the same); a references run with it was not checked.
+4. **Hugging Face** publishing (open point 2) and non-M5 Macs (refused, keep Base) as §6.
+5. `test_h3_golden.py` t2v ran Turbo by accident (the template's default LoRA): its old goldens now pin `lora: none`;
+   both golden scripts take `--variant`.
+6. The owner removes the bf16 folders by hand; `MiniMax-H3-Image-int8/text_encoder` links into `MiniMax-H3-int8`.
+7. `test_packs.py::test_real_torch_packs_match_the_fixtures[yue2]` fails before this branch too (not touched).
+
