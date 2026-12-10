@@ -11576,7 +11576,7 @@ export interface components {
             views?: {
                 [key: string]: string;
             };
-            /** @description from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found`, `layout_off` or `detail`; from 1.163 studio sets it to a first sheet's boxes when that sheet lands, so a redraw keeps them); absent: its kind's default (contracts/README.md, Magic: sheets) */
+            /** @description from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found`, `layout_off` or `detail`; from 1.163, when absent, studio sets it to a first sheet's boxes when that sheet lands, so a redraw keeps them); absent: its kind's default (contracts/README.md, Magic: sheets) */
             spec?: components["schemas"]["MagicSheetSpec"];
             /** @description from 1.128, studio's: each sheet take's spec as drawn, with `found` or `layout_off` (and from 1.163 `detail`), by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind's default spec */
             specs?: {

@@ -344,4 +344,22 @@ func TestSheetKeepsItsSettings(t *testing.T) {
 	if next["layout"] != "prop" || fmt.Sprint(next["boxes"]) != fmt.Sprint(drawn["boxes"]) || next["detail"] != nil {
 		t.Fatal(next)
 	}
+	// a box edit made while a redraw is in flight survives its landing
+	rev := e.call(userA, "GET", base, nil, 200)["revision"]
+	again := e.call(userA, "POST", base+"/assets/p1/views", map[string]any{"revision": rev, "spec": spec, "reference": false,
+		"width": 1024, "height": 1024}, 202)
+	runID = again["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	edited := map[string]any{"layout": "prop", "boxes": []any{box("Whole", 0, 0, 1, 1)}}
+	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": again["board"].(map[string]any)["revision"],
+		"ops": []any{map[string]any{"op": "asset", "id": "p1", "set": map[string]any{"spec": edited}}}}, 200)
+	e.relay()
+	take = e.takeOf(userA, session, runID)
+	e.emit(userA, session, runID, "status", 3, map[string]any{"status": "succeeded"})
+	asset = e.call(userA, "GET", base, nil, 200)["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)
+	if _, ok := asset["specs"].(map[string]any)[take]; !ok {
+		t.Fatal(asset)
+	}
+	if boxes := asset["spec"].(map[string]any)["boxes"].([]any); len(boxes) != 1 || boxes[0].(map[string]any)["name"] != "Whole" {
+		t.Fatal(asset["spec"])
+	}
 }

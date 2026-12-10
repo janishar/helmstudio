@@ -2238,8 +2238,9 @@ func magicFill(ctx context.Context, tx pgx.Tx, store storage.Store, run model.Ru
 				return err
 			}
 			addSpec(doc, *asset, takeID, spec)
-			// API 1.163: a first sheet's boxes are the asset's next sheet's, so a redraw over any path keeps them
-			if a := findAsset(doc, *asset); first && a != nil && a.Specs[takeID] == spec {
+			// API 1.163: a first sheet's boxes become the asset's next sheet's when it has none, so a redraw over any
+			// path keeps them; boxes set since (an edit while drawing, a newer sheet landed first) stay
+			if a := findAsset(doc, *asset); first && a != nil && a.Spec == nil && a.Specs[takeID] == spec {
 				a.Spec = &magic.SheetSpec{Layout: spec.Layout, Boxes: slices.Clone(spec.Boxes)}
 			}
 		}

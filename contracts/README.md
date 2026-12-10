@@ -5477,8 +5477,8 @@ reads as its kind's default spec, which is that grid, so old panels cut the same
   | `place` | place | ½: Wide, Reverse; ½: Key area, Plan |
 
 - **Where it lives.** `MagicAsset.spec`: the boxes of the asset's next sheet (the `asset` op's `set.spec`, snapped and
-  checked, `found`, `layout_off` and `detail` dropped; null takes it off; from 1.163 a first sheet that lands sets it to
-  the boxes it was drawn in, so a redraw over any path keeps them). `MagicAsset.specs`: studio's, each sheet take's spec
+  checked, `found`, `layout_off` and `detail` dropped; null takes it off; from 1.163 a first sheet that lands sets it, when
+  absent, to the boxes it was drawn in, so a redraw over any path keeps them). `MagicAsset.specs`: studio's, each sheet take's spec
   as drawn (from 1.163 with `detail`, the Make views `detail` it was drawn with), by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
   back). A new `kind` drops both (its sheets read as the new kind's default); a landing sheet's spec of another kind's
   layout is not kept. The agent view's asset carries `spec`. The defaults are `fixtures/magic/sheet-layouts.json`

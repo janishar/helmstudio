@@ -11040,7 +11040,7 @@ components:
         note: {type: string, maxLength: 4000}
         imported_from: {type: string, maxLength: 80, description: 'the take or Element it was copied from, for the record only'}
         views: {type: object, maxProperties: 50, additionalProperties: {type: string, minLength: 1, maxLength: 40}, description: 'from 1.83: names of sheet takes by take id ("Front", "Side"); only takes on its sheet. From 1.127 a take named `Turnaround`, `Prop sheet` or `Place sheet` is a sheet: a reference only, never a first or last frame (contracts/README.md, Magic: sheets and the Look book)'}
-        spec: {$ref: '#/components/schemas/MagicSheetSpec', description: 'from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found`, `layout_off` or `detail`; from 1.163 studio sets it to a first sheet''s boxes when that sheet lands, so a redraw keeps them); absent: its kind''s default (contracts/README.md, Magic: sheets)'}
+        spec: {$ref: '#/components/schemas/MagicSheetSpec', description: 'from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found`, `layout_off` or `detail`; from 1.163, when absent, studio sets it to a first sheet''s boxes when that sheet lands, so a redraw keeps them); absent: its kind''s default (contracts/README.md, Magic: sheets)'}
         specs: {type: object, maxProperties: 50, additionalProperties: {$ref: '#/components/schemas/MagicSheetSpec'}, description: 'from 1.128, studio''s: each sheet take''s spec as drawn, with `found` or `layout_off` (and from 1.163 `detail`), by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind''s default spec'}
     MagicSheetBox:
       type: object
