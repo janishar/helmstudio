@@ -14,7 +14,8 @@ that every original line appears in order and that no new words were added. Show
 
 YuE2 (workflow yue2, plan Full) holds about 24,576 tokens per run: style, lyrics, score and song (25 tokens a
 second). Past about 6 to 6.5 minutes the words turn muffled. The pack's cap is about 12 minutes; it only cuts, it
-never stretches. A few lines with the max cap run on with music after the words end. Length follows the words:
+never stretches. A few lines with the max cap run on with music after the words end: set Length
+(`compose.seconds`, 0 is Auto) to stop there. Length follows the words:
 about 700 words with repeats is 11 to 12 minutes, so split.
 
 ## 3. Split at a section boundary
@@ -31,7 +32,8 @@ baritone male lead vocal ... the same singer throughout"), instruments, mood. Us
 
 1. Show the user the exact style text and the lyrics split. Wait for the OK before spending GPU time.
 2. Make a 30 second test of each part's opening (a few lines). Listen: the voice and sound must match.
-3. Run the full parts in the same session (run_workflow with the session), part 1 first.
+3. Run the full parts in the same session (run_workflow with the session), part 1 first, each with
+   `compose.seconds` at most 390 (6:30).
 4. A part that comes out slow or dull: regenerate that part with stronger pace words and another seed. EQ cannot
    fix pace.
 
