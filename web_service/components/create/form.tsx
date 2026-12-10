@@ -198,9 +198,9 @@ export function canvasOf(
   return { width, height, mode, w: size.width, h: size.height, auto, fromRef, first };
 }
 
-/** Whether the canvas's auto follows the first reference (else the last). */
+/** How the canvas's auto follows the first reference (FIRST_REF_CANVAS), or undefined: it follows the last. */
 const firstRef = (fs: Field[]) =>
-  fs.some((f) => f.canvas && f.param.name === "mode" && FIRST_REF_CANVAS.has(f.kind ?? ""));
+  FIRST_REF_CANVAS.get(fs.find((f) => f.canvas && f.param.name === "mode")?.kind ?? "");
 
 /** The size of the reference canvas auto follows (the last, or the first), once its take is known. */
 function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
