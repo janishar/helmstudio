@@ -9,7 +9,8 @@ you noted them" (yes: §4). alpha.15 row 16. Planning only: this doc, its index 
 board drawn yet.
 
 **Status:** Planned, 2026-12-11; W0 spike done the same day (§5 W0, §7, Left open); W1, W2 and W4's contract part
-built the same day on `feat/ideogram-pack` (§5 W1, W2 results, Left open). Next: W3, the rest of W4, W5-W9.
+built the same day on `feat/ideogram-pack` (§5 W1, W2 results, Left open); W3, the rest of W4 and W7's Create surfaces
+(swatches, swatch menu, board redraws) the same day (§5 W3 results). Next: W5, W6, W8, W9.
 
 **Verdict.** A new torch pack `ideogram` (family `ideogram-4-6`, workflow `ideogram-4-6`, title "Ideogram 4.6",
 `action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
@@ -209,6 +210,24 @@ Check: our module vs the official fused one in bf16, same seed, ≥ 30 dB.
 The add-on, HookedLora on the resident text encoder (on only while generating), t2i two calls and edit one call with
 the official system prompts, `max_new_tokens` 4096, CaptionVerifier, palette merge, canvas aspect for auto.
 
+**W3 results** (2026-12-11, owner: "Build it"). `ideogram-4-6/enhance` (in `model`, `prompt`, `canvas`, `seed`; no
+params; bypassed in the template) with the add-on `magic_prompt` (`magic_prompt_lora/` of the official repo into the
+variant's folder, 2.7 GB): the adapter (loaded bf16) and `lm_head` load through the core loader (`build` from the
+safetensors headers, `rename` to flat parameters), `hooked` adds `B(A(x)) · alpha / r` on the 368 target modules
+(vision tower too) only inside the call, then removes the hooks, so encode reads the plain encoder. Prompts, parsing
+and the two t2i calls are upstream's (`vendor/ideogram4/lora_magic_prompt.py`, a subset, `patches/magic_prompt.diff`);
+the processor, chat template, sampling settings and system prompts come from the add-on's own folder. The caption is
+checked by the verifier; t2i on auto takes the brief's aspect at the canvas area. Real runs (int8, seed 42, through
+graph.run; the GPU was shared with other work on the Mac, so the times are high):
+
+| Run | Enhance | Whole run | Footprint peak |
+|---|---|---|---|
+| t2i, "a neon sign that reads "HELMSTUDIO" above a rainy alley at night", auto | 230 s (brief 435 tokens in 29 s, caption 659 in 183 s); aspect 16:9 → 1360 × 768; sign spelled right | 517 s | 18.8 GB process |
+| edit, 1 reference, "change the sign text to "IDEOGRAM"" | 65 s (1320 prompt tokens, 266 new) | 224 s | 17.5 GB |
+
+Enhance holds 13.1 GB (text encoder int8 + add-on 1.94 + 2.5): `peak_gb: "2.5 + 0.5 * images"`; the run's plan stays
+17.13 GB int8.
+
 ### W4. Contracts and data (≈ 14 h)
 
 Contracts first: README family section `ideogram-4-6` (like minimax-h3-image's), API 1.165,
@@ -314,6 +333,21 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 - The kind table also feeds web `lib/mentions.ts` (a fourth reader of refs.ts's `FIRST_REF_CANVAS`, now a Map).
 - Runner gates ran on the main checkout's torch venv from the worktree (`make test`'s own `uv run` would build a new
   venv): `tests/test_plugin_runs.py` fails 4 there with or without this change.
+- **Enhance is a quick chip only** (W3, my call): the board drew a quick "Enhance" chip and an inspector "Magic prompt"
+  switch, but a path may sit in one place only (`studio_duplicate`) and `enhance.bypass` reads as Qwen's and H3's
+  "No enhance on / off" (board CreateEnhance). The chip it is; I1-I3 redrawn (no inspector Enhance group, the missing
+  add-on drawn on the chip).
+- **From image reads the take on the stage only** (W7, my call): the palette shows only without references, so the
+  board's source menu (Image 1, Image 2, Take) can never have references in it; no stage image: From image is off.
+  The image is the take's thumbnail drawn at 64 px; a host that won't share its pixels (CORS) gives no colours.
+- **Colour heading has no (i)**: the param's help names `#RRGGBB`; the board draws none.
+- **The enhance's seed** samples on the device RNG (as H3 Image's): the same text on the same device only.
+- **Enhance time**: 1-4 min on the Mac at 4-15 tokens/s (int8 kernel, one token at a time); measured with the GPU
+  shared, so W5 re-measures it alone.
+- **Design-system artifact**: the copy in `docs/design-system/` is updated (Field, palette as built); the published
+  artifact is not (no write from an agent run): sync it with the copy.
+- **pipelines_service gen**: `make gen` also rewrote `gen/messages/evt.media.progress.schema.json` (stale since API
+  1.163, not this work): left as it was; only `gen/tools/actions.json` committed.
 - Spike outputs and script are not kept in the repo (they ran from a scratch folder against
   `~/GenAI/ideogram-test`); W5 records the goldens.
 
