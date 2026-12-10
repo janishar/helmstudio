@@ -82,7 +82,7 @@
           "memory": [
             {
               "precision": "bf16",
-              "peak_gb": 21.62,
+              "peak_gb": 25.49,
               "components": [
                 {
                   "component": "text_encoder",
@@ -111,7 +111,7 @@
             },
             {
               "precision": "int8",
-              "peak_gb": 13.25,
+              "peak_gb": 17.13,
               "components": [
                 {
                   "component": "text_encoder",
