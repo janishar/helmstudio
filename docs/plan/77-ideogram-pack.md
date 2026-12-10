@@ -10,7 +10,8 @@ board drawn yet.
 
 **Status:** Planned, 2026-12-11; W0 spike done the same day (§5 W0, §7, Left open); W1, W2 and W4's contract part
 built the same day on `feat/ideogram-pack` (§5 W1, W2 results, Left open); W3, the rest of W4 and W7's Create surfaces
-(swatches, swatch menu, board redraws) the same day (§5 W3 results). Next: W5, W6, W8, W9.
+(swatches, swatch menu, board redraws) the same day (§5 W3 results); W5, W6 and W8 the same day (§5 W5, W6, W8
+results): built on `feat/ideogram-pack`. Next: W9 (the owner's real user test on dev).
 
 **Verdict.** A new torch pack `ideogram` (family `ideogram-4-6`, workflow `ideogram-4-6`, title "Ideogram 4.6",
 `action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
@@ -244,12 +245,39 @@ Recorded on MPS under `tests/golden/ideogram-*` with a Bench harness (as `test_m
 (text spelled), edit with one reference, two references by position, snapback on/off, int8 vs bf16. `peak_gb` and
 `standard.seconds` measured.
 
+**W5 results** (2026-12-11, `tests/test_ideogram_golden.py`, `tests/golden/ideogram-4-6/`). Five cases, recorded by
+the pack itself (`--record`; Left open: no reference stack runs the pack's way), each run in its own process, cold,
+int8 unless said, 1024², seed 42; the edits read the t2i golden as image 1 and `input-hat.png` (W0's hat) as image 2:
+
+| Case | Total | Per step | Process peak | Check |
+|---|---|---|---|---|
+| `t2i-1024-s42` ("HELMSTUDIO" spelled) | 74.6 s (encode 6.3, sample incl. load 62.4, decode 5.8) | 5.2 s | 17.6 GB | bit for bit with the W2 run |
+| `t2i-bf16-1024-s42` | 66.9 s | 4.8 s | 26.0 GB | 21.7 dB from int8, same composition |
+| `edit1-s42` (text and scarf, snapback) | 148.2 s | 11.7 s | 18.6 GB | 92.9 % of image 1's pixels kept exactly (W2: identical PNG) |
+| `edit1-nosnap-s42` | 94.6 s | 6.9 s | 18.2 GB | 0.3 % kept; 30.5 dB from the snapback take |
+| `edit2-s42` (hat from image 2) | 205.5 s | 15.5 s | 18.4 GB | hat on the fox |
+
+- The edit step times swing with other GPU work on the Mac: W2's same runs took 6.6 and 8.3 s a step. The memory plan
+  (int8 17.13 GB, bf16 25.49) holds: the sampled footprints peak at 16.4-17.3 GB (int8) and 24.2 (bf16); `peak_gb`
+  unchanged. The standard block's `seconds: 90` stays (t2i 75 s, a one-reference edit 91-95 s).
+- A snapback change re-runs decode only (0.6 s in one process).
+- Against the official pipeline the shipped pack gives another picture for the same seed (10.6 dB: CPU noise and
+  text encoded alone, Left open); both switched to upstream's way it is bit for bit (W2).
+
 ### W6. Prompt guide (≈ 6 h)
 
 `assistant.md` from the official `docs/prompting.md` and `docs/inference.md` (sources linked; `## Card` ≤ 800 chars,
 file ≤ 24,576): plain vs JSON, the two caption schemas, "image N", quoted text, palette rules (uppercase, ≤ 16),
 snapback off for restyles. `recipes` (t2i, edit, two-reference, palette). `GOTCHAS.md` (MPS scheduler, split q/k/v,
 licence and Model Service, no hosted paths).
+
+**W6 results** (2026-12-11). `assistant.md` rewritten from `docs/prompting.md`, `docs/inference.md` and the magic
+prompt's two system prompts (commit 8d4685de, linked under Sources; card 579 chars, file 9.3 KB): plain vs JSON, the
+t2i caption's key orders (photo / art_style), element key orders and bbox, palette rules, the instruction caption with
+the system prompt's entry types, desc tips, settings, speed and memory, pitfalls, licence. `GOTCHAS.md` new (the
+items above plus the W5 numbers). The recipes stay `standard`, `edit`, `restyle` (a palette and a second reference
+are rows, not recipe values; said under Recipes). The encode `wording` lines were checked against the docs' "name the
+image" rule ("the man from image 2, …"): kept.
 
 ### W7. Board, design system, docs (≈ 8 h)
 
@@ -271,6 +299,15 @@ artifact updated for the palette field; README models table; docs index; release
 
 `tools/int8_export.py --quantize "transformer_blocks*" "*.language_model.layers.*"`, a `make ideogram-int8` target,
 the variant. Folder ~36 → ~26 GB; no quantize pass at load. Check: bit for bit with int8 at load.
+
+**W8 results** (2026-12-11). `make -C runner_service ideogram-int8`: `tools/int8_export.py` with the real globs
+(`layers.*`: 272 Linears, 9.6 GB, 7 s; `language_model.layers.*`: 252 Linears, 9.3 GB, 6 s), VAE, tokenizer,
+scheduler, model_index and licence APFS-cloned. Made on the owner's Mac (229 GB free):
+`~/GenAI/models/Ideogram-4.6-dev-int8`, 18 GB (dev 35 GB; the bf16 folder untouched). Variant `dev-int8` (title Dev
+int8, `devices: [mps]`, `precision: [int8]`, `shares: [magic_prompt]`: the add-on is read from dev's folder, where
+it downloads and where its presence is checked). Contract: the model node's variant enum and help, the models
+fixture's variant, palette group, README (API 1.165, still unreleased). Check: the four int8 goldens on dev-int8 bit
+for bit (t2i, edit1, edit1-nosnap, edit2); process peak 17.9 GB, encode's footprint ~2 GB lower (9.4 vs 11.5 GB).
 
 ### W9. Gates and the real user test (≈ 3 h)
 
@@ -348,6 +385,18 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
   artifact is not (no write from an agent run): sync it with the copy.
 - **pipelines_service gen**: `make gen` also rewrote `gen/messages/evt.media.progress.schema.json` (stale since API
   1.163, not this work): left as it was; only `gen/tools/actions.json` committed.
+- **dev-int8 is not the default** (W8, my call): the plan said "the Mac default once present", but Create keeps the
+  workflow's pinned variant while it is present (web `precisionPins` re-pins only an absent one), so a default needs
+  the workflow and its fixtures pinned to `dev-int8`; then Magic, helm mcp and the Assistant (which send the
+  workflow's own variant) fail on every host without the folder, and dev-int8 has no download. Plan 71 made that trade
+  for H3 on the owner's word ("Yes, int8 default"); here `dev` stays the default and pin, and dev-int8 is a pick in
+  the Variant chip. Same bytes either way; dev-int8 only loads faster and takes less disk.
+- **dev-int8's components** still list `[bf16, int8]` (the variant itself offers int8 only); a stored I8 weight loads
+  as int8 whatever is asked.
+- **Goldens are the pack's own** (W5): they guard the pack against itself, not upstream. The edits read the t2i golden:
+  re-record them after it. Edit step times were noisy (other GPU work).
+- **Design system**: W5, W6 and W8 add no UI element (the dev-int8 variant shows through the Models card and Variant
+  chip as they are); the copy in `docs/design-system/` needs no change past the palette field.
 - Spike outputs and script are not kept in the repo (they ran from a scratch folder against
   `~/GenAI/ideogram-test`); W5 records the goldens.
 
