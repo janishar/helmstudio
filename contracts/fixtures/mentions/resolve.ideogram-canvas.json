@@ -1,0 +1,92 @@
+{
+  "description": "ideogram-4-6, an element in a text-to-image prompt: its image becomes image 1; the auto canvas (which follows the first row, at its own size) is pinned to fixed at its own width x height so the element's image does not set the size (API 1.165)",
+  "workflow": {
+    "title": "Ideogram 4.6",
+    "family": "ideogram-4-6",
+    "env": "torch",
+    "nodes": {
+      "prompt": {
+        "kind": "prompt",
+        "params": {
+          "text": "A poster of @owl that reads \"NIGHT\""
+        }
+      },
+      "seed": {
+        "kind": "seed"
+      },
+      "canvas": {
+        "kind": "ideogram-4-6/canvas"
+      },
+      "model": {
+        "kind": "ideogram-4-6/model"
+      },
+      "encode": {
+        "kind": "ideogram-4-6/encode",
+        "in": {
+          "model": "model.model",
+          "prompt": "prompt.text"
+        }
+      },
+      "sample": {
+        "kind": "ideogram-4-6/sample",
+        "in": {
+          "model": "model.model",
+          "cond": "encode.cond",
+          "canvas": "canvas.canvas",
+          "seed": "seed.seed"
+        }
+      },
+      "decode": {
+        "kind": "ideogram-4-6/decode",
+        "in": {
+          "model": "model.model",
+          "latent": "sample.latent"
+        }
+      },
+      "output": {
+        "kind": "output",
+        "in": {
+          "media": "decode.image"
+        }
+      }
+    }
+  },
+  "library": [
+    {
+      "id": "e0000000-0000-4000-8000-000000000004",
+      "handle": "owl",
+      "name": "Owl",
+      "version": 1,
+      "text": "",
+      "images": [
+        "00000000-0000-4000-8000-000000000011"
+      ]
+    }
+  ],
+  "expect": {
+    "inputs": {
+      "encode.refs": [
+        {
+          "image": {
+            "take_id": "00000000-0000-4000-8000-000000000011"
+          }
+        }
+      ],
+      "canvas.mode": "fixed",
+      "prompt.text": "A poster of Owl image 1 that reads \"NIGHT\"\n\nOwl is from image 1. A new picture: image 1 is reference material only, not the canvas. Draw Owl from image 1 exactly once."
+    },
+    "typed": {
+      "encode.refs": [],
+      "canvas.mode": "auto",
+      "prompt.text": "A poster of @owl that reads \"NIGHT\""
+    },
+    "elements": [
+      {
+        "id": "e0000000-0000-4000-8000-000000000004",
+        "handle": "owl",
+        "name": "Owl",
+        "version": 1
+      }
+    ]
+  }
+}
