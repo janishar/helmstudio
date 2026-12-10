@@ -842,6 +842,42 @@ def test_an_unfinished_target_is_not_linked_and_a_link_may_not_leave_the_folder(
             download.plan(pack, "img", api, Progress())
 
 
+def test_a_real_folder_at_a_link_the_source_does_not_cover_must_match_its_target(pack):
+    h3_links(pack)
+    (config.MODELS / "H3/FL/te").mkdir(parents=True)
+    (config.MODELS / "H3/FL/te/x.safetensors").write_bytes(BLOB[:100])  # partial: config.json missing, x short
+    with hub_of(**h3_repos()) as hub:
+        api = HfApi(endpoint=hub.url, token=False)
+        with pytest.raises(JobError, match="H3/FL/te is a folder unlike ../Ref/te: remove it"):
+            download.plan(pack, "h3", api, Progress())
+        assert (config.MODELS / "H3/FL/te/x.safetensors").is_file()  # never deleted
+        (config.MODELS / "H3/FL/te/x.safetensors").write_bytes(BLOB[:500])
+        (config.MODELS / "H3/FL/te/config.json").write_bytes(b"{}")
+        items, _, _, links = download.plan(pack, "h3", api, Progress())  # a full copy: kept, not linked
+    assert links == {} and not any(it.path.startswith("FL/te/") for it in items)
+
+
+def test_an_existing_link_to_an_unfinished_target_is_replaced_by_a_fetch(pack):
+    h3_links(pack)
+    (config.MODELS / "H3/Ref/te").mkdir(parents=True)
+    (config.MODELS / "H3/Ref/te/x.safetensors").write_bytes(BLOB[:500])
+    (config.MODELS / "H3" / models.MARKER).parent.mkdir(parents=True, exist_ok=True)
+    (config.MODELS / "H3" / models.MARKER).write_text("{}")  # H3's download never finished
+    (config.MODELS / "Img").mkdir()
+    (config.MODELS / "Img/te").symlink_to("../H3/Ref/te")
+    with hub_of(**h3_repos()) as hub:
+        api = HfApi(endpoint=hub.url, token=False)
+        items, _, _, links = download.plan(pack, "img", api, Progress())
+        assert links == {} and not (config.MODELS / "Img/te").is_symlink()
+        assert "te/x.safetensors" in {it.path for it in items}
+        assert (config.MODELS / "H3/Ref/te/x.safetensors").is_file()  # the target stays
+        run(pack, "h3", hub=hub)  # H3 complete: an existing link to it is kept, its files not fetched
+        (config.MODELS / "Img/te").symlink_to("../H3/Ref/te")
+        items, _, _, links = download.plan(pack, "img", api, Progress())
+    assert links == {} and (config.MODELS / "Img/te").is_symlink()
+    assert not any(it.path.startswith("te/") for it in items)
+
+
 def test_a_declared_stored_dtype_stands_in_while_the_files_are_off_disk(pack):
     h3_links(pack)
     h3 = models.entry(pack)["variants"][0]

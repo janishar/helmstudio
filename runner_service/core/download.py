@@ -173,12 +173,13 @@ def checked(items: list[Item]) -> list[Item]:
 
 def linking(v: dict, own: Path, items: list[Item]) -> tuple[list[Item], dict[Path, str]]:
     """model.yaml `links` (plan 73: {path in the variant's folder: its target, relative to the link's folder}):
-    (the items left, the links to make). A link is made when its target is fetched by this plan (MiniMax H3's
-    FL2VA/text_encoder → ../Ref2VA/text_encoder) or is a complete folder already inside the same models folder, not
-    through a link to another disk (H3 Image's text_encoder → ../MiniMax-H3/Ref2VA/text_encoder); the source's files
-    under it are then not fetched. A real folder at its path is the variant's own copy (fetched into, never linked);
-    a link there that resolves is kept as it is. Else the files under it are fetched: a dangling link there is
-    removed first (the link only, never a target), so nothing is written through a link."""
+    (the items left, the links to make). A link is made, or one already there kept, when its target is fetched by
+    this plan (MiniMax H3's FL2VA/text_encoder → ../Ref2VA/text_encoder) or is a complete folder already inside the
+    same models folder, not through a link to another disk (H3 Image's text_encoder → ../MiniMax-H3/Ref2VA/
+    text_encoder); the source's files under it are then not fetched. Else the files under it are fetched: a link
+    there is removed first (the link only, never a target), so nothing is written through a link. A real folder at
+    its path is the variant's own copy, never linked or deleted: fetched into when the source has files under it,
+    else it must hold the target's files at their sizes (a partial copy fails the job: the user removes it)."""
     root, make = packs.models_root(), {}
     for path, target in v.get("links", {}).items():
         at = own / path
@@ -187,16 +188,22 @@ def linking(v: dict, own: Path, items: list[Item]) -> tuple[list[Item], dict[Pat
             raise JobError("internal", f"link {path[:200]} -> {target[:200]} leaves the models folder")
         if models.linked(own, path):
             raise JobError("internal", f"{own.name}/{path[:200]} is under a symlinked folder: remove the link by hand")
+        under = [it for it in items if Path(os.path.normpath(it.dest / it.path)).is_relative_to(t)]
         if at.is_dir() and not at.is_symlink():
+            if any(it.dest == own and it.path.startswith(path + "/") for it in items):
+                continue  # fetched into
+            want = {Path(os.path.normpath(it.dest / it.path)).relative_to(t): it.size for it in under} or {
+                r: (t / r).stat().st_size for r in models.own_files(t)}  # fmt: skip
+            if {r: (at / r).stat().st_size for r in models.own_files(at)} != want or not want:
+                raise JobError("internal", f"{own.name}/{path[:200]} is a folder unlike {target[:200]}: remove it")
             continue
-        planned = any(Path(os.path.normpath(it.dest / it.path)).is_relative_to(t) for it in items)
         top = root / t.relative_to(root).parts[0]
         ready = t.is_dir() and models.inside(root, t) and folder_complete(top) and any(t.iterdir())
-        if at.exists() or planned or ready:  # `at` exists here only as a link that resolves
+        if under or ready:
             items = [it for it in items if not (it.dest == own and it.path.startswith(path + "/"))]
             if not at.exists():
                 make[at] = target
-        elif at.is_symlink():
+        elif at.is_symlink():  # dangling, or to an unfinished target: the link only
             at.unlink()
     return items, make
 

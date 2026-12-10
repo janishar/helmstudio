@@ -27,13 +27,16 @@ Ref2VA's; H3 Image's text_encoder equals H3's Ref2VA/text_encoder. FL2VA and Ref
 
 ## 2. Rules (runner_service/core/download.py `linking`)
 
-- **Link made** when its target is fetched by the same plan (H3's own Ref2VA) or is already a complete folder (files,
-  no unfinished-download marker) inside the same models folder, resolved: a target reached through a link to another
-  disk does not count (H3 on the T9 behind a link: H3 Image fetches its own text encoder).
-- **Else fetched**: the files under the path come from the variant's source. A dangling link at the path is removed
-  first (the link only), so nothing is written through a link (the existing rule).
-- **A real folder at the path** is the variant's own copy: kept and fetched into, never replaced by a link. A link
-  there that resolves is kept as it is (a hand-made one).
+- **Link made, or one already there kept,** when its target is fetched by the same plan (H3's own Ref2VA) or is
+  already a complete folder (files, no unfinished-download marker) inside the same models folder, resolved: a target
+  reached through a link to another disk does not count (H3 on the T9 behind a link: H3 Image fetches its own text
+  encoder).
+- **Else fetched**: the files under the path come from the variant's source. A link at the path (dangling, or to an
+  unfinished target) is removed first (the link only, never its target), so nothing is written through a link.
+- **A real folder at the path** is the variant's own copy, never replaced by a link or deleted: fetched into when the
+  source has files under the path (H3 Image's text_encoder); else (H3's FL2VA parts) it must hold the target's files
+  at their sizes (the planned files, or the target on disk), or the job fails (`internal`, "… is a folder unlike …:
+  remove it") and the user removes it.
 - **Refused** (`internal`): a target outside the models folder, a link path under a symlinked folder.
 - **Presence** reads through links (component globs follow them; unchanged). Manifests and bytes list only real
   files (unchanged). **Delete** removes a link, never its target; a target another model links to stays when its own
