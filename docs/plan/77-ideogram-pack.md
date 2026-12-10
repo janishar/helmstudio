@@ -88,6 +88,14 @@ or `unload_after`: well inside the Mac budget, and batch runs (plan 74) would ge
 - Create: the workflow's `studio` block. Composer: prompt + `encode.refs`. Quick: elements, `enhance.bypass`,
   `canvas.mode`, seed. Inspector groups: Canvas · Edit (`decode.snapback`) · Colour (`encode.palette`) · Enhance.
   No steps chip.
+- Colour (`encode.palette`, board I4): swatches, no hex typing (owner, 2026-12-11: "entering code is difficult as
+  hex"). `+` opens the system colour picker (`<input type="color">`; on the Mac its Colours panel has an eyedropper, so
+  any colour on screen can be picked). **From image** takes 5 main colours from a reference or the current take (a
+  menu when there is more than one): in the browser, the image drawn at 64 px on a canvas, k-means (k = 5, 12 passes,
+  seeds spread over the pixels), the clusters biggest first, as `#RRGGBB`; no server call. Adds fill free slots only;
+  a colour already there is skipped. Each swatch a 26 px dot, its hex in a tooltip on hover, × removes; "n / 16" at
+  the heading, 16 at most (`+` and From image then off). The widget is picked from the param's schema (array of
+  `#RRGGBB`, ≤ 16).
 - "Use in…" on an image take offers `Edit · Ideogram 4.6` from `action: Edit` (contracts/README.md:2096, :2192),
   beside Qwen and H3 Image; POST `/takes/{id}/use` fills reference 1. The top bar label from `editLabel` (refs.ts).
 - Magic: a `standard` block (kind image, model "Ideogram 4.6", fields prompt/refs/width/height/seed, `set
@@ -115,7 +123,7 @@ mcp or the API to others may count as a Model Service: one line in GOTCHAS.md an
 | 5 | Text editing (quote text exactly) | plain prompt; assistant.md teaches it |
 | 6 | Instruction caption JSON (high_level_instruction, content_change / content_that_stay_the_same, style_change / style_that_stay_the_same; entries `{type, desc}`) | written by Enhance (edit) or by the Assistant from assistant.md; checked by CaptionVerifier |
 | 7 | t2i JSON caption (high_level_description, style_description, compositional_deconstruction with bboxes 0-1000) | written by Enhance (two calls) or the Assistant; no caption editor in the UI |
-| 8 | Colour palette (≤ 16 per image, ≤ 5 per element) | `encode.palette` per image, a plain text field; per-element palettes only through a JSON caption |
+| 8 | Colour palette (≤ 16 per image, ≤ 5 per element) | `encode.palette` per image, swatches (system picker, From image); per-element palettes only through a JSON caption |
 | 9 | Magic prompt, local (Qwen3-VL + LoRA) | `enhance` node + add-on `magic_prompt` |
 | 10 | Magic prompt, hosted (OpenRouter) | not shipped: sends prompts out |
 | 11 | Hive safety filter | not shipped: sends images out, needs keys |
@@ -175,7 +183,7 @@ Board first, before W2's UI-facing data: `docs/mock/IdeogramOptions.dc.html`, fe
 | I1 | Create, image: Ideogram 4.6 row, composer, quick chips (Enhance, Size, Seed) |
 | I2 | Edit with references: image 1, image 2 chips, "image 1" in the prompt, auto size = image 1 |
 | I3 | Inspector: Canvas · Edit (Snapback) · Colour (Palette) · Enhance |
-| I4 | Palette field: hex chips, the 16 cap, the short error |
+| I4 | Palette field: empty, system picker, swatches, From image (menu, result), 16 at most, hex on hover |
 | I5 | Enhance result: the caption shown on the take (reports text) |
 | I6 | Models card: dev / dev-int8, licence line, accept before download |
 
@@ -198,7 +206,7 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 | In | Later (backlog) |
 |---|---|
 | t2i, edit with up to 8 references, snapback, text editing, palette (per image), local Enhance, int8 at load, `dev-int8` on disk | JSON caption editor and bbox layout in the UI (the Assistant and Enhance write JSON now) |
-| Assistant, helm run, helm mcp from schemas + assistant.md | Swatch picker for the palette (a text field now) |
+| Assistant, helm run, helm mcp from schemas + assistant.md | |
 | Use in, Magic standard block | TurboTime 4-step community LoRA (and a `lora` block) |
 | | CUDA: official fp8 / nf4 (no NVIDIA host now, memory gcp-for-cuda) |
 | | An Ask workflow; batch runs (plan 74) |

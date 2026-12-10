@@ -9,10 +9,11 @@ A text field or select (`in`): `size-field` tall, full width, `s4`, `radius-fiel
 - **Growing box** (alpha.10, plan 53, the Magic block dialog; web `GROW`): the one box that fills what its column leaves (a shot's Prompt, a voice's Line, music's Lyrics, the Notes tab), at least 3 lines (84px), scrolling inside past that; never dragged, never growing the dialog.
 
 - **Palette field** (plan 77, board IdeogramOptions I3–I4; board drawn, not built): the Inspector's Colour field for
-  `encode.palette`, in the song tags' look (PromptBox: Enter or comma ends one, × removes, Backspace takes the last
-  back; a paste of several splits) on `s2`, each chip a 12px swatch and its `#RRGGBB`; "n / 16" at the heading's right
-  (`a1` at 16, the field then takes no more). A bad entry rings the field in `bad` with one short line under it
-  ("#12G4 · not a colour", "16 at most").
+  `encode.palette`; no hex typing. A row of 26px round swatches (1px `t1` 28% inner ring), then `+` (26px dashed
+  `dash` circle; it opens the system colour picker, `<input type="color">`, the Mac's with its eyedropper) and
+  **From image** (26px `s3` pill, image glyph; 5 colours by k-means in the browser, a menu of sources when there are
+  several; new swatches ringed `a1`). Hover: the hex in the tooltip, × at the top right removes. "n / 16" at the
+  heading's right (`a1` at 16; `+` and From image then at 40%, "16 at most" under the row).
 
 - A list's search is the SearchField (the Field look with a glyph, count, × and the `/` hint), not a plain field.
 
