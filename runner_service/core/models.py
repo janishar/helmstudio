@@ -374,7 +374,8 @@ def variant_entry(pack, vid: str) -> dict:
         ok = ok and bool(found)
         unfinished = unfinished or (folder(pack, owner) / MARKER).exists()
         item = {"component": c, "from_variant": owner, "precisions": packs.component_precisions(pack, vid, c)}
-        if d := stored_dtype(found):
+        # plan 73: off disk, model.yaml's `stored` for it (the dtype its source holds: Base bf16, int8 at load)
+        if d := stored_dtype(found) if found else v.get("stored", {}).get(c):
             item["stored"] = d
         if found:
             item["bytes"] = sum(f.stat().st_size for f in found if counted[f] == c)

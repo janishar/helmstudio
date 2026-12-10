@@ -24,7 +24,19 @@ media: [video, audio]
 licences:
   minimax-h3-community: {title: MiniMax H3 Community License, url: https://huggingface.co/MiniMaxAI/MiniMax-H3}
 variants:
-  base: {dir: MiniMax-H3, title: Base, devices: [mps]}   # h3 takes this folder (FL2VA/ links its shared parts into Ref2VA/)
+  # h3 takes this folder. Plan 73: the official repo, FL2VA's transformer and all of Ref2VA (FL2VA's other parts are
+  # the same files, by the HF API's hashes: linked, not fetched twice). Bytes from the HF API at this revision
+  # (2026-12-10; the same files as at its head, 12253298). `stored`: the dtype its weights hold (shown off disk).
+  base:
+    dir: MiniMax-H3
+    title: Base
+    devices: [mps]
+    source: {repo: MiniMaxAI/MiniMax-H3, revision: 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317,
+             allow_patterns: [LICENSE, README.md, model_index.json, FL2VA/model_index.json, "FL2VA/transformer/*", "Ref2VA/*"],
+             licence: minimax-h3-community, must_accept: true, gated: false, bytes: 210331767224}
+    links: {FL2VA/text_encoder: ../Ref2VA/text_encoder, FL2VA/video_vae: ../Ref2VA/video_vae,
+            FL2VA/audio_vae: ../Ref2VA/audio_vae, FL2VA/tokenizer: ../Ref2VA/tokenizer, FL2VA/processor: ../Ref2VA/processor}
+    stored: {transformer_fl2va: bf16, transformer_ref2va: bf16, text_encoder: bf16}
   # The alternate path for NVIDIA hosts (docs/plan/17-nvidia-quantized.md, phase 2): SGLang Diffusion as a child
   # server (sgl.py) with Comfy-Org's pruned FP8 DiTs (static FP8, curve adaLN; SGLang detects both from the file) and
   # Comfy-Org's int8 ConvRot text encoder, over the official repo's skeleton: every config, tokenizer and code file

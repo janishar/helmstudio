@@ -10,6 +10,7 @@ import types
 import pytest
 from conftest import CONTRACTS, FakeJS, FakeKV, FakeMsg
 from fake_hub import FakeHub, Repo
+from huggingface_hub import HfApi
 
 import config
 from core import download, models
@@ -765,3 +766,84 @@ async def test_worker_addon_jobs_and_refusals(pack, tmp_path):
         "files": 2,
         "freed_bytes": 335,
     }
+
+
+# --- links (plan 73: MiniMax H3 Base and H3 Image Base from the official repos)
+
+
+def h3_links(pack) -> None:
+    """A two-partition model whose FL partition links its text encoder into Ref (MiniMax H3), and a second model
+    whose text encoder is the first's (MiniMax H3 Image): links in model.yaml."""
+    pack.spec["components"] = {"transformer": {"files": "Ref/transformer/*.safetensors"},
+                               "te": {"files": "Ref/te/*.safetensors"}}  # fmt: skip
+    pack.spec["variants"] = {
+        "h3": {"dir": "H3", "title": "Base", "stored": {"transformer": "bf16"},
+               "source": source("t/h3", ["FL/transformer/*", "Ref/*"]), "links": {"FL/te": "../Ref/te"}},
+        "img": {"dir": "Img", "files": {"transformer": "transformer/*.safetensors", "te": "te/*.safetensors"},
+                "source": source("t/img", ["te/*", "transformer/*"]), "links": {"te": "../H3/Ref/te"}}}  # fmt: skip
+
+
+def h3_repos() -> dict:
+    te = {"te/x.safetensors": BLOB[:500], "te/config.json": b"{}"}
+    h3 = {f"{p}/{k}": v for p in ("FL", "Ref") for k, v in te.items()}  # FL's text encoder: the same files
+    h3 |= {"FL/transformer/a.safetensors": BLOB[:300], "Ref/transformer/b.safetensors": BLOB[:400]}
+    return {"t_h3": Repo(h3), "t_img": Repo(te | {"transformer/c.safetensors": BLOB[:200]})}
+
+
+def test_a_declared_link_is_made_not_fetched_and_presence_follows_it(pack):
+    h3_links(pack)
+    with hub_of(**h3_repos()) as hub:
+        result = run(pack, "h3", hub=hub)
+        assert result["files"] == 4  # FL/te never fetched
+        link = config.MODELS / "H3/FL/te"
+        assert link.is_symlink() and link.readlink().as_posix() == "../Ref/te"
+        assert (link / "x.safetensors").read_bytes() == BLOB[:500]
+        # H3 complete in the same folder: Img links its text encoder there and fetches only its transformer
+        assert run(pack, "img", hub=hub)["files"] == 1
+    te = config.MODELS / "Img/te"
+    assert te.is_symlink() and te.readlink().as_posix() == "../H3/Ref/te"
+    img = next(v for v in models.entry(pack)["variants"] if v["id"] == "img")
+    assert img["presence"] == "present" and [f["path"] for f in img["files"]] == ["transformer/c.safetensors"]
+    # delete removes the link, never what it points to; H3 is untouched
+    models.delete_variant(pack, "img")
+    assert not (config.MODELS / "Img").exists() and (config.MODELS / "H3/Ref/te/x.safetensors").is_file()
+    assert presence(pack) == {"h3": "present", "img": "missing"}
+
+
+def test_without_the_target_on_disk_the_files_are_fetched_and_a_dangling_link_goes(pack):
+    h3_links(pack)
+    (config.MODELS / "Img").mkdir()
+    (config.MODELS / "Img/te").symlink_to("../H3/Ref/te")  # H3 deleted since: dangling
+    with hub_of(**h3_repos()) as hub:
+        assert run(pack, "img", hub=hub)["files"] == 3
+    te = config.MODELS / "Img/te"
+    assert te.is_dir() and not te.is_symlink() and (te / "x.safetensors").read_bytes() == BLOB[:500]
+    assert presence(pack)["img"] == "present"
+    # an unfinished H3 is no target either; a real folder at the link's path stays the variant's own copy
+    (config.MODELS / "H3/Ref/te").mkdir(parents=True)
+    (config.MODELS / "H3/Ref/te/x.safetensors").write_bytes(BLOB[:500])
+    with hub_of(**h3_repos()) as hub:
+        items, _, _, links = download.plan(pack, "img", HfApi(endpoint=hub.url, token=False), Progress())
+    assert links == {} and "te/x.safetensors" in {it.path for it in items}
+
+
+def test_an_unfinished_target_is_not_linked_and_a_link_may_not_leave_the_folder(pack):
+    h3_links(pack)
+    (config.MODELS / "H3/Ref/te").mkdir(parents=True)
+    (config.MODELS / "H3/Ref/te/x.safetensors").write_bytes(BLOB[:500])
+    (config.MODELS / "H3" / models.MARKER).parent.mkdir(parents=True)
+    (config.MODELS / "H3" / models.MARKER).write_text("{}")
+    with hub_of(**h3_repos()) as hub:
+        api = HfApi(endpoint=hub.url, token=False)
+        items, _, _, links = download.plan(pack, "img", api, Progress())
+        assert links == {} and "te/x.safetensors" in {it.path for it in items}
+        pack.spec["variants"]["img"]["links"] = {"te": "../../elsewhere"}
+        with pytest.raises(JobError, match="leaves the models folder"):
+            download.plan(pack, "img", api, Progress())
+
+
+def test_a_declared_stored_dtype_stands_in_while_the_files_are_off_disk(pack):
+    h3_links(pack)
+    h3 = models.entry(pack)["variants"][0]
+    assert h3["presence"] == "missing"
+    assert {c["component"]: c.get("stored") for c in h3["components"]} == {"transformer": "bf16", "te": None}
