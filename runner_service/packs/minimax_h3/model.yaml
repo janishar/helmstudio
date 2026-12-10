@@ -15,11 +15,11 @@ runtimes:
   native: {env: native, devices: [mps, cuda]}   # base: h3 on Metal (M5, GOTCHAS.md); base-fp8: SGLang on CUDA (sgl.py)
 model:
   help: "The weights to load: FL2VA for text and frames to video, Ref2VA for references (one folder holds both)."
-  variant: {label: Variant, help: "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only."}
+  variant: {label: Variant, help: "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, M5 Macs only."}
   precision:
     label: Precision
     default: int8
-    help: "Base: stored bf16; the h3 binary quantizes the transformer to int8 at load on M5 (other Macs keep bf16). Base fp8: fp8, as stored."
+    help: "Base: stored bf16; the h3 binary quantizes the transformer to int8 at load on M5 (other Macs keep bf16). Base fp8: fp8, as stored. Base int8: int8, as stored."
 media: [video, audio]
 licences:
   minimax-h3-community: {title: MiniMax H3 Community License, url: https://huggingface.co/MiniMaxAI/MiniMax-H3}
@@ -49,6 +49,10 @@ variants:
                           diffusion_models/minimax_h3_ref2va_pruned_fp8_scaled.safetensors,
                           text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors],
          gated: false, bytes: 69057753368}
+  # plan 71: the same folder layout with the transformers' core linears (h3 --save-int8) and the text encoder's
+  # language layers (tools/int8_export.py) stored int8 + per-row scales; h3 reads them as they are (M5 only: other
+  # Macs keep Base). No download yet: present when the folder is (make -C runner_service h3-int8 writes it).
+  base-int8: {dir: MiniMax-H3-int8, title: Base int8, devices: [mps]}
 # presence, bytes and downloads only: the child loads them. The precisions only shape the model node's enum ([int8]);
 # Ref2VA/text_encoder is also MiniMax-H3-Image's text encoder (its folder links here): never delete it alone.
 components:
@@ -77,7 +81,7 @@ components:
     files: minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base]   # 2026-11-25: SGLang (Base fp8) fails at worker start with it; Create greys Turbo there
+    variants: [base, base-int8]   # 2026-11-25: SGLang (Base fp8) fails at worker start with it; Create greys Turbo there
   turbo_ref:
     dir: MiniMax-H3-Turbo
     addon:
@@ -93,7 +97,7 @@ components:
     files: minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base]
+    variants: [base, base-int8]
   # plan alpha.10 (owner 2026-12-01: "yes download and add turbo 4"): lightx2v's 4-step Ref2V LoRA, for References
   # only (the FL2V 4-step one wants video shift 6; h3 has 12 built in). Its header is turbo_ref's (624 tensors, the
   # same keys, rank 128, no .alpha, metadata alpha 8, key_format minimax-h3-diffusers): h3_lora.c scales it 8 / 128.
@@ -111,7 +115,7 @@ components:
     files: minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base]
+    variants: [base, base-int8]
 stages:
   canvas:
     title: Canvas
@@ -153,22 +157,22 @@ stages:
               help: "Denoising passes: 50 is the reference quality, 20 the default, 4 a draft."}
       # API 1.37 (plan 20 24.3): h3's speed flags, Base (Mac) only: the SGLang path (Base fp8) ignores them
       layers: {type: int, label: Layers, default: 50, min: 35, max: 50, step: 1,
-               values: [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50], when: "model.variant == 'base'",
+               values: [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50], when: "model.variant != 'base-fp8'",
                option_help: {"50": exact, "45": fast, "40": aggressive},
                help: "DiT blocks: 50 exact, 45 fast, 40 aggressive; fewer also hold less of the transformer."}
       reuse: {type: int, label: Reuse, default: 1, min: 1, max: 3, step: 1, values: [1, 2, 3],
-              when: "model.variant == 'base'",
+              when: "model.variant != 'base-fp8'",
               option_help: {"1": every step fresh, "2": "at 20 steps, 11 fresh passes", "3": "at 20 steps, 8 fresh passes"},
               help: "1 close, 2 fast, 3 aggressive; at 20 steps 20, 11 or 8 fresh passes."}
       core_reuse: {type: int, label: Core reuse, default: 1, min: 1, max: 6, step: 1, values: [1, 2, 3, 4, 5, 6],
-                   when: "model.variant == 'base' && generate.reuse == 1",
+                   when: "model.variant != 'base-fp8' && generate.reuse == 1",
                    option_help: {"1": every step, "4": fast, "6": a rough preview},
                    help: "Runs the costly core every n steps: 4 fast, 6 a rough preview. Only with Reuse 1."}
       # API 1.47 (contracts/README.md, Rules): the speed refusals as data, checked by studio and the form before h3 starts
       # (native.generate_error keeps them as the backstop); the canvas is the node wired into `canvas`
-      render: {type: enum, label: Render, default: Full, enum: [Full, 75%, 62.5%], when: "model.variant == 'base'",
+      render: {type: enum, label: Render, default: Full, enum: [Full, 75%, 62.5%], when: "model.variant != 'base-fp8'",
                option_help: {Full: the canvas size, 75%: "faster, a little softer", 62.5%: a quick look; loses fine detail},
-               rules: [{when: "model.variant == 'base' && render != 'Full' && gcd(canvas.width / 32, canvas.height / 32) == 1",
+               rules: [{when: "model.variant != 'base-fp8' && render != 'Full' && gcd(canvas.width / 32, canvas.height / 32) == 1",
                         error: "the canvas {canvas.width} × {canvas.height} has no smaller size of the same shape; use Full"}],
                help: "Renders smaller and scales up after decoding: faster, less fine detail. The size keeps the canvas's shape."}
       # 256 x 256 renders: Full at 256², 75% at 320² and 352², 62.5% at 384² and 416² (h3_render_size)
@@ -176,11 +180,11 @@ stages:
         type: bool
         label: Token reduction
         default: false
-        when: "model.variant == 'base'"
+        when: "model.variant != 'base-fp8'"
         rules:
-          - {when: "model.variant == 'base' && token_reduction && layers <= 40 && reuse == 3",
+          - {when: "model.variant != 'base-fp8' && token_reduction && layers <= 40 && reuse == 3",
              error: "token reduction with 40 layers or fewer and reuse 3 gives colour ringing; use reuse 2 or more layers"}
-          - {when: "model.variant == 'base' && token_reduction && canvas.width == canvas.height && (render == 'Full' && canvas.width == 256 || render == '75%' && (canvas.width == 320 || canvas.width == 352) || render == '62.5%' && (canvas.width == 384 || canvas.width == 416))",
+          - {when: "model.variant != 'base-fp8' && token_reduction && canvas.width == canvas.height && (render == 'Full' && canvas.width == 256 || render == '75%' && (canvas.width == 320 || canvas.width == 352) || render == '62.5%' && (canvas.width == 384 || canvas.width == 416))",
              error: "token reduction does not run when h3 renders 256 × 256; switch it off or render larger"}
         help: "Pairs video tokens in the middle blocks: about 25 % faster, can shift the composition."
       # API 1.37 (plan 20 24.3 A5): SGLang's quality mode and flow shifts, Base fp8 (NVIDIA) only; sent only when changed
