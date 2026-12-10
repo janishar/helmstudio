@@ -7,3 +7,8 @@ Sound's variations as a grid on the stage. Variations are cheap, so Sound starts
 - Each card plays on its own; a click keeps it in the strip; Keep all (a `chip` on the stage) keeps every one. Its right-click menu: Play, Use in, Repaint…, Vary…, Extend…, Download, Delete (ContextMenu).
 
 The consumer provides the variations (seed, length, audio), which are kept and the handlers.
+
+Frequency look (plan 76, board WaveformLook W3; not built): with Settings › Appearance › Waveform on Frequency, each bar of
+`wb` takes the band colour (`wave-low`, `wave-mid`, `wave-high` mixed by their shares squared) in place of `a2`; height
+unchanged; the kept ring stays `a2`. The stage player (WavePlayer) does the same: played bars in the band colour, the rest
+of them at 40% (W2).

@@ -15,6 +15,13 @@ A stem's clip on the Mixer's tracks: a pill in the stem's colour with its real w
 
 The bars are the take's real peaks from `lib/timeline-detail.ts` (`peaksOf`, the Timeline's own cache): the audio decoded at 8 kHz, level 0 holds max |x| per 64 samples (8 ms), each next level the max of two. A bar covers 3.5px of time; its height is `peakAt(peaks, a, b)` (max over that span, from the coarsest level that still has four buckets in it) times 34px, floored at the 1px line. No peaks yet: the pill without bars; never fake bars in the app (the board's bars are drawn).
 
+## Frequency look (plan 76, board WaveformLook W4, W5; not built)
+
+With Settings › Appearance › Waveform on Frequency: the pill keeps its stem's two colours mixed 30% into near black
+(`#0b0f0d`), and each bar is coloured by the take's bands at that span: `wave-low`, `wave-mid` and `wave-high` mixed by
+their shares squared (the dark values in every theme, the pill being dark). Height, pitch and the played split stay; the
+bars not played yet are at 55%. No band data yet: the Loudness bars.
+
 ## Sizes
 
 Lane 46px, pill 38px, bar pitch 3.5px. Any width: bars only.
