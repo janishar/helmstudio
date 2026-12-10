@@ -11,7 +11,7 @@ runtimes:
   torch: {env: torch, devices: [mps, cuda]}   # base: validated on MPS (CUDA untested, published there as before); base-fp8: cuda
 model:
   help: The weights to load.
-  variant: {label: Variant, help: "fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, Macs."}
+  variant: {label: Variant, default: base-int8, help: "fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, Macs."}
   precision:
     label: Precision
     default: int8

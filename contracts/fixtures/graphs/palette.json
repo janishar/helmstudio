@@ -3733,7 +3733,7 @@
               "name": "variant",
               "type": "enum",
               "label": "Variant",
-              "default": "base",
+              "default": "base-int8",
               "enum": [
                 "base",
                 "base-fp8",
@@ -4033,7 +4033,7 @@
                 "base-fp8",
                 "base-int8"
               ],
-              "default": "base",
+              "default": "base-int8",
               "label": "Variant",
               "help": "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, M5 Macs only."
             },

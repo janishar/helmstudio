@@ -200,4 +200,22 @@ H3 Image int8 t2i: 108.5 s total, peaks 26.5 / 37.0 GB (encode / sample) with th
    both golden scripts take `--variant`.
 6. The owner removes the bf16 folders by hand; `MiniMax-H3-Image-int8/text_encoder` links into `MiniMax-H3-int8`.
 7. `test_packs.py::test_real_torch_packs_match_the_fixtures[yue2]` fails before this branch too (not touched).
-
+8. **Base · int8 is the default** of both model nodes (owner, 2026-12-10: "Yes, int8 default"): model.yaml
+   `model.variant.default: base-int8`, and the canonical workflows (3 H3, 1 H3 Image) and their fixtures (registry
+   workflows and nodes, palette, graphs `valid.minimax-h3*`, mentions `resolve.minimax-h3-*`, the H3 copies in
+   pipelines/workflows.json and timelines/shot-keyframes.json) pin `base-int8`. Base stays in the enum; fixtures about
+   the bf16 variant itself (models.valid from_variant/shares, cmd.run.execute messages) keep `base`.
+   NVIDIA hosts: unchanged. Nothing on the server swaps a variant: the dispatcher needs the run's variant present on
+   the host (dispatcher.go eligibility). Create narrows the variant field to the variants present on a live host and
+   sends the default when present, else the first (web `precisionPins`): an NVIDIA-only setup gets base-fp8 as it did
+   when the workflows pinned Base (absent there too). Magic, MCP and the Assistant send the workflow's own variant
+   unless one is picked, as before (Base was not on NVIDIA either).
+9. **Saved things that still pin `base`** (user workflows, takes' "again" settings, a Magic request's Advanced
+   variant) fail on a Mac without the bf16 folders ("model minimax-h3 variant base … missing"); Create re-pins them to
+   the present default, Magic, MCP and the Assistant do not. No migration (they are the user's own choice of Base).
+10. The H3 Image enhancer stage loads through `default_model` (the first variant, Base): it reads only the
+    enhancer's own folder, so it works without the bf16 folder (not changed).
+11. Fixed on the branch: the stored-int8 detection in `core/loaders_torch.py` also caught LTX's DmitryDB ConvRot files
+    (I8 weight + `weight_scale`, the scale read by LTX's tensor_hook), failing
+    `test_ltx_torch.py::test_int8_convrot_and_fp8_layouts_load_as_their_dequantized_selves`; it now requires the pack's
+    rename to keep the scale.

@@ -15,7 +15,7 @@ runtimes:
   native: {env: native, devices: [mps, cuda]}   # base: h3 on Metal (M5, GOTCHAS.md); base-fp8: SGLang on CUDA (sgl.py)
 model:
   help: "The weights to load: FL2VA for text and frames to video, Ref2VA for references (one folder holds both)."
-  variant: {label: Variant, help: "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, M5 Macs only."}
+  variant: {label: Variant, default: base-int8, help: "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, M5 Macs only."}
   precision:
     label: Precision
     default: int8

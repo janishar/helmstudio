@@ -35,7 +35,7 @@
         "model": {
           "kind": "minimax-h3-image/model",
           "params": {
-            "variant": "base",
+            "variant": "base-int8",
             "precision": "int8"
           }
         },

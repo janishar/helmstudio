@@ -106,7 +106,7 @@
           "name": "variant",
           "type": "enum",
           "label": "Variant",
-          "default": "base",
+          "default": "base-int8",
           "enum": [
             "base",
             "base-fp8",
