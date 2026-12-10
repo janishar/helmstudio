@@ -11,7 +11,7 @@ runtimes:
   torch: {env: torch, devices: [mps]}   # validated on MPS only; CUDA (official fp8 / nf4) is the backlog's
 model:
   help: The weights to load.
-  variant: {label: Variant, help: "Dev: Ideogram 4.6, 12 fixed steps."}
+  variant: {label: Variant, help: "Dev: Ideogram 4.6, 12 fixed steps. Dev int8: the same, stored int8 (smaller, loads faster); Macs."}
   precision:
     label: Precision
     enum: [int8, bf16]
@@ -30,6 +30,10 @@ variants:
     source: {repo: ideogram-ai/Ideogram-4.6-dev, revision: 3293483fef40536b15b2edbb9696ecb870432493,
              allow_patterns: [model_index.json, "transformer/*", "text_encoder/*", "vae/*", "tokenizer/*", "scheduler/*"],
              licence: ideogram-4-6-non-commercial, must_accept: true, gated: true, bytes: 35032658905}
+  # plan 77 W8 (as plan 71): the transformer's and text encoder's Linears stored int8 + per-row scales
+  # (`make ideogram-int8`, the loader's own quantizer: the same bytes dev quantizes at load), the rest cloned. No
+  # download: present when the folder is. The magic prompt add-on is read from dev's folder (where it is downloaded).
+  dev-int8: {dir: Ideogram-4.6-dev-int8, title: Dev int8, devices: [mps], precision: [int8], shares: [magic_prompt]}
 components:
   transformer:                    # 34 blocks: to_q/k/v, to_out.0, w1-w3 and adaln_modulation int8 (272 Linears)
     files: "transformer/*.safetensors"
