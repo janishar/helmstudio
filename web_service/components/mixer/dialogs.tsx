@@ -116,8 +116,8 @@ export function ExportDialog({
   length: number;
   /** the looped section's range, if one is looped */
   loop: { name: string; from: number; to: number } | null;
-  /** absent: the render is not in studio yet */
-  onRender?: (r: RenderRequest) => Promise<void>;
+  /** absent: the render is not in studio yet; `onStep` gets the render's progress (0..1) */
+  onRender?: (r: RenderRequest, onStep: (f: number) => void) => Promise<void>;
   /** the hero's waveform */
   wave?: React.ReactNode;
 }) {
@@ -126,6 +126,8 @@ export function ExportDialog({
   const [ranged, setRanged] = useState(false);
   const [name, setName] = useState(mix.name);
   const [error, setError] = useState("");
+  /** MX6b: the render's share done while it runs; null when idle */
+  const [pct, setPct] = useState<number | null>(null);
   const stems = preset === "stems";
   const format = preset === "mp3" ? "mp3" : "wav";
   const tracks = mix.doc.tracks.filter((t) => t.clips.length).length;
@@ -153,19 +155,21 @@ export function ExportDialog({
           <button
             type="button"
             className="key"
-            disabled={!onRender}
+            disabled={!onRender || pct != null}
             title={onRender ? undefined : NOT_YET}
-            onClick={() =>
-              onRender?.({
-                kind: stems ? "stems" : "mix",
-                format,
-                lufs: stems ? null : lufs,
-                range,
-                name,
-              }).then(onClose, (e) => setError(message(e)))
-            }
+            onClick={() => {
+              if (!onRender) return;
+              setPct(0);
+              setError("");
+              onRender(
+                { kind: stems ? "stems" : "mix", format, lufs: stems ? null : lufs, range, name },
+                setPct,
+              )
+                .then(onClose, (e) => setError(message(e)))
+                .finally(() => setPct(null));
+            }}
           >
-            Export
+            {pct == null ? "Export" : `Rendering… ${Math.round(pct * 100)}%`}
           </button>
         ),
       }}

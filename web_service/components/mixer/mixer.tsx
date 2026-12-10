@@ -1388,8 +1388,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             mix={mix}
             length={lengthOf(doc)}
             loop={null}
-            onRender={async (r) => {
-              const job = await renderMix(mix, exportBody(r, mix.doc.master));
+            onRender={async (r, onStep) => {
+              const job = await renderMix(mix, exportBody(r, mix.doc.master), undefined, onStep);
               const f = job.take_id
                 ? await audioFile(job.take_id, r.format)
                 : { url: safeUrl(job.url) ?? "" };

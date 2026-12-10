@@ -92,7 +92,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   ZIP, Master −14; cards Format, Range (Whole only: the render has no range yet), Loudness, Runs on. Export renders
   (a master when a loudness is picked) and saves the file. Send to Timeline: Mix to a new or picked sequence (an
   audio track), Stems to a new sequence only.
-- Rendering (MX6b; alpha.15 row 8, board drawn, not built): Export is off (0.55) and reads "Rendering… 40%" until the
+- Rendering (MX6b; alpha.15 row 8, built: dialogs.tsx `ExportDialog`): Export is off (0.55) and reads "Rendering… 40%" until the
   render is done, then the save dialog opens with the name as typed and the picked format's extension.
 - Send to Magic (MX10; plan 64 "Send to Magic, small"): the same small dialog as Send to Timeline: Mix | Stems, cards
   Board (New board, then the 8 newest boards) and Lane (Music, or Music… · new for stems), foot "at 0:00", Send

@@ -310,12 +310,19 @@ describe("calls to studio", () => {
       .mockResolvedValue(ok({ id: "j1", status: "queued" }) as never);
     const get = vi
       .spyOn(api, "GET")
-      .mockResolvedValueOnce(ok({ id: "j1", status: "running" }) as never)
+      .mockResolvedValueOnce(
+        ok({ id: "j1", status: "running", progress: { frames: 3, total: 4 } }) as never,
+      )
       .mockResolvedValueOnce(ok({ id: "j1", status: "succeeded", take_id: "t9" }) as never);
-    const job = await renderMix({ id: "m1", revision: 4 }, { mode: "master", lufs: -14 }, () =>
-      Promise.resolve(),
+    const steps: number[] = [];
+    const job = await renderMix(
+      { id: "m1", revision: 4 },
+      { mode: "master", lufs: -14 },
+      () => Promise.resolve(),
+      (f) => steps.push(f),
     );
     expect(job.take_id).toBe("t9");
+    expect(steps.at(-1)).toBe(0.75); // MX6b: the job's progress
     expect(post.mock.calls[0][1]).toMatchObject({
       body: { mode: "master", lufs: -14, revision: 4 },
     });
