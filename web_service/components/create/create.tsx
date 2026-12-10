@@ -3899,6 +3899,11 @@ export function Create({
               blocks={blocks}
               valueBlocks={valueBlocks}
               addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
+              stageImage={
+                shownTake?.kind === "image"
+                  ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                  : undefined
+              }
             />
           )}
           {asideView === "take" && shownTake && !code ? null : (

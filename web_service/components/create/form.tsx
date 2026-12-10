@@ -16,6 +16,8 @@ import {
 } from "@/components/create/source";
 import { mediaItem, type FrameGrid } from "@/lib/source";
 import { PlainRows } from "@/components/create/rows";
+import { Swatches, swatchHexes } from "@/components/create/swatches";
+import { swatchKey } from "@/lib/swatches";
 import { VoiceSet, type VoiceCtx } from "@/components/create/voices";
 import {
   allowedInts,
@@ -335,6 +337,7 @@ export function Inspector({
   blocks = {},
   valueBlocks = {},
   addonOwner,
+  stageImage,
   rows = false,
 }: FormProps &
   OpenProps & {
@@ -343,6 +346,8 @@ export function Inspector({
     rows?: boolean;
     /** the nodes whose optional add-on is missing (API 1.36), each with why: their controls are greyed with it */
     blocks?: Record<string, string>;
+    /** the image a swatches field's From image reads (the image take on the stage) */
+    stageImage?: string;
     /** (API 1.41) field → value → why: an option whose add-on is missing where the run may go ("Turbo LoRA not
      * downloaded"); it and every preset that picks it are greyed */
     valueBlocks?: Record<string, Record<string, string>>;
@@ -539,7 +544,16 @@ export function Inspector({
     );
   };
   const rowsEditor = (f: Field) =>
-    mediaItem(f.param) ? (
+    swatchKey(f.param) ? (
+      <Swatches
+        key={f.key}
+        f={f}
+        raw={raws[f.key]}
+        error={errors[f.key]}
+        onChange={onChange}
+        image={stageImage}
+      />
+    ) : mediaItem(f.param) ? (
       <MediaRows
         key={f.key}
         f={f}
@@ -569,11 +583,17 @@ export function Inspector({
         chips={rows}
       />
     );
-  // PD5: one references input's count in its heading ("References · 0/10")
-  const refsCount = (fs: Field[]) =>
-    rows && fs.length === 1 && s.refs.includes(fs[0]) && !mediaItem(fs[0].param)
-      ? `· ${refIds(fs[0], raws[fs[0].key]).length}/${capacity(fs[0])}`
-      : undefined;
+  // PD5: one references input's count in its heading ("References · 0/10"); a swatches field's "3 / 16" (I4)
+  const refsCount = (fs: Field[]): React.ReactNode =>
+    fs.length === 1 && swatchKey(fs[0].param) ? (
+      <span
+        className={`ml-auto font-mono text-[12px] ${swatchHexes(fs[0], raws[fs[0].key]).length >= (fs[0].param.max ?? 16) ? "text-a1" : "text-t2"}`}
+      >
+        {swatchHexes(fs[0], raws[fs[0].key]).length} / {fs[0].param.max ?? 16}
+      </span>
+    ) : rows && fs.length === 1 && s.refs.includes(fs[0]) && !mediaItem(fs[0].param) ? (
+      `· ${refIds(fs[0], raws[fs[0].key]).length}/${capacity(fs[0])}`
+    ) : undefined;
   const presetChips = presets && Object.keys(presets).length > 0 && (
     <Presets
       key="presets"
@@ -633,14 +653,14 @@ export function Inspector({
     help?: string,
     gap = "gap-2.5",
     choices: Choice[] = [],
-    note?: string,
+    note?: React.ReactNode,
   ) =>
     (fs.length > 0 || head || choices.length > 0) && (
       <section key={id} aria-labelledby={id} className={`flex flex-col ${gap}`}>
         <h2 id={id} className="heading flex items-center">
           {title}
           {help && <Info>{help}</Info>}
-          {note && <span className="ml-2">{note}</span>}
+          {typeof note === "string" ? <span className="ml-2">{note}</span> : note}
         </h2>
         {head}
         {(fs.length > 0 || choices.length > 0) && (
@@ -695,9 +715,8 @@ export function Inspector({
           g.help ??
             (loras[0]
               ? loraHelp(familyTitle ?? loras[0].family ?? "this model", loras[0])
-              : (refs[0]?.param.help ??
-                (s.media.includes(g.fields[0]) &&
-                g.fields[0].param.type === "media"
+              : ((refs[0] && swatchKey(refs[0].param) ? undefined : refs[0]?.param.help) ??
+                (s.media.includes(g.fields[0]) && g.fields[0].param.type === "media"
                   ? g.fields[0].param.help
                   : undefined))),
           undefined,
