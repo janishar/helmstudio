@@ -1082,5 +1082,18 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     const sw = within(composer).getByRole("switch", { name: "Instrumental" });
     expect(sw.getAttribute("aria-disabled")).toBe("true");
     expect(sw.getAttribute("title")).toBe("Needs a plan");
+    // plan 75 (frames 8, 8g): Length is a real chip on Auto, not greyed; set, it reads as a clock
+    expect(within(composer).queryByText("Not on YuE2")).toBeNull();
+    const length = within(composer).getByTitle("Length");
+    expect([length.textContent, length.getAttribute("aria-disabled")]).toEqual(["Auto", null]);
+    fireEvent.click(length);
+    const lpop = await waitFor(() => popOf("Length"));
+    const auto = within(lpop).getByRole("switch", { name: "Auto", hidden: true });
+    expect(auto.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(auto);
+    const slider = within(lpop).getByRole("slider", { name: "Length", hidden: true }) as HTMLInputElement;
+    expect([slider.min, slider.max, slider.step]).toEqual(["30", "740", "10"]);
+    fireEvent.change(slider, { target: { value: "390" } });
+    await waitFor(() => expect(length.textContent).toBe("6:30"));
   });
 });

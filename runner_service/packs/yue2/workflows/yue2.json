@@ -67,6 +67,7 @@
     "quick": [
       "compose.instrumental",
       "compose.plan",
+      "compose.seconds",
       "seed.seed"
     ],
     "inspector": [
