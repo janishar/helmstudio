@@ -53,6 +53,9 @@ DETAIL_CASES = ["detail-448x256-49f-s42", "detail-512x320-57f-s7", "a2v-detail-4
                 "a2v-detail-448x256-57f-s42"]  # fmt: skip
 DEV = ("retake", "extend", "a2v")
 INPUTS = GOLDENS  # ltx_inputs.py: the synthetic LoRA
+# the synthetic LoRA's shapes come from the bf16 transformer's header (the int8 file packs them); the lora cases skip
+# without it (plan 72: bf16 files on the Backup)
+LORA_DIT = "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"
 
 
 def golden_dir(name: str) -> Path:
@@ -333,7 +336,7 @@ class Bench:
         import ltx_inputs
 
         f = self.out / "ltx-synthetic-lora-r8.safetensors"
-        dit = self.pack_file("diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors")
+        dit = self.pack_file(LORA_DIT)
         meta = ltx_inputs.synthetic_lora(f, dit)
         assert meta["sha256"] == case["lora"]["sha256"], "the synthetic LoRA is not the golden's"
         self.files[meta["sha256"]] = f
@@ -765,6 +768,10 @@ def main(argv=None) -> int:
         ):  # the first t2v case with frames "auto" (65 predicted) / decode.audio off
             report[name] = bench.variant(name)
             ok &= report[name]["pass"]
+            print(name, json.dumps(report[name]), flush=True)
+            continue
+        if name.startswith("lora") and not bench.pack_file(LORA_DIT).is_file():
+            report[name] = {"skipped": f"{LORA_DIT} gone (plan 72: bf16 on the Backup)"}
             print(name, json.dumps(report[name]), flush=True)
             continue
         case = json.loads((golden_dir(name) / f"{name}.json").read_text())

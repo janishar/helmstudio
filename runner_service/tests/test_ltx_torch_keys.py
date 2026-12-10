@@ -128,6 +128,8 @@ FILES = {c: [g["bf16"] if isinstance(g, dict) else g for g in (f if isinstance(f
 @pytest.mark.skipif(not OFFICIAL.is_dir(), reason="the official LTX-2.5 files are not on this host")
 @pytest.mark.parametrize("component", list(ltx.PARTS))
 def test_the_official_files_build_and_match(component):
+    if missing := [f for f in FILES[component] if not (OFFICIAL / f).is_file()]:
+        pytest.skip(f"bf16 file gone (plan 72: int8 only on this host, bf16 on the Backup): {missing[0]}")
     files = handle(**{c: [OFFICIAL / f for f in g] for c, g in FILES.items()})
     module = ltx.build(component, files)
     tensors = {k: [t["dtype"], t["shape"]] for p in files.files(component) for k, t in packs.header(p).items()}
@@ -136,9 +138,12 @@ def test_the_official_files_build_and_match(component):
 
 
 def test_the_pack_config_is_the_official_transformers_metadata():
-    path = OFFICIAL / FILES["transformer"][0]
-    if not path.is_file():
+    """The bf16 file's metadata, else the int8 export's (plan 72: the same keys plus its quant ones)."""
+    files = SPEC["components"]["transformer"]["files"]
+    path = next((p for g in ("bf16", "int8") if (p := OFFICIAL / files[g]).is_file()), None)
+    if path is None:
         pytest.skip("the official LTX-2.5 files are not on this host")
     meta = ltx.metadata(path)
-    meta.pop("license")
+    for k in ("license", "helm_quant", "bits", "group_size", "source", "source_bytes"):
+        meta.pop(k, None)
     assert meta == json.loads(ltx.CONFIG.read_text())
