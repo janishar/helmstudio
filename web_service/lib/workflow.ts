@@ -834,6 +834,12 @@ export function tierWhy(ratio: number, k: number, grid = 1, min = 0, max = 8192)
   return s.width * s.height > LARGE_AREA ? "Over 4096 × 4096" : null;
 }
 
+/** The tier an aspect click keeps: the current one or the next allowed above it, else the largest allowed below. */
+export function aspectTier(ratio: number, tier: number, grid = 1, min = 0, max = 8192) {
+  const ok = TIERS.filter((k) => !tierWhy(ratio, k, grid, min, max));
+  return ok.find((k) => k >= tier) ?? ok.at(-1) ?? 1;
+}
+
 /** Why a typed large size is refused (A6, the runner's rules), else null. */
 export function sizeWhy(w: number, h: number, grid = 1, min = 0, max = 8192) {
   if (!(w >= min && h >= min && w <= max && h <= max)) return `${min}–${max}`;

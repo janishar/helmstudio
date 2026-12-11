@@ -535,6 +535,15 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
   re-record them after it. Edit step times were noisy (other GPU work).
 - **Design system**: W5 and W6 add no UI element; the copy in `docs/design-system/` needs no change past the palette
   field.
+- **W16 review fixes** (2026-12-11 night): (1) an auto edit is made and decoded at the first reference's size (up to
+  4096²), which the Decode Full rule (canvas params) and `peak_gb`'s `mp` never saw: runner `graph._canvas_mp` sizes an
+  `OWN_SIZE_CANVAS` (`ideogram-4-6/canvas`) from the first reference (capped at 4096²), and `decode_pixels` refuses Full
+  past 2048² (`Decode Full · too big (W × H): use Chunked`) at run time; the form's rule still reads the canvas only
+  (my call: a param rule can't see a reference's size). (2) encode checks for an empty prompt after the caption
+  replaces it, so the caption editor's Run with an empty prompt works (no web guard needed). (3) a rule-greyed option's
+  tooltip is its reason (the add-on hint only on "not downloaded"). (4) an aspect click in the large Size popup keeps
+  the largest allowed tier below when the current one is off (8K at 4:1 → 1:1 is 4K, was 1K). No model run: none of
+  these change a sampled pixel.
 - Spike outputs and script are not kept in the repo (they ran from a scratch folder against
   `~/GenAI/ideogram-test`); W5 records the goldens.
 

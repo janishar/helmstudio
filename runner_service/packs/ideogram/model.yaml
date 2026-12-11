@@ -170,6 +170,7 @@ stages:
       # plan 77 W11 (owner, 2026-12-11: "give 3 option full, chunked, tiled and default ot chunked"; "Decode · 4K
       # allow chunked"): Full is the official decode; Chunked the same pixels with the mid-block attention in 4096-query
       # chunks (and past 2K the full-size levels in row bands); Tiled 1024 px tiles with a 256 px blend
+      # the rule sees the canvas params only: an auto edit (the first reference's size) is refused in decode_pixels
       mode: {type: enum, label: Decode, default: chunked, enum: [chunked, full, tiled],
              option_help: {chunked: "20 GB at 2K", full: "58 GB at 2K", tiled: "7 GB at 2K"},
              rules: [{when: "mode == 'full' && canvas.width * canvas.height > 4194304", error: "Full · too big"}],

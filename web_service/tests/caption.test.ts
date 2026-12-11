@@ -24,7 +24,7 @@ import {
   type Instr,
   type T2I,
 } from "@/lib/caption";
-import { fields as fieldsOf, optionRuleBlocks, tierSize, tierWhy, tierOf } from "@/lib/workflow";
+import { aspectTier, fields as fieldsOf, optionRuleBlocks, tierSize, tierWhy, tierOf } from "@/lib/workflow";
 import igWorkflows from "../../contracts/fixtures/registry/ideogram-4-6.workflows.valid.json";
 import igNodes from "../../contracts/fixtures/registry/ideogram-4-6.nodes.valid.json";
 import type { S } from "@/lib/api";
@@ -128,6 +128,9 @@ describe("sizes and Decode (W11, W13)", () => {
     expect(tierSize(9 / 16, 2, 16)).toEqual({ width: 1152, height: 2048 });
     expect(tierWhy(1, 8, 16, 256, 8192)).toBe("Over 4096 × 4096");
     expect(tierWhy(4, 8, 16, 256, 8192)).toBeNull();
+    // an aspect click keeps the tier, else the largest allowed below (8K at 4:1 → 1:1 is 4K, not 1K)
+    expect(aspectTier(1, 8, 16, 256, 8192)).toBe(4);
+    expect(aspectTier(1, 2, 16, 256, 8192)).toBe(2);
     expect(tierWhy(6, 1, 16, 256, 8192)).toBe("Under 256 px");
     expect(tierOf(4096, 2304)).toBe(4);
     expect(tierOf(1000, 1000)).toBeNull();

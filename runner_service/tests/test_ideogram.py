@@ -272,3 +272,38 @@ def test_a_value_addon_is_not_the_node_own(torch_values):
     assert "addons" not in sample
     (steps,) = sample["params"]
     assert steps["addons"] == {"8": ["turbotime"], "4": ["turbotime"]}
+
+
+def test_encode_takes_a_caption_with_an_empty_prompt():
+    ctx = types.SimpleNamespace(node="encode", component=lambda *a: pytest.fail("loaded"))
+    params = {"refs": [], "palette": []}
+    with pytest.raises(RunError, match="encode: empty prompt"):
+        ig.encode(ctx, params | {"caption": ""}, {"prompt": " ", "model": None})
+    # the caption replaces the prompt: an empty prompt reaches the caption's own check
+    with pytest.raises(RunError, match="encode: caption: root: 'compositional_deconstruction' must exist"):
+        ig.encode(ctx, params | {"caption": '{"high_level_description": "x"}'}, {"prompt": "", "model": None})
+
+
+def test_full_decode_refuses_over_2k_whatever_the_canvas():
+    """An auto edit decodes at the first reference's size, which the Full rule on the canvas params never sees."""
+    side = 2048 // ig.AE_SCALE
+    assert ig.decode_pixels(lambda z: "ok", torch.zeros(1, 1, side, side), "full") == "ok"
+    with pytest.raises(RunError, match=r"Decode Full · too big \(2048 × 2064\)"):
+        ig.decode_pixels(lambda z: pytest.fail("decoded"), torch.zeros(1, 1, side + 2, side), "full")
+
+
+def test_peak_sizes_an_auto_edit_from_the_first_reference(torch_values):
+    from core import graph
+
+    schemas = {n["kind"]: n for n in torch_values["nodes"]["nodes"]}
+    wfs = json.loads((CONTRACTS / "fixtures/registry/ideogram-4-6.workflows.valid.json").read_text())["workflows"]
+    nodes = wfs[0]["nodes"]
+    big = {"take_id": "a", "key": "u/x/a.png", "width": 3000, "height": 2000}
+    small = {"take_id": "b", "key": "u/x/b.png", "width": 512, "height": 512}
+    nodes["encode"]["params"]["refs"] = [{"image": big}, {"image": small}]
+    for nid in ("sample", "decode"):
+        assert graph._canvas_mp(nodes, schemas, nid) == pytest.approx(6.0)
+    nodes["encode"]["params"]["refs"][0]["image"] |= {"width": 8000, "height": 4000}
+    assert graph._canvas_mp(nodes, schemas, "decode") == pytest.approx(4096 * 4096 / 1e6)  # snapped under 4096²
+    nodes["canvas"]["params"]["mode"] = "fixed"
+    assert graph._canvas_mp(nodes, schemas, "decode") == pytest.approx(1024 * 1024 / 1e6)

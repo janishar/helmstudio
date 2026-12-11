@@ -808,10 +808,15 @@ def _images(nodes: dict, schemas: dict, nid: str) -> int:
     return len(_image_values(nodes, schemas, nid))
 
 
+# Canvas kinds whose auto with references is the first reference's own size, capped at this many pixels
+# (contracts/check_mentions.py FIRST_REF_CANVAS "own"; the pack's output_size)
+OWN_SIZE_CANVAS = {"ideogram-4-6/canvas": 4096 * 4096}
+
+
 def _canvas_mp(nodes: dict, schemas: dict, nid: str) -> float:
     """Megapixels of the Canvas nearest upstream of `nid` (breadth first; a node passing a Canvas through, without a
     size of its own, is skipped), or 0 without one. The core canvas on `auto` with Image values upstream is sized from
-    the last one (images.auto_size), as the stage sizes its output."""
+    the last one (images.auto_size), an OWN_SIZE_CANVAS from the first one's own size, as the stage sizes its output."""
     queue, seen = [nid], set()
     while queue:
         cur = queue.pop(0)
@@ -825,6 +830,8 @@ def _canvas_mp(nodes: dict, schemas: dict, nid: str) -> float:
             if node["kind"] == "canvas" and p.get("mode") == "auto" and refs:
                 width, height = images.auto_size(refs[-1]["width"], refs[-1]["height"])
                 return width * height / 1e6
+            if node["kind"] in OWN_SIZE_CANVAS and p.get("mode") == "auto" and refs:  # the first reference's size
+                return min(refs[0]["width"] * refs[0]["height"], OWN_SIZE_CANVAS[node["kind"]]) / 1e6
             return p["width"] * p["height"] / 1e6
         queue += [ref.partition(".")[0] for ref in node.get("in", {}).values()]
     return 0.0

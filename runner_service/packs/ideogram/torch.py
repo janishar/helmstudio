@@ -66,6 +66,7 @@ REF_GRID = REF_PATCH * AE_SCALE  # 32 px per reference token
 MAX_TEXT = 2048
 MAX_REF_TOKENS = 20480
 MAX_PIXELS = 4096 * 4096
+FULL_MAX_PIXELS = 2048 * 2048  # Decode Full's limit (model.yaml decode.mode rule): 58 GB at 2K
 MIN_SIDE, MAX_SIDE, MAX_RATIO = 256, 8192, 6
 AE_CHANNELS = 32
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -490,12 +491,12 @@ def verifier() -> CaptionVerifier:
 @torch.no_grad()
 def encode(ctx, params: dict, inputs: dict) -> dict:
     prompt, model = inputs["prompt"], inputs["model"]
-    if not prompt.strip():
-        raise RunError(f"{ctx.node}: empty prompt")
     if caption := str(params.get("caption") or "").strip():  # the caption editor's (W14): it replaces the prompt
         if not caption.startswith("{"):
             raise RunError(f"{ctx.node}: caption: not a JSON object")
         prompt = caption
+    if not prompt.strip():
+        raise RunError(f"{ctx.node}: empty prompt")
     images = [r["image"].convert("RGB") for r in params["refs"]]  # alpha dropped, as the official pipeline
     sizes = ref_sizes([im.size for im in images])
     if not images:  # a palette moves nothing in an edit (W0): text to image only
@@ -754,6 +755,8 @@ def decode_tiled(dec, z: torch.Tensor, check) -> torch.Tensor:
 def decode_pixels(dec, z: torch.Tensor, mode: str, check=lambda: None) -> torch.Tensor:
     """The VAE decoder's [-1, 1] output for the bf16 latent z in a Decode mode."""
     if mode == "full":
+        if z.shape[-2] * z.shape[-1] * AE_SCALE**2 > FULL_MAX_PIXELS:  # an auto edit is the first reference's size
+            raise RunError(f"Decode Full · too big ({z.shape[-1] * AE_SCALE} × {z.shape[-2] * AE_SCALE}): use Chunked")
         return dec(z)
     if mode == "tiled":
         return decode_tiled(dec, z, check)

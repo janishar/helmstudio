@@ -43,6 +43,7 @@ import {
   HIGH_MP_CANVAS,
   LARGE_CANVAS,
   TIERS,
+  aspectTier,
   WIDE_ASPECTS,
   tierOf,
   tierSize,
@@ -936,7 +937,7 @@ function CanvasPicker({
           large
             ? tierSize(
                 ratio,
-                TIERS.find((k) => !tierWhy(ratio, k, grid, min, max) && k >= (tier ?? 1)) ?? 1,
+                aspectTier(ratio, tier ?? 1, grid, min, max),
                 grid,
                 min,
               )
@@ -1461,7 +1462,7 @@ function Editor({
                 aria-pressed={raw === o}
                 aria-label={sub || why ? optionText(p, o, f.kind) : undefined}
                 aria-disabled={why ? true : undefined}
-                title={why ? addonHint(why, owner) : undefined}
+                title={get ? addonHint(why, owner) : why}
                 onClick={() => !why && onChange(f.key, o)}
               >
                 <span className={why ? "opacity-55" : undefined}>{optionText(p, o, f.kind)}</span>

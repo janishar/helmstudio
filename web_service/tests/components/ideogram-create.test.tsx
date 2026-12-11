@@ -293,6 +293,18 @@ describe("Create: Ideogram 4.6 advanced (plan 77 W11-W15)", () => {
     expect(
       within(pop).getByRole("button", { name: "8K", hidden: true }).getAttribute("aria-disabled"),
     ).toBeNull();
+    // 8K is off at 1:1: an aspect click keeps the largest tier allowed, not 1K
+    fireEvent.click(within(pop).getByRole("button", { name: "8K", hidden: true }));
+    fireEvent.click(within(pop).getByRole("button", { name: "1:1", hidden: true }));
+    expect(chip.textContent).toBe("1:1 · 4K");
+    // Decode Full greyed by its rule: the reason as its tooltip, no add-on hint, no Get
+    fireEvent.click(within(inspector()).getByRole("button", { name: /^Decode/ }));
+    const menu = await screen.findByRole("group", { name: "Decode" });
+    const full = within(menu).getByRole("button", { name: /^Full/ });
+    await waitFor(() => expect(full.getAttribute("aria-disabled")).toBe("true"));
+    expect(full.title).not.toMatch(/add-ons/);
+    expect(full.title).toBeTruthy();
+    expect(within(full.parentElement!).queryByRole("link", { name: /Get/ })).toBeNull();
   });
 
   it("Steps: the TurboTime add-on missing greys 8 and 4 with Get › to Models", async () => {
@@ -301,6 +313,7 @@ describe("Create: Ideogram 4.6 advanced (plan 77 W11-W15)", () => {
     const menu = await screen.findByRole("group", { name: "Steps" });
     const turbo = within(menu).getByRole("button", { name: /^8/ });
     await waitFor(() => expect(turbo.getAttribute("aria-disabled")).toBe("true"));
+    expect(turbo.title).toMatch(/optional add-ons\.$/);
     const row = turbo.parentElement!;
     expect(within(row).getByRole("link", { name: /Get/ }).getAttribute("href")).toMatch(/models/);
   });
