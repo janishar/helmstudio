@@ -555,7 +555,8 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
   everywhere (cv2 is not in the runner's env; device-agnostic). (4) int8 at load stays offered on CUDA (precision is
   per variant, not per device: limiting it would need a cuda-only second variant over the same folder) and the
   default stays int8: `Int8Linear` runs there by dequantizing a layer at a time where the build has no int8 kernel
-  (slower, correct, as Qwen Image and H3 Image base on CUDA); pick bf16 on NVIDIA. (5) Decode keeps its three
+  (slower, correct, as Qwen Image and H3 Image base on CUDA); bf16 is a Precision pick. Owner, 2026-12-11: "int8 on
+  nvidia is fine" (no NVIDIA variant). (5) Decode keeps its three
   options and Chunked the default on CUDA: Chunked is Full's pixels up to 2K and needs far less memory on any device;
   the Full limit (2048²) stays too (a model.yaml rule can't be per device, and CUDA's memory there is unmeasured).
   (6) TurboTime's hooks are plain Linear hooks, device-agnostic. First NVIDIA run: a t2i 1024² golden at bf16 (keep
