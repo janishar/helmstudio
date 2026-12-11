@@ -171,7 +171,7 @@ The components here are static renditions of the app's own classes in `component
   leftward (ffmpeg `wipeleft`, CSS `clip-path: inset`); a fade through black (the outgoing darkens over the first
   half, the incoming lights over the second, `filter: brightness`); the Shots lane's fade in and out; a morph's take
   as its own clip on the cut. No new control.
-- **Ideogram caption, boxes, sizes, decode** (plan 77 advanced, alpha.15 row 16; docs/mock/IdeogramAdvanced.dc.html A1–A7, ContextMenus frame 34; built later in this plan's advanced build): CaptionEditor (Fields · JSON, text-to-image and edit captions, list rows, the box overlay on the stage), the large Size popup (ChipPopup), the Decode card (InspectorRow), the box and row menus (ContextMenu).
+- **Ideogram caption, boxes, sizes, decode** (plan 77 advanced, alpha.15 row 16; docs/mock/IdeogramAdvanced.dc.html A1–A7, ContextMenus frame 34; built 2026-12-11): CaptionEditor (Fields · JSON, text-to-image and edit captions, list rows, the box overlay on the stage), the large Size popup (ChipPopup), the Decode card (InspectorRow), the box and row menus (ContextMenu).
 - UpscaleDialog's peak bars (G17), ExportDialog's label and value rows (TD1), Sequences rows with a picture (TD2):
   see those pages. Dropped as built: G18 options as chips, G8 Fit ▾, Cards ↔, the `helm run` line for code shots.
 

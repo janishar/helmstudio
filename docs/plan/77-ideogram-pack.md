@@ -382,6 +382,37 @@ the shared menu, bbox `[y0, x0, y1, x1]` 0–1000.
 
 Touched services' `make test lint`, `make contracts-check`, the contract tests touched, one review pass.
 
+**W10–W15 results** (2026-12-11 night, owner asleep; every call below is mine, listed in Left open).
+
+- **W10**: ContextMenus frame 34; design-system pages CaptionEditor (new), ChipPopup, InspectorRow, ContextMenu, the
+  index (all marked built).
+- **W11 Decode** (`decode.mode`, runner `decode_pixels`): measured on the VAE alone, MPS driver peak, the 2K latent of
+  the owner's test:
+
+| Mode | 1 MP | 2K (2048²) | 4096 × 2304 | 4096² | Pixels |
+|---|---|---|---|---|---|
+| Chunked (default) | 4.9 GB, 0.7 s | 19.2 GB, 3.3 s | 27.3 GB, 18 s | 31.8 GB, 44.5 s | = Full to 2K (byte-identical); past 2K row bands 61.4 dB |
+| Full | 7.1 GB | 58 GB | MPS refuses | MPS refuses | official |
+| Tiled | 7.1 GB | 7.1 GB, 5.1 s | 7.1 GB | 7.1 GB, 13.8 s | 31.2 dB at 2K |
+
+  Chunked at 4K needed more than chunked attention: past 2048² out, every activation from 1 MP on runs in row bands
+  of 256 (GroupNorm statistics over the whole tensor), kept as separate tensors because MPS's convolutions refuse a
+  tensor of 2^31 elements (a 512-channel 2048² activation at 4K: Full cannot run there at all). The attention chunk
+  is 2^28 scores (4096 queries at 2K, 1024 at 4K). The 1 MP golden stayed bit for bit with Chunked the default.
+- **W12 Turbo** (`sample.steps` "12" | "8" | "4", add-on `turbotime`): goldens `t2i-turbo8-1024-s42` (57.4 s cold,
+  sample incl. load 45.5 s, 5.5 s a step) and `t2i-turbo4-1024-s42` (sample 16.7 s with the transformer resident,
+  ≈ 40 s cold); "HELMSTUDIO" spelled at both. The hooks cost ~0.45 s a step over 12-step's 5.06.
+- **W13 Sizes**: the Size popup and inspector draw Auto · 1:1 · 3:2 · 2:3 · 16:9 · 9:16 · 21:9 · 4:1 · 6:1 and 1K ·
+  2K · 4K · 8K (greyed "Over 4096 × 4096", "Under 256 px"); the chip reads "16:9 · 4K". 4K run (`t2i-turbo4-4k-wide-s42`, 4096 × 2304, 4 steps, Chunked): 640 s (encode 5.4, sample
+  incl. load 464.5 at 152 s a step, decode 169.8), process peak 40.0 GB (sample 25.4, decode 37.3 footprint); the
+  sign spelled, one ghost fox behind the first (4 steps at 4K). Decode in the run took 170 s against 18 s on the VAE
+  alone: the transformer stays resident beside it (Left open). `sample`'s `peak_gb` (0.3 + 3.4 × mp ≈ 32 GB at
+  9.4 MP) holds over the measured 25.4. The 4K golden (11.7 MB) is not committed: a by-name case, recorded locally.
+- **W14 / W15 Caption**: `encode.caption` (contract); web `lib/caption.ts` (the verifier's rules with lines, key
+  orders, element and list edits, box maths, the three menus) and `components/create/caption.tsx` (the inspector's
+  Caption card, the editor in the inspector's column with Fields · JSON, the box stage); Run sends the caption with
+  Enhance bypassed. Tests: `tests/caption.test.ts`, `tests/components/ideogram-create.test.tsx`.
+
 ### W9. Gates and the real user test (≈ 3 h)
 
 runner `make test lint`, `make contracts-check`, the contract tests touched (canvas, registry, mentions), the full
@@ -414,6 +445,33 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
    references) for ≈ 10 s more a run (82 vs 72 s); the board's "int8 15 GB" stays true.
 
 ## Left open
+
+- **Advanced build calls (2026-12-11 night, owner asleep)**:
+  - **Caption as its own param** `encode.caption`, not JSON in the prompt: "the take keeps the prompt" (A1); the
+    editor's Run sends it with `enhance.bypass` true (a caption is already what Enhance would write). A caption that
+    is not a JSON object is refused `encode: caption: not a JSON object`.
+  - **Steps as an enum of strings** "12" | "8" | "4" (`addons` is enum-only); option lines carry the measured times.
+    The add-on's own folder `Ideogram-4.6-TurboTime`, `must_accept` (Ideogram's licence), `gated: false` (the cached
+    repo listing shows no gate; to re-check on a fresh download). Hooked at run time, never merged: 12 steps needs no
+    reload, and int8 stays the plain weights.
+  - **A value's add-on is not its node's own** (runner `core/pack.py`): before, any add-on in a stage's `uses` became
+    the node's `addons`, so sample would have needed TurboTime at 12 steps. No other family changes (checked: no
+    fixture node had a value add-on in its own list).
+  - **Full is refused over 2048² by a rule**, not by this host's memory: past that MPS cannot run it at all. The menu
+    greys an enum value its own rules refuse (web `optionRuleBlocks`, generic): "Too big".
+  - **Chunked past 2K is not byte-identical** (61.4 dB, at most 2 levels): the row bands' GroupNorm statistics are
+    summed in another order. Up to 2K it is the official modules, byte-identical.
+  - **Sizes**: `LARGE_CANVAS` by kind (as `HIGH_MP_CANVAS`); no typed width / height fields (the width rules show
+    "at most 4096 × 4096 pixels", "at most 6:1" under Canvas).
+  - **Caption editor not built**: the take's Magic prompt "Edit" (the Caption card opens with Enhance's caption
+    instead), `@` image n inside a row, From image in the caption's palette, the reference sizes on the image chips.
+    The token count is an estimate (3.5 characters a token).
+  - **4K decode beside the transformer**: decode ran 9× slower in the 4K run than alone (37 GB footprint with the
+    transformer still resident). `decode` could unload the transformer first at large sizes (`unload_after` on
+    sample, or `alone` on decode): not done, it would cost every 1 MP run a reload on the next seed.
+  - **A4 palette on edits** stays out (W0: no effect; no retest run).
+  - **Contract tests**: none touch the ideogram family or the changed rules (`grep` of contract_tests/tests); not
+    run. `make contracts-check` passes.
 
 - **Colour with references** (W0, my call): hex palettes do not change edits, so the Colour group shows only without
   references (as Edit shows only with one). Board I2/I3 draw "Colour 3 / 16" in the edit state: redraw those frames

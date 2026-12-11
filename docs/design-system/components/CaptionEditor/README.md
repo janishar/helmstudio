@@ -1,7 +1,7 @@
 # CaptionEditor
 
-Ideogram 4.6's caption editor (plan 77 advanced, board IdeogramAdvanced A1–A3; **built later in this plan's
-advanced build**, web `components/create/caption.tsx`). It takes the inspector's column (a `Panel`, 340px, `s2`,
+Ideogram 4.6's caption editor (plan 77 advanced, board IdeogramAdvanced A1–A3; **built 2026-12-11**, web
+`components/create/caption.tsx`, `lib/caption.ts`). It takes the inspector's column (a `Panel`, 340px, `s2`,
 header "Caption" with a `seg` Fields · JSON and ✕), so the stage and composer stay in view. No scrolling but the
 lists' own panes (dialogs-without-scrolling rule).
 
@@ -29,3 +29,12 @@ number's colour (8 colours from the palette's accents, then repeated), its numbe
 left ("1 · Text"). Drag on empty stage to draw a new row's box (its size in mono at the cursor, "200 × 160"); drag a
 box to move, its corners (8px handles) to resize; a selected box is solid with handles, the rest 70 %. Right-click a
 box: Edit, Duplicate ⌘D, Delete ⌫ (`ContextMenu`, ContextMenus frame 34). Boxes store `[y0, x0, y1, x1]` 0–1000.
+
+## As built (2026-12-11)
+
+- The editor replaces the inspector's settings (the Settings | Take tabs stay above); the box stage replaces the
+  stage while it is open on a text-to-image caption (the take on the stage, if any, under the boxes).
+- Not built: the take's Magic prompt line's Edit (the card opens with Enhance's caption anyway), `@` image n in a row
+  (rows are plain text), From image in the caption's palette (the Colour group's From image fills `encode.palette`,
+  which the runner merges over the caption's), the reference sizes beside the image chips.
+- The token count is an estimate (3.5 characters a token); the runner counts exactly and refuses past 2048.
