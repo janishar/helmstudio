@@ -71,7 +71,9 @@ import {
   openDraft,
   type Draft,
 } from "@/components/create/caption";
-import { cardText, isEdit } from "@/lib/caption";
+import { cardText, isEdit, type Caption } from "@/lib/caption";
+import { swatchKey } from "@/lib/swatches";
+import { swatchHexes } from "@/components/create/swatches";
 import {
   MediaRows,
   mediaMenus,
@@ -1001,6 +1003,9 @@ export function Create({
   // plan 77 W14 (IdeogramAdvanced A1-A3): Ideogram's caption editor takes the inspector's column; Run sends the
   // caption (Enhance off: the caption is the prompt) and the take keeps the typed prompt
   const captionField = fields.find((f) => f.param.type === "text" && f.param.name === "caption");
+  // Settings' Colour and the caption's palette are one list (the runner puts Settings' over the caption's)
+  const swatchField = fields.find((f) => swatchKey(f.param));
+  const capPalette = swatchField ? swatchHexes(swatchField, raws[swatchField.key]) : [];
   const [cap, setCap] = useState<Draft | null>(null);
   const capIds = refField ? refIds(refField, raws[refField.key]) : [];
   const capTake = useTakes(capIds);
@@ -1349,6 +1354,10 @@ export function Create({
   /** Puts an edited caption in its field (and bypasses Enhance) and closes the editor; the overrides, for a run. */
   const keepCap = (raw: string) => {
     const over: Record<string, Raw> = captionField ? { [captionField.key]: raw } : {};
+    const k = swatchField && swatchKey(swatchField.param);
+    const c = JSON.parse(raw) as Caption;
+    if (swatchField && k && !isEdit(c))
+      over[swatchField.key] = (c.style_description?.color_palette ?? []).map((h) => ({ [k]: h }));
     if (all.some((f) => f.key === "enhance.bypass")) over["enhance.bypass"] = true;
     Object.entries(over).forEach(([k, v]) => change(k, v));
     setCap(null);
@@ -3115,7 +3124,7 @@ export function Create({
             // A1: the take's Magic prompt opens the caption editor with what Enhance wrote
             onEdit={
               captionField && shown.workflow_id === workflow?.id
-                ? (text) => setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0))
+                ? (text) => setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0, capPalette))
                 : undefined
             }
           />
@@ -4019,6 +4028,7 @@ export function Create({
                             : undefined,
                           texts[0] ?? "",
                           capRefs.length > 0,
+                          capPalette,
                         ),
                       )
                     }

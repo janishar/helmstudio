@@ -93,8 +93,15 @@ export function openDraft(
   enhanced: string | undefined,
   prompt: string,
   edit: boolean,
+  /** Settings' Colour list: one palette, so it is the caption's (text to image) when it has any */
+  palette: string[] = [],
 ): Draft {
   const c = parse(raw) ?? (enhanced ? parse(enhanced) : null) ?? (blank(prompt, edit) as Caption);
+  if (palette.length && !isEdit(c))
+    c.style_description = {
+      ...(c.style_description ?? { aesthetics: "", lighting: "", photo: "", medium: "photograph" }),
+      color_palette: palette,
+    };
   return { c, tab: "fields", json: pretty(c), sel: null };
 }
 
@@ -410,14 +417,20 @@ function T2IFields({
           <button
             type="button"
             className="chip sm bevel"
-            onClick={() => setC((x) => addElement(x, "obj"))}
+            onClick={() => {
+              setC((x) => addElement(x, "obj"));
+              select(els.length); // the new row opens
+            }}
           >
             + Object
           </button>
           <button
             type="button"
             className="chip sm bevel"
-            onClick={() => setC((x) => addElement(x, "text"))}
+            onClick={() => {
+              setC((x) => addElement(x, "text"));
+              select(els.length); // the new row opens
+            }}
           >
             + Text
           </button>

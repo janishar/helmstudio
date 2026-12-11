@@ -219,7 +219,7 @@ describe("Create: Ideogram 4.6 advanced (plan 77 W11-W15)", () => {
     // opened from the prompt: it is the Summary
     expect(within(editor).getByDisplayValue("a fox at dusk")).toBeTruthy();
     fireEvent.click(within(editor).getByRole("button", { name: "+ Text" }));
-    fireEvent.click(within(editor).getByRole("button", { name: "Element 1" }));
+    // a new element opens for typing
     fireEvent.change(within(editor).getByRole("textbox", { name: "Text" }), {
       target: { value: "HELMSTUDIO" },
     });

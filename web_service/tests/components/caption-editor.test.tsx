@@ -59,6 +59,20 @@ describe("CaptionEditor", () => {
     expect(screen.getAllByRole("listitem").map((e) => e.getAttribute("aria-label"))).toEqual(["Remove #303030"]);
   });
 
+  it("a new element opens for typing", () => {
+    render(<Editor start={openDraft("", undefined, "a fox", false)} />);
+    fireEvent.click(screen.getByRole("button", { name: "+ Text" }));
+    expect(screen.getByRole("textbox", { name: "Text" })).toBeTruthy();
+  });
+
+  it("Settings' colours are the caption's palette (text to image only)", () => {
+    const d = openDraft("", undefined, "a fox", false, ["#112233"]);
+    expect((d.c as { style_description?: { color_palette?: string[] } }).style_description?.color_palette).toEqual([
+      "#112233",
+    ]);
+    expect("style_description" in openDraft("", undefined, "a fox", true, ["#112233"]).c).toBe(false);
+  });
+
   it("@ in an edit row offers the references; a pick writes image n", () => {
     const d = openDraft("", undefined, "put the woman in the alley", true);
     const c = d.c as Extract<Draft["c"], { instruction_caption: unknown }>;
