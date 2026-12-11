@@ -14,6 +14,8 @@ into the minimal JSON caption (plan 77 W0) or is merged into a JSON prompt's sty
 official local magic prompt (W3): its LoRA hooked onto the loaded text encoder only while it generates, the prompts
 built and the answers parsed as the LoRA was trained (vendor/ideogram4/lora_magic_prompt.py); nothing is sent out."""
 
+import contextlib
+import dataclasses
 import json
 import logging
 import math
@@ -34,7 +36,7 @@ from core.graph import RunError
 
 sys.path.append(str(Path(__file__).parent / "vendor"))  # the vendored package: `import ideogram4` (VENDORED.md)
 
-from ideogram4.autoencoder import AutoEncoder, AutoEncoderParams, _rewrite_diffusers_key
+from ideogram4.autoencoder import AutoEncoder, AutoEncoderParams, _rewrite_diffusers_key, swish
 from ideogram4.caption_verifier import CaptionVerifier
 from ideogram4.constants import (
     IMAGE_POSITION_OFFSET,
@@ -69,6 +71,14 @@ AE_CHANNELS = 32
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 LORA_DIR = "magic_prompt_lora"  # the add-on's folder in the variant's (the official repo's layout)
 LORA_PREFIX = "base_model.model.model."  # PEFT's wrapper, then the generator's `model`: the text encoder
+TURBO_PREFIX = "transformer."  # TurboTime's diffusers keys: the transformer's own module names after it
+ATTN_SCORES = 2**28  # chunked decode: query × key scores per mid-block attention call (4096 queries at 2K; W11:
+# byte-identical to one call)
+# chunked decode: past 2048² pixels out, every activation from 1 MP on runs in row bands (and any of 2^31 elements:
+# MPS's convolutions refuse those); up to 2048² it is the official decode's own modules, the same pixels as Full
+BAND_PX, BAND_FROM, BAND_ELEMENTS = 2048 * 2048, 2**20, 2**31
+BAND_ROWS = 256  # rows per band
+TILE, OVERLAP = 128, 32  # tiled decode, in latent px (8 image px each): 1024 px tiles, 256 px blended
 
 log = logging.getLogger(__name__)
 
@@ -92,10 +102,10 @@ class Latent:
 # --- components
 
 
-def lora_name(key: str) -> str:
-    """An adapter key `base_model.model.model.<module>.lora_A.weight` → its MagicPrompt.lora entry `<module with __
-    for .>__A` (a parameter name holds no dot)."""
-    path, part, _ = key[len(LORA_PREFIX) :].rsplit(".", 2)
+def lora_name(key: str, prefix: str = LORA_PREFIX) -> str:
+    """An adapter key `<prefix><module>.lora_A.weight` → its `lora` entry `<module with __ for .>__A` (a parameter
+    name holds no dot): the magic prompt's (on the text encoder) and TurboTime's (on the transformer)."""
+    path, part, _ = key[len(prefix) :].rsplit(".", 2)
     return f"{path.replace('.', '__')}__{part[-1]}"
 
 
@@ -108,6 +118,10 @@ def rename(component: str, key: str) -> str | None:
         if key == "lm_head.weight":
             return key
         raise RunError(f"magic_prompt: unknown key {key}")
+    if component == "turbotime":
+        if key.startswith(TURBO_PREFIX) and key.endswith((".lora_A.weight", ".lora_B.weight")):
+            return f"lora.{lora_name(key, TURBO_PREFIX)}"
+        raise RunError(f"turbotime: unknown key {key}")
     if component == "vae":
         if (name := _rewrite_diffusers_key(key)) is None:
             raise RunError(f"vae: unknown key {key}")
@@ -124,6 +138,17 @@ def tensor_hook(component: str, model):
     )
 
 
+class Lora(torch.nn.Module):
+    """TurboTime: each target module's A and B (`lora` keys from lora_name), hooked onto the transformer by `hooked`
+    while it samples at 8 or 4 steps."""
+
+    def __init__(self, shapes: dict) -> None:
+        super().__init__()
+        self.lora = torch.nn.ParameterDict(
+            {n: torch.nn.Parameter(torch.empty(shape), requires_grad=False) for n, shape in shapes.items()}
+        )
+
+
 class MagicPrompt(torch.nn.Module):
     """The magic prompt add-on: the language-model head the text encoder is stored without, and the LoRA's A and B
     per target module (`lora` keys from lora_name), hooked onto the text encoder by `hooked` while it generates."""
@@ -136,15 +161,31 @@ class MagicPrompt(torch.nn.Module):
         )
 
 
-def safetensors_shapes(path: Path) -> dict:
+def safetensors_header(path: Path) -> dict:
     with open(path, "rb") as f:
-        header = json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
-    return {k: v["shape"] for k, v in header.items() if k != "__metadata__"}
+        return json.loads(f.read(struct.unpack("<Q", f.read(8))[0]))
+
+
+def safetensors_shapes(path: Path) -> dict:
+    return {k: v["shape"] for k, v in safetensors_header(path).items() if k != "__metadata__"}
+
+
+def lora_scale(path: Path) -> float:
+    """alpha / r of a diffusers LoRA file (its PEFT metadata; TurboTime: 128 / 128)."""
+    meta = json.loads(safetensors_header(path).get("__metadata__", {}).get("lora_adapter_metadata", "{}"))
+    return meta.get("transformer.lora_alpha", 1) / meta.get("transformer.r", 1)
 
 
 def build(component: str, model):
     """The component on the meta device (buffers made in __init__, the rotary frequencies, stay real float32)."""
     folder = model.folder(component)
+    if component == "turbotime":
+        (path,) = model.files(component)
+        shapes = {lora_name(k, TURBO_PREFIX): v for k, v in safetensors_shapes(path).items()}
+        with torch.device("meta"):
+            lora = Lora(shapes)
+        lora.scale = lora_scale(path)
+        return lora
     if component == "magic_prompt":
         lora = folder / LORA_DIR
         shapes = {lora_name(k): s for k, s in safetensors_shapes(lora / "adapter_model.safetensors").items()}
@@ -242,9 +283,9 @@ def magic_tools(lora: Path):
 
 
 class hooked:
-    """The LoRA on the text encoder for the `with` block: each target module's output plus B(A(x)) · alpha / r, as
-    upstream's HookedLora (PEFT cannot wrap Int8Linear); the hooks are gone after it, so encode reads the plain
-    encoder."""
+    """A LoRA on a loaded model for the `with` block: each target module's output plus B(A(x)) · alpha / r, as
+    upstream's HookedLora (PEFT cannot wrap Int8Linear); the hooks are gone after it, so the model reads plain again
+    (the magic prompt on the text encoder, TurboTime on the transformer)."""
 
     def __init__(self, te, mp: MagicPrompt, scale: float) -> None:
         self.te, self.mp, self.scale = te, mp, scale
@@ -451,6 +492,10 @@ def encode(ctx, params: dict, inputs: dict) -> dict:
     prompt, model = inputs["prompt"], inputs["model"]
     if not prompt.strip():
         raise RunError(f"{ctx.node}: empty prompt")
+    if caption := str(params.get("caption") or "").strip():  # the caption editor's (W14): it replaces the prompt
+        if not caption.startswith("{"):
+            raise RunError(f"{ctx.node}: caption: not a JSON object")
+        prompt = caption
     images = [r["image"].convert("RGB") for r in params["refs"]]  # alpha dropped, as the official pipeline
     sizes = ref_sizes([im.size for im in images])
     if not images:  # a palette moves nothing in an edit (W0): text to image only
@@ -531,26 +576,188 @@ def sample(ctx, params: dict, inputs: dict) -> dict:
     (width, height), resize = output_size(inputs["canvas"], cond.first)
     if why := size_error(width, height):
         raise RunError(f"{ctx.node}: {why} ({width} × {height})")
+    # the official preset with only its step count changed (the pipeline's num_steps; TurboTime's card: 4 or 8 steps,
+    # the native scheduler); 8 and 4 hook the TurboTime LoRA onto the transformer for the loop
+    preset = dataclasses.replace(PRESET, num_steps=int(params.get("steps", PRESET.num_steps)))
+    turbo = ctx.component(model, "turbotime") if preset.num_steps != PRESET.num_steps else None
     dit = ctx.component(model, "transformer")
     gh, gw = height // GRID, width // GRID
     x = packed(cond, gh, gw, ctx.device)
-    schedule = get_schedule_for_resolution((height, width), known_mean=PRESET.mu, std=PRESET.std, alpha=PRESET.alpha)
-    steps = make_step_intervals(PRESET.num_steps).to(ctx.device)
+    schedule = get_schedule_for_resolution((height, width), known_mean=preset.mu, std=preset.std, alpha=preset.alpha)
+    steps = make_step_intervals(preset.num_steps).to(ctx.device)
     z = noise(inputs["seed"], x["n_img"], ctx.device)
     pad = torch.zeros(1, x["cond_len"], z.shape[2], device=ctx.device)
-    for k, i in enumerate(range(PRESET.num_steps - 1, -1, -1), start=1):
-        ctx.check()
-        t = float(schedule(steps[i + 1 : i + 2]).item())
-        s = float(schedule(steps[i : i + 1]).item())
-        v = dit(llm_features=x["llm_features"], x=torch.cat([pad, z], dim=1), ref_latents=x["ref_latents"],
-                t=torch.full((1,), t, device=ctx.device), position_ids=x["position_ids"],
-                segment_ids=x["segment_ids"], indicator=x["indicator"])  # fmt: skip
-        z = z + v[:, x["cond_len"] :] * (s - t)
-        ctx.progress(k, PRESET.num_steps, "sampling")  # .item() above waits for the GPU each step
+    with hooked(dit, turbo, turbo.scale) if turbo is not None else contextlib.nullcontext():
+        for k, i in enumerate(range(preset.num_steps - 1, -1, -1), start=1):
+            ctx.check()
+            t = float(schedule(steps[i + 1 : i + 2]).item())
+            s = float(schedule(steps[i : i + 1]).item())
+            v = dit(llm_features=x["llm_features"], x=torch.cat([pad, z], dim=1), ref_latents=x["ref_latents"],
+                    t=torch.full((1,), t, device=ctx.device), position_ids=x["position_ids"],
+                    segment_ids=x["segment_ids"], indicator=x["indicator"])  # fmt: skip
+            z = z + v[:, x["cond_len"] :] * (s - t)
+            ctx.progress(k, preset.num_steps, "sampling")  # .item() above waits for the GPU each step
     return {"latent": Latent(z.clone(), (gh, gw), resize, cond.first)}
 
 
 # --- decode
+
+
+def attn_chunked(block, x: torch.Tensor) -> torch.Tensor:
+    """AttnBlock.forward with the attention in calls of ATTN_SCORES scores: each query's row is the same computation, so
+    the pixels equal one call's (W11), without the [pixels × pixels] matrix at once (58 GB → 20 at 2K)."""
+    h = block.norm(x)
+    q, k, v = block.q(h), block.k(h), block.v(h)
+    b, c, hh, ww = q.shape
+    q, k, v = (t.reshape(b, c, hh * ww).permute(0, 2, 1)[:, None].contiguous() for t in (q, k, v))
+    n = max(256, ATTN_SCORES // q.shape[2])
+    out = torch.cat([F.scaled_dot_product_attention(q[:, :, i : i + n], k, v) for i in range(0, q.shape[2], n)], dim=2)
+    return x + block.proj_out(out[:, 0].permute(0, 2, 1).reshape(b, c, hh, ww))
+
+
+def take(x, i0: int, i1: int) -> torch.Tensor:
+    """Rows [i0, i1) of x: a tensor, or a list of BAND_ROWS-row bands (a tensor too big for one MPS buffer)."""
+    if isinstance(x, torch.Tensor):
+        return x[:, :, i0:i1]
+    parts = [x[b][:, :, max(i0 - b * BAND_ROWS, 0) : i1 - b * BAND_ROWS]
+             for b in range(i0 // BAND_ROWS, (i1 - 1) // BAND_ROWS + 1)]  # fmt: skip
+    return parts[0] if len(parts) == 1 else torch.cat(parts, dim=2)
+
+
+def height(x) -> int:
+    return x.shape[2] if isinstance(x, torch.Tensor) else sum(t.shape[2] for t in x)
+
+
+def group_stats(norm, x) -> tuple[torch.Tensor, torch.Tensor]:
+    """GroupNorm's mean and 1 / std over the whole of x (a tensor or its bands), in float32, BAND_ROWS rows at a time
+    (two passes)."""
+    rows = [take(x, r, min(r + BAND_ROWS, height(x))) for r in range(0, height(x), BAND_ROWS)]
+    b, c = rows[0].shape[:2]
+    g = norm.num_groups
+    n = c // g * height(x) * rows[0].shape[3]
+    mean = sum(t.float().reshape(b, g, -1).sum(-1) for t in rows) / n
+    sq = sum((t.float().reshape(b, g, -1) - mean[..., None]).square().sum(-1) for t in rows)
+    return mean, torch.rsqrt(sq / n + norm.eps)
+
+
+def normed(norm, x: torch.Tensor, stats) -> torch.Tensor:
+    """GroupNorm then swish on rows of x, with the statistics of the whole tensor."""
+    mean, rstd = stats
+    b, c, hh, ww = x.shape
+    g = norm.num_groups
+    y = ((x.float().reshape(b, g, -1) - mean[..., None]) * rstd[..., None]).view(b, c, hh, ww)
+    return swish((y * norm.weight.float()[None, :, None, None] + norm.bias.float()[None, :, None, None]).to(x.dtype))
+
+
+def banded(conv, rows, height: int, add=None) -> list[torch.Tensor]:
+    """A 3 × 3 convolution's output as BAND_ROWS-row bands, `rows(i0, i1)` giving its input's rows (plus `add`'s)."""
+    out = []
+    for r0 in range(0, height, BAND_ROWS):
+        r1 = min(r0 + BAND_ROWS, height)
+        i0, i1 = max(r0 - 1, 0), min(r1 + 1, height)
+        part = F.conv2d(F.pad(rows(i0, i1), (0, 0, int(r0 == 0), int(r1 == height))), conv.weight, conv.bias,
+                        padding=(0, 1))  # fmt: skip
+        out.append(part if add is None else part.add_(add(r0, r1)))
+    return out
+
+
+def resnet_banded(block, x) -> list[torch.Tensor]:
+    """ResnetBlock.forward in row bands (its GroupNorms over the whole tensor): no norm, swish or padding copy of a
+    whole activation, and none over MPS's 2^31 elements."""
+    hh = height(x)
+    s1 = group_stats(block.norm1, x)
+    a = banded(block.conv1, lambda i0, i1: normed(block.norm1, take(x, i0, i1), s1), hh)
+    s2 = group_stats(block.norm2, a)
+    if block.in_channels != block.out_channels:
+        skip = lambda r0, r1: block.nin_shortcut(take(x, r0, r1).contiguous())
+    else:
+        skip = lambda r0, r1: take(x, r0, r1)
+    return banded(block.conv2, lambda i0, i1: normed(block.norm2, take(a, i0, i1), s2), hh, skip)
+
+
+def upsample_banded(up, x) -> list[torch.Tensor]:
+    """Upsample.forward (nearest × 2, then its conv) one band of output rows at a time."""
+
+    def rows(i0: int, i1: int) -> torch.Tensor:
+        t = take(x, i0 // 2, (i1 - 1) // 2 + 1).repeat_interleave(2, dim=2).repeat_interleave(2, dim=3)
+        return t[:, :, i0 % 2 : i0 % 2 + i1 - i0]
+
+    return banded(up.conv, rows, 2 * height(x))
+
+
+def decode_chunked(dec, z: torch.Tensor) -> torch.Tensor:
+    """Decoder.forward with the mid-block attention chunked; past BAND_PX pixels out, the activations from BAND_FROM
+    pixels on are row bands (Chunked at 4K, owner 2026-12-11: "Decode · 4K allow chunked")."""
+
+    lean = z.shape[2] * z.shape[3] * AE_SCALE**2 > BAND_PX
+
+    def big(t, scale: int = 1) -> bool:  # scale: an upsample's output is 2 × 2 its input
+        if isinstance(t, list):
+            return True
+        px = t.shape[2] * t.shape[3] * scale * scale
+        return (lean and px >= BAND_FROM) or t.shape[1] * px >= BAND_ELEMENTS
+
+    h = dec.conv_in(dec.post_quant_conv(z))
+    h = dec.mid.block_2(attn_chunked(dec.mid.attn_1, dec.mid.block_1(h)))
+    h = h.to(next(dec.up.parameters()).dtype)
+    for i in reversed(range(dec.num_resolutions)):
+        for block in dec.up[i].block:
+            h = resnet_banded(block, h) if big(h) else block(h)
+        if i != 0:
+            up = dec.up[i].upsample
+            h = upsample_banded(up, h) if big(h, 2) else up(h)
+    if not big(h):
+        return dec.conv_out(swish(dec.norm_out(h)))
+    stats = group_stats(dec.norm_out, h)
+    return torch.cat(banded(dec.conv_out, lambda i0, i1: normed(dec.norm_out, take(h, i0, i1), stats), height(h)), 2)
+
+
+def ramp(n: int, start: bool, end: bool, ov: int) -> torch.Tensor:
+    """A tile's 1-D blend weight: rising over its first `ov` px unless it touches the start, falling likewise at the
+    end (never exactly 0)."""
+    w = torch.ones(n)
+    r = (torch.arange(ov) + 0.5) / ov
+    if not start:
+        w[:ov] = r
+    if not end:
+        w[-ov:] = torch.minimum(w[-ov:], r.flip(0))
+    return w
+
+
+def tile_starts(size: int) -> list[int]:
+    s = list(range(0, max(size - TILE, 0) + 1, TILE - OVERLAP))
+    if s[-1] + TILE < size:
+        s.append(size - TILE)
+    return s
+
+
+def decode_tiled(dec, z: torch.Tensor, check) -> torch.Tensor:
+    """TILE latent px tiles (1024 image px), OVERLAP px blended linearly, summed on the CPU: least memory, a slight
+    colour shift between tiles (W11: 31 dB from Full at 2K)."""
+    _, _, hh, ww = z.shape
+    out = torch.zeros(3, hh * AE_SCALE, ww * AE_SCALE)
+    wsum = torch.zeros(1, hh * AE_SCALE, ww * AE_SCALE)
+    for y in tile_starts(hh):
+        for x in tile_starts(ww):
+            check()
+            part = dec(z[:, :, y : y + TILE, x : x + TILE])[0].float().cpu()
+            th, tw = part.shape[1] // AE_SCALE, part.shape[2] // AE_SCALE
+            wy = ramp(th * AE_SCALE, y == 0, y + th >= hh, OVERLAP * AE_SCALE)
+            wx = ramp(tw * AE_SCALE, x == 0, x + tw >= ww, OVERLAP * AE_SCALE)
+            w = (wy[:, None] * wx[None, :])[None]
+            ys, xs = slice(y * AE_SCALE, (y + th) * AE_SCALE), slice(x * AE_SCALE, (x + tw) * AE_SCALE)
+            out[:, ys, xs] += part * w
+            wsum[:, ys, xs] += w
+    return (out / wsum)[None]
+
+
+def decode_pixels(dec, z: torch.Tensor, mode: str, check=lambda: None) -> torch.Tensor:
+    """The VAE decoder's [-1, 1] output for the bf16 latent z in a Decode mode."""
+    if mode == "full":
+        return dec(z)
+    if mode == "tiled":
+        return decode_tiled(dec, z, check)
+    return decode_chunked(dec, z)
 
 
 @torch.no_grad()
@@ -562,7 +769,8 @@ def decode(ctx, params: dict, inputs: dict) -> dict:
     gh, gw = latent.grid
     z = (latent.z * scale + shift).view(1, gh, gw, PATCH, PATCH, AE_CHANNELS)
     z = z.permute(0, 5, 1, 3, 2, 4).reshape(1, AE_CHANNELS, gh * PATCH, gw * PATCH)
-    px = vae.decoder(z.to(torch.bfloat16)).float().clamp(-1, 1)
+    px = decode_pixels(vae.decoder, z.to(torch.bfloat16), params.get("mode", "chunked"), ctx.check)
+    px = px.float().clamp(-1, 1)
     px = ((px + 1) * 127.5).round().to(torch.uint8)[0].permute(1, 2, 0).cpu().numpy()
     image = Image.fromarray(px)
     if latent.size:

@@ -7791,7 +7791,7 @@
               ],
               "default": "dev",
               "label": "Variant",
-              "help": "Dev: Ideogram 4.6, 12 fixed steps."
+              "help": "Dev: Ideogram 4.6."
             },
             {
               "name": "precision",
@@ -7912,6 +7912,14 @@
                 }
               },
               "help": "Up to 16 colours (#RRGGBB) the image is drawn in; text to image only."
+            },
+            {
+              "name": "caption",
+              "type": "text",
+              "label": "Caption",
+              "default": "",
+              "max": 20000,
+              "help": "Ideogram's JSON caption, used instead of the prompt when set: a text-to-image caption, or with references an instruction caption."
             }
           ],
           "inputs": [
@@ -7940,7 +7948,33 @@
           "kind": "ideogram-4-6/sample",
           "title": "Sample",
           "family": "ideogram-4-6",
-          "params": [],
+          "params": [
+            {
+              "name": "steps",
+              "type": "enum",
+              "label": "Steps",
+              "default": "12",
+              "enum": [
+                "12",
+                "8",
+                "4"
+              ],
+              "addons": {
+                "8": [
+                  "turbotime"
+                ],
+                "4": [
+                  "turbotime"
+                ]
+              },
+              "option_help": {
+                "12": "≈ 1:12 at 1 MP",
+                "8": "Turbo · ≈ 0:57",
+                "4": "Turbo · ≈ 0:40"
+              },
+              "help": "12: the official preset. 8 and 4: the community TurboTime LoRA (an add-on), the same schedule with fewer steps."
+            }
+          ],
           "inputs": [
             {
               "name": "model",
@@ -7966,7 +8000,7 @@
             }
           ],
           "component": "transformer",
-          "help": "Denoises from the seed's noise in 12 fixed steps (no steps, CFG or negative prompt).",
+          "help": "Denoises from the seed's noise: 12 steps of the official preset, or 8 or 4 with the TurboTime LoRA (no CFG or negative prompt).",
           "envs": [
             "torch"
           ]
@@ -7983,6 +8017,29 @@
               "default": true,
               "when": "len(encode.refs) > 0",
               "help": "Restores the pixels the edit did not change from image 1. Off for restyles."
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "label": "Decode",
+              "default": "chunked",
+              "enum": [
+                "chunked",
+                "full",
+                "tiled"
+              ],
+              "option_help": {
+                "chunked": "20 GB at 2K",
+                "full": "58 GB at 2K",
+                "tiled": "7 GB at 2K"
+              },
+              "rules": [
+                {
+                  "when": "mode == 'full' && canvas.width * canvas.height > 4194304",
+                  "error": "Full · too big"
+                }
+              ],
+              "help": "Chunked: the same pixels as Full, far less memory. Full: the official decode. Tiled: least memory, a slight colour shift between tiles."
             }
           ],
           "inputs": [

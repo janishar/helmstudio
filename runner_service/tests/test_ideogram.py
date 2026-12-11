@@ -183,3 +183,92 @@ def test_every_checkpoint_key_has_its_place(component):
     assert not set(keys) - set(names)
     assert [n for n, _ in meta.named_parameters() if n not in keys] == []
     assert all(list(names[k].shape) == s for k, s in keys.items())
+
+
+def small_decoder():
+    """Ideogram's VAE decoder at a toy width (ch 32, 4 levels, the same blocks), random weights, float32 on the CPU."""
+    torch.manual_seed(0)
+    from ideogram4.autoencoder import Decoder
+
+    dec = Decoder(ch=32, out_ch=3, ch_mult=[1, 2, 4, 4], num_res_blocks=2, in_channels=3, resolution=256, z_channels=8)
+    for m in dec.modules():
+        if isinstance(m, torch.nn.GroupNorm):  # not the identity GroupNorm starts as
+            torch.nn.init.normal_(m.weight, 1, 0.2), torch.nn.init.normal_(m.bias, 0, 0.2)
+    return dec.eval()
+
+
+@pytest.mark.parametrize("mode", ["full", "chunked"])
+def test_chunked_decode_is_the_official_decode(monkeypatch, mode):
+    """Chunked = Full where it runs the official modules (attention in several calls); past BAND_PX pixels out its row
+    bands (GroupNorm statistics over the whole tensor, halo rows, nearest × 2 rows) give the same image to float
+    rounding."""
+    dec = small_decoder()
+    z = torch.randn(1, 8, 24, 20)
+    with torch.no_grad():
+        want = dec(z)
+        monkeypatch.setattr(ig, "ATTN_SCORES", 100)  # 480 queries → 256 a call
+        assert torch.equal(ig.decode_pixels(dec, z, mode), want)
+        monkeypatch.setattr(ig, "BAND_PX", 1000)
+        monkeypatch.setattr(ig, "BAND_FROM", 100)
+        monkeypatch.setattr(ig, "BAND_ROWS", 7)  # bands that split the halo and the × 2 rows unevenly
+        got = ig.decode_pixels(dec, z, "chunked")
+    assert got.shape == want.shape == (1, 3, 192, 160)
+    assert torch.allclose(got, want, atol=1e-4)
+
+
+def test_tiled_decode_blends_tiles_into_the_whole_image(monkeypatch):
+    dec = small_decoder()
+    z = torch.randn(1, 8, 24, 20)
+    monkeypatch.setattr(ig, "TILE", 12)
+    monkeypatch.setattr(ig, "OVERLAP", 4)
+    assert ig.tile_starts(24) == [0, 8, 12] and ig.tile_starts(12) == [0]
+    with torch.no_grad():
+        got, want = ig.decode_pixels(dec, z, "tiled"), dec(z)
+    assert got.shape == want.shape
+    # seams, not another picture (W11: 31 dB at 2K)
+    assert torch.corrcoef(torch.stack([got.flatten(), want.flatten()]))[0, 1] > 0.8
+    w = ig.ramp(8, False, True, 4)
+    assert w[0] > 0 and w[3] < 1 and torch.equal(w[4:], torch.ones(4))
+
+
+def test_turbotime_keys_name_the_transformer_modules():
+    key = "transformer.layers.3.attention.to_out.0.lora_{}.weight"
+    assert ig.rename("turbotime", key.format("A")) == "lora.layers__3__attention__to_out__0__A"
+    assert ig.lora_name(key.format("B"), ig.TURBO_PREFIX) == "layers__3__attention__to_out__0__B"
+    with pytest.raises(RunError, match="turbotime: unknown key"):
+        ig.rename("turbotime", "transformer.layers.3.attention.to_q.weight")
+
+
+def test_sample_hooks_turbotime_only_below_12_steps():
+    """12 steps: the transformer alone; 8 and 4: TurboTime asked for (an add-on) before the transformer."""
+    asked = []
+
+    def component(model, name):
+        asked.append(name)
+        raise RunError("stop")
+
+    ctx = types.SimpleNamespace(node="sample", component=component, device="cpu")
+    cond = ig.Cond(torch.zeros(1, 2, 8), None, [], None)
+    inputs = {"model": None, "cond": cond, "canvas": {"mode": "fixed", "width": 512, "height": 512}, "seed": 1}
+    for steps, first in (("12", "transformer"), ("8", "turbotime"), ("4", "turbotime")):
+        asked.clear()
+        with pytest.raises(RunError, match="stop"):
+            ig.sample(ctx, {"steps": steps}, inputs)
+        assert asked == [first]
+
+
+def test_encode_reads_the_caption_instead_of_the_prompt():
+    ctx = types.SimpleNamespace(node="encode", component=lambda *a: pytest.fail("loaded"))
+    params = {"refs": [], "palette": []}
+    with pytest.raises(RunError, match="encode: caption: not a JSON object"):
+        ig.encode(ctx, params | {"caption": "a fox"}, {"prompt": "x", "model": None})
+    with pytest.raises(RunError, match="encode: caption: root: 'compositional_deconstruction' must exist"):
+        ig.encode(ctx, params | {"caption": '{"high_level_description": "x"}'}, {"prompt": "x", "model": None})
+
+
+def test_a_value_addon_is_not_the_node_own(torch_values):
+    """sample needs TurboTime only at 8 and 4 steps (its steps' addons), so the node lists no add-on of its own."""
+    (sample,) = [n for n in torch_values["nodes"]["nodes"] if n["kind"] == "ideogram-4-6/sample"]
+    assert "addons" not in sample
+    (steps,) = sample["params"]
+    assert steps["addons"] == {"8": ["turbotime"], "4": ["turbotime"]}

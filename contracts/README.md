@@ -248,10 +248,22 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   `create`), which wraps a plain prompt into the model's
   minimal JSON caption or sets a JSON prompt's `style_description.color_palette`; a prompt that is a JSON object is
   checked by the official caption verifier, refused `encode: caption: <its first problem>`; at most 2048 prompt
-  tokens) → `sample` (`ideogram-4-6/sample`, in `model`, `cond`, `canvas`, `seed`; no params: 12 fixed steps of the
-  official `V4_6_TURBO_12` preset, no steps / CFG / negative prompt; the noise from a CPU generator) → `decode`
-  (`ideogram-4-6/decode`; `snapback` bool default true, `when: "len(encode.refs) > 0"`: when the image is the first
-  reference's size, the pixels the edit did not change are restored from it) → `output`. `encode.prompt` =
+  tokens; from plan 77 W14 `caption` text default `""`, at most 20,000 characters: Ideogram's JSON caption (a
+  text-to-image caption, or with references an instruction caption), used instead of the prompt when not empty (the
+  palette merged into it as into a JSON prompt), checked the same way; Create's caption editor writes it and sends
+  `enhance.bypass` true with it; a take's prompt stays the typed one) → `sample` (`ideogram-4-6/sample`, in `model`,
+  `cond`, `canvas`, `seed`; `steps` enum `"12"` (default) | `"8"` | `"4"`: the official `V4_6_TURBO_12` preset (mu,
+  std, alpha) with that many steps, no CFG / negative prompt; `"8"` and `"4"` need the optional add-on **TurboTime**
+  (`addons: {"8": [turbotime], "4": [turbotime]}`; component `turbotime`, its own folder `Ideogram-4.6-TurboTime`:
+  akhaliq/Ideogram-4.6-dev-TurboTime, a community LoRA, r 128 on every block's attention, feed-forward and AdaLN
+  Linears, applied to the loaded transformer while it samples, never merged); the node itself needs no add-on; the
+  noise from a CPU generator) → `decode` (`ideogram-4-6/decode`; `snapback` bool default true, `when:
+  "len(encode.refs) > 0"`: when the image is the first reference's size, the pixels the edit did not change are
+  restored from it; `mode` enum `chunked` (default) | `full` | `tiled`, plan 77 W11: `full` the official VAE decode,
+  `chunked` the same pixels with the mid-block attention in chunks of 4096 queries (past 2K also the full-size levels
+  in row bands, the GroupNorm statistics taken over the whole tensor), `tiled` 1024 px tiles with 256 px overlaps
+  blended linearly; option lines their memory at 2K; a rule refuses `decode: Full · too big` over 2048 × 2048
+  pixels of `canvas`) → `output`. `encode.prompt` =
   `enhance.text`, `sample.canvas` = `enhance.canvas`. No lora-stack, no ask workflow. Progress phases: `enhancing`,
   `encoding`, `loading transformer`, `sampling`, `decoding`.
   **Memory**: in sequence, as minimax-h3-image: `enhance` and `encode` are `alone`, enhance unloads the add-on and

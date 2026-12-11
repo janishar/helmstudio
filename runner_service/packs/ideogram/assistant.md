@@ -3,8 +3,8 @@
 ## Card
 
 Ideogram 4.6 (workflow `ideogram-4-6`) makes stills from text and edits or combines up to 8 reference images (any
-reference makes the run an edit). Strong at text inside the picture: quote the exact words. 12 fixed steps, no steps,
-CFG or negative prompt. Best with a JSON caption; plain sentences work. Palette (up to 16 colours) on text to image
+reference makes the run an edit). Strong at text inside the picture: quote the exact words. 12 steps, or 8 / 4 with
+the TurboTime add-on; no CFG or negative prompt. Best with a JSON caption (`encode.caption`); plain sentences work. Palette (up to 16 colours) on text to image
 only. Edits keep image 1's size and restore what did not change (snapback; off for restyles). About 75 s and 17 GB a
 1 MP run on a 64 GB Mac (int8). Enhance writes the JSON caption on the host: 1-4 min more. Non-commercial licence.
 
@@ -50,6 +50,12 @@ pack's files, tests and measured runs (Sources).
 - `encode.palette`: up to 16 rows `{hex: "#RRGGBB"}`, upper-cased [docs] [pack]. A plain prompt is wrapped into a
   minimal JSON caption with the palette; a JSON prompt gets it as `style_description.color_palette` [pack].
 - `decode.snapback`: on by default with references [docs]. Off for subtle restyles and whole-picture changes [docs].
+- `decode.mode`: `chunked` (default: the official pixels, 19 GB at 2K, 32 GB at 4K) | `full` (the official decode,
+  58 GB at 2K; refused over 2048 x 2048) | `tiled` (7 GB at any size, a slight colour shift between tiles) [pack].
+- `sample.steps`: `"12"` (default, the official preset) | `"8"` | `"4"`: the community TurboTime LoRA (an add-on) with
+  the same schedule; 4 is the card's recommendation, 8 more conservative [pack].
+- `encode.caption`: a JSON caption used instead of the prompt (the take keeps the prompt); set it rather than
+  putting JSON in the prompt when the user wrote words; Enhance should be bypassed with it [pack].
 - `model.variant`: `dev` (bf16 files; int8 is made at load) [pack].
 - `model.precision`: `int8` (default, about 17 GB a run) | `bf16` (about 26 GB, same composition) [pack].
 - `seed.seed`: -1 random [pack]. A new seed re-runs sample and decode only, unless Enhance is on [pack].
@@ -103,6 +109,8 @@ All Mac numbers: M5 Pro 64 GB, torch 2.15 MPS, int8, 1024 x 1024, parts loaded i
 - Edit, one reference: about 91 s (6.6 s a step); two: about 111 s (8.3 s a step), 17 GB [pack].
 - Eight 1 MP references: about 24 s a step, 5 min a run [pack].
 - Enhance: 1-4 min more (one token at a time on the Mac) [pack].
+- Turbo: 8 steps about 57 s, 4 steps about 40 s a 1 MP run (5.5 s a step with the LoRA) [pack].
+- 4K (4096 x 2304) at 4 steps: see GOTCHAS.md; Chunked decode 27 GB, 18 s at that size [pack].
 - bf16: about 26 GB a run [pack]. Weights: dev 35 GB on disk, the Magic prompt add-on 2.9 GB [pack].
 
 ## Pitfalls

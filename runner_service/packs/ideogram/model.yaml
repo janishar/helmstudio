@@ -11,7 +11,7 @@ runtimes:
   torch: {env: torch, devices: [mps]}   # validated on MPS only; CUDA (official fp8 / nf4) is the backlog's
 model:
   help: The weights to load.
-  variant: {label: Variant, help: "Dev: Ideogram 4.6, 12 fixed steps."}
+  variant: {label: Variant, help: "Dev: Ideogram 4.6."}
   precision:
     label: Precision
     enum: [int8, bf16]
@@ -56,6 +56,24 @@ components:
                allow_patterns: ["magic_prompt_lora/*"], licence: ideogram-4-6-non-commercial, must_accept: true,
                gated: true, bytes: 2936008625}
     files: "magic_prompt_lora/*.safetensors"   # adapter_model (fp32 on disk, loaded bf16) and lm_head
+    dtype: bf16
+    precision: [bf16]
+  # plan 77 W12 (owner, 2026-12-11: Steps 12 / 8 · Turbo / 4 · Turbo, "yes add 8 step option"): the community
+  # TurboTime transfer (ostris's Ideogram 4 TurboTime LoRA moved onto 4.6 Dev, split q/k/v, no training), r 128, alpha
+  # 128, 272 modules (every block's to_q/k/v, to_out.0, w1-w3, adaln_modulation), bf16. sample hooks it onto the loaded
+  # transformer while it samples at 8 or 4 steps (never merged: the int8 weights stay as they are, so 12 steps needs
+  # no reload). Its card: 4 steps recommended, 8 more conservative, the native scheduler. Bytes from the files at this
+  # revision (the folder's .cache/huggingface sidecars), 2026-12-11.
+  turbotime:
+    dir: Ideogram-4.6-TurboTime
+    addon:
+      title: TurboTime
+      tag: LoRA · community
+      help: "A community LoRA for 8 and 4 steps (akhaliq/Ideogram-4.6-dev-TurboTime, 0.93 GB)."
+      source: {repo: akhaliq/Ideogram-4.6-dev-TurboTime, revision: a7d162818ee7f92a3f5a44dbc91aaad69a9cccdb,
+               allow_patterns: [ideogram_4_6_turbotime_transfer.safetensors, NOTICE.txt],
+               licence: ideogram-4-6-non-commercial, must_accept: true, gated: false, bytes: 927013978}
+    files: ideogram_4_6_turbotime_transfer.safetensors
     dtype: bf16
     precision: [bf16]
 stages:
@@ -117,16 +135,24 @@ stages:
                 rules: [{when: "len(palette) > 0 && len(refs) > 0", error: "palette: text to image only, no references or @elements"}],
                 item: {hex: {type: string, label: Colour, default: "#000000", min: 7, max: 7}},
                 help: "Up to 16 colours (#RRGGBB) the image is drawn in; text to image only."}
+      # plan 77 W14 (board IdeogramAdvanced A1-A3): Create's caption editor writes it; the take keeps the prompt
+      caption: {type: text, label: Caption, default: "", max: 20000,
+                help: "Ideogram's JSON caption, used instead of the prompt when set: a text-to-image caption, or with references an instruction caption."}
     # measured (W2, footprint above the int8 text encoder): 3.0 GB text only, 7.3 with one 1 MP reference (its VAE
     # encode), 7.8 with two. ponytail: past two references extrapolated at 0.6 GB each
     peak_gb: "3 + 4.3 * min(images, 1) * max(1, mp_in) + 0.6 * images"
   sample:
     title: Sample
     component: transformer
-    help: "Denoises from the seed's noise in 12 fixed steps (no steps, CFG or negative prompt)."
-    uses: [transformer]
+    help: "Denoises from the seed's noise: 12 steps of the official preset, or 8 or 4 with the TurboTime LoRA (no CFG or negative prompt)."
+    uses: [transformer, turbotime]   # turbotime only at 8 and 4 steps (steps' addons), never the node's own
     inputs: {model: Model, cond: Conditioning, canvas: Canvas, seed: Seed}
     outputs: {latent: Latent}
+    params:
+      steps: {type: enum, label: Steps, default: "12", enum: ["12", "8", "4"],
+              addons: {"8": [turbotime], "4": [turbotime]},
+              option_help: {"12": "≈ 1:12 at 1 MP", "8": "Turbo · ≈ 0:57", "4": "Turbo · ≈ 0:40"},
+              help: "12: the official preset. 8 and 4: the community TurboTime LoRA (an add-on), the same schedule with fewer steps."}
     # measured at 1024² (above transformer + VAE): 3.9-4.2 GB text only, 4.6 with one or two 1 MP references; W0
     # (resident, with the mask) grew ~1 GB a reference up to 8. ponytail: past two references from W0's slope
     peak_gb: "0.3 + 3.4 * mp + min(images * max(1, mp_in), 20)"
@@ -141,7 +167,17 @@ stages:
     params:
       snapback: {type: bool, label: Snapback, default: true, when: "len(encode.refs) > 0",
                  help: "Restores the pixels the edit did not change from image 1. Off for restyles."}
-    peak_gb: "0.5 + 7.2 * mp"   # measured 7.4 GB above transformer + VAE at 1024² (8.2 with snapback on an edit)
+      # plan 77 W11 (owner, 2026-12-11: "give 3 option full, chunked, tiled and default ot chunked"; "Decode · 4K
+      # allow chunked"): Full is the official decode; Chunked the same pixels with the mid-block attention in 4096-query
+      # chunks (and past 2K the full-size levels in row bands); Tiled 1024 px tiles with a 256 px blend
+      mode: {type: enum, label: Decode, default: chunked, enum: [chunked, full, tiled],
+             option_help: {chunked: "20 GB at 2K", full: "58 GB at 2K", tiled: "7 GB at 2K"},
+             rules: [{when: "mode == 'full' && canvas.width * canvas.height > 4194304", error: "Full · too big"}],
+             help: "Chunked: the same pixels as Full, far less memory. Full: the official decode. Tiled: least memory, a slight colour shift between tiles."}
+    # measured on the VAE alone (plan 77 W11, MPS driver peak): full 7.1 GB at 1 MP, 58 at 4.2 (attention over every
+    # latent pixel); chunked 4.9 at 1 MP, 19.2 at 4.2, in bands past it 27.3 at 9.4 (4096 × 2304), 31.8 at 16.8;
+    # tiled 7.1 whatever the size
+    peak_gb: "7.5 if mode == 'tiled' else (5.4 * mp + 2 * mp ** 2 if mode == 'full' else (0.5 + 4.6 * mp if mp <= 4.2 else 21.5 + 0.62 * mp))"
 
 recipes:
   - {name: standard, title: Standard 1 MP, workflow: ideogram-4-6,

@@ -41,6 +41,27 @@
             "gated": true,
             "bytes": 2936008625
           }
+        },
+        {
+          "component": "turbotime",
+          "title": "TurboTime",
+          "tag": "LoRA · community",
+          "help": "A community LoRA for 8 and 4 steps (akhaliq/Ideogram-4.6-dev-TurboTime, 0.93 GB).",
+          "dir": "Ideogram-4.6-TurboTime",
+          "presence": "missing",
+          "bytes": 0,
+          "source": {
+            "repo": "akhaliq/Ideogram-4.6-dev-TurboTime",
+            "revision": "a7d162818ee7f92a3f5a44dbc91aaad69a9cccdb",
+            "allow_patterns": [
+              "ideogram_4_6_turbotime_transfer.safetensors",
+              "NOTICE.txt"
+            ],
+            "licence": "ideogram-4-6-non-commercial",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 927013978
+          }
         }
       ],
       "variants": [

@@ -37,7 +37,13 @@ CASES = {
     "edit1-nosnap-s42": {"prompt": EDIT, "refs": [T2I], "snapback": False},
     "edit2-s42": {"prompt": "Put the blue knitted hat from image 2 on the head of the fox in image 1.",
                   "refs": [T2I, f"{DIR}/input-hat.png"]},
+    # plan 77 W12: the TurboTime add-on at 8 and 4 steps (needs Ideogram-4.6-TurboTime)
+    "t2i-turbo8-1024-s42": {"prompt": FOX, "steps": "8"},
+    "t2i-turbo4-1024-s42": {"prompt": FOX, "steps": "4"},
+    # plan 77 W13: a 4K wide run, 4 steps, Chunked decode in bands (≈ 20 min; not in the default list)
+    "t2i-turbo4-4k-wide-s42": {"prompt": FOX, "steps": "4", "size": (4096, 2304)},
 }  # fmt: skip
+SLOW = {"t2i-turbo4-4k-wide-s42"}  # run by name only
 
 
 class IdeogramBench(Bench):
@@ -51,7 +57,10 @@ class IdeogramBench(Bench):
         refs = case.get("refs", [])
         n["prompt"]["params"]["text"] = case["prompt"]
         n["seed"]["params"]["seed"] = 42
-        n["canvas"]["params"] |= {"width": 1024, "height": 1024, "mode": "auto" if refs else "fixed"}
+        w, h = case.get("size", (1024, 1024))
+        n["canvas"]["params"] |= {"width": w, "height": h, "mode": "auto" if refs else "fixed"}
+        n["sample"]["params"]["steps"] = case.get("steps", "12")
+        n["decode"]["params"]["mode"] = case.get("decode", "chunked")
         n["encode"]["params"]["refs"] = [{"image": ref_value(i, r)} for i, r in enumerate(refs, 1)]
         n["decode"]["params"]["snapback"] = case.get("snapback", True)
         n["model"]["params"] |= {"variant": "dev", "precision": case.get("precision", "int8")}
@@ -88,7 +97,7 @@ def bench():
 
 
 @pytest.mark.gpu
-@pytest.mark.parametrize("name", list(CASES))
+@pytest.mark.parametrize("name", [c for c in CASES if c not in SLOW])
 def test_matches_the_golden(bench, name):
     r = case(bench, name)
     print(name, r["compare"], r["s"], r["peak_gb"])
@@ -97,7 +106,7 @@ def test_matches_the_golden(bench, name):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cases", nargs="*", default=list(CASES), choices=list(CASES))
+    ap.add_argument("cases", nargs="*", default=[c for c in CASES if c not in SLOW], choices=list(CASES))
     ap.add_argument("--record", action="store_true")
     args = ap.parse_args()
     b = IdeogramBench()

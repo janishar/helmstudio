@@ -33,3 +33,15 @@ phys_footprint per node and `/usr/bin/time -l` for the process). Plan 77 holds t
   mcp or the API to others may be one.
 - **Nothing is sent out.** The hosted magic prompt (OpenRouter) and the Hive safety filter are never vendored or
   shipped; Enhance is the local LoRA only.
+- **Decode modes** (plan 77 W11, the VAE alone on a saved 2K latent, MPS driver peak): Full is the official decode
+  (7.1 GB at 1 MP, 58 GB at 2K: its mid-block attention holds every latent pixel against every other). Chunked runs
+  that attention in calls of 2^28 scores (4096 queries at 2K): the same pixels as Full (byte-identical at 2K, 19.2 GB,
+  3.3 s; the 1 MP golden unchanged). Past 2048² pixels out, Chunked also runs every activation from 1 MP on in row
+  bands of 256 with the GroupNorm statistics of the whole tensor (61.4 dB from Full when forced at 2K, at most 2
+  levels apart): 4096 × 2304 27.3 GB 18 s, 4096² 31.8 GB 44.5 s. The bands are separate tensors: MPS refuses a
+  convolution on 2^31 elements or more (a 512-channel 2048² activation at 4K), so Full cannot run at 4K at all.
+  Tiled: 1024 px tiles, 256 px linear blend, 7.1 GB at any size, 31.2 dB from Full at 2K.
+- **TurboTime** (plan 77 W12): akhaliq/Ideogram-4.6-dev-TurboTime (ostris's Ideogram 4 TurboTime LoRA transferred to
+  4.6, no training), r 128, 272 modules, hooked onto the int8 transformer while sampling, never merged. 8 steps:
+  57.4 s cold (sample incl. load 45.5, 5.5 s a step); 4 steps: sample 16.7 s with the transformer resident (≈ 40 s
+  cold). The hooks cost ~0.45 s a step. Text stays spelled at 4 and 8 steps (goldens `t2i-turbo8/4-1024-s42`).

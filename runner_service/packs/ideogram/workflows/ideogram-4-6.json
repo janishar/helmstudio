@@ -50,7 +50,8 @@
       },
       "params": {
         "refs": [],
-        "palette": []
+        "palette": [],
+        "caption": ""
       }
     },
     "sample": {
@@ -60,6 +61,9 @@
         "cond": "encode.cond",
         "canvas": "enhance.canvas",
         "seed": "seed.seed"
+      },
+      "params": {
+        "steps": "12"
       }
     },
     "decode": {
@@ -69,7 +73,8 @@
         "latent": "sample.latent"
       },
       "params": {
-        "snapback": true
+        "snapback": true,
+        "mode": "chunked"
       }
     },
     "output": {
@@ -114,7 +119,15 @@
         "title": "Quality",
         "items": [
           "model.precision",
+          "sample.steps",
+          "decode.mode",
           "seed.seed"
+        ]
+      },
+      {
+        "title": "Caption",
+        "items": [
+          "encode.caption"
         ]
       }
     ],
