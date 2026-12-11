@@ -41,6 +41,12 @@ import {
   display,
   fpsKey,
   HIGH_MP_CANVAS,
+  LARGE_CANVAS,
+  TIERS,
+  WIDE_ASPECTS,
+  tierOf,
+  tierSize,
+  tierWhy,
   isAuto,
   megapixelChoices,
   megapixelsOf,
@@ -217,6 +223,11 @@ function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
 /** "16:9 · 4 MP", else "1000 × 700 · 0.7 MP". */
 export const sizeText = (w: number, h: number, grid = 1) =>
   `${aspectOf(w, h, grid) ?? `${w} × ${h}`} · ${mpText(w, h)}`;
+/** A large canvas's chip (A6): "16:9 · 4K", else its aspect or size with megapixels. */
+const largeText = (w: number, h: number, grid = 1) => {
+  const k = tierOf(w, h);
+  return `${aspectOf(w, h, grid, WIDE_ASPECTS) ?? `${w} × ${h}`} · ${k ? `${k}K` : mpText(w, h)}`;
+};
 /** "0.3 MP"; under 0.1 MP two significant digits ("0.033 MP"), never "0 MP". */
 const mpText = (w: number, h: number) => {
   const mp = (w * h) / 1e6;
@@ -339,9 +350,12 @@ export function Inspector({
   valueBlocks = {},
   addonOwner,
   stageImage,
+  captionCard,
   rows = false,
 }: FormProps &
   OpenProps & {
+    /** plan 77 W14: Ideogram's caption param (a text param named caption) as its card, which opens the editor */
+    captionCard?: (f: Field) => React.ReactNode;
     /** RedesignTimelinePipelinesDeep PD5 (a pipeline's Studio view): one setting per row, its label left and value
      * right; references counted in their heading, with Add from gallery and Upload as text chips */
     rows?: boolean;
@@ -453,6 +467,7 @@ export function Inspector({
   };
   /** `alone`: the only control of its section (a Voice section of its own draws its param's help under it) */
   const plain = (f: Field, alone = false) => {
+    if (captionCard && f.param.type === "text" && f.param.name === "caption") return captionCard(f);
     const raw = rawOf(f, raws);
     const shared = { fields, raws, error: errors[f.key], grid };
     if (f.param.type === "media")
@@ -812,10 +827,40 @@ function CanvasPicker({
     onChange(width.key, String(s.width));
     onChange(height.key, String(s.height));
   };
-  const aspect = c.auto ? "Auto" : aspectOf(w, h, grid);
+  // plan 77 W13 (A6): wide aspects and tiers by the long side
+  const large = LARGE_CANVAS.has(width.kind ?? "");
+  const list = large ? WIDE_ASPECTS : ASPECTS;
+  const aspect = c.auto ? "Auto" : aspectOf(w, h, grid, list);
   const mp = megapixelsOf(w, h, choices);
   // the exact ratio of the aspect it is, so a size change keeps it (the grid rounds w / h)
-  const ratio = ASPECTS.find(([l]) => l === aspectOf(w, h, grid))?.[1] ?? w / h;
+  const ratio = list.find(([l]) => l === aspectOf(w, h, grid, list))?.[1] ?? w / h;
+  const tier = tierOf(w, h);
+  const tiers = large && (
+    <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
+      <span className="heading">Size</span>
+      <div className="flex flex-wrap gap-1.5">
+        {TIERS.map((k) => {
+          const why = tierWhy(ratio, k, grid, min, max);
+          return (
+            <button
+              key={k}
+              type="button"
+              className="opt bevel"
+              aria-pressed={tier === k}
+              aria-disabled={why ? true : undefined}
+              title={why ?? undefined}
+              onClick={() => !why && set(tierSize(ratio, k, grid, min))}
+            >
+              <span className={why ? "opacity-55" : undefined}>{k}K</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="mono text-[12px] text-t2">
+        {w} × {h} · {min}–{max} · step {grid}
+      </span>
+    </div>
+  );
   const tile = (k: "aspect" | "size", label: string, value: string, title?: string) => (
     <button
       type="button"
@@ -846,13 +891,24 @@ function CanvasPicker({
       Auto
     </button>
   );
-  const aspects = ASPECTS.map(([label, ratio]) => (
+  const aspects = list.map(([label, ratio]) => (
     <button
       key={label}
       type="button"
       className="opt bevel"
       aria-pressed={aspect === label}
-      onClick={() => set(fit(ratio, mp))}
+      onClick={() =>
+        set(
+          large
+            ? tierSize(
+                ratio,
+                TIERS.find((k) => !tierWhy(ratio, k, grid, min, max) && k >= (tier ?? 1)) ?? 1,
+                grid,
+                min,
+              )
+            : fit(ratio, mp),
+        )
+      }
     >
       {label}
     </button>
@@ -882,23 +938,25 @@ function CanvasPicker({
             {aspects}
           </div>
         </div>
-        <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
-          <span className="heading">Size</span>
-          <div className="flex flex-wrap gap-1.5">
-            {choices.map((x) => (
-              <button
-                key={x}
-                type="button"
-                className="opt bevel"
-                aria-pressed={mp === x}
-                onClick={() => set(fit(ratio, x))}
-              >
-                {x} MP
-              </button>
-            ))}
+        {tiers || (
+          <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
+            <span className="heading">Size</span>
+            <div className="flex flex-wrap gap-1.5">
+              {choices.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  className="opt bevel"
+                  aria-pressed={mp === x}
+                  onClick={() => set(fit(ratio, x))}
+                >
+                  {x} MP
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        {line}
+        )}
+        {!large && line}
       </>
     );
   return (
@@ -914,14 +972,15 @@ function CanvasPicker({
         id="canvas-pick"
         role="group"
         aria-label="Aspect"
-        className={`grid gap-1.5 ${mode ? "grid-cols-5" : "grid-cols-4"}`}
+        className={`grid gap-1.5 ${large ? "grid-cols-5" : mode ? "grid-cols-5" : "grid-cols-4"}`}
         hidden={compact && opened !== "aspect"}
       >
         {autoBtn}
         {aspects}
       </div>
+      {tiers}
       {/* the size: a stepped slider, one stop per choice (seven chips did not fit the aside's width) */}
-      <div className="flex flex-col gap-1.5" hidden={compact && opened !== "size"}>
+      <div className="flex flex-col gap-1.5" hidden={(compact && opened !== "size") || large}>
         <label htmlFor="canvas-size" className="flex justify-between gap-2">
           <span>Size</span>
           <span className="mono text-[12px] text-t2">{compact ? `${w} × ${h}` : `${mp} MP`}</span>
@@ -944,7 +1003,7 @@ function CanvasPicker({
           </span>
         )}
       </div>
-      {!compact && line}
+      {!compact && !large && line}
       <FieldError k={width.key} errors={errors} />
       <FieldError k={height.key} errors={errors} />
     </>
@@ -1920,7 +1979,9 @@ export function Chips({
       ? `${c.w} × ${c.h}`
       : c.fromRef
         ? `Auto · ${sizeText(c.w, c.h, c.width.param.step)}`
-        : sizeText(c.w, c.h, c.width.param.step)
+        : LARGE_CANVAS.has(c.width.kind ?? "")
+          ? largeText(c.w, c.h, c.width.param.step)
+          : sizeText(c.w, c.h, c.width.param.step)
     : "";
   return (
     <>

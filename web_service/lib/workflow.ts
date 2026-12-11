@@ -423,6 +423,28 @@ export function ruleErrors(
   return out;
 }
 
+/** An enum's values its own rules refuse (plan 77 W11, IdeogramAdvanced A7: Decode Full "Too big" at 4K): field →
+ * value → why, the rule's text without its node and the value's own name ("Full · too big" → "Too big"), so the
+ * menu greys them before Generate refuses. */
+export function optionRuleBlocks(
+  w: S<"Workflow"> | undefined,
+  all: Field[],
+  raws: Record<string, Raw>,
+  sent?: Field[],
+): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  for (const f of all) {
+    if (f.param.type !== "enum" || !f.param.rules?.length) continue;
+    for (const o of f.param.enum ?? []) {
+      const r = ruleErrors(w, all, { ...raws, [f.key]: o }, sent).find((x) => x.key === f.key);
+      if (!r) continue;
+      const why = r.text.slice(r.text.indexOf(": ") + 2).replace(`${pretty(o)} · `, "");
+      (out[f.key] ??= {})[o] = why[0].toUpperCase() + why.slice(1);
+    }
+  }
+  return out;
+}
+
 /** A rule's text when its expression holds (its `{…}` filled in), else null (also when it fails). */
 function ruleText(rule: { when: string; error: string }, get: (ref: string) => ExprValue) {
   try {
@@ -774,9 +796,47 @@ export function sizeFor(ratio: number, mp: number, grid = 1, min = 0, max = Infi
 }
 
 /** The aspect choice a size is (within 2 %, or the width within half a grid step of it), else null. */
-export const aspectOf = (w: number, h: number, grid = 1) =>
-  ASPECTS.find(([, r]) => Math.abs(w / h / r - 1) < 0.02 || Math.abs(w - r * h) <= grid / 2)?.[0] ??
+export const aspectOf = (w: number, h: number, grid = 1, list = ASPECTS) =>
+  list.find(([, r]) => Math.abs(w / h / r - 1) < 0.02 || Math.abs(w - r * h) <= grid / 2)?.[0] ??
   null;
+
+/** Canvas kinds with the large Size popup (plan 77 W13, docs/mock/IdeogramAdvanced.dc.html A6): wide aspects to 6:1
+ * and tiers by the long side (1K-8K) instead of megapixels. ponytail: by kind, as HIGH_MP_CANVAS. */
+export const LARGE_CANVAS = new Set(["ideogram-4-6/canvas"]);
+export const WIDE_ASPECTS: [string, number][] = [
+  ["1:1", 1],
+  ["3:2", 3 / 2],
+  ["2:3", 2 / 3],
+  ["16:9", 16 / 9],
+  ["9:16", 9 / 16],
+  ["21:9", 21 / 9],
+  ["4:1", 4],
+  ["6:1", 6],
+];
+/** The tiers: K = the long side in 1024 px. */
+export const TIERS = [1, 2, 4, 8];
+/** The most pixels a large canvas takes (Ideogram: 4096 × 4096). */
+export const LARGE_AREA = 4096 * 4096;
+
+/** A tier's size at an aspect: the long side k × 1024, the short one from the aspect on the grid. */
+export function tierSize(ratio: number, k: number, grid = 1, min = 0) {
+  const long = k * 1024;
+  const r = ratio >= 1 ? ratio : 1 / ratio;
+  const short = Math.max(min, Math.round(long / r / grid) * grid);
+  return ratio >= 1 ? { width: long, height: short } : { width: short, height: long };
+}
+
+/** Why a tier is off at an aspect (A6: 8K only from 4:1), else null. */
+export function tierWhy(ratio: number, k: number, grid = 1, min = 0, max = 8192) {
+  const s = tierSize(ratio, k, grid);
+  if (Math.min(s.width, s.height) < min) return `Under ${min} px`;
+  if (Math.max(s.width, s.height) > max) return `Over ${max} px`;
+  return s.width * s.height > LARGE_AREA ? "Over 4096 × 4096" : null;
+}
+
+/** The tier a size is (its long side exactly k × 1024), else null. */
+export const tierOf = (w: number, h: number) =>
+  TIERS.find((k) => Math.max(w, h) === k * 1024) ?? null;
 
 /** The size choice nearest to a size. */
 export const megapixelsOf = (w: number, h: number, choices = MEGAPIXELS) =>

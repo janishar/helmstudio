@@ -189,3 +189,76 @@ describe("Create: Ideogram 4.6", () => {
     ]);
   });
 });
+
+describe("Create: Ideogram 4.6 advanced (plan 77 W11-W15)", () => {
+  it("Quality has Steps and Decode; the caption editor's Run sends the caption with Enhance off", async () => {
+    const { runs } = start(["mac"]);
+    await waitFor(() => expect(within(inspector()).queryByText("Steps")).toBeTruthy());
+    expect(within(inspector()).getByText("Chunked")).toBeTruthy();
+    fireEvent.click(within(inspector()).getByRole("button", { name: /^Caption/ }));
+    const editor = await screen.findByRole("region", { name: "Caption" });
+    // opened from the prompt: it is the Summary
+    expect(within(editor).getByDisplayValue("a fox at dusk")).toBeTruthy();
+    fireEvent.click(within(editor).getByRole("button", { name: "+ Text" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "Element 1" }));
+    fireEvent.change(within(editor).getByRole("textbox", { name: "Text" }), {
+      target: { value: "HELMSTUDIO" },
+    });
+    expect(within(editor).getByRole("status").textContent).toBe("Valid");
+    fireEvent.click(within(editor).getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(runs).toHaveLength(1));
+    const inputs = runs[0].inputs as Record<string, unknown>;
+    expect(inputs["enhance.bypass"] ?? true).toBe(true); // the template's own value is not sent
+    const cap = JSON.parse(String(inputs["encode.caption"]));
+    expect(cap.high_level_description).toBe("a fox at dusk");
+    expect(cap.compositional_deconstruction.elements).toEqual([
+      { type: "text", text: "HELMSTUDIO", desc: "" },
+    ]);
+    // the editor closed; the card counts the elements
+    await waitFor(() =>
+      expect(within(inspector()).getByRole("button", { name: /^Caption/ }).textContent).toBe(
+        "Caption1 element",
+      ),
+    );
+  });
+
+  it("the JSON view shows the first problem with its line and blocks Run", async () => {
+    start(["mac"]);
+    fireEvent.click(await within(inspector()).findByRole("button", { name: /^Caption/ }));
+    const editor = await screen.findByRole("region", { name: "Caption" });
+    fireEvent.click(within(editor).getByRole("tab", { name: "JSON" }));
+    const box = within(editor).getByRole("textbox", { name: "Caption JSON" });
+    fireEvent.change(box, {
+      target: { value: (box as HTMLTextAreaElement).value.replace('"medium"', '"medim"') },
+    });
+    expect(within(editor).getByRole("status").textContent).toMatch(
+      /^Line \d+: unknown key "medim"/,
+    );
+    expect(within(editor).getByRole("button", { name: "Run" })).toHaveProperty("disabled", true);
+  });
+
+  it("the Size popup: wide aspects and tiers; 8K only from 4:1", async () => {
+    const { composer } = start(["mac"]);
+    await waitFor(() => expect(within(inspector()).queryByText("Steps")).toBeTruthy());
+    const chip = await waitFor(() => {
+      const el = composer.querySelector<HTMLElement>('[aria-controls="canvas-pop"]');
+      expect(el).toBeTruthy();
+      return el!;
+    });
+    expect(chip.textContent).toBe("1:1 · 1K");
+    fireEvent.click(chip);
+    const pop = document.getElementById("canvas-pop")!;
+    expect(within(pop).getByRole("button", { name: "6:1", hidden: true })).toBeTruthy();
+    fireEvent.click(within(pop).getByRole("button", { name: "16:9", hidden: true }));
+    expect(
+      within(pop).getByRole("button", { name: "8K", hidden: true }).getAttribute("aria-disabled"),
+    ).toBe("true");
+    fireEvent.click(within(pop).getByRole("button", { name: "4K", hidden: true }));
+    expect(within(pop).getByText(/4096 × 2304/)).toBeTruthy();
+    expect(chip.textContent).toBe("16:9 · 4K");
+    fireEvent.click(within(pop).getByRole("button", { name: "4:1", hidden: true }));
+    expect(
+      within(pop).getByRole("button", { name: "8K", hidden: true }).getAttribute("aria-disabled"),
+    ).toBeNull();
+  });
+});
