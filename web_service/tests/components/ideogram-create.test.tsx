@@ -9,7 +9,7 @@ import igWorkflows from "../../../contracts/fixtures/registry/ideogram-4-6.workf
 import igNodes from "../../../contracts/fixtures/registry/ideogram-4-6.nodes.valid.json";
 import { Create } from "@/components/create/create";
 import type { S } from "@/lib/api";
-import { answer } from "./helpers";
+import { answer, take } from "./helpers";
 
 vi.mock("@/lib/runs", async (orig) => ({
   ...(await orig<typeof import("@/lib/runs")>()),
@@ -41,7 +41,7 @@ const modelHost = (h: string) => ({
   free_bytes: null,
   total_bytes: null,
 });
-const models = (enhancerOn: string[]) => ({
+const models = (enhancerOn: string[], turboOn = ["gcp", "mac"]) => ({
   hosts: [modelHost("gcp"), modelHost("mac")],
   licences: [],
   models: [
@@ -77,6 +77,18 @@ const models = (enhancerOn: string[]) => ({
             state: enhancerOn.includes(host) ? "present" : "missing",
           })),
         },
+        {
+          component: "turbotime",
+          title: "TurboTime",
+          dir: null,
+          licence: null,
+          gated: false,
+          download_bytes: null,
+          hosts: ["gcp", "mac"].map((host) => ({
+            host,
+            state: turboOn.includes(host) ? "present" : "missing",
+          })),
+        },
       ],
     },
   ],
@@ -102,14 +114,21 @@ const done = {
   host: "mac",
 } as unknown as S<"Run">;
 
-function start(enhancerOn: string[]) {
+function start(
+  enhancerOn: string[],
+  {
+    turboOn,
+    last = done,
+    takes = [],
+  }: { turboOn?: string[]; last?: S<"Run">; takes?: ReturnType<typeof take>[] } = {},
+) {
   const runs: Record<string, unknown>[] = [];
   answer("GET", {
-    "/v1/studio/sessions/{session_id}/runs": () => ({ data: { runs: [done] } }),
-    "/v1/studio/sessions/{session_id}/takes": () => ({ data: { takes: [] } }),
+    "/v1/studio/sessions/{session_id}/runs": () => ({ data: { runs: [last] } }),
+    "/v1/studio/sessions/{session_id}/takes": () => ({ data: { takes } }),
     "/v1/studio/library": () => ({ data: { items: [] } }),
     "/v1/studio/loras": () => ({ data: { loras: [] } }),
-    "/v1/studio/models": () => ({ data: models(enhancerOn) }),
+    "/v1/studio/models": () => ({ data: models(enhancerOn, turboOn) }),
     "/v1/studio/hosts": () => ({
       data: {
         hosts: [host("mac", "mps", "Apple M5 Pro"), host("gcp", "cuda", "RTX PRO 6000")],
@@ -138,7 +157,7 @@ function start(enhancerOn: string[]) {
   });
   render(
     <Create
-      initial={{ sessions: [], workflows: [workflow], sessionId: "s1", runs: [done], takes: [] }}
+      initial={{ sessions: [], workflows: [workflow], sessionId: "s1", runs: [last], takes }}
     />,
   );
   const form = screen.getByRole("form", { name: "Composer" });
@@ -254,11 +273,51 @@ describe("Create: Ideogram 4.6 advanced (plan 77 W11-W15)", () => {
       within(pop).getByRole("button", { name: "8K", hidden: true }).getAttribute("aria-disabled"),
     ).toBe("true");
     fireEvent.click(within(pop).getByRole("button", { name: "4K", hidden: true }));
-    expect(within(pop).getByText(/4096 × 2304/)).toBeTruthy();
+    const width = within(pop).getByRole("spinbutton", { name: "Width", hidden: true });
+    const height = within(pop).getByRole("spinbutton", { name: "Height", hidden: true });
+    expect([(width as HTMLInputElement).value, (height as HTMLInputElement).value]).toEqual([
+      "4096",
+      "2304",
+    ]);
     expect(chip.textContent).toBe("16:9 · 4K");
+    // typed sides: kept as typed, the runner's refusal under them
+    fireEvent.change(width, { target: { value: "8192" } });
+    fireEvent.change(height, { target: { value: "4096" } });
+    expect(within(pop).getByRole("alert", { hidden: true }).textContent).toBe("Over 4096 × 4096");
+    fireEvent.change(height, { target: { value: "1024" } });
+    expect(within(pop).getByRole("alert", { hidden: true }).textContent).toBe("Past 6:1");
+    fireEvent.change(width, { target: { value: "4096" } });
+    fireEvent.change(height, { target: { value: "2304" } });
+    expect(within(pop).queryByRole("alert", { hidden: true })).toBeNull();
     fireEvent.click(within(pop).getByRole("button", { name: "4:1", hidden: true }));
     expect(
       within(pop).getByRole("button", { name: "8K", hidden: true }).getAttribute("aria-disabled"),
     ).toBeNull();
+  });
+
+  it("Steps: the TurboTime add-on missing greys 8 and 4 with Get › to Models", async () => {
+    start(["mac"], { turboOn: [] });
+    fireEvent.click(await within(inspector()).findByRole("button", { name: /^Steps/ }));
+    const menu = await screen.findByRole("group", { name: "Steps" });
+    const turbo = within(menu).getByRole("button", { name: /^8/ });
+    await waitFor(() => expect(turbo.getAttribute("aria-disabled")).toBe("true"));
+    const row = turbo.parentElement!;
+    expect(within(row).getByRole("link", { name: /Get/ }).getAttribute("href")).toMatch(/models/);
+  });
+
+  it("the take's Magic prompt Edit opens the caption editor with Enhance's caption", async () => {
+    const caption = JSON.stringify({
+      high_level_description: "a neon alley",
+      style_description: { aesthetics: "", lighting: "", photo: "", medium: "photograph" },
+      compositional_deconstruction: { background: "", elements: [] },
+    });
+    start(["mac"], {
+      last: { ...done, resolved: { texts: { "enhance.text": caption } } } as unknown as S<"Run">,
+      takes: [take({ run_id: "r0" })],
+    });
+    const line = await screen.findByRole("group", { name: "Enhance prompt" });
+    fireEvent.click(within(line).getByRole("button", { name: "Edit" }));
+    const editor = await screen.findByRole("region", { name: "Caption" });
+    expect(within(editor).getByDisplayValue("a neon alley")).toBeTruthy();
   });
 });

@@ -34,7 +34,9 @@ box: Edit, Duplicate ⌘D, Delete ⌫ (`ContextMenu`, ContextMenus frame 34). Bo
 
 - The editor replaces the inspector's settings (the Settings | Take tabs stay above); the box stage replaces the
   stage while it is open on a text-to-image caption (the take on the stage, if any, under the boxes).
-- Not built: the take's Magic prompt line's Edit (the card opens with Enhance's caption anyway), `@` image n in a row
-  (rows are plain text), From image in the caption's palette (the Colour group's From image fills `encode.palette`,
-  which the runner merges over the caption's), the reference sizes beside the image chips.
+- Built later the same night: the take's Magic prompt line's Edit (a `chip sm` at the line's end, opens the editor
+  with that caption), `@` in an edit row (a row of `chip sm` options under the row: image 1, image 2…; a pick writes
+  "image n" over the `@`), From image in the caption's palette (`chip sm` after `+`, the stage take's 5 colours into
+  free slots; off without a take). An edit's canvas size is the first reference's own (Auto).
+- Not built: the reference sizes beside the image chips (the inspector's References rows are shared by every model).
 - The token count is an estimate (3.5 characters a token); the runner counts exactly and refuses past 2048.

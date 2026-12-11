@@ -834,6 +834,14 @@ export function tierWhy(ratio: number, k: number, grid = 1, min = 0, max = 8192)
   return s.width * s.height > LARGE_AREA ? "Over 4096 × 4096" : null;
 }
 
+/** Why a typed large size is refused (A6, the runner's rules), else null. */
+export function sizeWhy(w: number, h: number, grid = 1, min = 0, max = 8192) {
+  if (!(w >= min && h >= min && w <= max && h <= max)) return `${min}–${max}`;
+  if (w % grid || h % grid) return `Step ${grid}`;
+  if (w * h > LARGE_AREA) return "Over 4096 × 4096";
+  return Math.max(w, h) > 6 * Math.min(w, h) ? "Past 6:1" : null;
+}
+
 /** The tier a size is (its long side exactly k × 1024), else null. */
 export const tierOf = (w: number, h: number) =>
   TIERS.find((k) => Math.max(w, h) === k * 1024) ?? null;

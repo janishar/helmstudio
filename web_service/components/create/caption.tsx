@@ -4,8 +4,9 @@
 // with its elements or the edit's four lists, the foot's Valid or first problem, tokens, Cancel and Run) and the box
 // stage (each element's box over the canvas: drag to draw a new row, move, resize; right-click its menu).
 import { useRef, useState } from "react";
-import { MoreHorizontal, Plus, X } from "lucide-react";
+import { Image as ImageIcon, MoreHorizontal, Plus, X } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
+import { addColours, imageColours } from "@/lib/swatches";
 import {
   ADD,
   LISTS,
@@ -111,6 +112,7 @@ export function CaptionEditor({
   setD,
   refs,
   size,
+  image,
   runText,
   onCancel,
   onRun,
@@ -120,6 +122,8 @@ export function CaptionEditor({
   /** an edit's references: "image 1" and its size */
   refs: { label: string; size: string }[];
   size: string;
+  /** the image the palette's From image reads (the take on the stage); absent: From image is off */
+  image?: string;
   runText: string;
   onCancel: () => void;
   onRun: (raw: string) => void;
@@ -180,7 +184,7 @@ export function CaptionEditor({
             size={size}
           />
         ) : (
-          <T2IFields d={d} setD={setD} size={size} />
+          <T2IFields d={d} setD={setD} size={size} image={image} />
         )}
       </div>
       <footer className="flex items-center gap-2 border-t border-s4 pt-3 text-[12px]">
@@ -224,10 +228,12 @@ function T2IFields({
   d,
   setD,
   size,
+  image,
 }: {
   d: Draft;
   setD: (f: (d: Draft) => Draft) => void;
   size: string;
+  image?: string;
 }) {
   const c = d.c as T2I;
   const setC = (f: (c: T2I) => T2I) => setD((x) => ({ ...x, c: f(x.c as T2I) }));
@@ -353,6 +359,29 @@ function T2IFields({
               if (!palette.includes(h)) setStyle({ color_palette: [...palette, h] });
             }}
           />
+          <button
+            type="button"
+            className="chip sm bevel"
+            disabled={!image || palette.length >= PALETTE_MAX}
+            onClick={async () => {
+              const add = image ? await imageColours(image) : [];
+              setD((x) => {
+                const s = (x.c as T2I).style_description ?? sd;
+                return {
+                  ...x,
+                  c: {
+                    ...(x.c as T2I),
+                    style_description: {
+                      ...s,
+                      color_palette: addColours(s.color_palette ?? [], add, PALETTE_MAX),
+                    },
+                  },
+                };
+              });
+            }}
+          >
+            <ImageIcon size={12} aria-hidden /> From image
+          </button>
           <span className="mono ml-auto text-[12px] text-t2">
             {palette.length} / {PALETTE_MAX}
           </span>
@@ -511,6 +540,8 @@ function EditFields({
   size: string;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  // `@` typed in a row: its references to pick, the "@" at `at` replaced by "image n"
+  const [mention, setMention] = useState<{ id: string; at: number } | null>(null);
   const addMenu = (k: ListKey) => (ev: React.MouseEvent) =>
     openMenu(ev, {
       title: "Add",
@@ -607,8 +638,43 @@ function EditFields({
                         placeholder="Name its image: the woman from image 1, …"
                         className={`${IN} min-h-12 resize-none`}
                         value={e.desc}
-                        onChange={(x) => setC((c) => setEntry(c, k, i, { desc: x.target.value }))}
+                        onKeyDown={(x) => {
+                          if (x.key === "Escape" && mention) {
+                            x.stopPropagation();
+                            setMention(null);
+                          }
+                        }}
+                        onChange={(x) => {
+                          const v = x.target.value;
+                          const at = x.target.selectionStart - 1;
+                          setMention(refs.length && v[at] === "@" ? { id, at } : null);
+                          setC((c) => setEntry(c, k, i, { desc: v }));
+                        }}
                       />
+                    )}
+                    {open === id && mention?.id === id && (
+                      <div role="listbox" aria-label="Images" className="flex gap-1.5">
+                        {refs.map((r) => (
+                          <button
+                            key={r.label}
+                            type="button"
+                            role="option"
+                            aria-selected={false}
+                            className="chip sm bevel"
+                            onClick={() => {
+                              const { at } = mention;
+                              setC((c) =>
+                                setEntry(c, k, i, {
+                                  desc: e.desc.slice(0, at) + r.label + e.desc.slice(at + 1),
+                                }),
+                              );
+                              setMention(null);
+                            }}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </li>
                 );

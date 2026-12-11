@@ -3,7 +3,7 @@
 // generically (the canvas node, label-over-value tiles, switches, the rest); the composer's chips summarise them.
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
-import { Info, LINK_CHIP } from "@/components/kit";
+import { Info, LINK_CHIP, ModelsLink } from "@/components/kit";
 import { PromptArea, StyleField } from "@/components/create/prompt";
 import { FirstFrameTile, RowsEditor, type Opener, type RefUploads } from "@/components/create/refs";
 import { LoraRows } from "@/components/create/loras";
@@ -47,6 +47,7 @@ import {
   tierOf,
   tierSize,
   tierWhy,
+  sizeWhy,
   isAuto,
   megapixelChoices,
   megapixelsOf,
@@ -212,7 +213,7 @@ const firstRef = (fs: Field[]) =>
   FIRST_REF_CANVAS.get(fs.find((f) => f.canvas && f.param.name === "mode")?.kind ?? "");
 
 /** The size of the reference canvas auto follows (the last, or the first), once its take is known. */
-function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
+export function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
   const last = imageInputs(fs)
     .flatMap((f) => refIds(f, raws[f.key]))
     .at(firstRef(fs) ? 0 : -1);
@@ -349,6 +350,7 @@ export function Inspector({
   blocks = {},
   valueBlocks = {},
   addonOwner,
+  addonModel,
   stageImage,
   captionCard,
   rows = false,
@@ -368,6 +370,8 @@ export function Inspector({
     valueBlocks?: Record<string, Record<string, string>>;
     /** the model whose add-on a value block names ("MiniMax H3"): its tooltip says where to get it */
     addonOwner?: string;
+    /** that model's family: a greyed option's Get › opens it in Models (IdeogramAdvanced A5) */
+    addonModel?: string;
     /** what a voice param's tile and picker need (API 1.30); with it, an audio workflow's text and number params
      * read as the board draws them (docs/mock/CreateAudio.dc.html: Style, Variation) */
     voice?: VoiceCtx;
@@ -553,7 +557,7 @@ export function Inspector({
         setBy={f.param.type === "enum" ? setBy(f) : undefined}
         facts={
           valueBlocks[f.key]
-            ? (o) => ({ why: valueBlocks[f.key][o], owner: addonOwner })
+            ? (o) => ({ why: valueBlocks[f.key][o], owner: addonOwner, model: addonModel })
             : undefined
         }
       />
@@ -856,9 +860,39 @@ function CanvasPicker({
           );
         })}
       </div>
-      <span className="mono text-[12px] text-t2">
-        {w} × {h} · {min}–{max} · step {grid}
-      </span>
+      {/* typed sides (A6): kept as typed, the runner's own refusal under them */}
+      <div className="flex items-center gap-1.5 text-[12px]">
+        {([width, height] as const).map((f, i) => (
+          <Fragment key={f.key}>
+            {i > 0 && <span className="text-t2">×</span>}
+            <input
+              type="number"
+              aria-label={i ? "Height" : "Width"}
+              min={min}
+              max={max}
+              step={grid}
+              className="mono h-8 w-[76px] rounded-lg border-0 bg-s3 px-2 text-t1"
+              value={i ? h : w}
+              onChange={(e) =>
+                set(
+                  i
+                    ? { width: w, height: Number(e.target.value) }
+                    : { width: Number(e.target.value), height: h },
+                )
+              }
+            />
+          </Fragment>
+        ))}
+        {sizeWhy(w, h, grid, min, max) ? (
+          <span role="alert" className="text-bad">
+            {sizeWhy(w, h, grid, min, max)}
+          </span>
+        ) : (
+          <span className="mono text-t2">
+            {min}–{max} · step {grid}
+          </span>
+        )}
+      </div>
     </div>
   );
   const tile = (k: "aspect" | "size", label: string, value: string, title?: string) => (
@@ -1190,7 +1224,7 @@ function Presets({
 type Stage1 = { by: number; clip: boolean };
 
 /** A choice option's line under its name (`help`) and why it is greyed (its add-on is missing). */
-type OptionFacts = { sub?: string; why?: string; owner?: string };
+type OptionFacts = { sub?: string; why?: string; owner?: string; model?: string };
 
 /** A greyed control's tooltip: where an admin gets the missing add-on (`owner`: the model's name, H3Options). */
 const addonHint = (why: string, owner?: string) =>
@@ -1413,10 +1447,12 @@ function Editor({
           }
         >
           {(choices ?? p.enum)?.map((o) => {
-            const { why, owner, sub: own } = facts?.(o) ?? {};
+            const { why, owner, model, sub: own } = facts?.(o) ?? {};
             // API 1.47: the value's line from the schema (option_help) unless the choice gives its own
             const sub = own ?? p.option_help?.[o];
-            return (
+            // its add-on missing: Get › to Models beside it (IdeogramAdvanced A5)
+            const get = !!why && why.includes(" not downloaded");
+            const btn = (
               <button
                 key={o}
                 type="button"
@@ -1437,6 +1473,16 @@ function Editor({
                   <em className="ml-1.5 text-[11px] text-t2 not-italic">{setBy(o)}</em>
                 )}
               </button>
+            );
+            return get ? (
+              <div key={o} className="flex items-center gap-2 [&>button]:grow">
+                {btn}
+                <span className="shrink-0 text-[12px]">
+                  <ModelsLink model={model}>Get</ModelsLink>
+                </span>
+              </div>
+            ) : (
+              btn
             );
           })}
         </div>

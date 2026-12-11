@@ -56,6 +56,7 @@ import {
   RefChips,
   TextFields,
   canvasOf,
+  useAutoRef,
   choiceBypass,
   idOf,
   type KindModel,
@@ -1000,10 +1001,16 @@ export function Create({
   // caption (Enhance off: the caption is the prompt) and the take keeps the typed prompt
   const captionField = fields.find((f) => f.param.type === "text" && f.param.name === "caption");
   const [cap, setCap] = useState<Draft | null>(null);
-  const capRefs = refField
-    ? refIds(refField, raws[refField.key]).map((_, i) => ({ label: `image ${i + 1}`, size: "" }))
-    : [];
-  const capCanvas = canvasOf(fields, raws);
+  const capIds = refField ? refIds(refField, raws[refField.key]) : [];
+  const capTake = useTakes(capIds);
+  const capRefs = capIds.map((id, i) => {
+    const t = capTake(id);
+    return {
+      label: `image ${i + 1}`,
+      size: t?.width && t.height ? `${t.width} × ${t.height}` : "",
+    };
+  });
+  const capCanvas = canvasOf(fields, raws, useAutoRef(fields, raws));
   const capSize = capCanvas ? `${capCanvas.w} × ${capCanvas.h}` : "";
   const intoRefs = (dt: DataTransfer) =>
     !!refField &&
@@ -3082,7 +3089,16 @@ export function Create({
         )}
         {/* music and sound show the plan in the drawer (docs/mock/CreateMusicSound.dc.html frame 1) */}
         {shown && shownWorkflow && !["music", "sound"].includes(kindOf(shownWorkflow) ?? "") && (
-          <ResolvedTexts run={shown} workflow={shownWorkflow} />
+          <ResolvedTexts
+            run={shown}
+            workflow={shownWorkflow}
+            // A1: the take's Magic prompt opens the caption editor with what Enhance wrote
+            onEdit={
+              captionField && shown.workflow_id === workflow?.id
+                ? (text) => setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0))
+                : undefined
+            }
+          />
         )}
 
         {!!items.length && !(shownStills && items.length === 1) && (
@@ -3879,6 +3895,11 @@ export function Create({
               setD={(f) => setCap((d) => d && f(d))}
               refs={capRefs}
               size={capSize}
+              image={
+                shownTake?.kind === "image"
+                  ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                  : undefined
+              }
               runText="Run"
               onCancel={() => setCap(null)}
               onRun={(raw) => {
@@ -3959,6 +3980,7 @@ export function Create({
               blocks={blocks}
               valueBlocks={{ ...optionBlocks, ...valueBlocks }}
               addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
+              addonModel={workflow?.family}
               stageImage={
                 shownTake?.kind === "image"
                   ? safeUrl(shownTake.thumb_url ?? shownTake.url)
@@ -4591,7 +4613,16 @@ export function stepReport(text: string): { line: string; rows: [string, string]
 
 /** The texts the runner wrote that the user did not (`Run.resolved.texts`: an enhancer's prompt), each under its
  * node's title, one line until opened (docs/mock/CreateEnhance.dc.html); a step's run report as its stats. */
-function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> }) {
+function ResolvedTexts({
+  run,
+  workflow,
+  onEdit,
+}: {
+  run: Run;
+  workflow: S<"Workflow">;
+  /** an Enhance caption's Edit (Ideogram, IdeogramAdvanced A1): opens the caption editor with it */
+  onEdit?: (text: string) => void;
+}) {
   return Object.entries(run.resolved?.texts ?? {}).map(([path, text]) => {
     const node = path.split(".")[0];
     const title = workflow.node_schemas[workflow.nodes[node]?.kind]?.title ?? node;
@@ -4628,7 +4659,19 @@ function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> })
             {title}
             <Info>What it wrote and the model drew from; the take keeps your prompt.</Info>
           </span>
-          <span className="min-w-0 truncate text-[var(--t1b)]">{text}</span>
+          <span className="min-w-0 grow truncate text-[var(--t1b)]">{text}</span>
+          {onEdit && path === "enhance.text" && (
+            <button
+              type="button"
+              className="chip sm bevel shrink-0"
+              onClick={(e) => {
+                e.preventDefault();
+                onEdit(text);
+              }}
+            >
+              Edit
+            </button>
+          )}
         </summary>
         <p className="mt-2 whitespace-pre-wrap text-[var(--t1b)]">{text}</p>
       </details>

@@ -463,9 +463,16 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
     summed in another order. Up to 2K it is the official modules, byte-identical.
   - **Sizes**: `LARGE_CANVAS` by kind (as `HIGH_MP_CANVAS`); no typed width / height fields (the width rules show
     "at most 4096 × 4096 pixels", "at most 6:1" under Canvas).
-  - **Caption editor not built**: the take's Magic prompt "Edit" (the Caption card opens with Enhance's caption
-    instead), `@` image n inside a row, From image in the caption's palette, the reference sizes on the image chips.
-    The token count is an estimate (3.5 characters a token).
+  - **Caption editor gaps closed (second pass, same night)**: the take's Magic prompt (Enhance prompt) line has
+    Edit, `@` in an edit row offers the references, From image in the caption's palette, the edit's size is the first
+    reference's (Auto). Still not built: the reference sizes on the inspector's References rows (shared by every
+    model; the editor's own chips carry them only as data). The token count is an estimate (3.5 characters a token).
+  - **A6 typed sides built**: Width × Height fields in the large Size popup, kept as typed, the refusal under them
+    ("Over 4096 × 4096", "Past 6:1", "256–8192", "Step 16"; web `sizeWhy`, the runner's rules); Generate is blocked
+    by the param rules as before.
+  - **A5 Get ›**: any option greyed for a missing add-on now has Get › to its model in Models beside it, for every
+    model (LTX's Detail, H3's too); the "… not downloaded" line stays under the option (the board draws only Get ›,
+    but other models' tests and boards keep the line).
   - **4K decode beside the transformer**: decode ran 9× slower in the 4K run than alone (37 GB footprint with the
     transformer still resident). `decode` could unload the transformer first at large sizes (`unload_after` on
     sample, or `alone` on decode): not done, it would cost every 1 MP run a reload on the next seed.
