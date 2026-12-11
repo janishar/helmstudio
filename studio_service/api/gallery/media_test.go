@@ -22,13 +22,13 @@ func asJSON(t *testing.T, v any) any {
 	return out
 }
 
-// The ltx, qwen-image, minimax-h3-image and minimax-h3 templates with their schemas, as check.py check_media reads them,
+// The ltx, qwen-image, minimax-h3-image, minimax-h3 and ideogram-4-6 templates with their schemas, as check.py check_media reads them,
 // or (API 1.79) the registries a case names ("" is echo's).
 func mediaWorkflows(t *testing.T, families ...string) []registry.Workflow {
 	dir := filepath.Join("..", "..", "..", "contracts", "fixtures", "registry")
 	var out []registry.Workflow
 	if families == nil {
-		families = []string{"ltx.", "qwen-image.", "minimax-h3-image.", "minimax-h3."}
+		families = []string{"ltx.", "qwen-image.", "minimax-h3-image.", "minimax-h3.", "ideogram-4-6."}
 	}
 	for _, family := range families {
 		var nodes struct{ Nodes []registry.NodeSchema }

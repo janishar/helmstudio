@@ -415,7 +415,7 @@
       }
     },
     {
-      "description": "an image: Animate and Edit as before; MiniMax H3 Image to video (its first frame: the last frame is optional, references are excluded while first is wired and not placed) and References, never Text to video (its refs are not placed in its studio block)",
+      "description": "an image: Animate and Edit as before; Ideogram 4.6 Edit (API 1.165); MiniMax H3 Image to video (its first frame: the last frame is optional, references are excluded while first is wired and not placed) and References, never Text to video (its refs are not placed in its studio block)",
       "take": "11111111-0000-4000-8000-000000000006",
       "expect": {
         "uses": [
@@ -491,6 +491,23 @@
             "param": "generate.refs",
             "inputs": {
               "generate.refs": [
+                {
+                  "image": {
+                    "take_id": "11111111-0000-4000-8000-000000000006"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "workflow_id": "ideogram-4-6",
+            "title": "Ideogram 4.6",
+            "action": "Edit",
+            "family": "ideogram-4-6",
+            "media": "image",
+            "param": "encode.refs",
+            "inputs": {
+              "encode.refs": [
                 {
                   "image": {
                     "take_id": "11111111-0000-4000-8000-000000000006"

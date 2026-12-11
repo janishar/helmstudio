@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "torch",
+  "published_at": "2026-12-11T10:00:00Z",
+  "published_by": "runner torch 0.3.0",
+  "workflows": [
+    {
+      "id": "ideogram-4-6",
+      "title": "Ideogram 4.6",
+      "action": "Edit",
+      "family": "ideogram-4-6",
+      "env": "torch",
+      "nodes": {
+        "prompt": {
+          "kind": "prompt",
+          "params": {
+            "text": ""
+          }
+        },
+        "seed": {
+          "kind": "seed",
+          "params": {
+            "seed": -1
+          }
+        },
+        "canvas": {
+          "kind": "ideogram-4-6/canvas",
+          "params": {
+            "mode": "auto",
+            "width": 1024,
+            "height": 1024
+          }
+        },
+        "model": {
+          "kind": "ideogram-4-6/model",
+          "params": {
+            "variant": "dev",
+            "precision": "int8"
+          }
+        },
+        "enhance": {
+          "kind": "ideogram-4-6/enhance",
+          "bypass": true,
+          "in": {
+            "model": "model.model",
+            "prompt": "prompt.text",
+            "canvas": "canvas.canvas",
+            "seed": "seed.seed"
+          }
+        },
+        "encode": {
+          "kind": "ideogram-4-6/encode",
+          "in": {
+            "model": "model.model",
+            "prompt": "enhance.text"
+          },
+          "params": {
+            "refs": [],
+            "palette": [],
+            "caption": ""
+          }
+        },
+        "sample": {
+          "kind": "ideogram-4-6/sample",
+          "in": {
+            "model": "model.model",
+            "cond": "encode.cond",
+            "canvas": "enhance.canvas",
+            "seed": "seed.seed"
+          },
+          "params": {
+            "steps": "12"
+          }
+        },
+        "decode": {
+          "kind": "ideogram-4-6/decode",
+          "in": {
+            "model": "model.model",
+            "latent": "sample.latent"
+          },
+          "params": {
+            "snapback": true,
+            "mode": "chunked"
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "decode.image"
+          }
+        }
+      },
+      "studio": {
+        "composer": [
+          "prompt.text",
+          "encode.refs"
+        ],
+        "quick": [
+          "elements",
+          "model.variant",
+          "enhance.bypass",
+          "canvas.mode"
+        ],
+        "inspector": [
+          {
+            "title": "Canvas",
+            "items": [
+              "canvas.width",
+              "canvas.height"
+            ]
+          },
+          {
+            "title": "Edit",
+            "items": [
+              "decode.snapback"
+            ]
+          },
+          {
+            "title": "Colour",
+            "items": [
+              "encode.palette"
+            ]
+          },
+          {
+            "title": "Quality",
+            "items": [
+              "model.precision",
+              "sample.steps",
+              "decode.mode",
+              "seed.seed"
+            ]
+          },
+          {
+            "title": "Caption",
+            "items": [
+              "encode.caption"
+            ]
+          }
+        ],
+        "labels": {
+          "enhance.bypass": "No enhance"
+        }
+      },
+      "standard": {
+        "kind": "image",
+        "model": "Ideogram 4.6",
+        "fields": {
+          "prompt": "prompt.text",
+          "refs": "encode.refs",
+          "width": "canvas.width",
+          "height": "canvas.height",
+          "seed": "seed.seed"
+        },
+        "set": {
+          "canvas.mode": "fixed"
+        },
+        "seconds": 90
+      }
+    }
+  ]
+}

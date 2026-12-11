@@ -1050,6 +1050,96 @@
       "ref"
      ]
     },
+    "swatch.remove": {
+     "on": [
+      "swatch"
+     ]
+    },
+    "swatch.copy_hex": {
+     "on": [
+      "swatch"
+     ]
+    },
+    "caption.box.edit": {
+     "on": [
+      "captionbox"
+     ]
+    },
+    "caption.box.duplicate": {
+     "on": [
+      "captionbox"
+     ]
+    },
+    "caption.box.delete": {
+     "on": [
+      "captionbox"
+     ]
+    },
+    "caption.row.edit": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.row.duplicate": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.row.draw_box": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.row.remove_box": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.row.move_up": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.row.move_down": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.row.delete": {
+     "on": [
+      "captionrow"
+     ]
+    },
+    "caption.entry.edit": {
+     "on": [
+      "captionentry"
+     ]
+    },
+    "caption.entry.duplicate": {
+     "on": [
+      "captionentry"
+     ]
+    },
+    "caption.entry.move_to": {
+     "on": [
+      "captionentry"
+     ]
+    },
+    "caption.entry.move_to.*": {
+     "on": [
+      "captionentry"
+     ]
+    },
+    "caption.entry.delete": {
+     "on": [
+      "captionentry"
+     ]
+    },
+    "caption.entry.add.*": {
+     "on": [
+      "captionlist"
+     ]
+    },
     "speaker.pick_voice": {
      "on": [
       "speaker"

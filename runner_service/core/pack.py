@@ -665,7 +665,13 @@ def _nodes(stages: dict, family: str | None, code: str, pack: Pack | None, modul
             raise ValueError(f"{schema['kind']}: sound must be music, sound or voice, on a stage with an Audio output")
         if audio and (sound := stage.get("sound") or (pack.spec.get("sound") if pack else None)):
             schema["sound"] = sound
-        if pack and (need := list(dict.fromkeys(c for c in (*uses, *extra) if c in addons(pack)))):
+        # an add-on only some values of a param ask for (Ideogram's steps 8 and 4: TurboTime) is never the node's own
+        by_value = {c for p in schema["params"] for cs in (p.get("addons") or {}).values() for c in cs}
+        by_value |= {c for p in schema["params"] for m in (p.get("addons_with") or {}).values()
+                     for cs in m.values() for c in cs}  # fmt: skip
+        if pack and (
+            need := list(dict.fromkeys(c for c in (*uses, *extra) if c in addons(pack) and c not in by_value))
+        ):
             schema["addons"] = need  # API 1.36: a run with the node needs them on its host
         if bad := value_addon_errors(schema, addons(pack) if pack else []):
             raise ValueError(f"{schema['kind']}: {bad}")

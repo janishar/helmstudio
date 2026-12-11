@@ -116,21 +116,25 @@ describe("canvas auto in an edit", () => {
   });
 
   it("follows the first reference, clamped to 1:4…4:1, at the canvas's area on a FIRST_REF_CANVAS", () => {
-    expect(autoCanvas({ width: 1536, height: 2048 }, 2048, 2048, true)).toEqual({
+    expect(autoCanvas({ width: 1536, height: 2048 }, 2048, 2048, "aspect")).toEqual({
       width: 1792,
       height: 2368,
     });
-    expect(autoCanvas({ width: 2048, height: 1536 }, 2048, 2048, true)).toEqual({
+    expect(autoCanvas({ width: 2048, height: 1536 }, 2048, 2048, "aspect")).toEqual({
       width: 2368,
       height: 1792,
     });
-    expect(autoCanvas({ width: 8000, height: 1000 }, 1024, 1024, true)).toEqual({
+    expect(autoCanvas({ width: 8000, height: 1000 }, 1024, 1024, "aspect")).toEqual({
       width: 2048,
       height: 512,
     });
-    expect(autoCanvas({ width: 1920, height: 1080 }, 2048, 2048, false)).toEqual(
-      autoSize(1920, 1080),
-    );
+    expect(autoCanvas({ width: 1920, height: 1080 }, 2048, 2048)).toEqual(autoSize(1920, 1080));
+    // ideogram-4-6/canvas: the first reference's own size, whatever the canvas holds
+    expect(autoCanvas({ width: 1000, height: 700 }, 1024, 1024, "own")).toEqual({
+      width: 1000,
+      height: 700,
+    });
+    expect(FIRST_REF_CANVAS.get("ideogram-4-6/canvas")).toBe("own");
     const canvas = fields(minimax).find((f) => f.canvas && f.param.name === "mode")!;
     expect(FIRST_REF_CANVAS.has(canvas.kind!)).toBe(true);
     expect(fields(qwen).some((f) => FIRST_REF_CANVAS.has(f.kind ?? ""))).toBe(false);

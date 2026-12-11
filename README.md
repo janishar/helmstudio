@@ -161,6 +161,7 @@ own licence.
 |---|---|---|---|
 | [Qwen Image 2.1](https://helmstudio.in/models/qwen-image/) | Images, edits | Base, Turbo | Base, Turbo, fp8 |
 | [MiniMax H3 Image](https://helmstudio.in/models/minimax-h3-image/) | Images, edits | Base | Base, fp8 |
+| Ideogram 4.6 | Images with text, edits, colour palettes | Dev | none |
 | [LTX-2.5](https://helmstudio.in/models/ltx/) | Video with sound | Distilled, Dev (MLX) | Distilled fp8, Dev int8 |
 | [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang) |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |

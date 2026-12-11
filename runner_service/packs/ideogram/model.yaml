@@ -1,0 +1,194 @@
+# Ideogram 4.6 Dev on torch (plan 77): text to image, and an edit of up to 8 references, in one model; the mode is set
+# by encode.refs, as Qwen Image and MiniMax H3 Image. The official code is vendored (vendor/VENDORED.md, Apache-2.0)
+# and its pipeline split into the stages below (torch.py). Generates exactly the canonical ideogram-4-6 node schemas
+# (tests/test_packs.py). In sequence, as H3 Image: encode is `alone` and unloads the text encoder after itself, so a
+# run holds the text encoder, then the transformer (W0: peak 15.1 GB vs 28.9 with both resident, ~10 s more a run).
+# peak_gb: measured on MPS (64 GB, torch 2.15, int8) by the plan 77 W2 runs; see the numbers there.
+id: ideogram-4.6
+family: ideogram-4-6
+title: Ideogram 4.6
+# CUDA (plan 77, owner 2026-12-11: "for nvidia do this without runing anywhere, use the bf16 versoin without the patch
+# we have for mac"): the same dev variant (the official bf16 weights) on the official code paths (vendor/VENDORED.md:
+# float64 ndtri schedule, the segment-masked attention); UNTESTED on NVIDIA, never run there; peak_gb is MPS's,
+# published there as before (CUDA unmeasured). int8 at load is offered there too (Int8Linear dequantizes a layer at a
+# time where CUDA lacks the int8 kernel); bf16 is the NVIDIA choice.
+runtimes:
+  torch: {env: torch, devices: [mps, cuda]}   # validated on MPS; CUDA untested (published there as before)
+model:
+  help: The weights to load.
+  variant: {label: Variant, help: "Dev: Ideogram 4.6."}
+  precision:
+    label: Precision
+    enum: [int8, bf16]
+    default: int8
+    help: "int8 quantizes the transformer and text encoder at load: about 17 GB a run. bf16: about 26 GB."
+media: [image]
+licences:
+  ideogram-4-6-non-commercial: {title: "Non-commercial · commercial under US$1M revenue",
+                                url: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev}
+variants:
+  # The official repo in diffusers layout (the magic prompt LoRA is plan 77 W3's add-on, not fetched here). Bytes from
+  # the files at this revision (the folder's .cache/huggingface/download sidecars), 2026-12-11.
+  dev:
+    dir: Ideogram-4.6-dev
+    title: Dev
+    source: {repo: ideogram-ai/Ideogram-4.6-dev, revision: 3293483fef40536b15b2edbb9696ecb870432493,
+             allow_patterns: [model_index.json, "transformer/*", "text_encoder/*", "vae/*", "tokenizer/*", "scheduler/*"],
+             licence: ideogram-4-6-non-commercial, must_accept: true, gated: true, bytes: 35032658905}
+components:
+  transformer:                    # 34 blocks: to_q/k/v, to_out.0, w1-w3 and adaln_modulation int8 (272 Linears)
+    files: "transformer/*.safetensors"
+    dtype: bf16
+    precision: [bf16, int8]
+    quantize: ["layers.*"]
+  text_encoder:                   # the whole Qwen3-VL (encode reads its language model; the vision tower is W3's)
+    files: "text_encoder/*.safetensors"
+    dtype: bf16
+    precision: [bf16, int8]
+    quantize: ["language_model.layers.*"]
+  vae: {files: "vae/*.safetensors", dtype: bf16, precision: [bf16]}   # Ideogram's own AutoEncoder (torch.py build)
+  # The official magic prompt (plan 77 W3): a LoRA trained on this text encoder (r 128, every Linear, the vision tower
+  # too) and the head the text encoder is stored without, in the variant's own repo (magic_prompt_lora/, downloaded
+  # into the variant's folder). torch.py hooks the adapter onto the loaded text encoder only while it generates, so
+  # no second LLM loads. Its system prompts, chat template and sampling settings are read from the same folder. The
+  # hosted magic prompt (OpenRouter) and the Hive safety filter are never shipped: both send data out.
+  magic_prompt:
+    addon:
+      title: Magic prompt
+      tag: magic_prompt_lora
+      help: "Ideogram's magic prompt LoRA (2.7 GB). Enhance rewrites the prompt with it on this machine; without it Enhance is off."
+      source: {repo: ideogram-ai/Ideogram-4.6-dev, revision: 3293483fef40536b15b2edbb9696ecb870432493,
+               allow_patterns: ["magic_prompt_lora/*"], licence: ideogram-4-6-non-commercial, must_accept: true,
+               gated: true, bytes: 2936008625}
+    files: "magic_prompt_lora/*.safetensors"   # adapter_model (fp32 on disk, loaded bf16) and lm_head
+    dtype: bf16
+    precision: [bf16]
+  # plan 77 W12 (owner, 2026-12-11: Steps 12 / 8 · Turbo / 4 · Turbo, "yes add 8 step option"): the community
+  # TurboTime transfer (ostris's Ideogram 4 TurboTime LoRA moved onto 4.6 Dev, split q/k/v, no training), r 128, alpha
+  # 128, 272 modules (every block's to_q/k/v, to_out.0, w1-w3, adaln_modulation), bf16. sample hooks it onto the loaded
+  # transformer while it samples at 8 or 4 steps (never merged: the int8 weights stay as they are, so 12 steps needs
+  # no reload). Its card: 4 steps recommended, 8 more conservative, the native scheduler. Bytes from the files at this
+  # revision (the folder's .cache/huggingface sidecars), 2026-12-11.
+  turbotime:
+    dir: Ideogram-4.6-TurboTime
+    addon:
+      title: TurboTime
+      tag: LoRA · community
+      help: "A community LoRA for 8 and 4 steps (akhaliq/Ideogram-4.6-dev-TurboTime, 0.93 GB)."
+      source: {repo: akhaliq/Ideogram-4.6-dev-TurboTime, revision: a7d162818ee7f92a3f5a44dbc91aaad69a9cccdb,
+               allow_patterns: [ideogram_4_6_turbotime_transfer.safetensors, NOTICE.txt],
+               licence: ideogram-4-6-non-commercial, must_accept: true, gated: false, bytes: 927013978}
+    files: ideogram_4_6_turbotime_transfer.safetensors
+    dtype: bf16
+    precision: [bf16]
+stages:
+  enhance:
+    title: Enhance prompt
+    component: magic prompt
+    help: "Rewrites the prompt into Ideogram's JSON caption with its magic prompt, on this machine: two calls without references (and an aspect for an auto canvas), one with them. Bypassed: the prompt and canvas pass through."
+    uses: [text_encoder, magic_prompt]   # the LoRA on the text encoder encode then reads without it
+    unload_after: [magic_prompt]
+    alone: true                   # the transformer never sits beside the text encoder (in sequence, as encode)
+    sees: {refs: text}            # the refs param of the node its text feeds (the encode node)
+    reports: [text]               # evt.run.status resolved.texts {"<node>.text": …}
+    inputs: {model: Model, prompt: Text, canvas: Canvas, seed: Seed}
+    outputs: {text: Text, canvas: Canvas}
+    # measured (W3, footprint above the int8 text encoder + the add-on): 2.5 GB text only and with one 1 MP reference;
+    # ponytail: 0.5 GB a reference past that unmeasured (its vision tokens, shrunk to 1024 px)
+    peak_gb: "2.5 + 0.5 * images"
+    stall_s: 900
+  canvas:
+    title: Canvas
+    help: "The output size in pixels; auto follows the first reference in an edit."
+    params:
+      mode: {type: enum, label: Size, default: auto, enum: [auto, fixed],
+             help: "auto: with references, the first reference's own size; without, width × height. fixed: always width × height."}
+      width:
+        label: Width
+        type: int
+        default: 1024
+        min: 256
+        max: 8192
+        step: 16
+        rules:
+          - {when: "width * height > 16777216", error: "at most 4096 × 4096 pixels ({width} × {height})"}
+          - {when: "max(width, height) > 6 * min(width, height)", error: "at most 6:1 ({width} × {height})"}
+      height: {label: Height, type: int, default: 1024, min: 256, max: 8192, step: 16}
+    outputs: {canvas: Canvas}
+  encode:
+    title: Encode
+    component: text encoder
+    help: "Encodes the prompt and up to 8 reference images; with references the run is an edit."
+    uses: [text_encoder, vae]     # the VAE encodes the references
+    unload_after: [text_encoder]
+    alone: true                   # the text encoder never sits beside the transformer (in sequence)
+    inputs: {model: Model, prompt: Text}
+    outputs: {cond: Conditioning}
+    params:
+      refs: {type: rows, label: References, default: [], min: 0, max: 8, item: {image: Image},
+             mention: "image {n}",
+             # the official prompt guide (docs/prompting.md, Prompting with reference images): references by position,
+             # "image 1", "image 2", each a direct instruction naming the image it comes from
+             wording: {style: image, role: "Use {tag} as {layout}.", role_view: "{name} is from {tag}.", role_cell: "Use {tag} as {layout}.",
+                       once: "Draw {name} from {tag} exactly once.", place: "Show one view of {name} from {tag}.",
+                       material: "A new picture: {tags} {be} reference material only, not the canvas.",
+                       single: "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                       look: "Use only the colour, light and texture of {tag}, not its people or places."},
+             help: "Images to edit or combine, in order; the prompt names them image 1, image 2, … Alpha is dropped."}
+      # with refs a palette does nothing (W0); refused, not dropped: an @element in a text-to-image prompt adds refs
+      palette: {type: rows, label: Palette, default: [], min: 0, max: 16, when: "len(refs) == 0",
+                rules: [{when: "len(palette) > 0 && len(refs) > 0", error: "palette: text to image only, no references or @elements"}],
+                item: {hex: {type: string, label: Colour, default: "#000000", min: 7, max: 7}},
+                help: "Up to 16 colours (#RRGGBB) the image is drawn in; text to image only."}
+      # plan 77 W14 (board IdeogramAdvanced A1-A3): Create's caption editor writes it; the take keeps the prompt
+      caption: {type: text, label: Caption, default: "", max: 20000,
+                help: "Ideogram's JSON caption, used instead of the prompt when set: a text-to-image caption, or with references an instruction caption."}
+    # measured (W2, footprint above the int8 text encoder): 3.0 GB text only, 7.3 with one 1 MP reference (its VAE
+    # encode), 7.8 with two. ponytail: past two references extrapolated at 0.6 GB each
+    peak_gb: "3 + 4.3 * min(images, 1) * max(1, mp_in) + 0.6 * images"
+  sample:
+    title: Sample
+    component: transformer
+    help: "Denoises from the seed's noise: 12 steps of the official preset, or 8 or 4 with the TurboTime LoRA (no CFG or negative prompt)."
+    uses: [transformer, turbotime]   # turbotime only at 8 and 4 steps (steps' addons), never the node's own
+    inputs: {model: Model, cond: Conditioning, canvas: Canvas, seed: Seed}
+    outputs: {latent: Latent}
+    params:
+      steps: {type: enum, label: Steps, default: "12", enum: ["12", "8", "4"],
+              addons: {"8": [turbotime], "4": [turbotime]},
+              option_help: {"12": "≈ 1:12 at 1 MP", "8": "Turbo · ≈ 0:57", "4": "Turbo · ≈ 0:40"},
+              help: "12: the official preset. 8 and 4: the community TurboTime LoRA (an add-on), the same schedule with fewer steps."}
+    # measured at 1024² (above transformer + VAE): 3.9-4.2 GB text only, 4.6 with one or two 1 MP references; W0
+    # (resident, with the mask) grew ~1 GB a reference up to 8. ponytail: past two references from W0's slope
+    peak_gb: "0.3 + 3.4 * mp + min(images * max(1, mp_in), 20)"
+    stall_s: 600
+  decode:
+    title: Decode
+    component: vae
+    help: "Turns the latent into an RGB image with the VAE; snapback restores what an edit left unchanged."
+    uses: [vae]
+    inputs: {model: Model, latent: Latent}
+    outputs: {image: Image}
+    params:
+      snapback: {type: bool, label: Snapback, default: true, when: "len(encode.refs) > 0",
+                 help: "Restores the pixels the edit did not change from image 1. Off for restyles."}
+      # plan 77 W11 (owner, 2026-12-11: "give 3 option full, chunked, tiled and default ot chunked"; "Decode · 4K
+      # allow chunked"): Full is the official decode; Chunked the same pixels with the mid-block attention in 4096-query
+      # chunks (and past 2K the full-size levels in row bands); Tiled 1024 px tiles with a 256 px blend
+      # the rule sees the canvas params only: an auto edit (the first reference's size) is refused in decode_pixels
+      mode: {type: enum, label: Decode, default: chunked, enum: [chunked, full, tiled],
+             option_help: {chunked: "20 GB at 2K", full: "58 GB at 2K", tiled: "7 GB at 2K"},
+             rules: [{when: "mode == 'full' && canvas.width * canvas.height > 4194304", error: "Full · too big"}],
+             help: "Chunked: the same pixels as Full, far less memory. Full: the official decode. Tiled: least memory, a slight colour shift between tiles."}
+    # measured on the VAE alone (plan 77 W11, MPS driver peak): full 7.1 GB at 1 MP, 58 at 4.2 (attention over every
+    # latent pixel); chunked 4.9 at 1 MP, 19.2 at 4.2, in bands past it 27.3 at 9.4 (4096 × 2304), 31.8 at 16.8;
+    # tiled 7.1 whatever the size
+    peak_gb: "7.5 if mode == 'tiled' else (5.4 * mp + 2 * mp ** 2 if mode == 'full' else (0.5 + 4.6 * mp if mp <= 4.2 else 21.5 + 0.62 * mp))"
+
+recipes:
+  - {name: standard, title: Standard 1 MP, workflow: ideogram-4-6,
+     params: {canvas.mode: fixed, canvas.width: 1024, canvas.height: 1024}}
+  - {name: edit, title: Edit, workflow: ideogram-4-6, params: {canvas.mode: auto, decode.snapback: true},
+     note: "Put the references in first; the output is image 1's size."}
+  - {name: restyle, title: Restyle, workflow: ideogram-4-6, params: {canvas.mode: auto, decode.snapback: false},
+     note: "Snapback off: the whole image may change."}

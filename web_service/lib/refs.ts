@@ -82,10 +82,14 @@ export function autoSize(width: number, height: number, area = 1024 * 1024) {
   return { width: roundEven(w / 32) * 32, height: roundEven(w / r / 32) * 32 };
 }
 
-/** Canvas kinds whose `auto` follows the FIRST reference, clamped to 1:4…4:1, at the canvas's own width × height
- * (contracts/README.md, the minimax-h3-image family); the core `canvas` follows the last one at 1 MP.
+/** Canvas kinds whose `auto` follows the FIRST reference (contracts/README.md, the minimax-h3-image and ideogram-4-6
+ * families): `aspect`, its aspect clamped to 1:4…4:1 at the canvas's own width × height; `own`, its own size. The
+ * core `canvas` follows the last one at 1 MP.
  * ponytail: by kind, as the contract states it; a schema hint on the canvas would make this generic. */
-export const FIRST_REF_CANVAS = new Set(["minimax-h3-image/canvas"]);
+export const FIRST_REF_CANVAS = new Map<string, "aspect" | "own">([
+  ["minimax-h3-image/canvas", "aspect"],
+  ["ideogram-4-6/canvas", "own"],
+]);
 
 /** The runner's minimax size_for: `area` at `ratio`, worked out on the long side (3:4 is 4:3 turned), the short
  * side from the rounded long side, both on the 32 px grid. */
@@ -99,16 +103,18 @@ function sizeFor(ratio: number, area: number): { width: number; height: number }
 }
 
 /** What canvas auto gives with a reference of this size: 1 MP at its aspect, or for a FIRST_REF_CANVAS its aspect
- * clamped to 1:4…4:1 at the canvas's own width × height (as the runner's size_for). */
+ * clamped to 1:4…4:1 at the canvas's own width × height (as the runner's size_for), or its own size. */
 export const autoCanvas = (
   ref: { width: number; height: number },
   w: number,
   h: number,
-  first: boolean,
+  first?: "aspect" | "own",
 ) =>
-  first
-    ? sizeFor(Math.min(4, Math.max(1 / 4, ref.width / ref.height)), w * h)
-    : autoSize(ref.width, ref.height);
+  first === "own"
+    ? { width: ref.width, height: ref.height }
+    : first
+      ? sizeFor(Math.min(4, Math.max(1 / 4, ref.width / ref.height)), w * h)
+      : autoSize(ref.width, ref.height);
 
 /** What a video workflow's image input holds, for the top bar's count: frames on the clip (a first frame, keyframe
  * rows), or references (rows without a position, as MiniMax H3's `<Picture N>` refs). */

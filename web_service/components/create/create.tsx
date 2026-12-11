@@ -56,12 +56,21 @@ import {
   RefChips,
   TextFields,
   canvasOf,
+  useAutoRef,
   choiceBypass,
   idOf,
   type KindModel,
 } from "@/components/create/form";
 import { TileWords, composerRow, composerSeg, tileClass } from "@/components/create/elements";
 import { FirstFrameTile, takeDrop, useRefUploads } from "@/components/create/refs";
+import {
+  BoxStage,
+  CaptionCard,
+  CaptionEditor,
+  openDraft,
+  type Draft,
+} from "@/components/create/caption";
+import { cardText, isEdit } from "@/lib/caption";
 import {
   MediaRows,
   mediaMenus,
@@ -269,6 +278,7 @@ import {
   presetHelp,
   pretty,
   ruleErrors,
+  optionRuleBlocks,
   toRaw,
   visible,
   type Field,
@@ -825,6 +835,8 @@ export function Create({
   // API 1.47 (contracts/README.md, Param rules): what studio would refuse, in red under its param before Generate,
   // which they block ("fix 2 problems"); an item field's line is its row's (MediaRows), studio's 422s after a send
   const rules = ruleErrors(workflow, all, raws, fields);
+  // an enum value its own rules refuse is greyed with why in its menu (Decode Full · too big), beside add-on blocks
+  const optionBlocks = optionRuleBlocks(workflow, all, raws, fields);
   const errors: Record<string, string> = { ...sentErrors };
   for (const r of rules) if (!r.text.startsWith(`${r.key}[`)) errors[r.key] ??= r.text;
   // a dialogue's script (API 1.32) and the rows it writes, which no editor of their own shows
@@ -985,6 +997,21 @@ export function Create({
   const audio = media === "audio";
   // a drop or paste on the stage or the composer goes to the first image input
   const refField = imageInputs(fields)[0];
+  // plan 77 W14 (IdeogramAdvanced A1-A3): Ideogram's caption editor takes the inspector's column; Run sends the
+  // caption (Enhance off: the caption is the prompt) and the take keeps the typed prompt
+  const captionField = fields.find((f) => f.param.type === "text" && f.param.name === "caption");
+  const [cap, setCap] = useState<Draft | null>(null);
+  const capIds = refField ? refIds(refField, raws[refField.key]) : [];
+  const capTake = useTakes(capIds);
+  const capRefs = capIds.map((id, i) => {
+    const t = capTake(id);
+    return {
+      label: `image ${i + 1}`,
+      size: t?.width && t.height ? `${t.width} × ${t.height}` : "",
+    };
+  });
+  const capCanvas = canvasOf(fields, raws, useAutoRef(fields, raws));
+  const capSize = capCanvas ? `${capCanvas.w} × ${capCanvas.h}` : "";
   const intoRefs = (dt: DataTransfer) =>
     !!refField &&
     takeDrop(
@@ -1518,10 +1545,13 @@ export function Create({
   async function send(
     w: S<"Workflow">,
     fields: Field[],
+    /** values set in the same click, ahead of the form's state (the caption editor's Run) */
+    over: Record<string, Raw> = {},
   ): Promise<{ ids: string[]; error: string }> {
     const queuedIds: string[] = [];
     if (sending.current) return { ids: queuedIds, error: "Generate is already sending" };
-    const built = buildInputs(fields, raws);
+    const rs = { ...raws, ...over };
+    const built = buildInputs(fields, rs);
     // an unplaced seed still steps from the workflow's own value
     const seed = fieldsOf(w).find((f) => f.param.type === "seed");
     const queued = queueInputs(
@@ -1553,7 +1583,7 @@ export function Create({
         fields.find((f) => f.param.type === "text" && f.param.name === "text") ??
         fields.find((f) => f.param.type === "text");
       const title = prompt
-        ? String(raws[prompt.key] ?? "")
+        ? String(rs[prompt.key] ?? "")
             .trim()
             .slice(0, 60)
         : "";
@@ -1579,7 +1609,7 @@ export function Create({
       if ((w.studio?.count?.default ?? 1) > 1 && queuedIds.length > 1)
         setVariations({ runs: queuedIds, kept: [] });
       setReuseNote("");
-      draftSent(prompt ? raws[prompt.key] : undefined, sid, sideOf(workflow));
+      draftSent(prompt ? rs[prompt.key] : undefined, sid, sideOf(workflow));
       return { ids: queuedIds, error: "" };
     } catch (err) {
       // CD17: a stale pick on an off model (409 `<Title> is off`): Turn on, then this Generate again
@@ -2793,7 +2823,19 @@ export function Create({
         {added && <AddedNote {...added} />}
         {offToast.node}
 
-        {spanField && sourceSet && sourceView ? (
+        {cap && !isEdit(cap.c) && capCanvas ? (
+          <BoxStage
+            d={cap}
+            setD={(f) => setCap((d) => d && f(d))}
+            w={capCanvas.w}
+            h={capCanvas.h}
+            image={
+              shownTake?.kind === "image"
+                ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                : undefined
+            }
+          />
+        ) : spanField && sourceSet && sourceView ? (
           source?.param.accepts?.includes("video") ? (
             <SourceStage
               span={spanField}
@@ -3047,7 +3089,16 @@ export function Create({
         )}
         {/* music and sound show the plan in the drawer (docs/mock/CreateMusicSound.dc.html frame 1) */}
         {shown && shownWorkflow && !["music", "sound"].includes(kindOf(shownWorkflow) ?? "") && (
-          <ResolvedTexts run={shown} workflow={shownWorkflow} />
+          <ResolvedTexts
+            run={shown}
+            workflow={shownWorkflow}
+            // A1: the take's Magic prompt opens the caption editor with what Enhance wrote
+            onEdit={
+              captionField && shown.workflow_id === workflow?.id
+                ? (text) => setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0))
+                : undefined
+            }
+          />
         )}
 
         {!!items.length && !(shownStills && items.length === 1) && (
@@ -3838,7 +3889,37 @@ export function Create({
               ))}
             </div>
           )}
-          {shownTake && !code && asideView === "take" ? (
+          {cap && captionField ? (
+            <CaptionEditor
+              d={cap}
+              setD={(f) => setCap((d) => d && f(d))}
+              refs={capRefs}
+              size={capSize}
+              image={
+                shownTake?.kind === "image"
+                  ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                  : undefined
+              }
+              runText="Run"
+              onCancel={() => setCap(null)}
+              onRun={(raw) => {
+                const over: Record<string, Raw> = { [captionField.key]: raw };
+                if (all.some((f) => f.key === "enhance.bypass")) over["enhance.bypass"] = true;
+                Object.entries(over).forEach(([k, v]) => change(k, v));
+                setCap(null);
+                if (
+                  workflow &&
+                  !blocked &&
+                  !notDownloaded &&
+                  !runOnOffline &&
+                  !heldBlock &&
+                  !noRunner &&
+                  !down
+                )
+                  void send(workflow, fields, over);
+              }}
+            />
+          ) : shownTake && !code && asideView === "take" ? (
             <TakePanel
               take={shownTake}
               onStar={() => void star(shownTake)}
@@ -3897,8 +3978,37 @@ export function Create({
               }
               voice={audio ? voiceCtx : undefined}
               blocks={blocks}
-              valueBlocks={valueBlocks}
+              valueBlocks={{ ...optionBlocks, ...valueBlocks }}
               addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
+              addonModel={workflow?.family}
+              stageImage={
+                shownTake?.kind === "image"
+                  ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                  : undefined
+              }
+              captionCard={(f) => {
+                const raw = String(raws[f.key] ?? "");
+                return (
+                  <CaptionCard
+                    key={f.key}
+                    text={cardText(raw)}
+                    set={!!raw.trim()}
+                    onOpen={() =>
+                      setCap(
+                        openDraft(
+                          raw,
+                          shown?.workflow_id === workflow?.id
+                            ? shown?.resolved?.texts?.["enhance.text"]
+                            : undefined,
+                          texts[0] ?? "",
+                          capRefs.length > 0,
+                        ),
+                      )
+                    }
+                    onReset={() => change(f.key, "")}
+                  />
+                );
+              }}
             />
           )}
           {asideView === "take" && shownTake && !code ? null : (
@@ -4503,7 +4613,16 @@ export function stepReport(text: string): { line: string; rows: [string, string]
 
 /** The texts the runner wrote that the user did not (`Run.resolved.texts`: an enhancer's prompt), each under its
  * node's title, one line until opened (docs/mock/CreateEnhance.dc.html); a step's run report as its stats. */
-function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> }) {
+function ResolvedTexts({
+  run,
+  workflow,
+  onEdit,
+}: {
+  run: Run;
+  workflow: S<"Workflow">;
+  /** an Enhance caption's Edit (Ideogram, IdeogramAdvanced A1): opens the caption editor with it */
+  onEdit?: (text: string) => void;
+}) {
   return Object.entries(run.resolved?.texts ?? {}).map(([path, text]) => {
     const node = path.split(".")[0];
     const title = workflow.node_schemas[workflow.nodes[node]?.kind]?.title ?? node;
@@ -4540,7 +4659,19 @@ function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> })
             {title}
             <Info>What it wrote and the model drew from; the take keeps your prompt.</Info>
           </span>
-          <span className="min-w-0 truncate text-[var(--t1b)]">{text}</span>
+          <span className="min-w-0 grow truncate text-[var(--t1b)]">{text}</span>
+          {onEdit && path === "enhance.text" && (
+            <button
+              type="button"
+              className="chip sm bevel shrink-0"
+              onClick={(e) => {
+                e.preventDefault();
+                onEdit(text);
+              }}
+            >
+              Edit
+            </button>
+          )}
         </summary>
         <p className="mt-2 whitespace-pre-wrap text-[var(--t1b)]">{text}</p>
       </details>

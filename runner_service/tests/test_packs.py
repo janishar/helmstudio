@@ -34,6 +34,7 @@ def test_readme_example_generates_the_canonical_qwen_image_nodes(tmp_path, monke
         "mmaudio",
         "ace-step",
         "yue2",
+        "ideogram-4-6",
     ],
 )
 def test_real_torch_packs_match_the_fixtures(family):

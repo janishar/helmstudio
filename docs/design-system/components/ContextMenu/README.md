@@ -106,3 +106,8 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - A model variant row and the variant panel's ⋯: **Turn off** / **Turn on** (lucide `Power`, `model.turn_off`, `model.turn_on`) after Open, for every user; it acts on the whole model, for the caller only. An off model's menu header reads "<Title> · Off".
 - Where an off model would be picked: Magic block › Model › lists only on models, plus the block's own off model ticked and greyed "Off"; Mixer clip › Regenerate items greyed per model ("ACE-Step is off", "YuE2 is off"); Add + › Split stems greyed "Stems is off".
 - Create's Retry, Reuse settings and Again on a take of an off model stay on: the press shows the Toast "<Title> is off" with Turn on (never a greyed row).
+- **Ideogram caption** (plan 77 advanced, ContextMenus frame 34; **built 2026-12-11**, `lib/caption.ts`): a
+  layout box (Edit ↵, Duplicate ⌘D, Delete ⌫); an element row (Edit, Duplicate, Draw box greyed "Has a box", Remove box
+  greyed "No box", Move up / Move down greyed at the ends, Delete ⌫); an edit-instruction row (Edit, Duplicate, Move to ›
+  Change · Keep · Style change · Style keep with its own greyed "Here", Delete ⌫). Ids `caption.box.*`,
+  `caption.row.*`, `caption.entry.*` (the edit lists, `+ Add` items `caption.entry.add.<type>`).

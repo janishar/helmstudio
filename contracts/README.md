@@ -220,6 +220,56 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   a time in 52 GB: each stage evicts the one before (enhancer and text encoder `unloads_after`); a re-roll with the
   same prompt and references keeps the transformer + VAE and the cached encoding. A component's `precision` may be
   `fp32` from 1.20 (the VAE: registry components, hosts `resident`, `req.runner.unload`, openapi `Precision`).
+- **The ideogram-4-6 family (torch, API 1.165, alpha.15 row 16;** docs/plan/77-ideogram-pack.md**).** Workflow
+  `ideogram-4-6` (title `Ideogram 4.6`, action Edit), Ideogram 4.6 Dev: text-to-image, and an edit of up to 8
+  references when `encode.refs` is not empty. What differs from qwen-image: `enhance` (`ideogram-4-6/enhance`, plan 77
+  W3, bypassed in the template, quick chip `No enhance`; in `model`, `prompt`, `canvas`, `seed`; out `text`, `canvas`;
+  no params; `addons: [magic_prompt]`, the optional add-on **Magic prompt** (`magic_prompt_lora/` of the variant's
+  own repo, into the variant's folder: Ideogram's magic prompt LoRA and the language-model head, 2.7 GB): the LoRA on
+  the loaded text encoder, only while it generates, with the system prompts, chat template and sampling settings it
+  was trained with; without references two calls (a brief, then the JSON caption), with them one (the instruction
+  caption, the references shown to it); the answer is checked by the caption verifier, refused `enhance: the magic
+  prompt gave no caption` | `… gave no valid caption (<its first problem>)`; canvas `auto` without references: the
+  brief's aspect at the canvas's area, on the 16 px grid, replaces the canvas aspect; else the canvas passes through.
+  It samples with the run's seed on the device RNG. Runs on the host only: the hosted magic prompt and the Hive
+  safety filter are never shipped. `resolved.texts` `{"enhance.text": …}` as minimax-h3-image) · `canvas` (`ideogram-4-6/canvas`: `mode`
+  auto|fixed, `width` / `height` 256–8192 step 16, default 1024 × 1024; auto with references = the **first**
+  reference's **own** size (made at its size on the 32 px grid, at most 4096 × 4096 pixels, and resized back after
+  decode); without, `width` × `height`; `width` rules: at most 4096 × 4096 pixels, at most 6:1; the runner refuses the
+  same before anything loads) · `model` (`ideogram-4-6/model`: `variant` dev, `precision` int8 | bf16, default int8:
+  int8 quantizes the transformer and text encoder at load) → `encode` (`ideogram-4-6/encode`, in `model`, `prompt`;
+  `refs` rows 0–8 `{image: Image}`, mention `image {n}`, opened as RGB: alpha dropped; each reference on the 32 px
+  grid, all scaled down alike to fit 20,480 reference tokens (32 × 32 px each), a side under 256 px or wider than 6:1
+  refused `image <n>: under 256 px` | `wider than 6:1`; `palette` rows 0–16 `{hex: string}` (`#RRGGBB`, upper-cased,
+  `when: "len(refs) == 0"`: text-to-image only; with references, an @element's too, a rule refuses it
+  `encode: palette: text to image only, no references or @elements`; Create draws a rows param whose only item is a
+  7-character string as colour swatches: `+` the system colour picker, From image 5 colours by k-means in the browser,
+  the hex on hover, a swatch's right-click menu Remove `swatch.remove` and Copy hex `swatch.copy_hex`, tools/actions.json
+  `create`), which wraps a plain prompt into the model's
+  minimal JSON caption or sets a JSON prompt's `style_description.color_palette`; a prompt that is a JSON object is
+  checked by the official caption verifier, refused `encode: caption: <its first problem>`; at most 2048 prompt
+  tokens; from plan 77 W14 `caption` text default `""`, at most 20,000 characters: Ideogram's JSON caption (a
+  text-to-image caption, or with references an instruction caption), used instead of the prompt when not empty (the
+  palette merged into it as into a JSON prompt), checked the same way; Create's caption editor writes it and sends
+  `enhance.bypass` true with it; a take's prompt stays the typed one) → `sample` (`ideogram-4-6/sample`, in `model`,
+  `cond`, `canvas`, `seed`; `steps` enum `"12"` (default) | `"8"` | `"4"`: the official `V4_6_TURBO_12` preset (mu,
+  std, alpha) with that many steps, no CFG / negative prompt; `"8"` and `"4"` need the optional add-on **TurboTime**
+  (`addons: {"8": [turbotime], "4": [turbotime]}`; component `turbotime`, its own folder `Ideogram-4.6-TurboTime`:
+  akhaliq/Ideogram-4.6-dev-TurboTime, a community LoRA, r 128 on every block's attention, feed-forward and AdaLN
+  Linears, applied to the loaded transformer while it samples, never merged); the node itself needs no add-on; the
+  noise from a CPU generator) → `decode` (`ideogram-4-6/decode`; `snapback` bool default true, `when:
+  "len(encode.refs) > 0"`: when the image is the first reference's size, the pixels the edit did not change are
+  restored from it; `mode` enum `chunked` (default) | `full` | `tiled`, plan 77 W11: `full` the official VAE decode,
+  `chunked` the same pixels with the mid-block attention in chunks of 4096 queries (past 2K also the full-size levels
+  in row bands, the GroupNorm statistics taken over the whole tensor), `tiled` 1024 px tiles with 256 px overlaps
+  blended linearly; option lines their memory at 2K; a rule refuses `decode: Full · too big` over 2048 × 2048
+  pixels of `canvas`) → `output`. `encode.prompt` =
+  `enhance.text`, `sample.canvas` = `enhance.canvas`. No lora-stack, no ask workflow. Progress phases: `enhancing`,
+  `encoding`, `loading transformer`, `sampling`, `decoding`.
+  **Memory**: in sequence, as minimax-h3-image: `enhance` and `encode` are `alone`, enhance unloads the add-on and
+  encode the text encoder after themselves, so the text encoder and the transformer never sit together. **Licence**: Ideogram's non-commercial agreement (commercial
+  use only under US$1M revenue, no Model Service): the variant's source is gated and `must_accept`. A take's "Use in…"
+  offers `Edit · Ideogram 4.6` (action Edit, `encode.refs`).
 - **The minimax-h3 family (native, API 1.21, M7 pack 3;** docs/reference-notes/minimax-h3.md**).** MiniMax H3 video
   with sound, run by the native `h3` binary (h3.c, Metal; a pinned copy vendored in runner_service) as a **child
   process** of the runner of env `native` (host `mac`, Apple silicon only; the native runtime, below). One stage does
@@ -3647,8 +3697,9 @@ params:
    gives without them: `mode` → `fixed`; with no user rows its own `width` × `height` stay; with user rows, `width`
    and `height` → the auto size of the last user row's take (r = its width / height, `w = √(1024²·r)`: `round(w/32)·32`
    × `round(w/r/32)·32`, rounding half to even, as the runner), clamped to the params' `min` / `max`. A take whose
-   size studio does not know (it fails the image checks anyway) pins `mode` only. A `minimax-h3-image/canvas` on
-   `auto` (it follows the *first* row) is pinned only when there are no user rows: `mode` → `fixed`, its `width` ×
+   size studio does not know (it fails the image checks anyway) pins `mode` only. A `minimax-h3-image/canvas` or (API
+   1.165) `ideogram-4-6/canvas` on `auto` (it follows the *first* row: its aspect at the canvas's area, or its own
+   size) is pinned only when there are no user rows: `mode` → `fixed`, its `width` ×
    `height` stay (after user rows the first row is unchanged, so nothing is pinned). The pinned params are changed
    paths like the others (`inputs` / `typed`).
 3. **Prompts**: each mention becomes `<name>` followed by its tokens, space-separated (`Fox <image3> <image4>`;

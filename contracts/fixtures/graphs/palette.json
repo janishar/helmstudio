@@ -7716,6 +7716,355 @@
           ]
         }
       ]
+    },
+    {
+      "family": "ideogram-4-6",
+      "title": "Ideogram 4.6",
+      "nodes": [
+        {
+          "kind": "ideogram-4-6/canvas",
+          "title": "Canvas",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "mode",
+              "type": "enum",
+              "label": "Size",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "fixed"
+              ],
+              "help": "auto: with references, the first reference's own size; without, width × height. fixed: always width × height."
+            },
+            {
+              "name": "width",
+              "label": "Width",
+              "type": "int",
+              "default": 1024,
+              "min": 256,
+              "max": 8192,
+              "step": 16,
+              "rules": [
+                {
+                  "when": "width * height > 16777216",
+                  "error": "at most 4096 × 4096 pixels ({width} × {height})"
+                },
+                {
+                  "when": "max(width, height) > 6 * min(width, height)",
+                  "error": "at most 6:1 ({width} × {height})"
+                }
+              ]
+            },
+            {
+              "name": "height",
+              "label": "Height",
+              "type": "int",
+              "default": 1024,
+              "min": 256,
+              "max": 8192,
+              "step": 16
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            }
+          ],
+          "help": "The output size in pixels; auto follows the first reference in an edit.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/model",
+          "title": "Ideogram 4.6",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "dev"
+              ],
+              "default": "dev",
+              "label": "Variant",
+              "help": "Dev: Ideogram 4.6."
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "int8",
+                "bf16"
+              ],
+              "default": "int8",
+              "label": "Precision",
+              "help": "int8 quantizes the transformer and text encoder at load: about 17 GB a run. bf16: about 26 GB."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "The weights to load.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/enhance",
+          "title": "Enhance prompt",
+          "family": "ideogram-4-6",
+          "params": [],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "prompt",
+              "type": "Text"
+            },
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "text",
+              "type": "Text"
+            },
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            }
+          ],
+          "component": "magic prompt",
+          "help": "Rewrites the prompt into Ideogram's JSON caption with its magic prompt, on this machine: two calls without references (and an aspect for an auto canvas), one with them. Bypassed: the prompt and canvas pass through.",
+          "addons": [
+            "magic_prompt"
+          ],
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/encode",
+          "title": "Encode",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "refs",
+              "type": "rows",
+              "label": "References",
+              "default": [],
+              "min": 0,
+              "max": 8,
+              "item": {
+                "image": "Image"
+              },
+              "mention": "image {n}",
+              "wording": {
+                "style": "image",
+                "role": "Use {tag} as {layout}.",
+                "role_view": "{name} is from {tag}.",
+                "role_cell": "Use {tag} as {layout}.",
+                "once": "Draw {name} from {tag} exactly once.",
+                "place": "Show one view of {name} from {tag}.",
+                "material": "A new picture: {tags} {be} reference material only, not the canvas.",
+                "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                "look": "Use only the colour, light and texture of {tag}, not its people or places."
+              },
+              "help": "Images to edit or combine, in order; the prompt names them image 1, image 2, … Alpha is dropped."
+            },
+            {
+              "name": "palette",
+              "type": "rows",
+              "label": "Palette",
+              "default": [],
+              "min": 0,
+              "max": 16,
+              "when": "len(refs) == 0",
+              "rules": [
+                {
+                  "when": "len(palette) > 0 && len(refs) > 0",
+                  "error": "palette: text to image only, no references or @elements"
+                }
+              ],
+              "item": {
+                "hex": {
+                  "type": "string",
+                  "label": "Colour",
+                  "default": "#000000",
+                  "min": 7,
+                  "max": 7
+                }
+              },
+              "help": "Up to 16 colours (#RRGGBB) the image is drawn in; text to image only."
+            },
+            {
+              "name": "caption",
+              "type": "text",
+              "label": "Caption",
+              "default": "",
+              "max": 20000,
+              "help": "Ideogram's JSON caption, used instead of the prompt when set: a text-to-image caption, or with references an instruction caption."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "prompt",
+              "type": "Text"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "cond",
+              "type": "Conditioning"
+            }
+          ],
+          "component": "text encoder",
+          "help": "Encodes the prompt and up to 8 reference images; with references the run is an edit.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/sample",
+          "title": "Sample",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "steps",
+              "type": "enum",
+              "label": "Steps",
+              "default": "12",
+              "enum": [
+                "12",
+                "8",
+                "4"
+              ],
+              "addons": {
+                "8": [
+                  "turbotime"
+                ],
+                "4": [
+                  "turbotime"
+                ]
+              },
+              "option_help": {
+                "12": "≈ 1:12 at 1 MP",
+                "8": "Turbo · ≈ 0:57",
+                "4": "Turbo · ≈ 0:40"
+              },
+              "help": "12: the official preset. 8 and 4: the community TurboTime LoRA (an add-on), the same schedule with fewer steps."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "cond",
+              "type": "Conditioning"
+            },
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "component": "transformer",
+          "help": "Denoises from the seed's noise: 12 steps of the official preset, or 8 or 4 with the TurboTime LoRA (no CFG or negative prompt).",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/decode",
+          "title": "Decode",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "snapback",
+              "type": "bool",
+              "label": "Snapback",
+              "default": true,
+              "when": "len(encode.refs) > 0",
+              "help": "Restores the pixels the edit did not change from image 1. Off for restyles."
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "label": "Decode",
+              "default": "chunked",
+              "enum": [
+                "chunked",
+                "full",
+                "tiled"
+              ],
+              "option_help": {
+                "chunked": "20 GB at 2K",
+                "full": "58 GB at 2K",
+                "tiled": "7 GB at 2K"
+              },
+              "rules": [
+                {
+                  "when": "mode == 'full' && canvas.width * canvas.height > 4194304",
+                  "error": "Full · too big"
+                }
+              ],
+              "help": "Chunked: the same pixels as Full, far less memory. Full: the official decode. Tiled: least memory, a slight colour shift between tiles."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "image",
+              "type": "Image"
+            }
+          ],
+          "component": "vae",
+          "help": "Turns the latent into an RGB image with the VAE; snapback restores what an edit left unchanged.",
+          "envs": [
+            "torch"
+          ]
+        }
+      ]
     }
   ]
 }
