@@ -8,7 +8,8 @@ V4_6_TURBO_12 preset (12 steps, mu 1.25, std 2.25, alpha 0.25), Euler, no CFG; t
 an edit with no size comes back at its first reference's size, snapback on by default. What differs, none of it
 changing the result: the text encoder reads the text tokens only (the causal mask makes the trailing positions
 irrelevant to them), the noise comes from a CPU generator (the same seed, the same noise on every device), the vendor
-patches (VENDORED.md: MPS schedule, split q/k/v, no mask for one sample, snapback without OpenCV), and references over
+patches (VENDORED.md: on MPS the float32 schedule and no mask for one sample, CUDA the official paths; split q/k/v and
+snapback without OpenCV everywhere), and references over
 the 20,480-token budget are scaled down to fit instead of refused. A palette (text to image only) wraps a plain prompt
 into the minimal JSON caption (plan 77 W0) or is merged into a JSON prompt's style_description. Enhance is the
 official local magic prompt (W3): its LoRA hooked onto the loaded text encoder only while it generates, the prompts

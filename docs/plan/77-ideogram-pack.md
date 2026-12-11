@@ -506,7 +506,7 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 - **assistant.md and recipes** are minimal now (every pack must have them: tests/test_guides.py); W6 writes the guide.
   The `wording` lines (role "Use {tag} as {layout}.", role_view "{name} is from {tag}.", …) are mine, from
   docs/prompting.md's "image N" rule: W6 to review.
-- **Devices**: the runtime publishes on `mps` only (CUDA untested; fp8/nf4 is the backlog's).
+- **Devices**: the runtime publishes on `mps` and, since 2026-12-11, `cuda` (below); fp8/nf4 is the backlog's.
 - The kind table also feeds web `lib/mentions.ts` (a fourth reader of refs.ts's `FIRST_REF_CANVAS`, now a Map).
 - Runner gates ran on the main checkout's torch venv from the worktree (`make test`'s own `uv run` would build a new
   venv): `tests/test_plugin_runs.py` fails 4 there with or without this change.
@@ -544,6 +544,22 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
   tooltip is its reason (the add-on hint only on "not downloaded"). (4) an aspect click in the large Size popup keeps
   the largest allowed tier below when the current one is off (8K at 4:1 → 1:1 is 4K, was 1K). No model run: none of
   these change a sampled pixel.
+- **NVIDIA (CUDA), untested** (2026-12-11 night; owner: "for nvidia do this without runing anywhere, use the bf16
+  versoin without the patch we have for mac"): the torch runtime publishes `devices: [mps, cuda]`; no new variant (the
+  `dev` variant is the official bf16 weights). Never run on NVIDIA (no host) nor anything else: every CUDA number is
+  unmeasured, `peak_gb` is MPS's, published there as before. My calls: (1) on CUDA the vendored code takes the
+  official paths: the float64 `ndtri` schedule (MPS: float32 `erfinv`) and the segment-masked attention (MPS alone
+  drops the mask for one sample; `modeling_ideogram4_6.py`, `patches/mps.diff`); tests mock the device type. (2) the
+  split `to_q/k/v/to_out.0` stays on every device: it is the checkpoint's own layout, what the loader maps and what
+  TurboTime targets, and equals the fused Linear exactly (not a Mac workaround). (3) the numpy + scipy snapback stays
+  everywhere (cv2 is not in the runner's env; device-agnostic). (4) int8 at load stays offered on CUDA (precision is
+  per variant, not per device: limiting it would need a cuda-only second variant over the same folder) and the
+  default stays int8: `Int8Linear` runs there by dequantizing a layer at a time where the build has no int8 kernel
+  (slower, correct, as Qwen Image and H3 Image base on CUDA); pick bf16 on NVIDIA. (5) Decode keeps its three
+  options and Chunked the default on CUDA: Chunked is Full's pixels up to 2K and needs far less memory on any device;
+  the Full limit (2048²) stays too (a model.yaml rule can't be per device, and CUDA's memory there is unmeasured).
+  (6) TurboTime's hooks are plain Linear hooks, device-agnostic. First NVIDIA run: a t2i 1024² golden at bf16 (keep
+  CUDA goldens apart, compare by PSNR), measure `peak_gb`, try Full at 2K.
 - Spike outputs and script are not kept in the repo (they ran from a scratch folder against
   `~/GenAI/ideogram-test`); W5 records the goldens.
 

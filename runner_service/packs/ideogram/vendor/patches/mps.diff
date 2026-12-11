@@ -5,7 +5,7 @@
  
 +Changed by helmstudio (packs/ideogram/vendor/VENDORED.md, patches/mps.diff): the attention keeps the checkpoint's
 +split to_q / to_k / to_v / to_out.0 Linears (the runner's loader maps one key to one module; per-row int8 makes split
-+equal fused), and a batch whose segment ids are all one sample attends with no mask (the same output, 5-12 % faster).
++equal fused), and on MPS a batch whose segment ids are all one sample attends with no mask (the same output, 5-12 % faster).
 +
  The transformer consumes Qwen3-VL embeddings, latent encoded reference images, and
  flow-matching noise tokens to produce velocity predictions on image latents.
@@ -66,11 +66,12 @@
      cos: torch.Tensor,
      sin: torch.Tensor,
      adaln_input: torch.Tensor,
-@@ -399,6 +404,8 @@
+@@ -399,6 +404,9 @@
      cos = cos.to(h.dtype)
      sin = sin.to(h.dtype)
  
-+    if bool((segment_ids == segment_ids[:, :1]).all()):  # helmstudio: one sample, no padding: no mask
++    # helmstudio: on MPS one sample (no padding) attends with no mask; elsewhere the official masked attention
++    if h.device.type == "mps" and bool((segment_ids == segment_ids[:, :1]).all()):
 +      segment_ids = None
      for layer in self.layers:
        h = layer(h, segment_ids=segment_ids, cos=cos, sin=sin, adaln_input=adaln_input)

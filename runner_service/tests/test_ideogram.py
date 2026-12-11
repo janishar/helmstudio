@@ -1,6 +1,6 @@
 """The ideogram pack without a real run (plan 77): its models entry equals the canonical fixture (nodes and workflows in
-test_packs), the vendor patches (split q/k/v = the official fused attention, no mask for one sample = the segment
-mask, the MPS schedule = float64's), the size rules (references on the 32 px grid, scaled into the token budget, the
+test_packs), the vendor patches (split q/k/v = the official fused attention, no mask for one sample on MPS = the
+segment mask, the MPS schedule = float64's; CUDA on the official paths), the size rules (references on the 32 px grid, scaled into the token budget, the
 auto canvas = the first reference's size), the palette (a plain prompt wrapped into the minimal caption, a JSON one
 merged, both passing the official verifier), the cv2-free snapback, and every checkpoint key in its meta module (the
 real headers, when the weights are on this host)."""
@@ -65,6 +65,45 @@ def test_mps_schedule_matches_float64():
     s = LogitNormalSchedule(mean=1.25 + 0.25 * math.log(4), std=2.25)
     t = torch.linspace(0, 1, 13)
     assert (s(t.to("mps")).cpu() - s(t)).abs().max() < 1e-5
+
+
+class OnDevice:
+    """A CPU tensor that reports another device type (no CUDA on this host): the vendor's branches read only that."""
+
+    def __init__(self, t, kind: str) -> None:
+        self.t, self.device = t, types.SimpleNamespace(type=kind)
+
+    def to(self, dtype):
+        return self.t.to(dtype)
+
+
+def test_cuda_schedule_is_the_official_float64_ndtri():
+    s = LogitNormalSchedule(mean=1.25 + 0.25 * math.log(4), std=2.25)
+    t = torch.linspace(0, 1, 13)
+    official = (1 - torch.special.expit(s.mean + s.std * torch.special.ndtri(t.double()))).clamp(
+        1 / (1 + math.exp(9)), 1 / (1 + math.exp(-7.5))
+    )
+    assert torch.equal(s(OnDevice(t, "cuda")), official.float())
+    assert torch.equal(s(t), official.float())  # CPU too: only MPS takes erfinv
+    assert not torch.equal(s(OnDevice(t, "mps")), official.float())  # float32 erfinv, 3.6e-7 off
+
+
+def test_cuda_attends_with_the_official_segment_mask(monkeypatch):
+    """Only MPS drops the mask for one sample; any other device (CUDA, this CPU) passes the segment ids, as upstream."""
+    cfg = M.Ideogram4_6Config(emb_dim=64, num_layers=1, num_heads=2, intermediate_size=64, adanln_dim=16,
+                              llm_features_dim=8, mrope_section=(6, 5, 5))  # fmt: skip
+    dit = M.Ideogram4_6Transformer(cfg).eval()
+    seen = []
+    block = dit.layers[0].forward
+    monkeypatch.setattr(dit.layers[0], "forward", lambda h, **kw: seen.append(kw["segment_ids"]) or block(h, **kw))
+    n = 6
+    ind = torch.tensor([[3, 3, 2, 2, 2, 2]])
+    args = {"llm_features": torch.randn(1, n, 8), "x": torch.randn(1, n, 128), "ref_latents": torch.zeros(1, n, 512),
+            "t": torch.tensor([0.5]), "position_ids": torch.randint(0, 9, (1, n, 3)),
+            "segment_ids": torch.ones(1, n, dtype=torch.long), "indicator": ind}  # fmt: skip
+    with torch.no_grad():
+        dit(**args)
+    assert seen[0] is args["segment_ids"]
 
 
 def test_references_go_on_the_32_px_grid_and_into_the_token_budget():

@@ -7,8 +7,13 @@
 id: ideogram-4.6
 family: ideogram-4-6
 title: Ideogram 4.6
+# CUDA (plan 77, owner 2026-12-11: "for nvidia do this without runing anywhere, use the bf16 versoin without the patch
+# we have for mac"): the same dev variant (the official bf16 weights) on the official code paths (vendor/VENDORED.md:
+# float64 ndtri schedule, the segment-masked attention); UNTESTED on NVIDIA, never run there; peak_gb is MPS's,
+# published there as before (CUDA unmeasured). int8 at load is offered there too (Int8Linear dequantizes a layer at a
+# time where CUDA lacks the int8 kernel); bf16 is the NVIDIA choice.
 runtimes:
-  torch: {env: torch, devices: [mps]}   # validated on MPS only; CUDA (official fp8 / nf4) is the backlog's
+  torch: {env: torch, devices: [mps, cuda]}   # validated on MPS; CUDA untested (published there as before)
 model:
   help: The weights to load.
   variant: {label: Variant, help: "Dev: Ideogram 4.6."}

@@ -13,8 +13,9 @@ weights are under Ideogram's own non-commercial licence, `../licences/ideogram-4
     `sqrt(2) · erfinv(2t − 1)` (max diff 3.6e-7 from float64).
   - `modeling_ideogram4_6.py`: the attention keeps the checkpoint's split `to_q` / `to_k` / `to_v` / `to_out.0`
     Linears instead of fusing them into `qkv` / `o` (the runner's loader maps one key to one module; per-row int8 of
-    the split weights is exactly the fused weight's); a batch whose segment ids are one sample attends with no mask
-    (W0: the same latents, 5-12 % faster).
+    the split weights is exactly the fused weight's); on MPS only, a batch whose segment ids are one sample attends
+    with no mask (W0: the same latents, 5-12 % faster). Any other device (CUDA) runs upstream's float64 `ndtri`
+    schedule and segment-masked attention; the split Linears and the numpy snapback are on every device.
   - `snapback.py`: OpenCV (not in the runner's env) replaced by numpy + scipy.ndimage: the Gaussian blur, an exact
     Euclidean distance transform (OpenCV's is a 5 × 5 mask), the elliptical dilation as the pixels within `feather`
     of the core, and OpenCV's sRGB ↔ Lab formulas. Checked against the official cv2 output on the W0 edits: 69-71 dB,

@@ -10,6 +10,10 @@ phys_footprint per node and `/usr/bin/time -l` for the process). Plan 77 holds t
   repeat bit for bit across processes (the W2 run and the goldens a day apart: identical).
 - **MPS scheduler.** Upstream's logit-normal schedule uses float64 and `ndtri`, neither on MPS: the vendored scheduler
   runs float32 `sqrt(2) · erfinv(2t − 1)` on MPS (`vendor/patches/mps.diff`).
+- **NVIDIA: untested.** The runtime publishes on CUDA (the same `dev` bf16 weights) but has never run there: no
+  NVIDIA host. On CUDA the vendored code takes upstream's paths (float64 `ndtri` schedule, the segment-masked
+  attention); the split q/k/v and the numpy snapback are on every device. Every number here is MPS's; CUDA's `peak_gb`
+  is unmeasured. int8 at load works there (dequantized a layer at a time without the int8 kernel); choose bf16.
 - **Split q/k/v.** The checkpoint has `to_q/to_k/to_v/to_out.0`; upstream fuses them at load. The loader maps one key
   to one module, so the vendored attention keeps them split; per-row int8 makes split equal fused.
 - **In sequence.** encode is `alone` and unloads the text encoder after itself: a run holds the text encoder, then the
