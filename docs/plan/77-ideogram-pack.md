@@ -17,7 +17,7 @@ results): built on `feat/ideogram-pack`. Next: W9 (the owner's real user test on
 `action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
 Qwen Image and H3 Image do. No new env and no new dependency: the runner's transformers 5.23 fits Ideogram's
 `>=5.7,<5.40`; the official code is vendored (Apache-2.0), not installed. int8 at load on Macs first (the owner's
-script, as Qwen Image), then a `dev-int8` variant read off disk (plan 71) as the Mac default. Every edit feature of
+script, as Qwen Image); no int8 variant on disk (W8 dropped, owner 2026-12-11). Every edit feature of
 the official docs is mapped (§4); the local magic prompt ships as an optional Enhance add-on; the hosted LLM path and
 Hive safety do not (both send data out). Contract API 1.164 → 1.165 (registry data and a canvas rule). About
 **100 h**.
@@ -59,7 +59,6 @@ Hive safety do not (both send data out). Contract API 1.164 → 1.165 (registry 
 | Part | Value |
 |---|---|
 | Variant `dev` | dir `Ideogram-4.6-dev`, devices `[mps]`, source `ideogram-ai/Ideogram-4.6-dev` (gated, `must_accept`, licence `ideogram-4-6-non-commercial`, bytes ≈ 36 GB without the LoRA), `stored`: bf16 · int8 at load (plan 73). Precision `[int8, bf16]`, int8 the default on Macs |
-| Variant `dev-int8` | plan 71 style: dir `Ideogram-4.6-dev-int8`, devices `[mps]`, no download (made by `make ideogram-int8`), the Mac default once present; last in the build (W8) |
 | `transformer` | `transformer/*.safetensors`, quantize `transformer_blocks*` (204 Linears incl. adaln_modulation) |
 | `text_encoder` | the full Qwen3-VL (vision tower too: edits need it), quantize `*.language_model.layers.*` (252 Linears); one entry shared by encode and enhance |
 | `vae` | `vae/*.safetensors` through the pack's `load_component`: Ideogram's own AutoEncoder with its `convert_diffusers_state_dict`, not diffusers' |
@@ -290,12 +289,18 @@ Board first, before W2's UI-facing data: `docs/mock/IdeogramOptions.dc.html`, fe
 | I3 | Inspector: Canvas · Edit (Snapback) · Colour (Palette) · Enhance |
 | I4 | Palette field: empty, system picker, swatches, From image (menu, result), 16 at most, hex on hover |
 | I5 | Enhance result: the caption shown on the take (reports text) |
-| I6 | Models card: dev / dev-int8, licence line, accept before download |
+| I6 | Models card: dev, licence line, accept before download |
 
 Plus: ContextMenus Use in frame gets `Edit · Ideogram 4.6`; design-system copy in `docs/design-system/` and the
 artifact updated for the palette field; README models table; docs index; release row.
 
-### W8. int8 on disk and `dev-int8` (≈ 4 h)
+### W8. int8 on disk and `dev-int8` (≈ 4 h): dropped
+
+**Dropped** (owner, 2026-12-11: "was it necessary qwen image we dont do such", "yes drop it and delete the folder"):
+as Qwen Image, bf16 files on disk, int8 made at load (the default), bf16 through the Precision chip. The variant, its
+make target, contract lines and board I6's row are removed; the goldens run on `dev` (int8 at load). Re-checked on
+`dev` after the drop: all five goldens bit for bit (no re-record). The text below
+is the record of what was built and removed.
 
 `tools/int8_export.py --quantize "transformer_blocks*" "*.language_model.layers.*"`, a `make ideogram-int8` target,
 the variant. Folder ~36 → ~26 GB; no quantize pass at load. Check: bit for bit with int8 at load.
@@ -319,7 +324,7 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 
 | In | Later (backlog) |
 |---|---|
-| t2i, edit with up to 8 references, snapback, text editing, palette (per image), local Enhance, int8 at load, `dev-int8` on disk | JSON caption editor and bbox layout in the UI (the Assistant and Enhance write JSON now) |
+| t2i, edit with up to 8 references, snapback, text editing, palette (per image), local Enhance, int8 at load | JSON caption editor and bbox layout in the UI (the Assistant and Enhance write JSON now) |
 | Assistant, helm run, helm mcp from schemas + assistant.md | |
 | Use in, Magic standard block | TurboTime 4-step community LoRA (and a `lora` block) |
 | | CUDA: official fp8 / nf4 (no NVIDIA host now, memory gcp-for-cuda) |
@@ -334,7 +339,7 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 3. Text encoder: **one full entry** kept (simplest; the vision tower, ~1.2 GB bf16, is needed by Enhance on edits);
    `encode` calls `language_model` only.
 4. q/k/v: **split in the vendored module** (unchanged).
-5. Variants: **`dev`, then `dev-int8`** (unchanged).
+5. Variants: **`dev`** only (`dev-int8` built in W8, then dropped by the owner).
 6. Residency: **in sequence** (H3 Image's `alone`, `unload_after`): peak 15.1 GB vs 28.9 GB resident (32 GB with two
    references) for ≈ 10 s more a run (82 vs 72 s); the board's "int8 15 GB" stays true.
 
@@ -385,18 +390,16 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
   artifact is not (no write from an agent run): sync it with the copy.
 - **pipelines_service gen**: `make gen` also rewrote `gen/messages/evt.media.progress.schema.json` (stale since API
   1.163, not this work): left as it was; only `gen/tools/actions.json` committed.
-- **dev-int8 is not the default** (W8, my call): the plan said "the Mac default once present", but Create keeps the
-  workflow's pinned variant while it is present (web `precisionPins` re-pins only an absent one), so a default needs
-  the workflow and its fixtures pinned to `dev-int8`; then Magic, helm mcp and the Assistant (which send the
-  workflow's own variant) fail on every host without the folder, and dev-int8 has no download. Plan 71 made that trade
-  for H3 on the owner's word ("Yes, int8 default"); here `dev` stays the default and pin, and dev-int8 is a pick in
-  the Variant chip. Same bytes either way; dev-int8 only loads faster and takes less disk.
-- **dev-int8's components** still list `[bf16, int8]` (the variant itself offers int8 only); a stored I8 weight loads
-  as int8 whatever is asked.
+- **Palette with @elements** (review fix): an @element in a text-to-image prompt adds references at run time, where a
+  palette does nothing (W0). A rule on `encode.palette` refuses the two together (`encode: palette: text to image
+  only, no references or @elements`) instead of dropping the palette silently; the form shows it after Generate (its
+  own rules see the typed references only).
+- **Size above 4 MP**: Ideogram is measured at 1 MP only, so its Size chip stops at 4 MP (web `HIGH_MP_CANVAS` lists
+  only MiniMax H3 Image) until tiled decode and larger sizes are measured.
 - **Goldens are the pack's own** (W5): they guard the pack against itself, not upstream. The edits read the t2i golden:
   re-record them after it. Edit step times were noisy (other GPU work).
-- **Design system**: W5, W6 and W8 add no UI element (the dev-int8 variant shows through the Models card and Variant
-  chip as they are); the copy in `docs/design-system/` needs no change past the palette field.
+- **Design system**: W5 and W6 add no UI element; the copy in `docs/design-system/` needs no change past the palette
+  field.
 - Spike outputs and script are not kept in the repo (they ran from a scratch folder against
   `~/GenAI/ideogram-test`); W5 records the goldens.
 
@@ -412,6 +415,6 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 | W5 goldens and measures | 10 |
 | W6 prompt guide | 6 |
 | W7 board, design system, docs | 8 |
-| W8 int8 on disk | 4 |
+| W8 int8 on disk (dropped) | 4 |
 | W9 gates, real user test | 3 |
 | **Total** | **≈ 100 h** (96 without W8) |
