@@ -63,8 +63,23 @@ variants:
          gated: false, bytes: 69057753368}
   # plan 71: the same folder layout with the transformers' core linears (h3 --save-int8) and the text encoder's
   # language layers (tools/int8_export.py) stored int8 + per-row scales; h3 reads them as they are (M5 only: other
-  # Macs keep Base). No download yet: present when the folder is (make -C runner_service h3-int8 writes it).
-  base-int8: {dir: MiniMax-H3-int8, title: Base int8, devices: [mps]}
+  # Macs keep Base). make -C runner_service h3-int8 writes it from Base; the download: the unchanged parts from the
+  # official repo at Base's revision, the int8 transformers and text encoder (+ LICENSE, NOTICE, README) from ours,
+  # FL2VA's shared parts linked as Base's. Bytes from the HF API at these revisions (2026-12-11).
+  base-int8:
+    dir: MiniMax-H3-int8
+    title: Base int8
+    devices: [mps]
+    source: {repo: MiniMaxAI/MiniMax-H3, revision: 1cc7549f2cf0af8ff2f09b24f3c57303c8aa6317,
+             allow_patterns: [model_index.json, FL2VA/model_index.json, Ref2VA/model_index.json, "Ref2VA/video_vae/*",
+                              "Ref2VA/audio_vae/*", "Ref2VA/tokenizer/*", "Ref2VA/processor/*"],
+             licence: minimax-h3-community, must_accept: true, gated: false, bytes: 140633830818}
+    sources:
+      - {repo: Janishar/MiniMax-H3-int8, revision: 5b62385741779e576d7f19910b95d187d1e8d771,
+         allow_patterns: [LICENSE, NOTICE, README.md, "FL2VA/transformer/*", "Ref2VA/transformer/*", "Ref2VA/text_encoder/*"],
+         gated: false, bytes: 129589679942}
+    links: {FL2VA/text_encoder: ../Ref2VA/text_encoder, FL2VA/video_vae: ../Ref2VA/video_vae,
+            FL2VA/audio_vae: ../Ref2VA/audio_vae, FL2VA/tokenizer: ../Ref2VA/tokenizer, FL2VA/processor: ../Ref2VA/processor}
 # presence, bytes and downloads only: the child loads them. The precisions only shape the model node's enum ([int8]);
 # Ref2VA/text_encoder is also MiniMax-H3-Image's text encoder (its folder links here): never delete it alone.
 components:

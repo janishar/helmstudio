@@ -57,8 +57,24 @@ variants:
          bytes: 27141342152}
   # plan 71: the transformer's blocks stored int8 + per-row scales (tools/int8_export.py, the loader's own
   # quantizer: the same bytes as Base quantized at load); its text_encoder/ links to MiniMax-H3-int8/Ref2VA/text_encoder
-  # (never delete one alone). No download yet: present when the folder is.
-  base-int8: {dir: MiniMax-H3-Image-int8, title: Base int8, devices: [mps]}
+  # (never delete one alone). The download: the unchanged parts from the official repo at Base's revision, the int8
+  # transformer (+ LICENSE, NOTICE, README) from ours, and the int8 text encoder from MiniMax H3 int8's repo into that
+  # model's folder (a source `dir`): kept there when already at the Hub's hash, then linked. Bytes (the full download,
+  # 35539342843 of it the text encoder) from the HF API at these revisions (2026-12-11).
+  base-int8:
+    dir: MiniMax-H3-Image-int8
+    title: Base int8
+    devices: [mps]
+    source: {repo: MiniMaxAI/MiniMax-H3-Image, revision: 8ced60068623def5b74b4d10558117cb61d6482d,
+             allow_patterns: [model_index.json, modular_model_index.json, "processor/*", "scheduler/*", "tokenizer/*",
+                              "vae_diffusers/*"],
+             licence: minimax-h3-image-community, must_accept: true, gated: false, bytes: 71177029925}
+    sources:
+      - {repo: Janishar/MiniMax-H3-Image-int8, revision: d0e57c54531853e83156d0a3b441f5407a910d4e,
+         allow_patterns: [LICENSE, NOTICE, README.md, "transformer_diffusers/*"], gated: false, bytes: 33277718020}
+      - {repo: Janishar/MiniMax-H3-int8, revision: 5b62385741779e576d7f19910b95d187d1e8d771, dir: MiniMax-H3-int8,
+         allow_patterns: ["Ref2VA/text_encoder/*"], gated: false, bytes: 35539342843}
+    links: {text_encoder: ../MiniMax-H3-int8/Ref2VA/text_encoder}
 components:
   enhancer:                       # MiniMax-H3-Image-PE (Qwen3.5 27B), shipped only as NVFP4: dequantized, then int8
     dir: MiniMax-H3-Image-PE      # a folder of its own (packs/README.md, components.dir)

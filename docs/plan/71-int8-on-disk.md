@@ -92,7 +92,8 @@ but not identical (the row scale comes from the base weight, not the merged one)
   `MiniMax-H3-int8/Ref2VA/text_encoder` (never delete one alone, as today).
 - `peak_gb` re-measured for both (mapped int8 instead of mapped bf16): the formulas only go down, so the old ones
   stay until measured.
-- No download source yet: the variant is present when its folder is (made by W3 and W5). Hugging Face is open point 2.
+- No download source yet: the variant is present when its folder is (made by W3 and W5). Hugging Face is open point 2
+  (since done: plan 73 §5).
 
 ### W7. Convert the owner's copies (≈ 2 h, mostly waiting)
 
@@ -195,7 +196,11 @@ H3 Image int8 t2i: 108.5 s total, peaks 26.5 / 37.0 GB (encode / sample) with th
 2. **Turbo on int8** is a new merge (row scale from the merged row): 20 dB from the bf16 Turbo golden, same look by
    eye; the merge takes ~7 s longer (CPU). No golden recorded for it yet.
 3. **Int8 text encoder** in h3 is new maths (26 dB on t2v, by eye the same); a references run with it was not checked.
-4. **Hugging Face** publishing (open point 2) and non-M5 Macs (refused, keep Base) as §6.
+4. **Hugging Face** publishing (open point 2): done (owner, 2026-12-11: "we will push our converted weights on
+   huggingface", "upload them now"). Public repos `Janishar/MiniMax-H3-int8` @ 5b623857 (FL2VA and Ref2VA
+   transformers, Ref2VA text encoder, LICENSE, NOTICE, README) and `Janishar/MiniMax-H3-Image-int8` @ d0e57c54
+   (transformer_diffusers, LICENSE, NOTICE, README). Both `base-int8` variants download from them (plan 73 §5).
+   Non-M5 Macs (refused, keep Base) as §6.
 5. `test_h3_golden.py` t2v ran Turbo by accident (the template's default LoRA): its old goldens now pin `lora: none`;
    both golden scripts take `--variant`.
 6. The owner removes the bf16 folders by hand; `MiniMax-H3-Image-int8/text_encoder` links into `MiniMax-H3-int8`.
