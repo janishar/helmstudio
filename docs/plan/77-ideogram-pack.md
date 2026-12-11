@@ -314,6 +314,24 @@ it downloads and where its presence is checked). Contract: the model node's vari
 fixture's variant, palette group, README (API 1.165, still unreleased). Check: the four int8 goldens on dev-int8 bit
 for bit (t2i, edit1, edit1-nosnap, edit2); process peak 17.9 GB, encode's footprint ~2 GB lower (9.4 vs 11.5 GB).
 
+### Advanced scope (board `docs/mock/IdeogramAdvanced.dc.html`, A1–A7)
+
+A1–A6: caption editor (JSON view), layout boxes, edit instruction lists, palette on edits, Turbo steps, large and
+wide sizes. A7 adds **Decode**, a setting card in the inspector's Quality group (beside Precision and Steps), popup
+Chunked (default) · Full · Tiled, each with its memory at 2K.
+
+Owner, 2026-12-11, after a 2K decode test: "okay then do this give 3 option full, chunked, tiled and default ot
+chunked". Measured at 2048² (same latent):
+
+| Decode | How | Peak | Time | Pixels |
+|---|---|---|---|---|
+| Chunked (default) | the VAE mid-block attention split into query chunks of 4096 | 19.7 GB | 10.8 s | byte-identical to Full |
+| Full | the official VAE decode | 58 GB | ~18 s | reference |
+| Tiled | 1024 px tiles, 256 px overlap, linear blend | 7.2 GB | 7 s | slight colour drift per tile |
+
+A choice that would not fit this Mac's memory (Full, or Chunked at very large sizes) is greyed "Too big" in the
+popup and Generate is refused with "Decode Full · too big" (A7).
+
 ### W9. Gates and the real user test (≈ 3 h)
 
 runner `make test lint`, `make contracts-check`, the contract tests touched (canvas, registry, mentions), the full
