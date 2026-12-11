@@ -382,7 +382,6 @@ function T2IFields({
             <ElementRow
               key={i}
               i={i}
-              n={els.length}
               e={e}
               open={sel === i}
               onSelect={() => select(sel === i ? null : i)}
@@ -417,7 +416,6 @@ function T2IFields({
 
 function ElementRow({
   i,
-  n: _n,
   e,
   open,
   onSelect,
@@ -425,7 +423,6 @@ function ElementRow({
   menu,
 }: {
   i: number;
-  n: number;
   e: Element;
   open: boolean;
   onSelect: () => void;
@@ -465,13 +462,12 @@ function ElementRow({
       </div>
       {open && (
         <div className="flex flex-col gap-1.5">
-          <div role="radiogroup" aria-label="Type" className="seg self-start">
+          <div role="tablist" aria-label="Type" className="seg self-start">
             {(["obj", "text"] as const).map((t) => (
               <button
                 key={t}
                 type="button"
-                role="radio"
-                aria-checked={e.type === t}
+                role="tab"
                 aria-selected={e.type === t}
                 onClick={() =>
                   set(t === "text" ? { type: t, text: e.text ?? "" } : { type: t, text: undefined })
@@ -665,7 +661,11 @@ export function BoxStage({
     width: `${(b[3] - b[1]) / 10}%`,
   });
   return (
-    <div className="flex min-h-0 grow items-center justify-center">
+    // the frame as large as fits at the canvas's aspect (container units: the stage's own size)
+    <div
+      className="flex min-h-0 grow items-center justify-center"
+      style={{ containerType: "size" }}
+    >
       <div
         data-boxframe
         role="application"
@@ -673,7 +673,7 @@ export function BoxStage({
         className="relative max-h-full max-w-full touch-none overflow-hidden rounded-[24px_24px_24px_10px] bg-s1 bg-cover bg-center select-none"
         style={{
           aspectRatio: `${w} / ${h}`,
-          height: "100%",
+          width: `min(100cqw, calc(100cqh * ${w / h}))`,
           backgroundImage: image ? `url(${image})` : undefined,
         }}
         onPointerDown={(e) => {
