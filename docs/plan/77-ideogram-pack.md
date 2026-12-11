@@ -329,6 +329,7 @@ chunked". Measured at 2048² (same latent):
 | Full | the official VAE decode | 58 GB | ~18 s | reference |
 | Tiled | 1024 px tiles, 256 px overlap, linear blend | 7.2 GB | 7 s | slight colour drift per tile |
 
+Owner, 2026-12-11: "Decode · 4K allow chunked": Chunked stays allowed (and the default) at 4K; only Full is greyed "Too big" there. Measure Chunked at 4K; if it would exceed the host budget, reduce its memory (smaller attention chunks, freeing between up-blocks) rather than refuse it, and record the measured peak.
 A choice that would not fit this Mac's memory (Full, or Chunked at very large sizes) is greyed "Too big" in the
 popup and Generate is refused with "Decode Full · too big" (A7).
 
