@@ -11,7 +11,8 @@ board drawn yet.
 **Status:** Planned, 2026-12-11; W0 spike done the same day (§5 W0, §7, Left open); W1, W2 and W4's contract part
 built the same day on `feat/ideogram-pack` (§5 W1, W2 results, Left open); W3, the rest of W4 and W7's Create surfaces
 (swatches, swatch menu, board redraws) the same day (§5 W3 results); W5, W6 and W8 the same day (§5 W5, W6, W8
-results): built on `feat/ideogram-pack`. Next: W9 (the owner's real user test on dev).
+results): built on `feat/ideogram-pack`. Advanced build W10–W16 (the board IdeogramAdvanced) started the
+night of 2026-12-11, owner asleep. Next: W9 (the owner's real user test on dev).
 
 **Verdict.** A new torch pack `ideogram` (family `ideogram-4-6`, workflow `ideogram-4-6`, title "Ideogram 4.6",
 `action: Edit`) in the runner's own torch env: text to image and edit in one model, the mode set by `encode.refs` as
@@ -333,6 +334,54 @@ Owner, 2026-12-11: "Decode · 4K allow chunked": Chunked stays allowed (and the 
 A choice that would not fit this Mac's memory (Full, or Chunked at very large sizes) is greyed "Too big" in the
 popup and Generate is refused with "Decode Full · too big" (A7).
 
+**In this build** (owner, 2026-12-11, before sleeping: "i will go to sleep you continue with the coding and take
+necessary decision"; earlier "put all the feaures ideogram offer in the dev", A1–A6 "Board OK", Steps "yes add 8 step
+option", A7 above; "i dont need any outside api calls"): the caption editor, layout boxes, edit instruction lists,
+Turbo 8 / 4 steps, large and wide sizes and Decode move from "later" into this build as W10–W16. A4 (palette on
+edits) stays out: W0 measured no effect and the board ships it only if a retest moves the colours.
+
+### W10. Boards and design system (≈ 2 h)
+
+ContextMenus frame 34 (layout box; element row; edit-instruction row with Move to ›), design-system pages
+CaptionEditor (editor, list rows, box overlay), ChipPopup (large Size popup), InspectorRow (Decode card), ContextMenu
+(the three menus), each marked built later; this plan.
+
+### W11. Decode: Chunked · Full · Tiled (≈ 8 h)
+
+`decode.mode` enum (chunked default, full, tiled) with option lines; Chunked = the mid-block attention split into
+4096-query chunks (byte-identical to Full), and at sizes where that alone would pass the host budget the full-size
+levels in row bands with the GroupNorm statistics of the whole tensor; Tiled = 1024 px tiles, 256 px overlap, linear
+blend. A rule greys Full above 2K ("Full · too big"); `peak_gb` per mode. Measured on the saved 2K latent and a 4K one.
+
+### W12. Turbo 8 / 4 steps (≈ 8 h)
+
+Add-on `turbotime` (akhaliq/Ideogram-4.6-dev-TurboTime at a7d16281, 0.93 GB, Ideogram non-commercial, community):
+its LoRA hooked onto the loaded transformer while sampling (as Enhance's), `sample.steps` 12 · 8 Turbo · 4 Turbo
+(the preset with only its step count changed, as the model card), the add-on asked for by 8 and 4 (`addons`). Real
+runs at 8 and 4 steps, times and pixels.
+
+### W13. Large and wide sizes (≈ 8 h)
+
+The Size popup gains 21:9, 4:1, 6:1 and the tiers 1K · 2K · 4K · 8K (K = the long side; 8K from 4:1, area ≤ 4096²);
+Ideogram leaves the 4 MP cap (`HIGH_MP_CANVAS`). `sample`'s `peak_gb` measured at 2K and a 4K run.
+
+### W14. Caption editor (≈ 20 h)
+
+Contract: `encode.caption` (text, JSON; when set encode reads it instead of the prompt; the take keeps the prompt).
+Web: the Caption card in the inspector, the editor in the inspector's column (Fields · JSON), the text-to-image
+caption (Summary, Background, Style by medium, palette, Elements) and the edit caption (Summary and the four lists, `+
+Add` menu, `@` image n), the verifier's rules mirrored for the foot's Valid / error line, the token count, Run with the
+caption (Enhance bypassed), the take's Magic prompt Edit.
+
+### W15. Layout boxes (≈ 10 h)
+
+The box overlay on the stage (draw, move, resize, number tags), boxes ↔ rows, the box and row menus (frame 34) in
+the shared menu, bbox `[y0, x0, y1, x1]` 0–1000.
+
+### W16. Gates and review (≈ 4 h)
+
+Touched services' `make test lint`, `make contracts-check`, the contract tests touched, one review pass.
+
 ### W9. Gates and the real user test (≈ 3 h)
 
 runner `make test lint`, `make contracts-check`, the contract tests touched (canvas, registry, mentions), the full
@@ -343,9 +392,11 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 
 | In | Later (backlog) |
 |---|---|
-| t2i, edit with up to 8 references, snapback, text editing, palette (per image), local Enhance, int8 at load | JSON caption editor and bbox layout in the UI (the Assistant and Enhance write JSON now) |
-| Assistant, helm run, helm mcp from schemas + assistant.md | |
-| Use in, Magic standard block | TurboTime 4-step community LoRA (and a `lora` block) |
+| t2i, edit with up to 8 references, snapback, text editing, palette (per image), local Enhance, int8 at load | Palette on edits (A4; only if a retest moves the colours) |
+| Assistant, helm run, helm mcp from schemas + assistant.md | A `lora` block (user LoRAs) |
+| Use in, Magic standard block | |
+| Caption editor (Fields · JSON), layout boxes, edit instruction lists (W14, W15) | |
+| Turbo 8 / 4 steps with the TurboTime add-on (W12); large and wide sizes (W13); Decode Chunked · Full · Tiled (W11) | |
 | | CUDA: official fp8 / nf4 (no NVIDIA host now, memory gcp-for-cuda) |
 | | An Ask workflow; batch runs (plan 74) |
 | never | hosted magic prompt (OpenRouter), Hive safety |
@@ -436,4 +487,11 @@ spelled word, one "Use in › Edit · Ideogram 4.6" with two references and snap
 | W7 board, design system, docs | 8 |
 | W8 int8 on disk (dropped) | 4 |
 | W9 gates, real user test | 3 |
-| **Total** | **≈ 100 h** (96 without W8) |
+| W10 boards, design system | 2 |
+| W11 Decode modes | 8 |
+| W12 Turbo 8 / 4 steps | 8 |
+| W13 large and wide sizes | 8 |
+| W14 caption editor | 20 |
+| W15 layout boxes | 10 |
+| W16 gates, review | 4 |
+| **Total** | **≈ 160 h** (156 without W8; the advanced build W10–W16 60 h) |

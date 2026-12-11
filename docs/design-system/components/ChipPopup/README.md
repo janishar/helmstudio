@@ -12,3 +12,10 @@ The consumer provides the chip's value text, the popup's `aria-label` (the setti
 **Setting chip** (the Magic block dialog's foot, alpha.10, plan 53; web `ChipPop` in components/magic/request.tsx): the chip (`cp`, 36px, 10px corners, `s4`) shows the setting's name (10px/500 `t2`) over its value (mono 12px `t1`: "Seed" over "42 · 1"); `s5` with a 1px `a2` inset ring while open (`aria-expanded`). A setting the model can't fill is 0.5 (`off`), its reason as the chip's title and on top of the popup, the controls disabled. The popup (`pop cpop`: 12px padding, 16px corners with a 6px tail, rows 10px apart, 13px) opens above the chip (`top span-right`, 6px gap), its width suited to its controls (180–340px). It is a native popover (`popover="auto"`, opened by `popovertarget`): Esc closes it before the dialog under it and puts the focus back on the chip; a press outside closes it. The top bar's tie chip opens the same popup under it.
 
 A confirm the user just asked for from a toolbar key (Magic's "Run the board?" above the limit, "Stop 3 runs?") is the same `pop`, opened at once under its own key (`bottom span-left`) as an `alertdialog`: a bold question, one line of why, then the keys right-aligned (Cancel / Not now, then the act as `chip on`, focused). Escape or a press outside is Cancel. It never shows as a bar that pushes the page.
+
+**Size popup, large and wide** (plan 77 advanced, board IdeogramAdvanced A6; **built later in this plan's advanced
+build**): for a model that offers it (Ideogram 4.6), the Size popup's aspect row grows to Auto · 1:1 · 3:2 · 2:3 ·
+16:9 · 9:16 · 21:9 · 4:1 · 6:1 and a second `seg` of tiers 1K · 2K · 4K · 8K (K = the long side; 8K only from 4:1,
+greyed with its reason otherwise). Under them the size in mono ("4096 × 2304") and the range "256–8192 · step 16"
+(`t2`); typed sizes past the rules show the reason in `bad` ("Over 4096 × 4096", "Past 6:1"). The chip reads
+"16:9 · 4K".

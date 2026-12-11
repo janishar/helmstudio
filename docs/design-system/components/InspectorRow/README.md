@@ -7,3 +7,9 @@ One setting per row in the pipeline inspector (plan 62, RedesignTimelinePipeline
 - Headings above groups: Columns, Inputs, Flow. A Step's binds read "Prompt ← Workflow's value"; the Gate's Flow "Picked →", "None → Retry ×N → step"; Custom's "field ←" rows.
 
 The consumer provides the name and the control.
+
+**Decode card** (plan 77 advanced, board IdeogramAdvanced A7; **built later in this plan's advanced build**): Create's
+Quality group gains a setting card "Decode · Chunked" (the inspector's setting card, as Steps). Its popup lists
+Chunked · Full · Tiled, each with its memory at 2K on the right (mono "20 GB", "58 GB", "7 GB"); a choice over this
+Mac's memory is greyed with "Too big" in place of its GB, and a form that holds it shows the reason under the card and
+blocks Generate ("Decode Full · too big"). Chunked is the default.
