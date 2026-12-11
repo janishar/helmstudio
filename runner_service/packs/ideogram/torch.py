@@ -388,7 +388,7 @@ def enhance(ctx, params: dict, inputs: dict) -> dict:
 
     # auto without references: the brief picks the aspect (its system prompt: never "auto"); else the canvas's own
     aspect = "auto" if cv["mode"] == "auto" else lowest_terms_aspect(cv["width"], cv["height"])
-    ctx.progress(0, DEFAULT_MAX_NEW_TOKENS, "enhancing")
+    ctx.progress(1, DEFAULT_MAX_NEW_TOKENS, "enhancing")  # the contract: step 1 or more
     try:
         with hooked(te, mp, scale):
             caption = expand_as_trained(generate, system, lambda im: {"type": "image", "image": im}, prompt, aspect,

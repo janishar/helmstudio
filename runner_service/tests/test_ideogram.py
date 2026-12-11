@@ -346,3 +346,12 @@ def test_peak_sizes_an_auto_edit_from_the_first_reference(torch_values):
     assert graph._canvas_mp(nodes, schemas, "decode") == pytest.approx(4096 * 4096 / 1e6)  # snapped under 4096²
     nodes["canvas"]["params"]["mode"] = "fixed"
     assert graph._canvas_mp(nodes, schemas, "decode") == pytest.approx(1024 * 1024 / 1e6)
+
+
+def test_no_progress_step_zero():
+    """evt.run.progress needs step >= 1 (a step 0 failed every Enhance on dev, 2026-12-11)."""
+    import pathlib
+    import re
+
+    src = pathlib.Path(ig.__file__).read_text()
+    assert not re.search(r"\.progress\(\s*0\s*,", src)
