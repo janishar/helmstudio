@@ -3243,7 +3243,8 @@ export function Create({
               )}
             </div>
             <div className="flex items-center gap-2.5 overflow-x-auto p-0.5">
-              {failed.count > 0 && (
+              {/* one failed run is its tile alone; from two, one chip clears them (docs/mock/ErrorStates.dc.html c3) */}
+              {failed.count > 1 && (
                 <button
                   type="button"
                   className="chip danger h-chip-sm shrink-0"
