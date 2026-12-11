@@ -67,6 +67,7 @@ import {
   BoxStage,
   CaptionCard,
   CaptionEditor,
+  draftText,
   openDraft,
   type Draft,
 } from "@/components/create/caption";
@@ -1345,8 +1346,27 @@ export function Create({
             .filter(Boolean)
             .join("\n") || null
       : null;
+  /** Puts an edited caption in its field (and bypasses Enhance) and closes the editor; the overrides, for a run. */
+  const keepCap = (raw: string) => {
+    const over: Record<string, Raw> = captionField ? { [captionField.key]: raw } : {};
+    if (all.some((f) => f.key === "enhance.bypass")) over["enhance.bypass"] = true;
+    Object.entries(over).forEach(([k, v]) => change(k, v));
+    setCap(null);
+    return over;
+  };
+  /** The Caption editor covers the Inspector: leaving it (a tab, All settings) keeps a valid caption in its field,
+   * not run; an invalid one stays open (false). */
+  const leaveCap = () => {
+    if (!cap || !captionField) return true;
+    const { raw, problems } = draftText(cap);
+    if (problems.length) return false;
+    keepCap(JSON.stringify(JSON.parse(raw)));
+    return true;
+  };
   /** Opens a field's inspector control (or the canvas picker) and moves focus to it. */
   const show = (key: string) => {
+    if (!leaveCap()) return;
+    setAsideView("settings");
     setDrawer(true);
     if (key !== "canvas") setOpenKey(key);
     requestAnimationFrame(() => {
@@ -3882,7 +3902,7 @@ export function Create({
                   type="button"
                   role="tab"
                   aria-selected={asideView === v}
-                  onClick={() => setAsideView(v)}
+                  onClick={() => leaveCap() && setAsideView(v)}
                 >
                   {v === "settings" ? "Settings" : "Take"}
                 </button>
@@ -3903,10 +3923,7 @@ export function Create({
               runText="Run"
               onCancel={() => setCap(null)}
               onRun={(raw) => {
-                const over: Record<string, Raw> = { [captionField.key]: raw };
-                if (all.some((f) => f.key === "enhance.bypass")) over["enhance.bypass"] = true;
-                Object.entries(over).forEach(([k, v]) => change(k, v));
-                setCap(null);
+                const over = keepCap(raw);
                 if (
                   workflow &&
                   !blocked &&

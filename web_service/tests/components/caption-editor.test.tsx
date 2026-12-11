@@ -47,6 +47,18 @@ describe("CaptionEditor", () => {
     );
   });
 
+  it("the colour picker adds one swatch when it closes, not one per move of the wheel", () => {
+    const { container } = render(<Editor start={openDraft("", undefined, "a fox", false)} />);
+    const picker = container.querySelector<HTMLInputElement>('input[type="color"]')!;
+    for (const v of ["#101010", "#202020", "#303030"]) {
+      picker.value = v;
+      fireEvent.input(picker);
+    }
+    expect(screen.queryAllByRole("listitem")).toHaveLength(0);
+    fireEvent.change(picker, { target: { value: "#303030" } });
+    expect(screen.getAllByRole("listitem").map((e) => e.getAttribute("aria-label"))).toEqual(["Remove #303030"]);
+  });
+
   it("@ in an edit row offers the references; a pick writes image n", () => {
     const d = openDraft("", undefined, "put the woman in the alley", true);
     const c = d.c as Extract<Draft["c"], { instruction_caption: unknown }>;

@@ -3,10 +3,11 @@
 // the inspector's Caption card, the editor that takes the inspector's column (Fields · JSON, the text-to-image caption
 // with its elements or the edit's four lists, the foot's Valid or first problem, tokens, Cancel and Run) and the box
 // stage (each element's box over the canvas: drag to draw a new row, move, resize; right-click its menu).
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Image as ImageIcon, MoreHorizontal, Plus, X } from "lucide-react";
 import { openMenu } from "@/components/context-menu";
-import { addColours, imageColours } from "@/lib/swatches";
+import { TextArea } from "@/components/expand-text";
+import { addColours, imageColours, nudge } from "@/lib/swatches";
 import {
   ADD,
   LISTS,
@@ -49,6 +50,8 @@ import {
 
 const IN =
   "w-full min-w-0 rounded-lg border-0 bg-s3 px-2.5 py-1.5 text-[13px] text-t1 placeholder:text-t2";
+/** a text box that grows with its text (field-sizing), up to its max-h, then scrolls; Expand opens it big */
+const GROW = `${IN} resize-none [field-sizing:content]`;
 
 /** The inspector's Caption card ("Caption · Plain", "Caption · 4 elements"), Reset once one is set. */
 export function CaptionCard({
@@ -251,6 +254,21 @@ function T2IFields({
   const select = (i: number | null) => setD((x) => ({ ...x, sel: i }));
   const palette = sd.color_palette ?? [];
   const picker = useRef<HTMLInputElement>(null);
+  // the picker's `change` (its window closed on a colour), not `input` (every move of the wheel), as Create's swatches
+  const add = useRef((_: string) => {});
+  useEffect(() => {
+    add.current = (h) => setStyle({ color_palette: addColours(palette, [h], PALETTE_MAX) });
+  });
+  useEffect(() => {
+    const el = picker.current;
+    const pick = () => {
+      if (!el) return;
+      add.current(el.value);
+      el.value = nudge(el.value);
+    };
+    el?.addEventListener("change", pick);
+    return () => el?.removeEventListener("change", pick);
+  }, []);
   return (
     <>
       <span className="mono text-[12px] text-t2">{size}</span>
@@ -270,8 +288,9 @@ function T2IFields({
         />
       </Labeled>
       <Labeled label="Summary">
-        <textarea
-          className={`${IN} min-h-14 resize-none`}
+        <TextArea
+          expand="Summary"
+          className={`${GROW} min-h-14 max-h-60`}
           value={c.high_level_description}
           onChange={(e) => setC((x) => ({ ...x, high_level_description: e.target.value }))}
         />
@@ -354,10 +373,7 @@ function T2IFields({
             tabIndex={-1}
             aria-hidden
             className="sr-only"
-            onChange={(e) => {
-              const h = e.target.value.toUpperCase();
-              if (!palette.includes(h)) setStyle({ color_palette: [...palette, h] });
-            }}
+            defaultValue="#808080"
           />
           <button
             type="button"
@@ -507,18 +523,22 @@ function ElementRow({
             ))}
           </div>
           {text && (
-            <input
+            <TextArea
+              expand="Text"
               aria-label="Text"
               placeholder="The words, exactly"
-              className={IN}
+              rows={1}
+              className={`${GROW} max-h-32`}
               value={e.text ?? ""}
               onChange={(x) => set({ text: x.target.value })}
             />
           )}
-          <input
+          <TextArea
+            expand="Description"
             aria-label="Description"
             placeholder="Description"
-            className={IN}
+            rows={1}
+            className={`${GROW} max-h-32`}
             value={e.desc}
             onChange={(x) => set({ desc: x.target.value })}
           />
@@ -570,8 +590,9 @@ function EditFields({
         <span className="mono ml-auto text-t2">{size}</span>
       </div>
       <Labeled label="Summary">
-        <textarea
-          className={`${IN} min-h-14 resize-none`}
+        <TextArea
+          expand="Summary"
+          className={`${GROW} min-h-14 max-h-60`}
           value={c.instruction_caption.high_level_instruction}
           onChange={(e) =>
             setC((x) => ({
