@@ -15,6 +15,9 @@ import {
 } from "lucide-react";
 import type { Item } from "@/components/context-menu";
 
+/** Enhance's block while a caption is set: the caption is the prompt (docs/mock/CreateEnhance.dc.html) */
+export const CAPTION_SET = "Caption set";
+
 export type Box = [number, number, number, number]; // [y0, x0, y1, x1], 0-1000 from the top left
 export type Element = {
   type: "obj" | "text";

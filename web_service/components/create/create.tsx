@@ -812,7 +812,8 @@ export function Create({
   );
   const machineList = useMemo(() => machines(hosts), [hosts]);
   const runOn = pinnedMachine(machineList, runOnHost);
-  const { allNeeds, needs, blocks, raws, valueBlocks, heldNeeds, heldBlock } = useAddonGates(
+  const capKey = all.find((f) => f.param.type === "text" && f.param.name === "caption")?.key;
+  const { allNeeds, needs, blocks, formBlocks, raws, valueBlocks, heldNeeds, heldBlock } = useAddonGates(
     workflow,
     modelList,
     all,
@@ -820,6 +821,7 @@ export function Create({
     pins,
     machineList,
     runOn,
+    !!capKey && String(held[capKey] ?? "").trim() !== "",
   );
   // a workflow with a Studio block shows exactly what it places (lib/studio.ts)
   const layout = useMemo(() => (workflow ? studioView(workflow, all) : null), [workflow, all]);
@@ -3734,7 +3736,7 @@ export function Create({
                   greyed={lacks.chips}
                   off={offChips}
                   versions={(f, o) => versionRow(modelList, runOn, f, o, allNeeds)}
-                  blocks={blocks}
+                  blocks={formBlocks}
                   valueBlocks={valueBlocks}
                   stage1={stage1}
                   runOn={
@@ -4003,7 +4005,7 @@ export function Create({
                 (workflow?.source === "mine" ? undefined : workflow?.title)
               }
               voice={audio ? voiceCtx : undefined}
-              blocks={blocks}
+              blocks={formBlocks}
               valueBlocks={{ ...optionBlocks, ...valueBlocks }}
               addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
               addonModel={workflow?.family}

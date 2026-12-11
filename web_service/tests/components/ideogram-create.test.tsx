@@ -239,6 +239,11 @@ describe("Create: Ideogram 4.6 advanced (plan 77 W11-W15)", () => {
         "Caption1 element",
       ),
     );
+    // a caption set greys Enhance, held off (docs/mock/CreateEnhance.dc.html)
+    const chip = enhanceChip(screen.getByRole("form", { name: "Composer" }));
+    expect(chip.getAttribute("aria-disabled")).toBe("true");
+    expect(chip.textContent).toBe("No enhance onCaption set");
+    expect(chip.title).toBe("Caption set. Reset the caption to use Enhance.");
   });
 
   it("the JSON view shows the first problem with its line and blocks Run", async () => {

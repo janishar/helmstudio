@@ -1,6 +1,7 @@
 "use client";
 // Form controls rendered from node schemas: text params go in the composer, the rest in the inspector, grouped
 // generically (the canvas node, label-over-value tiles, switches, the rest); the composer's chips summarise them.
+import { CAPTION_SET } from "@/lib/caption";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
 import { Info, LINK_CHIP, ModelsLink } from "@/components/kit";
@@ -1229,7 +1230,10 @@ type OptionFacts = { sub?: string; why?: string; owner?: string; model?: string 
 
 /** A greyed control's tooltip: where an admin gets the missing add-on (`owner`: the model's name, H3Options). */
 const addonHint = (why: string, owner?: string) =>
-  `${why}. An admin downloads it in Models, under ${owner ? `${owner}'s` : "the model's"} optional add-ons.`;
+  why === CAPTION_SET
+    ? `${why}. Reset the caption to use Enhance.`
+    : `${why}. An admin downloads it in Models, under ${owner ? `${owner}'s` : "the model's"} optional add-ons.`;
+
 
 type Choice = NonNullable<S<"StudioLayout">["inspector"]>[number]["choices"] extends
   (infer C)[] | undefined

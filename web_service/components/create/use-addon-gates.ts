@@ -13,6 +13,7 @@ import {
   valueNeedsAt,
   type Machine,
 } from "@/lib/run-on";
+import { CAPTION_SET } from "@/lib/caption";
 import { refCount } from "@/lib/refs";
 import { toRaw, type Field, type Raw } from "@/lib/workflow";
 
@@ -24,6 +25,7 @@ export function useAddonGates(
   pins: Record<string, string>,
   machineList: Machine[],
   runOn: Machine | undefined,
+  capSet = false,
 ) {
   // optional add-ons (API 1.36): a node whose add-on is not where the run may go has its controls greyed, and stays
   // bypassed so the run check never refuses it (contracts/README.md, Optional add-ons)
@@ -35,7 +37,10 @@ export function useAddonGates(
   const withRefs = refCount(all, held) > 0;
   const needs = allNeeds.filter((n) => needed(n, chosenModels, withRefs));
   const blocks = addonBlocks(needs, runOn);
-  const forced = Object.fromEntries(Object.keys(blocks).map((n) => [`${n}.bypass`, true]));
+  // a caption set holds Enhance off and greys it: the caption is the prompt (docs/mock/CreateEnhance.dc.html)
+  const formBlocks =
+    capSet && workflow?.nodes.enhance ? { ...blocks, enhance: CAPTION_SET } : blocks;
+  const forced = Object.fromEntries(Object.keys(formBlocks).map((n) => [`${n}.bypass`, true]));
   const raws =
     Object.keys(pins).length || Object.keys(forced).length ? { ...held, ...pins, ...forced } : held;
   // (API 1.41) an add-on one value of a param asks for (MiniMax H3's lora turbo: Turbo LoRA, with a reference Turbo
@@ -65,5 +70,5 @@ export function useAddonGates(
     heldNeeds.push(...valueNeedsAt(allValueNeeds, f.key, cur, wiredIn(f.node)));
     heldBlock ??= valueBlocks[f.key]?.[cur] ?? null;
   }
-  return { allNeeds, needs, blocks, raws, valueBlocks, heldNeeds, heldBlock };
+  return { allNeeds, needs, blocks, formBlocks, raws, valueBlocks, heldNeeds, heldBlock };
 }
