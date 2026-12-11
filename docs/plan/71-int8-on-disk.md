@@ -197,7 +197,7 @@ H3 Image int8 t2i: 108.5 s total, peaks 26.5 / 37.0 GB (encode / sample) with th
    eye; the merge takes ~7 s longer (CPU). No golden recorded for it yet.
 3. **Int8 text encoder** in h3 is new maths (26 dB on t2v, by eye the same); a references run with it was not checked.
 4. **Hugging Face** publishing (open point 2): done (owner, 2026-12-11: "we will push our converted weights on
-   huggingface", "upload them now"). Public repos `Janishar/MiniMax-H3-int8` @ 5b623857 (FL2VA and Ref2VA
+   huggingface", "upload them now"). Public repos `Janishar/MiniMax-H3-int8` @ f260fef0 (FL2VA and Ref2VA
    transformers, Ref2VA text encoder, LICENSE, NOTICE, README) and `Janishar/MiniMax-H3-Image-int8` @ d0e57c54
    (transformer_diffusers, LICENSE, NOTICE, README). Both `base-int8` variants download from them (plan 73 §5).
    Non-M5 Macs (refused, keep Base) as §6.

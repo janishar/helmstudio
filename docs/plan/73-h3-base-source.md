@@ -65,11 +65,11 @@ Owner, 2026-12-11: "we will push our converted weights on huggingface", "upload 
 | Variant | Repo @ revision | Fetches | Bytes |
 |---|---|---|---|
 | H3 int8 (`MiniMax-H3-int8`) | MiniMaxAI/MiniMax-H3 @ 1cc7549f (`source`, licence must_accept) | model_index.json, FL2VA/model_index.json, Ref2VA/{model_index.json, video_vae, audio_vae, tokenizer, processor} (45 files) | 11,044,150,876 |
-| | Janishar/MiniMax-H3-int8 @ 5b623857 | LICENSE, NOTICE, README.md, FL2VA/transformer, Ref2VA/{transformer, text_encoder} (56 files) | 129,589,679,942 |
+| | Janishar/MiniMax-H3-int8 @ f260fef0 | LICENSE, NOTICE, README.md, FL2VA/transformer, Ref2VA/{transformer, text_encoder} (56 files) | 129,589,679,942 |
 | | total (`source.bytes`) | 101 files; links FL2VA/{text_encoder, video_vae, audio_vae, tokenizer, processor} → ../Ref2VA/… as Base | 140,633,830,818 |
 | H3 Image int8 (`MiniMax-H3-Image-int8`) | MiniMaxAI/MiniMax-H3-Image @ 8ced6006 (`source`, licence must_accept) | model_index.json, modular_model_index.json, processor, scheduler, tokenizer, vae_diffusers (16 files) | 2,359,969,062 |
 | | Janishar/MiniMax-H3-Image-int8 @ d0e57c54 | LICENSE, NOTICE, README.md, transformer_diffusers (17 files) | 33,277,718,020 |
-| | Janishar/MiniMax-H3-int8 @ 5b623857, `dir: MiniMax-H3-int8` | Ref2VA/text_encoder (23 files), into H3 int8's folder | 35,539,342,843 |
+| | Janishar/MiniMax-H3-int8 @ f260fef0, `dir: MiniMax-H3-int8` | Ref2VA/text_encoder (23 files), into H3 int8's folder | 35,539,342,843 |
 | | total (`source.bytes`) | link text_encoder → ../MiniMax-H3-int8/Ref2VA/text_encoder | 71,177,029,925 |
 
 **H3 Image's text encoder.** The downloader has no fallback that fetches a linked folder from another repo under

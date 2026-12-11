@@ -75,7 +75,7 @@ variants:
                               "Ref2VA/audio_vae/*", "Ref2VA/tokenizer/*", "Ref2VA/processor/*"],
              licence: minimax-h3-community, must_accept: true, gated: false, bytes: 140633830818}
     sources:
-      - {repo: Janishar/MiniMax-H3-int8, revision: 5b62385741779e576d7f19910b95d187d1e8d771,
+      - {repo: Janishar/MiniMax-H3-int8, revision: f260fef08ebaab9784f42813204149f543a6532b,
          allow_patterns: [LICENSE, NOTICE, README.md, "FL2VA/transformer/*", "Ref2VA/transformer/*", "Ref2VA/text_encoder/*"],
          gated: false, bytes: 129589679942}
     links: {FL2VA/text_encoder: ../Ref2VA/text_encoder, FL2VA/video_vae: ../Ref2VA/video_vae,
