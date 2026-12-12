@@ -17,3 +17,8 @@ Playback moves it; the transport shows the time (`mx-tm`, "0:48 / 3:12"). Zoom (
 ## Themes
 
 The same rose in every theme (parchment too): it is the one colour the tracks never use.
+
+## Snap target (alpha.16 row 3; MixerBoard MX11b; drawn, not built)
+
+Clips, trims and range edges snap to the playhead (and to clip edges) while snapping is on; the `a1` snap line is drawn
+over the rose line, the dot still on top. See TimelineTools "Mixer snap".

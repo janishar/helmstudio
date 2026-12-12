@@ -111,3 +111,5 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   greyed "No box", Move up / Move down greyed at the ends, Delete ⌫); an edit-instruction row (Edit, Duplicate, Move to ›
   Change · Keep · Style change · Style keep with its own greyed "Here", Delete ⌫). Ids `caption.box.*`,
   `caption.row.*`, `caption.entry.*` (the edit lists, `+ Add` items `caption.entry.add.<type>`).
+- **Mixer ruler and empty lane** (alpha.16 row 3, MixerBoard MX11; drawn, not built): Snapping ✓ N, a rule, Zoom in
+  ⌘=, Zoom out ⌘−, Fit ⇧Z; the same items as the Timeline's ruler menu.
