@@ -12186,7 +12186,7 @@ export interface components {
             on: boolean;
             bands: components["schemas"]["MixEQBand"][];
         };
-        /** @description from 1.158: one RBJ biquad; cuts and notch ignore db; a shelf at Q 0.707 is the old slope 1 */
+        /** @description from 1.158: one RBJ biquad; cuts and notch ignore db; a shelf at Q 0.707 is the old slope 1; from 1.166 a cut's `slope` */
         MixEQBand: {
             /** @enum {string} */
             type: "bell" | "low_shelf" | "high_shelf" | "low_cut" | "high_cut" | "notch";
@@ -12194,7 +12194,13 @@ export interface components {
             db: number;
             q: number;
             on: boolean;
+            slope?: components["schemas"]["MixEQSlope"];
         };
+        /**
+         * @description from 1.166: a low or high cut's dB/oct (absent: 12; other types ignore it); 48 is four 12 dB biquads in series, the band's Q on the last, the others 0.707
+         * @enum {integer}
+         */
+        MixEQSlope: 12 | 48;
         /** @description new: -18 dB, 3:1, +0 dB */
         MixCompressor: {
             on: boolean;
@@ -12573,6 +12579,7 @@ export interface components {
                 db?: number;
                 q?: number;
                 on?: boolean;
+                slope?: components["schemas"]["MixEQSlope"];
             };
             reset?: boolean;
         } | {

@@ -62,7 +62,7 @@ def test_a_full_mix_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
         {"op": "route", "tracks": [tracks[2]["id"], tracks[3]["id"]], "to": "b3"},
         {"op": "route", "tracks": ["b3"], "to": "b4"},
         {"op": "send", "from": "b4", "bus": "b1", "set": {}},
-        {"op": "eq", "track": "master", "band": 8, "band_set": {"on": True, "hz": 16000}},
+        {"op": "eq", "track": "master", "band": 8, "band_set": {"on": True, "hz": 16000, "slope": 48}},
         {"op": "automation", "track": "b1", "lane": "fx:size", "points": [{"t": 0, "v": 80}, {"t": 2, "v": 150}]},
     ]  # fmt: skip
     tried = structured(mcp.tool("try_mix_edit", {"mix_id": mid, "base_revision": 1, "ops": ops}))
@@ -71,6 +71,7 @@ def test_a_full_mix_through_the_tools_alone(mcp, tmp_path):  # noqa: F811
     assert edited["revision"] == 2
     doc = structured(mcp.tool("show_mix", {"mix_id": mid}))["mix"]["doc"]
     assert doc["tracks"][0]["compressor"]["ratio"] == 4 and doc["master"]["lufs"] == -16
+    assert doc["master"]["eq"]["bands"][7]["slope"] == 48  # 1.166: a 48 dB/oct cut, rendered below
     assert doc["tracks"][0]["automation"]["volume"][1] == {"t": 1, "v": -3}
     assert [b["name"] for b in doc["buses"]] == ["Hall", "Wide", "Rhythm", "Band"] and doc["buses"][
         2

@@ -29,7 +29,7 @@ func TestUpgradeRendersTheSame(t *testing.T) {
 	if s := v.Sends["b1"]; s == nil || !s.On || s.SendDB != -18 || s.Pre || len(v.Automation["send:b1"]) != 2 || v.Automation["reverb"] != nil {
 		t.Fatalf("%+v %+v", v.Sends, v.Automation)
 	}
-	want := []Band{{"low_shelf", 80, -4.5, ShelfQ, true}, {"bell", 2500, 2.5, 1, true}, {"high_shelf", 12000, -1, ShelfQ, true}}
+	want := []Band{{"low_shelf", 80, -4.5, ShelfQ, true, 0}, {"bell", 2500, 2.5, 1, true, 0}, {"high_shelf", 12000, -1, ShelfQ, true, 0}}
 	if e := dr.EQ; !e.On || len(e.Bands) != 8 || !reflect.DeepEqual(e.Bands[:3], want) || !reflect.DeepEqual(e.Bands[3:], NewBands()[3:]) {
 		t.Fatalf("%+v", dr.EQ)
 	}

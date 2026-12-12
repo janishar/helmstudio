@@ -112,7 +112,7 @@ def test_the_mixer_cards():
         {"op": "route", "tracks": ["t3"], "to": None},
         {"op": "send", "from": "t1", "bus": "b1", "set": {"send_db": -12, "pre": True}},
         {"op": "send", "from": "t2", "bus": "b1", "set": None},
-        {"op": "eq", "track": "b1", "band": 3, "band_set": {"db": -3}},
+        {"op": "eq", "track": "b1", "band": 4, "band_set": {"q": 2, "slope": 48}},
         {"op": "bus_move", "id": "b1", "by": 1},
         {"op": "bus_delete", "id": "b3"},
         {"op": "bus_delete", "id": "b4"},
@@ -127,7 +127,7 @@ def test_the_mixer_cards():
         ("Bus", "level"),
         ("Route", "2 → group · 1 → Master"),
         ("Send", "−12 dB pre · off"),
-        ("EQ band", "3"),
+        ("EQ band", "4"),
         ("Move bus", "1"),
         ("Remove bus", "2"),
     ]

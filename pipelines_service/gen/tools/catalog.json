@@ -1864,6 +1864,14 @@
                   },
                   "on": {
                     "type": "boolean"
+                  },
+                  "slope": {
+                    "type": "integer",
+                    "enum": [
+                      12,
+                      48
+                    ],
+                    "description": "from 1.166: a low or high cut's dB/oct (absent: 12); 48 is four 12 dB biquads in series, q on the last"
                   }
                 }
               },

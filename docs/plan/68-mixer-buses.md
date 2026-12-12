@@ -400,3 +400,5 @@ Calls made while building (owner: "Your own decisions are accepted"):
     renders the stems as `send` does: an ungrouped track or a top-level group each.
 33. **Not built** (alpha.11's EQ reference, landed after this branch was cut): the 12 | 48 dB/oct cut `slope`
     (point 4c), vertical drag = Q on cuts and notch, Alt-drag for Q. Cut bands are 12 dB/oct only.
+    Built in alpha.16 row 1 (API 1.166): `slope` 12 | 48, 48 four biquads with the band's Q on the last (the others
+    0.707, owner-approved default), live and render; ↕ Q on cuts and notch, ⌥-drag Q on any band.

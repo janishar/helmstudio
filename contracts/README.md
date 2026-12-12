@@ -6236,7 +6236,9 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   document's takes by id (title, signed url, sound class, seconds, a song's sections); `duration_s` its last clip's end.
 - **The document** (`MixDoc`): `tracks[]` in order (at most **16**), each with `clips[]` (a take from `in` to `out`
   seconds playing from `at`, its level and fades), `gain_db`, `pan` (-100 to 100), `mute`, `solo`, a `stem` part and a
-  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (8 bands from 1.158),
+  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (8 bands from 1.158; from 1.166
+  a cut's `slope` 12 | 48 dB/oct, absent 12, 48 four 12 dB biquads in series with the band's Q on the last, the
+  others 0.707, live and in the render),
   `compressor`, `delay` (`time_ms`, or `note` synced to `bpm`), `limiter`; from 1.158 its `out` (a group; absent: the
   master) and `sends` (by FX bus id; the old `reverb` send); `automation` lanes (points `{t, v}`) `volume`, `pan`,
   `delay`, `send:<fx bus>`; `buses[]` (from 1.158; Mixer: buses); `master` (`gain_db`, `lufs` −14, −16, −9 or null
@@ -6376,7 +6378,8 @@ bus before is FX 1 "Reverb" on every mix.
   over what it has, another type from its defaults), `bus_move {id, by}`, `bus_delete {id}` (a group's tracks and
   groups go to its own out; an FX bus's sends and send lanes go), `route {tracks: [track or group ids], to: group |
   null}` (Group selected: `bus_add` then `route` in one call), `send {from, bus, set: {on, send_db, pre} | null}`,
-  `eq {track: track, group, FX bus or master, set?: {on} | null, band?: 1-8, band_set?, reset?}`; `compressor`,
+  `eq {track: track, group, FX bus or master, set?: {on} | null, band?: 1-8, band_set? (from 1.166 with `slope`),
+  reset?}`; `compressor`,
   `delay`, `limiter` take a group; `automation` a group or FX bus. Summaries: `Snare → Drums`, `Vocals send to Hall
   −18.0 dB pre-fader`, `New FX bus Wide (Chorus)`, `New group Drums`, `Vocals EQ band 5 Bell 350 Hz −3 dB`.
   `MixDiff.buses` by id.
