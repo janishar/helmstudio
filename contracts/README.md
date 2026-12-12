@@ -1588,7 +1588,8 @@ original take. The original always stays the clip's `take_id`; every fill render
   rendered to exactly `frames` frames at `fps`, video only (no sound: the clip's sound stays the original's, retimed
   as before). Frame k is at source time `in + k × (out − in) ÷ frames`, made from the two source frames around it at
   t between (both models take any t). Hidden from `GET /v1/studio/takes` (the Gallery's grid); counted under takes
-  in Storage; listed in the answers below.
+  in Storage; listed in the answers below. A workflow with a `vfi/fill` or `echo/fill` node runs only through Slow-mo:
+  never a "Use in…" offer, never listed in `GET /v1/studio/workflows` (as Upscale's).
 - **The clip's key**: Timeline `{frames, in, out, frames: rnd(hold × fps), fps}` (the sequence's fps); Magic `{frames,
   0, the shown take's duration, the block's length in frames, the board's fps}`. A clip **plays** the newest ready
   fill version of its take whose key matches its own exactly (model, frames, and in, out and fps within 1 ms);
