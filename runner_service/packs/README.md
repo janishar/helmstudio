@@ -269,7 +269,10 @@ Keys the core understands; anything else is ignored:
   as is; its progress then names one with `ctx.progress(step, of, phase, phase_id)`, and core.child's `phases`
   mapping may give `(text, phase id)`: MiniMax H3's generate), and `by_variant` (true: its cache key also holds its Model
   input's variant, for a stage whose output depends on it over components variants share: ltx/encode-guided encodes
-  the negative prompt on Dev only). A stage
+  the negative prompt on Dev only), and `fit_refs` (`[lo, hi]`, px: its references' short-side edges, as the
+  pipeline sizes their copies; `peak_gb`'s `refs_mp` sums them so; when the stage would not fit the memory budget,
+  core lowers hi in 128 px steps, never below lo, to the largest whose `peak_gb` fits, passes it as
+  `params["fit_refs"]` and notes it in `resolved.texts["<node>.refs"]`; minimax-h3-image/sample: [1024, 2048]). A stage
   with `uses` and no Model input loads from `core.pack.default_model` (the first variant at the model node's default
   precision): minimax/enhance.
   - `params`: name → a registry `paramSchema` without `name`, copied verbatim (`type` int | float | bool |
@@ -302,7 +305,8 @@ Keys the core understands; anything else is ignored:
   - `title` and `help` are what the Graph view's palette and node cards show (the core publishes them as is).
   - `peak_gb`: a Python expression over `mp` (megapixels of the nearest upstream Canvas, 0 without one),
     `images` (how many Image values the params of the stage, the params it `sees` and every node upstream of it hold), `mp_in`
-    (megapixels of the largest of them, 0 without), `frames` (the length an input carries as an int `frames`
+    (megapixels of the largest of them, 0 without), `refs_mp` (their megapixels summed, each short side brought into
+    the stage's `fit_refs` edges when it has them), `frames` (the length an input carries as an int `frames`
     attribute, such as a Latent after an auto length resolved; else the `frames` param of the nearest upstream node
     that has one, `"auto"` counting as its longest clip, 0 without; without a Canvas or a frames param a media value
     upstream gives `mp` and `frames`: a video take's size and frames, an audio part at 24 fps), `fps` (an input's

@@ -169,7 +169,12 @@ stages:
     # (its VAE copy at 1024²), the loads included, 14.4 with eight 384² references at 512² (robust pass: ~1.1 GB per
     # reference; so past ~10 small references the sample stage no longer fits the 52 GB budget and the run fails with
     # "does not fit in memory"); the old README's 16 MP run held ~4 GB more than at 4 MP
-    peak_gb: "4.5 + 0.3 * max(mp, 4.2) + 1.25 * images * max(1, min(mp_in, 4.2))"
+    # alpha.16 row 5: each reference counts its own VAE copy (refs_mp: its short side brought into 1024-2048, as
+    # before_encoder does), no longer every one at the largest's size; short of memory, the copies' high edge drops in
+    # 128 px steps (largest references first) to the largest that fits, never below 1024; the take says so
+    # (resolved.texts sample.refs)
+    peak_gb: "4.5 + 0.3 * max(mp, 4.2) + 1.25 * refs_mp"
+    fit_refs: [1024, 2048]
     stall_s: 600
   decode:
     title: Decode

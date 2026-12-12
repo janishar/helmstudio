@@ -300,3 +300,13 @@ def test_a_compute_entry_is_its_own_and_named_with_its_compute():
     res.get(baked, 1.0, 0, object, lora)
     res.after_run("keep_warm")
     assert set(res.entries) == {A, baked}  # the float16 plain copy went, the float32 one stays
+
+
+def test_admit_fit_takes_the_largest_peak_that_fits_else_refuses():
+    res, _ = manager()
+    res.get(A, 4, 0, object)
+    res.done()
+    assert res.admit_fit({}, [5, 4], set()) == 0 and list(res.entries) == [A]  # fits as is
+    assert res.admit_fit({B: 4}, [8, 6, 2], set()) == 1 and not res.entries  # A went: 6 left beside B
+    with pytest.raises(RunError, match="needs 13.0 GB more"):  # the last peak's refusal, as admit
+        res.admit_fit({B: 4}, [12, 9], set())
