@@ -12,3 +12,8 @@ What the Timeline draws while you trim, snap, blade or slip (timeline/lanes.tsx,
 All overlays ignore the pointer and sit above the clips (z 20; the ghost z 5). The consumer places them in lane pixels.
 
 The playhead (`tl-ph`) is a handle along its whole height (API 1.106, AudioFades frame 5): a 10px grab band (`phg`), the glow while held (`grab`) and a yellow readout (`phr`); see AudioFades.
+
+The Mixer uses the same snap line and tags (alpha.16 row 3, MixerBoard MX11b, MX11c): the line `sn-l` runs through the
+ruler, sections and lanes over the playhead (the playhead's dot stays visible); the tag sits in the ruler, 6px right
+of the line. A dragged clip is lifted (`sn-dr`) over a dashed `dash` ghost of where it was; a trimmed edge and a range
+handle being dragged turn `a1`.

@@ -31,3 +31,12 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - Sequences (TD2): each row starts with its first clip's picture, 48 × 27 with a 4px corner (`TimelineSummary.thumb_url`;
   an empty `s4` box when it has none), then the name over "size · fps · length · clips".
+
+## Mixer snap (alpha.16 row 3; MixerBoard MX11, MX11b, MX11c; drawn, not built)
+
+- The Mixer's player bar gets the Snapping toggle (`mx-sn`, the `tl-tg` look and magnet glyph) right before the zoom
+  group: on by default, N toggles, hold ⌘ while dragging to skip. The Mixer's ruler and empty lane get a right-click
+  menu: Snapping ✓ N, then Zoom in ⌘=, Zoom out ⌘−, Fit ⇧Z (as the Timeline's ruler menu).
+- What snaps: a dragged clip's start or end, a trimmed edge and a range edge (RG1) snap to the playhead and to every
+  clip's start and end on any track. The guide and tag are TimelineOverlays' (`sn-l` = `tl-snapl`, `sn-tag` =
+  `tl-tag ok` with the magnet and the time); with ⌘ held the tag shows the free time in `a2`, no guide.
