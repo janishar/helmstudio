@@ -86,6 +86,69 @@
               "components": []
             }
           ]
+        },
+        {
+          "id": "base-int8",
+          "title": "Base int8",
+          "dir": "MiniMax-H3-int8",
+          "presence": "present",
+          "bytes": 210331809046,
+          "precisions": [
+            "int8"
+          ],
+          "components": [
+            {
+              "component": "transformer_fl2va",
+              "from_variant": "base-int8",
+              "precisions": [
+                "int8"
+              ],
+              "bytes": 66280485936
+            },
+            {
+              "component": "transformer_ref2va",
+              "from_variant": "base-int8",
+              "precisions": [
+                "int8"
+              ],
+              "bytes": 66280485936
+            },
+            {
+              "component": "text_encoder",
+              "from_variant": "base-int8",
+              "precisions": [
+                "int8"
+              ],
+              "bytes": 66714912872
+            },
+            {
+              "component": "video_vae",
+              "from_variant": "base-int8",
+              "precisions": [
+                "fp32"
+              ],
+              "bytes": 10415548320
+            },
+            {
+              "component": "audio_vae",
+              "from_variant": "base-int8",
+              "precisions": [
+                "fp32"
+              ],
+              "bytes": 605429308
+            }
+          ],
+          "memory": [
+            {
+              "precision": "int8",
+              "peak_gb": 42.0,
+              "planned_at": {
+                "mp": 0.4147,
+                "frames": 124
+              },
+              "components": []
+            }
+          ]
         }
       ],
       "addons": [
@@ -95,7 +158,9 @@
           "tag": "v1.2 · 8 steps",
           "help": "For text, image and first-last to video. The Turbo preset needs it; Base only (not yet on Base fp8).",
           "dir": "MiniMax-H3-Turbo",
-          "variants": ["base"],
+          "variants": [
+            "base"
+          ],
           "presence": "present",
           "bytes": 1543291302,
           "source": {
@@ -116,7 +181,9 @@
           "tag": "v1.1 · 8 steps",
           "help": "For References. Turbo needs it when references are wired; Base only (not yet on Base fp8).",
           "dir": "MiniMax-H3-Turbo",
-          "variants": ["base"],
+          "variants": [
+            "base"
+          ],
           "presence": "missing",
           "source": {
             "repo": "lightx2v/Minimax-h3-Turbo",
@@ -136,7 +203,9 @@
           "tag": "v1.0 · 4 steps",
           "help": "For References. Base only.",
           "dir": "MiniMax-H3-Turbo",
-          "variants": ["base"],
+          "variants": [
+            "base"
+          ],
           "presence": "missing",
           "source": {
             "repo": "lightx2v/Minimax-h3-Turbo",
