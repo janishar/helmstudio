@@ -214,7 +214,7 @@ export function CaptionEditor({
         </button>
         <button
           type="button"
-          className="key sm"
+          className="key h-chip px-4 text-ui"
           disabled={!ok}
           onClick={() => onRun(JSON.stringify(JSON.parse(raw)))}
         >
