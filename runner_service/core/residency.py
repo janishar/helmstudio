@@ -171,6 +171,21 @@ class Residency:
         missing = sum(gb for k, gb in needs.items() if k not in self.entries)
         self._make_room(missing + peak_gb, later)
 
+    def admit_fit(self, needs: dict[tuple, float], peaks: list[float], later: set[tuple]) -> int:
+        """admit at the first of `peaks` (largest first) that fits, making room once; returns its index. RunError, as
+        admit, when even the last does not fit (model.yaml `fit_refs`: smaller references, smaller peaks)."""
+        try:
+            self.admit(needs, peaks[0], later)
+            return 0
+        except RunError:
+            if len(peaks) == 1:
+                raise
+        # the failed admit evicted all it could: what is left is the room
+        room = self.limit - self.used_gb - self._over() - sum(gb for k, gb in needs.items() if k not in self.entries)
+        i = next((i for i, p in enumerate(peaks) if p <= room), len(peaks) - 1)
+        self.admit(needs, peaks[i], later)
+        return i
+
     def get(self, key: tuple, gb: float, transient_gb: float, load: Callable[[], object], loras=None):
         """The loaded component `key`, loading it (with room for `gb` + the load-time transient) if needed. `loras`:
         what the hosts value lists as its baked LoRAs (names may change; the key does not)."""

@@ -225,3 +225,15 @@ H3 Image int8 t2i: 108.5 s total, peaks 26.5 / 37.0 GB (encode / sample) with th
     (I8 weight + `weight_scale`, the scale read by LTX's tensor_hook), failing
     `test_ltx_torch.py::test_int8_convrot_and_fp8_layouts_load_as_their_dequantized_selves`; it now requires the pack's
     rename to keep the scale.
+
+## Big references shrink to fit (alpha.16 row 5)
+
+H3 Image edits with several 2K references failed "does not fit in memory": the pipeline keeps each reference's VAE
+copy up to a 2048 short side (~5 GB each in sample), and the estimate charged every reference at the largest's size
+(the owner's panel: three 2048² sheets and a 2000 × 1118 Look counted as four sheets). Now sample's peak sums each
+copy at its own size (`refs_mp`, short side brought into model.yaml `fit_refs: [1024, 2048]`), and when it does not
+fit, core (graph.run, `Residency.admit_fit`) lowers the high edge in 128 px steps down to 1024 (the largest
+references shrink first) and takes the largest that fits; the pack resizes only that run's VAE copies (aspect kept)
+and the take says "References shrunk to N px to fit memory" (`resolved.texts["sample.refs"]`, no contract change).
+Still short at 1024: the old refusal. Every surface (Create, Magic, MCP, Assistant) runs through graph.run, so all get
+it. Not cached: a latent from shrunk references (the next run plans again).

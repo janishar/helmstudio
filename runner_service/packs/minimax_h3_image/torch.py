@@ -378,6 +378,15 @@ def output_size(canvas: dict, refs: list) -> tuple[int, int]:
     return canvas["width"], canvas["height"]
 
 
+def fit(images: list, short: int) -> list:
+    """The references' VAE copies with their short side at most `short` (graph.run's fit_refs), aspect kept, sides
+    multiples of 32 (before_encoder.bound_short_edge); smaller ones as they are."""
+    from diffusers.modular_pipelines.minimax_h3_image.before_encoder import bound_short_edge
+
+    sizes = [bound_short_edge(*img.size, 32, short, 32) for img in images]
+    return [img if img.size == size else img.resize(size, Image.LANCZOS) for img, size in zip(images, sizes)]
+
+
 def too_big(width: int, height: int) -> str | None:
     return f"at most {MAX_MP} MP ({width} × {height})" if width * height > MAX_MP * 2**20 else None
 
@@ -563,6 +572,8 @@ def sample(ctx, params: dict, inputs: dict) -> dict:
     seed = noise_seed(inputs["seed"], cond.refs)
     torch.manual_seed(seed)  # LCM's per-step noise comes from the global (device) RNG
     step = [0]
+    # short of memory (model.yaml fit_refs): smaller VAE copies of the references, for this run only
+    kw = {"reference_images": fit(cond.state.get("reference_images"), side)} if (side := params.get("fit_refs")) else {}
 
     def before(*_) -> None:
         ctx.check()
@@ -574,7 +585,9 @@ def sample(ctx, params: dict, inputs: dict) -> dict:
 
     hooks = [dit.register_forward_pre_hook(before), dit.register_forward_hook(after)]
     try:
-        state = render(state=cond.state, height=height, width=width, generator=torch.Generator().manual_seed(seed))
+        state = render(
+            state=cond.state, height=height, width=width, generator=torch.Generator().manual_seed(seed), **kw
+        )
     except ValueError as e:
         raise RunError(f"{ctx.node}: {e}") from e
     finally:

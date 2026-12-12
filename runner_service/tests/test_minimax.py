@@ -180,3 +180,45 @@ def test_cache_shed_keeps_small_results():
     c["small"], c["big"] = {"x": b"0" * 10}, {"x": b"0" * graph.Cache.SHED}
     c.shed()
     assert list(c) == ["small"]
+
+
+def test_each_reference_counts_its_own_vae_copy():
+    """The owner's failing panel: three 2048² sheets and a 2000 × 1118 Look (short side 1118, kept as is) cost their own
+    sizes, not four times the largest; a reference under 1024 counts at 1024 (the pipeline scales it up)."""
+    nodes, impls, schemas = workflow_graph()
+    sheet, look = (
+        {"take_id": "t", "key": "u/o/a.png", "width": w, "height": h} for w, h in ((2048, 2048), (2000, 1118))
+    )
+    nodes["encode"]["params"]["refs"] = [{"image": sheet}] * 3 + [{"image": look}]
+    impl, p = impls[nodes["sample"]["kind"]], nodes["sample"].get("params", {})
+    want = 4.5 + 0.3 * 4.2 + 1.25 * (3 * 2048 * 2048 + 2000 * 1118) / 1e6
+    assert graph.stage_peak(nodes, schemas, "sample", impl, p, {}) == pytest.approx(want)
+    nodes["encode"]["params"]["refs"] = [{"image": sheet | {"width": 512, "height": 512}}]
+    assert graph.stage_sizes(nodes, schemas, "sample", {}, impl.fit_refs)["refs_mp"] == pytest.approx(1024 * 1024 / 1e6)
+
+
+@pytest.mark.parametrize(("budget", "side"), [(30, 0), (20, 1664), (10, None)])
+def test_short_of_memory_the_references_shrink_down_to_1024_else_refuse(budget, side):
+    """alpha.16 row 5 (model.yaml fit_refs): four 2K references fit as they are, else shrink to the largest short side
+    (128 px steps) whose sample peak fits, never below 1024; at 1024 still short is the old refusal."""
+    nodes, impls, schemas = workflow_graph()
+    ref = {"take_id": "t", "key": "u/o/a.png", "width": 2048, "height": 2048}
+    nodes["encode"]["params"]["refs"] = [{"image": ref}] * 4
+    impl, p = impls[nodes["sample"]["kind"]], nodes["sample"].get("params", {})
+    sides = [0] + graph.fit_sides(nodes, schemas, "sample", impl.fit_refs)  # 0: as they are
+    assert sides[1] == 1920 and sides[-1] == 1024
+    peaks = [graph.stage_peak(nodes, schemas, "sample", impl, p, {}, short=s) for s in sides]
+    res = Residency(budget)
+    if side is None:
+        with pytest.raises(graph.RunError, match="does not fit in memory"):
+            res.admit_fit({}, peaks, set())
+    else:
+        assert sides[res.admit_fit({}, peaks, set())] == side
+
+
+def test_fit_shrinks_the_vae_copies_keeping_aspect():
+    from PIL import Image
+
+    wide, small = Image.new("RGB", (3072, 2048)), Image.new("RGB", (1024, 1024))
+    out = mm.fit([wide, small], 1536)
+    assert out[0].size == (2304, 1536) and out[1] is small

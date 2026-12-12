@@ -17,3 +17,9 @@ Measured 2026-11-19 (M-series 64 GB, torch 2.15 MPS, int8; `tests/test_minimax_g
   residency manager waits up to 10 s for it before evicting or failing, else sample's admission fails.
 - **A seed change** re-runs sample and decode only (the encoding is a small cached result; Cache.shed keeps it when
   memory is short). It re-runs enhance when enhance is on (its seed is an input).
+- **Big references shrink to fit** (alpha.16 row 5): the pipeline keeps a reference's VAE copy up to a 2048 short
+  side, so four 2K sheets add ~21 GB to sample. Sample's peak counts each copy at its own size (`refs_mp`, short side
+  brought into model.yaml `fit_refs: [1024, 2048]`), no longer every reference at the largest's. When sample would
+  not fit, core (graph.run, `Residency.admit_fit`) lowers the high edge in 128 px steps (largest references first) to
+  the largest that fits and the stage resizes the copies (`fit`, aspect kept: auto canvas follows the original first
+  reference); at 1024 still short is the old refusal. The note is `resolved.texts["sample.refs"]`; such a latent is not cached. The vision copy (1024) is unchanged.
