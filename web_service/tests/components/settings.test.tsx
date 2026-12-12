@@ -65,7 +65,7 @@ describe("settings nav", () => {
       within(nav)
         .getAllByRole("link")
         .map((l) => l.textContent),
-    ).toEqual(["Account", "Appearance", "Memory"]);
+    ).toEqual(["Account", "Appearance", "Memory", "Storage"]);
     expect(within(nav).getByRole("link", { name: "Account" }).getAttribute("aria-current")).toBe(
       "page",
     );

@@ -4,6 +4,7 @@ export type SettingsTab =
   | "account"
   | "appearance"
   | "memory"
+  | "storage"
   | "assistant"
   | "pipelines"
   | "providers"
@@ -20,6 +21,7 @@ export const GROUPS: [string, [SettingsTab, string][]][] = [
       ["account", "Account"],
       ["appearance", "Appearance"],
       ["memory", "Memory"],
+      ["storage", "Storage"],
     ],
   ],
   [
@@ -42,7 +44,7 @@ export const GROUPS: [string, [SettingsTab, string][]][] = [
 ];
 export const SETTINGS_TABS = GROUPS.flatMap(([, t]) => t.map(([id]) => id));
 /** The tabs only an admin sees (the rest are You). */
-export const ADMIN_TABS = new Set<SettingsTab>(SETTINGS_TABS.slice(3));
+export const ADMIN_TABS = new Set<SettingsTab>(GROUPS.slice(1).flatMap(([, t]) => t.map(([id]) => id)));
 /** A section's name ("API keys"). */
 export const tabLabel = (t: SettingsTab) =>
   GROUPS.flatMap(([, x]) => x).find(([id]) => id === t)![1];

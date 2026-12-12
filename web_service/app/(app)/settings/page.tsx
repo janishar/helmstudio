@@ -9,6 +9,7 @@ import { AssistantScreen } from "@/components/assistant/page";
 import { SettingsNav } from "@/components/hub";
 import { PluginsScreen } from "@/components/plugins/plugins";
 import { AccountSection, AppearanceSection, MemorySection } from "@/components/settings";
+import { StorageSection } from "@/components/storage";
 import { initial, serverApi } from "@/lib/server-api";
 import { ADMIN_TABS, tabLabel, tabOf } from "@/lib/settings-tabs";
 
@@ -33,6 +34,7 @@ export default async function SettingsPage({ searchParams }: Props) {
     account: () => <AccountSection />,
     appearance: () => <AppearanceSection />,
     memory: () => <MemorySection />,
+    storage: () => <StorageSection />,
     assistant: () => <AssistantScreen setup={setup !== undefined} />,
     pipelines: () => <InPipelines />,
     providers: () => <ProvidersAdmin />,

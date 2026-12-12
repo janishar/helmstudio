@@ -1,6 +1,6 @@
 "use client";
 // One Settings (plan 62 P5, RedesignHubSystem S1): Hub, System and Settings fold into /settings. Its nav: You (Account,
-// Appearance, Memory), AI (Assistant, In pipelines, Providers, Plugins) and Studio (Users, Hosts, API keys), each with
+// Appearance, Memory, Storage), AI (Assistant, In pipelines, Providers, Plugins) and Studio (Users, Hosts, API keys), each with
 // its count; anyone who is not an admin sees You only. A section is `?tab=`; /hub and /system redirect here.
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import {
   Bot,
   Brain,
   CircleUser,
+  HardDrive,
   KeyRound,
   Palette,
   Plug,
@@ -27,6 +28,7 @@ const TAB_ICON: Record<SettingsTab, LucideIcon> = {
   account: CircleUser,
   appearance: Palette,
   memory: Brain,
+  storage: HardDrive,
   assistant: Bot,
   pipelines: Workflow,
   providers: Cloud,
