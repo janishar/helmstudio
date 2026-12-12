@@ -219,6 +219,18 @@ func Run() error {
 			}
 			return reply, err
 		},
+		// measure or clear a host's disk use (API 1.167): 5 s
+		storageAsk: func(ctx context.Context, host string, req message.StorageRequest) (message.StorageReply, error) {
+			var reply message.StorageReply
+			body, _ := json.Marshal(req)
+			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			answer, err := natsConn.RequestWithContext(ctx, message.SubjectStorage+host, body)
+			if err == nil {
+				err = json.Unmarshal(answer.Data, &reply)
+			}
+			return reply, err
+		},
 	}
 	module.purge, module.putSettings = messaging.NatsPurge(client), messaging.NatsKVPut(client, "host_settings")
 	if module.store, err = objectStore(ctx, env); err != nil {

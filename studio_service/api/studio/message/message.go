@@ -499,6 +499,20 @@ const SubjectPluginKey = "runner.plugins.key."
 // runner.folders.check.<host> answers what each model folder path is there now.
 const SubjectFoldersCheck = "runner.folders.check."
 
+// SubjectStorage is a host's supervising runner's request/reply subject prefix (API 1.167): runner.storage.<host>
+// measures the host's disk use again, or clears its caches then measures; answered at once, worked in the background.
+const SubjectStorage = "runner.storage."
+
+// StorageRequest is req.runner.storage's request: action measure | clear.
+type StorageRequest struct {
+	Action string `json:"action"`
+}
+
+// StorageReply is its reply.
+type StorageReply struct {
+	Accepted bool `json:"accepted"`
+}
+
 // FoldersCheckRequest is req.runner.folders.check's request.
 type FoldersCheckRequest struct {
 	Paths []string `json:"paths"`
