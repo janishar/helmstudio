@@ -183,3 +183,7 @@ same paths. `packs/ltx/model.yaml`: Distilled fetches the upscaler, VAEs and dur
 (2.82 GB) and its transformer and the text encoder from ours (40.67 GB); Dev fetches its int8 transformer from ours
 (24.63 GB). The bf16 transformers and text encoder are no longer downloaded: int4 and bf16 (the Quality preset) then
 fail at load with "… is int8: bf16 needs the bf16 file" (§7.1) unless the bf16 files are placed by hand.
+
+§7.1 done 2026-12-13 (alpha.16 row 8): the bf16 files are the add-on `bf16_files` that `model.precision` bf16 and int4
+ask for (API 1.41, an add-on per value): greyed "bf16 files not downloaded" and refused by the run check without them;
+downloadable on Models.
