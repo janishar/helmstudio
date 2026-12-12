@@ -731,6 +731,16 @@
       "x": 12160,
       "y": 0,
       "page": "timeline"
+    },
+    "Storage.dc.html": {
+      "expand": "fill",
+      "h": 5900,
+      "is_interactive": true,
+      "title": "Settings \u00b7 Storage: disks, use by kind, measuring, Clear caches (plan 78)",
+      "w": 1440,
+      "x": 4560,
+      "y": 2400,
+      "page": "models-admin"
     }
   },
   "createdOnFiles": {
@@ -879,6 +889,7 @@
     "AdminAgents.dc.html",
     "ProvidersModels.dc.html",
     "Settings.dc.html",
+    "Storage.dc.html",
     "Assistant.dc.html",
     "Landing.dc.html",
     "SignIn.dc.html",

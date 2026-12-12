@@ -55,3 +55,10 @@ Appearance, under Theme: a second radio group, legend "Waveform · this device",
 (`s2`, 16/16/16/6, the `a1` ring and check when picked), each painted in its look in `a2`: "Wave" (the default, first)
 and "Bars". Applies at once, kept in this browser as the theme is; every real waveform (Create's player and variation
 cards, the Timeline's and Magic's audio, the Mixer's pills and Inspector) follows it.
+
+### Storage (plan 78, board Storage ST1-ST6; not built)
+
+You › Storage: the PageHeader "Storage" with when it was measured ("2 min ago") and a Measure chip (`RefreshCw`;
+admins); a Disks card (two disk cards side by side), the kind bar card, then the kinds as RowList rows (StorageBar).
+A user sees only "Your takes" and its rows, no Measure. Clear caches is a short Modal ("Clear caches?", what goes with
+its size, Cancel and a danger "Clear 0.4 GB").

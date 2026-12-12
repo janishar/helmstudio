@@ -177,6 +177,8 @@ The components here are static renditions of the app's own classes in `component
 - UpscaleDialog's peak bars (G17), ExportDialog's label and value rows (TD1), Sequences rows with a picture (TD2):
   see those pages. Dropped as built: G18 options as chips, G8 Fit ▾, Cards ↔, the `helm run` line for code shots.
 
+- **Storage** (plan 78, alpha.16 row 2; docs/mock/Storage.dc.html ST1–ST6; board, not built): StorageBar (kind bar, disk cards, size rows, measuring), SettingsNav (Storage under You), SettingsSection (Storage), RowList (size rows), ContextMenu (Storage rows).
+
 ## Plan 62 as built (rounds 1–2)
 
 Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the redesign ends with an "As built (plan 62, rounds 1–2)" section; it wins over that page's Redesign lines where they differ.
