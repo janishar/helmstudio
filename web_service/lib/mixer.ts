@@ -3,7 +3,7 @@
 // studio. Studio keeps the mix rules: the page sends ops and shows the mix studio answers (no local apply).
 import { ApiError, api, ok, type S } from "@/lib/api";
 import { desktop } from "@/lib/desktop";
-import { snapPoint } from "@/lib/timeline";
+import { MAGNET_PX, snapPoint } from "@/lib/timeline";
 
 export type Mix = S<"Mix">;
 export type MixDoc = S<"MixDoc">;
@@ -1008,9 +1008,6 @@ export function snapTime(t: number, bpm?: number): number {
 
 // ------------------------------------------------------------------ snapping (alpha.16 row 3, board MX11-MX11c)
 
-/** The Mixer's magnet reach on screen (px). */
-export const SNAP_PX = 8;
-
 /** What a dragged time snaps to: the playhead, the section markers and every clip's start and end on any track
  * (`skip`'s own aside: a small drag would snap back to it). */
 export const snapTargets = (d: MixDoc, playhead: number, skip?: string): number[] => [
@@ -1021,7 +1018,7 @@ export const snapTargets = (d: MixDoc, playhead: number, skip?: string): number[
   ),
 ];
 
-/** A dragged time on the magnet: the nearest target (with a bpm, the nearest beat too) within SNAP_PX, else null.
+/** A dragged time on the magnet: the nearest target (with a bpm, the nearest beat too) within MAGNET_PX (the Timeline's), else null.
  * `on` is the toggle with ⌘ held flipping it. The Timeline's snapPoint, with no frame grid. */
 export function magnet(
   t: number,
@@ -1033,7 +1030,7 @@ export function magnet(
   if (!on) return null;
   const beat = bpm ? 60 / bpm : 0;
   const list = beat ? [...targets, Math.round(t / beat) * beat] : targets;
-  const s = snapPoint(t, list, pps, { snap: () => NaN }, SNAP_PX); // NaN: nothing in reach
+  const s = snapPoint(t, list, pps, { snap: () => NaN }, MAGNET_PX); // NaN: nothing in reach
   return Number.isNaN(s) ? null : s;
 }
 

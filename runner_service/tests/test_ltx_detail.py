@@ -51,7 +51,7 @@ def test_the_detailer_is_an_optional_add_on_whose_published_source_has_no_dir(tm
 
     monkeypatch.setattr("config.MODELS", tmp_path)
     p = SimpleNamespace(spec=SPEC, component=lambda c: SPEC["components"][c])
-    assert packs.addons(p) == ["ic_lora", "distilled_lora"]
+    assert packs.addons(p) == ["ic_lora", "distilled_lora", "bf16_files"]
     assert models.addon_dest(p, "ic_lora") == tmp_path / "ltx-2.5/loras"
     out = models.addon_entry(p, "ic_lora")
     assert out["title"] == "Detailer" and out["presence"] == "missing" and "dir" not in out["source"]
@@ -92,10 +92,32 @@ def test_only_a_runner_that_runs_an_add_ons_variants_lists_it(monkeypatch):
 
     p = SimpleNamespace(spec=SPEC, component=lambda c: SPEC["components"][c], runtime="mlx")
     monkeypatch.setattr(models, "device", lambda pack: "mps")
-    assert models.listed_addons(p) == ["ic_lora", "distilled_lora"]
+    assert models.listed_addons(p) == ["ic_lora", "distilled_lora", "bf16_files"]
     p.runtime = "torch"
     monkeypatch.setattr(models, "device", lambda pack: "cuda")
     assert models.listed_addons(p) == []
+
+
+def test_bf16_and_int4_need_the_bf16_files(tmp_path, monkeypatch):
+    """alpha.16 (a download is int8 only, plan 72 §8): the model node's bf16 and int4 ask for the add-on `bf16_files`
+    (API 1.41, an add-on per value); int8 needs none; it is present once its files are there."""
+    from core import models
+
+    monkeypatch.setattr("config.MODELS", tmp_path)
+    pack = packs.Pack("ltx", LTX, SPEC, "mlx", None, "")
+    precision = next(x for x in packs.model_schema(pack)["params"] if x["name"] == "precision")
+    assert [packs.value_addons(precision, v, ()) for v in ("int8", "int4", "bf16")] == [
+        [],
+        ["bf16_files"],
+        ["bf16_files"],
+    ]
+    p = SimpleNamespace(spec=SPEC, component=lambda c: SPEC["components"][c])
+    out = models.addon_entry(p, "bf16_files")
+    assert (out["title"], out["presence"], out["variants"]) == ("bf16 files", "missing", ["distilled", "dev"])
+    for g in SPEC["components"]["bf16_files"]["files"]:
+        (tmp_path / "ltx-2.5" / g).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "ltx-2.5" / g).write_bytes(b"x")
+    assert models.addon_entry(p, "bf16_files")["presence"] == "present"
 
 
 def test_distill_needs_the_add_on_without_loading_it():

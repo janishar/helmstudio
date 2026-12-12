@@ -110,7 +110,7 @@ export const RATES: [number, number, number][] = [
   [59.94, 60000, 1001],
   [60, 60, 1],
 ];
-export const MAGNET_PX = 6;
+export const MAGNET_PX = 8; // the Timeline's and the Mixer's snap reach on screen (API 1.166.1; 6 before)
 export const IMAGE_HOLD_S = 3;
 export const MAX_AUDIO_TRACKS = 8;
 /** 1.106: ducking's default amount, its picks, the ease each side of a line (s) */

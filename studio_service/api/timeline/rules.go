@@ -14,7 +14,7 @@ import (
 
 // Caps (contracts/README.md, Timeline).
 const (
-	MagnetPx       = 6   // an edge lands on a cut within this many screen pixels
+	MagnetPx       = 8   // an edge lands on a cut within this many screen pixels (API 1.166.1; 6 before)
 	ImageHoldS     = 3.0 // an image take added to V1 holds this long
 	MaxAudioTracks = 8
 	MaxClips       = 1000

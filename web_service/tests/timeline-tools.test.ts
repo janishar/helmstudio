@@ -86,7 +86,7 @@ it("Trim's grab zones: the cut rolls, an edge ripples, the body slips", () => {
   expect(trimZone(10, 24, true, true)).toBe("body"); // a narrow clip keeps a body
 });
 
-it("snaps to the nearest point within 6 px and names it; off: the frame only", () => {
+it("snaps to the nearest point within 8 px and names it; off: the frame only", () => {
   const pts = [
     { t: 2, kind: "cut" as const },
     { t: 3, kind: "cut" as const },
@@ -95,6 +95,7 @@ it("snaps to the nearest point within 6 px and names it; off: the frame only", (
   ];
   expect(snapTo(3.1, pts, 40, g, true)).toEqual({ t: 3, to: { t: 3, kind: "playhead" } });
   expect(snapTo(4.9, pts, 40, g, true).to?.kind).toBe("marker");
+  expect(snapTo(3.175, pts, 40, g, true).t).toBe(3); // 7 px
   expect(snapTo(4, pts, 40, g, true)).toEqual({ t: 4, to: null });
   expect(snapTo(3.1, pts, 40, g, false)).toEqual({ t: g.snap(3.1), to: null });
 });
