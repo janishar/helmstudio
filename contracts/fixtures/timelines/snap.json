@@ -160,7 +160,7 @@
   },
   "cases": [
     {
-      "description": "within 6 px of a cut: on the cut (the dragged clip's own edges are not cuts)",
+      "description": "within 8 px of a cut: on the cut (the dragged clip's own edges are not cuts)",
       "document": {
         "target": {
           "width": 256,
@@ -245,7 +245,7 @@
       }
     },
     {
-      "description": "farther: on the nearest frame",
+      "description": "farther (9 px): on the nearest frame",
       "document": {
         "target": {
           "width": 256,
@@ -323,14 +323,14 @@
         "frames": 133
       },
       "exclude": "c",
-      "t": 2.1116666666666664,
+      "t": 2.1316666666666664,
       "px_per_s": 100,
       "expect": {
         "to": 2.125
       }
     },
     {
-      "description": "zoomed out, the same distance is within 6 px",
+      "description": "zoomed out, the same distance is within 8 px",
       "document": {
         "target": {
           "width": 256,
@@ -408,7 +408,7 @@
         "frames": 133
       },
       "exclude": "c",
-      "t": 2.1116666666666664,
+      "t": 2.1316666666666664,
       "px_per_s": 50,
       "expect": {
         "to": 2.0416666666666665
@@ -841,7 +841,7 @@
       }
     },
     {
-      "description": "1.50: a range out point within 6 px wins over a farther cut",
+      "description": "1.50: a range out point within 8 px wins over a farther cut",
       "document": {
         "target": {
           "width": 256,
@@ -930,7 +930,7 @@
       }
     },
     {
-      "description": "1.50: a point past 6 px is not taken: the nearest frame",
+      "description": "1.50: a point past 8 px (9 px) is not taken: the nearest frame",
       "document": {
         "target": {
           "width": 256,
@@ -1008,7 +1008,7 @@
         "frames": 133
       },
       "exclude": "c",
-      "t": 3.1,
+      "t": 3.09,
       "points": [
         3.0
       ],

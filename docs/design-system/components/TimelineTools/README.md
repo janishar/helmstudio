@@ -41,5 +41,5 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   clip's start and end on any track. The guide and tag are TimelineOverlays' (`sn-l` = `tl-snapl`, `sn-tag` =
   `tl-tag ok` with the magnet and the time); with ⌘ held the tag shows the free time in `a2`, no guide.
 - Built: the toggle is `tl-tg` itself (item `ruler.snapping`, shared by the button, N and the ruler menu), remembered
-  in this browser (`mixer-snap`). Reach 8px on screen (the Timeline's is 6px, `MAGNET_PX`); section markers count, and
+  in this browser (`mixer-snap`). Reach 8px on screen, as the Timeline's (`MAGNET_PX`); section markers count, and
   with a bpm the nearest beat; the nearest target wins (the Timeline's `snapPoint`).

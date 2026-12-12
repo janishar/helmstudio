@@ -5026,8 +5026,8 @@ Numbers in fixtures compare by value (1 = 1.0).
   name?, color?}` puts one (a known id is replaced whole), `remove_marker {id}` (`unknown_marker`). An edit that
   leaves one past the end is refused (`marker_past_end`).
 - **Snapping** (`snap_point`): a dragged edge or audio clip start lands on the nearest **cut** (0 and every clip's start
-  and end on every track, the dragged clip's own excluded; a tie: the earlier cut) when it is within 6 screen pixels
-  (`|cut − t| × px_per_s ≤ 6`), else on its frame. Moving a V1 clip reorders by midpoint (`drop_index`: the count of
+  and end on every track, the dragged clip's own excluded; a tie: the earlier cut) when it is within 8 screen pixels
+  (`|cut − t| × px_per_s ≤ 8`; 6 before 1.166.1), else on its frame. Moving a V1 clip reorders by midpoint (`drop_index`: the count of
   other clips whose midpoint is before the dragged one's, in frames). Interaction constants (the old element): trim
   handle 7 px, drag starts after 3 px; keys `[` / `]` trim a frame (shift: reverse), Alt+arrows move, Delete removes,
   Cmd+Z / Shift+Cmd+Z undo / redo, Space plays, arrows step a frame (shift: 1 s). From 1.50 (plan 23): the playhead,
