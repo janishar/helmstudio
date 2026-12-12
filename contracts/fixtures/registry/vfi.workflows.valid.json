@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "torch",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner torch 0.3.0",
+  "workflows": [
+    {
+      "id": "fill",
+      "title": "Slow-mo fill",
+      "family": "vfi",
+      "env": "torch",
+      "media": "video",
+      "nodes": {
+        "model": {
+          "kind": "vfi/model",
+          "params": {
+            "variant": "rife-4-25",
+            "precision": "fp16"
+          }
+        },
+        "fill": {
+          "kind": "vfi/fill",
+          "in": {
+            "model": "model.model"
+          },
+          "params": {
+            "source": null,
+            "frames": 240,
+            "fps": 24,
+            "scale": "auto"
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "fill.video"
+          }
+        }
+      }
+    }
+  ]
+}

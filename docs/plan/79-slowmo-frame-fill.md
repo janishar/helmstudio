@@ -246,3 +246,18 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
    and `fill` are read from the take's `made_with` (as `upscale_of`).
 5. **`FillRequest` names the session's owner** with `timeline_id` or `board_id` (the run goes in that session, so the
    editor's event stream shows its progress), as Upscale's `timeline`.
+6. **The vfi pack runs on the torch runner** (`runtimes.torch`, `torch.py`, in-process), not `native` as §5 wrote:
+   in-process torch is the torch runner's (an NVIDIA host always runs `torch`, `native` only with SGLang or zonos3).
+   Both checkpoints are torch.save files, loaded by the pack's own `load_component`; the core's weight suffixes gain
+   `.pkl` (RIFE's `flownet.pkl`). The stage takes its span as the `source` media's trim (`in`, `out`), so the 20 s cap
+   is the core's own `max_s` on the span.
+7. **RIFE weights: no `source` yet.** Upstream ships 4.25 on Google Drive only, which the downloader cannot fetch, and
+   the owner's HF mirror (open point 2a) is not approved: the variant's folder is `RIFE` (where the 4.25 release folder
+   already sits on this Mac) and Models shows it present or not; a download needs point 2.
+8. **GIMM-VFI-R is declared, not vendored.** Its source is not on this machine and fetching it was outside this build's
+   limits (no outside calls): the variant (`GSean/GIMM-VFI` at `main`, to pin at the first download; `licence: gimm`,
+   S-Lab non-commercial, `must_accept`) is on Models, its weights folder `GIMM-VFI`, and a gimm run fails `GIMM-VFI is
+   not in this build yet` (the clip shows Fill failed with that reason). Vendoring it (with the pure PyTorch warp and
+   correlation) is left open.
+9. **RIFE computes in float32 on Metal, fp16 on NVIDIA**; the model node's precision reads fp16 (not a choice) as the
+   core offers no fp32 precision.

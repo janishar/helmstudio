@@ -77,6 +77,32 @@
       }
     },
     {
+      "id": "echo-fill",
+      "title": "Slow-mo fill (fake)",
+      "family": "echo",
+      "env": "fake",
+      "media": "video",
+      "nodes": {
+        "fill": {
+          "kind": "echo/fill",
+          "params": {
+            "source": null,
+            "frames": 240,
+            "fps": 24,
+            "model": "rife",
+            "fail": false,
+            "delay_ms": 300
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "fill.video"
+          }
+        }
+      }
+    },
+    {
       "id": "echo-image-to-video",
       "title": "Echo image to video",
       "family": "echo",
