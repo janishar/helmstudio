@@ -2964,6 +2964,252 @@
           "type": "boolean",
           "description": "from API 1.16: a Hub token file is present on this host (RUNNER_HF_TOKEN_FILE exists and is not empty); the token itself is never published"
         },
+        "storage": {
+          "type": "object",
+          "required": [
+            "measuring",
+            "disks"
+          ],
+          "additionalProperties": false,
+          "description": "from API 1.167 (contracts/README.md, Storage; plan 78): the host's disk use, only on the supervising runner's key (RUNNER_PLUGINS on, one per host). Measured at start and on req.runner.storage {action: measure}, in the background (never the run loop): lstat walks that never follow a symlink (a linked folder counts on its target's drive), with a time limit. While `measuring`, the parts not counted yet are absent (disks come first). Paths are written with the home directory as ~. Sizes are allocated bytes (st_blocks × 512).",
+          "properties": {
+            "measured_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "when the last full measure ended"
+            },
+            "measuring": {
+              "type": "boolean"
+            },
+            "disks": {
+              "type": "array",
+              "maxItems": 16,
+              "description": "each volume holding a models folder, the cache or the app's files, the system volume first",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "root",
+                  "connected"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "`This Mac` for the system volume on macOS, /Volumes/<X> → X, else the mount point"
+                  },
+                  "root": {
+                    "type": "string",
+                    "maxLength": 400
+                  },
+                  "connected": {
+                    "type": "boolean"
+                  },
+                  "total_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "free_bytes": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "app_bytes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "helmstudio's bytes on this volume (models, caches, app); absent while measuring"
+                  }
+                }
+              }
+            },
+            "models": {
+              "type": "object",
+              "required": [
+                "bytes",
+                "disks",
+                "items",
+                "other"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "disks": {
+                  "type": "array",
+                  "maxItems": 16,
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "disk",
+                      "bytes",
+                      "here",
+                      "connected"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "disk": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "here": {
+                        "type": "boolean",
+                        "description": "the first models folder's own volume"
+                      },
+                      "connected": {
+                        "type": "boolean",
+                        "description": "false: unplugged, bytes from the models key's last sizes"
+                      }
+                    }
+                  }
+                },
+                "items": {
+                  "type": "array",
+                  "maxItems": 500,
+                  "description": "model folders a published model owns, biggest first",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "model",
+                      "title",
+                      "bytes",
+                      "disk",
+                      "here",
+                      "connected"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "model": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$"
+                      },
+                      "variant": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "bytes": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "disk": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "here": {
+                        "type": "boolean"
+                      },
+                      "connected": {
+                        "type": "boolean"
+                      },
+                      "path": {
+                        "type": "string",
+                        "maxLength": 400
+                      }
+                    }
+                  }
+                },
+                "other": {
+                  "type": "object",
+                  "required": [
+                    "count",
+                    "bytes"
+                  ],
+                  "additionalProperties": false,
+                  "description": "top-level folders of the models folders no published model owns (LoRA folders are helmstudio's)",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "bytes": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "path": {
+                      "type": "string",
+                      "maxLength": 400
+                    }
+                  }
+                }
+              }
+            },
+            "caches": {
+              "type": "object",
+              "required": [
+                "bytes",
+                "loras",
+                "downloads"
+              ],
+              "additionalProperties": false,
+              "description": "RUNNER_CACHE without the model hashes: what Clear caches deletes",
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "loras": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "downloads": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 400
+                }
+              }
+            },
+            "app": {
+              "type": "object",
+              "required": [
+                "bytes"
+              ],
+              "additionalProperties": false,
+              "description": "the Mac app's files (HELMSTUDIO_HOME, HELMSTUDIO_VM, HELMSTUDIO_APP given by the desktop app); absent when none is set",
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "home + vm + bundle (studio shows the VM net of takes and the database)"
+                },
+                "home": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "envs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "of home"
+                },
+                "vm": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "bundle": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "path": {
+                  "type": "string",
+                  "maxLength": 400
+                }
+              }
+            }
+          }
+        },
         "policy": {
           "type": "object",
           "required": [

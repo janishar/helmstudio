@@ -161,6 +161,7 @@
       "plan_run",
       "models",
       "hosts",
+      "storage",
       "search_takes",
       "list_places",
       "get_take",
@@ -173,6 +174,7 @@
       "custom_nodes",
       "model_sources",
       "model_jobs",
+      "clear_caches",
       "use_skill",
       "read_skill_file",
       "read_model_guide",
@@ -546,6 +548,38 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/model_jobs/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "storage"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/storage/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "clear_caches"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/clear_caches/input"
        }
       }
      }
@@ -1556,6 +1590,7 @@
       "plan_run",
       "models",
       "hosts",
+      "storage",
       "search_takes",
       "list_places",
       "get_take",
@@ -1568,6 +1603,7 @@
       "custom_nodes",
       "model_sources",
       "model_jobs",
+      "clear_caches",
       "use_skill",
       "read_skill_file",
       "read_model_guide",
@@ -1994,6 +2030,44 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/model_jobs/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "storage"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/storage/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "clear_caches"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/clear_caches/output"
        }
       }
      }

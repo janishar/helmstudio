@@ -944,6 +944,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disk use (Settings › You › Storage)
+         * @description From 1.167 (plan 78; contracts/README.md, Storage). Everyone: `takes`, read live from the database (ready,
+         *     not deleted): the caller's own under row-level security; for an admin every user's. `deleted` only when soft
+         *     deleted takes wait for the sweep. Admin only (absent for anyone else): `database_bytes`
+         *     (`pg_database_size`) and `hosts`, one per host whose supervising runner (RUNNER_PLUGINS on) published a
+         *     `storage` report on its hosts key, macOS hosts first, then by name. Sizes are bytes (the page shows decimal
+         *     GB). Nothing is measured by this call: an admin asks with `POST /v1/studio/admin/storage/measure` (the page
+         *     does on open when `measured_at` is over an hour old, and on Measure) and reads again as the hosts key changes.
+         */
+        get: operations["studioStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/takes": {
         parameters: {
             query?: never;
@@ -3095,6 +3121,54 @@ export interface paths {
          */
         put: operations["studioAdminPutHostFolders"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/admin/storage/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure the disk use of one host, or of every host
+         * @description From 1.167 (contracts/README.md, Storage). Admin only (403). Studio asks each host's supervising runner
+         *     (`req.runner.storage` `{action: measure}`, 5 s); the runner answers at once and measures in the background
+         *     (never in the run loop, symlinks not followed, a time limit), rewriting its hosts key's `storage` as each part
+         *     lands (`measuring` true until the last). `host` absent = every host with a `storage` report. 404 for a host
+         *     with no present hosts key; 503 `<host> is offline` (no runner answered).
+         */
+        post: operations["studioAdminStorageMeasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/admin/storage/clear-caches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear a host's caches (LoRA copies and download leftovers)
+         * @description From 1.167 (contracts/README.md, Storage). Admin only (403). Studio asks the host's supervising runner
+         *     (`req.runner.storage` `{action: clear}`, 5 s); it deletes, in the background, only what comes back by itself:
+         *     the LoRA copies (RUNNER_CACHE/loras, a LoRA in use by the running run kept) and the download leftovers
+         *     (RUNNER_CACHE/hf-xet). Never model files and never the model hashes. Then it measures again. 404 for a host
+         *     with no present hosts key; 503 `<host> is offline`.
+         */
+        post: operations["studioAdminStorageClearCaches"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10039,6 +10113,120 @@ export interface components {
                 state: "asked" | "after_run";
             }[];
         };
+        Storage: {
+            takes: components["schemas"]["StorageTakes"];
+            /** @description admin only: pg_database_size of studio's database */
+            database_bytes?: number;
+            /** @description admin only: one per host with a `storage` report, macOS hosts first, then by name. Takes & media and Database belong to the first (the page shows them in its section) */
+            hosts?: components["schemas"]["HostStorage"][];
+        };
+        /** @description ready, not deleted takes: the caller's; for an admin every user's */
+        StorageTakes: {
+            /** @description takes (thumbnails not counted) */
+            count: number;
+            /** @description every kind, thumbnails included */
+            bytes: number;
+            /** @description always the four, in this order: video, audio (mix renders included), image, thumbnails (posters, thumbs, SVGs and scores stored beside takes: count = the takes that have one) */
+            kinds: {
+                /** @enum {string} */
+                kind: "video" | "audio" | "image" | "thumbnails";
+                count: number;
+                bytes: number;
+            }[];
+            /** @description soft deleted takes the sweep has not removed yet ("Deleted, not yet freed"); absent when none */
+            deleted?: {
+                count: number;
+                bytes: number;
+            };
+        };
+        /** @description a host's `storage` report (registry.schema.json $defs/host `storage`) as studio passes it on, plus `online` and the app's net size. A part not measured yet (`measuring`, a first measure) is absent */
+        HostStorage: {
+            host: string;
+            /** @description its hosts key is fresh (30 s); an offline host shows its last report */
+            online?: boolean;
+            /**
+             * Format: date-time
+             * @description when the last full measure ended; absent before the first
+             */
+            measured_at?: string;
+            measuring: boolean;
+            disks: {
+                /** @description `This Mac` for the system volume on macOS, the drive's name under /Volumes, else the mount point */
+                name: string;
+                /** @description its mount point */
+                root: string;
+                connected: boolean;
+                total_bytes?: number;
+                free_bytes?: number;
+                /** @description helmstudio's bytes on this drive (models, caches, app); absent while measuring */
+                app_bytes?: number;
+            }[];
+            models?: {
+                /** @description every model folder, on every drive (linked ones counted on their drive, once) */
+                bytes: number;
+                /** @description by drive, the models folder's own drive first (`here`) */
+                disks: {
+                    disk: string;
+                    bytes: number;
+                    here: boolean;
+                    /** @description false: unplugged, bytes from the registry's last sizes */
+                    connected: boolean;
+                }[];
+                /** @description each model folder a published model owns, biggest first */
+                items: {
+                    model: string;
+                    variant?: string;
+                    /** @description the model's title, with the variant's when it has several (`MiniMax H3 · int8`) */
+                    title: string;
+                    bytes: number;
+                    disk: string;
+                    here: boolean;
+                    connected: boolean;
+                    /** @description the folder, home written ~ (Show in Finder) */
+                    path?: string;
+                }[];
+                /** @description folders in the models folders no published model owns ("Not helmstudio's"); never deleted from here */
+                other: {
+                    count: number;
+                    bytes: number;
+                    /** @description the models folder that holds them (Show in Finder) */
+                    path?: string;
+                };
+            };
+            /** @description what Clear caches deletes (model hashes not counted) */
+            caches?: {
+                bytes: number;
+                loras: number;
+                downloads: number;
+                path?: string;
+            };
+            /** @description the Mac app's files, when the runner can see them (absent elsewhere) */
+            app?: {
+                /** @description home + bundle + the VM net of takes and the database (first host only): never counted twice */
+                bytes: number;
+                /** @description HELMSTUDIO_HOME (envs, python, logs) */
+                home?: number;
+                /** @description of home: the runner envs */
+                envs?: number;
+                /** @description the VM disk's allocated blocks (not its cap), takes and database included */
+                vm?: number;
+                bundle?: number;
+                path?: string;
+            };
+            /** @description helmstudio on every drive: models + caches + app (+ takes and database on the first host); absent while measuring */
+            bytes?: number;
+        };
+        StorageMeasure: {
+            /** @description absent: every host with a storage report */
+            host?: string;
+        };
+        StorageClear: {
+            host: string;
+        };
+        StorageAsked: {
+            /** @description the hosts asked */
+            hosts: string[];
+        };
         ImportTakeCreate: {
             /**
              * Format: uuid
@@ -15268,6 +15456,28 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    studioStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description storage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Storage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     studioListTakes: {
         parameters: {
             query?: {
@@ -18237,6 +18447,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HostSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminStorageMeasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StorageMeasure"];
+            };
+        };
+        responses: {
+            /** @description asked */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageAsked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminStorageClearCaches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageClear"];
+            };
+        };
+        responses: {
+            /** @description asked */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageAsked"];
                 };
             };
             401: components["responses"]["Unauthorized"];

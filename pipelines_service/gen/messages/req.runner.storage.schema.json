@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/req.runner.storage.schema.json",
+  "title": "NATS request/reply runner.storage.<host> (studio → the host's supervising runner)",
+  "description": "From API 1.167 (contracts/README.md, Storage; plan 78). Core NATS request/reply on subject `runner.storage.<host>` (no queue group: the one runner of that host with RUNNER_PLUGINS on, as runner.folders.check), bare JSON. `measure`: measure the host's disk use again; `clear`: delete the LoRA copies and the download leftovers of RUNNER_CACHE (never model files, never the model hashes), then measure. The runner answers at once and works in the background, rewriting its hosts key's `storage`; a measure asked while one runs is folded into it. Studio waits 5 s (no answer: 503 `<host> is offline`).",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["action"],
+      "additionalProperties": false,
+      "properties": {
+        "action": {"enum": ["measure", "clear"]}
+      }
+    },
+    "reply": {
+      "type": "object",
+      "required": ["accepted"],
+      "additionalProperties": false,
+      "properties": {
+        "accepted": {"type": "boolean"}
+      }
+    }
+  }
+}
