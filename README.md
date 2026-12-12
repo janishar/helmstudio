@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.14: YuE2 songs</strong>, turning a model off, and FLAC and larger audio uploads.
+  <strong>New in alpha.15: Ideogram 4.6</strong>, int8 weights on disk for MiniMax H3 and LTX-2.5, and a Length cap for YuE2.
 </p>
 
 <p align="center">

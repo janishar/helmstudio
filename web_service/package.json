@@ -1,6 +1,6 @@
 {
   "name": "web_service",
-  "version": "0.1.0-alpha.14",
+  "version": "0.1.0-alpha.15",
   "private": true,
   "scripts": {
     "wasm": "node -e \"require('fs').cpSync('node_modules/pdfjs-dist/wasm', 'public/pdfjs/wasm', { recursive: true })\"",
