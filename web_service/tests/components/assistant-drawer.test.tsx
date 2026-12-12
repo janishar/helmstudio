@@ -1705,6 +1705,28 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(posts).toEqual([{ kind: "stop", client_id: ME }]));
   });
 
+  it("Stop (plan 80 P1) drops an await at once: still_running, the results post, the run goes on", async () => {
+    const posts = serve({
+      existing: thread({ client_id: ME }),
+      entries: [entry(1, { kind: "user", text: "Make shot 2" })],
+      extraGet: {
+        "/v1/studio/runs/{run_id}": () => ({ data: { id: "r1", status: "running", outputs: [] } }),
+      },
+    });
+    await openDrawer();
+    await waitFor(() => expect(onEvent).not.toBeNull());
+    park([
+      { id: id(1), name: "await", args: { what: "run", id: "r1" } },
+      { id: id(2), name: "navigate", args: { to: "/gallery" } },
+    ]);
+    await screen.findByText(/Waiting for run/);
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(posts.some((p) => p.kind === "results")).toBe(true));
+    const r = posts.find((p) => p.kind === "results") as { results: S<"AssistantActionResult">[] };
+    expect(r.results.map((x) => x.status)).toEqual(["still_running", "did_not_run"]);
+    expect(api.POST).not.toHaveBeenCalledWith("/v1/studio/runs/{run_id}/cancel", expect.anything());
+  });
+
   it("Stopping… (board frame 15): chip, bubble and Stop read it at once, focus to the box, until idle", async () => {
     const posts = serveSteer([entry(1, { kind: "user", text: "Make it blue hour" })]);
     await openDrawer();

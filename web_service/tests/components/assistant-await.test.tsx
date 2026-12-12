@@ -94,6 +94,28 @@ describe("await", () => {
     });
   });
 
+  it("Stop (plan 80) drops the wait at once; the run is not touched", async () => {
+    vi.useFakeTimers();
+    const get = answer("GET", { "/v1/studio/runs/{run_id}": () => run("running") });
+    const c = new AbortController();
+    const p = awaitIt({ what: "run", id: "r1" }, () => undefined, 600_000, c.signal);
+    await vi.advanceTimersByTimeAsync(3000);
+    const calls = get.mock.calls.length;
+    c.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await p).toEqual({ status: "still_running", text: "Stopped · it runs on" });
+    expect(get.mock.calls.length).toBe(calls);
+  });
+
+  it("Stop drops a wait for a hidden tab too", async () => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    answer("GET", { "/v1/studio/runs/{run_id}": () => run("running") });
+    const c = new AbortController();
+    const p = awaitIt({ what: "run", id: "r1" }, () => undefined, 600_000, c.signal);
+    c.abort();
+    expect(await p).toMatchObject({ status: "still_running" });
+  });
+
   it("a hidden tab waits until it is shown, and the time hidden does not count", async () => {
     vi.useFakeTimers();
     Object.defineProperty(document, "hidden", { value: true, configurable: true });

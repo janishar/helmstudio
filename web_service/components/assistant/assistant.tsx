@@ -103,7 +103,13 @@ import {
   type ThreadView,
 } from "@/lib/assistant";
 import { followEvents } from "@/lib/runs";
-import { Registry, awaitIt, navigateTo, undoRuns } from "@/components/assistant/tools";
+import {
+  AWAIT_CAP_MS,
+  Registry,
+  awaitIt,
+  navigateTo,
+  undoRuns,
+} from "@/components/assistant/tools";
 import { Options, Refs } from "@/components/assistant/answer";
 import { atQuery, liveOptions, refText, splitOptions, withPicks } from "@/lib/answer-refs";
 import { mod, openMenu, type Item } from "@/components/context-menu";
@@ -216,6 +222,8 @@ export function useAssistant(me: S<"User"> | null) {
   const stop = useRef(false);
   // Stop pressed while the turn works: its next park, if it parks before ending, runs nothing
   const stopNext = useRef(false);
+  // the await in flight (plan 80): Stop drops it at once, the run goes on
+  const awaiting = useRef<AbortController | null>(null);
   const threadId = view?.thread.id;
   useEffect(() => {
     threadRef.current = threadId;
@@ -225,7 +233,15 @@ export function useAssistant(me: S<"User"> | null) {
     reg.configure(me?.roles ?? [], {
       navigate: (a) =>
         navigateTo(reg, a as Parameters<typeof navigateTo>[1], (url) => router.push(url)),
-      await: (a, { progress }) => awaitIt(a as { what: string; id: string }, progress),
+      await: async (a, { progress }) => {
+        const c = new AbortController();
+        awaiting.current = c;
+        try {
+          return await awaitIt(a as { what: string; id: string }, progress, AWAIT_CAP_MS, c.signal);
+        } finally {
+          if (awaiting.current === c) awaiting.current = null;
+        }
+      },
       readScreen: (a) => reg.read(String(a.part), a.from as number | undefined),
       menu: (a) => reg.menu(String(a.on)),
       press: (a) => reg.press(String(a.on), String(a.id), a.value),
@@ -698,6 +714,7 @@ export function useAssistant(me: S<"User"> | null) {
   /** Stop: this tab's actions stop, a screen card is cancelled, and the turn ends at its next step. */
   const stopAll = () => {
     stop.current = true;
+    awaiting.current?.abort(); // plan 80: the wait ends now, the run goes on
     reg
       .current()
       ?.spec.runs?.()
