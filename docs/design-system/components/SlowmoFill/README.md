@@ -1,0 +1,18 @@
+# SlowmoFill
+
+alpha.16 row 9, plan 79; docs/mock/SlowmoFill.dc.html SF1, SF2, SF6, SF9, SF10. Board, not built. Reuses UpscaleDialog's
+classes (`upd`, `upm`, `df`, `foot`).
+
+- **The popup** ("Slow-mo", "Shot 2 · 0.5×" in mono `t2`): a Modal 600px; head tile `sfi` (amber → `a2`, a clock
+  glyph). Three option cards in one row (`sfms`): Repeat frames "Now"; RIFE with the `a1` DEFAULT tag and its
+  estimate; GIMM-VFI with a grey BEST tag and its estimate. The picked card has the `a1` ring. Foot: Cancel, Fill
+  (`key`). No scroll.
+- **Greyed card**: 45 % opacity, its reason in amber `why`: "Not downloaded · Models" (a link), "Runner off",
+  "NVIDIA only". The pick falls to the next card that can run, else Repeat frames.
+- **Delete version confirm** (SF6): the shared confirm, "Delete RIFE · 0.5×?", "Used by 2 clips", Cancel, Delete
+  in coral; then the toast "Deleted · Shot 2 on Original".
+- **Plain drag** (SF9, SF10): above the cards a `seg` for the extra length, Slow-mo (preselected) | Black (Magic) or
+  Keep 5.0 s (the Timeline). The other picked: the cards at 40 % (`sfdim`), the key reads Done.
+- **Magic drag** (SF9): the dragged edge as an `a1` grip, the new length dashed in `a1`, a tip "10.0 s · 0.5×".
+- **Delete unused confirm** (SF6C): the shared confirm, "Delete 3 unused? · 1.2 GB", "Keeps RIFE · 0.5× and
+  Original", Delete in coral; then the toast "Deleted 3 · 1.2 GB".

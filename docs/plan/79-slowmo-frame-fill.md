@@ -1,0 +1,231 @@
+# Plan 79 · Slow-mo frame fill: RIFE and GIMM-VFI
+
+[← Plan index](../README.md)
+
+Owner, 2026-12-13: "put rife and gimm plan now, it will be optional to the current setting rife as default, when
+changing length it will show a popup to select which, then loading while ithe slowmo is rendered"; the same day:
+"when the clip is extended the original will also stay we can change the slow mo based on the original"; "i can
+delete the slowmos as well else that can pile up stale"; "yes add the magic drag and plain drag popup"; "one option to delete all non used clips if i just need the
+final, original stays"; asked "if a
+change the length again what will happen to older clip" (answered in §2, Length again). alpha.16 row 9. Boards first: this doc, its index row, the
+release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF10) and the design system. No service code until
+the owner approves the frames.
+
+**Status:** Board drawn, awaiting approval.
+
+**Verdict.** When a video clip is made slower, a popup asks how to fill the new frames: **Repeat frames** (today),
+**RIFE** (the default, preselected) or **GIMM-VFI** (Best). A model pick renders the slowed span as a **fill
+version**, a hidden take made from the clip's original take; the clip shows a loading bar until it is ready, then
+plays it. The original take always stays on the clip: every later fill (another length, another model) renders from
+the original, so fills never stack. A clip switches between Original and its fill versions, and a fill version can be
+deleted (the clip goes back to Original). One new torch pack `vfi` (variants RIFE 4.25 and GIMM-VFI-R) in the runner's
+torch env, no new venv. A plain edge drag that makes a video shot or clip longer than its take opens the same popup,
+so the owner never sets Time › fill first. About **29 h**.
+
+## Corrections from the scout
+
+1. **There is no speed number.** A clip is slowed by **Slow or fast to fill** (API 1.113): `speed: "fill"` plus a
+   `hold` (its length); the rate is what it plays ÷ its length, `(out − in) / hold`, held to 0.25×-4×
+   (`studio_service/api/timeline/rules.go:27`, `speedRange` :702). "Slower" means a fill clip whose hold is longer than
+   its span (rate < 1). The places that change it: the clip menu Speed › Slow or fast to fill
+   (`web_service/components/timeline/sequence.tsx:146`), the inspector's Length (`FitTime`, `editor.tsx:2822`), and
+   an **edge drag** on a fill clip (`web_service/lib/timeline.ts:864`: it changes `hold`). Audio's "Fill to the next
+   clip" is sound only: no frames, no popup.
+2. **Repeat frames today:** export trims in..out and runs `setpts=(PTS-STARTPTS)/rate`
+   (`studio_service/api/timeline/export.go:215`), then `pictureSteps` resamples with `fps=<sequence fps>`, which
+   repeats frames. The Timeline preview and Magic Play use the browser's `playbackRate` (`lib/timeline-preview.ts:210`,
+   `lib/magic-play.ts:98`).
+3. **bake.go's `Rate` is Magic's old "Slow · 0.5×" effect** (`bake.go:166`, 0.5-2), no longer offered since 1.113
+   (`components/magic/menus.ts:466`); an old board's badge still bakes. Not in scope: Magic's slow-mo is the block's
+   `speed: "fill"` (`api/magic/ops.go:87`, `rules.go:947 FillRate`), carried by Send (`send.go:260`, its rate wins
+   over Slow).
+4. **Assistant and helm mcp** have no speed number either: `edit_timeline` `set {clip, speed: "fill", hold}`
+   (`api/timeline/agent.go:43`, `edit.go:728`) and `edit_board` block `set {speed: "fill"}` with a `trim` for the
+   length. Frame fill rides those ops as one new key, no new tool.
+5. **Upscale is the pattern, with one change.** Upscale is a run (`POST /v1/studio/takes/{take_id}/upscale`, 202 Run,
+   `plan: true` for the estimate, contract 1.124) that makes a new take; the Timeline then *replaces* the clip's take
+   ("Use on clip"). Slow-mo must not replace it (the owner: the original stays): the clip keeps its `take_id` and the
+   fill version is resolved from it.
+6. **Runner:** torch packs run in the runner's own native env with the `torch` extra
+   (`runner_service/pyproject.toml:18`); SeedVR2 runs a child process only because it drives ComfyUI. RIFE is plain
+   PyTorch (torch, numpy), in-process. GIMM-VFI's official code needs `cupy` (CUDA only): it is vendored with a pure
+   PyTorch path (open point 3).
+7. **The live line is alpha.11 → origin alpha.16 at API 1.167.0** (Storage), not main's; this branch was reset onto
+   alpha.11 (44f26311) so the release list has rows 1-8.
+8. **A plain extend today** (no `speed`): on **Magic** a video block may be longer than its take; the take plays and
+   the rest is an empty slot, **black** (Send's `<block>-rest` slot, `api/magic/send.go:554`; Play's `.rest`,
+   `lib/magic-play.ts:273`). On the **Timeline** a plain V1 video clip cannot pass its take's end: the out edge
+   **stops at the take's end** (`lib/timeline.ts:855`, `o_ ≤ src`). Neither holds the last frame or loops (only a
+   baked block holds, `bake.go`).
+
+## 1. Research
+
+| | RIFE 4.25 (hzwer/Practical-RIFE) | GIMM-VFI-R (GSeanCDAT/GIMM-VFI, NeurIPS 2024) |
+|---|---|---|
+| Licence | MIT (code and weights) | S-Lab License 1.0: **non-commercial** (weights: no tag on HF, taken as S-Lab) |
+| Weights | ~20 MB `flownet.pkl` (unconfirmed size); Google Drive and Baidu only, an MLX mirror `mlx-community/RIFE-4.25` | HF `GSean/GIMM-VFI`: `gimmvfi_r_arb_lpips` 79 MB + `raft-things` 21 MB (~100 MB); the F variant 123 MB + FlowFormer 65 MB |
+| Mac MPS / NVIDIA | Plain PyTorch, both expected; MPS unmeasured (watch `grid_sample` border padding) | Official: NVIDIA only (cupy). A pure PyTorch port exists (PineCookie ComfyUI-PCK-VFI, CPU and CUDA tested) |
+| Speed | Real time and faster on NVIDIA at 720p (no official figure); Mac: measure in P0 | Several times slower than RIFE (flow + implicit decoder); no figures; 2K at 8× ~7.9 GB on a V100 |
+| Any timestep | Yes from 4.0: `inference(I0, I1, timestep)` takes any t in 0..1 | Yes, built for arbitrary t |
+
+Sources: github.com/hzwer/Practical-RIFE, github.com/GSeanCDAT/GIMM-VFI (LICENSE), huggingface.co/GSean/GIMM-VFI,
+huggingface.co/mlx-community/RIFE-4.25, comfy.icu/extension/PineCookie__ComfyUI-PCK-VFI,
+github.com/Fannovel16/ComfyUI-Frame-Interpolation (MIT; RIFE 4.0-4.9 only, no GIMM). Licence is stated, not a filter.
+Nothing downloaded.
+
+## 2. Behaviour
+
+- **The popup (SF1).** A change that leaves a **video** clip (Timeline V1, a Magic video block) slower than 1×
+  opens "Slow-mo", headed with the clip and its new rate ("Shot 2 · 0.5×"), before anything is committed:
+  - **Repeat frames**: today, nothing rendered.
+  - **RIFE** (preselected): its estimate ("~20 s").
+  - **GIMM-VFI** · Best: its estimate ("~3 min").
+  - Foot: Cancel (the length change is not made; a drag snaps back) and **Fill** (one edit: the new length and the
+    choice). Enter = Fill.
+  - Triggers: Speed › Slow or fast to fill, the inspector's Length, a fill clip's edge drag on release, the Magic
+    block's Time › fill and its trim, and a **plain drag** (below). Speeding up (rate ≥ 1), audio and images never
+    ask.
+- **Plain drag (SF9, SF10).** An edge drag that makes a video shot or clip **not** on fill longer than its take
+  opens the popup on release, with a first group for the extra length: **Slow-mo** (preselected; then the three
+  cards) or today's: **Black** on Magic, **Keep 5.0 s** on the Timeline (the clip stops at its take's end). Picking
+  Slow-mo makes one edit: the new length, `speed: "fill"` and `frames` (Magic: the `trim` and the block `set`; the
+  Timeline: `set {clip, speed: "fill", hold, frames}`). With the other one picked the cards dim and Fill reads Done.
+  A drag that stays within the take (un-trimming) never asks.
+- **Not installed (SF2).** A model whose weights are missing is greyed with "Not downloaded · Models"; GIMM-VFI on a
+  host it cannot run on "NVIDIA only" (if P0 shows MPS fails); with no runner on, both "Runner off". Repeat frames is
+  always there; if RIFE is greyed the preselection falls to the next model that can run, else Repeat frames.
+- **Loading (SF3).** The clip commits at once with its new length and plays repeat frames meanwhile; a thin bar on
+  the clip's foot and "RIFE 42%" show the run (the run's own progress). Queued behind another run: "Waiting".
+  Right-click › Slow-mo › Stop ends the run (the clip stays on Original).
+- **Done (SF4).** The bar goes; a small "RIFE" badge sits with the clip's other badges (Fit, Speed, Off); Play,
+  scrub and export use the fill version frame for frame.
+- **Versions (SF5).** Right-click › **Slow-mo ›**: Original, then each fill version of this clip's take ("RIFE ·
+  0.5×", "GIMM-VFI · 0.5×", the current one ticked), then Fill again… (the popup, from the original), and two danger
+  items last: **Delete version…** and **Delete unused…**. Picking a version made at another rate restores the length it was made for. The original is
+  never listed for delete.
+- **Delete (SF6).** Delete version… confirms "Delete RIFE · 0.5×?" (the shared confirm, Delete in coral). A clip using
+  it (in any sequence or board) goes back to Original in the same step. Fill versions are takes, soft deleted as
+  takes are.
+- **Delete unused (SF6C).** Deletes every fill version of this clip's original that no clip or block uses (in any
+  sequence or board); the version in use and the original are always kept. Confirm "Delete 3 unused? · 1.2 GB",
+  "Keeps RIFE · 0.5× and Original"; then the toast "Deleted 3 · 1.2 GB". Greyed "None unused" when there are none.
+- **Error (SF7).** A failed run leaves the clip on Original with a coral "Fill failed" badge; its Slow-mo menu shows
+  Original ticked and Try again; the reason on hover ("Out of memory", "Model missing").
+- **Length again.** A new length is a new rate, so it makes a new fill version from the original. The older version
+  stays in the clip's Slow-mo list, unused, until deleted (manual delete only, open point 6). If a version with the
+  same model and frame count is already there it is used at once: no render, no wait. Dragging back to the original
+  length (1×) plays the original: no popup, nothing deleted.
+- **Remember.** Each popup preselects the last model picked on this device, RIFE until then (open point 1); a plain
+  drag's group starts on Slow-mo (open point 11).
+
+## 3. Data
+
+- **Clip and block:** one new key `frames`: `"repeat"` (absent, today) | `"rife"` | `"gimm"`. Only on a video clip
+  or block with `speed: "fill"` and rate < 1 (rule `frames_clip`, "Slow-mo fill is for a slowed video clip").
+  `take_id` stays the original's.
+- **Fill version** = a take with `fill_of: <source take>` and `fill: {model, in, out, frames, fps}`: the source span
+  in..out rendered to exactly `frames` frames (hold × sequence fps) at that fps, video only (sound stays the
+  original's, retimed as today). Hidden from the Gallery grid; counted under takes in Storage.
+- **Resolving:** a clip with `frames` plays the newest ready fill take of its `take_id` whose `{model, in, out,
+  frames, fps}` match its own; none ready → repeat frames, plus the run's state for the clip (running, waiting,
+  failed). Because the key is the original's span, a new length or model always renders from the original: fills
+  never stack.
+- **Starting the run:** the edit that sets `frames` (or changes the length, span or fps of a clip that has it) starts
+  the fill run after the commit when no matching version exists or runs (idempotent on the key); `try_*_edit` shows
+  its estimate. The run is an ordinary run in the take's session (as Upscale's), so the queue, progress and Stop are
+  today's.
+- **Versions on a clip:** `show_timeline` / `show_board` and the sequence response list a clip's `fills` (take id,
+  model, rate, state, progress).
+- **Delete:** today's take delete; for a fill take studio also sets `frames: "repeat"` on every clip and block that
+  resolved to it (a new revision of each, in the same transaction). **Delete unused:** one route, the used check
+  done in studio in one transaction (versions used by any clip or block kept).
+- **Export and Send:** export reads the fill version 1:1 (no setpts, no fps resampling); a fill still running makes
+  the export wait for it (open point 5). Send to timeline carries a block's `frames`.
+
+## 4. Contracts (API 1.168.0)
+
+- **openapi.yaml:** `Clip.frames`, `MagicBlock.frames` (enum), the `set` op key on `edit_timeline` and the block op;
+  `Take.fill_of`, `Take.fill`; `TimelineClip.fills[]` and `MagicBlock.fills[]` (`{take_id, model, rate, state,
+  progress, used}`); `DELETE /v1/studio/takes/{take_id}/fills?unused=true` → 200 `{deleted, bytes}` (Delete
+  unused; the take is the original); `POST /v1/studio/takes/{take_id}/fill` `{model, in, out, frames, fps, plan}` → 200 FillPlan (the
+  popup's estimates, nothing run) or 202 Run (what the edit starts; also the Assistant's Try again). 409 "No slow-mo
+  model: Models", "no runner …"; 422 "Not a video", "Over 20 s". Rule texts `frames_clip`.
+- **messages:** none new (runs, `evt.run.*`).
+- **registry:** the `vfi` pack's `model.yaml` against `registry.schema.json`; no schema change expected (checked in
+  P1).
+- `make contracts-check`; `make gen` in studio, web, cli.
+
+## 5. Runner pack `vfi`
+
+`runner_service/packs/vfi/` (family `vfi`, title "Slow-mo"), `runtimes.native: {env: native, devices: [mps, cuda]}`,
+in-process (no child), the `torch` extra only (GIMM's few pure-Python imports join it, as `addict` and `easydict`
+did). Variants:
+
+- `rife-4-25`: the vendored IFNet (MIT, Practical-RIFE `train_log` code), weights from a mirror (open point 2),
+  `licence: mit`, not gated.
+- `gimm-r`: vendored GIMM-VFI-R with a pure PyTorch warp and correlation instead of cupy, weights
+  `GSean/GIMM-VFI` (`gimmvfi_r_arb_lpips.pt`, `raft-things.pth`), `licence: s-lab`, `must_accept: true`.
+
+Stage `fill`: params `source` (video, max 20 s), `in`, `out`, `frames`, `fps`, `scale` (auto 0.5 over 2K); phases
+Load model, Decode, Fill, Encode; out a video take. Frame k is at source time `in + k·(out − in)/frames`, read as the
+pair around it and t between (both models take any t), so any rate and any fps change come out exact. `peak_gb`
+from P0's measures. `assistant.md` from the official READMEs (the rule for new models).
+
+## 6. Studio
+
+- `timeline` and `magic`: the `frames` key, its rule, the resolver, the run start after commit, `fills` on the
+  response, the delete reset, export's 1:1 branch (`export.go` beside `c.fill()`), Send's carry.
+- `studio`: the fill route (plan and run, modelled on `upscale.go`), the Assistant's `edit_timeline` / `edit_board`
+  `frames` arg and their guides, `delete_take` on a fill version and `delete_take {take_id: <original>, unused_fills: true}` (Delete unused), `show_*` listing `fills`.
+- `cli/mcp.go`: the same args through helm mcp (it forwards the ops).
+
+## 7. Web
+
+- The Slow-mo popup (a Modal like Upscale's, three option cards, no scroll), opened by the four triggers before the
+  edit commits; the device's last pick (localStorage).
+- TimelineClip and the Magic block: the loading bar and %, Waiting, the model badge, Fill failed.
+- The clip menu's Slow-mo › submenu (ids `clip.slowmo.*`, `block.slowmo.*`) in the shared menu, under Edit in time
+  after Speed; the confirm for Delete version….
+- Timeline preview and Magic Play: a fill version plays at 1× in place of `playbackRate`.
+
+## 8. Phases
+
+| # | What | Estimate |
+|---|---|---|
+| P0 | Spike on the M5 Pro: RIFE 4.25 and GIMM-R (pure PyTorch) on MPS, a 5 s 864×480 shot to 0.5×: time, peak, look; CUDA left for an NVIDIA host | 3 h |
+| P1 | Contracts (1.168.0), fixtures, contract tests | 2.5 h |
+| P2 | Runner pack `vfi`: two variants, stage, downloads, tests (fake mode echoes) | 5 h |
+| P3 | Studio: key, rule, resolver, run start, route, delete reset, export, Send | 6 h |
+| P4 | Web: popup (with the plain-drag group), clip states, menu and versions, confirm, preview | 9 h |
+| P5 | Assistant and helm mcp args, guides | 1.5 h |
+| P6 | Design system and boards (ContextMenus, TimelineClip), full `make test`, the real user test on dev | 2 h |
+| | **Total** | **29 h** |
+
+## Open points (decided by me, 2026-12-13; the owner may change any)
+
+1. **Remember the choice?** a) always RIFE; b) the device's last pick preselected; c) a "Don't ask" that fills
+   silently. **b**: the owner asked for the popup each time; b keeps it one click.
+2. **RIFE weights source** (Google Drive only upstream): a) mirror 4.25 to the owner's HF (MIT allows, as the LTX
+   int8 repo); b) `mlx-community/RIFE-4.25` (MLX format, needs a converter); c) fetch from Drive. **a**.
+3. **GIMM-VFI on Mac:** a) vendor with a pure PyTorch warp and correlation (as PCK-VFI); b) NVIDIA only, greyed
+   "NVIDIA only" on a Mac. **a**, and fall back to b if P0 shows it too slow or wrong on MPS.
+4. **Which GIMM:** a) R-P (RAFT, perceptual; the demo default, ~100 MB); b) F-P (FlowFormer, ~190 MB, slower). **a**.
+5. **Export while a fill runs:** a) wait for it (Export's foot "After 1 slow-mo"); b) export with repeat frames.
+   **a**; a failed fill exports repeat frames with a warning.
+6. **Unused fill versions:** a) manual delete only, counted under takes in Storage; b) cleaned when no clip uses them
+   for 30 days; c) a Clear item in Storage's Clear caches. **a** (the owner's ask is delete; Storage shows them in
+   takes).
+7. **Length cap:** a) the source span ≤ 20 s, as Upscale; b) none. **a**.
+8. **A different fps (a 24 fps take in a 30 fps sequence) at 1×:** a) out of scope, no popup; b) offer fill too. **a**:
+   the same stage can do it later.
+9. **Pack name in the UI:** "Slow-mo" on Models and menus; the models "RIFE" and "GIMM-VFI". Kept.
+10. **Magic's old Slow effect:** left as is (not offered since 1.113). Kept.
+11. **Plain drag preselection:** a) Slow-mo · RIFE, the group remembered per device with the model; b) today's
+    (Black / Keep) first; c) Slow-mo · RIFE always, never remembered. **a**: the owner slows shots mostly by dragging.
+12. **When a version matches:** a) same model and the same frame count over the same source span (the key in §3);
+    b) a rate within 1 %. **a**: exact, so a reused version never plays a frame off.
+13. **Delete unused for the Assistant and helm mcp:** a) `delete_take` per id from the listed `fills` (`used` false);
+    b) one arg `delete_take {take_id: <original>, unused_fills: true}` on the same route as the menu. **b**: one call,
+    and the used check stays in studio, not in the agent.
+14. **A global "Delete unused slow-mo" in Storage:** a) no, per clip only; b) a Storage row action over every
+    original. **a** (the owner asked per clip); Storage counts them under takes.
