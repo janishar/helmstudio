@@ -4309,7 +4309,10 @@ studio or the web.
   params; the same values and add-ons as `addons`): while that input is wired, or that rows param holds a row, its
   list **replaces** the value's `addons` list (several such names: their lists together). MiniMax H3's generate runs
   Ref2VA with any reference (`refs`, `videos`, `audios`), so `lora: turbo` needs `turbo` (Turbo LoRA) without one and
-  `turbo_ref` (Turbo Ref LoRA) with one. The run check (step 2b) adds, for each node that is not bypassed, the add-ons
+  `turbo_ref` (Turbo Ref LoRA) with one. From 1.166.1 (alpha.16) LTX's `ltx/model` `precision`: `bf16` and `int4`
+  need `bf16_files` (the bf16 transformers and text encoder, which a download no longer fetches: the int8 files load
+  only at int8; `variants` distilled, dev), so the model popup, the Quality and Low memory presets and Magic's
+  Advanced grey them `bf16 files not downloaded` and the run check refuses them, as below. The run check (step 2b) adds, for each node that is not bypassed, the add-ons
   its params' resolved values ask for on the resolved graph (a param left out: its default), checked and worded as the
   node's own `addons` (`generate: Turbo LoRA not downloaded on host gcp`; with a reference `generate: Turbo Ref LoRA
   not downloaded on any live host for env native`); POST /v1/studio/runs/plan answers it as `reason`, Run on (a run set

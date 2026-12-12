@@ -65,7 +65,8 @@ How to choose:
 - `model.variant`: distilled | dev (Mac), distilled-fp8 | dev-int8 (NVIDIA). Distilled ~10x faster. [pack]
 - `model.precision`: int8 (default, transformer ~19 GB), int4 (low memory), bf16 (~38 GB transformer, the Quality
   preset). Retake, Extend and Audio to video allow int8 / int4 only. A download fetches the int8 files only: int4
-  and bf16 need the bf16 files placed by hand, else the run fails ("bf16 needs the bf16 file"). [pack]
+  and bf16 need the `bf16_files` add-on (`models` shows where it is); without it plan_run and the run say
+  "bf16 files not downloaded": stay on int8 unless the user downloads it. [pack]
 - `model.compute`: float32 (default) | float16: 10-20 % faster on a Mac, the picture changes slightly; NVIDIA ignores
   it. [pack]
 - `canvas.width` / `canvas.height`: 128-1920, step 64, default 704 x 448 (about 0.1-2.1 MP). Stage 1 renders at

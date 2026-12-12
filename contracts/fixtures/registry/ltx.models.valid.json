@@ -267,6 +267,31 @@
           "variants": [
             "dev"
           ]
+        },
+        {
+          "component": "bf16_files",
+          "title": "bf16 files",
+          "tag": "bf16",
+          "help": "Precision bf16 (Quality) and int4 (Low memory) load from them.",
+          "dir": "ltx-2.5",
+          "presence": "missing",
+          "source": {
+            "repo": "Lightricks/LTX-2.5",
+            "revision": "5e6e71018ee1756ed329b697a7b4aedc934dfce9",
+            "allow_patterns": [
+              "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors",
+              "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors",
+              "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"
+            ],
+            "licence": "ltx-2-community",
+            "must_accept": true,
+            "gated": true,
+            "bytes": 110300239350
+          },
+          "variants": [
+            "distilled",
+            "dev"
+          ]
         }
       ],
       "compute": {

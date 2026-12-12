@@ -137,6 +137,7 @@ export type RequestParts = {
 import {
   FIELD_LABEL,
   KEYS,
+  advancedBlocks,
   advancedOf,
   kindOf,
   modelOf,
@@ -740,6 +741,15 @@ export function RequestForm({
   const models = kind?.models ?? [];
   const model = modelOf(kinds, req);
   const variant = useVariant(model, req);
+  const mcs = machines(useHosts());
+  // API 1.41: an Advanced value whose add-on is missing is greyed with why (LTX's bf16 and int4: "bf16 files not downloaded")
+  const advBlocks = advancedBlocks(
+    model,
+    req,
+    useModelList(),
+    mcs,
+    pinnedMachine(mcs, req.host ?? ""),
+  );
   // plan 70 (MD16): the block's model, turned off by the caller: kept, its chip greyed with Off
   const offModel = useOffWorkflows()[(!model && req.model) || ""];
   const fps = doc.target.fps;
@@ -1119,9 +1129,14 @@ export function RequestForm({
                 value={String(value ?? "")}
                 onChange={(e) => put(e.target.value)}
               >
-                {(param.enum ?? []).map((o) => (
-                  <option key={o}>{o}</option>
-                ))}
+                {(param.enum ?? []).map((o) => {
+                  const why = advBlocks[path]?.[o];
+                  return (
+                    <option key={o} value={o} disabled={!!why && o !== String(value)} title={why}>
+                      {why ? `${o} · ${why}` : o}
+                    </option>
+                  );
+                })}
               </select>
             ) : param.type === "string" || param.type === "text" ? (
               <input

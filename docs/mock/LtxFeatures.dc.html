@@ -775,6 +775,39 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <p class="err">distill: Distilled LoRA not downloaded on any live host</p>
 </section>
 
+<!-- 18 -->
+<section class="frame" aria-label="bf16 files not downloaded">
+<p class="note">18 · A host with the int8 files only (a download since alpha.16): Quality (bf16) and Low memory (int4) greyed, with the reason; Magic's Advanced Precision the same. <span class="ph">alpha.16</span></p>
+<div class="pair">
+<div class="insp">
+<div>
+<h2 class="h">Preset</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button aria-pressed="true" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--a2); background: var(--s1); font-size: 13px">Fast</button>
+<button aria-disabled="true" title="bf16 files not downloaded. An admin downloads it in Models, under LTX-2.5's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Quality</span></button>
+<button aria-disabled="true" title="bf16 files not downloaded. An admin downloads it in Models, under LTX-2.5's optional add-ons." style="height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--ln); background: transparent; font-size: 13px; color: var(--t2); cursor: not-allowed"><span style="opacity: 0.55">Low memory</span></button>
+</div>
+<span style="font-size: 12px; color: var(--t2)">bf16 files not downloaded</span>
+</div>
+<div>
+<h2 class="h">Quality</h2>
+<div class="g2">
+<button class="set" aria-expanded="true" style="outline: 2px solid var(--a1)"><small>Precision</small><b>int8</b></button>
+<button class="set"><small>Compute</small><b>float16</b></button>
+</div>
+</div>
+</div>
+<div role="menu" aria-label="Precision" class="menu">
+<span class="hd">Precision</span>
+<button role="menuitemradio" aria-checked="true" class="mi"><span>int8</span><em>Fast</em></button>
+<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under LTX-2.5's optional add-ons."><span>int4</span><em>bf16 files not downloaded</em></button>
+<button role="menuitemradio" aria-checked="false" aria-disabled="true" class="mi" title="An admin downloads it in Models, under LTX-2.5's optional add-ons."><span>bf16</span><em>bf16 files not downloaded</em></button>
+</div>
+</div>
+<p class="note">Built on API 1.41's add-on per value: the add-on "bf16 files" (the bf16 transformers and text encoder, Lightricks/LTX-2.5) on Models. A host that has them keeps both. A run sent anyway is refused:</p>
+<p class="err">model: bf16 files not downloaded on any live host for env mlx</p>
+</section>
+
 </div>
 </main>
 </div>

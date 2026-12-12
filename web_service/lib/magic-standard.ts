@@ -2,7 +2,7 @@
 // runs"): the kinds studio serves (GET /v1/studio/magic/kinds), a model's greyed fields, the pack's estimate before a
 // block has its own, and the board's takes and run placeholders made from studio's answer (MagicBoard runs, takes).
 import type { S } from "@/lib/api";
-import { drivesOf, misfit, type Machine } from "@/lib/run-on";
+import { drivesOf, misfit, valueBlock, valueNeeds, type Machine } from "@/lib/run-on";
 import { coverFor } from "@/lib/takes";
 import { REVOICE_WORKFLOWS } from "@/lib/revoice";
 import { UPSCALE_WORKFLOWS } from "@/lib/upscale";
@@ -124,6 +124,44 @@ export function variantChoices(
       },
     ];
   });
+}
+
+/** Advanced's enum values that cannot run where the request may go (API 1.41, an add-on per value; Create's model
+ * popup's rule): path → value → why ("bf16 files not downloaded"; under Run on "… on mac"), for the request's
+ * variant (an add-on scoped to other variants is not needed). */
+export function advancedBlocks(
+  m: Model | undefined,
+  req: MagicRequest,
+  list: S<"ModelList"> | null,
+  mcs: Machine[],
+  pinned?: Machine,
+): Record<string, Record<string, string>> {
+  const out: Record<string, Record<string, string>> = {};
+  const adv = advancedOf(m, req).filter((a) => a.param.addons);
+  if (!m?.family || !adv.length) return out;
+  const nodes = Object.fromEntries(
+    adv.map((a) => [a.path.split(".")[0], { kind: a.path.split(".")[0] }]),
+  );
+  const node_schemas = Object.fromEntries(
+    Object.keys(nodes).map((n) => [
+      n,
+      {
+        family: m.family,
+        params: adv.filter((a) => a.path.split(".")[0] === n).map((a) => a.param),
+      },
+    ]),
+  );
+  const vid = variantOf(m, req);
+  const needs = valueNeeds({ nodes, node_schemas } as never, list).filter(
+    (n) => !n.variants || !vid || n.variants.includes(vid),
+  );
+  const can = mcs.filter((x) => x.live && (!m.env || x.envs.includes(m.env)));
+  for (const { path, param } of adv)
+    for (const o of param.enum ?? []) {
+      const why = valueBlock(needs, path, o, () => false, can, pinned);
+      if (why) (out[path] ??= {})[o] = why;
+    }
+  return out;
 }
 
 /** A field's label in the form. */
