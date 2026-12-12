@@ -709,7 +709,7 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 <figure class="sc"><figcaption>SF5 · TIMELINE · A V1 CLIP › SLOW-MO</figcaption>
 <div class="sfsub">
 <div class="cm static" role="menu" aria-label="Timeline · a V1 clip" style="width:230px"><span class="hd">Shot 2</span><button type="button" class="mi" role="menuitem"><span class="lb">Re-render…</span></button><button type="button" class="mi" role="menuitem"><span class="lb">Upscale…</span></button><span class="sep" role="separator"></span><button type="button" class="mi" role="menuitem"><span class="lb">Fit</span><span class="chev">›</span></button><button type="button" class="mi" role="menuitem"><span class="lb">Speed</span><span class="chev">›</span></button><button type="button" class="mi" role="menuitem" style="background:var(--s4)"><span class="lb">Slow-mo<i class="nw">new</i></span><span class="chev">›</span></button><span class="sep" role="separator"></span><button type="button" class="mi danger" role="menuitem"><span class="lb">Remove clip</span><kbd>⌫</kbd></button></div>
-<div class="cm static" role="menu" aria-label="Slow-mo" style="width:230px"><button type="button" class="mi" role="menuitemradio" aria-checked="false"><span class="tk"></span><span class="lb">Original</span></button><button type="button" class="mi" role="menuitemradio" aria-checked="true"><span class="tk">✓</span><span class="lb">RIFE</span><span class="mono">0.5×</span></button><button type="button" class="mi" role="menuitemradio" aria-checked="false"><span class="tk"></span><span class="lb">GIMM-VFI</span><span class="mono">0.5×</span></button><button type="button" class="mi" role="menuitemradio" aria-checked="false"><span class="tk"></span><span class="lb">RIFE</span><span class="mono">0.4×</span></button><span class="sep" role="separator"></span><button type="button" class="mi" role="menuitem"><span class="tk"></span><span class="lb">Fill again…</span></button><button type="button" class="mi danger" role="menuitem"><span class="tk"></span><span class="lb">Delete version…</span></button></div>
+<div class="cm static" role="menu" aria-label="Slow-mo" style="width:230px"><button type="button" class="mi" role="menuitemradio" aria-checked="false"><span class="tk"></span><span class="lb">Original</span></button><button type="button" class="mi" role="menuitemradio" aria-checked="true"><span class="tk">✓</span><span class="lb">RIFE</span><span class="mono">0.5×</span></button><button type="button" class="mi" role="menuitemradio" aria-checked="false"><span class="tk"></span><span class="lb">GIMM-VFI</span><span class="mono">0.5×</span></button><button type="button" class="mi" role="menuitemradio" aria-checked="false"><span class="tk"></span><span class="lb">RIFE</span><span class="mono">0.4×</span></button><span class="sep" role="separator"></span><button type="button" class="mi" role="menuitem"><span class="tk"></span><span class="lb">Fill again…</span></button><button type="button" class="mi danger" role="menuitem"><span class="tk"></span><span class="lb">Delete version…</span></button><button type="button" class="mi danger" role="menuitem"><span class="tk"></span><span class="lb">Delete unused…</span></button></div>
 </div></figure>
 <figure class="sc"><figcaption>SF5B · GREYED</figcaption>
 <div class="cm static" role="menu" aria-label="Greyed" style="width:250px"><button type="button" class="mi" role="menuitem" aria-disabled="true"><span class="lb">Slow-mo</span><span class="why">Not slowed</span></button><button type="button" class="mi" role="menuitem" aria-disabled="true"><span class="lb">Slow-mo</span><span class="why">Not a video</span></button><button type="button" class="mi" role="menuitem" aria-disabled="true"><span class="lb">Slow-mo</span><span class="why">Over 20 s</span></button></div></figure>
@@ -717,7 +717,7 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 
 <section class="frame" aria-label="SF6 Delete a version">
 <h2 class="fh"><span class="fn">SF6</span>Delete a version</h2>
-<p class="note">Clips using it go back to Original.</p>
+<p class="note">Clips using it go back to Original. Unused: in-use version and Original kept.</p>
 <div class="row2">
 <figure class="sc"><figcaption>SF6 · CONFIRM</figcaption>
 <section class="dlg" role="alertdialog" aria-label="Delete version" style="width:380px">
@@ -726,6 +726,13 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 <div class="foot"><span style="flex:1"></span><button class="chip">Cancel</button><button class="key sm" style="background:var(--bad);color:#2b0605">Delete</button></div></section></figure>
 <figure class="sc"><figcaption>SF6B · AFTER</figcaption>
 <div class="toast">Deleted · Shot 2 on Original</div></figure>
+<figure class="sc"><figcaption>SF6C · DELETE UNUSED</figcaption>
+<section class="dlg" role="alertdialog" aria-label="Delete unused" style="width:380px">
+<div class="dh"><h2>Delete 3 unused? · 1.2 GB</h2></div>
+<span class="stp">Keeps RIFE · 0.5× and Original</span>
+<div class="foot"><span style="flex:1"></span><button class="chip">Cancel</button><button class="key sm" style="background:var(--bad);color:#2b0605">Delete</button></div></section></figure>
+<figure class="sc"><figcaption>SF6D · AFTER</figcaption>
+<div class="toast">Deleted 3 · 1.2 GB</div></figure>
 </div></section>
 
 <section class="frame" aria-label="SF7 Error">
@@ -789,7 +796,9 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 edit_board ops: [{op: "block", id: "shot2",
   set: {frames: "gimm"}}]
 
-delete_take {take_id: "&lt;fill version&gt;"}</pre></figure></div></section>
+delete_take {take_id: "&lt;fill version&gt;"}
+
+delete_take {take_id: "&lt;original&gt;", unused_fills: true}</pre></figure></div></section>
 </div></div>
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":4400}}'>

@@ -5,7 +5,8 @@
 Owner, 2026-12-13: "put rife and gimm plan now, it will be optional to the current setting rife as default, when
 changing length it will show a popup to select which, then loading while ithe slowmo is rendered"; the same day:
 "when the clip is extended the original will also stay we can change the slow mo based on the original"; "i can
-delete the slowmos as well else that can pile up stale"; "yes add the magic drag and plain drag popup"; asked "if a
+delete the slowmos as well else that can pile up stale"; "yes add the magic drag and plain drag popup"; "one option to delete all non used clips if i just need the
+final, original stays"; asked "if a
 change the length again what will happen to older clip" (answered in §2, Length again). alpha.16 row 9. Boards first: this doc, its index row, the
 release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF10) and the design system. No service code until
 the owner approves the frames.
@@ -99,12 +100,15 @@ Nothing downloaded.
 - **Done (SF4).** The bar goes; a small "RIFE" badge sits with the clip's other badges (Fit, Speed, Off); Play,
   scrub and export use the fill version frame for frame.
 - **Versions (SF5).** Right-click › **Slow-mo ›**: Original, then each fill version of this clip's take ("RIFE ·
-  0.5×", "GIMM-VFI · 0.5×", the current one ticked), then Fill again… (the popup, from the original), and a danger
-  **Delete version…**. Picking a version made at another rate restores the length it was made for. The original is
+  0.5×", "GIMM-VFI · 0.5×", the current one ticked), then Fill again… (the popup, from the original), and two danger
+  items last: **Delete version…** and **Delete unused…**. Picking a version made at another rate restores the length it was made for. The original is
   never listed for delete.
 - **Delete (SF6).** Delete version… confirms "Delete RIFE · 0.5×?" (the shared confirm, Delete in coral). A clip using
   it (in any sequence or board) goes back to Original in the same step. Fill versions are takes, soft deleted as
   takes are.
+- **Delete unused (SF6C).** Deletes every fill version of this clip's original that no clip or block uses (in any
+  sequence or board); the version in use and the original are always kept. Confirm "Delete 3 unused? · 1.2 GB",
+  "Keeps RIFE · 0.5× and Original"; then the toast "Deleted 3 · 1.2 GB". Greyed "None unused" when there are none.
 - **Error (SF7).** A failed run leaves the clip on Original with a coral "Fill failed" badge; its Slow-mo menu shows
   Original ticked and Try again; the reason on hover ("Out of memory", "Model missing").
 - **Length again.** A new length is a new rate, so it makes a new fill version from the original. The older version
@@ -133,7 +137,8 @@ Nothing downloaded.
 - **Versions on a clip:** `show_timeline` / `show_board` and the sequence response list a clip's `fills` (take id,
   model, rate, state, progress).
 - **Delete:** today's take delete; for a fill take studio also sets `frames: "repeat"` on every clip and block that
-  resolved to it (a new revision of each, in the same transaction).
+  resolved to it (a new revision of each, in the same transaction). **Delete unused:** one route, the used check
+  done in studio in one transaction (versions used by any clip or block kept).
 - **Export and Send:** export reads the fill version 1:1 (no setpts, no fps resampling); a fill still running makes
   the export wait for it (open point 5). Send to timeline carries a block's `frames`.
 
@@ -141,7 +146,8 @@ Nothing downloaded.
 
 - **openapi.yaml:** `Clip.frames`, `MagicBlock.frames` (enum), the `set` op key on `edit_timeline` and the block op;
   `Take.fill_of`, `Take.fill`; `TimelineClip.fills[]` and `MagicBlock.fills[]` (`{take_id, model, rate, state,
-  progress}`); `POST /v1/studio/takes/{take_id}/fill` `{model, in, out, frames, fps, plan}` → 200 FillPlan (the
+  progress, used}`); `DELETE /v1/studio/takes/{take_id}/fills?unused=true` → 200 `{deleted, bytes}` (Delete
+  unused; the take is the original); `POST /v1/studio/takes/{take_id}/fill` `{model, in, out, frames, fps, plan}` → 200 FillPlan (the
   popup's estimates, nothing run) or 202 Run (what the edit starts; also the Assistant's Try again). 409 "No slow-mo
   model: Models", "no runner …"; 422 "Not a video", "Over 20 s". Rule texts `frames_clip`.
 - **messages:** none new (runs, `evt.run.*`).
@@ -170,7 +176,7 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 - `timeline` and `magic`: the `frames` key, its rule, the resolver, the run start after commit, `fills` on the
   response, the delete reset, export's 1:1 branch (`export.go` beside `c.fill()`), Send's carry.
 - `studio`: the fill route (plan and run, modelled on `upscale.go`), the Assistant's `edit_timeline` / `edit_board`
-  `frames` arg and their guides, `delete_take` on a fill version, `show_*` listing `fills`.
+  `frames` arg and their guides, `delete_take` on a fill version and `delete_take {take_id: <original>, unused_fills: true}` (Delete unused), `show_*` listing `fills`.
 - `cli/mcp.go`: the same args through helm mcp (it forwards the ops).
 
 ## 7. Web
@@ -218,3 +224,8 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
     (Black / Keep) first; c) Slow-mo · RIFE always, never remembered. **a**: the owner slows shots mostly by dragging.
 12. **When a version matches:** a) same model and the same frame count over the same source span (the key in §3);
     b) a rate within 1 %. **a**: exact, so a reused version never plays a frame off.
+13. **Delete unused for the Assistant and helm mcp:** a) `delete_take` per id from the listed `fills` (`used` false);
+    b) one arg `delete_take {take_id: <original>, unused_fills: true}` on the same route as the menu. **b**: one call,
+    and the used check stays in studio, not in the agent.
+14. **A global "Delete unused slow-mo" in Storage:** a) no, per clip only; b) a Storage row action over every
+    original. **a** (the owner asked per clip); Storage counts them under takes.

@@ -14,3 +14,5 @@ classes (`upd`, `upm`, `df`, `foot`).
 - **Plain drag** (SF9, SF10): above the cards a `seg` for the extra length, Slow-mo (preselected) | Black (Magic) or
   Keep 5.0 s (the Timeline). The other picked: the cards at 40 % (`sfdim`), the key reads Done.
 - **Magic drag** (SF9): the dragged edge as an `a1` grip, the new length dashed in `a1`, a tip "10.0 s · 0.5×".
+- **Delete unused confirm** (SF6C): the shared confirm, "Delete 3 unused? · 1.2 GB", "Keeps RIFE · 0.5× and
+  Original", Delete in coral; then the toast "Deleted 3 · 1.2 GB".
