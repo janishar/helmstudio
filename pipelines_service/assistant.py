@@ -108,6 +108,7 @@ STEPS = {
     "frame_take": "Taking the frame…", "mux_take": "Saving with the video…", "edit_take": "Changing the take…",
     "rename_session": "Renaming the session…",
     "edit_model": "Changing the model…", "add_to_timeline": "Adding to the sequence…",
+    "storage": "Checking disk use…", "clear_caches": "Clearing caches…",
 }  # fmt: skip
 
 

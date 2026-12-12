@@ -994,6 +994,21 @@ async def test_create_tools_ask_a_card_only_when_studio_previews_one(pool, fake)
     assert [x for x in c.tools.asked if x["tool"] == "add_to_library"][-1].get("confirmed") is None
 
 
+async def test_clear_caches_asks_its_delete_card(pool, fake):
+    """API 1.167 (plan 78): clear_caches is a Create card tool: studio's preview (what goes) is the delete card, the Yes
+    asks again confirmed and the line names the host."""
+    c = Chat(pool, fake)
+    c.roles, c.tool_names = ["admin", "user"], [*TOOLS, "storage", "clear_caches"]
+    c.tools.previews["clear_caches"] = {"title": "Clear caches?", "rows": [{"label": "Host", "value": "mac"},
+                                        {"label": "Total", "value": "420 MB"}], "note": "Model hashes are kept."}  # fmt: skip
+    c.tools.results["clear_caches"] = {"hosts": ["mac"]}
+    c.script(calls(("clear_caches", {"host": "mac"})), {"content": "Cleared."})
+    card = (await c.say("clear the caches"))["cards"][0]
+    assert card["kind"] == "delete" and card["title"] == "Clear caches?" and card["tags"] == ["can't be undone"]
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Clearing caches on mac" and c.tools.asked[-1]["confirmed"] is True
+
+
 # --- memory
 
 

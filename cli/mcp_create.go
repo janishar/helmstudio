@@ -39,7 +39,12 @@ func (s *mcpServer) createHandlers() map[string]toolFunc {
 			}
 			return map[string]any{"hosts": hosts, "queue": queue}, nil
 		}),
-		"models":  plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/models") }),
+		"models": plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/models") }),
+		// API 1.167 (plan 78): disk use as Settings › Storage shows the caller; an admin's clear (no card over MCP)
+		"storage": plain(func(ctx context.Context, _ args) (any, error) { return s.get(ctx, "/storage") }),
+		"clear_caches": plain(func(ctx context.Context, in args) (any, error) {
+			return s.send(ctx, http.MethodPost, "/admin/storage/clear-caches", in.pick("host"), http.StatusAccepted)
+		}),
 		"get_run": plain(func(ctx context.Context, in args) (any, error) { return s.get(ctx, "/runs/"+in.esc("run_id")) }),
 		"sessions": plain(func(ctx context.Context, in args) (any, error) {
 			limit := 10

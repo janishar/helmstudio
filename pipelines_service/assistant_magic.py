@@ -32,7 +32,7 @@ MAGIC_RUNS = ("run_blocks", "make_views", "design_voice", "revoice", "upscale", 
 # API 1.155 (plan 66): regenerate_part's generate card (the part, the mode, the route, the model, the time)
 CREATE_CARDS = {"add_to_library": "library", "edit_library_item": "delete", "run_workflow": "generate",
                 "delete_session": "delete", "delete_run": "delete", "save_workflow": "delete",
-                "regenerate_part": "generate"}  # fmt: skip
+                "regenerate_part": "generate", "clear_caches": "delete"}  # fmt: skip
 TAGS = {"library": "your right to use it", "delete": "can't be undone", "generate": "uses the GPU"}
 
 
@@ -52,13 +52,16 @@ def create_done(c: dict, reply: dict) -> dict:
     if "error" in reply:
         what = {"add_to_library": "add it", "edit_library_item": "change it", "run_workflow": "run",
                 "delete_session": "delete the session", "delete_run": "delete the run",
-                "save_workflow": "save the workflow", "regenerate_part": "regenerate"}[name]  # fmt: skip
+                "save_workflow": "save the workflow", "regenerate_part": "regenerate",
+                "clear_caches": "clear the caches"}[name]  # fmt: skip
         return {"status": "failed", "error": reply["error"],
                 "line": line | {"status": "failed", "text": _short(f"Could not {what} · {reply['error']}")}}  # fmt: skip
     r = reply["result"]
     if "deleted" in r:
         text = {"edit_library_item": "Deleted it from the library", "delete_session": "Deleted the session",
                 "delete_run": "Deleted the run", "save_workflow": "Deleted the workflow"}[name]  # fmt: skip
+    elif name == "clear_caches":  # API 1.167: the runner clears in the background, then measures
+        text = f"Clearing caches on {and_list(r.get('hosts') or ['the host'])}"
     elif name == "run_workflow":
         n = len(r.get("runs") or [r])
         text = f"Started {n} run{'s' * (n != 1)}"

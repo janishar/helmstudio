@@ -125,7 +125,7 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 			t.Errorf("%s: annotations %+v, catalog read_only %v destructive %v", name, a, ct.ReadOnly, ct.Destructive)
 		}
 	}
-	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora"} {
+	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora", "clear_caches"} {
 		if a := got[name].Annotations; a.ReadOnlyHint || !*a.DestructiveHint {
 			t.Errorf("%s: not destructive: %+v", name, a)
 		}
@@ -314,6 +314,7 @@ func TestMCPWrites(t *testing.T) {
 	f.extra["POST /v1/studio/runs/"+id+"/cancel"] = record(`{"id":"r","status":"cancelled"}`, 202)
 	f.extra["POST /v1/studio/timelines/"+id+"/export/plan"] = record(`{"revision":3}`, 200)
 	f.extra["POST /v1/studio/timelines/"+id+"/export"] = record(`{"id":"j1","status":"queued"}`, 202)
+	f.extra["POST /v1/studio/admin/storage/clear-caches"] = record(`{"hosts":["mac"]}`, 202)
 	calls := []struct {
 		tool string
 		in   map[string]any
@@ -328,6 +329,7 @@ func TestMCPWrites(t *testing.T) {
 		{"add_to_timeline", map[string]any{"timeline_id": id, "take_ids": []string{id}, "track": "A2"}},
 		{"cancel_run", map[string]any{"run_id": id}},
 		{"export_timeline", map[string]any{"timeline_id": id}},
+		{"clear_caches", map[string]any{"host": "mac"}},
 	}
 	for _, c := range calls {
 		if res, _ := call(t, cs, c.tool, c.in); res.IsError {
@@ -346,6 +348,7 @@ func TestMCPWrites(t *testing.T) {
 		"POST /v1/studio/runs/" + id + "/cancel map[]",
 		"POST /v1/studio/timelines/" + id + "/export/plan map[]",
 		"POST /v1/studio/timelines/" + id + "/export map[revision:3]",
+		"POST /v1/studio/admin/storage/clear-caches map[host:mac]",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
