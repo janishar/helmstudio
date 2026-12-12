@@ -11,4 +11,4 @@ The consumer provides the rows and each row's menu.
 
 - 2026-12-08: Plugins rows lead with the kind's glyph alone, name, kind tag and status on one line, a one-line description under it (SettingsSection).
 
-- 2026-12-13 (plan 78, board Storage; not built): size rows: a kind square, a count and a right mono size before the ⋯; a row opens (chevron) to 34px sub-rows; a dashed row for what is not the app's (StorageBar).
+- 2026-12-13 (plan 78, board Storage; built in `components/storage.tsx`): size rows: a kind square, a count and a right mono size before the ⋯; a row opens (chevron) to 34px sub-rows; a dashed row for what is not the app's (StorageBar).

@@ -588,6 +588,8 @@ func (s *Service) readTool(ctx context.Context, caller common.Caller, name strin
 		return orRefused(refused, get("", "/model-sources"))
 	case "model_jobs":
 		return orRefused(refused, get("", "/admin/model-jobs"))
+	case "storage": // API 1.167: as the page shows the caller
+		return orRefused(refused, get("", "/storage"))
 	}
 	if refused != nil {
 		return *refused

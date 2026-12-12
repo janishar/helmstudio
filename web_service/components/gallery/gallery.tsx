@@ -634,13 +634,19 @@ export function Gallery({
   initial,
   batch,
   take: shown,
+  kind,
 }: {
   initial?: S<"TakePage">;
   batch?: { id: string; title: string };
+  /** plan 78: `?kind=` (Storage's Open in Gallery) starts on that kind */
+  kind?: S<"TakeKind">;
   /** plan 62 G3: `?take=<id>` (Show in Gallery): that take selected, its card scrolled to */
   take?: string;
 }) {
-  const [filter, setFilter] = useState<Filter>(batch ? { batch_id: batch.id } : {});
+  const [filter, setFilter] = useState<Filter>({
+    ...(batch && { batch_id: batch.id }),
+    ...(kind && { kind }),
+  });
   // Place in Filter ▾ (API 1.126): read once Filter opens, again as its search changes; titles seen name the chip
   const [placeQ, setPlaceQ] = useState("");
   const [places, setPlaces] = useState<S<"TakePlaceCount">[] | null>(null);
@@ -665,11 +671,17 @@ export function Gallery({
   }, [placesOn, placeQ]);
   const placeTitle = (id: string) =>
     placeNames[id] ?? takes?.find((t) => t.place?.id === id)?.place?.title ?? "Place";
-  // a cleared batch leaves the URL too, so a reload shows the whole gallery
+  // a cleared batch (or another kind) leaves the URL too, so a reload shows what is on screen
   useEffect(() => {
-    if (!filter.batch_id && new URLSearchParams(location.search).has("batch"))
-      history.replaceState(null, "", "/gallery");
-  }, [filter.batch_id]);
+    const u = new URLSearchParams(location.search);
+    const drop = [
+      !filter.batch_id && u.has("batch") && "batch",
+      u.has("kind") && u.get("kind") !== filter.kind && "kind",
+    ].filter((k) => k !== false);
+    if (!drop.length) return;
+    for (const k of [...drop, "take"]) u.delete(k);
+    history.replaceState(null, "", u.size ? `/gallery?${u}` : "/gallery");
+  }, [filter.batch_id, filter.kind]);
   const [q, setQ] = useState("");
   // Stack (plan 49, API 1.126): on by default, remembered per viewer; an opened stack lists its members
   const [stacked, setStacked] = useStoredFlag(STACK_KEY);
@@ -700,7 +712,7 @@ export function Gallery({
     initial,
     PAGE,
     // what the page read on the server is (app/(app)/gallery/page.tsx)
-    { ...(batch && { batch_id: batch.id }), group: PAGE_GROUP },
+    { ...(batch && { batch_id: batch.id }), ...(kind && { kind }), group: PAGE_GROUP },
   );
   // Delete with Undo (Cards 2.11, RedesignCreate S8; no restore API): the takes hide at once, the DELETE goes when
   // the toast ends or the Gallery is left; `hidden` holds them until it answered (a failed one shows again)

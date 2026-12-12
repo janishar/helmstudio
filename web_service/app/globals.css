@@ -6875,6 +6875,40 @@ li:is(:hover, :focus-within) > .tmore,
 .rows > li[aria-current="true"] {
   background: var(--s3);
 }
+/* Storage (plan 78, StorageBar): the kind and disk bars, a size row's sub-rows, the dashed "Not helmstudio's" row and
+   the shimmer of a size being measured */
+.sbar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--s4);
+  overflow: hidden;
+}
+.sbar > i {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+}
+.sbar.wait,
+.shim {
+  background: linear-gradient(90deg, var(--s4), var(--s5), var(--s4));
+}
+.shim {
+  display: inline-block;
+  width: 56px;
+  height: 12px;
+  border-radius: 6px;
+}
+.rows > li.sub {
+  min-height: 34px;
+  padding: 0 10px 0 38px;
+}
+.rows > li.dash {
+  margin: 2px 0 2px 28px;
+  padding-left: 9px;
+  border: 1px dashed var(--ln);
+}
 /* plan 65 (docs/mock/ImageToSvgBoard.dc.html SV2, SV4): an SVG take's badge on its picture, its view's checker stage */
 .svg-badge {
   position: absolute;

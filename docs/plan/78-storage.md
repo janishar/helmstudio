@@ -6,7 +6,7 @@ Owner, 2026-12-09: "next release feature a total disk usage data in the setting"
 Boards first: this doc, its index row, the release row, the board Storage and the design system. No service code
 until the owner approves the frames.
 
-**Status:** Board drawn (Storage ST1-ST6), waits for the owner; no code.
+**Status:** Built on `feat/storage` (5b14ea6b), API 1.167.0; waits for the real user test on dev.
 
 **Verdict.** Settings › You › **Storage**. Everyone sees their own takes by kind (sizes and counts from the database).
 An admin also sees the host's disks (free of total, helmstudio vs other), one bar by kind (Models, Takes & media,
@@ -94,7 +94,7 @@ Storage {
 | Row | Menu |
 |---|---|
 | Models | Open in Models |
-| A model | Open in Models, Show in Finder (Mac app), danger Delete… (Models' own delete flow) |
+| A model | Open in Models, Show in Finder (Mac app) (no delete: decision 12) |
 | Not helmstudio's | Show in Finder (Mac app) |
 | Takes & media, a kind | Open in Gallery (filtered to the kind) |
 | Caches | Clear…, Show in Finder (Mac app) |
@@ -159,6 +159,25 @@ Touched services' `make test lint`, `make contracts-check`, the contract tests f
 - A user sees only their takes (another user's are never summed); an admin's admin parts 404 for a user.
 - Clear caches never touches model files or hashes.
 - The page never scrolls for the user view; the admin page scrolls in its own column (not a dialog).
+
+## Decided by the owner (2026-12-13)
+
+Owner, on the Storage board with these defaults listed: "approved"; ST2's model menu drops "Delete…" (frame and
+ContextMenu note redrawn).
+
+1. One **Storage** item under You for everyone; admins see more.
+2. Decimal GB, as Finder.
+3. Models linked on another drive count in the total, tagged with their drive.
+4. Folders in the models folder no model owns: a dashed "Not helmstudio's" row, admins only, Show in Finder only (no delete).
+5. `~/.cache/huggingface` hidden.
+6. Clear caches clears only the LoRA copies and download leftovers, never the model hashes.
+7. A "Deleted, not yet freed" line only when there are some.
+8. Mix renders are counted inside Audio.
+9. Measure when Storage opens and the last count is over an hour old, plus a Measure button.
+10. Per-user totals for admins: later (not now).
+11. One section per host, this Mac first.
+12. No deletes from this screen: menus jump to Models and Gallery.
+13. The frames stay in their own board (`Storage.dc.html`).
 
 ## 5. Open points (defaults)
 

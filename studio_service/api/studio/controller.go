@@ -67,6 +67,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.POST("/runs/:id/cancel", c.cancelRunHandler)
 	group.DELETE("/runs/:id", c.deleteRunHandler)
 	group.GET("/hosts", c.listHostsHandler)
+	group.GET("/storage", c.storageHandler)
 	group.GET("/queue", c.queueHandler)
 	group.GET("/batches", c.listBatchesHandler)
 	group.POST("/batches", c.createBatchHandler)
@@ -148,6 +149,8 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.PUT("/admin/hosts/:host/settings", c.putHostSettingsHandler)
 	group.PUT("/admin/hosts/:host/pins", c.putHostPinsHandler)
 	group.PUT("/admin/hosts/:host/folders", c.putHostFoldersHandler)
+	group.POST("/admin/storage/measure", c.measureStorageHandler)
+	group.POST("/admin/storage/clear-caches", c.clearCachesHandler)
 	group.GET("/library", c.listLibraryHandler)
 	group.POST("/library", c.createLibraryItemHandler)
 	group.GET("/library/:id", c.getLibraryItemHandler)
@@ -1418,6 +1421,38 @@ func (c *controller) putHostFoldersHandler(ctx *gin.Context) {
 		out, err = c.service.PutHostFolders(ctx.Request.Context(), caller, ctx.Param("host"), body)
 	}
 	reply(ctx, http.StatusOK, out, err)
+}
+
+// storageHandler: GET /storage (API 1.167).
+func (c *controller) storageHandler(ctx *gin.Context) {
+	out, err := c.service.Storage(ctx.Request.Context(), common.MustCaller(ctx))
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// measureStorageHandler: POST /admin/storage/measure (API 1.167) — 202; the body is optional.
+func (c *controller) measureStorageHandler(ctx *gin.Context) {
+	caller := common.MustCaller(ctx)
+	body, err := &dto.StorageMeasure{}, error(nil)
+	if !caller.IsAdmin() {
+		err = errAdmin
+	} else if ctx.Request.ContentLength != 0 {
+		body, err = strictBody[dto.StorageMeasure](ctx, false)
+	}
+	var out dto.StorageAsked
+	if err == nil {
+		out, err = c.service.AskStorage(ctx.Request.Context(), caller, deref(body.Host), "measure")
+	}
+	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// clearCachesHandler: POST /admin/storage/clear-caches (API 1.167) — 202.
+func (c *controller) clearCachesHandler(ctx *gin.Context) {
+	caller, body, err := adminBody[dto.StorageClear](ctx)
+	var out dto.StorageAsked
+	if err == nil {
+		out, err = c.service.AskStorage(ctx.Request.Context(), caller, body.Host, "clear")
+	}
+	reply(ctx, http.StatusAccepted, out, err)
 }
 
 // putHostPinsHandler: PUT /admin/hosts/{host}/pins.

@@ -24,7 +24,7 @@ import (
 
 // createCards are the card tools of this file: the user's Yes, when they ask, comes back through magicConfirmed.
 var createCards = map[string]bool{"add_to_library": true, "edit_library_item": true, "run_workflow": true,
-	"delete_session": true, "delete_run": true, "save_workflow": true}
+	"delete_session": true, "delete_run": true, "save_workflow": true, "clear_caches": true}
 
 // createTools are every tool of this file.
 var createTools = func() map[string]bool {
@@ -103,6 +103,8 @@ func (s *Service) createTool(ctx context.Context, caller common.Caller, req *mes
 		return s.runWorkflowTool(call, raw, confirmed)
 	case "save_workflow":
 		return saveWorkflow(call, raw, confirmed)
+	case "clear_caches": // API 1.167: the delete card (what goes), then the host's runner clears
+		return s.clearCachesTool(ctx, caller, raw, confirmed)
 	}
 	return toolErr("invalid", "studio does not serve %s", req.Tool)
 }

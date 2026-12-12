@@ -389,6 +389,8 @@ type Host struct {
 	// API 1.18: the device it runs on, and on cuda the host-RAM limit (RAM − RUNNER_RAM_RESERVE_GB, RSS used)
 	Device  *Device `json:"device,omitempty"`
 	HostRAM *Memory `json:"host_ram,omitempty"`
+	// API 1.167: the host's disk use (the supervising runner's key only), passed on to admins by GET /storage as is
+	Storage json.RawMessage `json:"storage,omitempty"`
 }
 
 // Device is the one device a runner uses (API 1.18): cuda, mps or cpu.

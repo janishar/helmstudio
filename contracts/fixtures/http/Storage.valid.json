@@ -1,0 +1,28 @@
+{
+  "takes": {
+    "count": 4784,
+    "bytes": 9600000000,
+    "kinds": [
+      {
+        "kind": "video",
+        "count": 612,
+        "bytes": 6800000000
+      },
+      {
+        "kind": "audio",
+        "count": 268,
+        "bytes": 1300000000
+      },
+      {
+        "kind": "image",
+        "count": 3904,
+        "bytes": 1200000000
+      },
+      {
+        "kind": "thumbnails",
+        "count": 4516,
+        "bytes": 300000000
+      }
+    ]
+  }
+}
