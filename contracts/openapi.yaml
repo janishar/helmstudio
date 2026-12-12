@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.167.0
+  version: 1.168.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -1205,6 +1205,8 @@ paths:
         references it and has not read it yet may fail (`input image <take_id> is gone`; a video or audio take: `input
         take <take_id> is gone`). Never refused for an
         element that uses it: the image drops out of that element (contracts/README.md, Elements).
+        From 1.168, a slow-mo fill version (`fill_of`): every clip and block that played it goes back to its original
+        (`frames` removed, a new revision of each sequence and board) in the same step (contracts/README.md, Slow-mo).
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       responses:
         '204': {description: deleted}
@@ -1566,6 +1568,55 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/fill:
+    post:
+      tags: [studio]
+      operationId: studioFill
+      summary: 'Slow-mo: a span of a video take rendered to more frames with RIFE or GIMM-VFI (a fill version); plan: true for the estimates'
+      description: |
+        From 1.168 (contracts/README.md, Slow-mo; plan 79). The take is the original (a fill version is 422 `Not a
+        video`). With `plan: true` → 200 FillPlan (nothing is run): each model's estimate and why it cannot run
+        (`Not downloaded`, `Runner off`). Without → 202 Run of the fill workflow (`fill`, the vfi pack's; else the
+        fake `echo-fill`) in the sequence's or board's session when one is named, else the take's, else the caller's
+        newest; its take is a fill version: `fill_of` the take, `fill` the span, model, frames and fps, video only,
+        hidden from the Gallery's grid. An edit that sets a clip's or block's `frames` starts this run itself; this
+        route is the Assistant's and the menu's Try again. 404 the take, sequence or board unknown, another user's,
+        deleted or not ready; 409 `No slow-mo model: Models`, `Can't fill: no runner that can fill is on; start the
+        Mac's runner and ask again.`, `open Create once first: Slow-mo needs a session`; 422 `Not a video`, `Over 20
+        s`, `in and out are outside the take`, `Not slower: frames must be more than the span's own`.
+      parameters: [{$ref: '#/components/parameters/TakeId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FillRequest'}}}
+      responses:
+        '200': {description: 'plan: true: the estimates, nothing run', content: {application/json: {schema: {$ref: '#/components/schemas/FillPlan'}}}}
+        '202': {description: 'the fill run, queued', content: {application/json: {schema: {$ref: '#/components/schemas/Run'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/fills:
+    delete:
+      tags: [studio]
+      operationId: studioDeleteUnusedFills
+      summary: 'Slow-mo: Delete unused: every fill version of this original that no clip or block plays'
+      description: |
+        From 1.168 (contracts/README.md, Slow-mo: delete). The take is the original; `unused=true` is required (422
+        `unused=true only`). Soft-deletes, as a take delete does, each fill version of it that no clip of any of the
+        caller's sequences and no block of any board plays; the one in use and the original are always kept.
+        Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown, another user's or deleted.
+      parameters:
+        - {$ref: '#/components/parameters/TakeId'}
+        - {name: unused, in: query, required: true, schema: {type: boolean}}
+      responses:
+        '200': {description: 'what went', content: {application/json: {schema: {$ref: '#/components/schemas/FillsDeleted'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '503': {$ref: '#/components/responses/Unavailable'}
 
@@ -6956,6 +7007,8 @@ components:
         facts: {oneOf: [{$ref: '#/components/schemas/TakeFacts'}, {type: 'null'}], description: 'from 1.104, only in `GET /v1/studio/takes/{take_id}`, a video or audio take: what ffmpeg measured on its file (contracts/README.md, Take facts); null until made (from 1.108 measured on demand: the first time the Assistant or helm mcp asks, then kept) or when its file cannot be read'}
         facts_note: {type: string, minLength: 1, maxLength: 200, description: 'from 1.108, only in `GET /v1/studio/takes/{take_id}` asked by the Assistant or helm mcp (X-Helm-Client mcp): why a video or audio take has no facts yet, in plain words: being measured (asked on demand, not done within 20 s) or no runner is on to measure them; absent otherwise (contracts/README.md, Take facts)'}
         code: {$ref: '#/components/schemas/TakeCode', description: 'from 1.137, a code shot''s take only (absent otherwise): Made with''s style, writer and tokens; the Code mark'}
+        fill_of: {type: string, format: uuid, description: 'from 1.168, a slow-mo fill version only (absent otherwise): its original take (contracts/README.md, Slow-mo); hidden from GET /v1/studio/takes'}
+        fill: {$ref: '#/components/schemas/FillKey', description: 'from 1.168, with fill_of: the span, model, frames and fps it was made for'}
     TakeCode:
       type: object
       required: [style, dim, writer, tokens, run_id]
@@ -9817,6 +9870,86 @@ components:
               env: {type: string}
               state: {type: string, enum: [asked, after_run], description: 'asked: sent now; after_run: the env is busy and is asked when its run ends'}
 
+    # ---------------------------------------------------------- studio: slow-mo (1.168, plan 79)
+    SlowmoModel: {type: string, enum: [rife, gimm], description: 'from 1.168: RIFE 4.25 (the default) or GIMM-VFI-R (Best)'}
+    SlowmoFrames: {type: string, enum: [repeat, rife, gimm], description: 'from 1.168 (contracts/README.md, Slow-mo): how a slowed video clip''s or block''s new frames are made: repeat (frames repeated, as before; stored as absent), rife or gimm (a fill version rendered from the original take)'}
+    FillKey:
+      type: object
+      required: [model, in, out, frames, fps]
+      additionalProperties: false
+      description: 'from 1.168: a fill version''s key: the source span in..out of its original rendered to exactly `frames` frames at `fps`'
+      properties:
+        model: {$ref: '#/components/schemas/SlowmoModel'}
+        in: {type: number, minimum: 0, description: 'source seconds'}
+        out: {type: number, exclusiveMinimum: 0, description: 'source seconds; out − in at most 20'}
+        frames: {type: integer, minimum: 2, maximum: 9600}
+        fps: {type: number, exclusiveMinimum: 0, maximum: 120}
+    FillRequest:
+      type: object
+      additionalProperties: false
+      required: [in, out, frames, fps]
+      description: 'from 1.168: POST /v1/studio/takes/{take_id}/fill (contracts/README.md, Slow-mo)'
+      properties:
+        model: {$ref: '#/components/schemas/SlowmoModel', description: 'required unless plan: true (absent there: every model)'}
+        in: {type: number, minimum: 0}
+        out: {type: number, exclusiveMinimum: 0}
+        frames: {type: integer, minimum: 2, maximum: 9600}
+        fps: {type: number, exclusiveMinimum: 0, maximum: 120}
+        plan: {type: boolean, default: false, description: 'answer the FillPlan (200) and run nothing'}
+        timeline_id: {type: string, format: uuid, description: 'the run goes in this sequence''s session (another user''s: 404)'}
+        board_id: {type: string, format: uuid, description: 'the run goes in this board''s session (another user''s: 404); not with timeline_id'}
+    FillCost:
+      type: object
+      additionalProperties: false
+      required: [model, seconds, peak_gb, present, reason]
+      description: 'from 1.168: one model''s estimate for the span'
+      properties:
+        model: {$ref: '#/components/schemas/SlowmoModel'}
+        seconds: {type: number, minimum: 0, description: 'the estimate (contracts/README.md, Slow-mo: estimates; estimates until the Mac is measured)'}
+        peak_gb: {type: number, minimum: 0}
+        present: {type: boolean, description: 'its weights are on a host'}
+        reason: {type: [string, 'null'], description: 'why it cannot run now, the popup''s words: `Not downloaded`, `Runner off`, `NVIDIA only`; null when it can'}
+    FillPlan:
+      type: object
+      additionalProperties: false
+      required: [frames, models]
+      description: 'from 1.168: POST …/takes/{take_id}/fill with plan: true'
+      properties:
+        frames: {type: integer, minimum: 2}
+        models: {type: array, minItems: 2, maxItems: 2, items: {$ref: '#/components/schemas/FillCost'}, description: 'rife, then gimm'}
+    FillsDeleted:
+      type: object
+      additionalProperties: false
+      required: [deleted, bytes]
+      description: 'from 1.168: DELETE …/takes/{take_id}/fills?unused=true'
+      properties:
+        deleted: {type: integer, minimum: 0}
+        bytes: {type: integer, minimum: 0}
+    SlowmoFill:
+      type: object
+      additionalProperties: false
+      required: [take_id, run_id, model, rate, in, out, frames, fps, state, progress, error, current, used, bytes]
+      description: 'from 1.168: a fill version of a clip''s or block''s take, or the run making one for it (contracts/README.md, Slow-mo: versions)'
+      properties:
+        take_id: {type: [string, 'null'], format: uuid, description: 'the fill version; null while its run is waiting, running or failed'}
+        run_id: {type: [string, 'null'], format: uuid, description: 'the run that made or makes it; null once it is gone'}
+        model: {$ref: '#/components/schemas/SlowmoModel'}
+        rate: {type: number, exclusiveMinimum: 0, description: 'the rate it was made for: (out − in) ÷ (frames ÷ fps)'}
+        in: {type: number, minimum: 0}
+        out: {type: number, exclusiveMinimum: 0}
+        frames: {type: integer, minimum: 2}
+        fps: {type: number, exclusiveMinimum: 0}
+        state: {type: string, enum: [ready, waiting, running, failed]}
+        progress: {type: [number, 'null'], minimum: 0, maximum: 1, description: 'running: the run''s own progress; null otherwise'}
+        error: {type: [string, 'null'], description: 'failed: why, in plain words (`Out of memory`, `Model missing`)'}
+        current: {type: boolean, description: 'this clip''s or block''s own key (its `frames`, span, length and fps): the one it plays, or renders for it'}
+        used: {type: boolean, description: 'a ready one some clip or block of the caller plays (Delete unused keeps it)'}
+        bytes: {type: integer, minimum: 0, description: 'a ready one''s size; 0 otherwise'}
+    SlowmoFills:
+      type: object
+      additionalProperties: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/SlowmoFill'}}
+      description: 'from 1.168, by clip or block id: each slowed video clip''s or block''s fill versions of its take (newest first) and its own run; a clip without any is left out'
+
     # ---------------------------------------------------------- studio: storage (1.167, plan 78)
     Storage:
       type: object
@@ -10067,6 +10200,7 @@ components:
         hold: {type: number, exclusiveMinimum: 0, maximum: 3600, description: 'an image take or an empty slot: its length in seconds; from 1.32 also a New line''s placeholder on an audio track (`take_id` null, `at`, `shot`); from 1.113 a fill clip''s (`speed: fill`) length, which in and out are played over'}
         speed: {$ref: '#/components/schemas/ClipSpeed', description: 'from 1.113, a video or audio take''s clip (else `speed_clip`): fill = in..out retimed to fill `hold` (required then), rate (out − in) ÷ hold within 0.25-4 (else `speed_range`); timed like an image (trim, roll and slide change hold; slip moves in and out); its dissolve handles hold its first and last frames'}
         fit: {$ref: '#/components/schemas/MagicFit', description: 'from 1.113, a V1 video or image clip (else `fit_clip`): its own fit over the sequence''s'}
+        frames: {$ref: '#/components/schemas/SlowmoFrames', description: 'from 1.168, a V1 video clip only (else `frames_clip`): how its new frames are made while it is slowed (`speed: fill`, rate < 1); normalize drops it on a V1 video clip that is not slowed (1× again plays the original) and stores repeat as absent (contracts/README.md, Slow-mo)'}
         at: {$ref: '#/components/schemas/TimelineSeconds', description: 'an audio track: where it starts on the sequence (required there); V1: computed, ignored in a write'}
         gain_db: {type: number, minimum: -60, maximum: 12, default: 0}
         mute: {type: boolean, default: false, description: 'V1: the clip''s own sound is off'}
@@ -10194,6 +10328,8 @@ components:
         sound: {$ref: '#/components/schemas/SoundClass', description: 'from 1.106, kind audio only: its class (Take.sound): ducking dips music clips under voice clips'}
         revoice_of: {type: string, format: uuid, description: 'from 1.123, a take a revoice workflow made: the take it changed (replace takes it on a clip of that take: Use on clip; contracts/README.md Revoice: Magic and the Timeline)'}
         upscale_of: {type: string, format: uuid, description: 'from 1.124 (plan 48 phase 3), a take an upscale workflow made: the take it upscaled (replace takes it on a clip of that take: Use on clip; contracts/README.md Upscale: the Timeline and Export)'}
+        fill_of: {type: string, format: uuid, description: 'from 1.168, a slow-mo fill version (Take.fill_of): its original'}
+        fill: {$ref: '#/components/schemas/FillKey', description: 'from 1.168, with fill_of (Take.fill)'}
     TimelineProblem:
       type: object
       required: [code, track, clip, message]
@@ -10220,7 +10356,8 @@ components:
         defaults: {type: object, required: [cast, looks], properties: {cast: {type: array, items: {type: string, format: uuid}}, looks: {$ref: '#/components/schemas/LookIds'}}}
         can_undo: {type: boolean}
         can_redo: {type: boolean}
-        takes: {type: object, propertyNames: {format: uuid}, additionalProperties: {$ref: '#/components/schemas/TimelineTake'}, description: 'every take the document names that is not offline'}
+        takes: {type: object, propertyNames: {format: uuid}, additionalProperties: {$ref: '#/components/schemas/TimelineTake'}, description: 'every take the document names that is not offline; from 1.168 also every ready fill version listed in `fills`'}
+        fills: {$ref: '#/components/schemas/SlowmoFills', description: 'from 1.168, by V1 clip id (contracts/README.md, Slow-mo: versions)'}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         title_source: {$ref: '#/components/schemas/TitleSource', description: 'from 1.76: who wrote `name`, as a session''s title (contracts/README.md, Timeline: names)'}
@@ -10305,6 +10442,7 @@ components:
             crossfade: {type: [number, 'null'], minimum: 0, maximum: 10, description: 'from 1.106, an audio-track clip: Crossfade into next, seconds (the menu''s is 2; 0 or null removes it)'}
             speed: {oneOf: [{$ref: '#/components/schemas/ClipSpeed'}, {type: 'null'}], description: 'from 1.113: fill (the clip keeps its length: hold = now''s, or this op''s `hold`); null back to trim (hold removed: as long as what it plays; V1 ripples)'}
             fit: {oneOf: [{$ref: '#/components/schemas/MagicFit'}, {type: 'null'}], description: 'from 1.113, a V1 video or image clip: its own fit; null: the sequence''s'}
+            frames: {oneOf: [{$ref: '#/components/schemas/SlowmoFrames'}, {type: 'null'}], description: 'from 1.168, a slowed V1 video clip (after this op''s speed and hold; else the edit error `frames_clip`): rife or gimm renders a fill version from its take after the edit is stored (contracts/README.md, Slow-mo); repeat or null: frames repeated'}
         - title: add
           description: 'append takes in order to `track` (default V1); `ids` for the new clips, in order (absent ones: studio makes them)'
           type: object
@@ -11205,6 +11343,7 @@ components:
         fit: {$ref: '#/components/schemas/MagicFit', description: 'from 1.113, a frame, image or video block only (another kind: 422 `blocks[<i>]: fit is for picture blocks`): its own fit over the board''s; absent: the board''s'}
         speed: {$ref: '#/components/schemas/ClipSpeed', description: 'from 1.113, a video, voice, music or sound block only (another kind: 422 `blocks[<i>]: speed is for video and sound blocks`): fill = its take retimed to fill the block (rate take ÷ block, held to 0.25-4 with the warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`); absent: trim / hold. It wins over an old Slow badge (skipped on Send, a warning)'}
         draft: {$ref: '#/components/schemas/MagicBlockDraft'}
+        frames: {$ref: '#/components/schemas/SlowmoFrames', description: 'from 1.168, a video block only (another kind: 422 `blocks[<i>]: frames is for video blocks`): while it is slowed (`speed: fill`, its shown take shorter than the block, rate < 1) rife or gimm plays a fill version rendered from its shown take; repeat is stored as absent (contracts/README.md, Slow-mo)'}
     MagicBlock:
       allOf: [{$ref: '#/components/schemas/MagicBlockNew'}]
       type: object
@@ -11375,6 +11514,7 @@ components:
         takes: {type: object, additionalProperties: {$ref: '#/components/schemas/MagicTake'}, description: 'from 1.81: the takes the document names, by id (one deleted since is left out)'}
         status: {type: object, additionalProperties: {$ref: '#/components/schemas/MagicStatus'}, description: 'from 1.81: every block''s status by id (derived, contracts/README.md, Magic: runs); from 1.82 every morph transition''s too'}
         asset_runs: {type: array, items: {$ref: '#/components/schemas/MagicAssetRun'}, description: 'from 1.83: the Make views runs, oldest first (the last 20 of each asset)'}
+        fills: {$ref: '#/components/schemas/SlowmoFills', description: 'from 1.168, by video block id (contracts/README.md, Slow-mo: versions); `takes` also holds every ready one'}
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
         title_source: {$ref: '#/components/schemas/TitleSource', description: 'from 1.91: who wrote `name`, as a sequence''s (contracts/README.md, Magic: Names)'}
@@ -11445,6 +11585,7 @@ components:
                 fit: {oneOf: [{$ref: '#/components/schemas/MagicFit'}, {type: 'null'}], description: 'from 1.113, a frame, image or video block: its own fit; null: the board''s'}
                 speed: {oneOf: [{$ref: '#/components/schemas/ClipSpeed'}, {type: 'null'}], description: 'from 1.113, a video, voice, music or sound block: fill (its take retimed to fill the block); null: trim / hold'}
                 draft: {oneOf: [{$ref: '#/components/schemas/MagicBlockDraft'}, {type: 'null'}], description: 'from 1.124, a video block: its own Draft, then upscale (`{off: true}` or a MagicDraft); null: the board''s'}
+                frames: {oneOf: [{$ref: '#/components/schemas/SlowmoFrames'}, {type: 'null'}], description: 'from 1.168, a video block: rife or gimm renders a fill version of its shown take after the edit is stored, while it is slowed; repeat or null: frames repeated (contracts/README.md, Slow-mo)'}
         - type: object
           required: [op, id]
           additionalProperties: false

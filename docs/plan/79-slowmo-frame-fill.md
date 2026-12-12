@@ -11,7 +11,7 @@ change the length again what will happen to older clip" (answered in §2, Length
 release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF10) and the design system. No service code until
 the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval.
+**Status:** Approved (owner, 2026-12-13: "Approve, build"); building on feat/slowmo (P1-P5, P6's design system and boards; P0 waits for the weights download yes).
 
 **Verdict.** When a video clip is made slower, a popup asks how to fill the new frames: **Repeat frames** (today),
 **RIFE** (the default, preselected) or **GIMM-VFI** (Best). A model pick renders the slowed span as a **fill
@@ -229,3 +229,20 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
     and the used check stays in studio, not in the agent.
 14. **A global "Delete unused slow-mo" in Storage:** a) no, per clip only; b) a Storage row action over every
     original. **a** (the owner asked per clip); Storage counts them under takes.
+
+## Decided while building (2026-12-13; the owner may change any)
+
+1. **P0 skipped for now** (it needs weights; downloads not yet approved). Estimates and peaks in studio and the pack
+   are **estimates until P0**, fitted to the board's figures (5 s 864×480 at 0.5×: RIFE ~20 s, GIMM ~3 min):
+   RIFE `5 + 0.15 × MP × frames` s, `1.5 + 0.6 × MP` GB; GIMM `10 + 1.7 × MP × frames` s, `3 + 2.5 × MP` GB.
+2. **`fills` sit beside the document, not in it**: `Timeline.fills` and `MagicBoard.fills`, maps by clip / block id
+   (§3 and §4 said `TimelineClip.fills[]` and `MagicBlock.fills[]`). The clip and block schemas are the stored,
+   written shapes (`additionalProperties: false`); answers beside them follow `MagicBoard.status`.
+3. **The rule `frames_clip`**: normalize drops `frames` on a V1 video clip that is not slowed (1× again, `speed:
+   null`, a faster fill) instead of refusing it, so a drag back to 1× just plays the original; it is a problem on any
+   other clip, and the `set` op that sets it on a clip it leaves not slowed is the edit error `frames_clip`.
+4. **The fill key's model**: the vfi workflow carries it as the model node's variant (`rife-4-25`, `gimm-r`); the
+   fake `echo-fill` has no model node, so its stage takes a `model` param. Fill versions need no migration: `fill_of`
+   and `fill` are read from the take's `made_with` (as `upscale_of`).
+5. **`FillRequest` names the session's owner** with `timeline_id` or `board_id` (the run goes in that session, so the
+   editor's event stream shows its progress), as Upscale's `timeline`.

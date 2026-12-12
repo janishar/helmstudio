@@ -1,0 +1,20 @@
+{
+ "c2": [
+  {
+   "take_id": "ffffffff-0000-4000-8000-000000000001",
+   "run_id": "eeeeeeee-0000-4000-8000-000000000001",
+   "model": "rife",
+   "rate": 0.5,
+   "in": 0,
+   "out": 5.0,
+   "frames": 240,
+   "fps": 24,
+   "state": "done",
+   "progress": null,
+   "error": null,
+   "current": true,
+   "used": true,
+   "bytes": 4000000
+  }
+ ]
+}

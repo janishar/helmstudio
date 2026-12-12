@@ -1,0 +1,54 @@
+{
+ "c2": [
+  {
+   "take_id": "ffffffff-0000-4000-8000-000000000001",
+   "run_id": "eeeeeeee-0000-4000-8000-000000000001",
+   "model": "rife",
+   "rate": 0.5,
+   "in": 0,
+   "out": 5.0,
+   "frames": 240,
+   "fps": 24,
+   "state": "ready",
+   "progress": null,
+   "error": null,
+   "current": true,
+   "used": true,
+   "bytes": 4000000
+  },
+  {
+   "take_id": null,
+   "run_id": "eeeeeeee-0000-4000-8000-000000000001",
+   "model": "gimm",
+   "rate": 0.5,
+   "in": 0,
+   "out": 5.0,
+   "frames": 240,
+   "fps": 24,
+   "state": "running",
+   "progress": 0.42,
+   "error": null,
+   "current": false,
+   "used": false,
+   "bytes": 0
+  }
+ ],
+ "c3": [
+  {
+   "take_id": null,
+   "run_id": "eeeeeeee-0000-4000-8000-000000000001",
+   "model": "rife",
+   "rate": 0.5,
+   "in": 0,
+   "out": 5.0,
+   "frames": 240,
+   "fps": 24,
+   "state": "failed",
+   "progress": null,
+   "error": "Out of memory",
+   "current": true,
+   "used": false,
+   "bytes": 0
+  }
+ ]
+}

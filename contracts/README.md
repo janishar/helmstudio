@@ -1570,6 +1570,60 @@ first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
   {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
   (tools/actions.json, on clip).
 
+## Slow-mo (API 1.168; alpha.16 row 9, plan 79, board docs/mock/SlowmoFill.dc.html; owner 2026-12-13 "Approve, build"; normative)
+
+A slowed video clip's new frames made by a frame-interpolation model instead of repeated: **RIFE** 4.25 (the
+default) or **GIMM-VFI**-R (Best). What a clip plays is a **fill version**: a hidden take rendered from the clip's
+original take. The original always stays the clip's `take_id`; every fill renders from it, so fills never stack.
+
+- **The key** (`frames`, on a V1 video clip and a video block; `SlowmoFrames` `repeat | rife | gimm`, repeat stored
+  as absent). A Timeline clip keeps it only while it is slowed (`speed: fill`, rate (out − in) ÷ hold < 1, compared
+  in frames): normalize drops it on a V1 video clip that is not (a drag back to 1×, `speed: null`, a faster fill: the
+  original plays, nothing deleted) and it is `frames_clip` on any other clip; the `set` op that sets it on a V1 video
+  clip it leaves not slowed is the edit error `frames_clip`. Split, trim, roll, slide and replace carry it as they
+  carry `speed`. A Magic block: on a video block only (else 422 `blocks[<i>]: frames is for video blocks`); it plays a
+  fill only while its fill rate (its shown take's seconds ÷ its own) is below 1. Send carries it onto the V1 clip.
+- **A fill version** is a take made by a fill workflow (`fill`, the vfi pack's; the fake `echo-fill`): `fill_of` its
+  original (the stage's `source`) and `fill` its key `{model, in, out, frames, fps}`: the source span in..out
+  rendered to exactly `frames` frames at `fps`, video only (no sound: the clip's sound stays the original's, retimed
+  as before). Frame k is at source time `in + k × (out − in) ÷ frames`, made from the two source frames around it at
+  t between (both models take any t). Hidden from `GET /v1/studio/takes` (the Gallery's grid); counted under takes
+  in Storage; listed in the answers below.
+- **The clip's key**: Timeline `{frames, in, out, frames: rnd(hold × fps), fps}` (the sequence's fps); Magic `{frames,
+  0, the shown take's duration, the block's length in frames, the board's fps}`. A clip **plays** the newest ready
+  fill version of its take whose key matches its own exactly (model, frames, and in, out and fps within 1 ms);
+  none → repeated frames.
+- **The run** (an ordinary run of the fill workflow, so the queue, progress and Stop are today's): after a sequence
+  or board write is stored (`edits`, the whole document, undo, redo, restore, Send), studio starts one for each clip
+  or block with a model in `frames` whose key has no ready version, no queued or running run and no failed run
+  (Try again is the route below); in the sequence's or board's session. A span over 20 s or a model that cannot run
+  starts nothing (the clip plays repeated frames).
+- **Answers**: `Timeline.fills` and `MagicBoard.fills` (SlowmoFills, by clip or block id): for each slowed video clip
+  or block with a take, every fill version of its take (newest first) with `{take_id, run_id, model, rate, in, out,
+  frames, fps, state (ready | waiting | running | failed), progress, error, current, used, bytes}` and its own run
+  while it waits, runs or failed; `current` marks its own key, `used` a ready one some clip or block of the caller
+  plays. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
+- **The route** `POST /v1/studio/takes/{take_id}/fill` FillRequest `{model, in, out, frames, fps, plan, timeline_id
+  | board_id}`: with `plan: true` → 200 FillPlan `{frames, models: [rife, gimm]}`, each `{model, seconds, peak_gb,
+  present, reason}` (`Not downloaded`, `Runner off`; null when it can run); without → 202 Run. 404, 409 and 422 as
+  openapi says (`Not a video`, `Over 20 s`, `Not slower: frames must be more than the span's own`).
+- **Estimates** (estimate until plan 79's P0 measures the Mac; fitted to the board's ~20 s and ~3 min for a 5 s
+  864×480 shot at 0.5×): RIFE `5 + 0.15 × MP × frames` s, peak `1.5 + 0.6 × MP` GB; GIMM-VFI `10 + 1.7 × MP ×
+  frames` s, peak `3 + 2.5 × MP` GB (MP of the take's own size, frames the version's).
+- **Delete**: a fill version deletes as a take (`DELETE /v1/studio/takes/{take_id}`); in the same transaction every
+  clip and block that played it and has no other ready version of its key goes back to Original (`frames` removed,
+  a studio revision of each sequence and board). **Delete unused**: `DELETE /v1/studio/takes/{take_id}/fills?unused=true`
+  on the original soft-deletes each of its fill versions no clip or block plays → `{deleted, bytes}`.
+- **Export** reads a ready fill version 1:1 for the clip's picture (no retime, no fps resampling), the sound from the
+  original as before; a clip whose fill is not ready exports repeated frames.
+- **Tools**: `edit_timeline` / `try_timeline_edit` `set {clip, speed: "fill", hold, frames}`; `edit_board` /
+  `try_board_edit` block `set {frames}`; `delete_take {take_id}` on a fill version and `delete_take {take_id:
+  <original>, unused_fills: true}` (Delete unused → `{deleted: n, bytes}`). `show_timeline` and `show_board` list
+  `fills`. helm mcp the same.
+- **Menus** (tools/actions.json ids `clip.slowmo.*`, `block.slowmo.*`): Slow-mo › Original, each version (`RIFE ·
+  0.5×`, ticked when current), Fill again…, Delete version…, Delete unused…; greyed `Not slowed`, `Not a video`,
+  `Over 20 s`.
+
 ## Code shots (API 1.136; plan 59 phase 1, owner 2026-12-06 "plan the feature", board docs/mock/CodeShots.dc.html; normative)
 
 A **code shot** is a video take drawn by code: a static page whose `render(t)` draws the picture at second `t`, drawn
@@ -4981,6 +5035,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `speed_range` | (1.113) a fill clip's rate outside 0.25-4 (V1 frames, audio samples) |
 | `fit_clip` | (1.113) a `fit` on an audio-track clip or an empty slot |
 | `detach_track` | (1.115) a `detach` op on a clip not on V1 (an edit error, as `lift_track`) |
+| `frames_clip` | (1.168) `frames` (rife or gimm) on a clip that is not a V1 video clip; as the `set` op's edit error, on a V1 video clip that the op leaves not slowed (no `speed: fill` or rate ≥ 1) |
 
 - **Shot numbers** (from 1.29): a V1 clip's `number` (the board's "Shot 4 · birches"). Normalize keeps it as
   written on V1 and drops it on an audio track; studio alone gives numbers, when it stores a revision (every write,

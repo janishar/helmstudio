@@ -1,0 +1,1049 @@
+{
+ "description": "API 1.168 (plan 79, alpha.16 row 9): set frames and the edits around a slowed clip; check.py's t_apply reference",
+ "takes": {
+  "aaaaaaaa-0000-4000-8000-000000000004": {
+   "kind": "video",
+   "duration_s": 4.0,
+   "fps": 24,
+   "frames": 96,
+   "has_audio": true,
+   "width": 1920,
+   "height": 1080,
+   "bytes": 300000
+  },
+  "bbbbbbbb-0000-4000-8000-000000000001": {
+   "kind": "image",
+   "width": 256,
+   "height": 128,
+   "bytes": 90000
+  },
+  "dddddddd-0000-4000-8000-000000000001": {
+   "kind": "audio",
+   "duration_s": 10,
+   "has_audio": true,
+   "bytes": 96000,
+   "sample_rate": 48000,
+   "sound": "music"
+  }
+ },
+ "cases": [
+  {
+   "description": "1.168 set speed fill, a longer hold and rife in one op (a plain drag past the take's end)",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 4.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "speed": "fill",
+    "hold": 10.0,
+    "frames": "rife"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 10.0,
+         "speed": "fill",
+         "frames": "rife",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 10.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 13.0,
+     "frames": 312
+    }
+   }
+  },
+  {
+   "description": "1.168 set gimm on a slowed clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "frames": "gimm"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 8.0,
+         "speed": "fill",
+         "frames": "gimm",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 8.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 11.0,
+     "frames": 264
+    }
+   }
+  },
+  {
+   "description": "1.168 set repeat: frames removed",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "frames": "repeat"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 8.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 8.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 11.0,
+     "frames": 264
+    }
+   }
+  },
+  {
+   "description": "1.168 set frames null: removed",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "frames": null
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 8.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 8.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 11.0,
+     "frames": 264
+    }
+   }
+  },
+  {
+   "description": "1.168 rife on a clip at 2×: frames_clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 2.0,
+        "speed": "fill",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 2.0,
+    "frames": 48
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "frames": "rife"
+   },
+   "expect": {
+    "error": "frames_clip"
+   }
+  },
+  {
+   "description": "1.168 rife on a trimmed clip without speed: frames_clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 4.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "frames": "rife"
+   },
+   "expect": {
+    "error": "frames_clip"
+   }
+  },
+  {
+   "description": "1.168 rife on an image: frames_clip",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 4.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 7.0,
+    "frames": 168
+   },
+   "op": {
+    "op": "set",
+    "clip": "s",
+    "frames": "rife"
+   },
+   "expect": {
+    "error": "frames_clip"
+   }
+  },
+  {
+   "description": "1.168 speed null on a slowed clip: frames go with it",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "set",
+    "clip": "a",
+    "speed": null
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 4.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  },
+  {
+   "description": "1.168 trim a slowed clip's out edge back to 1×: frames dropped",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "trim",
+    "clip": "a",
+    "edge": "out",
+    "delta": -4.0
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 4.0,
+         "speed": "fill",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 4.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 7.0,
+     "frames": 168
+    }
+   }
+  },
+  {
+   "description": "1.168 trim a slowed clip longer: frames kept (a new fill version renders)",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "trim",
+    "clip": "a",
+    "edge": "out",
+    "delta": 2.0
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 4.0,
+         "hold": 10.0,
+         "speed": "fill",
+         "frames": "rife",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 10.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 13.0,
+     "frames": 312
+    }
+   }
+  },
+  {
+   "description": "1.168 split a slowed clip: both parts keep frames",
+   "document": {
+    "target": {
+     "width": 704,
+     "height": 448,
+     "fps": 24,
+     "sample_rate": 48000
+    },
+    "tracks": [
+     {
+      "name": "V1",
+      "kind": "video",
+      "gain_db": 0,
+      "mute": false,
+      "clips": [
+       {
+        "id": "a",
+        "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+        "in": 0.0,
+        "out": 4.0,
+        "hold": 8.0,
+        "speed": "fill",
+        "frames": "rife",
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "aaaaaaaa-0000-4000-8000-000000000004"
+        ],
+        "number": 1,
+        "at": 0.0
+       },
+       {
+        "id": "s",
+        "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+        "hold": 3.0,
+        "gain_db": 0,
+        "mute": false,
+        "alternatives": [
+         "bbbbbbbb-0000-4000-8000-000000000001"
+        ],
+        "number": 2,
+        "at": 8.0
+       }
+      ]
+     }
+    ],
+    "duration_s": 11.0,
+    "frames": 264
+   },
+   "op": {
+    "op": "split",
+    "track": "V1",
+    "at": 3.0,
+    "id": "b"
+   },
+   "expect": {
+    "document": {
+     "target": {
+      "width": 704,
+      "height": 448,
+      "fps": 24,
+      "sample_rate": 48000
+     },
+     "tracks": [
+      {
+       "name": "V1",
+       "kind": "video",
+       "gain_db": 0,
+       "mute": false,
+       "clips": [
+        {
+         "id": "a",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 0.0,
+         "out": 1.5,
+         "hold": 3.0,
+         "speed": "fill",
+         "frames": "rife",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 0.0
+        },
+        {
+         "id": "b",
+         "take_id": "aaaaaaaa-0000-4000-8000-000000000004",
+         "in": 1.5,
+         "out": 4.0,
+         "hold": 5.0,
+         "speed": "fill",
+         "frames": "rife",
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "aaaaaaaa-0000-4000-8000-000000000004"
+         ],
+         "number": 1,
+         "at": 3.0
+        },
+        {
+         "id": "s",
+         "take_id": "bbbbbbbb-0000-4000-8000-000000000001",
+         "hold": 3.0,
+         "gain_db": 0,
+         "mute": false,
+         "alternatives": [
+          "bbbbbbbb-0000-4000-8000-000000000001"
+         ],
+         "number": 2,
+         "at": 8.0
+        }
+       ]
+      }
+     ],
+     "duration_s": 11.0,
+     "frames": 264
+    }
+   }
+  }
+ ]
+}

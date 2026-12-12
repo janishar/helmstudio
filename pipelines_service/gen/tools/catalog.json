@@ -632,6 +632,19 @@
           ],
           "description": "from 1.113, a video, voice, music or sound block: fill = slow or fast to fill: its take retimed to the block's length (rate take ÷ block, held to 0.25-4 with a warning; audio keeps its pitch); null: trim / hold"
          },
+         "frames": {
+          "type": [
+           "string",
+           "null"
+          ],
+          "enum": [
+           "repeat",
+           "rife",
+           "gimm",
+           null
+          ],
+          "description": "from 1.168, a video block slowed by speed fill (its shown take shorter than the block): rife or gimm renders a fill version of the take after the edit is stored; repeat or null: frames repeated"
+         },
          "mute": {
           "type": [
            "boolean",
@@ -6677,6 +6690,19 @@
             null
            ],
            "description": "from 1.113, a V1 video or image clip: its own fit over the sequence's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the sequence's"
+          },
+          "frames": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "enum": [
+            "repeat",
+            "rife",
+            "gimm",
+            null
+           ],
+           "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored; repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
           }
          }
         },
@@ -7576,6 +7602,19 @@
             null
            ],
            "description": "from 1.113, a V1 video or image clip: its own fit over the sequence's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the sequence's"
+          },
+          "frames": {
+           "type": [
+            "string",
+            "null"
+           ],
+           "enum": [
+            "repeat",
+            "rife",
+            "gimm",
+            null
+           ],
+           "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored; repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
           }
          }
         },
@@ -8210,8 +8249,8 @@
    }
   },
   "delete_take": {
-   "description": "Delete a take from your gallery. Cannot be undone.",
-   "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone.",
+   "description": "Delete a take from your gallery. Cannot be undone. A slow-mo fill version: the clips playing it go back to their original. unused_fills with an original: every fill version of it no clip or block plays (the one in use and the original kept).",
+   "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone. unused_fills with an original: its fill versions no clip or block plays.",
    "surfaces": [
     "assistant",
     "mcp"
@@ -8221,7 +8260,8 @@
    "roles": [],
    "card": "delete",
    "routes": [
-    "DELETE /v1/studio/takes/{take_id}"
+    "DELETE /v1/studio/takes/{take_id}",
+    "DELETE /v1/studio/takes/{take_id}/fills"
    ],
    "input": {
     "type": "object",
@@ -8231,6 +8271,10 @@
       "type": "string",
       "format": "uuid",
       "description": "the take"
+     },
+     "unused_fills": {
+      "type": "boolean",
+      "description": "from 1.168: take_id is an original: delete its slow-mo fill versions no clip or block plays, not the take"
      }
     },
     "required": [
@@ -8242,7 +8286,21 @@
     "additionalProperties": false,
     "properties": {
      "deleted": {
-      "type": "string"
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "integer",
+        "minimum": 0
+       }
+      ],
+      "description": "the take's title, or with unused_fills how many went"
+     },
+     "bytes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "unused_fills: what went"
      }
     },
     "required": [
