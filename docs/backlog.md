@@ -290,6 +290,9 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   (plan 75 frames 8, 8a, 8b, 8g; 2c redrawn). The artifacts connector in that session could not see them ("not found";
   another account): reconnect it to the owner's account, then publish every docs/design-system and docs/mock file
   changed since then.
+- 2026-12-12: the Design System is synced (version 1797068994-87db: every docs/design-system file changed since alpha.14,
+  CaptionEditor added; owner: "also update the artifact design"). The boards canvas is still behind: it predates the
+  Mixer, Ideogram and Waveform boards (last published 2026-12-01).
 
 ## LTX-2.5 int8 on Hugging Face (owner, 2026-12-11: "move ltx huggingface upload to backlog")
 
