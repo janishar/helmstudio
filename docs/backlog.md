@@ -296,6 +296,8 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 
 ## LTX-2.5 int8 on Hugging Face (owner, 2026-12-11: "move ltx huggingface upload to backlog")
 
+**Done 2026-12-13:** uploaded to Janishar/LTX-2.5-int8 @ c5af43fa (gated auto); the pack downloads it (alpha.16, plan 72 §8).
+
 - Upload our three LTX-2.5 int8 files (plan 72; distilled and dev transformers 24.6 GB each, Gemma text encoder 16 GB,
   on the T9 in ltx-2.5/) to a gated repo (users accept the LTX-2 Community License first), with LICENSE, NOTICE and a
   model card as for Janishar/MiniMax-H3-int8, then add it as the int8 download source in packs/ltx/model.yaml. First read
