@@ -751,6 +751,10 @@ class Runners {
       ...(r.env === 'native' && {
         RUNNER_PLUGINS: 'on',
         RUNNER_PLUGINS_DIRS: `${path.join(this.p.stack, 'plugins')}:${path.join(process.env.HELM_HOME || path.join(os.homedir(), '.helm'), 'plugins')}`,
+        // plan 78: what Settings › Storage measures as the app (its home, the VM folder, the bundle when built)
+        HELMSTUDIO_HOME: this.p.home,
+        HELMSTUDIO_VM: this.p.vm,
+        ...(path.resolve(this.p.res, '..', '..').endsWith('.app') && { HELMSTUDIO_APP: path.resolve(this.p.res, '..', '..') }),
       }),
     };
   }

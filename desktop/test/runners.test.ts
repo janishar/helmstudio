@@ -115,3 +115,15 @@ test('2b: a stop while a restart waits cancels it', async () => {
   assert.deepEqual(a.procs, {});
   assert.equal(a.state().torch, 'down');
 });
+
+test('the native runner gets the app paths Storage measures (plan 78); the others do not', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'helm-runners-'));
+  const p = layout(home, path.join(home, 'helmstudio.app', 'Contents', 'Resources'));
+  const cfg = { profile: 'x', composeEnv: { HELM_SECRETS: 'secrets' }, runners: [], defaultModelsDir: home } as unknown as Cfg;
+  const r = new Runners({ p, cfg, settings: noSettings });
+  const native = r.env({ env: 'native', venv: 'runner', healthPort: 1 } as never);
+  assert.equal(native.HELMSTUDIO_HOME, home);
+  assert.equal(native.HELMSTUDIO_VM, p.vm);
+  assert.equal(native.HELMSTUDIO_APP, path.join(home, 'helmstudio.app'));
+  assert.equal(r.env({ env: 'torch', venv: 'runner', healthPort: 1 } as never).HELMSTUDIO_VM, undefined);
+});

@@ -68,6 +68,10 @@ IDLE_UNLOAD_S = float(os.environ.get("RUNNER_IDLE_UNLOAD_S", "600"))  # keep_war
 # LoRA hashes; never weights of a model
 CACHE = Path(os.environ.get("RUNNER_CACHE", "~/.cache/helmstudio-runner")).expanduser()
 LORA_CACHE_GB = float(os.environ.get("RUNNER_LORA_CACHE_GB", "20"))
+# plan 78 (Settings › Storage): the Mac app's files, set by the desktop app for its native runner; empty = not counted
+APP_HOME = os.environ.get("HELMSTUDIO_HOME", "")  # ~/Library/Application Support/helmstudio (venvs, python, logs)
+APP_VM = os.environ.get("HELMSTUDIO_VM", "")  # ~/.helmstudio-vm (the VM's disk image)
+APP_BUNDLE = os.environ.get("HELMSTUDIO_APP", "")  # helmstudio.app
 PINS = {c for c in os.environ.get("RUNNER_PIN", "").split(",") if c}  # components keep_pinned keeps
 
 # model jobs (contracts/README.md "Models and model jobs"): the Hub (the fake hub in tests and the fake overlay) and
