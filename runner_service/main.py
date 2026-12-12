@@ -29,6 +29,7 @@ import ssl
 import time
 
 import nats
+from nats.js.errors import KeyNotFoundError
 
 import config
 import health
@@ -323,12 +324,18 @@ async def main() -> None:
 
         async def host_models() -> list[dict]:
             """Every env's models value of this host (each runner publishes its own packs'), else this one's."""
-            try:
-                keys = [k for k in await registry_kv.keys() if k.startswith(f"{HOST}.") and k.endswith(".models")]
-                return [json.loads((await registry_kv.get(k)).value) for k in keys] or [values["models"]]
-            except Exception:
-                log.warning("storage: could not read the models keys", exc_info=True)
-                return [values["models"]]
+            # each key by name (direct get): a keys() listing needs a consumer on the registry, which a runner may not make
+            found = [values["models"]]
+            for env in ("torch", "mlx", "native", "code"):
+                if env == ENV:
+                    continue
+                try:
+                    found.append(json.loads((await registry_kv.get(f"{HOST}.{env}.models")).value))
+                except KeyNotFoundError:
+                    pass
+                except Exception:
+                    log.warning("storage: could not read %s.%s.models", HOST, env, exc_info=True)
+            return found
 
         meter = storage.Meter(host_models, host.put)
 
