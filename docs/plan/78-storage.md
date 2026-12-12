@@ -6,7 +6,7 @@ Owner, 2026-12-09: "next release feature a total disk usage data in the setting"
 Boards first: this doc, its index row, the release row, the board Storage and the design system. No service code
 until the owner approves the frames.
 
-**Status:** Board approved (owner, 2026-12-13: "approved"); building on `feat/storage` (API 1.167.0).
+**Status:** Built on `feat/storage` (5b14ea6b), API 1.167.0; waits for the real user test on dev.
 
 **Verdict.** Settings › You › **Storage**. Everyone sees their own takes by kind (sizes and counts from the database).
 An admin also sees the host's disks (free of total, helmstudio vs other), one bar by kind (Models, Takes & media,
