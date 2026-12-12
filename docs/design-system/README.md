@@ -179,6 +179,8 @@ The components here are static renditions of the app's own classes in `component
 
 - **Storage** (plan 78, alpha.16 row 2; docs/mock/Storage.dc.html ST1–ST6; built in `web_service/components/storage.tsx`): StorageBar (kind bar, disk cards, size rows, measuring), SettingsNav (Storage under You), SettingsSection (Storage), RowList (size rows), ContextMenu (Storage rows).
 
+- **Slow-mo fill** (plan 79, alpha.16 row 9; docs/mock/SlowmoFill.dc.html SF1–SF8; board, not built): SlowmoFill (the popup), TimelineClip (fill states and badge), ContextMenu (Slow-mo ›).
+
 ## Plan 62 as built (rounds 1–2)
 
 Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the redesign ends with an "As built (plan 62, rounds 1–2)" section; it wins over that page's Redesign lines where they differ.
