@@ -18,10 +18,12 @@ import {
   mixerPress,
   pointMenu,
   rangeMenu,
+  rulerMenu,
   sectionClips,
   sectionMenu,
   selectionMenu,
   sendMenu,
+  snapItem,
   stripMenu,
   type Act,
 } from "@/components/mixer/menus";
@@ -113,6 +115,7 @@ function actOn(over: Partial<Act> = {}): Act {
     split: vi.fn(),
     panels: { inspector: true, console: false, toggle: vi.fn() },
     zoom: zoomItems({ onZoomOut: vi.fn(), onZoomIn: vi.fn(), onFit: vi.fn(), fitted: true }),
+    snapping: snapItem(true, vi.fn()),
     range: { clips: ["c1"], from: 2, to: 8 },
     setRange: vi.fn(),
     regen: vi.fn(),
@@ -140,6 +143,7 @@ function menus(): Item[][] {
     busMenu(a, a.doc.buses[1]),
     sendMenu(a, t, a.doc.buses[0]),
     bandTypeMenu(a, t.eq, t.id, 3),
+    rulerMenu(a),
   ];
 }
 
@@ -149,6 +153,16 @@ describe("Mixer menus", () => {
     expect(c.noId).toEqual([]);
     expect(c.unlisted).toEqual([]);
     expect(c.stale).toEqual([]);
+  });
+
+  it("the ruler menu (MX11): Snapping ✓ N, a rule, Zoom in, Zoom out, Fit; press toggles at once", () => {
+    const a = actOn();
+    const shown = rulerMenu(a).map((i) => (i && i !== "-" ? i.label : i));
+    expect(shown).toEqual(["Snapping", "-", "Zoom in", "Zoom out", "Fit"]);
+    const snapping = rulerMenu(a)[0] as MenuItem;
+    expect([snapping.checked, snapping.keys]).toEqual([true, "N"]);
+    expect(asked(mixerPress(a, "ruler", "ruler.snapping"))).toBe(false);
+    expect(a.snapping.onPick).toHaveBeenCalled();
   });
 
   it("press toggles a panel at once, no card", () => {

@@ -5923,17 +5923,20 @@
     },
     "zoom.in": {
      "on": [
-      "mix"
+      "mix",
+      "ruler"
      ]
     },
     "zoom.out": {
      "on": [
-      "mix"
+      "mix",
+      "ruler"
      ]
     },
     "zoom.fit": {
      "on": [
-      "mix"
+      "mix",
+      "ruler"
      ]
     },
     "point.clear_lane": {
@@ -6220,6 +6223,11 @@
     "strip.send.*": {
      "on": [
       "strip"
+     ]
+    },
+    "ruler.snapping": {
+     "on": [
+      "ruler"
      ]
     }
    }

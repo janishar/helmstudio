@@ -1361,7 +1361,9 @@ export function apply(doc: Doc, op: Op, takes: Takes): Applied {
   if (op.op === "fill") {
     const probs = "problems" in r ? r.problems : [];
     const bad = new Set(
-      probs.filter((p) => p[0] === "dissolve_handles" || p[0] === "dissolve_length").map((p) => p[2]),
+      probs
+        .filter((p) => p[0] === "dissolve_handles" || p[0] === "dissolve_length")
+        .map((p) => p[2]),
     );
     const g = new Grid(raw.target);
     for (const t of raw.tracks.slice(1)) {
@@ -1382,14 +1384,19 @@ export function apply(doc: Doc, op: Op, takes: Takes): Applied {
     // picture and now runs past the new end is cut there; one starting at or after the new end goes (past_end);
     // a tail (already past the old end) keeps its length, the export trims it.
     const end = g.smp(g.s(frames));
-    const old = g.smp(g.s(doc.tracks[0].clips.reduce((f, c) => f + lenOf(c, kindOf(c, takes), g), 0)));
-    const was = new Map(doc.tracks.slice(1).flatMap((t) => t.clips.map((c) => [c.id, g.smp(c.at!) + aLen(c, g)])));
+    const old = g.smp(
+      g.s(doc.tracks[0].clips.reduce((f, c) => f + lenOf(c, kindOf(c, takes), g), 0)),
+    );
+    const was = new Map(
+      doc.tracks.slice(1).flatMap((t) => t.clips.map((c) => [c.id, g.smp(c.at!) + aLen(c, g)])),
+    );
     for (const t of raw.tracks[0].clips.length ? raw.tracks.slice(1) : []) {
       t.clips = t.clips.filter((c) => g.smp(c.at!) < end);
       for (const c of t.clips) {
         if ((was.get(c.id) ?? 0) > old) continue;
         const a = g.smp(c.at!);
-        if ("hold" in c) c.hold = Math.min(g.smp(c.hold!), end - a) / g.sr; // 1.32: a line placeholder
+        if ("hold" in c)
+          c.hold = Math.min(g.smp(c.hold!), end - a) / g.sr; // 1.32: a line placeholder
         else if ("out" in c) c.out = Math.min(g.smp(c.out!), g.smp(c.in!) + end - a) / g.sr; // never past its out
       }
     }
@@ -1416,8 +1423,15 @@ export function cuts(doc: Doc, takes: Takes, exclude?: string): number[] {
   return [...out].sort((a, b) => a - b);
 }
 
-/** A dragged edge: the nearest cut when within MAGNET_PX on screen (a tie: the earlier), else its frame. */
-export function snapPoint(t: number, list: number[], pxPerS: number, g: Grid): number {
+/** A dragged edge: the nearest cut when within `px` on screen (a tie: the earlier), else its frame (the Mixer's
+ * magnet passes its own reach and a grid with no frames). */
+export function snapPoint(
+  t: number,
+  list: number[],
+  pxPerS: number,
+  g: Pick<Grid, "snap">,
+  px = MAGNET_PX,
+): number {
   let best: number | undefined;
   for (const c of list)
     if (
@@ -1426,7 +1440,7 @@ export function snapPoint(t: number, list: number[], pxPerS: number, g: Grid): n
       (Math.abs(c - t) === Math.abs(best - t) && c < best)
     )
       best = c;
-  return best !== undefined && Math.abs(best - t) * pxPerS <= MAGNET_PX ? best : g.snap(t);
+  return best !== undefined && Math.abs(best - t) * pxPerS <= px ? best : g.snap(t);
 }
 
 /** Moving a V1 clip: its index among the others = how many others have their midpoint before `mid`. */
