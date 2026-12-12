@@ -5,7 +5,7 @@
 // (`--ph`, px) the page's frame loop sets, so playing redraws nothing.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Repeat } from "lucide-react";
-import { useWheelZoom } from "@/components/timeline/tools";
+import { MagnetIcon, useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
 import { allItems } from "@/lib/menu-press";
 import { clock } from "@/lib/format";
@@ -17,6 +17,7 @@ import {
   busColours,
   busTag,
   clipEnd,
+  clockTenths,
   colourOf,
   dbText,
   laneRange,
@@ -24,11 +25,14 @@ import {
   lanesOf,
   loopOps,
   loopRoom,
+  magnet,
+  magnetSpan,
   rulerLabel,
   rulerStep,
   ms,
   sectionHue,
   sectionSpans,
+  snapTargets,
   stemVars,
   versionsOf,
   stepped,
@@ -78,6 +82,10 @@ export type TracksAct = {
   range: Range | null;
   setRange: (r: Range | null) => void;
   snap: (t: number) => number;
+  /** Snapping (N; alpha.16 row 3): drags hold on the playhead, clip edges, sections and beats; ⌘ inverts */
+  magnet: boolean;
+  /** the snap guide while dragging (set by Tracks) */
+  guide?: (g: Guide | null) => void;
   /** opens Regenerate (RG2) on the range */
   ask: (mode: RegenMode, clips: string[]) => void;
   /** plan 70 (RG7): the caller's off models; a range is ACE-Step's, so its Regenerate greys on ACE-Step off */
@@ -87,13 +95,33 @@ export type TracksAct = {
   stopRegen: (id: string) => void;
 };
 
+/** The snap guide (board MX11b, MX11c): snapped, the line and the green tag; ⌘ held and free, the orange tag. */
+type Guide = { t: number; snapped: boolean };
+
+/** A dragged time on the magnet, the guide shown; `free` rounds it when nothing held it (the range's grid). */
+function held(
+  a: TracksAct,
+  raw: number,
+  ev: { metaKey: boolean; ctrlKey: boolean },
+  targets: number[],
+  free = (t: number) => t,
+): number {
+  const mod = ev.metaKey || ev.ctrlKey;
+  const m = magnet(raw, targets, a.pps, a.magnet !== mod, a.doc.bpm ?? undefined);
+  const t = m ?? free(raw);
+  a.guide?.(m !== null ? { t, snapped: true } : mod ? { t, snapped: false } : null);
+  return t;
+}
+
 export function Tracks({
-  a,
+  a: act,
   phRef,
 }: {
   a: TracksAct;
   phRef: React.RefObject<HTMLDivElement | null>;
 }) {
+  const [guide, setGuide] = useState<Guide | null>(null);
+  const a: TracksAct = { ...act, guide: setGuide };
   const { doc, pps } = a;
   const width = HEAD + Math.max(a.length, 1) * pps + 40;
   const step = rulerStep(pps);
@@ -165,6 +193,7 @@ export function Tracks({
             className="mx-rul"
             style={{ "--tk": `${step * pps}px` } as React.CSSProperties}
             onPointerDown={scrub}
+            onContextMenu={(e) => openMenu(e, { title: "Ruler", items: a.menu("ruler") })}
           >
             {/* labels to the mix's end, none past it (user test 2026-12-09: 7:00 on a 6:05 mix) */}
             {Array.from({ length: Math.floor(a.length / step + 1e-9) + 1 }, (_, i) => (
@@ -233,6 +262,22 @@ export function Tracks({
             </span>
           </div>
           <span className="mx-ph" aria-hidden />
+          {guide?.snapped && (
+            <span
+              className="tl-snapl mx-snl"
+              style={{ left: HEAD + guide.t * pps - 1 }}
+              aria-hidden
+            />
+          )}
+          {guide && (
+            <span
+              className={`tl-tag mx-sntag${guide.snapped ? " ok" : ""}`}
+              style={{ left: HEAD + guide.t * pps + 6 }}
+            >
+              {guide.snapped && <MagnetIcon size={12} />}
+              {clockTenths(guide.t)}
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -283,7 +328,7 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
           a.seek(Math.max(0, (e.clientX - r.left) / a.pps));
         }}
         onContextMenu={(e) =>
-          e.target === e.currentTarget && openMenu(e, { title: t.name, items: a.menu(t.id) })
+          e.target === e.currentTarget && openMenu(e, { title: "Ruler", items: a.menu("ruler") })
         }
       >
         {t.clips.map((c) => (
@@ -320,6 +365,7 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
 /** The range on this lane's clip (RG1): a ringed span with two edge handles, and right of it on the first lane it is on, its
  * times and Regenerate. Right-click: the range menu. */
 export function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
+  const [dragged, setDragged] = useState<"from" | "to" | null>(null);
   const r = a.range;
   const c = r && t.clips.find((x) => r.clips.includes(x.id));
   if (!r || !c) return null;
@@ -334,8 +380,13 @@ export function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const box = el.closest(".mx-lt")!.getBoundingClientRect();
+    const targets = snapTargets(a.doc, a.time());
+    setDragged(side);
     const mv = (ev: PointerEvent) => {
-      const v = Math.min(hi, Math.max(lo, a.snap((ev.clientX - box.left) / a.pps)));
+      const v = Math.min(
+        hi,
+        Math.max(lo, held(a, (ev.clientX - box.left) / a.pps, ev, targets, a.snap)),
+      );
       a.setRange(
         side === "from"
           ? { ...r, from: Math.min(v, r.to - 0.1) }
@@ -343,14 +394,20 @@ export function RangeMark({ t, a }: { t: Track; a: TracksAct }) {
       );
     };
     el.addEventListener("pointermove", mv);
-    el.addEventListener("pointerup", () => el.removeEventListener("pointermove", mv), {
-      once: true,
-    });
+    el.addEventListener(
+      "pointerup",
+      () => {
+        el.removeEventListener("pointermove", mv);
+        setDragged(null);
+        a.guide?.(null);
+      },
+      { once: true },
+    );
   };
   return (
     <>
       <span
-        className="rg-rng"
+        className={`rg-rng${dragged ? ` sn-${dragged}` : ""}`}
         style={{ left: r.from * a.pps, width: (r.to - r.from) * a.pps }}
         onPointerDown={(e) => e.stopPropagation()}
         onContextMenu={(e) => openMenu(e, { title: "Range", items: a.menu("range") })}
@@ -410,9 +467,13 @@ function RegenMark({ g, t, a }: { g: Regen; t: Track; a: TracksAct }) {
  * and when picked its trim handles. Drag moves it (onto another track too), the ends trim it. */
 function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
   const take = a.mix.takes[c.take_id];
-  const [off, setOff] = useState<{ dx: number; dy: number; head: number; tail: number } | null>(
-    null,
-  );
+  const [off, setOff] = useState<{
+    kind: "move" | "head" | "tail";
+    dx: number;
+    dy: number;
+    head: number;
+    tail: number;
+  } | null>(null);
   const sel = a.sel.includes(c.id);
   const pps = a.pps;
   const len = c.out - c.in;
@@ -460,16 +521,26 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const box = el.parentElement!.getBoundingClientRect();
-    const tAt = (x: number) => Math.min(clipEnd(c), Math.max(c.at, a.snap((x - box.left) / pps)));
-    const t0 = tAt(e.clientX);
+    const targets = snapTargets(a.doc, a.time());
+    const tAt = (ev: { clientX: number; metaKey: boolean; ctrlKey: boolean }) =>
+      Math.min(
+        clipEnd(c),
+        Math.max(c.at, held(a, (ev.clientX - box.left) / pps, ev, targets, a.snap)),
+      );
+    const t0 = tAt(e);
     const mv = (ev: PointerEvent) => {
-      const t1 = tAt(ev.clientX);
+      const t1 = tAt(ev);
       if (t1 !== t0) a.setRange({ clips: [c.id], from: Math.min(t0, t1), to: Math.max(t0, t1) });
     };
     el.addEventListener("pointermove", mv);
-    el.addEventListener("pointerup", () => el.removeEventListener("pointermove", mv), {
-      once: true,
-    });
+    el.addEventListener(
+      "pointerup",
+      () => {
+        el.removeEventListener("pointermove", mv);
+        a.guide?.(null);
+      },
+      { once: true },
+    );
   };
   const move = (e: React.PointerEvent, kind: "move" | "head" | "tail") => {
     if (e.button !== 0) return;
@@ -481,17 +552,36 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
     const x0 = e.clientX;
     const y0 = e.clientY;
     const maxOut = take?.duration_s ?? c.out;
-    let o = { dx: 0, dy: 0, head: 0, tail: 0 };
+    let o = { kind, dx: 0, dy: 0, head: 0, tail: 0 };
+    const targets = snapTargets(a.doc, a.time(), c.id);
     const mv = (ev: PointerEvent) => {
       const dt = (ev.clientX - x0) / pps;
-      if (kind === "move") o = { ...o, dx: Math.max(-c.at, dt), dy: ev.clientY - y0 };
-      else if (kind === "head")
-        o = { ...o, head: Math.max(-c.in, Math.max(-c.at, Math.min(len - 0.05, dt))) };
-      else o = { ...o, tail: Math.min(maxOut - c.out, Math.max(-(len - 0.05), dt)) };
+      if (kind === "move") {
+        // its start or its end on the magnet, whichever lands nearer (MX11b)
+        const mod = ev.metaKey || ev.ctrlKey;
+        const s = magnetSpan(
+          c.at + dt,
+          len,
+          targets,
+          pps,
+          a.magnet !== mod,
+          a.doc.bpm ?? undefined,
+        );
+        const dx = Math.max(-c.at, s ? s.at - c.at : dt);
+        a.guide?.(s ? { t: s.line, snapped: true } : mod ? { t: c.at + dx, snapped: false } : null);
+        o = { ...o, dx, dy: ev.clientY - y0 };
+      } else if (kind === "head") {
+        const d = held(a, c.at + dt, ev, targets) - c.at;
+        o = { ...o, head: Math.max(-c.in, Math.max(-c.at, Math.min(len - 0.05, d))) };
+      } else {
+        const d = held(a, clipEnd(c) + dt, ev, targets) - clipEnd(c);
+        o = { ...o, tail: Math.min(maxOut - c.out, Math.max(-(len - 0.05), d)) };
+      }
       setOff(o);
     };
     const up = () => {
       el.removeEventListener("pointermove", mv);
+      a.guide?.(null);
       setOff(null);
       if (kind === "move") {
         const rows = Math.round(o.dy / LANE_H);
@@ -525,8 +615,25 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
           style={{ left: (clipEnd(c) + i * len) * pps, width: len * pps }}
         />
       ))}
+      {/* MX11b, MX11c: a dashed ghost of where it was (moved) or of the part trimmed off */}
+      {off && (off.dx || off.head || off.tail) ? (
+        <span
+          className="mx-gh"
+          aria-hidden
+          style={
+            off.kind === "move"
+              ? { left: c.at * pps, width: len * pps }
+              : off.kind === "head"
+                ? { left: Math.min(c.at, c.at + off.head) * pps, width: Math.abs(off.head) * pps }
+                : {
+                    left: Math.min(clipEnd(c), clipEnd(c) + off.tail) * pps,
+                    width: Math.abs(off.tail) * pps,
+                  }
+          }
+        />
+      ) : null}
       <div
-        className={`mx-cl${sel ? " sel" : ""}`}
+        className={`mx-cl${sel ? " sel" : ""}${off ? (off.kind === "move" ? " lift" : off.kind === "head" ? " tr-l" : " tr-r") : ""}`}
         data-clip={c.id}
         role="button"
         tabIndex={0}

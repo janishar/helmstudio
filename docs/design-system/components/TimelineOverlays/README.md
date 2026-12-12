@@ -16,4 +16,5 @@ The playhead (`tl-ph`) is a handle along its whole height (API 1.106, AudioFades
 The Mixer uses the same snap line and tags (alpha.16 row 3, MixerBoard MX11b, MX11c): the line `sn-l` runs through the
 ruler, sections and lanes over the playhead (the playhead's dot stays visible); the tag sits in the ruler, 6px right
 of the line. A dragged clip is lifted (`sn-dr`) over a dashed `dash` ghost of where it was; a trimmed edge and a range
-handle being dragged turn `a1`.
+handle being dragged turn `a1`. Built with the Timeline's classes: `tl-snapl` and `tl-tag` (`mx-snl`, `mx-sntag` place them under the
+sticky heads), the ghost `mx-gh`, the lift `mx-cl.lift`, a trimmed edge `tr-l`/`tr-r`, a range handle `sn-from`/`sn-to`.
