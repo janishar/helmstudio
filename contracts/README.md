@@ -42,6 +42,7 @@ copies what it needs from here into its `gen/` (`make gen`) and commits it.
 | `messages/req.runner.unload.schema.json` | NATS request/reply studio's dispatcher → a runner (not enveloped): unload the named components now, reply what was freed and what remains (Two envs on one host: the hand-over) |
 | `messages/req.runner.plugins.key.schema.json` | (API 1.73) NATS request/reply studio → a host's supervising runner (not enveloped): a plugin's key from its file in `~/.helm` (Plugins: a key from its host) |
 | `messages/req.runner.folders.check.schema.json` | (API 1.78) NATS request/reply studio → a host's supervising runner (not enveloped): what each model folder path is on that host now (Model folders) |
+| `messages/req.runner.storage.schema.json` | (API 1.167) NATS request/reply studio → a host's supervising runner (not enveloped): measure the host's disk use again, or clear its caches (Storage) |
 | `messages/defs.schema.json` | shared definitions (uuid, object keys, seq, host/env names, the workflow graph, param values: `inputValue` with `imageRef` / `loraRef`, `resolvedValue` with `image` / `lora`) |
 | `registry.schema.json` | KV values: `$defs/nodes`, `$defs/workflows`, `$defs/models` (with a family's `loraBlock`), `$defs/loras`, `$defs/looks`, (API 1.30) `$defs/voices` (bucket `registry`), `$defs/host` (bucket `hosts`), (API 1.16) `$defs/settings` (bucket `host_settings`, key `<host>`: Hosts admin) and `$defs/pin`, (API 1.15) `$defs/custom` (key `pipelines.engine.custom`: the registered custom nodes) |
 | `fixtures/{messages,registry}/` | `<name>.valid[.N].json` must pass, `<name>.invalid[.N].json` must fail (request/reply: `<type>.{request,reply}.…`) |
@@ -4422,6 +4423,34 @@ Owner, 2026-12-09: "do we have the feature where i tun of a model and its option
   `revoked_at`); keys are made only on the server with `auth apikey <client>` (the board's command and "Shown once"),
   so the web calls no create. A revoked key is refused within 60 s (Kong caches a valid verdict that long per
   worker). No personal user keys: helm sends its client key plus the user's token (plan 17.3).
+
+## Storage (API 1.167; alpha.16 row 2, plan 78, board docs/mock/Storage.dc.html; owner 2026-12-13 "approved"; normative)
+
+- **Who measures**: the host's supervising runner (RUNNER_PLUGINS on, one per host) puts `storage` on its hosts key
+  (`$defs/host` `storage`): measured at start and on `req.runner.storage` (`runner.storage.<host>`, `{action: measure |
+  clear}`, answered at once `{accepted: true}`, the work in a background thread, never the run loop). While a measure
+  runs `measuring` is true and only the parts already counted are present (disks first, then caches and app, then
+  models); a measure asked while one runs is folded into it. Every key write (10 s) carries the latest value.
+- **How**: sizes are allocated bytes (`st_blocks × 512`, so the VM disk counts what it holds, not its cap). Folder
+  walks use `lstat` and never follow a symlink; a top-level model folder that is a link (or holds links) is counted
+  on its target's volume, once; a link whose target is missing (a drive unplugged) is `connected: false` with the
+  models key's last `bytes`. A walk stops at a time limit (what it counted so far stands). Disks: each volume holding a
+  models folder, the cache or the app, the system volume first, named `This Mac` on macOS, `/Volumes/<X>` → X.
+- **Models**: each top-level folder of each models folder is matched to a published model (variant) by its files; LoRA
+  folders count as helmstudio's; the rest is `other` ("Not helmstudio's": shown to admins, never deleted from
+  Storage). `~/.cache/huggingface` is not counted (shared with other tools).
+- **Caches**: RUNNER_CACHE without the model hashes: `loras` (the LoRA copies) and `downloads` (hf-xet leftovers).
+  `clear` deletes exactly those (a LoRA the running run holds is kept), never a model file or a hash, then measures.
+- **App** (the Mac app only): `HELMSTUDIO_HOME` (its `envs`), the VM disk (`HELMSTUDIO_VM`) and the bundle
+  (`HELMSTUDIO_APP`), passed by the desktop app to its native runner; absent elsewhere. Takes and the database live in
+  the VM there, so studio shows the VM net of them (`HostStorage.app.bytes`, the first host only).
+- **The read** (`GET /v1/studio/storage`): everyone gets their own takes by kind (row-level security; an admin every
+  user's), with `deleted` only when soft-deleted takes wait for the sweep. Admins also get `database_bytes` and
+  `hosts` (macOS first, then by name; takes and the database belong to the first). Nothing is measured by a read.
+- **The admin's asks**: `POST /v1/studio/admin/storage/measure` (`host` or every host with a report) and
+  `.../clear-caches` (`host`) are 202 once the runner answered (5 s), else 503 `<host> is offline`. The page measures
+  on open when `measured_at` is over an hour old, and on Measure. The Assistant and helm mcp: `storage` (the read) and,
+  for admins, `clear_caches` (a delete card first in the Assistant).
 
 ## Import (API 1.16, M5a; plan 06-platform 9.3; normative)
 

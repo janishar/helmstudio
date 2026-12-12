@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.166.1
+  version: 1.167.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -1089,6 +1089,24 @@ paths:
         still null) so it can be named for Unload and Pin (contracts/README.md, Hosts admin).
       responses:
         '200': {description: hosts, content: {application/json: {schema: {$ref: '#/components/schemas/HostList'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/storage:
+    get:
+      tags: [studio]
+      operationId: studioStorage
+      summary: Disk use (Settings › You › Storage)
+      description: |
+        From 1.167 (plan 78; contracts/README.md, Storage). Everyone: `takes`, read live from the database (ready,
+        not deleted): the caller's own under row-level security; for an admin every user's. `deleted` only when soft
+        deleted takes wait for the sweep. Admin only (absent for anyone else): `database_bytes`
+        (`pg_database_size`) and `hosts`, one per host whose supervising runner (RUNNER_PLUGINS on) published a
+        `storage` report on its hosts key, macOS hosts first, then by name. Sizes are bytes (the page shows decimal
+        GB). Nothing is measured by this call: an admin asks with `POST /v1/studio/admin/storage/measure` (the page
+        does on open when `measured_at` is over an hour old, and on Measure) and reads again as the hosts key changes.
+      responses:
+        '200': {description: storage, content: {application/json: {schema: {$ref: '#/components/schemas/Storage'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '503': {$ref: '#/components/responses/Unavailable'}
 
@@ -3163,6 +3181,50 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/ModelFoldersPut'}}}
       responses:
         '200': {description: the settings, content: {application/json: {schema: {$ref: '#/components/schemas/HostSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/admin/storage/measure:
+    post:
+      tags: [studio]
+      operationId: studioAdminStorageMeasure
+      summary: Measure the disk use of one host, or of every host
+      description: |
+        From 1.167 (contracts/README.md, Storage). Admin only (403). Studio asks each host's supervising runner
+        (`req.runner.storage` `{action: measure}`, 5 s); the runner answers at once and measures in the background
+        (never in the run loop, symlinks not followed, a time limit), rewriting its hosts key's `storage` as each part
+        lands (`measuring` true until the last). `host` absent = every host with a `storage` report. 404 for a host
+        with no present hosts key; 503 `<host> is offline` (no runner answered).
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/StorageMeasure'}}}
+      responses:
+        '202': {description: asked, content: {application/json: {schema: {$ref: '#/components/schemas/StorageAsked'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/admin/storage/clear-caches:
+    post:
+      tags: [studio]
+      operationId: studioAdminStorageClearCaches
+      summary: Clear a host's caches (LoRA copies and download leftovers)
+      description: |
+        From 1.167 (contracts/README.md, Storage). Admin only (403). Studio asks the host's supervising runner
+        (`req.runner.storage` `{action: clear}`, 5 s); it deletes, in the background, only what comes back by itself:
+        the LoRA copies (RUNNER_CACHE/loras, a LoRA in use by the running run kept) and the download leftovers
+        (RUNNER_CACHE/hf-xet). Never model files and never the model hashes. Then it measures again. 404 for a host
+        with no present hosts key; 503 `<host> is offline`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StorageClear'}}}
+      responses:
+        '202': {description: asked, content: {application/json: {schema: {$ref: '#/components/schemas/StorageAsked'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/AdminRequired'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -9754,6 +9816,152 @@ components:
             properties:
               env: {type: string}
               state: {type: string, enum: [asked, after_run], description: 'asked: sent now; after_run: the env is busy and is asked when its run ends'}
+
+    # ---------------------------------------------------------- studio: storage (1.167, plan 78)
+    Storage:
+      type: object
+      required: [takes]
+      additionalProperties: false
+      properties:
+        takes: {$ref: '#/components/schemas/StorageTakes'}
+        database_bytes: {type: integer, minimum: 0, description: 'admin only: pg_database_size of studio''s database'}
+        hosts:
+          type: array
+          description: 'admin only: one per host with a `storage` report, macOS hosts first, then by name. Takes & media and Database belong to the first (the page shows them in its section)'
+          items: {$ref: '#/components/schemas/HostStorage'}
+    StorageTakes:
+      type: object
+      required: [count, bytes, kinds]
+      additionalProperties: false
+      description: 'ready, not deleted takes: the caller''s; for an admin every user''s'
+      properties:
+        count: {type: integer, minimum: 0, description: 'takes (thumbnails not counted)'}
+        bytes: {type: integer, minimum: 0, description: 'every kind, thumbnails included'}
+        kinds:
+          type: array
+          description: 'always the four, in this order: video, audio (mix renders included), image, thumbnails (posters, thumbs, SVGs and scores stored beside takes: count = the takes that have one)'
+          items:
+            type: object
+            required: [kind, count, bytes]
+            additionalProperties: false
+            properties:
+              kind: {type: string, enum: [video, audio, image, thumbnails]}
+              count: {type: integer, minimum: 0}
+              bytes: {type: integer, minimum: 0}
+        deleted:
+          type: object
+          required: [count, bytes]
+          additionalProperties: false
+          description: 'soft deleted takes the sweep has not removed yet ("Deleted, not yet freed"); absent when none'
+          properties:
+            count: {type: integer, minimum: 1}
+            bytes: {type: integer, minimum: 0}
+    HostStorage:
+      type: object
+      required: [host, measuring, disks]
+      additionalProperties: false
+      description: 'a host''s `storage` report (registry.schema.json $defs/host `storage`) as studio passes it on, plus `online` and the app''s net size. A part not measured yet (`measuring`, a first measure) is absent'
+      properties:
+        host: {type: string}
+        online: {type: boolean, description: 'its hosts key is fresh (30 s); an offline host shows its last report'}
+        measured_at: {type: string, format: date-time, description: 'when the last full measure ended; absent before the first'}
+        measuring: {type: boolean}
+        disks:
+          type: array
+          items:
+            type: object
+            required: [name, root, connected]
+            additionalProperties: false
+            properties:
+              name: {type: string, description: '`This Mac` for the system volume on macOS, the drive''s name under /Volumes, else the mount point'}
+              root: {type: string, description: 'its mount point'}
+              connected: {type: boolean}
+              total_bytes: {type: integer, minimum: 0}
+              free_bytes: {type: integer, minimum: 0}
+              app_bytes: {type: integer, minimum: 0, description: 'helmstudio''s bytes on this drive (models, caches, app); absent while measuring'}
+        models:
+          type: object
+          required: [bytes, disks, items, other]
+          additionalProperties: false
+          properties:
+            bytes: {type: integer, minimum: 0, description: 'every model folder, on every drive (linked ones counted on their drive, once)'}
+            disks:
+              type: array
+              description: 'by drive, the models folder''s own drive first (`here`)'
+              items:
+                type: object
+                required: [disk, bytes, here, connected]
+                additionalProperties: false
+                properties:
+                  disk: {type: string}
+                  bytes: {type: integer, minimum: 0}
+                  here: {type: boolean}
+                  connected: {type: boolean, description: 'false: unplugged, bytes from the registry''s last sizes'}
+            items:
+              type: array
+              description: 'each model folder a published model owns, biggest first'
+              items:
+                type: object
+                required: [model, title, bytes, disk, here, connected]
+                additionalProperties: false
+                properties:
+                  model: {type: string}
+                  variant: {type: string}
+                  title: {type: string, description: 'the model''s title, with the variant''s when it has several (`MiniMax H3 · int8`)'}
+                  bytes: {type: integer, minimum: 0}
+                  disk: {type: string}
+                  here: {type: boolean}
+                  connected: {type: boolean}
+                  path: {type: string, description: 'the folder, home written ~ (Show in Finder)'}
+            other:
+              type: object
+              required: [count, bytes]
+              additionalProperties: false
+              description: 'folders in the models folders no published model owns ("Not helmstudio''s"); never deleted from here'
+              properties:
+                count: {type: integer, minimum: 0}
+                bytes: {type: integer, minimum: 0}
+                path: {type: string, description: 'the models folder that holds them (Show in Finder)'}
+        caches:
+          type: object
+          required: [bytes, loras, downloads]
+          additionalProperties: false
+          description: 'what Clear caches deletes (model hashes not counted)'
+          properties:
+            bytes: {type: integer, minimum: 0}
+            loras: {type: integer, minimum: 0}
+            downloads: {type: integer, minimum: 0}
+            path: {type: string}
+        app:
+          type: object
+          required: [bytes]
+          additionalProperties: false
+          description: 'the Mac app''s files, when the runner can see them (absent elsewhere)'
+          properties:
+            bytes: {type: integer, minimum: 0, description: 'home + bundle + the VM net of takes and the database (first host only): never counted twice'}
+            home: {type: integer, minimum: 0, description: 'HELMSTUDIO_HOME (envs, python, logs)'}
+            envs: {type: integer, minimum: 0, description: 'of home: the runner envs'}
+            vm: {type: integer, minimum: 0, description: 'the VM disk''s allocated blocks (not its cap), takes and database included'}
+            bundle: {type: integer, minimum: 0}
+            path: {type: string}
+        bytes: {type: integer, minimum: 0, description: 'helmstudio on every drive: models + caches + app (+ takes and database on the first host); absent while measuring'}
+    StorageMeasure:
+      type: object
+      additionalProperties: false
+      properties:
+        host: {type: string, minLength: 1, maxLength: 64, description: 'absent: every host with a storage report'}
+    StorageClear:
+      type: object
+      required: [host]
+      additionalProperties: false
+      properties:
+        host: {type: string, minLength: 1, maxLength: 64}
+    StorageAsked:
+      type: object
+      required: [hosts]
+      additionalProperties: false
+      properties:
+        hosts: {type: array, items: {type: string}, description: 'the hosts asked'}
 
     # ---------------------------------------------------------- studio: import (1.16)
     ImportTakeCreate:

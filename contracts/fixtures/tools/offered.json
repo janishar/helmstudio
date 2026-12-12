@@ -81,6 +81,7 @@
     "show_mix",
     "show_timeline",
     "split_stems",
+    "storage",
     "timeline_revisions",
     "try_board_edit",
     "try_mix_edit",
@@ -167,6 +168,7 @@
     "show_mix",
     "show_timeline",
     "split_stems",
+    "storage",
     "timeline_revisions",
     "try_board_edit",
     "try_mix_edit",
@@ -255,6 +257,7 @@
     "show_mix",
     "show_timeline",
     "split_stems",
+    "storage",
     "timeline_revisions",
     "try_board_edit",
     "try_mix_edit",
@@ -344,6 +347,7 @@
     "show_mix",
     "show_timeline",
     "split_stems",
+    "storage",
     "timeline_revisions",
     "try_board_edit",
     "try_mix_edit",
@@ -365,6 +369,7 @@
     "board_frame",
     "cancel_runs",
     "check",
+    "clear_caches",
     "code_shot_go",
     "code_style_guide",
     "code_styles",
@@ -435,6 +440,7 @@
     "show_mix",
     "show_timeline",
     "split_stems",
+    "storage",
     "timeline_revisions",
     "try_board_edit",
     "try_mix_edit",
@@ -586,6 +592,7 @@
     "shot_list",
     "show_board",
     "split_stems",
+    "storage",
     "try_board_edit",
     "upscale"
    ]
@@ -658,6 +665,7 @@
     "shot_list",
     "show_mix",
     "split_stems",
+    "storage",
     "try_mix_edit",
     "upscale"
    ]
@@ -729,6 +737,7 @@
     "shot_list",
     "show_timeline",
     "split_stems",
+    "storage",
     "timeline_revisions",
     "upscale"
    ]
@@ -812,6 +821,7 @@
     "sessions",
     "shot_list",
     "split_stems",
+    "storage",
     "upscale"
    ]
   }

@@ -1,0 +1,13 @@
+{
+  "takes": {
+    "count": 1,
+    "bytes": 1,
+    "kinds": [
+      {
+        "kind": "model",
+        "count": 1,
+        "bytes": 1
+      }
+    ]
+  }
+}
