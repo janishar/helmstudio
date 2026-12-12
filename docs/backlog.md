@@ -311,3 +311,9 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - Add with it (owner asked, 2026-12-11): zoom in Create's player and the full-screen media viewer (pinch, cmd-scroll,
   - / +) and follow (while zoomed and playing, the waveform scrolls under a fixed centre playhead); about 6-8 h more,
   board frames first.
+
+## Back up media and the database to another drive (owner, 2026-12-12: "in backlog add option to take backup on media and database to another drive")
+
+- An option (Settings, and the Mac app's menu) to back up the takes' media and the database to a folder the user picks,
+  for example an external drive: a full copy first, then only what changed; a restore from it. On the Mac app both live
+  on the VM's data disk (12 GB today, up to 60 GB). Not planned yet.
