@@ -74,7 +74,7 @@ def test_the_distilled_lora_is_devs_add_on_not_a_file_of_distilled(tmp_path, mon
     p = SimpleNamespace(spec=SPEC, component=lambda c: SPEC["components"][c])
     lora = SPEC["components"]["distilled_lora"]["files"]
     src = SPEC["variants"]["distilled"]["source"]
-    assert lora not in src["allow_patterns"] and src["bytes"] == 71098807670
+    assert lora not in src["allow_patterns"] and src["bytes"] == 2816758904
     assert [x["file"] for x in SPEC["lora"]["prefused"]] == [lora]  # the bake's file is the add-on's
     out = models.addon_entry(p, "distilled_lora")
     assert (out["title"], out["dir"], out["variants"], out["source"]["bytes"]) == (

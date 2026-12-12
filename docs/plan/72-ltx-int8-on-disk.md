@@ -165,8 +165,7 @@ Whole runs, cold, int8 vs bf16: t2v 71.1 vs 96.7 s, i2v 51.0 vs 58.9 s, lora 68.
    loader refuses an int8 file at another precision only when the component reads one of its stored quantized
    weights (a uint32 tensor), so the connector loads (fix after review, 2026-12-10; `tests/test_mlx.py`; proved with
    the three bf16 files left out: t2v and a2v byte-equal to the int8 runs).
-3. **No download source** for the int8 files: a new host downloads bf16 and quantizes at load. Hugging Face
-   publishing stays §5.4 (owner's call).
+3. ~~**No download source** for the int8 files.~~ Done 2026-12-13: see §8 Download.
 4. **`tests/test_ltx_golden.py` builds its synthetic LoRA from the bf16 transformer's header** (and
    `tests/golden/record_ltx.py` reads the bf16 files): they need the bf16 files (or the Backup) after the owner
    removes them.
@@ -175,3 +174,12 @@ Whole runs, cold, int8 vs bf16: t2v 71.1 vs 96.7 s, i2v 51.0 vs 58.9 s, lora 68.
 7. Gates: runner_service tests 957 passed / 1 failed (`test_packs[yue2]`, fails at base too), the mlx env's
    `test_published_nodes_equal_the_canonical_palette[mlx]` (omni/listen) fails at base too (92 passed there); lint clean;
    `make contracts-check` passes. No contract or fixture changed, so no contract tests ran.
+
+## 8. Download (2026-12-13, alpha.16)
+
+Owner, 2026-12-13: "release the ltx int8 version on my huggingface as we did for minimax". The three int8 files are on
+`Janishar/LTX-2.5-int8` (gated auto, the LTX-2 Community License; LICENSE, NOTICE, README.md) at `c5af43fa`, at the
+same paths. `packs/ltx/model.yaml`: Distilled fetches the upscaler, VAEs and duration head from Lightricks/LTX-2.5
+(2.82 GB) and its transformer and the text encoder from ours (40.67 GB); Dev fetches its int8 transformer from ours
+(24.63 GB). The bf16 transformers and text encoder are no longer downloaded: int4 and bf16 (the Quality preset) then
+fail at load with "… is int8: bf16 needs the bf16 file" (§7.1) unless the bf16 files are placed by hand.
