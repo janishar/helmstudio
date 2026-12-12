@@ -150,3 +150,30 @@ func TestRenderBuses(t *testing.T) {
 		t.Fatal(graphOf(r.Outputs[0]))
 	}
 }
+
+// TestEQSlope: a cut's slope 48 renders four biquads (three Butterworth, its Q on the last); 12 is stored absent.
+func TestEQSlope(t *testing.T) {
+	d := run(t, base(t), `{"op":"eq","track":"t1","band":4,"band_set":{"on":true,"hz":80,"q":2,"slope":48}}`,
+		`{"op":"eq","track":"t1","band":8,"band_set":{"on":true,"hz":14000,"slope":48}}`)
+	got := strings.Join(eqSteps(d.Tracks[0].EQ), ",")
+	want := "highpass=f=80:p=2:t=q:w=0.707,highpass=f=80:p=2:t=q:w=0.707,highpass=f=80:p=2:t=q:w=0.707," +
+		"highpass=f=80:p=2:t=q:w=2,lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=0.707," +
+		"lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=0.707"
+	if got != want {
+		t.Fatal(got)
+	}
+	if got := Describe(base(t), run(t, base(t), `{"op":"eq","track":"t1","band":4,"band_set":{"on":true,"slope":48}}`)); got !=
+		"Vocals EQ band 4 Low cut 30 Hz 48 dB/oct" {
+		t.Fatal(got)
+	}
+	e := run(t, d, `{"op":"eq","track":"t1","band":4,"band_set":{"slope":12}}`)
+	if e.Tracks[0].EQ.Bands[3].Slope != 0 || strings.Count(strings.Join(eqSteps(e.Tracks[0].EQ), ","), "highpass") != 1 {
+		t.Fatalf("%+v", e.Tracks[0].EQ.Bands[3])
+	}
+	// a bell keeps a slope it had as a cut, and ignores it
+	b := run(t, d, `{"op":"eq","track":"t1","band":4,"band_set":{"type":"bell","db":3}}`)
+	if got := eqSteps(b.Tracks[0].EQ); got[0] != "equalizer=f=80:t=q:w=2:g=3" {
+		t.Fatal(got)
+	}
+	refusedWith(t, d, "band 4: slope is 12 or 48", `{"op":"eq","track":"t1","band":4,"band_set":{"slope":24}}`)
+}

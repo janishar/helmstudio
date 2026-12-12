@@ -176,7 +176,13 @@ func bandText(b Band) string {
 	if b.Hz >= 1000 {
 		hz = fmt.Sprintf("%g kHz", math.Round(b.Hz/100)/10)
 	}
-	if b.Type == "low_cut" || b.Type == "high_cut" || b.Type == "notch" {
+	if b.Type == "low_cut" || b.Type == "high_cut" {
+		if b.Slope == 48 {
+			return kind + " " + hz + " 48 dB/oct"
+		}
+		return kind + " " + hz
+	}
+	if b.Type == "notch" {
 		return kind + " " + hz
 	}
 	return kind + " " + hz + " " + strings.ReplaceAll(fmt.Sprintf("%g dB", b.DB), "-", "−")

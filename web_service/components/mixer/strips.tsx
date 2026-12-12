@@ -29,6 +29,10 @@ import {
   bandSnap,
   bandText,
   bandWheel,
+  dragsQ,
+  isCut,
+  qText,
+  slopeOf,
   busAudible,
   busColours,
   busTag,
@@ -1068,8 +1072,9 @@ const yIn = (y: number) => Math.max(1, Math.min(EQ_H - 1, y));
 
 /** ParametricEQ (BU6, MixerBoard MX4): the curve over 20 Hz–20 kHz and ±18 dB with 8 numbered dots in their band
  * colours (off: hollow), the selected band's area tinted; 8 band tiles; the selected band's number, type (the shared
- * menu), switch, Freq, Gain (greyed for cuts and notch) and Q. A dot drags ↕ dB ↔ Hz (an off band turns on), the
- * wheel sets Q, double-click resets the band; arrows (Shift: more) move a focused dot, Tab the next band. Live while
+ * menu), a cut's slope (12 | 48 dB/oct), switch, Freq, Gain (greyed for cuts and notch) and Q. A dot drags ↕ dB ↔ Hz
+ * (an off band turns on; a cut or notch ↕ Q; ⌥ ↕ Q on any band, a tag says "Q 1.2" while it moves), the wheel sets
+ * Q, double-click resets the band; arrows (Shift: more) move a focused dot, Tab the next band. Live while
  * dragged, one edit when let go. The same popup on a track, group, FX bus's return and the master. */
 export function ParametricEQ({
   e,
@@ -1092,6 +1097,8 @@ export function ParametricEQ({
   const [sel, setSel] = useState(() => Math.max(0, eq.bands.findIndex(bandActive)));
   const b = eq.bands[sel];
   const svg = useRef<SVGSVGElement>(null);
+  // a Q drag under way (BU6b): its band, ⌥ or not, the Q it is at
+  const [qTag, setQTag] = useState<{ i: number; alt: boolean; q: number } | null>(null);
   const band = (i: number, set: Partial<EQBand>): Op[] => [
     { op: "eq", track: owner, band: i + 1, band_set: set },
   ];
@@ -1212,21 +1219,30 @@ export function ParametricEQ({
                   let now: EQBand | null = null;
                   drag(
                     ev,
-                    (dx, dy) => {
-                      now = {
-                        ...bandDrag(x, (dx * EQ_W) / r.width, (dy * EQ_H) / r.height),
+                    (dx, dy, pe) => {
+                      const n: EQBand = {
+                        ...bandDrag(x, (dx * EQ_W) / r.width, (dy * EQ_H) / r.height, pe.altKey),
                         on: true,
                       };
-                      onDrag(band(i, now));
+                      now = n;
+                      onDrag(band(i, n));
+                      setQTag(dragsQ(x, pe.altKey) ? { i, alt: pe.altKey, q: n.q } : null);
                     },
                     () => {
+                      setQTag(null);
                       const n = now as EQBand | null;
-                      if (n && (n.hz !== x.hz || n.db !== x.db || !x.on))
-                        onSet(band(i, { hz: n.hz, db: n.db, on: true }));
+                      if (n && (n.hz !== x.hz || n.db !== x.db || n.q !== x.q || !x.on))
+                        onSet(
+                          band(i, { hz: n.hz, db: n.db, ...(n.q !== x.q && { q: n.q }), on: true }),
+                        );
                     },
                   );
                 }}
-                onDoubleClick={() => onSet(band(i, { ...NEW_BANDS[i], on: x.on }))}
+                onDoubleClick={() =>
+                  onSet(
+                    band(i, { ...NEW_BANDS[i], on: x.on, ...(x.slope === 48 && { slope: 12 }) }),
+                  )
+                }
                 onKeyDown={(ev) => {
                   const v = bandKey(x, ev.key, ev.shiftKey);
                   if (!v) return;
@@ -1264,6 +1280,32 @@ export function ParametricEQ({
               </g>
             );
           })}
+          {qTag &&
+            (() => {
+              // ↕ beside the dot, the Q in an a1 tag above it
+              const x = eq.bands[qTag.i];
+              const cx = eqX(x.hz);
+              const cy = yIn(eqY(hasGain(x.type) ? x.db : 0));
+              const t = `${qTag.alt ? "⌥ " : ""}Q ${qText(qTag.q)}`;
+              const w = t.length * 6.2 + 8;
+              const ax = cx + 17;
+              return (
+                <g pointerEvents="none" aria-hidden>
+                  <path
+                    d={`M${ax} ${cy - 11}v22M${ax - 3.5} ${cy - 7.5}l3.5-3.5 3.5 3.5M${ax - 3.5} ${cy + 7.5}l3.5 3.5 3.5-3.5`}
+                    fill="none"
+                    stroke="var(--t1)"
+                    strokeWidth={1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                  <rect x={cx - w / 2} y={cy - 34} width={w} height={16} rx={5} fill="var(--a1)" />
+                  <text x={cx} y={cy - 22.5} className="pq-tg">
+                    {t}
+                  </text>
+                </g>
+              );
+            })()}
         </svg>
       </div>
       <div className="pq-bs" role="tablist" aria-label="Bands">
@@ -1295,6 +1337,21 @@ export function ParametricEQ({
           <Glyph t={b.type} />
           {kind} ▾
         </button>
+        {isCut(b.type) && (
+          <span className="pq-sl" role="radiogroup" aria-label="Slope" title="dB/oct">
+            {([12, 48] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={slopeOf(b) === v}
+                onClick={() => slopeOf(b) !== v && onSet(band(sel, { slope: v }))}
+              >
+                {v}
+              </button>
+            ))}
+          </span>
+        )}
         <span className="grow" />
         <button
           type="button"
@@ -1332,7 +1389,7 @@ export function ParametricEQ({
         />
         <KnobCell
           label="Q"
-          text={String(+b.q.toFixed(2))}
+          text={qText(b.q)}
           value={Math.log10(b.q)}
           min={-1}
           max={Math.log10(18)}

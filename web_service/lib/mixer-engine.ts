@@ -6,7 +6,7 @@
 // (docs/plan/64-mixer-candidate.md "Live engine mapping"; docs/plan/68-mixer-buses.md "Live engine", "Built").
 import { safeUrl } from "@/lib/format";
 import type { Bus, Clip, EQ, EQBand, FxEffect, Lane, MixDoc, Point, Track } from "@/lib/mixer";
-import { audible, busAudible, clipEnd, lengthOf, rbj, stepped } from "@/lib/mixer";
+import { audible, busAudible, cascade, clipEnd, isCut, lengthOf, rbj, stepped } from "@/lib/mixer";
 
 // ------------------------------------------------------------------ the mapping (live ↔ render)
 
@@ -32,13 +32,14 @@ export function panFilter(pan: number): string {
 /** The 8-band EQ as the engine builds it: each band that is on, in order (a bell or shelf at 0 dB is the identity,
  * which the render leaves out). Bells and notches are BiquadFilterNodes (`peaking`, `notch`: Q as is); cuts too
  * (`highpass`, `lowpass`: Web Audio's Q there is in dB, so 20·log10(q)); shelves are IIRFilterNodes with the RBJ
- * coefficients (Web Audio's shelves have no Q). ffmpeg: `eqFilter`. */
+ * coefficients (Web Audio's shelves have no Q). A 48 dB/oct cut is four (`cascade`). ffmpeg: `eqFilter`. */
 export type Band =
   | { type: "peaking" | "notch" | "highpass" | "lowpass"; hz: number; db: number; q: number }
   | { type: "iir"; ff: number[]; fb: number[] };
 export function eqBands(e: EQ, rate = 48000): Band[] {
   return e.bands
     .filter((b) => b.on)
+    .flatMap(cascade) // a 48 dB cut: four biquads
     .map((b): Band => {
       if (b.type === "low_shelf" || b.type === "high_shelf") {
         const [b0, b1, b2, a0, a1, a2] = rbj(b, rate);
@@ -73,8 +74,10 @@ export function eqFilter(e: EQ): string {
   const steps = e.bands.flatMap((b: EQBand) => {
     if (!b.on) return [];
     const w = `t=q:w=${b.q}`;
-    if (b.type === "low_cut") return [`highpass=f=${b.hz}:p=2:${w}`];
-    if (b.type === "high_cut") return [`lowpass=f=${b.hz}:p=2:${w}`];
+    if (isCut(b.type)) {
+      const k = b.type === "low_cut" ? "highpass" : "lowpass";
+      return cascade(b).map((x) => `${k}=f=${b.hz}:p=2:t=q:w=${x.q}`);
+    }
     if (b.type === "notch") return [`bandreject=f=${b.hz}:${w}`];
     if (b.db === 0) return [];
     const kind = { bell: "equalizer", low_shelf: "lowshelf", high_shelf: "highshelf" }[b.type];
@@ -294,17 +297,25 @@ export function clipEnvelope(c: Clip, t0: number, xin = 0, xout = 0): [number, n
   const fo = xout > 0 ? 0 : (c.fade_out ?? 0);
   const at = (t: number) => {
     let k = 1;
-    if (xin > 0 && t < start + xin) k = Math.min(k, Math.sin((Math.PI / 2) * Math.max(0, (t - start) / xin)));
-    if (xout > 0 && t > end - xout) k = Math.min(k, Math.cos((Math.PI / 2) * Math.min(1, (t - end + xout) / xout)));
+    if (xin > 0 && t < start + xin)
+      k = Math.min(k, Math.sin((Math.PI / 2) * Math.max(0, (t - start) / xin)));
+    if (xout > 0 && t > end - xout)
+      k = Math.min(k, Math.cos((Math.PI / 2) * Math.min(1, (t - end + xout) / xout)));
     if (fi > 0 && t < c.at + fi) k = Math.min(k, (t - c.at) / fi);
     if (fo > 0 && t > cut - fo) k = Math.min(k, (cut - t) / fo);
     return g * Math.max(0, k);
   };
-  const steps = (a: number, d: number) => (d > 0 ? Array.from({ length: 9 }, (_, i) => a + (d * i) / 8) : []);
+  const steps = (a: number, d: number) =>
+    d > 0 ? Array.from({ length: 9 }, (_, i) => a + (d * i) / 8) : [];
   const from = Math.max(t0, start);
-  const corners = [from, c.at + fi, cut - fo, end, ...steps(start, xin), ...steps(end - xout, xout)].filter(
-    (t, i, all) => t >= from && t <= end && all.indexOf(t) === i,
-  );
+  const corners = [
+    from,
+    c.at + fi,
+    cut - fo,
+    end,
+    ...steps(start, xin),
+    ...steps(end - xout, xout),
+  ].filter((t, i, all) => t >= from && t <= end && all.indexOf(t) === i);
   return corners.sort((a, b) => a - b).map((t) => [t - t0, at(t)]);
 }
 

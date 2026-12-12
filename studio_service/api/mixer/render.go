@@ -507,8 +507,8 @@ func suffix(k int) string {
 	return strconv.Itoa(k)
 }
 
-// eqSteps are an EQ's filters: one RBJ biquad per band that is on (a bell or shelf at 0 dB is none); a shelf at Q
-// 0.707 is slope 1, as the 3-band EQ before API 1.158.
+// eqSteps are an EQ's filters: one RBJ biquad per band that is on (a bell or shelf at 0 dB is none; a 48 dB/oct cut
+// four); a shelf at Q 0.707 is slope 1, as the 3-band EQ before API 1.158.
 func eqSteps(e *EQ) []string {
 	if e == nil || !e.On {
 		return nil
@@ -529,10 +529,14 @@ func eqSteps(e *EQ) []string {
 				w = "t=s:w=1"
 			}
 			out = append(out, fmt.Sprintf("%s=f=%s:%s:g=%s", kind, num(b.Hz), w, num(b.DB)))
-		case "low_cut":
-			out = append(out, fmt.Sprintf("highpass=f=%s:p=2:%s", num(b.Hz), w))
-		case "high_cut":
-			out = append(out, fmt.Sprintf("lowpass=f=%s:p=2:%s", num(b.Hz), w))
+		case "low_cut", "high_cut":
+			kind := map[string]string{"low_cut": "highpass", "high_cut": "lowpass"}[b.Type]
+			if b.Slope == 48 { // four in series: three Butterworth, the band's Q on the last
+				for range 3 {
+					out = append(out, fmt.Sprintf("%s=f=%s:p=2:t=q:w=%s", kind, num(b.Hz), num(ShelfQ)))
+				}
+			}
+			out = append(out, fmt.Sprintf("%s=f=%s:p=2:%s", kind, num(b.Hz), w))
 		case "notch":
 			out = append(out, fmt.Sprintf("bandreject=f=%s:%s", num(b.Hz), w))
 		}

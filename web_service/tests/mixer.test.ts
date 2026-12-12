@@ -675,6 +675,37 @@ describe("the 8-band EQ (the render's biquads)", () => {
     });
     expect(eqBands({ on: true, bands: NEW_BANDS })).toHaveLength(3); // off bands left out
   });
+
+  it("a 48 dB/oct cut is four 12 dB biquads in series: three Butterworth, its Q on the last (live and render)", () => {
+    const cut = { type: "low_cut" as const, hz: 100, db: 0, q: 2, on: true, slope: 48 as const };
+    const bw = { ...cut, q: 0.707, slope: undefined };
+    for (const hz of [25, 50, 100, 200, 1000])
+      expect(bandDb(cut, hz)).toBeCloseTo(
+        3 * bandDb(bw, hz) + bandDb({ ...cut, slope: undefined }, hz),
+        9,
+      );
+    // 48 dB an octave well below the corner
+    const flat = { ...cut, q: 0.707 };
+    expect(bandDb(flat, 100)).toBeCloseTo(-12.04, 1);
+    expect(bandDb(flat, 12.5) - bandDb(flat, 25)).toBeCloseTo(-48, 0);
+    expect(bandDb({ ...cut, type: "high_cut", hz: 5000, q: 0.707 }, 10000)).toBeLessThan(-40);
+    // a bell ignores a slope it kept from being a cut
+    expect(bandDb({ ...cut, type: "bell", db: 3 }, 100)).toBeCloseTo(3, 3);
+    const bs = eqBands({ on: true, bands: [cut, { ...cut, type: "high_cut", slope: undefined }] });
+    expect(bs.map((b) => b.type)).toEqual([
+      "highpass",
+      "highpass",
+      "highpass",
+      "highpass",
+      "lowpass",
+    ]);
+    expect(bs.map((b) => b.type !== "iir" && +b.q.toFixed(3))).toEqual([
+      -3.012, -3.012, -3.012, 6.021, 6.021,
+    ]);
+    expect(eqFilter({ on: true, bands: [{ ...cut, type: "high_cut", hz: 14000 }] })).toBe(
+      "lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=2",
+    );
+  });
 });
 
 describe("mapping (the render's twin)", () => {

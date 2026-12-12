@@ -2042,3 +2042,36 @@
 .mx .pq-dim {
   opacity: 0.45;
 }
+/* alpha.16 row 1 (BU6a, BU6b): a cut's slope chip, the Q drag tag */
+.mx .pq-sl {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--s3);
+}
+.mx .pq-sl button {
+  height: 22px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font:
+    700 11px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+  cursor: pointer;
+}
+.mx .pq-sl button[aria-checked="true"] {
+  background: var(--s5);
+  color: var(--t1);
+}
+.mx .pq-tg {
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+  fill: var(--on1);
+  text-anchor: middle;
+}
