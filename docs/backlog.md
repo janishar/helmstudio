@@ -319,3 +319,7 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - An option (Settings, and the Mac app's menu) to back up the takes' media and the database to a folder the user picks,
   for example an external drive: a full copy first, then only what changed; a restore from it. On the Mac app both live
   on the VM's data disk (12 GB today, up to 60 GB). Not planned yet.
+
+## Universal player (owner, 2026-12-13: "do 2 and put 4 in backlog")
+
+- From alpha.16 row 4: Universal player: a take (audio or video) keeps playing when you leave its screen (Create, Gallery, Mixer, Magic, Timeline): a small player bar (title, play/pause, seek, close; a video as a mini picture) stays across screens until stopped or another plays (alpha.15 row 9; owner, 2026-12-10: "add a universal play if i play and move away that should play in background both video and audio")
