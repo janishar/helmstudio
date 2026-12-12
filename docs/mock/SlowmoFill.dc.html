@@ -645,10 +645,14 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 .mi .mono{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--t2)}
 .cm .hd{font-size:11px;color:var(--t2);padding:4px 9px}
 .mi[aria-disabled="true"]{opacity:.5}
+.sfdrag{position:absolute;top:5px;bottom:5px;box-sizing:border-box;border-radius:11px 11px 11px 4px;border:1.5px dashed var(--a1);background:color-mix(in srgb,var(--a1) 10%,transparent)}
+.sfgrip{position:absolute;top:5px;bottom:5px;width:4px;border-radius:2px;background:var(--a1)}
+.sftip{position:absolute;top:-24px;font:500 11px/18px 'JetBrains Mono',monospace;padding:0 7px;border-radius:7px;background:var(--t1);color:var(--g);white-space:nowrap}
+.sfdim{opacity:.4}
 </style>
 </helmet>
 <div data-theme="{{theme}}" style="background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; width: 1440px; min-height: 960px"><div class="frames" style="border-top:0;padding-top:28px">
-<div class="top"><h1>Slow-mo fill</h1><span class="note">plan 79 · alpha.16 row 9 · owner 2026-12-13: <span class="q">"rife as default, when changing length it will show a popup to select which, then loading while ithe slowmo is rendered"</span>; <span class="q">"the original will also stay"</span>; <span class="q">"i can delete the slowmos as well"</span>. Board drawn, awaiting approval.</span><select aria-label="Theme" onchange="{{setTheme}}"><option>forest</option><option>ocean</option><option>aubergine</option><option>espresso</option><option>oxblood</option><option>indigo</option><option>parchment</option></select></div>
+<div class="top"><h1>Slow-mo fill</h1><span class="note">plan 79 · alpha.16 row 9 · owner 2026-12-13: <span class="q">"rife as default, when changing length it will show a popup to select which, then loading while ithe slowmo is rendered"</span>; <span class="q">"the original will also stay"</span>; <span class="q">"i can delete the slowmos as well"</span>; <span class="q">"yes add the magic drag and plain drag popup"</span>. Board drawn, awaiting approval.</span><select aria-label="Theme" onchange="{{setTheme}}"><option>forest</option><option>ocean</option><option>aubergine</option><option>espresso</option><option>oxblood</option><option>indigo</option><option>parchment</option></select></div>
 
 <section class="frame" aria-label="SF1 The popup">
 <h2 class="fh"><span class="fn">SF1</span>The popup</h2>
@@ -700,7 +704,7 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 
 <section class="frame" aria-label="SF5 Versions and menu">
 <h2 class="fh"><span class="fn">SF5</span>Menu · versions</h2>
-<p class="note">Every fill from the original. Original never deletable.</p>
+<p class="note">Every fill from the original. Original never deletable.<br>New length: new version; old ones stay. Same rate: reused. 1×: Original.</p>
 <div class="row2">
 <figure class="sc"><figcaption>SF5 · TIMELINE · A V1 CLIP › SLOW-MO</figcaption>
 <div class="sfsub">
@@ -734,6 +738,47 @@ nav button[aria-label="Magic"] svg{background:linear-gradient(155deg,#f2a8ff,#8a
 <div class="cm static" role="menu" aria-label="Slow-mo" style="width:230px"><button type="button" class="mi" role="menuitemradio" aria-checked="true"><span class="tk">✓</span><span class="lb">Original</span></button><span class="sep" role="separator"></span><button type="button" class="mi" role="menuitem"><span class="tk"></span><span class="lb">Try again</span></button></div></figure>
 </div></section>
 
+<section class="frame" aria-label="SF9 Magic: drag a shot longer">
+<h2 class="fh"><span class="fn">SF9</span>Magic · drag longer</h2>
+<p class="note">Release opens the popup. Black: today's rest.</p>
+<div class="row2">
+<figure class="sc"><figcaption>SF9 · SHOT 2 DRAGGED 5 S → 10 S</figcaption>
+<div class="mb" style="--lh:0px;--px:12px;--px4:96px;width:560px;padding-top:34px"><div class="ln" style="height:96px"><div class="lt" style="width:530px;height:96px"><div class="blk" style="left:4px;width:116px"><div class="bh"><span class="kb k-video">LTX</span><b>Shot 1</b><span class="len">5.0s</span></div><div class="sk" style="background-image:url(img/fox-dusk-43.jpg)"></div></div><div class="blk" style="left:124px;width:116px"><div class="bh"><span class="kb k-video">LTX</span><b>Shot 2</b><span class="len">5.0s</span></div><div class="sk" style="background-image:url(img/fox-trots-in.jpg)"></div></div><div class="sfdrag" style="left:240px;width:120px"></div><span class="sfgrip" style="left:358px"></span><span class="sftip" style="left:300px">10.0 s · 0.5×</span></div></div></div></figure>
+<figure class="sc"><figcaption>SF9B · ON RELEASE</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Slow-mo" style="width:600px">
+<div class="dh"><span class="sfi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h2>Slow-mo</h2><span class="stp">Shot 2 · 0.5×</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="seg" role="radiogroup" aria-label="Extra length"><button aria-pressed="true">Slow-mo</button><button aria-pressed="false">Black</button></div>
+<div class="sfms" role="radiogroup" aria-label="Fill">
+<button class="upm" role="radio" aria-checked="false"><b>Repeat frames</b><span class="stp">Now</span></button>
+<button class="upm" role="radio" aria-checked="true"><b>RIFE <span class="df">DEFAULT</span></b><span class="stp">~20 s</span></button>
+<button class="upm" role="radio" aria-checked="false"><b>GIMM-VFI <span class="best">BEST</span></b><span class="stp">~3 min</span></button></div>
+<div class="foot"><span style="flex:1"></span><button class="chip">Cancel</button><button class="key sm">Fill</button></div></section></figure>
+</div></section>
+
+<section class="frame" aria-label="SF10 Timeline: drag past the take's end">
+<h2 class="fh"><span class="fn">SF10</span>Timeline · drag past the end</h2>
+<p class="note">Keep: today's stop at the take's end.</p>
+<div class="row2">
+<figure class="sc"><figcaption>SF10 · ON RELEASE</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Slow-mo" style="width:600px">
+<div class="dh"><span class="sfi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h2>Slow-mo</h2><span class="stp">Shot 2 · 0.5×</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="seg" role="radiogroup" aria-label="Extra length"><button aria-pressed="true">Slow-mo</button><button aria-pressed="false">Keep 5.0 s</button></div>
+<div class="sfms" role="radiogroup" aria-label="Fill">
+<button class="upm" role="radio" aria-checked="false"><b>Repeat frames</b><span class="stp">Now</span></button>
+<button class="upm" role="radio" aria-checked="true"><b>RIFE <span class="df">DEFAULT</span></b><span class="stp">~20 s</span></button>
+<button class="upm" role="radio" aria-checked="false"><b>GIMM-VFI <span class="best">BEST</span></b><span class="stp">~3 min</span></button></div>
+<div class="foot"><span style="flex:1"></span><button class="chip">Cancel</button><button class="key sm">Fill</button></div></section></figure>
+<figure class="sc"><figcaption>SF10B · KEEP PICKED</figcaption>
+<section class="dlg upd" role="dialog" aria-label="Slow-mo" style="width:600px">
+<div class="dh"><span class="sfi"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><h2>Slow-mo</h2><span class="stp">Shot 2 · 0.5×</span><button class="x" aria-label="Close"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="seg" role="radiogroup" aria-label="Extra length"><button aria-pressed="false">Slow-mo</button><button aria-pressed="true">Keep 5.0 s</button></div>
+<div class="sfms sfdim" role="radiogroup" aria-label="Fill" aria-disabled="true">
+<button class="upm" role="radio" aria-checked="false"><b>Repeat frames</b><span class="stp">Now</span></button>
+<button class="upm" role="radio" aria-checked="true"><b>RIFE <span class="df">DEFAULT</span></b><span class="stp">~20 s</span></button>
+<button class="upm" role="radio" aria-checked="false"><b>GIMM-VFI <span class="best">BEST</span></b><span class="stp">~3 min</span></button></div>
+<div class="foot"><span style="flex:1"></span><button class="chip">Cancel</button><button class="key sm">Done</button></div></section></figure>
+</div></section>
+
 <section class="frame" aria-label="Assistant and helm mcp">
 <h2 class="fh"><span class="fn">SF8</span>Assistant · helm mcp</h2>
 <p class="note">One key on the existing ops.</p>
@@ -747,7 +792,7 @@ edit_board ops: [{op: "block", id: "shot2",
 delete_take {take_id: "&lt;fill version&gt;"}</pre></figure></div></section>
 </div></div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":3600}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":4400}}'>
 class Component extends DCLogic {
 state = { theme: null };
 renderVals() {

@@ -5,8 +5,9 @@
 Owner, 2026-12-13: "put rife and gimm plan now, it will be optional to the current setting rife as default, when
 changing length it will show a popup to select which, then loading while ithe slowmo is rendered"; the same day:
 "when the clip is extended the original will also stay we can change the slow mo based on the original"; "i can
-delete the slowmos as well else that can pile up stale". alpha.16 row 9. Boards first: this doc, its index row, the
-release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF8) and the design system. No service code until
+delete the slowmos as well else that can pile up stale"; "yes add the magic drag and plain drag popup"; asked "if a
+change the length again what will happen to older clip" (answered in §2, Length again). alpha.16 row 9. Boards first: this doc, its index row, the
+release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF10) and the design system. No service code until
 the owner approves the frames.
 
 **Status:** Board drawn, awaiting approval.
@@ -17,7 +18,8 @@ version**, a hidden take made from the clip's original take; the clip shows a lo
 plays it. The original take always stays on the clip: every later fill (another length, another model) renders from
 the original, so fills never stack. A clip switches between Original and its fill versions, and a fill version can be
 deleted (the clip goes back to Original). One new torch pack `vfi` (variants RIFE 4.25 and GIMM-VFI-R) in the runner's
-torch env, no new venv. About **27 h**.
+torch env, no new venv. A plain edge drag that makes a video shot or clip longer than its take opens the same popup,
+so the owner never sets Time › fill first. About **29 h**.
 
 ## Corrections from the scout
 
@@ -49,6 +51,11 @@ torch env, no new venv. About **27 h**.
    PyTorch path (open point 3).
 7. **The live line is alpha.11 → origin alpha.16 at API 1.167.0** (Storage), not main's; this branch was reset onto
    alpha.11 (44f26311) so the release list has rows 1-8.
+8. **A plain extend today** (no `speed`): on **Magic** a video block may be longer than its take; the take plays and
+   the rest is an empty slot, **black** (Send's `<block>-rest` slot, `api/magic/send.go:554`; Play's `.rest`,
+   `lib/magic-play.ts:273`). On the **Timeline** a plain V1 video clip cannot pass its take's end: the out edge
+   **stops at the take's end** (`lib/timeline.ts:855`, `o_ ≤ src`). Neither holds the last frame or loops (only a
+   baked block holds, `bake.go`).
 
 ## 1. Research
 
@@ -75,7 +82,14 @@ Nothing downloaded.
   - Foot: Cancel (the length change is not made; a drag snaps back) and **Fill** (one edit: the new length and the
     choice). Enter = Fill.
   - Triggers: Speed › Slow or fast to fill, the inspector's Length, a fill clip's edge drag on release, the Magic
-    block's Time › fill and its trim. Speeding up (rate ≥ 1), audio and images never ask.
+    block's Time › fill and its trim, and a **plain drag** (below). Speeding up (rate ≥ 1), audio and images never
+    ask.
+- **Plain drag (SF9, SF10).** An edge drag that makes a video shot or clip **not** on fill longer than its take
+  opens the popup on release, with a first group for the extra length: **Slow-mo** (preselected; then the three
+  cards) or today's: **Black** on Magic, **Keep 5.0 s** on the Timeline (the clip stops at its take's end). Picking
+  Slow-mo makes one edit: the new length, `speed: "fill"` and `frames` (Magic: the `trim` and the block `set`; the
+  Timeline: `set {clip, speed: "fill", hold, frames}`). With the other one picked the cards dim and Fill reads Done.
+  A drag that stays within the take (un-trimming) never asks.
 - **Not installed (SF2).** A model whose weights are missing is greyed with "Not downloaded · Models"; GIMM-VFI on a
   host it cannot run on "NVIDIA only" (if P0 shows MPS fails); with no runner on, both "Runner off". Repeat frames is
   always there; if RIFE is greyed the preselection falls to the next model that can run, else Repeat frames.
@@ -93,7 +107,12 @@ Nothing downloaded.
   takes are.
 - **Error (SF7).** A failed run leaves the clip on Original with a coral "Fill failed" badge; its Slow-mo menu shows
   Original ticked and Try again; the reason on hover ("Out of memory", "Model missing").
-- **Remember.** Each popup preselects the last model picked on this device, RIFE until then (open point 1).
+- **Length again.** A new length is a new rate, so it makes a new fill version from the original. The older version
+  stays in the clip's Slow-mo list, unused, until deleted (manual delete only, open point 6). If a version with the
+  same model and frame count is already there it is used at once: no render, no wait. Dragging back to the original
+  length (1×) plays the original: no popup, nothing deleted.
+- **Remember.** Each popup preselects the last model picked on this device, RIFE until then (open point 1); a plain
+  drag's group starts on Slow-mo (open point 11).
 
 ## 3. Data
 
@@ -171,10 +190,10 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 | P1 | Contracts (1.168.0), fixtures, contract tests | 2.5 h |
 | P2 | Runner pack `vfi`: two variants, stage, downloads, tests (fake mode echoes) | 5 h |
 | P3 | Studio: key, rule, resolver, run start, route, delete reset, export, Send | 6 h |
-| P4 | Web: popup, clip states, menu and versions, confirm, preview | 7 h |
+| P4 | Web: popup (with the plain-drag group), clip states, menu and versions, confirm, preview | 9 h |
 | P5 | Assistant and helm mcp args, guides | 1.5 h |
 | P6 | Design system and boards (ContextMenus, TimelineClip), full `make test`, the real user test on dev | 2 h |
-| | **Total** | **27 h** |
+| | **Total** | **29 h** |
 
 ## Open points (decided by me, 2026-12-13; the owner may change any)
 
@@ -195,3 +214,7 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
    the same stage can do it later.
 9. **Pack name in the UI:** "Slow-mo" on Models and menus; the models "RIFE" and "GIMM-VFI". Kept.
 10. **Magic's old Slow effect:** left as is (not offered since 1.113). Kept.
+11. **Plain drag preselection:** a) Slow-mo · RIFE, the group remembered per device with the model; b) today's
+    (Black / Keep) first; c) Slow-mo · RIFE always, never remembered. **a**: the owner slows shots mostly by dragging.
+12. **When a version matches:** a) same model and the same frame count over the same source span (the key in §3);
+    b) a rate within 1 %. **a**: exact, so a reused version never plays a frame off.
