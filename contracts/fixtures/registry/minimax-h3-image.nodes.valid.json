@@ -106,12 +106,13 @@
           "name": "variant",
           "type": "enum",
           "label": "Variant",
-          "default": "base",
+          "default": "base-int8",
           "enum": [
             "base",
-            "base-fp8"
+            "base-fp8",
+            "base-int8"
           ],
-          "help": "fp8: smaller community weights, NVIDIA hosts only."
+          "help": "fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, Macs."
         },
         {
           "name": "precision",
@@ -122,7 +123,7 @@
             "int8",
             "fp8"
           ],
-          "help": "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored."
+          "help": "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored. Base int8: int8, as stored."
         }
       ],
       "inputs": [],

@@ -18,7 +18,7 @@ Approved 2026-12-08; wins over the lines above where they differ. RedesignCreate
 
 ## Counter with a cap (plan 69, built in phase 7)
 
-Board: CreateMusicSound 8, 8c, 8d. For a model with a lyrics cap (YuE2: 4,000 characters, owner 2026-12-09 "use maximum limits as tested"; no Length).
+Board: CreateMusicSound 8, 8c, 8d. For a model with a lyrics cap (YuE2: 4,000 characters, owner 2026-12-09 "use maximum limits as tested"; Length caps it, plan 75).
 
 - Counter `lyr-ct` under the text, right-aligned: `mono` 12px `t2`, "3,812 / 4,000" (thousands comma), `aria-live`.
 - From 3,900 (cap − 100): `warn`, weight 600. At the cap typing stops (a hard cap, no error line).

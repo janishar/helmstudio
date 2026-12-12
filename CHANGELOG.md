@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.1.0-alpha.15 (2026-12-12)
+
+Ideogram 4.6, int8 weights on disk for MiniMax H3 and LTX-2.5, and a Length cap for YuE2.
+
+### What's new
+
+- **Ideogram 4.6 Dev** (a new image model): text to image and edits with up to 8 references in one model, a colour
+  palette, a caption editor (Fields or JSON) with layout boxes and edit lists, Turbo 8 or 4 steps, sizes up to 4K and
+  6:1, and Use in › Edit, Magic, the Assistant and `helm mcp`. A set caption greys Enhance; Reset brings it back.
+- **int8 weights on disk:** MiniMax H3 and H3 Image (Base · int8, the default on Macs) and LTX-2.5 read pre-quantized
+  int8 files: about half the disk and much faster loads. Base · int8 downloads from helmstudio's Hugging Face repos;
+  Base downloads from the official repos (shared parts linked, not fetched twice).
+- **YuE2 Length:** a cap per song (the Length chip, `helm run` and `helm mcp`), so a song stops with its words and can
+  stay under the length where words blur.
+- **Long songs** skill (a plugin, off until turned on): the Assistant makes a song longer than one run from your own
+  words: split into parts, one style and seed, a voice test, then join and match the parts in the Mixer.
+- **Fixes:**
+  - Mixer: Regenerate runs on the latest mix instead of refusing "mix changed since you opened it"; Export shows
+    its progress and can't start twice.
+  - Create: YuE2 shows once in the Music model list; one failed or stopped run shows its tile alone ("N failed ·
+    Clear" from 2).
+  - Magic: an asset sheet made by the Assistant or `helm mcp` keeps its model, size, boxes and detail.
+  - Ideogram: Enhance no longer fails; the caption editor's fields grow and expand, All settings and the tabs work
+    while it is open, the colour wheel adds one swatch, and Run is full size.
+
+### Known limits
+
+- The first real downloads of MiniMax H3 and H3 Image Base and Base · int8 (from the official and helmstudio repos)
+  were not tried before the release.
+- Long songs is built but was not tried end to end.
+- Ideogram 4.6 is tested on the Mac only; it runs int8 at load (no int8 files on disk).
+- The browser journeys (Playwright e2e) were not run (moved to the backlog).
+
 ## 0.1.0-alpha.14 (2026-12-09)
 
 YuE2 songs, turning a model off, and FLAC and larger audio uploads.

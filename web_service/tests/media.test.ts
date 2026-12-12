@@ -5,6 +5,7 @@ import qwenNodes from "../../contracts/fixtures/registry/qwen-image.nodes.valid.
 import qwenWorkflows from "../../contracts/fixtures/registry/qwen-image.workflows.valid.json";
 import echoNodes from "../../contracts/fixtures/registry/nodes.valid.json";
 import echoWorkflows from "../../contracts/fixtures/registry/workflows.valid.json";
+import yue2Workflows from "../../contracts/fixtures/registry/yue2.workflows.valid.json";
 import type { S } from "@/lib/api";
 import {
   durationText,
@@ -30,6 +31,7 @@ import {
   carry,
   carryKind,
   fields,
+  HIGH_MP_CANVAS,
   megapixelChoices,
   readValue,
   sections,
@@ -193,6 +195,8 @@ describe("the frame grid and the Duration slider", () => {
     expect(megapixelChoices(256, 4096)).toEqual([0.25, 0.5, 1, 2, 4]); // 8 MP only when allowed (Qwen bf16 at 8 MP > 52 GB)
     expect(megapixelChoices(256, 4096, Infinity)).toEqual([0.25, 0.5, 1, 2, 4, 8]);
     expect(megapixelChoices(256, 8192, Infinity)).toEqual([0.25, 0.5, 1, 2, 4, 8, 16]); // minimax-h3-image's bounds
+    // Ideogram follows its first reference but is measured at 1 MP only: capped at 4 MP
+    expect([...HIGH_MP_CANVAS]).toEqual(["minimax-h3-image/canvas"]);
     expect(aspectOf(704, 448, 64)).toBe("3:2");
     expect(aspectOf(704, 448)).toBeNull();
     const s = sizeFor(3 / 2, 0.25, 64, 128, 1920);
@@ -287,6 +291,10 @@ describe("the sound classes as kinds (plan 38, docs/mock/CreateMusicSound.dc.htm
     expect(workflowFor(ws, [{ workflow_id: "ace" }], "music")).toBe("ace");
     expect(workflowFor(ws, [], "sound")).toBe("sfx");
     expect(workflowFor(ws, [], "sound", "foley")).toBe("foley");
+  });
+  it("lists YuE2 once: Score is a take action (alpha.15 row 3), Cover too", () => {
+    const yue = yue2Workflows.workflows.map((x) => ({ ...x, sound: "music" }) as unknown as S<"Workflow">);
+    expect(kindTemplates(yue, "music").map((x) => x.id)).toEqual(["yue2"]);
   });
   it("reads a sound's line: rate and channels", () => {
     expect(soundText({ sample_rate: 44100, channels: 2 })).toBe("44.1 kHz stereo");

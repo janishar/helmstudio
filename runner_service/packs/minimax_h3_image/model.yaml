@@ -11,16 +11,27 @@ runtimes:
   torch: {env: torch, devices: [mps, cuda]}   # base: validated on MPS (CUDA untested, published there as before); base-fp8: cuda
 model:
   help: The weights to load.
-  variant: {label: Variant, help: "fp8: smaller community weights, NVIDIA hosts only."}
+  variant: {label: Variant, default: base-int8, help: "fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, Macs."}
   precision:
     label: Precision
     default: int8
-    help: "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored."
+    help: "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored. Base int8: int8, as stored."
 media: [image]
 licences:
   minimax-h3-image-community: {title: MiniMax-H3-Image Community License, url: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image}
 variants:
-  base: {dir: MiniMax-H3-Image, title: Base}   # text_encoder/ links into MiniMax-H3/Ref2VA/text_encoder
+  # Plan 73: the official repo (the diffusers transformer and VAE). Its text encoder is MiniMax H3's (the same files,
+  # by the HF API's hashes): linked to MiniMax-H3/Ref2VA/text_encoder when H3 is complete in the same models folder,
+  # else fetched (bytes counts it: 68649506878 without). Bytes from the HF API at this revision (2026-12-10).
+  base:
+    dir: MiniMax-H3-Image
+    title: Base
+    source: {repo: MiniMaxAI/MiniMax-H3-Image, revision: 8ced60068623def5b74b4d10558117cb61d6482d,
+             allow_patterns: [LICENSE, README.md, model_index.json, modular_model_index.json, "processor/*", "scheduler/*",
+                              "tokenizer/*", "text_encoder/*", "transformer_diffusers/*", "vae_diffusers/*"],
+             licence: minimax-h3-image-community, must_accept: true, gated: false, bytes: 135376017407}
+    links: {text_encoder: ../MiniMax-H3/Ref2VA/text_encoder}
+    stored: {text_encoder: bf16, transformer: bf16}
   # The alternate path for NVIDIA hosts (docs/plan/17-nvidia-quantized.md): unsloth's FP8 DiT (torchao per-row FP8,
   # the adaLN in curve form: torch.py) and Comfy-Org's int8 ConvRot text encoder (50 layers, no norm, no head); VAE,
   # tokenizer, processor and configs from the official repo. The enhancer is an optional add-on (API 1.36), downloaded
@@ -44,6 +55,26 @@ variants:
       - {repo: Comfy-Org/MiniMax-H3-Image, revision: 89c635085f539d03ad35485ed542c5a286e3c6d6,
          allow_patterns: [text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors], gated: false,
          bytes: 27141342152}
+  # plan 71: the transformer's blocks stored int8 + per-row scales (tools/int8_export.py, the loader's own
+  # quantizer: the same bytes as Base quantized at load); its text_encoder/ links to MiniMax-H3-int8/Ref2VA/text_encoder
+  # (never delete one alone). The download: the unchanged parts from the official repo at Base's revision, the int8
+  # transformer (+ LICENSE, NOTICE, README) from ours, and the int8 text encoder from MiniMax H3 int8's repo into that
+  # model's folder (a source `dir`): kept there when already at the Hub's hash, then linked. Bytes (the full download,
+  # 35539342843 of it the text encoder) from the HF API at these revisions (2026-12-11).
+  base-int8:
+    dir: MiniMax-H3-Image-int8
+    title: Base int8
+    devices: [mps]
+    source: {repo: MiniMaxAI/MiniMax-H3-Image, revision: 8ced60068623def5b74b4d10558117cb61d6482d,
+             allow_patterns: [model_index.json, modular_model_index.json, "processor/*", "scheduler/*", "tokenizer/*",
+                              "vae_diffusers/*"],
+             licence: minimax-h3-image-community, must_accept: true, gated: false, bytes: 71177029925}
+    sources:
+      - {repo: Janishar/MiniMax-H3-Image-int8, revision: d0e57c54531853e83156d0a3b441f5407a910d4e,
+         allow_patterns: [LICENSE, NOTICE, README.md, "transformer_diffusers/*"], gated: false, bytes: 33277718020}
+      - {repo: Janishar/MiniMax-H3-int8, revision: f260fef08ebaab9784f42813204149f543a6532b, dir: MiniMax-H3-int8,
+         allow_patterns: ["Ref2VA/text_encoder/*"], gated: false, bytes: 35539342843}
+    links: {text_encoder: ../MiniMax-H3-int8/Ref2VA/text_encoder}
 components:
   enhancer:                       # MiniMax-H3-Image-PE (Qwen3.5 27B), shipped only as NVFP4: dequantized, then int8
     dir: MiniMax-H3-Image-PE      # a folder of its own (packs/README.md, components.dir)

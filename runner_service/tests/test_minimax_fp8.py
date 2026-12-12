@@ -162,7 +162,7 @@ def test_base_fp8_publishes_on_cuda_only_and_base_everywhere(tmp_path, monkeypat
     monkeypatch.setattr(config, "MODELS", tmp_path)
     pack = next(p for p, _ in packs.for_env("torch") if p.spec["id"] == "minimax-h3-image")
     monkeypatch.setattr(models, "device", lambda p: "mps")
-    assert [v["id"] for v in models.entry(pack)["variants"]] == ["base"]
+    assert [v["id"] for v in models.entry(pack)["variants"]] == ["base", "base-int8"]  # plan 71
     monkeypatch.setattr(models, "device", lambda p: "cuda")
     base, v = models.entry(pack)["variants"]
     assert base["id"] == "base" and v["id"] == "base-fp8" and v["precisions"] == ["fp8"]

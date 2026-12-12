@@ -98,6 +98,8 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Product
 
+- **Prebuilt h3 and zonos3 for the release build** (~9 min per release saved): dropped (owner, 2026-12-09: "drop this not worth optimization").
+
 - **Compact Create player on short windows** (~650 px tall): the 300 px player minimum (alpha.12 row 43) leaves the composer scrolling 71-141 px there after alpha.14 row 9. Owner, 2026-12-09: "ignore this".
 
 - **Image → SVG and Vector follow-ups** (owner, 2026-12-09: "svg in backlog"; found in the user test): drop a full-size
@@ -271,3 +273,38 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 
 - **SVG uploads** (plan 65 point 9): the user's own .svg into Gallery, sanitised like generated SVGs (+4 h). Owner,
   2026-12-08: "Backlog".
+
+## Batch runs for models that swap parts (owner, 2026-12-11: "drop it to backlog")
+
+- Planned in [plan 74](plan/74-batch-runs.md) (alpha.15 row 12): a released run also carries up to 8 of the user's
+  queued runs on the same model; the runner encodes their prompts first into its node cache, so the text encoder loads
+  once and the transformer stays loaded. About 24 h. Gain mostly MiniMax H3 Image (~42 s a picture, ~30 %); LTX small;
+  H3 video nothing after int8 (plan 71). Pick up with plan 74's defaults.
+
+## Sync the claude.ai artifacts (owner, 2026-12-11: "add a backlog to upadte the artifact")
+
+- The repo copies are the source now (CLAUDE.md "Design system"); the claude.ai Design System
+  (https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) and the boards canvas
+  (https://claude.ai/artifact/M6HPauDMh4q6R2dMbCe8zR) are behind since 2026-12-11: at least
+  docs/design-system/components/LyricsBox/README.md, components/TempoKey/README.md and docs/mock/CreateMusicSound.dc.html
+  (plan 75 frames 8, 8a, 8b, 8g; 2c redrawn). The artifacts connector in that session could not see them ("not found";
+  another account): reconnect it to the owner's account, then publish every docs/design-system and docs/mock file
+  changed since then.
+
+## LTX-2.5 int8 on Hugging Face (owner, 2026-12-11: "move ltx huggingface upload to backlog")
+
+- Upload our three LTX-2.5 int8 files (plan 72; distilled and dev transformers 24.6 GB each, Gemma text encoder 16 GB,
+  on the T9 in ltx-2.5/) to a gated repo (users accept the LTX-2 Community License first), with LICENSE, NOTICE and a
+  model card as for Janishar/MiniMax-H3-int8, then add it as the int8 download source in packs/ltx/model.yaml. First read
+  the full licence (it is in Lightricks/LTX-2.5's model card, no LICENSE file). Alternative noted: ask dgrauet for public
+  access to dgrauet/ltx-2.5-mlx-q8 (same author as our MLX code; its layout needs a loader path).
+
+## Waveform look: Wave (Audacity-style) and Bars (owner, 2026-12-11: "okay move this to backlog")
+
+- Planned in [plan 76](plan/76-waveform-look.md) with board docs/mock/WaveformLook.dc.html (W1-W5; was alpha.15 row 4):
+  a per-device setting, Wave the default (owner: "current and audacity version only, audacity default"): signed min to
+  max per pixel column with an RMS core in a lighter tone; Bars is today's look. Browser only, about 16.5 h. The owner
+  did not like a Frequency/RGB look (dropped). The board is drawn but not yet approved.
+- Add with it (owner asked, 2026-12-11): zoom in Create's player and the full-screen media viewer (pinch, cmd-scroll,
+  - / +) and follow (while zoomed and playing, the waveform scrolls under a fixed centre playhead); about 6-8 h more,
+  board frames first.

@@ -69,7 +69,7 @@ def check_canonical_registries() -> None:
             if not errs:
                 print(f"ok   workflow {wf['id']} fits {prefix}nodes.valid.json")
     every = [n for prefix in CANONICAL for n in json.loads((reg / f"{prefix}nodes.valid.json").read_text())["nodes"]]
-    for nodes, want in ((every, 8192), ([n for n in every if not n["kind"].startswith("minimax-h3-image/")], 4096), ([], 16384)):
+    for nodes, want in ((every, 8192), ([n for n in every if not n["kind"].startswith(("minimax-h3-image/", "ideogram-4-6/"))], 4096), ([], 16384)):
         if (got := upload_limits(nodes)) != {"image_max_side": want}:
             fail(f"upload_limits: {got}, want image_max_side {want}")
     print("ok   upload_limits over the canonical registries")

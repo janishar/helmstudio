@@ -178,6 +178,9 @@ static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
     h3_gpu_tensor *result = dtype == H3_DTYPE_BF16 ?
         h3_gpu_tensor_load_bf16(gpu, header->path, tensor->file_offset,
                                 (size_t)elements) :
+        dtype == H3_DTYPE_I8 ? /* helmstudio: patches/h3-int8.diff */
+        h3_gpu_tensor_load_i8(gpu, header->path, tensor->file_offset,
+                              (size_t)elements) :
         h3_gpu_tensor_load_f32(gpu, header->path, tensor->file_offset,
                                (size_t)elements);
     if (!result) {
@@ -206,4 +209,42 @@ h3_gpu_tensor *h3_weight_load_f32(const h3_weight_store *store, h3_gpu *gpu,
                                   char *error, size_t error_size) {
     return load_tensor(store, gpu, name, ndim, shape, H3_DTYPE_F32,
                        error, error_size);
+}
+
+/* helmstudio (patches/h3-int8.diff): int8 weights stored on disk. */
+h3_dtype h3_weight_dtype(const h3_weight_store *store, const char *name) {
+    const h3_st_tensor *tensor = h3_weight_find(store, name, NULL);
+    return tensor ? tensor->dtype : H3_DTYPE_UNKNOWN;
+}
+
+const h3_st_header *h3_weight_store_header(const h3_weight_store *store,
+                                           size_t index) {
+    return store && index < store->count ? &store->headers[index] : NULL;
+}
+
+int h3_weight_load_int8(const h3_weight_store *store, h3_gpu *gpu,
+                        const char *name, uint64_t rows, uint64_t columns,
+                        h3_gpu_tensor **weight, h3_gpu_tensor **scales,
+                        char *error, size_t error_size) {
+    uint64_t shape[] = {rows, columns};
+    char scale_name[256];
+    snprintf(scale_name, sizeof(scale_name), "%s_scale", name);
+    *weight = load_tensor(store, gpu, name, 2, shape, H3_DTYPE_I8,
+                          error, error_size);
+    *scales = *weight ? load_tensor(store, gpu, scale_name, 1, shape,
+                                    H3_DTYPE_F32, error, error_size) : NULL;
+    const h3_st_header *header = NULL;
+    h3_weight_find(store, name, &header);
+    if (*scales && header && strstr(header->path, "/transformer/") &&
+        !h3_lora_apply_int8(name, *weight, *scales, rows, columns)) {
+        fail(error, error_size, "cannot merge LoRA into %s", name);
+        h3_gpu_tensor_free(*scales);
+        *scales = NULL;
+    }
+    if (!*scales) {
+        h3_gpu_tensor_free(*weight);
+        *weight = NULL;
+        return 0;
+    }
+    return 1;
 }

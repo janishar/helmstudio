@@ -229,26 +229,25 @@ static int add_module(float *weight, uint64_t rows, uint64_t cols,
     return 1;
 }
 
-int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
-                  uint64_t cols) {
-    init();
-    if (lora_bad) return 0;
-    if (!lora_open) return 1;
+/* The base name and modules of the native weight `name` (modules[0] NULL:
+ * the LoRA has nothing for it); *grouped 0 for the per-head qkv. */
+static int modules_of(const char *name, char base[96], const char *modules[3],
+                      int *is_refiner) {
     unsigned layer;
-    char tail[128], base[96];
+    char tail[128];
     const char *refiner = "token_refiner.blocks.";
-    int is_refiner = strncmp(name, refiner, strlen(refiner)) == 0;
-    const char *rest = is_refiner ? name + strlen(refiner) :
+    *is_refiner = strncmp(name, refiner, strlen(refiner)) == 0;
+    const char *rest = *is_refiner ? name + strlen(refiner) :
         (strncmp(name, "blocks.", 7) == 0 ? name + 7 : NULL);
-    const char *modules[3] = {NULL, NULL, NULL};
     int grouped = -1;
+    modules[0] = modules[1] = modules[2] = NULL;
     if (!strcmp(name, "final_layer.adaln_proj.linear.weight")) {
-        snprintf(base, sizeof(base), "norm_out");
+        snprintf(base, 96, "norm_out");
         modules[0] = "linear";
     } else if (rest && sscanf(rest, "%u.%127s", &layer, tail) == 2) {
-        snprintf(base, sizeof(base), "%s.%u",
-                 is_refiner ? "token_refiner.refiner_blocks" :
-                              "transformer_blocks", layer);
+        snprintf(base, 96, "%s.%u",
+                 *is_refiner ? "token_refiner.refiner_blocks" :
+                               "transformer_blocks", layer);
         if (!strcmp(tail, "attn.qkv_proj.weight")) {
             modules[0] = "attn.to_q";
             modules[1] = "attn.to_k";
@@ -264,6 +263,40 @@ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
             modules[0] = "adaln_proj.linear";
         }
     }
+    return grouped;
+}
+
+/* Add every module of `name` into weight (f32); 1 on success, *added set
+ * when at least one module was in the file. */
+static int merge_modules(const char *base, const char *modules[3],
+                         int grouped, float *weight, uint64_t rows,
+                         uint64_t cols, int *added) {
+    int before = merged_count, ok = 1;
+    for (int i = 0; ok && i < 3 && modules[i]; i++) {
+        char prefix[256];
+        snprintf(prefix, sizeof(prefix), "%s.%s", base, modules[i]);
+        ok = add_module(weight, rows, cols, prefix, grouped >= 0 ? i : -1);
+    }
+    *added = merged_count != before;
+    return ok;
+}
+
+static uint64_t name_seed(const char *name) {
+    uint64_t seed = 0x9E3779B97F4A7C15ull;
+    for (const char *c = name; *c; c++)
+        seed = (seed ^ (uint8_t)*c) * 0x100000001B3ull;
+    return seed;
+}
+
+int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
+                  uint64_t cols) {
+    init();
+    if (lora_bad) return 0;
+    if (!lora_open) return 1;
+    char base[96];
+    const char *modules[3];
+    int is_refiner;
+    int grouped = modules_of(name, base, modules, &is_refiner);
     if (!modules[0]) return 1;
     double started = now();
     size_t elements = (size_t)(rows * cols);
@@ -276,18 +309,12 @@ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
         return 0;
     }
     for (size_t i = 0; i < elements; i++) weight[i] = bf16_to_f32(raw[i]);
-    int before = merged_count, ok = 1;
-    for (int i = 0; ok && i < 3 && modules[i]; i++) {
-        char prefix[256];
-        snprintf(prefix, sizeof(prefix), "%s.%s", base, modules[i]);
-        ok = add_module(weight, rows, cols, prefix, grouped >= 0 ? i : -1);
-    }
-    if (ok && merged_count != before) {
+    int added = 0;
+    int ok = merge_modules(base, modules, grouped, weight, rows, cols, &added);
+    if (ok && added) {
         int int8 = !is_refiner && strncmp(name, "blocks.", 7) == 0 &&
                    strstr(name, "adaln") == NULL;
-        uint64_t seed = 0x9E3779B97F4A7C15ull;
-        for (const char *c = name; *c; c++)
-            seed = (seed ^ (uint8_t)*c) * 0x100000001B3ull;
+        uint64_t seed = name_seed(name);
         dispatch_apply((size_t)rows,
                        dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
                        ^(size_t r) {
@@ -323,6 +350,65 @@ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
         if (!ok) fprintf(stderr, "h3 lora: cannot write %s\n", name);
     }
     free(raw);
+    free(weight);
+    merge_seconds += now() - started;
+    if (ok && merged_count == modules_total) report();
+    return ok;
+}
+
+/* patches/h3-int8.diff: an int8 weight stored on disk. The row is
+ * dequantized (q * s), the delta added, then the row re-quantized as the BF16
+ * path above does (absmax / 127 for the new scale, the same seeded
+ * stochastic rounding), into the mapped (copy-on-write) q and scales. Close
+ * to the BF16 merge, not identical: the base row is q * s, not the bf16. */
+int h3_lora_apply_int8(const char *name, h3_gpu_tensor *q_tensor,
+                       h3_gpu_tensor *scale_tensor, uint64_t rows,
+                       uint64_t cols) {
+    init();
+    if (lora_bad) return 0;
+    if (!lora_open) return 1;
+    char base[96];
+    const char *modules[3];
+    int is_refiner;
+    int grouped = modules_of(name, base, modules, &is_refiner);
+    if (!modules[0]) return 1;
+    double started = now();
+    int8_t *q = h3_gpu_tensor_contents(q_tensor);
+    float *scales = h3_gpu_tensor_contents(scale_tensor);
+    size_t elements = (size_t)(rows * cols);
+    float *weight = malloc(elements * sizeof(float));
+    if (!q || !scales || !weight ||
+        h3_gpu_tensor_bytes(q_tensor) != elements ||
+        h3_gpu_tensor_bytes(scale_tensor) != rows * sizeof(float)) {
+        fprintf(stderr, "h3 lora: cannot read %s\n", name);
+        free(weight);
+        return 0;
+    }
+    for (size_t i = 0; i < elements; i++)
+        weight[i] = (float)q[i] * scales[i / cols];
+    int added = 0;
+    int ok = merge_modules(base, modules, grouped, weight, rows, cols, &added);
+    if (ok && added) {
+        uint64_t seed = name_seed(name);
+        dispatch_apply((size_t)rows,
+                       dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+                       ^(size_t r) {
+            uint64_t state = (seed ^ (r * 0xD1B54A32D192ED03ull)) | 1u;
+            float *v = weight + r * cols;
+            int8_t *out = q + r * cols;
+            float s = 0.0f;
+            for (uint64_t c = 0; c < cols; c++)
+                s = fabsf(v[c]) > s ? fabsf(v[c]) : s;
+            s = s > 0 ? s / 127.0f : 1.0f / 127.0f;
+            for (uint64_t c = 0; c < cols; c++) {
+                state ^= state << 13; state ^= state >> 7; state ^= state << 17;
+                float u = (float)(state >> 40) / 16777216.0f;
+                float x = floorf(v[c] / s + u);
+                out[c] = (int8_t)(x > 127 ? 127 : (x < -127 ? -127 : x));
+            }
+            scales[r] = s;
+        });
+    }
     free(weight);
     merge_seconds += now() - started;
     if (ok && merged_count == modules_total) report();

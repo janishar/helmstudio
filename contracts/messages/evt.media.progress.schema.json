@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/messages/evt.media.progress.schema.json",
   "title": "runner → studio: an export's progress",
-  "description": "From API 1.17. Subject evt.media.<host>.progress (stream EVT), Nats-Msg-Id <job_id>:<delivery>:<seq>. From ffmpeg's `-progress pipe:1` `frame=N`: at most every 2 s and at least every 30 s (absolute counts). A frame job sends none.",
+  "description": "From API 1.17. Subject evt.media.<host>.progress (stream EVT), Nats-Msg-Id <job_id>:<delivery>:<seq>. From ffmpeg's `-progress pipe:1` `frame=N`: at most every 2 s and at least every 30 s (absolute counts). From API 1.163 a mix job too: frames are the seconds rendered (ffmpeg's `out_time_us`) summed over its ffmpeg passes, total each pass's whole seconds summed. A frame job sends none.",
   "allOf": [
     {
       "$ref": "envelope.schema.json"
@@ -41,7 +41,7 @@
         "total": {
           "type": "integer",
           "minimum": 1,
-          "description": "the command's export.frames"
+          "description": "the command's export.frames (a mix: its passes' seconds)"
         },
         "eta_s": {
           "type": "number",

@@ -8,8 +8,11 @@ convert (the pack's optional `convert(component, name, value)`, e.g. conv weight
 with an explicit component `dtype`; `stored` keeps each tensor's own dtype) → quantize (at int8 / int4, the 2-D
 `.weight`s whose module matches the component's `quantize` globs: `mx.quantize`, group 64, one tensor at a time,
 after the kept tensors are evaluated: quantizing can evict lazy buffers) → `nn.quantize` on exactly those Linears →
-`load_weights(strict=True)`: a missing or extra key fails the load. Nothing is written anywhere. A pack whose library
-loads its own checkpoint format (llm: mlx-vlm) defines `load_component(component, model, ctx)` instead.
+`load_weights(strict=True)`: a missing or extra key fails the load. Nothing is written anywhere. A file written by
+tools/mlx_int8_export.py (plan 72: `X.weight` uint32 + `X.scales` + `X.biases`, metadata helm_quant "mlx") is read as
+it is, those Linears quantized whatever the globs say; at another precision a component reading one of them is
+refused (one reading only its float tensors loads). A pack whose library loads its own checkpoint format (llm:
+mlx-vlm) defines `load_component(component, model, ctx)` instead.
 
 LoRA (contracts/README.md "LoRAs", MLX bake and adapter). The rows of mode bake are normalised against
 the family's lora block (core/lora.py: no key is silently dropped) and merged after quantization, module by module
@@ -240,26 +243,36 @@ def load(
     each quantized tensor and each baked module (a cancel point)."""
     weights: dict[str, mx.array] = {}
     for path in files:
-        for key, value in mx.load(str(path)).items():
+        tensors, meta = mx.load(str(path), return_metadata=True)
+        # refused only when this component reads one of its stored quantized weights (uint32): a component taking
+        # only float tensors from it (LTX's connector from the int8 transformer file) loads it at any precision
+        other = meta.get("helm_quant") == "mlx" and (int(meta["bits"]), int(meta["group_size"])) != (bits, GROUP)
+        for key, value in tensors.items():
             name = rename(key)
             if name is None:
                 continue
+            if other and value.dtype == mx.uint32:
+                asked = f"int{bits}" if bits else "bf16"
+                raise RunError(f"{path.name} is int{meta['bits']}: {asked} needs the bf16 file")
             if name in weights:
                 raise KeyError(f"{path.name}: {key} gives {name} a second time")
             value = convert(name, value)
             if dtype is not None and mx.issubdtype(value.dtype, mx.floating) and value.dtype != dtype:
                 value = value.astype(dtype)
             weights[name] = value
-    layers = set()
+    # stored quantized (plan 72, tools/mlx_int8_export.py): weight, scales and biases as mx.quantize gave them
+    stored = {layer for n in weights if n.endswith(".scales") and (layer := n.removesuffix(".scales"))
+              and (w := weights.get(f"{layer}.weight")) is not None and w.dtype == mx.uint32}  # fmt: skip
+    layers = set(stored)
     if bits:
-        layers = {
+        layers |= {
             n.removesuffix(".weight")
             for n, v in weights.items()
             if n.endswith(".weight") and v.ndim == 2 and v.shape[-1] % GROUP == 0
-            and quantize(n.removesuffix(".weight"))
+            and quantize(n.removesuffix(".weight")) and n.removesuffix(".weight") not in stored
         }  # fmt: skip
         mx.eval(*(v for n, v in weights.items() if n.removesuffix(".weight") not in layers))
-        for layer in sorted(layers):
+        for layer in sorted(layers - stored):
             check()
             w = weights.pop(f"{layer}.weight")
             q, scales, biases = mx.quantize(w, group_size=GROUP, bits=bits)

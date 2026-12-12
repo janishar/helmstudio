@@ -120,13 +120,17 @@ def test_dmitrydb_text_encoder_matches_gemma4(tmp_path):
     assert len(kinds["int8"]) == 320
 
 
-FILES = {c: SPEC["components"][c]["files"] for c in ltx.PARTS}
+# the official (bf16) file of each; plan 72's {int8, bf16} maps name the MLX int8 file too
+FILES = {c: [g["bf16"] if isinstance(g, dict) else g for g in (f if isinstance(f, list) else [f])]
+         for c in ltx.PARTS if (f := SPEC["components"][c]["files"])}  # fmt: skip
 
 
 @pytest.mark.skipif(not OFFICIAL.is_dir(), reason="the official LTX-2.5 files are not on this host")
 @pytest.mark.parametrize("component", list(ltx.PARTS))
 def test_the_official_files_build_and_match(component):
-    files = handle(**{c: [OFFICIAL / f for f in ([g] if isinstance(g, str) else g)] for c, g in FILES.items()})
+    if missing := [f for f in FILES[component] if not (OFFICIAL / f).is_file()]:
+        pytest.skip(f"bf16 file gone (plan 72: int8 only on this host, bf16 on the Backup): {missing[0]}")
+    files = handle(**{c: [OFFICIAL / f for f in g] for c, g in FILES.items()})
     module = ltx.build(component, files)
     tensors = {k: [t["dtype"], t["shape"]] for p in files.files(component) for k, t in packs.header(p).items()}
     check(component, module, tensors)
@@ -134,9 +138,12 @@ def test_the_official_files_build_and_match(component):
 
 
 def test_the_pack_config_is_the_official_transformers_metadata():
-    path = OFFICIAL / FILES["transformer"]
-    if not path.is_file():
+    """The bf16 file's metadata, else the int8 export's (plan 72: the same keys plus its quant ones)."""
+    files = SPEC["components"]["transformer"]["files"]
+    path = next((p for g in ("bf16", "int8") if (p := OFFICIAL / files[g]).is_file()), None)
+    if path is None:
         pytest.skip("the official LTX-2.5 files are not on this host")
     meta = ltx.metadata(path)
-    meta.pop("license")
+    for k in ("license", "helm_quant", "bits", "group_size", "source", "source_bytes"):
+        meta.pop(k, None)
     assert meta == json.loads(ltx.CONFIG.read_text())

@@ -1,7 +1,7 @@
 # LTX-2.5 distilled two-stage text-to-video with audio on MLX, ported from ltx-2-studio's DistilledPipeline
 # (`ltx-2-mlx generate --distilled`); the model code is vendored in vendor/ (VENDORED.md), the pipeline is mlx.py.
 # Generates exactly the canonical ltx node schemas (contracts/fixtures/registry/ltx.*; tests/test_packs.py).
-# Weights: the official split files under <models>/ltx-2.5, read in place (no conversion is ever written).
+# Weights: the official split files under <models>/ltx-2.5, read in place; plan 72's int8 files beside them (below).
 # Memory: components' GB from the headers at the target precision (core.pack.size_gb: int8 transformer 19.18, text
 # encoder 12.66, connector 5.91, upscaler 0.93, vae 0.76, vocoder 0.48, audio vae 0.06). peak_gb is a stage's peak
 # physical memory (the larger of the process footprint and MLX active + cache, sampled every 20 ms) minus the
@@ -68,7 +68,8 @@ variants:
     help: guided, 30 steps
     devices: [mps]
     shares: [text_encoder, connector, upscaler, vae, vae_encoder, audio_vae, vocoder, audio_encoder]
-    files: {transformer: "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors"}
+    files: {transformer: {int8: "diffusion_models/ltx-2.5-22b-dev-transformer-int8.safetensors",
+                          bf16: "diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors"}}
     source:
       repo: Lightricks/LTX-2.5
       revision: 5e6e71018ee1756ed329b697a7b4aedc934dfce9
@@ -121,22 +122,29 @@ plan_media:
   video: {width: 448, height: 256, frames: 49, fps: 24, duration_s: 2.0417, has_audio: true}
   audio: {duration_s: 2.0417, has_audio: true, in: 0, out: 2.0417}
 planned_alone: [ltx-audio-to-video]
+# plan 72: a {int8, bf16} map is one file's alternatives (core/pack.py component_files): the run's precision's
+# file when present, else bf16's, else the first present. The -int8 files are tools/mlx_int8_export.py's (make
+# ltx-int8, beside the bf16 ones; no download source); an int8 file at int4 or bf16 fails its load.
 components:
   # Gemma 4 12B tower (`model.*` of the text encoder file): ~12.7 GB at int8, ~23 GB at bf16
   text_encoder:
-    files: "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"
+    files: {int8: "text_encoders/gemma4-12b-with-proj-ltx-2.5-int8.safetensors",
+            bf16: "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"}
     dtype: stored
     precision: [bf16, int8, int4]
     quantize: ["*.self_attn.q_proj", "*.self_attn.k_proj", "*.self_attn.v_proj", "*.self_attn.o_proj",
                "*.mlp.gate_proj", "*.mlp.up_proj", "*.mlp.down_proj"]
   # the text connector: the two 8-layer stacks inside the transformer file + the text encoder file's projection
   connector:
-    files: ["diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors",
-            "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"]
+    files: [{int8: "diffusion_models/ltx-2.5-22b-distilled-transformer-int8.safetensors",
+             bf16: "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"},
+            {int8: "text_encoders/gemma4-12b-with-proj-ltx-2.5-int8.safetensors",
+             bf16: "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"}]
     dtype: stored
   # the 22B audio-video DiT (distilled: the dev model with the distilled LoRA fused in): 19.2 GB at int8
   transformer:
-    files: "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"
+    files: {int8: "diffusion_models/ltx-2.5-22b-distilled-transformer-int8.safetensors",
+            bf16: "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"}
     dtype: stored
     precision: [bf16, int8, int4]
     quantize: ["transformer_blocks.*"]

@@ -1,9 +1,10 @@
 "use client";
 // Form controls rendered from node schemas: text params go in the composer, the rest in the inspector, grouped
 // generically (the canvas node, label-over-value tiles, switches, the rest); the composer's chips summarise them.
+import { CAPTION_SET } from "@/lib/caption";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { ChevronRight, Dices } from "lucide-react";
-import { Info, LINK_CHIP } from "@/components/kit";
+import { Info, LINK_CHIP, ModelsLink } from "@/components/kit";
 import { PromptArea, StyleField } from "@/components/create/prompt";
 import { FirstFrameTile, RowsEditor, type Opener, type RefUploads } from "@/components/create/refs";
 import { LoraRows } from "@/components/create/loras";
@@ -16,6 +17,8 @@ import {
 } from "@/components/create/source";
 import { mediaItem, type FrameGrid } from "@/lib/source";
 import { PlainRows } from "@/components/create/rows";
+import { Swatches, swatchHexes } from "@/components/create/swatches";
+import { swatchKey } from "@/lib/swatches";
 import { VoiceSet, type VoiceCtx } from "@/components/create/voices";
 import {
   allowedInts,
@@ -38,6 +41,15 @@ import {
   chipText,
   display,
   fpsKey,
+  HIGH_MP_CANVAS,
+  LARGE_CANVAS,
+  TIERS,
+  aspectTier,
+  WIDE_ASPECTS,
+  tierOf,
+  tierSize,
+  tierWhy,
+  sizeWhy,
   isAuto,
   megapixelChoices,
   megapixelsOf,
@@ -198,12 +210,12 @@ export function canvasOf(
   return { width, height, mode, w: size.width, h: size.height, auto, fromRef, first };
 }
 
-/** Whether the canvas's auto follows the first reference (else the last). */
+/** How the canvas's auto follows the first reference (FIRST_REF_CANVAS), or undefined: it follows the last. */
 const firstRef = (fs: Field[]) =>
-  fs.some((f) => f.canvas && f.param.name === "mode" && FIRST_REF_CANVAS.has(f.kind ?? ""));
+  FIRST_REF_CANVAS.get(fs.find((f) => f.canvas && f.param.name === "mode")?.kind ?? "");
 
 /** The size of the reference canvas auto follows (the last, or the first), once its take is known. */
-function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
+export function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
   const last = imageInputs(fs)
     .flatMap((f) => refIds(f, raws[f.key]))
     .at(firstRef(fs) ? 0 : -1);
@@ -214,6 +226,11 @@ function useAutoRef(fs: Field[], raws: Record<string, Raw>) {
 /** "16:9 · 4 MP", else "1000 × 700 · 0.7 MP". */
 export const sizeText = (w: number, h: number, grid = 1) =>
   `${aspectOf(w, h, grid) ?? `${w} × ${h}`} · ${mpText(w, h)}`;
+/** A large canvas's chip (A6): "16:9 · 4K", else its aspect or size with megapixels. */
+const largeText = (w: number, h: number, grid = 1) => {
+  const k = tierOf(w, h);
+  return `${aspectOf(w, h, grid, WIDE_ASPECTS) ?? `${w} × ${h}`} · ${k ? `${k}K` : mpText(w, h)}`;
+};
 /** "0.3 MP"; under 0.1 MP two significant digits ("0.033 MP"), never "0 MP". */
 const mpText = (w: number, h: number) => {
   const mp = (w * h) / 1e6;
@@ -335,19 +352,28 @@ export function Inspector({
   blocks = {},
   valueBlocks = {},
   addonOwner,
+  addonModel,
+  stageImage,
+  captionCard,
   rows = false,
 }: FormProps &
   OpenProps & {
+    /** plan 77 W14: Ideogram's caption param (a text param named caption) as its card, which opens the editor */
+    captionCard?: (f: Field) => React.ReactNode;
     /** RedesignTimelinePipelinesDeep PD5 (a pipeline's Studio view): one setting per row, its label left and value
      * right; references counted in their heading, with Add from gallery and Upload as text chips */
     rows?: boolean;
     /** the nodes whose optional add-on is missing (API 1.36), each with why: their controls are greyed with it */
     blocks?: Record<string, string>;
+    /** the image a swatches field's From image reads (the image take on the stage) */
+    stageImage?: string;
     /** (API 1.41) field → value → why: an option whose add-on is missing where the run may go ("Turbo LoRA not
      * downloaded"); it and every preset that picks it are greyed */
     valueBlocks?: Record<string, Record<string, string>>;
     /** the model whose add-on a value block names ("MiniMax H3"): its tooltip says where to get it */
     addonOwner?: string;
+    /** that model's family: a greyed option's Get › opens it in Models (IdeogramAdvanced A5) */
+    addonModel?: string;
     /** what a voice param's tile and picker need (API 1.30); with it, an audio workflow's text and number params
      * read as the board draws them (docs/mock/CreateAudio.dc.html: Style, Variation) */
     voice?: VoiceCtx;
@@ -447,6 +473,7 @@ export function Inspector({
   };
   /** `alone`: the only control of its section (a Voice section of its own draws its param's help under it) */
   const plain = (f: Field, alone = false) => {
+    if (captionCard && f.param.type === "text" && f.param.name === "caption") return captionCard(f);
     const raw = rawOf(f, raws);
     const shared = { fields, raws, error: errors[f.key], grid };
     if (f.param.type === "media")
@@ -532,14 +559,23 @@ export function Inspector({
         setBy={f.param.type === "enum" ? setBy(f) : undefined}
         facts={
           valueBlocks[f.key]
-            ? (o) => ({ why: valueBlocks[f.key][o], owner: addonOwner })
+            ? (o) => ({ why: valueBlocks[f.key][o], owner: addonOwner, model: addonModel })
             : undefined
         }
       />
     );
   };
   const rowsEditor = (f: Field) =>
-    mediaItem(f.param) ? (
+    swatchKey(f.param) ? (
+      <Swatches
+        key={f.key}
+        f={f}
+        raw={raws[f.key]}
+        error={errors[f.key]}
+        onChange={onChange}
+        image={stageImage}
+      />
+    ) : mediaItem(f.param) ? (
       <MediaRows
         key={f.key}
         f={f}
@@ -569,11 +605,17 @@ export function Inspector({
         chips={rows}
       />
     );
-  // PD5: one references input's count in its heading ("References · 0/10")
-  const refsCount = (fs: Field[]) =>
-    rows && fs.length === 1 && s.refs.includes(fs[0]) && !mediaItem(fs[0].param)
-      ? `· ${refIds(fs[0], raws[fs[0].key]).length}/${capacity(fs[0])}`
-      : undefined;
+  // PD5: one references input's count in its heading ("References · 0/10"); a swatches field's "3 / 16" (I4)
+  const refsCount = (fs: Field[]): React.ReactNode =>
+    fs.length === 1 && swatchKey(fs[0].param) ? (
+      <span
+        className={`ml-auto font-mono text-[12px] ${swatchHexes(fs[0], raws[fs[0].key]).length >= (fs[0].param.max ?? 16) ? "text-a1" : "text-t2"}`}
+      >
+        {swatchHexes(fs[0], raws[fs[0].key]).length} / {fs[0].param.max ?? 16}
+      </span>
+    ) : rows && fs.length === 1 && s.refs.includes(fs[0]) && !mediaItem(fs[0].param) ? (
+      `· ${refIds(fs[0], raws[fs[0].key]).length}/${capacity(fs[0])}`
+    ) : undefined;
   const presetChips = presets && Object.keys(presets).length > 0 && (
     <Presets
       key="presets"
@@ -633,14 +675,14 @@ export function Inspector({
     help?: string,
     gap = "gap-2.5",
     choices: Choice[] = [],
-    note?: string,
+    note?: React.ReactNode,
   ) =>
     (fs.length > 0 || head || choices.length > 0) && (
       <section key={id} aria-labelledby={id} className={`flex flex-col ${gap}`}>
         <h2 id={id} className="heading flex items-center">
           {title}
           {help && <Info>{help}</Info>}
-          {note && <span className="ml-2">{note}</span>}
+          {typeof note === "string" ? <span className="ml-2">{note}</span> : note}
         </h2>
         {head}
         {(fs.length > 0 || choices.length > 0) && (
@@ -695,9 +737,8 @@ export function Inspector({
           g.help ??
             (loras[0]
               ? loraHelp(familyTitle ?? loras[0].family ?? "this model", loras[0])
-              : (refs[0]?.param.help ??
-                (s.media.includes(g.fields[0]) &&
-                g.fields[0].param.type === "media"
+              : ((refs[0] && swatchKey(refs[0].param) ? undefined : refs[0]?.param.help) ??
+                (s.media.includes(g.fields[0]) && g.fields[0].param.type === "media"
                   ? g.fields[0].param.help
                   : undefined))),
           undefined,
@@ -784,8 +825,7 @@ function CanvasPicker({
   const grid = width.param.step ?? 1;
   const min = Math.max(width.param.min ?? 0, height.param.min ?? 0);
   const max = Math.min(width.param.max ?? Infinity, height.param.max ?? Infinity);
-  // ponytail: by kind, like FIRST_REF_CANVAS; a schema hint on the canvas would make this generic
-  const choices = megapixelChoices(min, max, FIRST_REF_CANVAS.has(width.kind ?? "") ? Infinity : 4);
+  const choices = megapixelChoices(min, max, HIGH_MP_CANVAS.has(width.kind ?? "") ? Infinity : 4);
   const fit = (ratio: number, mp: number) => sizeFor(ratio, mp, grid, min, max);
   // a size picked is fixed: in an edit, Auto would follow a reference instead
   const set = (s: { width: number; height: number }) => {
@@ -793,10 +833,70 @@ function CanvasPicker({
     onChange(width.key, String(s.width));
     onChange(height.key, String(s.height));
   };
-  const aspect = c.auto ? "Auto" : aspectOf(w, h, grid);
+  // plan 77 W13 (A6): wide aspects and tiers by the long side
+  const large = LARGE_CANVAS.has(width.kind ?? "");
+  const list = large ? WIDE_ASPECTS : ASPECTS;
+  const aspect = c.auto ? "Auto" : aspectOf(w, h, grid, list);
   const mp = megapixelsOf(w, h, choices);
   // the exact ratio of the aspect it is, so a size change keeps it (the grid rounds w / h)
-  const ratio = ASPECTS.find(([l]) => l === aspectOf(w, h, grid))?.[1] ?? w / h;
+  const ratio = list.find(([l]) => l === aspectOf(w, h, grid, list))?.[1] ?? w / h;
+  const tier = tierOf(w, h);
+  const tiers = large && (
+    <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
+      <span className="heading">Size</span>
+      <div className="flex flex-wrap gap-1.5">
+        {TIERS.map((k) => {
+          const why = tierWhy(ratio, k, grid, min, max);
+          return (
+            <button
+              key={k}
+              type="button"
+              className="opt bevel"
+              aria-pressed={tier === k}
+              aria-disabled={why ? true : undefined}
+              title={why ?? undefined}
+              onClick={() => !why && set(tierSize(ratio, k, grid, min))}
+            >
+              <span className={why ? "opacity-55" : undefined}>{k}K</span>
+            </button>
+          );
+        })}
+      </div>
+      {/* typed sides (A6): kept as typed, the runner's own refusal under them */}
+      <div className="flex items-center gap-1.5 text-[12px]">
+        {([width, height] as const).map((f, i) => (
+          <Fragment key={f.key}>
+            {i > 0 && <span className="text-t2">×</span>}
+            <input
+              type="number"
+              aria-label={i ? "Height" : "Width"}
+              min={min}
+              max={max}
+              step={grid}
+              className="mono h-8 w-[76px] rounded-lg border-0 bg-s3 px-2 text-t1"
+              value={i ? h : w}
+              onChange={(e) =>
+                set(
+                  i
+                    ? { width: w, height: Number(e.target.value) }
+                    : { width: Number(e.target.value), height: h },
+                )
+              }
+            />
+          </Fragment>
+        ))}
+        {sizeWhy(w, h, grid, min, max) ? (
+          <span role="alert" className="text-bad">
+            {sizeWhy(w, h, grid, min, max)}
+          </span>
+        ) : (
+          <span className="mono text-t2">
+            {min}–{max} · step {grid}
+          </span>
+        )}
+      </div>
+    </div>
+  );
   const tile = (k: "aspect" | "size", label: string, value: string, title?: string) => (
     <button
       type="button"
@@ -827,13 +927,24 @@ function CanvasPicker({
       Auto
     </button>
   );
-  const aspects = ASPECTS.map(([label, ratio]) => (
+  const aspects = list.map(([label, ratio]) => (
     <button
       key={label}
       type="button"
       className="opt bevel"
       aria-pressed={aspect === label}
-      onClick={() => set(fit(ratio, mp))}
+      onClick={() =>
+        set(
+          large
+            ? tierSize(
+                ratio,
+                aspectTier(ratio, tier ?? 1, grid, min, max),
+                grid,
+                min,
+              )
+            : fit(ratio, mp),
+        )
+      }
     >
       {label}
     </button>
@@ -863,23 +974,25 @@ function CanvasPicker({
             {aspects}
           </div>
         </div>
-        <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
-          <span className="heading">Size</span>
-          <div className="flex flex-wrap gap-1.5">
-            {choices.map((x) => (
-              <button
-                key={x}
-                type="button"
-                className="opt bevel"
-                aria-pressed={mp === x}
-                onClick={() => set(fit(ratio, x))}
-              >
-                {x} MP
-              </button>
-            ))}
+        {tiers || (
+          <div role="group" aria-label="Size" className="flex flex-col gap-1.5">
+            <span className="heading">Size</span>
+            <div className="flex flex-wrap gap-1.5">
+              {choices.map((x) => (
+                <button
+                  key={x}
+                  type="button"
+                  className="opt bevel"
+                  aria-pressed={mp === x}
+                  onClick={() => set(fit(ratio, x))}
+                >
+                  {x} MP
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-        {line}
+        )}
+        {!large && line}
       </>
     );
   return (
@@ -895,14 +1008,15 @@ function CanvasPicker({
         id="canvas-pick"
         role="group"
         aria-label="Aspect"
-        className={`grid gap-1.5 ${mode ? "grid-cols-5" : "grid-cols-4"}`}
+        className={`grid gap-1.5 ${large ? "grid-cols-5" : mode ? "grid-cols-5" : "grid-cols-4"}`}
         hidden={compact && opened !== "aspect"}
       >
         {autoBtn}
         {aspects}
       </div>
+      {tiers}
       {/* the size: a stepped slider, one stop per choice (seven chips did not fit the aside's width) */}
-      <div className="flex flex-col gap-1.5" hidden={compact && opened !== "size"}>
+      <div className="flex flex-col gap-1.5" hidden={(compact && opened !== "size") || large}>
         <label htmlFor="canvas-size" className="flex justify-between gap-2">
           <span>Size</span>
           <span className="mono text-[12px] text-t2">{compact ? `${w} × ${h}` : `${mp} MP`}</span>
@@ -925,7 +1039,7 @@ function CanvasPicker({
           </span>
         )}
       </div>
-      {!compact && line}
+      {!compact && !large && line}
       <FieldError k={width.key} errors={errors} />
       <FieldError k={height.key} errors={errors} />
     </>
@@ -1112,11 +1226,14 @@ function Presets({
 type Stage1 = { by: number; clip: boolean };
 
 /** A choice option's line under its name (`help`) and why it is greyed (its add-on is missing). */
-type OptionFacts = { sub?: string; why?: string; owner?: string };
+type OptionFacts = { sub?: string; why?: string; owner?: string; model?: string };
 
 /** A greyed control's tooltip: where an admin gets the missing add-on (`owner`: the model's name, H3Options). */
 const addonHint = (why: string, owner?: string) =>
-  `${why}. An admin downloads it in Models, under ${owner ? `${owner}'s` : "the model's"} optional add-ons.`;
+  why === CAPTION_SET
+    ? `${why}. Reset the caption to use Enhance.`
+    : `${why}. An admin downloads it in Models, under ${owner ? `${owner}'s` : "the model's"} optional add-ons.`;
+
 
 type Choice = NonNullable<S<"StudioLayout">["inspector"]>[number]["choices"] extends
   (infer C)[] | undefined
@@ -1281,6 +1398,9 @@ function Editor({
   }, [focus]);
   // API 1.79 `auto: true`: 0 is Auto (the model or its plan picks it); the number shows empty, the slider idles
   const auto = p.auto === true && Number(raw) === 0 && String(raw) !== "";
+  // a length (docs/mock/CreateMusicSound.dc.html 2c, 8g): its clock beside the label, the slider, Auto; no number
+  // box, no help
+  const len = p.type === "float" && p.name === "seconds" && p.min != null && p.max != null;
   const num = (
     <input
       id={id}
@@ -1310,10 +1430,17 @@ function Editor({
         }
       }}
     >
-      <span className="flex items-center text-[12px] text-t2">
-        {p.type === "enum" || choices ? label : <label htmlFor={id}>{label}</label>}
-        {p.help && <Info>{p.help}</Info>}
-      </span>
+      {len ? (
+        <span className="flex items-center justify-between gap-2">
+          <label htmlFor={id}>{label}</label>
+          <span className="mono text-[12px]">{chipText(f, raw)}</span>
+        </span>
+      ) : (
+        <span className="flex items-center text-[12px] text-t2">
+          {p.type === "enum" || choices ? label : <label htmlFor={id}>{label}</label>}
+          {p.help && <Info>{p.help}</Info>}
+        </span>
+      )}
       {p.type === "enum" || choices ? (
         // API 1.47: a short menu whose values have lines is a list (docs/mock/H3Options.dc.html: Render, Reuse, LoRA)
         <div
@@ -1325,10 +1452,12 @@ function Editor({
           }
         >
           {(choices ?? p.enum)?.map((o) => {
-            const { why, owner, sub: own } = facts?.(o) ?? {};
+            const { why, owner, model, sub: own } = facts?.(o) ?? {};
             // API 1.47: the value's line from the schema (option_help) unless the choice gives its own
             const sub = own ?? p.option_help?.[o];
-            return (
+            // its add-on missing: Get › to Models beside it (IdeogramAdvanced A5)
+            const get = !!why && why.includes(" not downloaded");
+            const btn = (
               <button
                 key={o}
                 type="button"
@@ -1337,7 +1466,7 @@ function Editor({
                 aria-pressed={raw === o}
                 aria-label={sub || why ? optionText(p, o, f.kind) : undefined}
                 aria-disabled={why ? true : undefined}
-                title={why ? addonHint(why, owner) : undefined}
+                title={get ? addonHint(why, owner) : why}
                 onClick={() => !why && onChange(f.key, o)}
               >
                 <span className={why ? "opacity-55" : undefined}>{optionText(p, o, f.kind)}</span>
@@ -1349,6 +1478,16 @@ function Editor({
                   <em className="ml-1.5 text-[11px] text-t2 not-italic">{setBy(o)}</em>
                 )}
               </button>
+            );
+            return get ? (
+              <div key={o} className="flex items-center gap-2 [&>button]:grow">
+                {btn}
+                <span className="shrink-0 text-[12px]">
+                  <ModelsLink model={model}>Get</ModelsLink>
+                </span>
+              </div>
+            ) : (
+              btn
             );
           })}
         </div>
@@ -1366,10 +1505,12 @@ function Editor({
         </div>
       ) : (
         <>
-          {num}
+          {!len && num}
           {p.min != null && p.max != null && (
             <Range
+              id={len ? id : undefined}
               aria-label={label}
+              aria-valuetext={len ? chipText(f, raw) : undefined}
               min={p.min}
               max={p.max}
               step={p.step ?? (p.type === "float" ? "any" : 1)}
@@ -1381,7 +1522,7 @@ function Editor({
           {p.auto === true && !noAuto && (
             <AutoRow
               on={auto}
-              note={p.help}
+              note={len ? undefined : p.help}
               onChange={(on) => onChange(f.key, on ? "0" : String(p.min ?? 1))}
             />
           )}
@@ -1889,7 +2030,9 @@ export function Chips({
       ? `${c.w} × ${c.h}`
       : c.fromRef
         ? `Auto · ${sizeText(c.w, c.h, c.width.param.step)}`
-        : sizeText(c.w, c.h, c.width.param.step)
+        : LARGE_CANVAS.has(c.width.kind ?? "")
+          ? largeText(c.w, c.h, c.width.param.step)
+          : sizeText(c.w, c.h, c.width.param.step)
     : "";
   return (
     <>

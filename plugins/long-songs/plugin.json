@@ -1,0 +1,14 @@
+{
+  "name": "long-songs",
+  "title": "Long songs",
+  "version": "0.1.0",
+  "kind": "skill",
+  "format": 1,
+  "description": "Teaches the Assistant to make a song longer than one run from the user's own words: split the lyrics into parts, pin one style and seed, test the voice, run the parts, then join and match them in the Mixer.",
+  "author": "helmstudio",
+  "source": "plugins/long-songs",
+  "may_do": [
+    "Teach the Assistant how to split, run, join and match a long song (text it reads)"
+  ],
+  "when": "The user has long lyrics or a poem and wants one full song of 6 minutes or more with the same voice and sound throughout: YuE2 or MiniMax Music 3 parts, then the Mixer."
+}

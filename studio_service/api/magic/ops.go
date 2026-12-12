@@ -1683,7 +1683,7 @@ func opAsset(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if _, ok := keys["spec"]; ok {
 		if set.Spec != nil {
-			set.Spec.Found, set.Spec.LayoutOff = nil, false // studio's, from a drawn sheet only
+			set.Spec.Found, set.Spec.LayoutOff, set.Spec.Detail = nil, false, "" // studio's, from a drawn sheet only
 		}
 		if why := NormSpec(set.Spec, a.Kind); why != "" {
 			return refused("spec: " + why)

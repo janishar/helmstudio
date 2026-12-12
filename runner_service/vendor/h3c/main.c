@@ -1,6 +1,7 @@
 #include "h3.h"
 #include "h3_cli.h"
 #include "h3_host.h"
+#include "h3_int8.h" /* helmstudio: patches/h3-int8.diff */
 #include "h3_terminal.h"
 
 #include <errno.h>
@@ -17,7 +18,8 @@ static void usage(const char *program) {
     fprintf(stderr,
         "Usage: %s -d MODEL_DIR [options]              # interactive\n"
         "       %s -d MODEL_DIR -p PROMPT [-o OUTPUT] [options]\n"
-        "       %s -d MODEL_DIR --info\n\n"
+        "       %s -d MODEL_DIR --info\n"
+        "       %s --save-int8 TRANSFORMER_DIR -o OUT_DIR\n\n"
         "Options:\n"
         "  -d, --model-dir PATH   MiniMax-H3 local directory\n"
         "  -p, --prompt TEXT      Raw H3 prompt\n"
@@ -66,7 +68,7 @@ static void usage(const char *program) {
         "      --profile          Print per-phase Metal timing and allocation data\n"
         "      --info             Inspect model/device without mapping weights\n"
         "  -h, --help             Show this help\n",
-        program, program, program);
+        program, program, program, program);
 }
 
 static int parse_int(const char *value, const char *label) {
@@ -258,7 +260,7 @@ int main(int argc, char **argv) {
            OPT_REF_VIDEO, OPT_REF_SILENT_VIDEO, OPT_REF_VIDEO_AUDIO,
            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
            OPT_PREVIEW_FRAMES, OPT_PREVIEW_MODE,
-           OPT_PROFILE, OPT_INFO };
+           OPT_PROFILE, OPT_INFO, OPT_SAVE_INT8 };
     static const struct option options[] = {
         {"model-dir", required_argument, NULL, 'd'},
         {"prompt", required_argument, NULL, 'p'},
@@ -313,6 +315,7 @@ int main(int argc, char **argv) {
         {"preview-mode", required_argument, NULL, OPT_PREVIEW_MODE},
         {"profile", no_argument, NULL, OPT_PROFILE},
         {"info", no_argument, NULL, OPT_INFO},
+        {"save-int8", required_argument, NULL, OPT_SAVE_INT8},
         {"help", no_argument, NULL, 'h'},
         {NULL, 0, NULL, 0}
     };
@@ -329,12 +332,14 @@ int main(int argc, char **argv) {
     int frames_given = 0;
     int seconds_given = 0;
     int seed_given = 0;
+    const char *save_int8 = NULL;
+    int output_given = 0;
     int option;
     while ((option = getopt_long(argc, argv, "d:p:o:h", options, NULL)) != -1) {
         switch (option) {
             case 'd': model_dir = optarg; break;
             case 'p': prompt = optarg; break;
-            case 'o': output = optarg; break;
+            case 'o': output = optarg; output_given = 1; break;
             case 'h': usage(argv[0]); return 0;
             case OPT_WIDTH: params.width = parse_int(optarg, "width"); break;
             case OPT_HEIGHT: params.height = parse_int(optarg, "height"); break;
@@ -484,8 +489,22 @@ int main(int argc, char **argv) {
                 break;
             case OPT_PROFILE: profile = 1; break;
             case OPT_INFO: info = 1; break;
+            case OPT_SAVE_INT8: save_int8 = optarg; break;
             default: usage(argv[0]); return 2;
         }
+    }
+    if (save_int8) {
+        if (!output_given) {
+            fprintf(stderr, "h3: --save-int8 needs -o OUT_DIR\n");
+            return 2;
+        }
+        char error[1024];
+        if (!h3_int8_save(save_int8, output, "h3_shaders.metal", error,
+                          sizeof(error))) {
+            fprintf(stderr, "h3: %s\n", error);
+            return 1;
+        }
+        return 0;
     }
     if (!model_dir) {
         usage(argv[0]);

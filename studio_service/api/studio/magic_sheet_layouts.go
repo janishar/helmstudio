@@ -30,7 +30,7 @@ func savedSpec(s magic.SheetSpec) (magic.SheetSpec, string, error) {
 	if kind == "" {
 		return s, "", network.NewUnprocessableError("spec: layout must be one of tall, wide, flying, serpent, tiny, prop, place", nil)
 	}
-	s.Found, s.LayoutOff = nil, false
+	s.Found, s.LayoutOff, s.Detail = nil, false, ""
 	for i := range s.Boxes {
 		s.Boxes[i].Scene = nil
 	}

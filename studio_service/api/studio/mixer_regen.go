@@ -37,11 +37,15 @@ const (
 	regenCrossfade = 0.03 // seconds, equal power, centred on each cut
 	regenEdge      = 0.05 // a range edge this close to the clip's own is not split
 	regenGone      = "Clip changed · in Gallery"
+	regenChanged   = "That clip changed." // alpha.15 row 7: moved, trimmed, slipped or another version since base_revision
 	regenShort     = "New take too short" // plan 69 review: a YuE2 New take that leaves under regenMinS of the clip
 	regenMinS      = 1.0
 	legoPerS       = 0.76 // plan 66 phase 7: the 2B base's Lego, warm, per second heard (66.4 + 3.3 s for 92 s on the M5 Pro)
 	legoXLPerS     = 0.85 // the XL base (alpha.13): 74.3 + 3.6 s for 92 s warm, 23.1 GB peak
 )
+
+// regenMoved are the refusals a mix saved since the caller read it can cause (409 then, else 422).
+var regenMoved = []string{"That clip is gone.", "Outside the clip", "Clips out of line"}
 
 // regenModels: the workflows a mode runs, in order of preference (the pack's, then the fake: a cover's fake is a
 // repaint of the whole take).
@@ -187,10 +191,21 @@ func (s *Service) regenerate(ctx context.Context, caller common.Caller, id strin
 		if err != nil {
 			return err
 		}
-		if body.BaseRevision != row.Revision {
+		if body.BaseRevision > row.Revision {
 			return staleMix(row)
 		}
+		// alpha.15 row 7: an older revision rebases on the latest (its clips by id, its range checked there); a clip
+		// gone, changed or a range that no longer fits since is a 409. The result is placed under the mix's lock at the time.
+		if body.BaseRevision < row.Revision {
+			if err := regenSameClips(ctx, tx, row, body); err != nil {
+				return err
+			}
+		}
 		plan, inputs, w, err := s.regenPlanOf(ctx, tx, row, body)
+		var refused *network.APIError
+		if body.BaseRevision < row.Revision && errors.As(err, &refused) && slices.Contains(regenMoved, refused.Message) {
+			return network.NewConflictError(refused.Message, nil)
+		}
 		if err != nil {
 			return err
 		}
@@ -225,6 +240,40 @@ func (s *Service) regenerate(ctx context.Context, caller common.Caller, id strin
 		}
 	}
 	return out, nil
+}
+
+// regenSameClips is nil when each clip of body still in the mix plays what it did at body's base revision, else 409:
+// its take and, for a range, its take time under the mix (At - In; a trim that keeps it is fine, the range is checked
+// on the latest), for the whole clip its At, In and Out. A base revision no longer kept is stale; a clip gone now is
+// left to regenPlanOf.
+func regenSameClips(ctx context.Context, tx pgx.Tx, row mixRow, body *dto.MixRegenerate) error {
+	var raw []byte
+	err := tx.QueryRow(ctx, `SELECT doc FROM mix_revisions WHERE mix_id = $1 AND revision = $2`, row.ID, body.BaseRevision).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return staleMix(row)
+	} else if err != nil {
+		return err
+	}
+	was, err := mixer.Parse(raw)
+	if err != nil {
+		return err
+	}
+	now := row.doc()
+	for _, id := range body.Clips {
+		c, _ := now.Clip(id)
+		if c == nil {
+			continue
+		}
+		b, _ := was.Clip(id)
+		same := b != nil && b.TakeID == c.TakeID && math.Abs((b.At-b.In)-(c.At-c.In)) < 0.0005
+		if same && body.From == nil {
+			same = b.At == c.At && b.In == c.In && b.Out == c.Out
+		}
+		if !same {
+			return network.NewConflictError(regenChanged, nil)
+		}
+	}
+	return nil
 }
 
 // regenPlanOf resolves body on the mix: the clips and their takes, the route, the song, the range in take seconds,

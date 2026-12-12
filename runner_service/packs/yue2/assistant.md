@@ -5,7 +5,7 @@ YuE2-3B writes a whole song, vocals included, from a style and lyrics with secti
 melody and chords as a score (ABC), then the audio, 48 kHz stereo, up to about 12 minutes. Workflows: YuE2 (song),
 YuE2 Cover (a source song's melody, sung in a new style), YuE2 Score (render an edited score). Top score on its makers'
 song benchmark, but more sung-word errors than MiniMax Music 3. About 2x real time on a Mac (2 min of song in 4 min),
-10-21 GB. No BPM, key, Length or reference fields; the lyrics set the length. Cannot Repaint, Extend or Lego: ACE-Step
+10-21 GB. No BPM, key or reference fields; the lyrics set the length, up to Length. Cannot Repaint, Extend or Lego: ACE-Step
 does that on its takes. Mac path is experimental upstream.
 
 ## Good at
@@ -17,8 +17,10 @@ does that on its takes. Mac path is experimental upstream.
 ## Weak at
 - Sung words: phoneme errors 8.4 % (MiniMax 6.3 %, ACE-Step 7.5 %). Check the words of each take. [maker]
 - Voice: the style guides the singer, it does not guarantee one; there is no voice reference. [maker]
-- Length: no Length field; the lyrics set the length. Up to about 12 minutes (a 5,500-token plan, 18,500 song
-  tokens); untested past about 7 minutes: full lyrics of 3,622 characters sang 7:19, neither cut. [pack]
+- Length (`compose.seconds`): Auto (0) lets the lyrics set it, up to about 12:20 (a 5,500-token plan, 18,500 song
+  tokens); set, the song is cut there (30 s to 12:20). Set it to stop a song running on past its words; at most 6:30
+  keeps the words clear (they muffle past about 6 to 6.5 minutes). Untested past about 7 minutes: lyrics of 3,622
+  characters sang 7:19, neither cut. `helm run yue2 -p compose.seconds=390`. [pack]
 - Instrumentals are not guaranteed voice-free. [maker]
 - Covers keep the melody, not the singer or the sound; transcription errors carry into the cover. [maker]
 - No part edits: Repaint, Extend and Lego on a YuE2 take run on ACE-Step. A score edit renders the whole song again,
@@ -66,7 +68,7 @@ does that on its takes. Mac path is experimental upstream.
 ## Pitfalls
 - Later lyrics missing: the plan hit its 5,500 tokens. Shorten the lyrics. [pack]
 - Do not raise Guidance to fix words; rewrite the lyrics or try another seed. [maker]
-- A take ends near 12:20: it was cut; the take's length is the only sign. [pack]
+- A take ends at its Length or near 12:20: it was cut; the take's length is the only sign. [pack]
 - A score that fails the check: fix the bar or line the reason names; do not drop the Vocal or Ins voice. [maker]
 
 ## Recipes

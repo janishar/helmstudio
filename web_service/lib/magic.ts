@@ -1729,6 +1729,8 @@ export type SheetSpec = {
   boxes: SheetBox[];
   found?: { x: number; y: number; w: number; h: number }[];
   layout_off?: boolean;
+  /** API 1.163, studio's: the detail a drawn sheet was drawn with */
+  detail?: string;
 };
 
 /** The widths and heights a box may take, smallest first, and how the editor says them. */

@@ -1,0 +1,1322 @@
+diff --git a/Makefile b/Makefile
+index 37829b86..04a666ef 100644
+--- a/Makefile
++++ b/Makefile
+@@ -8,7 +8,7 @@ FRAMEWORKS := -framework Foundation -framework Metal \
+ 	-framework Accelerate
+ LDLIBS := $(FRAMEWORKS) -licucore -lm
+ 
+-LIB_C := h3.c h3_host.c h3_safetensors.c h3_weights.c h3_lora.c h3_text_encoder.c \
++LIB_C := h3.c h3_host.c h3_safetensors.c h3_weights.c h3_lora.c h3_int8.c h3_text_encoder.c \
+ 	h3_dit_schedule.c h3_dit.c
+ 
+ LIB_C += h3_video_vae.c h3_video_encoder.c h3_audio_vae.c h3_ffmpeg.c \
+diff --git a/h3_dit.c b/h3_dit.c
+index bb710808..fe8732b3 100644
+--- a/h3_dit.c
++++ b/h3_dit.c
+@@ -88,6 +88,7 @@ struct h3_dit {
+     int use_int8_row_fc2;
+     int ssd_streaming;
+     int keep_bf16_mlp;
++    int int8_file; /* helmstudio: the core linears are stored I8 */
+     int activation_aliases;
+     int fused_patch_projection;
+     int fused_patch_pack;
+@@ -512,16 +513,34 @@ static int load_block(h3_dit *dit, h3_dit_block *block, const char *prefix,
+     block->field = bf2(dit, name, rows, columns, error, error_size);            \
+     if (!block->field) return 0;                                                \
+ } while (0)
++/* helmstudio (patches/h3-int8.diff): a core block of an int8 file holds its
++ * four linears as I8 + F32 scales, read as they are (no quantize_block_*). A
++ * BF16 tensor there is refused by its dtype ("mixed"). */
++#define LOADQ(field, suffix, rows, columns) do {                               \
++    snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
++    if (!h3_weight_load_int8(dit->weights, dit->gpu, name, rows, columns,       \
++                             &block->field##_int8, &block->field##_scales,     \
++                             error, error_size)) return 0;                     \
++} while (0)
++    int int8 = dit->int8_file && !strncmp(prefix, "blocks.", 7);
+     LOAD1(norm1, "norm1.weight", HIDDEN);
+     LOAD1(norm2, "norm2.weight", HIDDEN);
+-    LOAD2(qkv, "attn.qkv_proj.weight", INNER * 3, HIDDEN);
++    if (int8) LOADQ(qkv, "attn.qkv_proj.weight", INNER * 3, HIDDEN);
++    else LOAD2(qkv, "attn.qkv_proj.weight", INNER * 3, HIDDEN);
+     LOAD1(q_norm, "attn.q_norm.weight", HEAD_DIM);
+     LOAD1(k_norm, "attn.k_norm.weight", HEAD_DIM);
+-    LOAD2(out, "attn.out_proj.weight", HIDDEN, INNER);
+-    LOAD2(fc1, "mlp.fc1.weight", FFN * 2, HIDDEN);
+-    LOAD2(fc2, "mlp.fc2.weight", HIDDEN, FFN);
++    if (int8) {
++        LOADQ(out, "attn.out_proj.weight", HIDDEN, INNER);
++        LOADQ(fc1, "mlp.fc1.weight", FFN * 2, HIDDEN);
++        LOADQ(fc2, "mlp.fc2.weight", HIDDEN, FFN);
++    } else {
++        LOAD2(out, "attn.out_proj.weight", HIDDEN, INNER);
++        LOAD2(fc1, "mlp.fc1.weight", FFN * 2, HIDDEN);
++        LOAD2(fc2, "mlp.fc2.weight", HIDDEN, FFN);
++    }
+ #undef LOAD1
+ #undef LOAD2
++#undef LOADQ
+     return 1;
+ }
+ 
+@@ -1256,13 +1275,15 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
+         } else {
+             if (!load_block(dit, &dit->blocks[index], prefix,
+                             error, error_size)) return 0;
+-            if (dit->int8_mlp &&
++            if (dit->int8_file) {
++                /* stored int8: nothing to quantize */
++            } else if (dit->int8_mlp &&
+                 !quantize_block_mlp(dit, &dit->blocks[index],
+                                     error, error_size)) return 0;
+-            if (dit->int8_qkv &&
++            if (!dit->int8_file && dit->int8_qkv &&
+                 !quantize_block_qkv(dit, &dit->blocks[index],
+                                     error, error_size)) return 0;
+-            if (dit->int8_attention_out &&
++            if (!dit->int8_file && dit->int8_attention_out &&
+                 !quantize_block_attention_out(
+                     dit, &dit->blocks[index], error, error_size)) return 0;
+         }
+@@ -1662,6 +1683,33 @@ static h3_dit *load_dit(const char *weight_directory,
+         (getenv("H3_INT8_KEEP_BF16_MLP") ||
+          getenv("H3_BENCH_INT8_MLP_AB") ||
+          getenv("H3_INT8_MLP_STAGE"));
++    /* helmstudio (patches/h3-int8.diff): int8 weights on disk are read as
++     * they are, so every path that would need the BF16 core is refused. */
++    dit->int8_file = h3_weight_dtype(dit->weights, "blocks.0.mlp.fc1.weight") ==
++                     H3_DTYPE_I8;
++    if (dit->int8_file) {
++        const char *why =
++            !h3_gpu_has_int8_mlp(dit->gpu) ?
++                "this GPU has no int8 path (M5 only)" :
++            dit->ssd_streaming ? "--ssd-streaming streams BF16 layers" :
++            use_slower_bf16_mlp || use_slower_bf16_qkv ||
++            use_slower_bf16_attention_output ? "a --use-slower-bf16-* flag" :
++            !dit->fused_mlp ? "H3_DISABLE_FUSED_MLP" :
++            dit->sequence < 128 ? "the sequence is under 128 rows" :
++            dit->keep_bf16_mlp || dit->keep_bf16_qkv ||
++            dit->keep_bf16_attention_out ? "an H3_INT8_KEEP_BF16_* or "
++                                           "H3_BENCH_INT8_* setting" :
++            getenv("H3_DISABLE_INT8_QKV") ||
++            getenv("H3_DISABLE_INT8_ATTENTION_OUT") ||
++            getenv("H3_INT8_MLP_STAGE") ? "an H3_DISABLE_INT8_* setting" :
++            NULL;
++        if (why) {
++            fail(error, error_size,
++                 "int8 transformer weights cannot run with %s: use the BF16 "
++                 "files", why);
++            goto failed;
++        }
++    }
+     h3_gpu_profile_set_label(dit->gpu, "H3 DiT");
+     report(progress, progress_opaque, "refine text", 0, 1);
+     if (!refine_text(dit, text, error, error_size)) goto failed;
+diff --git a/h3_gpu.h b/h3_gpu.h
+index 3a47cc35..364563e1 100644
+--- a/h3_gpu.h
++++ b/h3_gpu.h
+@@ -53,6 +53,18 @@ h3_gpu_tensor *h3_gpu_tensor_load_bf16(h3_gpu *gpu, const char *path,
+                                        uint64_t file_offset, size_t elements);
+ h3_gpu_tensor *h3_gpu_tensor_load_f32(h3_gpu *gpu, const char *path,
+                                       uint64_t file_offset, size_t elements);
++/* helmstudio (patches/h3-int8.diff): an I8 payload, loaded as the BF16 one
++ * (mapped zero-copy under the same rules). */
++h3_gpu_tensor *h3_gpu_tensor_load_i8(h3_gpu *gpu, const char *path,
++                                     uint64_t file_offset, size_t elements);
++/* helmstudio: fill an existing shared buffer of any dtype (its whole byte
++ * size) from a file, as h3_gpu_tensor_read_file_bf16. */
++int h3_gpu_tensor_read_file(h3_gpu_tensor *tensor, const char *path,
++                            uint64_t file_offset, char *error,
++                            size_t error_size);
++/* helmstudio: a shared tensor's CPU-visible bytes (NULL for none). */
++void *h3_gpu_tensor_contents(const h3_gpu_tensor *tensor);
++size_t h3_gpu_tensor_bytes(const h3_gpu_tensor *tensor);
+ /* Fill an existing shared BF16 buffer from a file. The tensor and its
+  * accounting are unchanged, so this may run on an I/O thread while another
+  * tensor is in flight on the GPU. */
+diff --git a/h3_gpu.m b/h3_gpu.m
+index c61d04c6..2b543f9a 100644
+--- a/h3_gpu.m
++++ b/h3_gpu.m
+@@ -719,21 +719,38 @@ int h3_gpu_has_int8_mlp(const h3_gpu *opaque) {
+                                    sizeof(float), H3_GPU_F32, "F32");
+ }
+ 
++h3_gpu_tensor *h3_gpu_tensor_load_i8(h3_gpu *opaque, const char *path,
++                                     uint64_t file_offset, size_t elements) {
++    return h3_gpu_tensor_load_file(opaque, path, file_offset, elements,
++                                   sizeof(int8_t), H3_GPU_I8, "I8");
++}
++
++void *h3_gpu_tensor_contents(const h3_gpu_tensor *tensor) {
++    return tensor ? TENSOR(tensor).buffer.contents : NULL;
++}
++
++size_t h3_gpu_tensor_bytes(const h3_gpu_tensor *tensor) {
++    return tensor ? TENSOR(tensor).bytes : 0;
++}
++
+ static int h3_gpu_tensor_read_file_bf16_mode(
+                                  h3_gpu_tensor *opaque, const char *path,
+                                  uint64_t file_offset, size_t elements,
+                                  int uncached,
+                                  char *error, size_t error_size) {
+     if (error && error_size) error[0] = '\0';
++    /* elements SIZE_MAX: any dtype, the tensor's whole size (helmstudio) */
++    int any = elements == SIZE_MAX && opaque;
+     if (!opaque || !path || !*path ||
+-        TENSOR(opaque).dtype != H3_GPU_BF16 ||
+-        elements != TENSOR(opaque).elements ||
+-        elements > SIZE_MAX / sizeof(uint16_t) || file_offset > INT64_MAX) {
++        (!any && (TENSOR(opaque).dtype != H3_GPU_BF16 ||
++                  elements != TENSOR(opaque).elements ||
++                  elements > SIZE_MAX / sizeof(uint16_t))) ||
++        file_offset > INT64_MAX) {
+         if (error && error_size)
+             snprintf(error, error_size, "invalid BF16 file read request");
+         return 0;
+     }
+-    size_t bytes = elements * sizeof(uint16_t);
++    size_t bytes = any ? TENSOR(opaque).bytes : elements * sizeof(uint16_t);
+     if ((uint64_t)bytes > (uint64_t)INT64_MAX - file_offset) {
+         if (error && error_size)
+             snprintf(error, error_size, "BF16 file read range overflows");
+@@ -781,6 +798,13 @@ int h3_gpu_tensor_read_file_bf16(h3_gpu_tensor *opaque, const char *path,
+         opaque, path, file_offset, elements, 0, error, error_size);
+ }
+ 
++int h3_gpu_tensor_read_file(h3_gpu_tensor *opaque, const char *path,
++                            uint64_t file_offset, char *error,
++                            size_t error_size) {
++    return h3_gpu_tensor_read_file_bf16_mode(
++        opaque, path, file_offset, SIZE_MAX, 0, error, error_size);
++}
++
+ int h3_gpu_tensor_stream_file_bf16(h3_gpu_tensor *opaque, const char *path,
+                                    uint64_t file_offset, size_t elements,
+                                    char *error, size_t error_size) {
+diff --git a/h3_int8.c b/h3_int8.c
+new file mode 100644
+index 00000000..ca9f6aa8
+--- /dev/null
++++ b/h3_int8.c
+@@ -0,0 +1,314 @@
++/* helmstudio's patch, not upstream h3.c (VERSION, patches/h3-int8.diff):
++ * `h3 --save-int8 SRC -o OUT` (h3_int8.h). File format (docs/plan/
++ * 71-int8-on-disk.md §2): the BF16 names, each quantized Linear's X.weight
++ * I8 with X.weight_scale F32 (weight = q * scale per row), __metadata__
++ * helm_int8 "1" and quantizer "h3-gpu". Each shard is written to a .part
++ * file and renamed once complete. */
++#include "h3_int8.h"
++
++#include "h3_gpu.h"
++#include "h3_weights.h"
++
++#include <errno.h>
++#include <stdarg.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <sys/stat.h>
++#include <time.h>
++
++static void fail(char *error, size_t error_size, const char *format, ...) {
++    if (!error || !error_size) return;
++    va_list arguments;
++    va_start(arguments, format);
++    vsnprintf(error, error_size, format, arguments);
++    va_end(arguments);
++}
++
++static int core_linear(const char *name) {
++    static const char *tails[] = {"attn.qkv_proj.weight",
++                                  "attn.out_proj.weight", "mlp.fc1.weight",
++                                  "mlp.fc2.weight"};
++    unsigned block;
++    char tail[64];
++    if (strncmp(name, "blocks.", 7) ||
++        sscanf(name + 7, "%u.%63s", &block, tail) != 2) return 0;
++    for (size_t i = 0; i < sizeof(tails) / sizeof(*tails); i++)
++        if (!strcmp(tail, tails[i])) return 1;
++    return 0;
++}
++
++typedef struct {
++    const h3_st_tensor *tensor;
++    int quantized;
++} entry;
++
++static int by_offset(const void *left, const void *right) {
++    const entry *a = left, *b = right;
++    return a->tensor->data_begin < b->tensor->data_begin ? -1 :
++           a->tensor->data_begin > b->tensor->data_begin;
++}
++
++/* A growable string. */
++typedef struct {
++    char *text;
++    size_t length, capacity;
++    int failed;
++} text;
++
++static void put(text *t, const char *format, ...) {
++    if (t->failed) return;
++    for (;;) {
++        va_list arguments;
++        va_start(arguments, format);
++        int n = vsnprintf(t->text ? t->text + t->length : NULL,
++                          t->text ? t->capacity - t->length : 0, format,
++                          arguments);
++        va_end(arguments);
++        if (n < 0) {
++            t->failed = 1;
++            return;
++        }
++        if (t->text && t->length + (size_t)n < t->capacity) {
++            t->length += (size_t)n;
++            return;
++        }
++        size_t next = (t->capacity + (size_t)n + 1) * 2;
++        char *grown = realloc(t->text, next);
++        if (!grown) {
++            t->failed = 1;
++            return;
++        }
++        t->text = grown;
++        t->capacity = next;
++    }
++}
++
++static void put_tensor(text *t, const char *name, const char *suffix,
++                       const char *dtype, int ndim, const uint64_t *shape,
++                       uint64_t *offset, uint64_t bytes) {
++    put(t, ",\"%s%s\":{\"dtype\":\"%s\",\"shape\":[", name, suffix, dtype);
++    for (int d = 0; d < ndim; d++)
++        put(t, "%s%llu", d ? "," : "", (unsigned long long)shape[d]);
++    put(t, "],\"data_offsets\":[%llu,%llu]}", (unsigned long long)*offset,
++        (unsigned long long)(*offset + bytes));
++    *offset += bytes;
++}
++
++static const char *base_name(const char *path) {
++    const char *slash = strrchr(path, '/');
++    return slash ? slash + 1 : path;
++}
++
++static int make_dirs(const char *path) {
++    char buffer[1024];
++    snprintf(buffer, sizeof(buffer), "%s", path);
++    for (char *p = buffer + 1; *p; p++) {
++        if (*p != '/') continue;
++        *p = '\0';
++        if (mkdir(buffer, 0755) && errno != EEXIST) return 0;
++        *p = '/';
++    }
++    return !mkdir(buffer, 0755) || errno == EEXIST;
++}
++
++static int copy_file(const char *from, const char *to) {
++    FILE *in = fopen(from, "rb"), *out = in ? fopen(to, "wb") : NULL;
++    char buffer[65536];
++    size_t n;
++    int ok = in && out;
++    while (ok && (n = fread(buffer, 1, sizeof(buffer), in)) > 0)
++        ok = fwrite(buffer, 1, n, out) == n;
++    if (in) fclose(in);
++    if (out && fclose(out)) ok = 0;
++    return ok;
++}
++
++static int write_shard(const h3_weight_store *store, h3_gpu *gpu,
++                       const h3_st_header *header, const char *output,
++                       text *index, uint64_t *total, size_t *quantized,
++                       char *error, size_t error_size) {
++    entry *entries = calloc(header->tensor_count, sizeof(*entries));
++    text json = {0};
++    char path[1024], part[1100];
++    snprintf(path, sizeof(path), "%s/%s", output, base_name(header->path));
++    snprintf(part, sizeof(part), "%s.part", path);
++    FILE *out = NULL;
++    void *buffer = NULL;
++    int ok = 0;
++    if (!entries) {
++        fail(error, error_size, "out of memory listing %s", header->path);
++        return 0;
++    }
++    for (size_t i = 0; i < header->tensor_count; i++) {
++        const h3_st_tensor *t = &header->tensors[i];
++        entries[i].tensor = t;
++        entries[i].quantized = core_linear(t->name) &&
++                               t->dtype == H3_DTYPE_BF16 && t->ndim == 2;
++    }
++    qsort(entries, header->tensor_count, sizeof(*entries), by_offset);
++    put(&json, "{\"__metadata__\":{\"format\":\"pt\",\"helm_int8\":\"1\","
++               "\"quantizer\":\"h3-gpu\"}");
++    uint64_t offset = 0;
++    for (size_t i = 0; i < header->tensor_count; i++) {
++        const h3_st_tensor *t = entries[i].tensor;
++        const char *shard = base_name(header->path);
++        if (entries[i].quantized) {
++            put_tensor(&json, t->name, "", "I8", 2, t->shape, &offset,
++                       t->shape[0] * t->shape[1]);
++            put_tensor(&json, t->name, "_scale", "F32", 1, t->shape, &offset,
++                       t->shape[0] * sizeof(float));
++            put(index, "%s\"%s_scale\":\"%s\"", index->length ? "," : "",
++                t->name, shard);
++        } else {
++            put_tensor(&json, t->name, "", h3_dtype_name(t->dtype), t->ndim,
++                       t->shape, &offset, t->data_end - t->data_begin);
++        }
++        put(index, "%s\"%s\":\"%s\"", index->length ? "," : "", t->name,
++            shard);
++    }
++    put(&json, "}");
++    while (!json.failed && json.length % 8) put(&json, " ");
++    if (json.failed || index->failed) {
++        fail(error, error_size, "out of memory writing %s", path);
++        goto done;
++    }
++    out = fopen(part, "wb");
++    uint64_t header_size = json.length;
++    unsigned char size_bytes[8];
++    for (int b = 0; b < 8; b++)
++        size_bytes[b] = (unsigned char)(header_size >> (8 * b));
++    if (!out || fwrite(size_bytes, 1, 8, out) != 8 ||
++        fwrite(json.text, 1, json.length, out) != json.length) {
++        fail(error, error_size, "cannot write %s: %s", part, strerror(errno));
++        goto done;
++    }
++    for (size_t i = 0; i < header->tensor_count; i++) {
++        const h3_st_tensor *t = entries[i].tensor;
++        if (entries[i].quantized) {
++            uint64_t rows = t->shape[0], columns = t->shape[1];
++            h3_gpu_tensor *bf16 = h3_weight_load_bf16(
++                store, gpu, t->name, 2, t->shape, error, error_size);
++            h3_gpu_tensor *q = h3_gpu_tensor_new_i8(gpu, rows * columns);
++            h3_gpu_tensor *s = h3_gpu_tensor_new_f32(gpu, rows);
++            int quantize_ok = bf16 && q && s && h3_gpu_begin(gpu) &&
++                h3_gpu_quantize_weight_int8(gpu, q, s, bf16, (uint32_t)rows,
++                                            (uint32_t)columns) &&
++                h3_gpu_submit(gpu);
++            int write_ok = quantize_ok &&
++                fwrite(h3_gpu_tensor_contents(q), 1, rows * columns, out) ==
++                    rows * columns &&
++                fwrite(h3_gpu_tensor_contents(s), sizeof(float), rows, out) ==
++                    rows;
++            if (!quantize_ok && bf16)
++                fail(error, error_size, "cannot quantize %s: %s", t->name,
++                     h3_gpu_error(gpu));
++            else if (quantize_ok && !write_ok)
++                fail(error, error_size, "cannot write %s: %s", part,
++                     strerror(errno));
++            h3_gpu_tensor_free(bf16);
++            h3_gpu_tensor_free(q);
++            h3_gpu_tensor_free(s);
++            if (!write_ok) goto done;
++            (*quantized)++;
++        } else {
++            size_t bytes = (size_t)(t->data_end - t->data_begin);
++            buffer = malloc(bytes ? bytes : 1);
++            if (!buffer ||
++                !h3_st_read_data(header, t, buffer, bytes, error,
++                                 error_size)) {
++                if (!buffer) fail(error, error_size, "out of memory");
++                goto done;
++            }
++            if (fwrite(buffer, 1, bytes, out) != bytes) {
++                fail(error, error_size, "cannot write %s: %s", part,
++                     strerror(errno));
++                goto done;
++            }
++            free(buffer);
++            buffer = NULL;
++        }
++    }
++    if (fclose(out)) {
++        out = NULL;
++        fail(error, error_size, "cannot write %s: %s", part, strerror(errno));
++        goto done;
++    }
++    out = NULL;
++    if (rename(part, path)) {
++        fail(error, error_size, "cannot rename %s: %s", part, strerror(errno));
++        goto done;
++    }
++    *total += offset;
++    ok = 1;
++done:
++    if (out) fclose(out);
++    if (!ok) remove(part);
++    free(buffer);
++    free(json.text);
++    free(entries);
++    return ok;
++}
++
++int h3_int8_save(const char *source, const char *output,
++                 const char *shader_source_path,
++                 char *error, size_t error_size) {
++    const char *lora = getenv("H3_LORA");
++    if (lora && *lora) {
++        fail(error, error_size, "unset H3_LORA: the int8 files hold the base "
++                                "weights (a LoRA merges as they load)");
++        return 0;
++    }
++    if (!make_dirs(output)) {
++        fail(error, error_size, "cannot create %s: %s", output,
++             strerror(errno));
++        return 0;
++    }
++    h3_weight_store *store = h3_weight_store_open(source, error, error_size);
++    if (!store) return 0;
++    h3_gpu *gpu = h3_gpu_create(shader_source_path, error, error_size);
++    int ok = gpu != NULL;
++    if (ok && !h3_gpu_has_int8_mlp(gpu)) {
++        fail(error, error_size, "this GPU has no int8 path (M5 only)");
++        ok = 0;
++    }
++    text index = {0};
++    uint64_t total = 0;
++    size_t quantized = 0, shards = h3_weight_store_shards(store);
++    time_t started = time(NULL);
++    for (size_t i = 0; ok && i < shards; i++) {
++        const h3_st_header *header = h3_weight_store_header(store, i);
++        fprintf(stderr, "\rsave int8 %4zu/%-4zu", i, shards);
++        ok = write_shard(store, gpu, header, output, &index, &total,
++                         &quantized, error, error_size);
++    }
++    if (ok) fprintf(stderr, "\rsave int8 %4zu/%-4zu\n", shards, shards);
++    char from[1024], to[1024];
++    snprintf(from, sizeof(from), "%s/model.safetensors.index.json", source);
++    snprintf(to, sizeof(to), "%s/model.safetensors.index.json", output);
++    struct stat info;
++    if (ok && !stat(from, &info)) {
++        FILE *out = fopen(to, "w");
++        ok = out && !index.failed &&
++             fprintf(out, "{\"metadata\":{\"total_size\":%llu},"
++                          "\"weight_map\":{%s}}\n",
++                     (unsigned long long)total,
++                     index.text ? index.text : "") > 0;
++        if (out && fclose(out)) ok = 0;
++        if (!ok) fail(error, error_size, "cannot write %s", to);
++    }
++    snprintf(from, sizeof(from), "%s/config.json", source);
++    snprintf(to, sizeof(to), "%s/config.json", output);
++    if (ok && !stat(from, &info) && !copy_file(from, to)) {
++        fail(error, error_size, "cannot copy %s", from);
++        ok = 0;
++    }
++    if (ok)
++        fprintf(stderr, "h3: int8: %zu linears quantized, %.1f GB in %zu "
++                "shards, %lld s\n", quantized, (double)total / 1e9, shards,
++                (long long)(time(NULL) - started));
++    free(index.text);
++    h3_gpu_free(gpu);
++    h3_weight_store_free(store);
++    return ok;
++}
+diff --git a/h3_int8.h b/h3_int8.h
+new file mode 100644
+index 00000000..dee6784d
+--- /dev/null
++++ b/h3_int8.h
+@@ -0,0 +1,19 @@
++/* helmstudio's patch, not upstream h3.c (VERSION, patches/h3-int8.diff):
++ * write a DiT transformer folder with its core linears stored int8. */
++#ifndef H3_INT8_H
++#define H3_INT8_H
++
++#include <stddef.h>
++
++/* Read the BF16 transformer folder `source` and write `output` (made if
++ * absent): each blocks.N.{attn.qkv_proj,attn.out_proj,mlp.fc1,mlp.fc2}.weight
++ * becomes I8 [rows, cols] plus `<name>_scale` F32 [rows], quantized by the
++ * same GPU kernel h3 runs at load (so bit for bit what it holds today);
++ * every other tensor is copied unchanged, in the same shards, with the index
++ * and config.json. Refused with H3_LORA set or without the M5 int8 path.
++ * 0 with the error set on a failure. */
++int h3_int8_save(const char *source, const char *output,
++                 const char *shader_source_path,
++                 char *error, size_t error_size);
++
++#endif
+diff --git a/h3_lora.c b/h3_lora.c
+index 3588d061..f8d15651 100644
+--- a/h3_lora.c
++++ b/h3_lora.c
+@@ -229,26 +229,25 @@ static int add_module(float *weight, uint64_t rows, uint64_t cols,
+     return 1;
+ }
+ 
+-int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
+-                  uint64_t cols) {
+-    init();
+-    if (lora_bad) return 0;
+-    if (!lora_open) return 1;
++/* The base name and modules of the native weight `name` (modules[0] NULL:
++ * the LoRA has nothing for it); *grouped 0 for the per-head qkv. */
++static int modules_of(const char *name, char base[96], const char *modules[3],
++                      int *is_refiner) {
+     unsigned layer;
+-    char tail[128], base[96];
++    char tail[128];
+     const char *refiner = "token_refiner.blocks.";
+-    int is_refiner = strncmp(name, refiner, strlen(refiner)) == 0;
+-    const char *rest = is_refiner ? name + strlen(refiner) :
++    *is_refiner = strncmp(name, refiner, strlen(refiner)) == 0;
++    const char *rest = *is_refiner ? name + strlen(refiner) :
+         (strncmp(name, "blocks.", 7) == 0 ? name + 7 : NULL);
+-    const char *modules[3] = {NULL, NULL, NULL};
+     int grouped = -1;
++    modules[0] = modules[1] = modules[2] = NULL;
+     if (!strcmp(name, "final_layer.adaln_proj.linear.weight")) {
+-        snprintf(base, sizeof(base), "norm_out");
++        snprintf(base, 96, "norm_out");
+         modules[0] = "linear";
+     } else if (rest && sscanf(rest, "%u.%127s", &layer, tail) == 2) {
+-        snprintf(base, sizeof(base), "%s.%u",
+-                 is_refiner ? "token_refiner.refiner_blocks" :
+-                              "transformer_blocks", layer);
++        snprintf(base, 96, "%s.%u",
++                 *is_refiner ? "token_refiner.refiner_blocks" :
++                               "transformer_blocks", layer);
+         if (!strcmp(tail, "attn.qkv_proj.weight")) {
+             modules[0] = "attn.to_q";
+             modules[1] = "attn.to_k";
+@@ -264,6 +263,40 @@ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
+             modules[0] = "adaln_proj.linear";
+         }
+     }
++    return grouped;
++}
++
++/* Add every module of `name` into weight (f32); 1 on success, *added set
++ * when at least one module was in the file. */
++static int merge_modules(const char *base, const char *modules[3],
++                         int grouped, float *weight, uint64_t rows,
++                         uint64_t cols, int *added) {
++    int before = merged_count, ok = 1;
++    for (int i = 0; ok && i < 3 && modules[i]; i++) {
++        char prefix[256];
++        snprintf(prefix, sizeof(prefix), "%s.%s", base, modules[i]);
++        ok = add_module(weight, rows, cols, prefix, grouped >= 0 ? i : -1);
++    }
++    *added = merged_count != before;
++    return ok;
++}
++
++static uint64_t name_seed(const char *name) {
++    uint64_t seed = 0x9E3779B97F4A7C15ull;
++    for (const char *c = name; *c; c++)
++        seed = (seed ^ (uint8_t)*c) * 0x100000001B3ull;
++    return seed;
++}
++
++int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
++                  uint64_t cols) {
++    init();
++    if (lora_bad) return 0;
++    if (!lora_open) return 1;
++    char base[96];
++    const char *modules[3];
++    int is_refiner;
++    int grouped = modules_of(name, base, modules, &is_refiner);
+     if (!modules[0]) return 1;
+     double started = now();
+     size_t elements = (size_t)(rows * cols);
+@@ -276,18 +309,12 @@ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
+         return 0;
+     }
+     for (size_t i = 0; i < elements; i++) weight[i] = bf16_to_f32(raw[i]);
+-    int before = merged_count, ok = 1;
+-    for (int i = 0; ok && i < 3 && modules[i]; i++) {
+-        char prefix[256];
+-        snprintf(prefix, sizeof(prefix), "%s.%s", base, modules[i]);
+-        ok = add_module(weight, rows, cols, prefix, grouped >= 0 ? i : -1);
+-    }
+-    if (ok && merged_count != before) {
++    int added = 0;
++    int ok = merge_modules(base, modules, grouped, weight, rows, cols, &added);
++    if (ok && added) {
+         int int8 = !is_refiner && strncmp(name, "blocks.", 7) == 0 &&
+                    strstr(name, "adaln") == NULL;
+-        uint64_t seed = 0x9E3779B97F4A7C15ull;
+-        for (const char *c = name; *c; c++)
+-            seed = (seed ^ (uint8_t)*c) * 0x100000001B3ull;
++        uint64_t seed = name_seed(name);
+         dispatch_apply((size_t)rows,
+                        dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
+                        ^(size_t r) {
+@@ -328,3 +355,62 @@ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
+     if (ok && merged_count == modules_total) report();
+     return ok;
+ }
++
++/* patches/h3-int8.diff: an int8 weight stored on disk. The row is
++ * dequantized (q * s), the delta added, then the row re-quantized as the BF16
++ * path above does (absmax / 127 for the new scale, the same seeded
++ * stochastic rounding), into the mapped (copy-on-write) q and scales. Close
++ * to the BF16 merge, not identical: the base row is q * s, not the bf16. */
++int h3_lora_apply_int8(const char *name, h3_gpu_tensor *q_tensor,
++                       h3_gpu_tensor *scale_tensor, uint64_t rows,
++                       uint64_t cols) {
++    init();
++    if (lora_bad) return 0;
++    if (!lora_open) return 1;
++    char base[96];
++    const char *modules[3];
++    int is_refiner;
++    int grouped = modules_of(name, base, modules, &is_refiner);
++    if (!modules[0]) return 1;
++    double started = now();
++    int8_t *q = h3_gpu_tensor_contents(q_tensor);
++    float *scales = h3_gpu_tensor_contents(scale_tensor);
++    size_t elements = (size_t)(rows * cols);
++    float *weight = malloc(elements * sizeof(float));
++    if (!q || !scales || !weight ||
++        h3_gpu_tensor_bytes(q_tensor) != elements ||
++        h3_gpu_tensor_bytes(scale_tensor) != rows * sizeof(float)) {
++        fprintf(stderr, "h3 lora: cannot read %s\n", name);
++        free(weight);
++        return 0;
++    }
++    for (size_t i = 0; i < elements; i++)
++        weight[i] = (float)q[i] * scales[i / cols];
++    int added = 0;
++    int ok = merge_modules(base, modules, grouped, weight, rows, cols, &added);
++    if (ok && added) {
++        uint64_t seed = name_seed(name);
++        dispatch_apply((size_t)rows,
++                       dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0),
++                       ^(size_t r) {
++            uint64_t state = (seed ^ (r * 0xD1B54A32D192ED03ull)) | 1u;
++            float *v = weight + r * cols;
++            int8_t *out = q + r * cols;
++            float s = 0.0f;
++            for (uint64_t c = 0; c < cols; c++)
++                s = fabsf(v[c]) > s ? fabsf(v[c]) : s;
++            s = s > 0 ? s / 127.0f : 1.0f / 127.0f;
++            for (uint64_t c = 0; c < cols; c++) {
++                state ^= state << 13; state ^= state >> 7; state ^= state << 17;
++                float u = (float)(state >> 40) / 16777216.0f;
++                float x = floorf(v[c] / s + u);
++                out[c] = (int8_t)(x > 127 ? 127 : (x < -127 ? -127 : x));
++            }
++            scales[r] = s;
++        });
++    }
++    free(weight);
++    merge_seconds += now() - started;
++    if (ok && merged_count == modules_total) report();
++    return ok;
++}
+diff --git a/h3_lora.h b/h3_lora.h
+index 0edfcd72..a6457248 100644
+--- a/h3_lora.h
++++ b/h3_lora.h
+@@ -16,4 +16,9 @@
+ int h3_lora_apply(const char *name, h3_gpu_tensor *tensor, uint64_t rows,
+                   uint64_t cols);
+ 
++/* patches/h3-int8.diff: the same for an int8 weight stored on disk (I8 rows
++ * x cols, F32 scale per row), both rewritten in place. */
++int h3_lora_apply_int8(const char *name, h3_gpu_tensor *q, h3_gpu_tensor *scales,
++                       uint64_t rows, uint64_t cols);
++
+ #endif
+diff --git a/h3_text_encoder.c b/h3_text_encoder.c
+index 9c0e8fdb..6360fa8f 100644
+--- a/h3_text_encoder.c
++++ b/h3_text_encoder.c
+@@ -47,6 +47,10 @@ typedef struct {
+     h3_gpu_tensor *gate;
+     h3_gpu_tensor *up;
+     h3_gpu_tensor *down;
++    /* helmstudio (patches/h3-int8.diff): with int8 files the seven linears
++     * above are I8 and these their F32 row scales (NULL with BF16 files). */
++    h3_gpu_tensor *query_scale, *key_scale, *value_scale;
++    h3_gpu_tensor *attention_output_scale, *gate_scale, *up_scale, *down_scale;
+ } text_layer_weights;
+ 
+ typedef struct {
+@@ -56,10 +60,12 @@ typedef struct {
+     size_t deferred_count;
+     char *error;
+     size_t error_size;
++    int int8; /* helmstudio: the language layers' linears are stored I8 */
+ } load_context;
+ 
+ typedef struct {
+     const h3_weight_store *store;
++    int int8;
+     int layer;
+     text_layer_weights *weights;
+     int lane;
+@@ -121,6 +127,27 @@ static h3_gpu_tensor *load_2d(load_context *load, const char *name,
+                                             load->error_size));
+ }
+ 
++/* helmstudio: an I8 linear and its F32 scales, both deferred. */
++static h3_gpu_tensor *load_2d_int8(load_context *load, const char *name,
++                                   uint64_t rows, uint64_t columns,
++                                   h3_gpu_tensor **scales) {
++    h3_gpu_tensor *weight = NULL;
++    *scales = NULL;
++    if (!h3_weight_load_int8(load->store, load->gpu, name, rows, columns,
++                             &weight, scales, load->error, load->error_size))
++        return NULL;
++    if (!defer(load, weight)) {
++        h3_gpu_tensor_free(*scales);
++        *scales = NULL;
++        return NULL;
++    }
++    if (!defer(load, *scales)) {
++        *scales = NULL;
++        return NULL;
++    }
++    return weight;
++}
++
+ static int text_prefetch_threads(void) {
+     const char *value = getenv("H3_QWEN_PREFETCH");
+     if (!value || !*value) return 8;
+@@ -160,7 +187,9 @@ static int layer_weights_load(load_context *load, int layer,
+ #define LOAD_2D(field, suffix, rows, columns) do {                              \
+     char name[192];                                                             \
+     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                     \
+-    weights->field = load_2d(load, name, rows, columns);                        \
++    weights->field = load->int8 ?                                               \
++        load_2d_int8(load, name, rows, columns, &weights->field##_scale) :     \
++        load_2d(load, name, rows, columns);                                     \
+     if (!weights->field) return 0;                                              \
+ } while (0)
+     LOAD_1D(input_norm, "input_layernorm.weight", TEXT_HIDDEN);
+@@ -191,41 +220,66 @@ static h3_gpu_tensor *allocate_bf16(load_context *load, size_t elements) {
+     return tensor;
+ }
+ 
++/* helmstudio: an I8 or F32 prefetch buffer. */
++static h3_gpu_tensor *allocate_other(load_context *load, size_t elements,
++                                     int i8) {
++    h3_gpu_tensor *tensor = defer(
++        load, i8 ? h3_gpu_tensor_new_i8(load->gpu, elements) :
++                   h3_gpu_tensor_new_f32(load->gpu, elements));
++    if (!tensor) {
++        fail(load->error, load->error_size,
++             "cannot allocate prefetched Qwen weight: %s",
++             h3_gpu_error(load->gpu));
++    }
++    return tensor;
++}
++
+ static int layer_weights_allocate(load_context *load,
+                                   text_layer_weights *weights) {
+ #define ALLOCATE(field, elements) do {                                         \
+     weights->field = allocate_bf16(load, (elements));                          \
+     if (!weights->field) return 0;                                              \
++} while (0)
++#define ALLOCATE_LINEAR(field, rows, columns) do {                             \
++    if (!load->int8) {                                                          \
++        ALLOCATE(field, (size_t)(rows) * (columns));                            \
++    } else if (!(weights->field = allocate_other(                              \
++                     load, (size_t)(rows) * (columns), 1)) ||                   \
++               !(weights->field##_scale = allocate_other(load, (rows), 0))) {  \
++        return 0;                                                               \
++    }                                                                           \
+ } while (0)
+     ALLOCATE(input_norm, TEXT_HIDDEN);
+-    ALLOCATE(query, (size_t)TEXT_QUERY_DIM * TEXT_HIDDEN);
+-    ALLOCATE(key, (size_t)TEXT_KV_DIM * TEXT_HIDDEN);
+-    ALLOCATE(value, (size_t)TEXT_KV_DIM * TEXT_HIDDEN);
++    ALLOCATE_LINEAR(query, TEXT_QUERY_DIM, TEXT_HIDDEN);
++    ALLOCATE_LINEAR(key, TEXT_KV_DIM, TEXT_HIDDEN);
++    ALLOCATE_LINEAR(value, TEXT_KV_DIM, TEXT_HIDDEN);
+     ALLOCATE(query_norm, TEXT_HEAD_DIM);
+     ALLOCATE(key_norm, TEXT_HEAD_DIM);
+-    ALLOCATE(attention_output, (size_t)TEXT_HIDDEN * TEXT_QUERY_DIM);
++    ALLOCATE_LINEAR(attention_output, TEXT_HIDDEN, TEXT_QUERY_DIM);
+     ALLOCATE(post_norm, TEXT_HIDDEN);
+-    ALLOCATE(gate, (size_t)TEXT_INTERMEDIATE * TEXT_HIDDEN);
+-    ALLOCATE(up, (size_t)TEXT_INTERMEDIATE * TEXT_HIDDEN);
+-    ALLOCATE(down, (size_t)TEXT_HIDDEN * TEXT_INTERMEDIATE);
++    ALLOCATE_LINEAR(gate, TEXT_INTERMEDIATE, TEXT_HIDDEN);
++    ALLOCATE_LINEAR(up, TEXT_INTERMEDIATE, TEXT_HIDDEN);
++    ALLOCATE_LINEAR(down, TEXT_HIDDEN, TEXT_INTERMEDIATE);
+ #undef ALLOCATE
++#undef ALLOCATE_LINEAR
+     return 1;
+ }
+ 
+-static int read_weight_bf16(const h3_weight_store *store, const char *name,
+-                            int ndim, const uint64_t *shape,
+-                            h3_gpu_tensor *destination,
+-                            char *error, size_t error_size) {
++static int read_weight(const h3_weight_store *store, const char *name,
++                       h3_dtype dtype, int ndim, const uint64_t *shape,
++                       h3_gpu_tensor *destination,
++                       char *error, size_t error_size) {
+     const h3_st_header *header = NULL;
+     const h3_st_tensor *tensor = h3_weight_find(store, name, &header);
+     if (!tensor) {
+         fail(error, error_size, "required weight is absent: %s", name);
+         return 0;
+     }
+-    if (tensor->dtype != H3_DTYPE_BF16 || tensor->ndim != ndim) {
++    if (tensor->dtype != dtype || tensor->ndim != ndim) {
+         fail(error, error_size,
+-             "weight %s has dtype/rank %s/%d, expected BF16/%d", name,
+-             h3_dtype_name(tensor->dtype), tensor->ndim, ndim);
++             "weight %s has dtype/rank %s/%d, expected %s/%d", name,
++             h3_dtype_name(tensor->dtype), tensor->ndim,
++             h3_dtype_name(dtype), ndim);
+         return 0;
+     }
+     uint64_t elements = 1;
+@@ -243,9 +297,15 @@ static int read_weight_bf16(const h3_weight_store *store, const char *name,
+         elements *= shape[dimension];
+     }
+     if (elements > SIZE_MAX ||
+-        !h3_gpu_tensor_read_file_bf16(destination, header->path,
+-                                      tensor->file_offset, (size_t)elements,
+-                                      error, error_size)) {
++        (dtype == H3_DTYPE_BF16 ?
++            !h3_gpu_tensor_read_file_bf16(destination, header->path,
++                                          tensor->file_offset,
++                                          (size_t)elements, error, error_size) :
++            (h3_gpu_tensor_bytes(destination) !=
++                 elements * h3_dtype_size(dtype) ||
++             !h3_gpu_tensor_read_file(destination, header->path,
++                                      tensor->file_offset, error,
++                                      error_size)))) {
+         if (error && error_size && !error[0])
+             fail(error, error_size, "cannot prefetch %s", name);
+         return 0;
+@@ -253,8 +313,8 @@ static int read_weight_bf16(const h3_weight_store *store, const char *name,
+     return 1;
+ }
+ 
+-static int layer_weights_read_lane(const h3_weight_store *store, int layer,
+-                                   text_layer_weights *weights,
++static int layer_weights_read_lane(const h3_weight_store *store, int int8,
++                                   int layer, text_layer_weights *weights,
+                                    int lane, int lanes,
+                                    char *error, size_t error_size) {
+     char prefix[96];
+@@ -269,18 +329,25 @@ static int layer_weights_read_lane(const h3_weight_store *store, int layer,
+     char name[192];                                                             \
+     uint64_t shape[] = {width};                                                 \
+     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
+-    if (selected && !read_weight_bf16(                                         \
+-                          store, name, 1, shape, weights->field,               \
+-                          error, error_size)) return 0;                         \
++    if (selected && !read_weight(                                              \
++                          store, name, H3_DTYPE_BF16, 1, shape,                \
++                          weights->field, error, error_size)) return 0;         \
+ } while (0)
+ #define READ_2D(field, suffix, rows, columns) do {                             \
+     int selected = item++ % lanes == lane;                                     \
+     char name[192];                                                             \
+     uint64_t shape[] = {rows, columns};                                         \
+     snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
+-    if (selected && !read_weight_bf16(                                         \
+-                          store, name, 2, shape, weights->field,               \
+-                          error, error_size)) return 0;                         \
++    if (selected && !read_weight(                                              \
++                          store, name, int8 ? H3_DTYPE_I8 : H3_DTYPE_BF16, 2,  \
++                          shape, weights->field, error, error_size)) return 0; \
++    if (int8) {                                                                 \
++        char scale_name[208];                                                   \
++        snprintf(scale_name, sizeof(scale_name), "%s_scale", name);            \
++        if (item++ % lanes == lane && !read_weight(                            \
++                store, scale_name, H3_DTYPE_F32, 1, shape,                     \
++                weights->field##_scale, error, error_size)) return 0;          \
++    }                                                                           \
+ } while (0)
+     int item = 0;
+     READ_1D(input_norm, "input_layernorm.weight", TEXT_HIDDEN);
+@@ -303,7 +370,7 @@ static int layer_weights_read_lane(const h3_weight_store *store, int layer,
+ static void *layer_prefetch_main(void *opaque) {
+     text_layer_prefetch *prefetch = opaque;
+     prefetch->ok = layer_weights_read_lane(
+-        prefetch->store, prefetch->layer, prefetch->weights,
++        prefetch->store, prefetch->int8, prefetch->layer, prefetch->weights,
+         prefetch->lane, prefetch->lanes,
+         prefetch->error, sizeof(prefetch->error));
+     return NULL;
+@@ -323,7 +390,7 @@ static void prefetch_slot_retire(text_prefetch_slot *slot) {
+ 
+ static int prefetch_slot_start(text_prefetch_slot *slot,
+                                const h3_weight_store *store, h3_gpu *gpu,
+-                               int layer, int lanes,
++                               int layer, int lanes, int int8,
+                                char *error, size_t error_size) {
+     if (!slot || slot->occupied || lanes < 1 || lanes > 8) return 0;
+     memset(slot, 0, sizeof(*slot));
+@@ -335,6 +402,7 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
+     slot->load.gpu = gpu;
+     slot->load.error = error;
+     slot->load.error_size = error_size;
++    slot->load.int8 = int8;
+     if (!layer_weights_allocate(&slot->load, &slot->weights)) {
+         prefetch_slot_retire(slot);
+         return 0;
+@@ -342,6 +410,7 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
+     for (int lane = 0; lane < lanes; lane++) {
+         text_layer_prefetch *prefetch = &slot->prefetch[lane];
+         prefetch->store = store;
++        prefetch->int8 = int8;
+         prefetch->layer = layer;
+         prefetch->weights = &slot->weights;
+         prefetch->lane = lane;
+@@ -351,7 +420,7 @@ static int prefetch_slot_start(text_prefetch_slot *slot,
+             slot->started[lane] = 1;
+         } else {
+             prefetch->ok = layer_weights_read_lane(
+-                store, layer, &slot->weights, lane, lanes,
++                store, int8, layer, &slot->weights, lane, lanes,
+                 prefetch->error, sizeof(prefetch->error));
+         }
+     }
+@@ -415,19 +484,26 @@ static int encode_layer(h3_gpu *gpu, const text_layer_weights *weight,
+                         h3_gpu_tensor *gate, h3_gpu_tensor *up,
+                         h3_gpu_tensor *mlp_output,
+                         h3_gpu_tensor *rope_cos, h3_gpu_tensor *rope_sin,
++                        h3_gpu_tensor *int8_input, h3_gpu_tensor *int8_scales,
++                        uint32_t int8_rows,
+                         int layer, char *error, size_t error_size) {
+ #define OP(call, label) do {                                                    \
+     if (!gpu_operation(gpu, (call), error, error_size, label, layer)) return 0; \
+ } while (0)
++/* helmstudio (patches/h3-int8.diff): an I8 linear (scale set) runs the M5
++ * int8 kernel on int8_rows rows (at least 128: the prompt rows plus padding
++ * rows, dropped after: every row is quantized and multiplied on its own). */
++#define LINEAR(out, in, w, in_dim, out_dim)                                     \
++    ((w##_scale) ?                                                              \
++        h3_gpu_linear_int8_bf16(gpu, out, int8_input, int8_scales, in, w,       \
++                                w##_scale, int8_rows, in_dim, out_dim, 0) :     \
++        h3_gpu_linear_bf16(gpu, out, in, w, NULL, tokens, in_dim, out_dim))
+     OP(h3_gpu_rms_norm_bf16(gpu, norm, hidden, weight->input_norm,
+                              tokens, TEXT_HIDDEN, TEXT_RMS_EPSILON),
+        "input RMSNorm");
+-    OP(h3_gpu_linear_bf16(gpu, query, norm, weight->query, NULL, tokens,
+-                           TEXT_HIDDEN, TEXT_QUERY_DIM), "query projection");
+-    OP(h3_gpu_linear_bf16(gpu, key, norm, weight->key, NULL, tokens,
+-                           TEXT_HIDDEN, TEXT_KV_DIM), "key projection");
+-    OP(h3_gpu_linear_bf16(gpu, value, norm, weight->value, NULL, tokens,
+-                           TEXT_HIDDEN, TEXT_KV_DIM), "value projection");
++    OP(LINEAR(query, norm, weight->query, TEXT_HIDDEN, TEXT_QUERY_DIM), "query projection");
++    OP(LINEAR(key, norm, weight->key, TEXT_HIDDEN, TEXT_KV_DIM), "key projection");
++    OP(LINEAR(value, norm, weight->value, TEXT_HIDDEN, TEXT_KV_DIM), "value projection");
+     OP(h3_gpu_head_rms_norm_bf16(gpu, query, weight->query_norm, tokens,
+                                   TEXT_QUERY_HEADS, TEXT_HEAD_DIM,
+                                   TEXT_RMS_EPSILON), "query RMSNorm");
+@@ -441,25 +517,21 @@ static int encode_layer(h3_gpu *gpu, const text_layer_weights *weight,
+                                TEXT_QUERY_HEADS, TEXT_KV_HEADS, TEXT_HEAD_DIM,
+                                1.0f / sqrtf((float)TEXT_HEAD_DIM)),
+        "causal GQA");
+-    OP(h3_gpu_linear_bf16(gpu, attention_output, attention_heads,
+-                           weight->attention_output, NULL, tokens,
+-                           TEXT_QUERY_DIM, TEXT_HIDDEN),
++    OP(LINEAR(attention_output, attention_heads, weight->attention_output, TEXT_QUERY_DIM, TEXT_HIDDEN),
+        "attention output projection");
+     OP(h3_gpu_add_bf16(gpu, hidden, hidden, attention_output,
+                         tokens * TEXT_HIDDEN), "attention residual");
+     OP(h3_gpu_rms_norm_bf16(gpu, norm, hidden, weight->post_norm, tokens,
+                              TEXT_HIDDEN, TEXT_RMS_EPSILON),
+        "post-attention RMSNorm");
+-    OP(h3_gpu_linear_bf16(gpu, gate, norm, weight->gate, NULL, tokens,
+-                           TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP gate");
+-    OP(h3_gpu_linear_bf16(gpu, up, norm, weight->up, NULL, tokens,
+-                           TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP up");
++    OP(LINEAR(gate, norm, weight->gate, TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP gate");
++    OP(LINEAR(up, norm, weight->up, TEXT_HIDDEN, TEXT_INTERMEDIATE), "MLP up");
+     OP(h3_gpu_silu_mul_bf16(gpu, gate, gate, up,
+                              tokens * TEXT_INTERMEDIATE), "fused SwiGLU");
+-    OP(h3_gpu_linear_bf16(gpu, mlp_output, gate, weight->down, NULL, tokens,
+-                           TEXT_INTERMEDIATE, TEXT_HIDDEN), "MLP down");
++    OP(LINEAR(mlp_output, gate, weight->down, TEXT_INTERMEDIATE, TEXT_HIDDEN), "MLP down");
+     OP(h3_gpu_add_bf16(gpu, hidden, hidden, mlp_output,
+                         tokens * TEXT_HIDDEN), "MLP residual");
++#undef LINEAR
+ #undef OP
+     return 1;
+ }
+@@ -523,12 +595,26 @@ static int text_encode_bf16_impl(
+         return 0;
+     }
+     h3_gpu_profile_set_label(gpu, "Qwen text encoder");
+-    load_context load = {store, gpu, {NULL}, 0, error, error_size};
++    /* helmstudio (patches/h3-int8.diff): int8 language layers on disk */
++    int int8 = h3_weight_dtype(store,
++        "model.language_model.layers.0.mlp.gate_proj.weight") == H3_DTYPE_I8;
++    if (int8 && !h3_gpu_has_int8_mlp(gpu)) {
++        fail(error, error_size, "int8 text encoder weights need the M5 int8 "
++                                "path: use the BF16 files");
++        h3_gpu_free(gpu);
++        h3_weight_store_free(store);
++        return 0;
++    }
++    load_context load = {store, gpu, {NULL}, 0, error, error_size, int8};
+     uint32_t tokens = (uint32_t)token_count;
++    /* the int8 linears' rows: activations hold the padding rows too */
++    uint32_t int8_rows = int8 && tokens < 128 ? 128 : tokens;
++    size_t rows = int8 ? int8_rows : token_count;
++    size_t int8_padded = ((size_t)int8_rows + 127) / 128 * 128;
+     size_t hidden_count = token_count * TEXT_HIDDEN;
+-    size_t query_count = token_count * TEXT_QUERY_DIM;
+-    size_t kv_count = token_count * TEXT_KV_DIM;
+-    size_t intermediate_count = token_count * TEXT_INTERMEDIATE;
++    size_t query_count = rows * TEXT_QUERY_DIM;
++    size_t kv_count = rows * TEXT_KV_DIM;
++    size_t intermediate_count = rows * TEXT_INTERMEDIATE;
+ 
+     float *cosines = malloc(token_count * TEXT_ROPE_HALF * sizeof(*cosines));
+     float *sines = malloc(token_count * TEXT_ROPE_HALF * sizeof(*sines));
+@@ -575,15 +661,20 @@ static int text_encode_bf16_impl(
+     free(cosines);
+     free(sines);
+     h3_gpu_tensor *hidden = h3_gpu_tensor_new_bf16(gpu, hidden_count);
+-    h3_gpu_tensor *norm = h3_gpu_tensor_new_bf16(gpu, hidden_count);
++    h3_gpu_tensor *norm = h3_gpu_tensor_new_bf16(gpu, rows * TEXT_HIDDEN);
+     h3_gpu_tensor *query = h3_gpu_tensor_new_bf16(gpu, query_count);
+     h3_gpu_tensor *key = h3_gpu_tensor_new_bf16(gpu, kv_count);
+     h3_gpu_tensor *value = h3_gpu_tensor_new_bf16(gpu, kv_count);
+     h3_gpu_tensor *attention_heads = h3_gpu_tensor_new_bf16(gpu, query_count);
+-    h3_gpu_tensor *attention_output = h3_gpu_tensor_new_bf16(gpu, hidden_count);
++    h3_gpu_tensor *attention_output =
++        h3_gpu_tensor_new_bf16(gpu, rows * TEXT_HIDDEN);
+     h3_gpu_tensor *gate = h3_gpu_tensor_new_bf16(gpu, intermediate_count);
+     h3_gpu_tensor *up = h3_gpu_tensor_new_bf16(gpu, intermediate_count);
+-    h3_gpu_tensor *mlp_output = h3_gpu_tensor_new_bf16(gpu, hidden_count);
++    h3_gpu_tensor *mlp_output = h3_gpu_tensor_new_bf16(gpu, rows * TEXT_HIDDEN);
++    h3_gpu_tensor *int8_input = int8 ? h3_gpu_tensor_new_i8(
++        gpu, int8_padded * TEXT_INTERMEDIATE) : NULL;
++    h3_gpu_tensor *int8_scales = int8 ? h3_gpu_tensor_new_f32(
++        gpu, int8_padded) : NULL;
+     h3_gpu_tensor *deepstack[3] = {NULL, NULL, NULL};
+     if (span_count) {
+         uint16_t *values = calloc(hidden_count, sizeof(*values));
+@@ -607,12 +698,14 @@ static int text_encode_bf16_impl(
+     h3_gpu_tensor *activations[] = {
+         ids, rope_cos, rope_sin, hidden, norm, query, key, value,
+         attention_heads, attention_output, gate, up, mlp_output,
+-        deepstack[0], deepstack[1], deepstack[2]
++        deepstack[0], deepstack[1], deepstack[2], int8_input, int8_scales
+     };
+     int ok = 1;
+     for (size_t index = 0; index < sizeof(activations) / sizeof(*activations);
+          index++) {
+-        if (!activations[index] && (index < 13 || span_count)) ok = 0;
++        if (!activations[index] &&
++            (index < 13 || (index < 16 && span_count) || (index >= 16 && int8)))
++            ok = 0;
+     }
+     if (!ok) {
+         fail(error, error_size, "cannot allocate Qwen activations: %s",
+@@ -658,7 +751,7 @@ static int text_encode_bf16_impl(
+          index < prefetch_depth && next_prefetch_layer < layer_count;
+          index++, next_prefetch_layer++) {
+         if (!prefetch_slot_start(&slots[index], store, gpu,
+-                                 next_prefetch_layer, prefetch_threads,
++                                 next_prefetch_layer, prefetch_threads, int8,
+                                  error, error_size)) {
+             prefetch_slots_retire(slots, prefetch_depth);
+             goto cleanup;
+@@ -670,7 +763,8 @@ static int text_encode_bf16_impl(
+                           "layer stream begin", layer) &&
+             encode_layer(gpu, &weights, tokens, hidden, norm, query, key,
+                          value, attention_heads, attention_output, gate, up,
+-                         mlp_output, rope_cos, rope_sin, layer,
++                         mlp_output, rope_cos, rope_sin, int8_input,
++                         int8_scales, int8_rows, layer,
+                          error, error_size) &&
+             (!(layer < 3 && span_count) ||
+              gpu_operation(gpu, h3_gpu_add_bf16(
+@@ -710,7 +804,7 @@ static int text_encode_bf16_impl(
+             if (next_prefetch_layer < layer_count) {
+                 if (!prefetch_slot_start(
+                         next, store, gpu, next_prefetch_layer,
+-                        prefetch_threads, error, error_size)) {
++                        prefetch_threads, int8, error, error_size)) {
+                     prefetch_slots_retire(slots, prefetch_depth);
+                     goto cleanup;
+                 }
+@@ -772,6 +866,8 @@ early_cleanup:
+     h3_gpu_tensor_free(gate);
+     h3_gpu_tensor_free(up);
+     h3_gpu_tensor_free(mlp_output);
++    h3_gpu_tensor_free(int8_input);
++    h3_gpu_tensor_free(int8_scales);
+     for (size_t index = 0; index < 3; index++)
+         h3_gpu_tensor_free(deepstack[index]);
+     retire_deferred(&load);
+diff --git a/h3_weights.c b/h3_weights.c
+index af7ff3c7..7390e2da 100644
+--- a/h3_weights.c
++++ b/h3_weights.c
+@@ -178,6 +178,9 @@ static h3_gpu_tensor *load_tensor(const h3_weight_store *store, h3_gpu *gpu,
+     h3_gpu_tensor *result = dtype == H3_DTYPE_BF16 ?
+         h3_gpu_tensor_load_bf16(gpu, header->path, tensor->file_offset,
+                                 (size_t)elements) :
++        dtype == H3_DTYPE_I8 ? /* helmstudio: patches/h3-int8.diff */
++        h3_gpu_tensor_load_i8(gpu, header->path, tensor->file_offset,
++                              (size_t)elements) :
+         h3_gpu_tensor_load_f32(gpu, header->path, tensor->file_offset,
+                                (size_t)elements);
+     if (!result) {
+@@ -207,3 +210,41 @@ h3_gpu_tensor *h3_weight_load_f32(const h3_weight_store *store, h3_gpu *gpu,
+     return load_tensor(store, gpu, name, ndim, shape, H3_DTYPE_F32,
+                        error, error_size);
+ }
++
++/* helmstudio (patches/h3-int8.diff): int8 weights stored on disk. */
++h3_dtype h3_weight_dtype(const h3_weight_store *store, const char *name) {
++    const h3_st_tensor *tensor = h3_weight_find(store, name, NULL);
++    return tensor ? tensor->dtype : H3_DTYPE_UNKNOWN;
++}
++
++const h3_st_header *h3_weight_store_header(const h3_weight_store *store,
++                                           size_t index) {
++    return store && index < store->count ? &store->headers[index] : NULL;
++}
++
++int h3_weight_load_int8(const h3_weight_store *store, h3_gpu *gpu,
++                        const char *name, uint64_t rows, uint64_t columns,
++                        h3_gpu_tensor **weight, h3_gpu_tensor **scales,
++                        char *error, size_t error_size) {
++    uint64_t shape[] = {rows, columns};
++    char scale_name[256];
++    snprintf(scale_name, sizeof(scale_name), "%s_scale", name);
++    *weight = load_tensor(store, gpu, name, 2, shape, H3_DTYPE_I8,
++                          error, error_size);
++    *scales = *weight ? load_tensor(store, gpu, scale_name, 1, shape,
++                                    H3_DTYPE_F32, error, error_size) : NULL;
++    const h3_st_header *header = NULL;
++    h3_weight_find(store, name, &header);
++    if (*scales && header && strstr(header->path, "/transformer/") &&
++        !h3_lora_apply_int8(name, *weight, *scales, rows, columns)) {
++        fail(error, error_size, "cannot merge LoRA into %s", name);
++        h3_gpu_tensor_free(*scales);
++        *scales = NULL;
++    }
++    if (!*scales) {
++        h3_gpu_tensor_free(*weight);
++        *weight = NULL;
++        return 0;
++    }
++    return 1;
++}
+diff --git a/h3_weights.h b/h3_weights.h
+index 89fbecc6..6e9f287d 100644
+--- a/h3_weights.h
++++ b/h3_weights.h
+@@ -31,4 +31,17 @@ h3_gpu_tensor *h3_weight_load_f32(const h3_weight_store *store, h3_gpu *gpu,
+                                   const uint64_t *shape,
+                                   char *error, size_t error_size);
+ 
++/* helmstudio (patches/h3-int8.diff): int8 weights on disk. A quantized
++ * Linear `X.weight` is I8 [rows, columns] with `X.weight_scale` F32 [rows]
++ * (weight = q * scale per row); everything else is as in the BF16 files. */
++h3_dtype h3_weight_dtype(const h3_weight_store *store, const char *name);
++const h3_st_header *h3_weight_store_header(const h3_weight_store *store,
++                                           size_t index);
++/* Load `name` (I8) and `name`_scale (F32); a LoRA (H3_LORA) is merged into a
++ * transformer weight as it loads. 0 with the error set on a failure. */
++int h3_weight_load_int8(const h3_weight_store *store, h3_gpu *gpu,
++                        const char *name, uint64_t rows, uint64_t columns,
++                        h3_gpu_tensor **weight, h3_gpu_tensor **scales,
++                        char *error, size_t error_size);
++
+ #endif
+diff --git a/main.c b/main.c
+index 975a6492..0c76d9fb 100644
+--- a/main.c
++++ b/main.c
+@@ -1,6 +1,7 @@
+ #include "h3.h"
+ #include "h3_cli.h"
+ #include "h3_host.h"
++#include "h3_int8.h" /* helmstudio: patches/h3-int8.diff */
+ #include "h3_terminal.h"
+ 
+ #include <errno.h>
+@@ -17,7 +18,8 @@ static void usage(const char *program) {
+     fprintf(stderr,
+         "Usage: %s -d MODEL_DIR [options]              # interactive\n"
+         "       %s -d MODEL_DIR -p PROMPT [-o OUTPUT] [options]\n"
+-        "       %s -d MODEL_DIR --info\n\n"
++        "       %s -d MODEL_DIR --info\n"
++        "       %s --save-int8 TRANSFORMER_DIR -o OUT_DIR\n\n"
+         "Options:\n"
+         "  -d, --model-dir PATH   MiniMax-H3 local directory\n"
+         "  -p, --prompt TEXT      Raw H3 prompt\n"
+@@ -66,7 +68,7 @@ static void usage(const char *program) {
+         "      --profile          Print per-phase Metal timing and allocation data\n"
+         "      --info             Inspect model/device without mapping weights\n"
+         "  -h, --help             Show this help\n",
+-        program, program, program);
++        program, program, program, program);
+ }
+ 
+ static int parse_int(const char *value, const char *label) {
+@@ -258,7 +260,7 @@ int main(int argc, char **argv) {
+            OPT_REF_VIDEO, OPT_REF_SILENT_VIDEO, OPT_REF_VIDEO_AUDIO,
+            OPT_REF_AUDIO, OPT_FRAMES_DIR, OPT_SHOW, OPT_ZOOM,
+            OPT_PREVIEW_FRAMES, OPT_PREVIEW_MODE,
+-           OPT_PROFILE, OPT_INFO };
++           OPT_PROFILE, OPT_INFO, OPT_SAVE_INT8 };
+     static const struct option options[] = {
+         {"model-dir", required_argument, NULL, 'd'},
+         {"prompt", required_argument, NULL, 'p'},
+@@ -313,6 +315,7 @@ int main(int argc, char **argv) {
+         {"preview-mode", required_argument, NULL, OPT_PREVIEW_MODE},
+         {"profile", no_argument, NULL, OPT_PROFILE},
+         {"info", no_argument, NULL, OPT_INFO},
++        {"save-int8", required_argument, NULL, OPT_SAVE_INT8},
+         {"help", no_argument, NULL, 'h'},
+         {NULL, 0, NULL, 0}
+     };
+@@ -329,12 +332,14 @@ int main(int argc, char **argv) {
+     int frames_given = 0;
+     int seconds_given = 0;
+     int seed_given = 0;
++    const char *save_int8 = NULL;
++    int output_given = 0;
+     int option;
+     while ((option = getopt_long(argc, argv, "d:p:o:h", options, NULL)) != -1) {
+         switch (option) {
+             case 'd': model_dir = optarg; break;
+             case 'p': prompt = optarg; break;
+-            case 'o': output = optarg; break;
++            case 'o': output = optarg; output_given = 1; break;
+             case 'h': usage(argv[0]); return 0;
+             case OPT_WIDTH: params.width = parse_int(optarg, "width"); break;
+             case OPT_HEIGHT: params.height = parse_int(optarg, "height"); break;
+@@ -484,9 +489,23 @@ int main(int argc, char **argv) {
+                 break;
+             case OPT_PROFILE: profile = 1; break;
+             case OPT_INFO: info = 1; break;
++            case OPT_SAVE_INT8: save_int8 = optarg; break;
+             default: usage(argv[0]); return 2;
+         }
+     }
++    if (save_int8) {
++        if (!output_given) {
++            fprintf(stderr, "h3: --save-int8 needs -o OUT_DIR\n");
++            return 2;
++        }
++        char error[1024];
++        if (!h3_int8_save(save_int8, output, "h3_shaders.metal", error,
++                          sizeof(error))) {
++            fprintf(stderr, "h3: %s\n", error);
++            return 1;
++        }
++        return 0;
++    }
+     if (!model_dir) {
+         usage(argv[0]);
+         return 2;

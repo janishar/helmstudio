@@ -245,7 +245,11 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	}
 	// API 1.128: the sheet keeps the spec it was drawn in (its picture unreadable here: the spec's own boxes, no found)
 	if spec := asset["specs"].(map[string]any)[turn].(map[string]any); spec["layout"] != "tall" || len(spec["boxes"].([]any)) != 7 ||
-		spec["found"] != nil || spec["layout_off"] != nil {
+		spec["found"] != nil || spec["layout_off"] != nil || spec["detail"] != nil {
+		t.Fatal(spec)
+	}
+	// API 1.163: a first sheet's boxes become the asset's next sheet's
+	if spec := asset["spec"].(map[string]any); spec["layout"] != "tall" || len(spec["boxes"].([]any)) != 7 || spec["found"] != nil {
 		t.Fatal(spec)
 	}
 	// a layout, a spec, not both; the draft from the note and scenes (none here: the default)
@@ -306,4 +310,56 @@ func TestMagicAssetsAndFrames(t *testing.T) {
 	}
 	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": ed["board"].(map[string]any)["revision"], "ops": []any{
 		map[string]any{"op": "take_add", "id": "f1", "take": e.image(userB)}}}, 422)
+}
+
+// API 1.163 (alpha.15 row 11): a sheet made with a spec and a detail (the Assistant's and helm mcp's make_views, the
+// dialog's Make sheet: one route) keeps them: its boxes on the asset, its detail with the spec it was drawn in.
+func TestSheetKeepsItsSettings(t *testing.T) {
+	e := setup(t)
+	doc := map[string]any{
+		"target": map[string]any{"width": 1280, "height": 720, "fps": 24, "sample_rate": 48000},
+		"lanes":  []any{map[string]any{"id": "shots", "name": "Shots", "role": "shots"}},
+		"blocks": []any{}, "links": []any{}, "transitions": []any{}, "notes": []string{},
+		"assets": []any{map[string]any{"id": "p1", "kind": "prop", "handle": "box", "name": "Box", "sheet": []string{}}},
+	}
+	b := e.call(userA, "POST", "/v1/studio/magic/boards", map[string]any{"name": "Props", "doc": doc}, 201)
+	base := "/v1/studio/magic/boards/" + b["id"].(string)
+	box := func(name string, x, y, w, h float64) map[string]any {
+		return map[string]any{"name": name, "tags": []any{}, "pose": name + " of {detail}", "x": x, "y": y, "w": w, "h": h}
+	}
+	spec := map[string]any{"layout": "prop", "boxes": []any{box("Front", 0, 0, 0.5, 1), box("Clasp", 0.5, 0, 0.5, 1)}}
+	sh := e.call(userA, "POST", base+"/assets/p1/views", map[string]any{"revision": 1, "detail": " the brass clasp ",
+		"spec": spec, "width": 1024, "height": 1024}, 202)
+	runID := sh["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	session := sh["board"].(map[string]any)["session_id"].(string)
+	e.relay()
+	take := e.takeOf(userA, session, runID)
+	e.emit(userA, session, runID, "status", 3, map[string]any{"status": "succeeded"})
+	asset := e.call(userA, "GET", base, nil, 200)["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)
+	drawn := asset["specs"].(map[string]any)[take].(map[string]any)
+	if drawn["detail"] != "the brass clasp" || len(drawn["boxes"].([]any)) != 2 {
+		t.Fatal(drawn)
+	}
+	next := asset["spec"].(map[string]any)
+	if next["layout"] != "prop" || fmt.Sprint(next["boxes"]) != fmt.Sprint(drawn["boxes"]) || next["detail"] != nil {
+		t.Fatal(next)
+	}
+	// a box edit made while a redraw is in flight survives its landing
+	rev := e.call(userA, "GET", base, nil, 200)["revision"]
+	again := e.call(userA, "POST", base+"/assets/p1/views", map[string]any{"revision": rev, "spec": spec, "reference": false,
+		"width": 1024, "height": 1024}, 202)
+	runID = again["started"].([]any)[0].(map[string]any)["run_id"].(string)
+	edited := map[string]any{"layout": "prop", "boxes": []any{box("Whole", 0, 0, 1, 1)}}
+	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": again["board"].(map[string]any)["revision"],
+		"ops": []any{map[string]any{"op": "asset", "id": "p1", "set": map[string]any{"spec": edited}}}}, 200)
+	e.relay()
+	take = e.takeOf(userA, session, runID)
+	e.emit(userA, session, runID, "status", 3, map[string]any{"status": "succeeded"})
+	asset = e.call(userA, "GET", base, nil, 200)["doc"].(map[string]any)["assets"].([]any)[0].(map[string]any)
+	if _, ok := asset["specs"].(map[string]any)[take]; !ok {
+		t.Fatal(asset)
+	}
+	if boxes := asset["spec"].(map[string]any)["boxes"].([]any); len(boxes) != 1 || boxes[0].(map[string]any)["name"] != "Whole" {
+		t.Fatal(asset["spec"])
+	}
 }

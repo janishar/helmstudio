@@ -41,7 +41,7 @@
         "model": {
           "kind": "minimax-h3/model",
           "params": {
-            "variant": "base",
+            "variant": "base-int8",
             "precision": "int8"
           }
         },
@@ -222,7 +222,7 @@
         "model": {
           "kind": "minimax-h3/model",
           "params": {
-            "variant": "base",
+            "variant": "base-int8",
             "precision": "int8"
           }
         },
@@ -441,7 +441,7 @@
         "model": {
           "kind": "minimax-h3/model",
           "params": {
-            "variant": "base",
+            "variant": "base-int8",
             "precision": "int8"
           }
         },

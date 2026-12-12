@@ -1,6 +1,7 @@
 {
   "id": "yue2-score",
   "title": "YuE2 Score",
+  "action": "Edit score",
   "family": "yue2",
   "env": "torch",
   "media": "audio",

@@ -33,11 +33,13 @@
 - **Right-click menus.** Every new feature that adds something you act on (a card, a row, a block, a clip, a node) ships
   with its right-click menu in the shared menu, and its board shows that menu (owner, 2026-11-26: "new features will come
   with menu as well in future"; docs/mock/ContextMenus.dc.html).
-- **Design system.** The [helmstudio Design System](https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) (tokens, type,
-  components, card looks, right-click menu) is the reference for every UI element: boards and code use it, and every new
-  or changed UI element updates it in the same piece of work (owner, 2026-11-27: "we will always refer to that system for
-  ui element and keep it uptodate to new additoin or changes"). A copy of its files lives in
-  [docs/design-system/](docs/design-system/) (owner: "yes keep it docs/"); change both together.
+- **Design system.** [docs/design-system/](docs/design-system/) (tokens, type, components, card looks, right-click
+  menu) is the reference for every UI element: boards and code use it, and every new or changed UI element updates it in
+  the same piece of work (owner, 2026-11-27: "we will always refer to that system for ui element and keep it uptodate to
+  new additoin or changes"). The repo copy is the source; the claude.ai artifacts (the
+  [Design System](https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) and the boards canvas) are not updated per change
+  (owner, 2026-12-11: "you work with option 2"); syncing them is a backlog item. Boards are viewed on the local boards
+  server (port 8455).
 - **Less words in the UI.** Every board, mock and screen uses as few words as possible: one thing per line, no helper
   sentences or repeated context, only what the user needs to decide or act (owner, 2026-11-30: "make it a global rule to
   be less verbose"; design system "Content fundamentals").

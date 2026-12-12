@@ -235,6 +235,22 @@ def test_lyrics_too_long_for_the_context_are_refused_before_the_weights(fake):
     assert [c["max"] for c in fake.calls] == [18500]
 
 
+def test_a_length_lowers_the_song_cap_for_the_run(fake):
+    """Plan 75: compose.seconds caps the song at 25 tokens a second, never above the pack's 18,500; Auto (0) keeps it.
+    The plan's room and the progress estimate use the run's cap."""
+    for seconds, cap in ((390, 9750), (0, 18500), (740, 18500), (800, 18500)):
+        fake.calls.clear()
+        fake.run(seconds=seconds)
+        assert fake.calls[-1]["max"] == cap
+    request = protocol.SongRequest("English, piano pop", "a" * 2500, "full", 7)
+    room = protocol.CONTEXT - len(protocol.token_prefixes(request, Tok(), [])) - 9750
+    assert y.plan_budget(request, Tok(), y.with_length(y.generation_config(fake.model), 390)) == min(5500, room)
+    fake.run(lyrics="a" * 4000, seconds=360)  # refused at Auto, fits under a 6:00 Length
+    fake.steps.clear()
+    fake.run(plan="off", lyrics="x" * 5000, seconds=60)
+    assert {of for _, of, phase in fake.steps if phase == "singing"} == {1500}
+
+
 def test_a_cap_hit_still_sings_and_is_logged(fake, caplog):
     fake.state["cut"] = True
     with caplog.at_level(logging.WARNING, logger="yue2"):

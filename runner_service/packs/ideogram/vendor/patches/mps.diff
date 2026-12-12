@@ -1,0 +1,200 @@
+--- a/src/ideogram4/modeling_ideogram4_6.py
++++ b/src/ideogram4/modeling_ideogram4_6.py
+@@ -1,5 +1,9 @@
+ """Ideogram 4.6 dev transformer backbone.
+ 
++Changed by helmstudio (packs/ideogram/vendor/VENDORED.md, patches/mps.diff): the attention keeps the checkpoint's
++split to_q / to_k / to_v / to_out.0 Linears (the runner's loader maps one key to one module; per-row int8 makes split
++equal fused), and on MPS a batch whose segment ids are all one sample attends with no mask (the same output, 5-12 % faster).
++
+ The transformer consumes Qwen3-VL embeddings, latent encoded reference images, and
+ flow-matching noise tokens to produce velocity predictions on image latents.
+ """
+@@ -125,23 +129,24 @@
+     self.num_heads = num_heads
+     self.head_dim = hidden_size // num_heads
+ 
+-    self.qkv = nn.Linear(hidden_size, hidden_size * 3, bias=False)
++    self.to_q = nn.Linear(hidden_size, hidden_size, bias=False)
++    self.to_k = nn.Linear(hidden_size, hidden_size, bias=False)
++    self.to_v = nn.Linear(hidden_size, hidden_size, bias=False)
+     self.norm_q = Ideogram4_6RMSNorm(self.head_dim, eps=eps)
+     self.norm_k = Ideogram4_6RMSNorm(self.head_dim, eps=eps)
+-    self.o = nn.Linear(hidden_size, hidden_size, bias=False)
++    self.to_out = nn.ModuleList([nn.Linear(hidden_size, hidden_size, bias=False)])
+ 
+   def forward(
+     self,
+     x: torch.Tensor,
+-    segment_ids: torch.Tensor,
++    segment_ids: torch.Tensor | None,
+     cos: torch.Tensor,
+     sin: torch.Tensor,
+   ) -> torch.Tensor:
+     batch_size, seq_len, _ = x.shape
+ 
+-    qkv = self.qkv(x)
+-    qkv = qkv.view(batch_size, seq_len, 3, self.num_heads, self.head_dim)
+-    q, k, v = qkv.unbind(dim=2)
++    shape = (batch_size, seq_len, self.num_heads, self.head_dim)
++    q, k, v = (self.to_q(x).view(shape), self.to_k(x).view(shape), self.to_v(x).view(shape))
+ 
+     q = self.norm_q(q)
+     k = self.norm_k(k)
+@@ -153,12 +158,12 @@
+ 
+     q, k = _apply_rotary_pos_emb(q, k, cos, sin)
+ 
+-    # Block-diagonal mask from segment ids: (B, 1, L, L), True = attend.
+-    attn_mask = (segment_ids.unsqueeze(2) == segment_ids.unsqueeze(1)).unsqueeze(1)
++    # Block-diagonal mask from segment ids: (B, 1, L, L), True = attend; none when they are one sample (helmstudio).
++    attn_mask = None if segment_ids is None else (segment_ids.unsqueeze(2) == segment_ids.unsqueeze(1)).unsqueeze(1)
+ 
+     out = F.scaled_dot_product_attention(q, k, v, attn_mask=attn_mask)
+     out = out.transpose(1, 2).reshape(batch_size, seq_len, self.hidden_size)
+-    return self.o(out)
++    return self.to_out[0](out)
+ 
+ 
+ class Ideogram4_6MLP(nn.Module):
+@@ -195,7 +200,7 @@
+   def forward(
+     self,
+     x: torch.Tensor,
+-    segment_ids: torch.Tensor,
++    segment_ids: torch.Tensor | None,
+     cos: torch.Tensor,
+     sin: torch.Tensor,
+     adaln_input: torch.Tensor,
+@@ -399,6 +404,9 @@
+     cos = cos.to(h.dtype)
+     sin = sin.to(h.dtype)
+ 
++    # helmstudio: on MPS one sample (no padding) attends with no mask; elsewhere the official masked attention
++    if h.device.type == "mps" and bool((segment_ids == segment_ids[:, :1]).all()):
++      segment_ids = None
+     for layer in self.layers:
+       h = layer(h, segment_ids=segment_ids, cos=cos, sin=sin, adaln_input=adaln_input)
+ 
+--- a/src/ideogram4/scheduler.py
++++ b/src/ideogram4/scheduler.py
+@@ -1,5 +1,8 @@
+-"""Logit-normal schedule and Euler flow-matching sampler."""
++"""Logit-normal schedule and Euler flow-matching sampler.
+ 
++Changed by helmstudio (packs/ideogram/vendor/VENDORED.md, patches/mps.diff): on MPS (no float64, no ndtri) the
++schedule runs in float32 through erfinv."""
++
+ from __future__ import annotations
+ 
+ import math
+@@ -16,8 +19,12 @@
+   logsnr_max: float = 18.0
+ 
+   def __call__(self, t: torch.Tensor) -> torch.Tensor:
+-    t = t.to(torch.float64)
+-    z = torch.special.ndtri(t)
++    if t.device.type == "mps":  # helmstudio: MPS has neither float64 nor ndtri (max diff 3.6e-7)
++      t = t.to(torch.float32)
++      z = math.sqrt(2.0) * torch.erfinv(2 * t - 1)
++    else:
++      t = t.to(torch.float64)
++      z = torch.special.ndtri(t)
+     y = self.mean + self.std * z
+     t_ = torch.special.expit(y)
+     t_ = 1 - t_
+--- a/src/ideogram4/snapback.py
++++ b/src/ideogram4/snapback.py
+@@ -1,9 +1,14 @@
++"""Changed by helmstudio (packs/ideogram/vendor/VENDORED.md, patches/mps.diff): OpenCV is not in the runner's env,
++so its four calls are numpy + scipy.ndimage here: the Gaussian blur (same kernel: radius 4 sigma, reflect-101 edges),
++the distance transform (exact Euclidean instead of OpenCV's 5 x 5 mask), the elliptical dilation (the pixels within
++`feather` of the core, from that distance) and the sRGB <-> CIE Lab conversion (OpenCV's D65 formulas)."""
++
+ from __future__ import annotations
+ 
+ from typing import Any
+ 
+-import cv2
+ import numpy as np
++from scipy import ndimage
+ from numpy.typing import NDArray
+ from PIL import Image
+ 
+@@ -37,7 +42,7 @@
+ 
+   d: NDArray[Any] = np.abs(out - cref).mean(-1)
+   if blur > 0:
+-    d = cv2.GaussianBlur(d, (0, 0), blur)
++    d = ndimage.gaussian_filter(d, blur, mode="mirror", truncate=4.0)
+   core: NDArray[Any] = d >= change_thr
+   if mask is not None:
+     m = mask.convert("L")
+@@ -47,17 +52,20 @@
+   core = core.astype(np.uint8)
+ 
+   if feather > 0:
+-    dist = cv2.distanceTransform(1 - core, cv2.DIST_L2, 5)
++    # no core: scipy would measure to the image border, OpenCV answers "far": nothing changed
++    if core.any():
++      dist = ndimage.distance_transform_edt(1 - core).astype(np.float32)
++    else:
++      dist = np.full(core.shape, np.inf, np.float32)
+     a = np.clip(1.0 - dist / feather, 0.0, 1.0)
+     a = a * a * (3 - 2 * a)
+   else:
+     a = core.astype(np.float32)
+ 
+   if shade_match and core.any():
+-    ksz = 2 * max(int(round(feather)), 1) + 1
+-    ring = cv2.dilate(
+-      core, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (ksz, ksz))
+-    ).astype(bool) & ~core.astype(bool)
++    r = max(int(round(feather)), 1)
++    near = dist <= r if feather > 0 else ndimage.distance_transform_edt(1 - core) <= r
++    ring = near & ~core.astype(bool)
+     if ring.sum() > 50:
+       lo_lab = _to_lab(out.astype(np.uint8))
+       lr_lab = _to_lab(ref.astype(np.uint8))
+@@ -72,12 +80,37 @@
+   return Image.fromarray(res.clip(0, 255).astype(np.uint8))
+ 
+ 
++# OpenCV's float RGB <-> Lab: sRGB gamma, D65 white, L in 0..100.
++_RGB2XYZ = np.array(
++  [[0.412453, 0.357580, 0.180423], [0.212671, 0.715160, 0.072169], [0.019334, 0.119193, 0.950227]],
++  np.float64,
++)
++_WHITE = np.array([0.950456, 1.0, 1.088754])
++_EPS = 0.008856
++
++
+ def _to_lab(rgb_uint8: NDArray[Any]) -> NDArray[Any]:
+-  return np.asarray(
+-    cv2.cvtColor(rgb_uint8.astype(np.float32) / 255.0, cv2.COLOR_RGB2LAB)
++  c = rgb_uint8.astype(np.float64) / 255.0
++  c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
++  xyz = (c @ _RGB2XYZ.T) / _WHITE
++  f = np.where(xyz > _EPS, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
++  y = xyz[..., 1]
++  lab = np.stack(
++    [np.where(y > _EPS, 116 * f[..., 1] - 16, 903.3 * y), 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])],
++    axis=-1,
+   )
++  return lab.astype(np.float32)
+ 
+ 
+ def _from_lab(lab: NDArray[Any]) -> NDArray[Any]:
+-  rgb = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+-  return np.asarray((rgb.clip(0, 1) * 255).round().astype(np.uint8))
++  lab = lab.astype(np.float64)
++  big_l = lab[..., 0]
++  y = np.where(big_l > 903.3 * _EPS, ((big_l + 16) / 116) ** 3, big_l / 903.3)
++  fy = np.where(y > _EPS, np.cbrt(y), 7.787 * y + 16 / 116)
++  fx, fz = fy + lab[..., 1] / 500, fy - lab[..., 2] / 200
++  inv = lambda f: np.where(f**3 > _EPS, f**3, (f - 16 / 116) / 7.787)  # noqa: E731
++  xyz = np.stack([inv(fx), y, inv(fz)], axis=-1) * _WHITE
++  c = xyz @ np.linalg.inv(_RGB2XYZ).T
++  c = np.clip(c, 0, 1)
++  c = np.where(c <= 0.0031308, 12.92 * c, 1.055 * c ** (1 / 2.4) - 0.055)
++  return np.asarray((c.clip(0, 1) * 255).round().astype(np.uint8))

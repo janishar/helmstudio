@@ -88,6 +88,7 @@ struct h3_dit {
     int use_int8_row_fc2;
     int ssd_streaming;
     int keep_bf16_mlp;
+    int int8_file; /* helmstudio: the core linears are stored I8 */
     int activation_aliases;
     int fused_patch_projection;
     int fused_patch_pack;
@@ -512,16 +513,34 @@ static int load_block(h3_dit *dit, h3_dit_block *block, const char *prefix,
     block->field = bf2(dit, name, rows, columns, error, error_size);            \
     if (!block->field) return 0;                                                \
 } while (0)
+/* helmstudio (patches/h3-int8.diff): a core block of an int8 file holds its
+ * four linears as I8 + F32 scales, read as they are (no quantize_block_*). A
+ * BF16 tensor there is refused by its dtype ("mixed"). */
+#define LOADQ(field, suffix, rows, columns) do {                               \
+    snprintf(name, sizeof(name), "%s%s", prefix, suffix);                    \
+    if (!h3_weight_load_int8(dit->weights, dit->gpu, name, rows, columns,       \
+                             &block->field##_int8, &block->field##_scales,     \
+                             error, error_size)) return 0;                     \
+} while (0)
+    int int8 = dit->int8_file && !strncmp(prefix, "blocks.", 7);
     LOAD1(norm1, "norm1.weight", HIDDEN);
     LOAD1(norm2, "norm2.weight", HIDDEN);
-    LOAD2(qkv, "attn.qkv_proj.weight", INNER * 3, HIDDEN);
+    if (int8) LOADQ(qkv, "attn.qkv_proj.weight", INNER * 3, HIDDEN);
+    else LOAD2(qkv, "attn.qkv_proj.weight", INNER * 3, HIDDEN);
     LOAD1(q_norm, "attn.q_norm.weight", HEAD_DIM);
     LOAD1(k_norm, "attn.k_norm.weight", HEAD_DIM);
-    LOAD2(out, "attn.out_proj.weight", HIDDEN, INNER);
-    LOAD2(fc1, "mlp.fc1.weight", FFN * 2, HIDDEN);
-    LOAD2(fc2, "mlp.fc2.weight", HIDDEN, FFN);
+    if (int8) {
+        LOADQ(out, "attn.out_proj.weight", HIDDEN, INNER);
+        LOADQ(fc1, "mlp.fc1.weight", FFN * 2, HIDDEN);
+        LOADQ(fc2, "mlp.fc2.weight", HIDDEN, FFN);
+    } else {
+        LOAD2(out, "attn.out_proj.weight", HIDDEN, INNER);
+        LOAD2(fc1, "mlp.fc1.weight", FFN * 2, HIDDEN);
+        LOAD2(fc2, "mlp.fc2.weight", HIDDEN, FFN);
+    }
 #undef LOAD1
 #undef LOAD2
+#undef LOADQ
     return 1;
 }
 
@@ -1256,13 +1275,15 @@ static int load_core(h3_dit *dit, h3_dit_progress progress, void *opaque,
         } else {
             if (!load_block(dit, &dit->blocks[index], prefix,
                             error, error_size)) return 0;
-            if (dit->int8_mlp &&
+            if (dit->int8_file) {
+                /* stored int8: nothing to quantize */
+            } else if (dit->int8_mlp &&
                 !quantize_block_mlp(dit, &dit->blocks[index],
                                     error, error_size)) return 0;
-            if (dit->int8_qkv &&
+            if (!dit->int8_file && dit->int8_qkv &&
                 !quantize_block_qkv(dit, &dit->blocks[index],
                                     error, error_size)) return 0;
-            if (dit->int8_attention_out &&
+            if (!dit->int8_file && dit->int8_attention_out &&
                 !quantize_block_attention_out(
                     dit, &dit->blocks[index], error, error_size)) return 0;
         }
@@ -1662,6 +1683,33 @@ static h3_dit *load_dit(const char *weight_directory,
         (getenv("H3_INT8_KEEP_BF16_MLP") ||
          getenv("H3_BENCH_INT8_MLP_AB") ||
          getenv("H3_INT8_MLP_STAGE"));
+    /* helmstudio (patches/h3-int8.diff): int8 weights on disk are read as
+     * they are, so every path that would need the BF16 core is refused. */
+    dit->int8_file = h3_weight_dtype(dit->weights, "blocks.0.mlp.fc1.weight") ==
+                     H3_DTYPE_I8;
+    if (dit->int8_file) {
+        const char *why =
+            !h3_gpu_has_int8_mlp(dit->gpu) ?
+                "this GPU has no int8 path (M5 only)" :
+            dit->ssd_streaming ? "--ssd-streaming streams BF16 layers" :
+            use_slower_bf16_mlp || use_slower_bf16_qkv ||
+            use_slower_bf16_attention_output ? "a --use-slower-bf16-* flag" :
+            !dit->fused_mlp ? "H3_DISABLE_FUSED_MLP" :
+            dit->sequence < 128 ? "the sequence is under 128 rows" :
+            dit->keep_bf16_mlp || dit->keep_bf16_qkv ||
+            dit->keep_bf16_attention_out ? "an H3_INT8_KEEP_BF16_* or "
+                                           "H3_BENCH_INT8_* setting" :
+            getenv("H3_DISABLE_INT8_QKV") ||
+            getenv("H3_DISABLE_INT8_ATTENTION_OUT") ||
+            getenv("H3_INT8_MLP_STAGE") ? "an H3_DISABLE_INT8_* setting" :
+            NULL;
+        if (why) {
+            fail(error, error_size,
+                 "int8 transformer weights cannot run with %s: use the BF16 "
+                 "files", why);
+            goto failed;
+        }
+    }
     h3_gpu_profile_set_label(dit->gpu, "H3 DiT");
     report(progress, progress_opaque, "refine text", 0, 1);
     if (!refine_text(dit, text, error, error_size)) goto failed;

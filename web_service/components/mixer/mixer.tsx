@@ -33,7 +33,7 @@ import { ErrorNote, Modal } from "@/components/kit";
 import { GalleryPicker } from "@/components/gallery/picker";
 import { useRegistry, useScreenTools, type ServerCards } from "@/components/assistant/tools";
 import { noSubscribe, stored, useStoredFlag } from "@/lib/hydrated";
-import { api, message, ok, type S } from "@/lib/api";
+import { api, message, ok } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
 import { done, failed } from "@/lib/assistant";
 import {
@@ -74,6 +74,7 @@ import {
   type Range,
   regensOn,
   renderMix,
+  exportBody,
   sendToMagic,
   snapTime,
   splitStems,
@@ -1387,18 +1388,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             mix={mix}
             length={lengthOf(doc)}
             loop={null}
-            onRender={async (r) => {
-              const job = await renderMix(
-                mix,
-                r.kind === "stems"
-                  ? { mode: "stems" }
-                  : r.lufs != null
-                    ? { mode: "master", lufs: r.lufs as S<"MixLUFS"> }
-                    : // As mixed: through the master still when its reference match or limiter is on
-                      mix.doc.master.reference?.match || mix.doc.master.limiter?.on
-                      ? { mode: "master", lufs: null }
-                      : { mode: "mix" },
-              );
+            onRender={async (r, onStep) => {
+              const job = await renderMix(mix, exportBody(r, mix.doc.master), undefined, onStep);
               const f = job.take_id
                 ? await audioFile(job.take_id, r.format)
                 : { url: safeUrl(job.url) ?? "" };

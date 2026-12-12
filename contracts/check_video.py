@@ -425,7 +425,7 @@ def check_media(registry: Registry) -> None:
         if (list(got) if got else None) != c["expect"]:
             fail(f"fixtures/video/minimax-h3.json render {c['description']!r}: got {json.dumps(got)}")
     print("ok   fixtures/video/minimax-h3.json")
-    pres = ("ltx.", "qwen-image.", "minimax-h3-image.", "minimax-h3.")
+    pres = ("ltx.", "qwen-image.", "minimax-h3-image.", "minimax-h3.", "ideogram-4-6.")
     pal = {n["kind"]: n for pre in pres for n in json.loads((reg / f"{pre}nodes.valid.json").read_text())["nodes"]}
     wfs = [w for pre in pres for w in json.loads((reg / f"{pre}workflows.valid.json").read_text())["workflows"]]
     uses_v = Draft202012Validator({"$ref": f"{OPENAPI}#/components/schemas/TakeUses"}, registry=registry,

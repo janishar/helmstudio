@@ -78,7 +78,9 @@ const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_i
 
 func (r mediaRow) dto() dto.MediaJob {
 	settings := r.Settings
-	if r.Kind == "export" && settings == nil {
+	if r.Kind != "export" { // a mix's settings are its request's, kept to know the same render again (mixer_render.go)
+		settings = nil
+	} else if settings == nil {
 		settings = json.RawMessage("null")
 	}
 	return dto.MediaJob{Settings: settings, ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
@@ -1012,9 +1014,9 @@ func projectMedia[D interface{ Base() message.ModelBase }](ctx context.Context, 
 	})
 }
 
-// applyMediaProgress keeps an export's latest frame count.
+// applyMediaProgress keeps an export's latest frame count, and (API 1.163) a mix's seconds rendered.
 func applyMediaProgress(ctx context.Context, tx pgx.Tx, job mediaRow, data mediaProgress) error {
-	if job.Kind != "export" || data.Total < 1 {
+	if (job.Kind != "export" && job.Kind != "mix") || data.Total < 1 {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `UPDATE media_jobs SET progress = $2 WHERE id = $1`, job.ID,

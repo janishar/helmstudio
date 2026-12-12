@@ -4478,8 +4478,8 @@ export interface paths {
          *     target (`lufs`, else the master's, else the reference's) and limiters; `stems` each unmuted track alone as a WAV
          *     in one ZIP (`MediaJob.url` once it succeeded); `send` the stems as audio takes, then a new sequence with each on
          *     its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
-         *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, or the
-         *     open media jobs limit; 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
+         *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, the
+         *     or the open media jobs limit (from 1.163 the same request while its render is open answers that job, starting none); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
          *     more than 8 tracks.
          */
         post: operations["studioRenderMix"];
@@ -4521,7 +4521,7 @@ export interface paths {
          *     stems of one song (one run serves them all). A stem goes Via song by default (its source song repainted or
          *     covered, split again, the stem's part kept); Stem only, and a track that is not a stem, work on the clip's take.
          *     202 `MixRegen` (state running); the result is placed at the mix's latest revision as one revision by studio
-         *     (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)`, `Can't regenerate: …` (no runner
+         *     (⌘Z takes it back). 409 `mix changed since you opened it (now revision <n>)` (a base_revision ahead; an older one rebases on the latest: a clip gone or range off it there is 409 `That clip is gone.` / `Outside the clip` / `Clips out of line`; a clip moved, slipped or switched version since is 409 `That clip changed.`), `Can't regenerate: …` (no runner
          *     that can, the model not on this Mac; as Split stems). 422 `Music only`, `Range 3-90 s`, `Outside the clip`,
          *     `Source deleted`, `Clips of different songs`, `That clip is gone.`. From 1.156 Lego (the 2B base; from 1.157 the XL base by `variant`): `new_part`
          *     makes `track` against the clip's song in the range, on a new track; `via: lego` makes a stem's part again
@@ -11107,7 +11107,7 @@ export interface components {
             mode: "copy" | "conform" | "mix" | "master" | "stems" | "send" | "takes" | null;
             /** @description export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise */
             reason?: string | null;
-            /** @description export: frames written of the sequence's frames (a succeeded export: all of them); null before the first progress and for frame jobs */
+            /** @description export: frames written of the sequence's frames (a succeeded export: all of them); from 1.163 mix: seconds rendered of its passes' seconds (frames/total is the share done); null before the first progress and for other jobs */
             progress: {
                 frames: number;
                 total: number;
@@ -11576,9 +11576,9 @@ export interface components {
             views?: {
                 [key: string]: string;
             };
-            /** @description from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found` or `layout_off`); absent: its kind's default (contracts/README.md, Magic: sheets) */
+            /** @description from 1.128: the boxes of its next sheet (the `asset` op sets it, never `found`, `layout_off` or `detail`; from 1.164, when absent, studio sets it to a first sheet's boxes when that sheet lands, so a redraw keeps them); absent: its kind's default (contracts/README.md, Magic: sheets) */
             spec?: components["schemas"]["MagicSheetSpec"];
-            /** @description from 1.128, studio's: each sheet take's spec as drawn, with `found` or `layout_off`, by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind's default spec */
+            /** @description from 1.128, studio's: each sheet take's spec as drawn, with `found` or `layout_off` (and from 1.164 `detail`), by take id (only takes on its sheet); a sheet take without one (made before 1.128) reads as its kind's default spec */
             specs?: {
                 [key: string]: components["schemas"]["MagicSheetSpec"];
             };
@@ -11619,6 +11619,8 @@ export interface components {
             found?: components["schemas"]["MagicSheetRect"][];
             /** @description studio's, on a drawn sheet: true when the panels found did not match the boxes (count or sizes); its panels send the whole picture, the app offers Redraw */
             layout_off?: boolean;
+            /** @description from 1.164, studio's, on a drawn sheet: the key detail it was drawn with (make_views `detail`); the asset dialog shows it again */
+            detail?: string;
         };
         /** @description from 1.129: a saved sheet layout (contracts/README.md, Magic: sheets, Saved layouts) */
         MagicSheetLayout: {
@@ -12283,7 +12285,7 @@ export interface components {
         };
         /** @description from 1.155: what to make again (contracts/README.md, Mixer: regenerate) */
         MixRegenerate: {
-            /** @description the mix's current revision */
+            /** @description the mix's revision as read; an older one rebases on the latest (alpha.15 row 7), one ahead is 409 */
             base_revision: number;
             /** @description one clip, or stems of one song (one run serves them all; Via song only) */
             clips: components["schemas"]["MixId"][];
@@ -12371,7 +12373,7 @@ export interface components {
             mode: "mix" | "master" | "stems" | "send" | "takes";
             /** @description master only: the target (absent: the master's, else the reference's when it matches; null, alpha.13 row 7: none, as mixed, the reference match and limiters kept) */
             lufs?: components["schemas"]["MixLUFS"] | null;
-            /** @description send only: the sequence's name (absent: <mix>) */
+            /** @description send and takes: the sequence's and its takes' name (absent: <mix>); from 1.163 mix and master: the take's title (absent: <mix> · Mix or <mix> · Master); not for stems */
             name?: string;
         };
         /** @description from 1.149: the mix at a time; loudness is an estimate: a take's measured integrated loudness (Take facts) plus its level, no effects or pan law */

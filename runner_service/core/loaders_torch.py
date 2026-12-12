@@ -165,6 +165,15 @@ def hadamard(n: int, device: str, dtype: torch.dtype) -> torch.Tensor:
     return (h / n**0.5).to(device=device, dtype=dtype)
 
 
+@torch.no_grad()
+def int8_quantize(weight: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """(int8 [out, in], bf16 scale [out]) of a Linear weight: per-row absmax / 127, round half to even. The scale is
+    rounded to bf16 first, so dequantizing is exactly qweight * scale (tools/int8_export.py stores the same)."""
+    scale = (weight.abs().amax(dim=1).float() / 127).clamp(min=1e-12).to(torch.bfloat16)
+    q = (weight.float() / scale.float()[:, None]).round_().clamp_(-127, 127)
+    return q.to(torch.int8), scale
+
+
 class Int8Linear(nn.Module):
     """nn.Linear with an int8 weight and one bf16 scale per output row. `rot_group` (ConvRot, API 1.33: a community
     int8 build): the stored weight's input axis was rotated offline per group of 256 by the block Hadamard matrix H
@@ -185,10 +194,7 @@ class Int8Linear(nn.Module):
 
     @torch.no_grad()
     def quantize(self, weight: torch.Tensor) -> None:
-        # the scale is rounded to bf16 first, so dequantizing is exactly qweight * scale
-        scale = (weight.abs().amax(dim=1).float() / 127).clamp(min=1e-12).to(torch.bfloat16)
-        q = (weight.float() / scale.float()[:, None]).round_().clamp_(-127, 127)
-        self.qweight, self.scale = q.to(torch.int8), scale
+        self.qweight, self.scale = int8_quantize(weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         shape = x.shape
@@ -477,6 +483,11 @@ def load(
     fp8 = {name.rpartition(".")[0] for h in headers.values() for k, t in h.items()
            if t["dtype"].startswith("F8") and len(t["shape"]) == 2
            and (name := rename(k)) is not None and name.endswith(".weight")}  # fmt: skip
+    # plan 71: a stored int8 build (tools/int8_export.py): X.weight I8 + X.weight_scale, read as they are; not a file
+    # whose scale the pack's rename drops (LTX's DmitryDB ConvRot: its tensor_hook dequantizes the weight)
+    i8 = {name.rpartition(".")[0] for h in headers.values() for k, t in h.items()
+          if t["dtype"] == "I8" and len(t["shape"]) == 2 and f"{k}_scale" in h and rename(f"{k}_scale") is not None
+          and (name := rename(k)) is not None and name.endswith(".weight")}  # fmt: skip
     for parent_name, parent in list(module.named_modules()):
         for child_name, child in list(parent.named_children()):
             name = f"{parent_name}.{child_name}" if parent_name else child_name
@@ -484,10 +495,12 @@ def load(
                 if name in bake:
                     raise RunError(f"LoRA bake is not available on fp8 weights ({name}): use adapter mode")
                 setattr(parent, child_name, Fp8Linear(child))
-            elif type(child) is nn.Linear and quantize(name):
+            elif type(child) is nn.Linear and (quantize(name) or name in i8):
                 # a delta added to a rotated weight would apply as (B A) H: wrong, so it fails as on fp8
                 if (group := rotated(name)) and name in bake:
                     raise RunError(f"LoRA bake is not available on int8 ConvRot weights ({name}): use adapter mode")
+                if name in i8 and name in bake:
+                    raise RunError(f"LoRA bake is not available on stored int8 weights ({name}): use adapter mode")
                 setattr(parent, child_name, Int8Linear(child, group))
     modules = dict(module.named_modules())
     wanted = {p: {k for k in h if rename(k) is not None} for p, h in headers.items()}
@@ -505,6 +518,8 @@ def load(
                     raise KeyError(f"{path.name}: {key} has no place in {type(module).__name__}")
                 if hook is not None:
                     tensor = hook(name, tensor)
+                if owner_name in i8 and attr in ("weight", "weight_scale"):
+                    attr = "scale" if attr == "weight_scale" else "qweight"  # a stored int8 build, as it is
                 # an Fp8Linear's weight and scale stay as stored; a stored int8 build's scale is [out] bf16
                 if isinstance(owner, Fp8Linear) and attr in ("weight", "scale"):
                     attr = "qweight" if attr == "weight" else "scale"

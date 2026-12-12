@@ -76,7 +76,7 @@ func TestRegenerate(t *testing.T) {
 		want int
 		why  string
 	}{
-		{ask(map[string]any{"base_revision": 2}), 409, "mix changed since you opened it (now revision 1)"},
+		{ask(map[string]any{"base_revision": 2}), 409, "mix changed since you opened it (now revision 1)"}, // a revision ahead
 		{ask(map[string]any{"to": 12}), 422, "Range 3-90 s"},
 		{ask(map[string]any{"from": nil, "to": nil}), 422, "Range 3-90 s"},
 		{ask(map[string]any{"from": 28, "to": 32}), 422, "Outside the clip"},
@@ -163,6 +163,9 @@ func TestRegenerate(t *testing.T) {
 		t.Fatal(d)
 	}
 	edit(map[string]any{"take_id": drums}, 2, 200)
+	if d := detail(ask(map[string]any{"base_revision": 2, "clips": []string{"c5"}}), 409); d != "That clip changed." {
+		t.Fatal(d) // alpha.15 row 7: the version switched since base_revision
+	}
 	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 3}, 200)
 	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 4}, 200)
 	if n := len(e.call(userA, "GET", base, nil, 200)["doc"].(map[string]any)["tracks"].([]any)[1].(map[string]any)["clips"].([]any)); n != 1 {
@@ -210,8 +213,54 @@ func TestRegenerate(t *testing.T) {
 	}
 	e.call(userA, "DELETE", regen+"/"+r["id"].(string), nil, 204)
 
-	// takes 2: one failing leaves the other running, which places; a chain that fails stops the other take
-	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 6, "clips": []string{"c3"}, "takes": 2}), 202)
+	// alpha.15 row 7: an older revision rebases on the latest; its clip gone or its range off the clip there is a 409
+	for _, c := range []struct {
+		body map[string]any
+		why  string
+	}{
+		{ask(map[string]any{"base_revision": 5}), "That clip is gone."},
+		{ask(map[string]any{"clips": []string{"c3"}, "from": 28, "to": 32}), "Outside the clip"},
+	} {
+		if got := detail(c.body, 409); got != c.why {
+			t.Fatalf("%v: %q, want %q", c.body, got, c.why)
+		}
+	}
+
+	// … or the clip moved or slipped since (its range now covers other music): 409; a left trim that keeps the music is fine
+	ops := func(rev float64, o ...map[string]any) {
+		t.Helper()
+		l := []any{}
+		for _, x := range o {
+			l = append(l, x)
+		}
+		e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": rev, "ops": l}, 200)
+	}
+	c3 := ask(map[string]any{"base_revision": 6, "clips": []string{"c3"}})
+	ops(6, map[string]any{"op": "clip_move", "id": "c3", "at": 1}) // moved: 7
+	if d := detail(c3, 409); d != "That clip changed." {
+		t.Fatal(d)
+	}
+	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 7}, 200)                                                // 8
+	ops(8, map[string]any{"op": "clip_trim", "id": "c3", "in": 2}, map[string]any{"op": "clip_move", "id": "c3", "at": 0}) // slipped: 9
+	c3["base_revision"] = 8
+	if d := detail(c3, 409); d != "That clip changed." {
+		t.Fatal(d)
+	}
+	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 9}, 200) // 10
+	ops(10, map[string]any{"op": "clip_trim", "id": "c3", "in": 2})         // a left trim: 11, the range's music kept
+	c3["base_revision"] = 10
+	g = e.call(userA, "POST", regen, c3, 202)
+	e.call(userA, "DELETE", regen+"/"+g["id"].(string), nil, 204)
+	c3["from"], c3["to"] = nil, nil // … but not the whole clip
+	c3["mode"] = "cover"
+	if d := detail(c3, 409); d != "That clip changed." {
+		t.Fatal(d)
+	}
+	e.call(userA, "POST", base+"/undo", map[string]any{"revision": 11}, 200) // 12
+
+	// takes 2 (asked at revision 1, rebased on 12): one failing leaves the other running, which places; a chain that
+	// fails stops the other take
+	g = e.call(userA, "POST", regen, ask(map[string]any{"base_revision": 1, "clips": []string{"c3"}, "takes": 2}), 202)
 	two := g["run_ids"].([]any)
 	e.relay()
 	e.emit(userA, session, two[0].(string), "status", 1, map[string]any{"status": "failed", "host": "fake", "error": "out of memory"})
@@ -221,7 +270,7 @@ func TestRegenerate(t *testing.T) {
 	finish(two[1].(string), map[string]any{"duration_s": 30.0, "sample_rate": 48000, "channels": 2})
 	r = e.call(userA, "GET", base, nil, 200)["regens"].([]any)[0].(map[string]any)
 	finish(r["run_ids"].([]any)[2].(string), stems(30)...)
-	if m = e.call(userA, "GET", base, nil, 200); m["revision"].(float64) != 7 || len(m["regens"].([]any)) != 0 {
+	if m = e.call(userA, "GET", base, nil, 200); m["revision"].(float64) != 13 || len(m["regens"].([]any)) != 0 {
 		t.Fatal(m["revision"], m["regens"])
 	}
 

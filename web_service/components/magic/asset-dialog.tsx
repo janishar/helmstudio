@@ -27,7 +27,7 @@ import { assetMenu, viewMenu, type Act } from "@/components/magic/menus";
 import { ChipPop, VariantField, useModelList, useVariant } from "@/components/magic/request";
 import { SheetBoxes, useDraft } from "@/components/magic/sheet-spec";
 import { bare, kindSpec } from "@/lib/magic-sheet";
-import { message } from "@/lib/api";
+import { message, type S } from "@/lib/api";
 import { useVoice, useVoices } from "@/lib/library";
 import {
   ASSET_KIND_CLS,
@@ -303,20 +303,22 @@ function Body({
   );
   const failed = runs.findLast((r) => r.status === "failed" && !r.takes.length);
   const making = running.some((r) => isSheet(r.view));
-  const st = useImageSetup(a, x.kind, kinds);
+  // API 1.163: the sheet's own settings (its take's model, size and params; its drawn spec's detail) until changed here
+  const sheet = sheetTake(x);
+  const takeOf = useTakes(x.sheet);
+  const st = useImageSetup(a, x.kind, kinds, sheet ? takeOf(sheet) : undefined);
   const { images, image, w, h, runOff } = st;
   const free = x.kind === "freeform";
   // API 1.125: Reference off: the views from their prompts only, not the first sheet picture (the sheet stays)
   const [noRef, setNoRef] = useState(false);
   // a sheet view full screen (the media viewer: Esc closes, the arrows step through the sheet)
   const [full, setFull] = useState<number | null>(null);
-  const takeOf = useTakes(x.sheet);
   const fullTake = full != null ? takeOf(x.sheet[full]) : null;
   // the big one: the picked thumb, else the sheet picture, else the first view
   const [picked, setPicked] = useState<string | null>(null);
   const big =
     (picked && x.sheet.includes(picked) ? picked : undefined) ?? sheetTake(x) ?? x.sheet[0];
-  const [detail, setDetail] = useState("");
+  const [detail, setDetail] = useState(() => (sheet && x.specs?.[sheet]?.detail) || "");
   const [named, setNamed] = useState("");
   // plan 52: Add picture's prompt (a freeform asset)
   const [prompt, setPrompt] = useState("");
@@ -331,7 +333,8 @@ function Body({
   };
   // API 1.128: the boxes the next sheet is made by: its own, else studio's draft from the scenes, else the default
   const { draft, fetchDraft } = useDraft(a.board, x);
-  const spec = free ? undefined : (x.spec ?? draft ?? kindSpec(x.kind));
+  const drawn = sheet ? x.specs?.[sheet] : undefined; // a sheet made before 1.163 kept its boxes only there
+  const spec = free ? undefined : (x.spec ?? (drawn && bare(drawn)) ?? draft ?? kindSpec(x.kind));
   const bigSpec = big ? x.specs?.[big] : undefined;
   const makeSheet = () =>
     a.views?.(x.id, [], {
@@ -821,15 +824,31 @@ function UsedIn({ act: a, x, onOpen }: { act: Act; x: Asset; onOpen: (block: str
 
 /** Make views' model (API 1.89), size, variant and precision (API 1.98) for an asset of a kind: the board's picks,
  * else studio's size (sheetSize), the workflow's own variant and the precision the variant loads at (the workflow's
- * default when it can); the model the user's pick, else a real one (Echo, env fake, only when it is the only one). */
-function useImageSetup(a: Act, kind: AssetKind, kinds: Kinds | null) {
+ * default when it can); the model the user's pick, else a real one (Echo, env fake, only when it is the only one).
+ * API 1.163: an asset's sheet take sets them all (its model, size, variant and precision) until changed here. */
+function useImageSetup(a: Act, kind: AssetKind, kinds: Kinds | null, sheet?: S<"Take"> | null) {
   const d = a.doc;
   const images = kindOf(kinds, "image")?.models ?? [];
+  const made = sheet?.made_with;
   const [pick, setPick] = useState("");
   const image =
-    images.find((m) => m.workflow_id === pick) ?? images.find((m) => m.env !== "fake") ?? images[0];
-  const [vp, setVp] = useState(() => readPick(a.board));
+    images.find((m) => m.workflow_id === (pick || made?.workflow_id)) ??
+    images.find((m) => m.env !== "fake") ??
+    images[0];
+  const [own, setOwn] = useState(false);
+  const [mine, setVp] = useState(() => readPick(a.board));
+  const text = (v: unknown) => (typeof v === "string" ? v : undefined);
+  const vp: ViewsPick =
+    !own && made && sheet?.width && sheet.height
+      ? {
+          ...mine,
+          size: { ...mine.size, [kind]: [sheet.width, sheet.height] },
+          variant: text(made.inputs[VARIANT]),
+          precision: text(made.inputs[PRECISION]),
+        }
+      : mine;
   const keep = (p: ViewsPick) => {
+    setOwn(true);
     setVp(p);
     savePick(a.board, p);
   };

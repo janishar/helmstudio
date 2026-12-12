@@ -206,7 +206,7 @@ class ModelRef:
         (ACE-Step's 2B base beside the 2B turbo): never loaded, so 0 GB in the memory plan."""
         if self.variant not in self.pack.component(component).get("variants", [self.variant]):
             return []
-        return component_files(self.pack, self.owner(component), component)
+        return component_files(self.pack, self.owner(component), component, self.precision_of(component))
 
     def folder(self, component: str | None = None) -> Path:
         """The variant's model folder (with `component`: the folder of the variant owning its files, or the
@@ -293,18 +293,31 @@ def owns_copy(pack: Pack, variant: str, component: str) -> bool:
                for g in ([globs] if isinstance(globs, str) else globs) for p in root.glob(g))  # fmt: skip
 
 
-def component_globs(pack: Pack, variant: str, component: str) -> list[str]:
-    """model.yaml `files` of a component (a glob or a list of globs), or the variant's own `files` for it (a variant
-    whose file sits in another variant's folder under another name: LTX dev's transformer)."""
+def _entries(pack: Pack, variant: str, component: str) -> list:
+    """model.yaml `files` of a component (a glob, a precision → glob map, or a list of them), or the variant's own
+    `files` for it (a variant whose file sits in another variant's folder under another name: LTX dev's
+    transformer). A map holds one file's alternatives (plan 72: {int8: the pre-quantized file, bf16: the original})."""
     g = pack.spec["variants"][variant].get("files", {}).get(component) or pack.component(component)["files"]
-    return [g] if isinstance(g, str) else g
+    return [g] if isinstance(g, (str, dict)) else g
 
 
-def component_files(pack: Pack, variant: str, component: str) -> list[Path]:
+def component_globs(pack: Pack, variant: str, component: str) -> list[str]:
+    """Every glob of a component's files, each alternative of a map included."""
+    return [g for e in _entries(pack, variant, component) for g in (e.values() if isinstance(e, dict) else [e])]
+
+
+def component_files(pack: Pack, variant: str, component: str, precision: str = "bf16") -> list[Path]:
     """The files of a component in a variant's folder (or the component's own `dir`: a model of its own the family
-    loads, as MiniMax's prompt enhancer), sorted per glob."""
+    loads, as MiniMax's prompt enhancer), sorted per glob. Of a map's alternatives: the precision's when present,
+    else bf16's, else the first present (an int8 file at int4 or bf16 then fails its load: core/loaders_mlx.py)."""
     root = place(pack.component(component).get("dir") or pack.spec["variants"][variant]["dir"])
-    return [p for g in component_globs(pack, variant, component) for p in sorted(root.glob(g))]
+    out = []
+    for e in _entries(pack, variant, component):
+        if isinstance(e, dict):
+            order = [e[k] for k in dict.fromkeys([precision, "bf16", *e]) if k in e]
+            e = next((g for g in order if any(root.glob(g))), order[0])
+        out += sorted(root.glob(e))
+    return out
 
 
 def header(path: Path) -> dict:
@@ -358,6 +371,8 @@ def size_gb(pack: Pack, key: tuple, files: tuple[Path, ...]) -> tuple[float, flo
                 linear = attr == "weight" and len(t["shape"]) == 2
                 if linear and t["dtype"].startswith("F8"):  # an Fp8Linear: + an fp32 scale per row
                     total += numel * 2 if name.startswith(dense) else numel + t["shape"][0] * 4
+                elif linear and t["dtype"] == "U32":  # stored MLX-quantized (plan 72): as it is
+                    total += numel * 4
                 elif linear and quantized(spec, precision, module):
                     if pack.runtime == "mlx":
                         total += numel * (8 if precision == "int8" else 4) // 8 + numel // QUANT_GROUP * 4
@@ -650,7 +665,13 @@ def _nodes(stages: dict, family: str | None, code: str, pack: Pack | None, modul
             raise ValueError(f"{schema['kind']}: sound must be music, sound or voice, on a stage with an Audio output")
         if audio and (sound := stage.get("sound") or (pack.spec.get("sound") if pack else None)):
             schema["sound"] = sound
-        if pack and (need := list(dict.fromkeys(c for c in (*uses, *extra) if c in addons(pack)))):
+        # an add-on only some values of a param ask for (Ideogram's steps 8 and 4: TurboTime) is never the node's own
+        by_value = {c for p in schema["params"] for cs in (p.get("addons") or {}).values() for c in cs}
+        by_value |= {c for p in schema["params"] for m in (p.get("addons_with") or {}).values()
+                     for cs in m.values() for c in cs}  # fmt: skip
+        if pack and (
+            need := list(dict.fromkeys(c for c in (*uses, *extra) if c in addons(pack) and c not in by_value))
+        ):
             schema["addons"] = need  # API 1.36: a run with the node needs them on its host
         if bad := value_addon_errors(schema, addons(pack) if pack else []):
             raise ValueError(f"{schema['kind']}: {bad}")

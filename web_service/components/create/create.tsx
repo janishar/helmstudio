@@ -56,12 +56,24 @@ import {
   RefChips,
   TextFields,
   canvasOf,
+  useAutoRef,
   choiceBypass,
   idOf,
   type KindModel,
 } from "@/components/create/form";
 import { TileWords, composerRow, composerSeg, tileClass } from "@/components/create/elements";
 import { FirstFrameTile, takeDrop, useRefUploads } from "@/components/create/refs";
+import {
+  BoxStage,
+  CaptionCard,
+  CaptionEditor,
+  draftText,
+  openDraft,
+  type Draft,
+} from "@/components/create/caption";
+import { cardText, isEdit, type Caption } from "@/lib/caption";
+import { swatchKey } from "@/lib/swatches";
+import { swatchHexes } from "@/components/create/swatches";
 import {
   MediaRows,
   mediaMenus,
@@ -269,6 +281,7 @@ import {
   presetHelp,
   pretty,
   ruleErrors,
+  optionRuleBlocks,
   toRaw,
   visible,
   type Field,
@@ -799,7 +812,8 @@ export function Create({
   );
   const machineList = useMemo(() => machines(hosts), [hosts]);
   const runOn = pinnedMachine(machineList, runOnHost);
-  const { allNeeds, needs, blocks, raws, valueBlocks, heldNeeds, heldBlock } = useAddonGates(
+  const capKey = all.find((f) => f.param.type === "text" && f.param.name === "caption")?.key;
+  const { allNeeds, needs, blocks, formBlocks, raws, valueBlocks, heldNeeds, heldBlock } = useAddonGates(
     workflow,
     modelList,
     all,
@@ -807,6 +821,7 @@ export function Create({
     pins,
     machineList,
     runOn,
+    !!capKey && String(held[capKey] ?? "").trim() !== "",
   );
   // a workflow with a Studio block shows exactly what it places (lib/studio.ts)
   const layout = useMemo(() => (workflow ? studioView(workflow, all) : null), [workflow, all]);
@@ -825,6 +840,8 @@ export function Create({
   // API 1.47 (contracts/README.md, Param rules): what studio would refuse, in red under its param before Generate,
   // which they block ("fix 2 problems"); an item field's line is its row's (MediaRows), studio's 422s after a send
   const rules = ruleErrors(workflow, all, raws, fields);
+  // an enum value its own rules refuse is greyed with why in its menu (Decode Full · too big), beside add-on blocks
+  const optionBlocks = optionRuleBlocks(workflow, all, raws, fields);
   const errors: Record<string, string> = { ...sentErrors };
   for (const r of rules) if (!r.text.startsWith(`${r.key}[`)) errors[r.key] ??= r.text;
   // a dialogue's script (API 1.32) and the rows it writes, which no editor of their own shows
@@ -985,6 +1002,24 @@ export function Create({
   const audio = media === "audio";
   // a drop or paste on the stage or the composer goes to the first image input
   const refField = imageInputs(fields)[0];
+  // plan 77 W14 (IdeogramAdvanced A1-A3): Ideogram's caption editor takes the inspector's column; Run sends the
+  // caption (Enhance off: the caption is the prompt) and the take keeps the typed prompt
+  const captionField = fields.find((f) => f.param.type === "text" && f.param.name === "caption");
+  // Settings' Colour and the caption's palette are one list (the runner puts Settings' over the caption's)
+  const swatchField = fields.find((f) => swatchKey(f.param));
+  const capPalette = swatchField ? swatchHexes(swatchField, raws[swatchField.key]) : [];
+  const [cap, setCap] = useState<Draft | null>(null);
+  const capIds = refField ? refIds(refField, raws[refField.key]) : [];
+  const capTake = useTakes(capIds);
+  const capRefs = capIds.map((id, i) => {
+    const t = capTake(id);
+    return {
+      label: `image ${i + 1}`,
+      size: t?.width && t.height ? `${t.width} × ${t.height}` : "",
+    };
+  });
+  const capCanvas = canvasOf(fields, raws, useAutoRef(fields, raws));
+  const capSize = capCanvas ? `${capCanvas.w} × ${capCanvas.h}` : "";
   const intoRefs = (dt: DataTransfer) =>
     !!refField &&
     takeDrop(
@@ -1318,8 +1353,31 @@ export function Create({
             .filter(Boolean)
             .join("\n") || null
       : null;
+  /** Puts an edited caption in its field (and bypasses Enhance) and closes the editor; the overrides, for a run. */
+  const keepCap = (raw: string) => {
+    const over: Record<string, Raw> = captionField ? { [captionField.key]: raw } : {};
+    const k = swatchField && swatchKey(swatchField.param);
+    const c = JSON.parse(raw) as Caption;
+    if (swatchField && k && !isEdit(c))
+      over[swatchField.key] = (c.style_description?.color_palette ?? []).map((h) => ({ [k]: h }));
+    if (all.some((f) => f.key === "enhance.bypass")) over["enhance.bypass"] = true;
+    Object.entries(over).forEach(([k, v]) => change(k, v));
+    setCap(null);
+    return over;
+  };
+  /** The Caption editor covers the Inspector: leaving it (a tab, All settings) keeps a valid caption in its field,
+   * not run; an invalid one stays open (false). */
+  const leaveCap = () => {
+    if (!cap || !captionField) return true;
+    const { raw, problems } = draftText(cap);
+    if (problems.length) return false;
+    keepCap(JSON.stringify(JSON.parse(raw)));
+    return true;
+  };
   /** Opens a field's inspector control (or the canvas picker) and moves focus to it. */
   const show = (key: string) => {
+    if (!leaveCap()) return;
+    setAsideView("settings");
     setDrawer(true);
     if (key !== "canvas") setOpenKey(key);
     requestAnimationFrame(() => {
@@ -1518,10 +1576,13 @@ export function Create({
   async function send(
     w: S<"Workflow">,
     fields: Field[],
+    /** values set in the same click, ahead of the form's state (the caption editor's Run) */
+    over: Record<string, Raw> = {},
   ): Promise<{ ids: string[]; error: string }> {
     const queuedIds: string[] = [];
     if (sending.current) return { ids: queuedIds, error: "Generate is already sending" };
-    const built = buildInputs(fields, raws);
+    const rs = { ...raws, ...over };
+    const built = buildInputs(fields, rs);
     // an unplaced seed still steps from the workflow's own value
     const seed = fieldsOf(w).find((f) => f.param.type === "seed");
     const queued = queueInputs(
@@ -1553,7 +1614,7 @@ export function Create({
         fields.find((f) => f.param.type === "text" && f.param.name === "text") ??
         fields.find((f) => f.param.type === "text");
       const title = prompt
-        ? String(raws[prompt.key] ?? "")
+        ? String(rs[prompt.key] ?? "")
             .trim()
             .slice(0, 60)
         : "";
@@ -1579,7 +1640,7 @@ export function Create({
       if ((w.studio?.count?.default ?? 1) > 1 && queuedIds.length > 1)
         setVariations({ runs: queuedIds, kept: [] });
       setReuseNote("");
-      draftSent(prompt ? raws[prompt.key] : undefined, sid, sideOf(workflow));
+      draftSent(prompt ? rs[prompt.key] : undefined, sid, sideOf(workflow));
       return { ids: queuedIds, error: "" };
     } catch (err) {
       // CD17: a stale pick on an off model (409 `<Title> is off`): Turn on, then this Generate again
@@ -2793,7 +2854,19 @@ export function Create({
         {added && <AddedNote {...added} />}
         {offToast.node}
 
-        {spanField && sourceSet && sourceView ? (
+        {cap && !isEdit(cap.c) && capCanvas ? (
+          <BoxStage
+            d={cap}
+            setD={(f) => setCap((d) => d && f(d))}
+            w={capCanvas.w}
+            h={capCanvas.h}
+            image={
+              shownTake?.kind === "image"
+                ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                : undefined
+            }
+          />
+        ) : spanField && sourceSet && sourceView ? (
           source?.param.accepts?.includes("video") ? (
             <SourceStage
               span={spanField}
@@ -3047,7 +3120,16 @@ export function Create({
         )}
         {/* music and sound show the plan in the drawer (docs/mock/CreateMusicSound.dc.html frame 1) */}
         {shown && shownWorkflow && !["music", "sound"].includes(kindOf(shownWorkflow) ?? "") && (
-          <ResolvedTexts run={shown} workflow={shownWorkflow} />
+          <ResolvedTexts
+            run={shown}
+            workflow={shownWorkflow}
+            // A1: the take's Magic prompt opens the caption editor with what Enhance wrote
+            onEdit={
+              captionField && shown.workflow_id === workflow?.id
+                ? (text) => setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0, capPalette))
+                : undefined
+            }
+          />
         )}
 
         {!!items.length && !(shownStills && items.length === 1) && (
@@ -3161,7 +3243,8 @@ export function Create({
               )}
             </div>
             <div className="flex items-center gap-2.5 overflow-x-auto p-0.5">
-              {failed.count > 0 && (
+              {/* one failed run is its tile alone; from two, one chip clears them (docs/mock/ErrorStates.dc.html c3) */}
+              {failed.count > 1 && (
                 <button
                   type="button"
                   className="chip danger h-chip-sm shrink-0"
@@ -3654,7 +3737,7 @@ export function Create({
                   greyed={lacks.chips}
                   off={offChips}
                   versions={(f, o) => versionRow(modelList, runOn, f, o, allNeeds)}
-                  blocks={blocks}
+                  blocks={formBlocks}
                   valueBlocks={valueBlocks}
                   stage1={stage1}
                   runOn={
@@ -3831,14 +3914,41 @@ export function Create({
                   type="button"
                   role="tab"
                   aria-selected={asideView === v}
-                  onClick={() => setAsideView(v)}
+                  onClick={() => leaveCap() && setAsideView(v)}
                 >
                   {v === "settings" ? "Settings" : "Take"}
                 </button>
               ))}
             </div>
           )}
-          {shownTake && !code && asideView === "take" ? (
+          {cap && captionField ? (
+            <CaptionEditor
+              d={cap}
+              setD={(f) => setCap((d) => d && f(d))}
+              refs={capRefs}
+              size={capSize}
+              image={
+                shownTake?.kind === "image"
+                  ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                  : undefined
+              }
+              runText="Run"
+              onCancel={() => setCap(null)}
+              onRun={(raw) => {
+                const over = keepCap(raw);
+                if (
+                  workflow &&
+                  !blocked &&
+                  !notDownloaded &&
+                  !runOnOffline &&
+                  !heldBlock &&
+                  !noRunner &&
+                  !down
+                )
+                  void send(workflow, fields, over);
+              }}
+            />
+          ) : shownTake && !code && asideView === "take" ? (
             <TakePanel
               take={shownTake}
               onStar={() => void star(shownTake)}
@@ -3896,9 +4006,39 @@ export function Create({
                 (workflow?.source === "mine" ? undefined : workflow?.title)
               }
               voice={audio ? voiceCtx : undefined}
-              blocks={blocks}
-              valueBlocks={valueBlocks}
+              blocks={formBlocks}
+              valueBlocks={{ ...optionBlocks, ...valueBlocks }}
               addonOwner={modelList?.models.find((m) => m.family === workflow?.family)?.title}
+              addonModel={workflow?.family}
+              stageImage={
+                shownTake?.kind === "image"
+                  ? safeUrl(shownTake.thumb_url ?? shownTake.url)
+                  : undefined
+              }
+              captionCard={(f) => {
+                const raw = String(raws[f.key] ?? "");
+                return (
+                  <CaptionCard
+                    key={f.key}
+                    text={cardText(raw)}
+                    set={!!raw.trim()}
+                    onOpen={() =>
+                      setCap(
+                        openDraft(
+                          raw,
+                          shown?.workflow_id === workflow?.id
+                            ? shown?.resolved?.texts?.["enhance.text"]
+                            : undefined,
+                          texts[0] ?? "",
+                          capRefs.length > 0,
+                          capPalette,
+                        ),
+                      )
+                    }
+                    onReset={() => change(f.key, "")}
+                  />
+                );
+              }}
             />
           )}
           {asideView === "take" && shownTake && !code ? null : (
@@ -4503,7 +4643,16 @@ export function stepReport(text: string): { line: string; rows: [string, string]
 
 /** The texts the runner wrote that the user did not (`Run.resolved.texts`: an enhancer's prompt), each under its
  * node's title, one line until opened (docs/mock/CreateEnhance.dc.html); a step's run report as its stats. */
-function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> }) {
+function ResolvedTexts({
+  run,
+  workflow,
+  onEdit,
+}: {
+  run: Run;
+  workflow: S<"Workflow">;
+  /** an Enhance caption's Edit (Ideogram, IdeogramAdvanced A1): opens the caption editor with it */
+  onEdit?: (text: string) => void;
+}) {
   return Object.entries(run.resolved?.texts ?? {}).map(([path, text]) => {
     const node = path.split(".")[0];
     const title = workflow.node_schemas[workflow.nodes[node]?.kind]?.title ?? node;
@@ -4540,7 +4689,19 @@ function ResolvedTexts({ run, workflow }: { run: Run; workflow: S<"Workflow"> })
             {title}
             <Info>What it wrote and the model drew from; the take keeps your prompt.</Info>
           </span>
-          <span className="min-w-0 truncate text-[var(--t1b)]">{text}</span>
+          <span className="min-w-0 grow truncate text-[var(--t1b)]">{text}</span>
+          {onEdit && path === "enhance.text" && (
+            <button
+              type="button"
+              className="chip sm bevel shrink-0"
+              onClick={(e) => {
+                e.preventDefault();
+                onEdit(text);
+              }}
+            >
+              Edit
+            </button>
+          )}
         </summary>
         <p className="mt-2 whitespace-pre-wrap text-[var(--t1b)]">{text}</p>
       </details>

@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "torch",
+  "published_at": "2026-12-11T10:00:00Z",
+  "published_by": "runner torch 0.3.0",
+  "models": [
+    {
+      "id": "ideogram-4.6",
+      "family": "ideogram-4-6",
+      "title": "Ideogram 4.6",
+      "media": [
+        "image"
+      ],
+      "runtimes": [
+        {
+          "runtime": "torch",
+          "env": "torch",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "addons": [
+        {
+          "component": "magic_prompt",
+          "title": "Magic prompt",
+          "tag": "magic_prompt_lora",
+          "help": "Ideogram's magic prompt LoRA (2.7 GB). Enhance rewrites the prompt with it on this machine; without it Enhance is off.",
+          "dir": "Ideogram-4.6-dev",
+          "presence": "present",
+          "bytes": 2924571744,
+          "source": {
+            "repo": "ideogram-ai/Ideogram-4.6-dev",
+            "revision": "3293483fef40536b15b2edbb9696ecb870432493",
+            "allow_patterns": [
+              "magic_prompt_lora/*"
+            ],
+            "licence": "ideogram-4-6-non-commercial",
+            "must_accept": true,
+            "gated": true,
+            "bytes": 2936008625
+          }
+        },
+        {
+          "component": "turbotime",
+          "title": "TurboTime",
+          "tag": "LoRA · community",
+          "help": "A community LoRA for 8 and 4 steps (akhaliq/Ideogram-4.6-dev-TurboTime, 0.93 GB).",
+          "dir": "Ideogram-4.6-TurboTime",
+          "presence": "missing",
+          "bytes": 0,
+          "source": {
+            "repo": "akhaliq/Ideogram-4.6-dev-TurboTime",
+            "revision": "a7d162818ee7f92a3f5a44dbc91aaad69a9cccdb",
+            "allow_patterns": [
+              "ideogram_4_6_turbotime_transfer.safetensors",
+              "NOTICE.txt"
+            ],
+            "licence": "ideogram-4-6-non-commercial",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 927013978
+          }
+        }
+      ],
+      "variants": [
+        {
+          "id": "dev",
+          "presence": "present",
+          "bytes": 37978444875,
+          "precisions": [
+            "bf16",
+            "int8"
+          ],
+          "title": "Dev",
+          "dir": "Ideogram-4.6-dev",
+          "source": {
+            "repo": "ideogram-ai/Ideogram-4.6-dev",
+            "revision": "3293483fef40536b15b2edbb9696ecb870432493",
+            "allow_patterns": [
+              "model_index.json",
+              "transformer/*",
+              "text_encoder/*",
+              "vae/*",
+              "tokenizer/*",
+              "scheduler/*"
+            ],
+            "licence": "ideogram-4-6-non-commercial",
+            "must_accept": true,
+            "gated": true,
+            "bytes": 35032658905
+          },
+          "components": [
+            {
+              "component": "transformer",
+              "from_variant": "dev",
+              "precisions": [
+                "bf16",
+                "int8"
+              ],
+              "stored": "bf16",
+              "bytes": 18563379880
+            },
+            {
+              "component": "text_encoder",
+              "from_variant": "dev",
+              "precisions": [
+                "bf16",
+                "int8"
+              ],
+              "stored": "bf16",
+              "bytes": 16289676216
+            },
+            {
+              "component": "vae",
+              "from_variant": "dev",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 168121390
+            }
+          ],
+          "memory": [
+            {
+              "precision": "bf16",
+              "peak_gb": 25.49,
+              "components": [
+                {
+                  "component": "magic_prompt",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 1.94,
+                  "unloads_after": true
+                },
+                {
+                  "component": "text_encoder",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 15.17,
+                  "unloads_after": true
+                },
+                {
+                  "component": "transformer",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 17.29
+                },
+                {
+                  "component": "vae",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 0.16
+                }
+              ],
+              "planned_at": {
+                "mp": 1.0486,
+                "frames": 0
+              }
+            },
+            {
+              "precision": "int8",
+              "peak_gb": 17.13,
+              "components": [
+                {
+                  "component": "magic_prompt",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 1.94,
+                  "unloads_after": true
+                },
+                {
+                  "component": "text_encoder",
+                  "variant": "dev",
+                  "precision": "int8",
+                  "gb": 8.7,
+                  "unloads_after": true
+                },
+                {
+                  "component": "transformer",
+                  "variant": "dev",
+                  "precision": "int8",
+                  "gb": 8.93
+                },
+                {
+                  "component": "vae",
+                  "variant": "dev",
+                  "precision": "bf16",
+                  "gb": 0.16
+                }
+              ],
+              "planned_at": {
+                "mp": 1.0486,
+                "frames": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

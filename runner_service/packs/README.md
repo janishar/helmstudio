@@ -207,7 +207,11 @@ Keys the core understands; anything else is ignored:
   components' precisions in this variant: `transformer: [fp8]`), `devices` (`[cuda]`: a runner on another device
   never publishes it) and `sources` (`[{repo, revision, allow_patterns, gated?, bytes?, dir?}]`, more repos fetched after
   `source` into the same `dir`: weights from the community repo, configs from the official one; with `dir`, into
-  that folder instead: a component's own `dir`, as MiniMax H3 Image's prompt enhancer).
+  that folder instead: a component's own `dir`, as MiniMax H3 Image's prompt enhancer). From plan 73: `links`
+  (`{<path>: <target relative to the link's folder>}`: made by a download as relative symlinks, the source's files
+  under them not fetched, when the target is fetched by the same plan or already complete in the same models folder;
+  else the files are fetched: MiniMax H3's FL2VA parts into Ref2VA, H3 Image's text encoder into H3's) and `stored`
+  (`{<component>: <dtype>}`, the dtype its source holds: the models key's `stored` while the files are off disk).
 - **`components.<name>`**: `files` (a glob, or a list of globs: one component may take keys from several files),
   `dtype` (`bf16` | `fp16` | `fp32`, default bf16; `stored` keeps each tensor's own dtype, MLX and torch: MiniMax's
   float32 tensors), `precision` (default `[bf16]`; `int8`, and `int4` on MLX; `fp32` from API 1.20, a component that

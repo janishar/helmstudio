@@ -54,6 +54,8 @@ The app speaks in short, plain words. It is a tool, not a host: no greetings, no
 
 **State and kind colours** (plan 62, RedesignTokens 5.3). Tokens with a parchment value each, every pair 4.5:1 or more on `s1`–`s3`; no hex literals in components. State: `warn` (waiting, warnings), `bad` (failed, danger; coral folds into it), `stale` (out of date), `linked` (tied), `agent` (the Assistant's mark), `ok` (on, healthy: the Settings nav's on dot; plan 62 P5). Kind: `kind-video`, `kind-image`, `kind-voice` (pink since plan 62, was amber), `kind-music`, `kind-sound`, each with `on-kind-*` text. A take card shows its kind as an 8px dot; a Magic block and a Timeline clip as a 3px edge on `s3` (RedesignCards 2.1).
 
+**Waveform look** (plan 76, WaveformLook; not built). Two looks, a setting per device: **Wave** (the default, Audacity's) and **Bars** (today's). Wave draws one column per pixel, edge to edge, linear, centred on zero: the slice's signed min to max in the peak tone, −RMS to +RMS over it in the RMS tone. Both tones come from the waveform's own colour (no new tokens): peak `color-mix(C 60%, #000)`, RMS `color-mix(C 70%, #fff)`; on a coloured Mixer pill, white at 50% and 92%. Not played yet: the whole wave at 40% (Mixer 55%).
+
 **Accents.** `a1` means image work and the primary action: the Generate key, the focus ring, a pressed choice, the selected take, a star, the Toggle's on track. `a2` means video and audio work: a video or audio workflow's key, the selected sound tile, running status, upload bars. Text on them is `on1` / `on2`, never literal white. Use one accent per control; never place the two keys side by side.
 
 **Focus** (plan 62, RedesignShell 3.4). Text fields (`in`, `sf`, the prompt, the composer, `textarea`) show an inset 1.5px `a1` line and a 4px `a1` glow at 18%. Every other control (a button, link, field, a tabindex 0 element, an element with a control's role) shows a solid 2px `a1` ring 2px outside it on key focus (`:focus-visible`). Nothing else ever shows an outline, ours or the browser's: audio, video, a dialog, the full-screen viewer, a container focused by script (owner, alpha.12 row 43: "i dont want broswer default ouline on any ui"). Magic's `t1` ring on takes is retired. On parchment the ring is 3.74:1 on `g`; in the dark themes 8:1 and more.
@@ -169,6 +171,7 @@ The components here are static renditions of the app's own classes in `component
   leftward (ffmpeg `wipeleft`, CSS `clip-path: inset`); a fade through black (the outgoing darkens over the first
   half, the incoming lights over the second, `filter: brightness`); the Shots lane's fade in and out; a morph's take
   as its own clip on the cut. No new control.
+- **Ideogram caption, boxes, sizes, decode** (plan 77 advanced, alpha.15 row 16; docs/mock/IdeogramAdvanced.dc.html A1–A7, ContextMenus frame 34; built 2026-12-11): CaptionEditor (Fields · JSON, text-to-image and edit captions, list rows, the box overlay on the stage), the large Size popup (ChipPopup), the Decode card (InspectorRow), the box and row menus (ContextMenu).
 - UpscaleDialog's peak bars (G17), ExportDialog's label and value rows (TD1), Sequences rows with a picture (TD2):
   see those pages. Dropped as built: G18 options as chips, G8 Fit ▾, Cards ↔, the `helm run` line for code shots.
 

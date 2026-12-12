@@ -220,6 +220,56 @@ the native MLX runner is host `mac`, env `mlx` (durable `runner-mac-mlx`, subjec
   a time in 52 GB: each stage evicts the one before (enhancer and text encoder `unloads_after`); a re-roll with the
   same prompt and references keeps the transformer + VAE and the cached encoding. A component's `precision` may be
   `fp32` from 1.20 (the VAE: registry components, hosts `resident`, `req.runner.unload`, openapi `Precision`).
+- **The ideogram-4-6 family (torch, API 1.165, alpha.15 row 16;** docs/plan/77-ideogram-pack.md**).** Workflow
+  `ideogram-4-6` (title `Ideogram 4.6`, action Edit), Ideogram 4.6 Dev: text-to-image, and an edit of up to 8
+  references when `encode.refs` is not empty. What differs from qwen-image: `enhance` (`ideogram-4-6/enhance`, plan 77
+  W3, bypassed in the template, quick chip `No enhance`; in `model`, `prompt`, `canvas`, `seed`; out `text`, `canvas`;
+  no params; `addons: [magic_prompt]`, the optional add-on **Magic prompt** (`magic_prompt_lora/` of the variant's
+  own repo, into the variant's folder: Ideogram's magic prompt LoRA and the language-model head, 2.7 GB): the LoRA on
+  the loaded text encoder, only while it generates, with the system prompts, chat template and sampling settings it
+  was trained with; without references two calls (a brief, then the JSON caption), with them one (the instruction
+  caption, the references shown to it); the answer is checked by the caption verifier, refused `enhance: the magic
+  prompt gave no caption` | `… gave no valid caption (<its first problem>)`; canvas `auto` without references: the
+  brief's aspect at the canvas's area, on the 16 px grid, replaces the canvas aspect; else the canvas passes through.
+  It samples with the run's seed on the device RNG. Runs on the host only: the hosted magic prompt and the Hive
+  safety filter are never shipped. `resolved.texts` `{"enhance.text": …}` as minimax-h3-image) · `canvas` (`ideogram-4-6/canvas`: `mode`
+  auto|fixed, `width` / `height` 256–8192 step 16, default 1024 × 1024; auto with references = the **first**
+  reference's **own** size (made at its size on the 32 px grid, at most 4096 × 4096 pixels, and resized back after
+  decode); without, `width` × `height`; `width` rules: at most 4096 × 4096 pixels, at most 6:1; the runner refuses the
+  same before anything loads) · `model` (`ideogram-4-6/model`: `variant` dev, `precision` int8 | bf16, default int8:
+  int8 quantizes the transformer and text encoder at load) → `encode` (`ideogram-4-6/encode`, in `model`, `prompt`;
+  `refs` rows 0–8 `{image: Image}`, mention `image {n}`, opened as RGB: alpha dropped; each reference on the 32 px
+  grid, all scaled down alike to fit 20,480 reference tokens (32 × 32 px each), a side under 256 px or wider than 6:1
+  refused `image <n>: under 256 px` | `wider than 6:1`; `palette` rows 0–16 `{hex: string}` (`#RRGGBB`, upper-cased,
+  `when: "len(refs) == 0"`: text-to-image only; with references, an @element's too, a rule refuses it
+  `encode: palette: text to image only, no references or @elements`; Create draws a rows param whose only item is a
+  7-character string as colour swatches: `+` the system colour picker, From image 5 colours by k-means in the browser,
+  the hex on hover, a swatch's right-click menu Remove `swatch.remove` and Copy hex `swatch.copy_hex`, tools/actions.json
+  `create`), which wraps a plain prompt into the model's
+  minimal JSON caption or sets a JSON prompt's `style_description.color_palette`; a prompt that is a JSON object is
+  checked by the official caption verifier, refused `encode: caption: <its first problem>`; at most 2048 prompt
+  tokens; from plan 77 W14 `caption` text default `""`, at most 20,000 characters: Ideogram's JSON caption (a
+  text-to-image caption, or with references an instruction caption), used instead of the prompt when not empty (the
+  palette merged into it as into a JSON prompt), checked the same way; Create's caption editor writes it and sends
+  `enhance.bypass` true with it; a take's prompt stays the typed one) → `sample` (`ideogram-4-6/sample`, in `model`,
+  `cond`, `canvas`, `seed`; `steps` enum `"12"` (default) | `"8"` | `"4"`: the official `V4_6_TURBO_12` preset (mu,
+  std, alpha) with that many steps, no CFG / negative prompt; `"8"` and `"4"` need the optional add-on **TurboTime**
+  (`addons: {"8": [turbotime], "4": [turbotime]}`; component `turbotime`, its own folder `Ideogram-4.6-TurboTime`:
+  akhaliq/Ideogram-4.6-dev-TurboTime, a community LoRA, r 128 on every block's attention, feed-forward and AdaLN
+  Linears, applied to the loaded transformer while it samples, never merged); the node itself needs no add-on; the
+  noise from a CPU generator) → `decode` (`ideogram-4-6/decode`; `snapback` bool default true, `when:
+  "len(encode.refs) > 0"`: when the image is the first reference's size, the pixels the edit did not change are
+  restored from it; `mode` enum `chunked` (default) | `full` | `tiled`, plan 77 W11: `full` the official VAE decode,
+  `chunked` the same pixels with the mid-block attention in chunks of 4096 queries (past 2K also the full-size levels
+  in row bands, the GroupNorm statistics taken over the whole tensor), `tiled` 1024 px tiles with 256 px overlaps
+  blended linearly; option lines their memory at 2K; a rule refuses `decode: Full · too big` over 2048 × 2048
+  pixels of `canvas`) → `output`. `encode.prompt` =
+  `enhance.text`, `sample.canvas` = `enhance.canvas`. No lora-stack, no ask workflow. Progress phases: `enhancing`,
+  `encoding`, `loading transformer`, `sampling`, `decoding`.
+  **Memory**: in sequence, as minimax-h3-image: `enhance` and `encode` are `alone`, enhance unloads the add-on and
+  encode the text encoder after themselves, so the text encoder and the transformer never sit together. **Licence**: Ideogram's non-commercial agreement (commercial
+  use only under US$1M revenue, no Model Service): the variant's source is gated and `must_accept`. A take's "Use in…"
+  offers `Edit · Ideogram 4.6` (action Edit, `encode.refs`).
 - **The minimax-h3 family (native, API 1.21, M7 pack 3;** docs/reference-notes/minimax-h3.md**).** MiniMax H3 video
   with sound, run by the native `h3` binary (h3.c, Metal; a pinned copy vendored in runner_service) as a **child
   process** of the runner of env `native` (host `mac`, Apple silicon only; the native runtime, below). One stage does
@@ -3647,8 +3697,9 @@ params:
    gives without them: `mode` → `fixed`; with no user rows its own `width` × `height` stay; with user rows, `width`
    and `height` → the auto size of the last user row's take (r = its width / height, `w = √(1024²·r)`: `round(w/32)·32`
    × `round(w/r/32)·32`, rounding half to even, as the runner), clamped to the params' `min` / `max`. A take whose
-   size studio does not know (it fails the image checks anyway) pins `mode` only. A `minimax-h3-image/canvas` on
-   `auto` (it follows the *first* row) is pinned only when there are no user rows: `mode` → `fixed`, its `width` ×
+   size studio does not know (it fails the image checks anyway) pins `mode` only. A `minimax-h3-image/canvas` or (API
+   1.165) `ideogram-4-6/canvas` on `auto` (it follows the *first* row: its aspect at the canvas's area, or its own
+   size) is pinned only when there are no user rows: `mode` → `fixed`, its `width` ×
    `height` stay (after user rows the first row is unchanged, so nothing is pinned). The pinned params are changed
    paths like the others (`inputs` / `typed`).
 3. **Prompts**: each mention becomes `<name>` followed by its tokens, space-separated (`Fox <image3> <image4>`;
@@ -4080,7 +4131,15 @@ another), `Mac only` (only mlx or native in `runtimes`: both run on Apple silico
   the Hub's file list gives sizes and LFS hashes (`total_bytes`); free space < remaining + 1 GiB fails `disk_full`.
   Free space is checked again every 256 MiB streamed (below the rest + 0.5 GiB: `disk_full`), and a file streamed past
   its listed size fails `network`. A file is never written through a symlinked folder of the variant's (`… is under a
-  symlinked folder: remove the link by hand`), nor under `.cache/` in any letter case; two listed paths equal but for
+  symlinked folder: remove the link by hand`), nor under `.cache/` in any letter case; (plan 73) model.yaml's
+  per-variant `links {<path>: <relative target>}` are made as relative symlinks once the files land, when the target
+  is fetched by the same plan or is already a complete folder (no unfinished download) inside the same models folder,
+  not through a link to another disk; the source's files under a link are then not fetched (MiniMax H3 Base:
+  FL2VA/{text_encoder, video_vae, audio_vae, tokenizer, processor} → ../Ref2VA/…; H3 Image Base: text_encoder →
+  ../MiniMax-H3/Ref2VA/text_encoder, else its own copy is fetched). A real folder at the path is the variant's own
+  copy and is fetched into; a dangling link there is removed (the link, never a target) and the files fetched; a
+  target outside the models folder fails the plan (`internal`). Presence reads through links; delete removes a link,
+  never what it points to; two listed paths equal but for
   case fail the plan (`… twice`); files under a linked folder are not a variant's own copy. Each file is checked
   against its LFS SHA-256 after it lands (else it is deleted and the job fails `hash_mismatch`);
   hashes are recorded (the manifest's `sha256`). **Licence**: `ModelDownload.accept_licence` must be true when
@@ -4202,8 +4261,9 @@ an **extra variant** of the pack. model.yaml per variant, all optional:
   `must_accept`, `gated` and `bytes` of the whole download are `source`'s. Published as the variant's `sources`.
 
 From API 1.34 (the Models screen's truth): each component of a variant in the models key carries `stored`, the dtype
-most of its weight bytes have on disk, read from its safetensors headers (absent while its files are on no disk of
-the host, or for a format that does not say: GGUF, packed 4-bit). GET /v1/studio/models passes it on (from the
+most of its weight bytes have on disk, read from its safetensors headers (while its files are on no disk of the host:
+model.yaml's per-variant `stored: {<component>: <dtype>}`, the dtype its source holds, so MiniMax H3 Base shows `bf16 ·
+int8 at load` before a download (plan 73), else absent; absent too for a format that does not say: GGUF, packed 4-bit). GET /v1/studio/models passes it on (from the
 freshest key that reports it) with the variant's `devices`. The screen derives everything from them: a variant's
 note is `Mac only` when its devices (else its model's runtimes' devices) hold mps and not cuda, `NVIDIA only` for
 cuda and not mps, none for both; its tags are the stored dtype, then each precision other than it as `<p> at load`
@@ -5447,7 +5507,7 @@ A sheet is a **spec**: boxes on one picture, each a pose or view of the asset si
 "make every sheet dynamic as per the context"). It replaces the fixed grids of 1.127 above; a sheet made before 1.128
 reads as its kind's default spec, which is that grid, so old panels cut the same boxes (no data migration).
 
-- **MagicSheetSpec** `{layout, boxes, found?, layout_off?}`; **MagicSheetBox** `{name, tags, pose, scene?, x, y, w,
+- **MagicSheetSpec** `{layout, boxes, found?, layout_off?, detail?}`; **MagicSheetBox** `{name, tags, pose, scene?, x, y, w,
   h}`. The boxes are rows, top to bottom, each left to right: a row's boxes are one height and fill the width, the rows
   fill the height. `w` and `h` are a quarter, a third, a half, two thirds, three quarters or the whole (studio snaps a
   value within 0.02 of one and stores the exact fraction, puts the boxes in reading order and sets `x` and `y` from the
@@ -5468,8 +5528,9 @@ reads as its kind's default spec, which is that grid, so old panels cut the same
   | `place` | place | ½: Wide, Reverse; ½: Key area, Plan |
 
 - **Where it lives.** `MagicAsset.spec`: the boxes of the asset's next sheet (the `asset` op's `set.spec`, snapped and
-  checked, `found` and `layout_off` dropped; null takes it off). `MagicAsset.specs`: studio's, each sheet take's spec
-  as drawn, by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
+  checked, `found`, `layout_off` and `detail` dropped; null takes it off; from 1.164 a first sheet that lands sets it, when
+  absent, to the boxes it was drawn in, so a redraw over any path keeps them). `MagicAsset.specs`: studio's, each sheet take's spec
+  as drawn (from 1.164 with `detail`, the Make views `detail` it was drawn with), by take id, kept while the take is on its sheet (an undo or restore that puts the take back puts its spec
   back). A new `kind` drops both (its sheets read as the new kind's default); a landing sheet's spec of another kind's
   layout is not kept. The agent view's asset carries `spec`. The defaults are `fixtures/magic/sheet-layouts.json`
   (studio's and the web's copies are checked against it).
@@ -6232,11 +6293,17 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   of the FX returns it feeds, no master: one WAV each in `stems.zip`), `send` (the stems as audio takes, then a new
   sequence: V1 a hold of the mix's length, each stem on its own audio track named as its track or group, at
   0:00). `lufs` (master only; −14, −16 or −9) overrides the master's target, null
-  (alpha.13 row 7) renders none (as mixed, the reference match and limiters kept); `name` (send only) the
-  sequence's (absent: the mix's name). 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
+  (alpha.13 row 7) renders none (as mixed, the reference match and limiters kept); `name` the sequence's and its
+  takes' (send, takes; absent: the mix's name), from 1.163 a mix's or master's take title (absent: `<mix> · Mix` or
+  `<mix> · Master`), never stems. 202 `MediaJob` (kind `mix`, `mix_id`, `revision`, `mode`). Refusals: 422
   `Nothing plays: add a clip, or unmute a track.`, `The reference take is gone.`, `A take this mix plays is gone or not
-  ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is for a
-  send`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job).
+  ready.`, `A sequence has at most 8 audio tracks; this mix sends <n>.` (send), `lufs is for a master`, `name is not for
+  stems`; 409 `no live host can export (ffmpeg)` and the open media jobs limit (as any media job). From 1.163 (alpha.15
+  row 8) the same request (revision, mode, lufs, name) while its render is queued or running answers that job (202) and
+  starts none (a second click); any other request renders on its own.
+- **Progress** (API 1.163): the runner reads ffmpeg's `out_time_us` on each pass (a master's match and loudness
+  passes, then each output) and sends `evt.media.progress` with `frames` the seconds rendered so far and `total` the
+  passes' whole seconds summed; studio keeps it as `MediaJob.progress` (`frames / total` the share done).
 - **Mute, solo and length**: a mix or master plays the audible tracks (not muted; soloed when any is); stems and send
   every unmuted one. Every output is the mix's length (its last clip's end) plus the longest ring-out of what plays
   (a reverb bus's room decay × size and pre-delay; a delay's or delay bus's last echo; a chorus bus's 30 ms), at
@@ -6256,8 +6323,8 @@ effect's filter in plan 64's Render mapping, the web engine's twin), the runner 
   (`verify`). Result: mix and master `{key: <prefix>mix.wav, bytes, etag, seconds}`; stems `{key:
   <prefix>stems.zip, bytes, etag}` (members `<name>.wav`, names `<n> <track name>` with `/ \ : * ? " < > |` as `-`);
   send `{stems: [{index, key: <prefix><i>.wav, bytes, etag, seconds}]}`.
-- **What it makes**: a mix or master: an audio take (source `mix`, sound `music`, title `<mix> · Mix` or `<mix> ·
-  Master`, `audio {duration_s, sample_rate 48000, channels 2, sections}` from the mix's sections, `parents` the takes
+- **What it makes**: a mix or master: an audio take (source `mix`, sound `music`, title `name`, else `<mix> · Mix` or
+  `<mix> · Master`, `audio {duration_s, sample_rate 48000, channels 2, sections}` from the mix's sections, `parents` the takes
   it read); stems: no take, `MediaJob.url` the ZIP signed once it succeeded; send: an audio take per stem (source
   `mix`, `<mix> · <track>`) and the sequence (the Timeline's rules and its 100 cap: when either refuses, the job fails
   with it and the stems stay in the Gallery), `MediaJob.timeline_id` its id.
@@ -6419,7 +6486,7 @@ it"; plan 66's "Decided by the owner").
   range the samples are the source's); a cover `ace-step-cover`; the fake `echo-repaint` stands in for both (a cover:
   its span the whole take). Several `clips` must be stems of one song (Via song only): one run and one split serve
   them all.
-- **Refusals**: 409 `mix changed since you opened it (now revision <n>)`; 409 `Can't regenerate: no runner that can make
+- **Refusals**: 409 `mix changed since you opened it (now revision <n>)` only for a `base_revision` ahead of the mix's; an older one is applied to the latest revision (alpha.15 row 7: its clips by id, its range checked there), and a clip gone or a range that no longer fits there since is 409 `That clip is gone.` / `Outside the clip` / `Clips out of line` (422 at the current revision); a clip that plays other music there than at `base_revision` (its version switched, moved or slipped: `at - in` changed; for the whole clip any of `at`, `in`, `out`) is 409 `That clip changed.`, a `base_revision` no longer kept the stale 409; 409 `Can't regenerate: no runner that can make
   regenerate is on; start the Mac's runner and ask again.`, `Can't regenerate: <ACE-Step XL turbo> is not on this Mac; download it in
   Models and ask again.` (the split's own, as Split stems). 422 `That clip is gone.`, `Music only` (a take of class
   voice or sound), `Range 3-90 s` (also a repaint without one), `Outside the clip`, `Source deleted` (Via song: the
@@ -6488,7 +6555,8 @@ it"; plan 66's "Decided by the owner").
 YuE2-3B writes a whole song from a style and lyrics, planning melody and chords as an ABC score first (owner,
 2026-12-09: "Approve, build it"; plan 69's decisions). Three workflows of the `yue2` family (registry, no schema
 change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by SheetSage2, then sung in a new style),
-`yue2-score` (Source: a YuE2 take; `score.abc` a `text` param, its `max` 65536: a text param has no lower cap).
+`yue2-score` (Source: a YuE2 take; `score.abc` a `text` param, its `max` 65536: a text param has no lower cap;
+`action` `Edit score`, so Create's model lists leave it out: reached by a take's Edit score… only; alpha.15 row 3).
 
 - **The score** (`Take.score` `TakeScore {url, bytes, plan}`, kind audio only): a YuE2 take made with Plan `full` or
   `melody`, every cover and every score render keeps the ABC it was planned from as a side file
@@ -6506,6 +6574,10 @@ change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by Sh
   without a score (422 `No score`); the run's first stage checks the ABC (the vendored `abc_tools.py`) and fails with
   a short reason (`Bar 12: 5 beats`). 409s as Split stems (`Can't render: …`). The same two 422s on POST …/runs for
   `yue2-score`.
+- **Length** (plan 75, registry, no schema change): `compose.seconds` (`float`, label Length, `auto: true`, 0 = Auto,
+  30 to 740, step 10) caps the run's song at `min(round(seconds × 25), 18500)` semantic tokens; Auto keeps the pack's
+  18,500 (about 12:20). A Length shorter than the words cuts the song there (the take is kept, logged `cut at cap`);
+  no refusal rule. All three workflows carry it on their compose node.
 - **Covers**: `yue2-cover` with a Source over 6 min is 422 `Source over 6:00` (POST …/runs, and the Mixer's cover).
   Its first stage `yue2/transcribe` (Source, `plan` melody (default) or full) writes the Source's melody (full: with its
   chords) as a score with SheetSage2, the family's optional add-on `covers` (Optional add-ons: the node's `addons`;

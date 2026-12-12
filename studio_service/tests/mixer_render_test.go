@@ -44,12 +44,12 @@ func TestMixRender(t *testing.T) {
 	e.mediaHost(0)
 	render(map[string]any{"revision": 1, "mode": "mix"}, 409)
 	render(map[string]any{"revision": 2, "mode": "mix", "lufs": -14}, 422)
-	render(map[string]any{"revision": 2, "mode": "master", "name": "x"}, 422)
+	render(map[string]any{"revision": 2, "mode": "stems", "name": "x"}, 422)
 	render(map[string]any{"revision": 2, "mode": "bounce"}, 422)
 	e.call(userB, "POST", base+"/render", map[string]any{"revision": 2, "mode": "mix"}, 404)
 
 	// a master: the takes it reads once each (the reference last), the graph with its placeholders
-	job := render(map[string]any{"revision": 2, "mode": "master", "lufs": -16}, 202)
+	job := render(map[string]any{"revision": 2, "mode": "master", "lufs": -16, "name": "Hill final"}, 202)
 	if job["kind"] != "mix" || job["mode"] != "master" || job["revision"].(float64) != 2 || job["mix_id"] != mix["id"] {
 		t.Fatal(job)
 	}
@@ -75,10 +75,29 @@ func TestMixRender(t *testing.T) {
 		!strings.Contains(strings.Join(m.Outputs[0].Args, " "), "{match},{loudness},alimiter") {
 		t.Fatalf("%+v", command)
 	}
+	// alpha.15 row 8: the same request while it renders answers that job (a second click starts no render); a request
+	// that differs (lufs, name, a Send to Timeline's mix) renders on its own
+	if again := render(map[string]any{"revision": 2, "mode": "master", "lufs": -16, "name": "Hill final"}, 202); again["id"] != job["id"] {
+		t.Fatal(again)
+	}
+	others := map[string]bool{job["id"].(string): true}
+	for _, body := range []map[string]any{{"revision": 2, "mode": "master", "lufs": -14, "name": "Hill final"},
+		{"revision": 2, "mode": "master", "lufs": -16, "name": "Hill loud"}, {"revision": 2, "mode": "mix"}} {
+		others[render(body, 202)["id"].(string)] = true
+	}
+	if len(others) != 4 || e.count(`SELECT count(*) FROM media_jobs WHERE kind = 'mix' AND status = 'queued'`) != 4 {
+		t.Fatal(others)
+	}
+	e.exec(`UPDATE media_jobs SET status = 'failed' WHERE kind = 'mix' AND id <> $1`, job["id"])
 	jobID := job["id"].(string)
 	prefix := "u/" + userA + "/mixes/" + jobID + "/"
 	e.media(group, userA, jobID, "status", 1, map[string]any{"status": "running"})
-	e.media(group, userA, jobID, "status", 2, map[string]any{"status": "succeeded", "result": map[string]any{
+	// API 1.163: a mix's progress is kept (seconds rendered of its passes' seconds)
+	e.media(group, userA, jobID, "progress", 2, map[string]any{"frames": 12, "total": 42})
+	if p := e.call(userA, "GET", "/v1/studio/media-jobs/"+jobID, nil, 200)["progress"]; fmt.Sprint(p) != "map[frames:12 total:42]" {
+		t.Fatal(p)
+	}
+	e.media(group, userA, jobID, "status", 3, map[string]any{"status": "succeeded", "result": map[string]any{
 		"key": prefix + "mix.wav", "bytes": 4800, "etag": "8b9caefd0c1e4a7b9d2f3e4a5b6c7d8e", "seconds": 14.52}})
 	done := e.call(userA, "GET", "/v1/studio/media-jobs/"+jobID, nil, 200)
 	if done["status"] != "succeeded" || done["take_id"] == nil {
@@ -86,7 +105,7 @@ func TestMixRender(t *testing.T) {
 	}
 	take := e.call(userA, "GET", "/v1/studio/takes/"+done["take_id"].(string), nil, 200)
 	audio := take["audio"].(map[string]any)
-	if take["source"] != "mix" || take["title"] != "Hill · Master" || take["sound"] != "music" || audio["duration_s"].(float64) != 14.52 ||
+	if take["source"] != "mix" || take["title"] != "Hill final" || take["sound"] != "music" || audio["duration_s"].(float64) != 14.52 ||
 		len(audio["sections"].([]any)) != 2 || len(take["parents"].([]any)) != 3 {
 		t.Fatal(take)
 	}

@@ -200,6 +200,8 @@ describe("Create: deleting from the strip", () => {
 
   it("a failed tile's ✕ deletes that run alone", async () => {
     const { del } = start({ runs: [run("bad", "failed")] });
+    // one failed run: its tile alone, no "1 failed · Clear" (docs/mock/ErrorStates.dc.html c3)
+    expect(screen.queryByRole("button", { name: /failed · Clear$/ })).toBeNull();
     const x = within(strip()).getByRole("button", { name: /^Remove failed run/ });
     expect(within(strip()).getByTitle("This run stopped: out of memory on mac")).toBeTruthy();
     fireEvent.click(x);

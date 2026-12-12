@@ -3733,12 +3733,13 @@
               "name": "variant",
               "type": "enum",
               "label": "Variant",
-              "default": "base",
+              "default": "base-int8",
               "enum": [
                 "base",
-                "base-fp8"
+                "base-fp8",
+                "base-int8"
               ],
-              "help": "fp8: smaller community weights, NVIDIA hosts only."
+              "help": "fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, Macs."
             },
             {
               "name": "precision",
@@ -3749,7 +3750,7 @@
                 "int8",
                 "fp8"
               ],
-              "help": "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored."
+              "help": "Base: stored bf16, always quantized to int8 at load (bf16 is 66 GB per model); its float32 tensors and the VAE stay float32. Base fp8: fp8, as stored. Base int8: int8, as stored."
             }
           ],
           "inputs": [],
@@ -4029,11 +4030,12 @@
               "type": "enum",
               "enum": [
                 "base",
-                "base-fp8"
+                "base-fp8",
+                "base-int8"
               ],
-              "default": "base",
+              "default": "base-int8",
               "label": "Variant",
-              "help": "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only."
+              "help": "Base: Macs only. fp8: smaller community weights, NVIDIA hosts only. Base int8: smaller, M5 Macs only."
             },
             {
               "name": "precision",
@@ -4044,7 +4046,7 @@
               ],
               "default": "int8",
               "label": "Precision",
-              "help": "Base: stored bf16; the h3 binary quantizes the transformer to int8 at load on M5 (other Macs keep bf16). Base fp8: fp8, as stored."
+              "help": "Base: stored bf16; the h3 binary quantizes the transformer to int8 at load on M5 (other Macs keep bf16). Base fp8: fp8, as stored. Base int8: int8, as stored."
             }
           ],
           "inputs": [],
@@ -4119,7 +4121,7 @@
                 49,
                 50
               ],
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "option_help": {
                 "50": "exact",
                 "45": "fast",
@@ -4140,7 +4142,7 @@
                 2,
                 3
               ],
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "option_help": {
                 "1": "every step fresh",
                 "2": "at 20 steps, 11 fresh passes",
@@ -4164,7 +4166,7 @@
                 5,
                 6
               ],
-              "when": "model.variant == 'base' && generate.reuse == 1",
+              "when": "model.variant != 'base-fp8' && generate.reuse == 1",
               "option_help": {
                 "1": "every step",
                 "4": "fast",
@@ -4182,7 +4184,7 @@
                 "75%",
                 "62.5%"
               ],
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "option_help": {
                 "Full": "the canvas size",
                 "75%": "faster, a little softer",
@@ -4190,7 +4192,7 @@
               },
               "rules": [
                 {
-                  "when": "model.variant == 'base' && render != 'Full' && gcd(canvas.width / 32, canvas.height / 32) == 1",
+                  "when": "model.variant != 'base-fp8' && render != 'Full' && gcd(canvas.width / 32, canvas.height / 32) == 1",
                   "error": "the canvas {canvas.width} × {canvas.height} has no smaller size of the same shape; use Full"
                 }
               ],
@@ -4201,14 +4203,14 @@
               "type": "bool",
               "label": "Token reduction",
               "default": false,
-              "when": "model.variant == 'base'",
+              "when": "model.variant != 'base-fp8'",
               "rules": [
                 {
-                  "when": "model.variant == 'base' && token_reduction && layers <= 40 && reuse == 3",
+                  "when": "model.variant != 'base-fp8' && token_reduction && layers <= 40 && reuse == 3",
                   "error": "token reduction with 40 layers or fewer and reuse 3 gives colour ringing; use reuse 2 or more layers"
                 },
                 {
-                  "when": "model.variant == 'base' && token_reduction && canvas.width == canvas.height && (render == 'Full' && canvas.width == 256 || render == '75%' && (canvas.width == 320 || canvas.width == 352) || render == '62.5%' && (canvas.width == 384 || canvas.width == 416))",
+                  "when": "model.variant != 'base-fp8' && token_reduction && canvas.width == canvas.height && (render == 'Full' && canvas.width == 256 || render == '75%' && (canvas.width == 320 || canvas.width == 352) || render == '62.5%' && (canvas.width == 384 || canvas.width == 416))",
                   "error": "token reduction does not run when h3 renders 256 × 256; switch it off or render larger"
                 }
               ],
@@ -7464,7 +7466,7 @@
                 "outro"
               ],
               "when": "instrumental == false",
-              "help": "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length: about 12 sung lines a minute."
+              "help": "Section tags in square brackets, each on its own line: [Verse], [Chorus]. The lyrics set the length, up to Length: about 12 sung lines a minute."
             },
             {
               "name": "instrumental",
@@ -7506,6 +7508,17 @@
               "max": 1.5,
               "step": 0.05,
               "help": "Auto: 1.0 (1.01 with Plan off). Higher follows the style more closely; not a sure gain."
+            },
+            {
+              "name": "seconds",
+              "type": "float",
+              "label": "Length",
+              "default": 0,
+              "auto": true,
+              "min": 30,
+              "max": 740,
+              "step": 10,
+              "help": "The longest the song may run; it is cut there. Auto: up to about 12 minutes, the words set it. Words muffle past about 6:30."
             }
           ],
           "inputs": [
@@ -7534,7 +7547,7 @@
             }
           ],
           "component": "model",
-          "help": "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens or a song over about 12 minutes is cut there. A score wired in is sung as it is.",
+          "help": "Plans the song as an ABC score (melody, with chords on Full), then writes its sound tokens, 25 a second, with the 3B model; seeded. Plan off skips the score. A plan over 5,500 tokens is cut there; a song at its Length, else about 12 minutes. A score wired in is sung as it is.",
           "envs": [
             "torch"
           ]
@@ -7700,6 +7713,355 @@
           "help": "Answers one question about a video or audio take: it hears the sound and watches the picture (2 frames a second), and writes down the speech.",
           "envs": [
             "mlx"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "ideogram-4-6",
+      "title": "Ideogram 4.6",
+      "nodes": [
+        {
+          "kind": "ideogram-4-6/canvas",
+          "title": "Canvas",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "mode",
+              "type": "enum",
+              "label": "Size",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "fixed"
+              ],
+              "help": "auto: with references, the first reference's own size; without, width × height. fixed: always width × height."
+            },
+            {
+              "name": "width",
+              "label": "Width",
+              "type": "int",
+              "default": 1024,
+              "min": 256,
+              "max": 8192,
+              "step": 16,
+              "rules": [
+                {
+                  "when": "width * height > 16777216",
+                  "error": "at most 4096 × 4096 pixels ({width} × {height})"
+                },
+                {
+                  "when": "max(width, height) > 6 * min(width, height)",
+                  "error": "at most 6:1 ({width} × {height})"
+                }
+              ]
+            },
+            {
+              "name": "height",
+              "label": "Height",
+              "type": "int",
+              "default": 1024,
+              "min": 256,
+              "max": 8192,
+              "step": 16
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            }
+          ],
+          "help": "The output size in pixels; auto follows the first reference in an edit.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/model",
+          "title": "Ideogram 4.6",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "dev"
+              ],
+              "default": "dev",
+              "label": "Variant",
+              "help": "Dev: Ideogram 4.6."
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "int8",
+                "bf16"
+              ],
+              "default": "int8",
+              "label": "Precision",
+              "help": "int8 quantizes the transformer and text encoder at load: about 17 GB a run. bf16: about 26 GB."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "The weights to load.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/enhance",
+          "title": "Enhance prompt",
+          "family": "ideogram-4-6",
+          "params": [],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "prompt",
+              "type": "Text"
+            },
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "text",
+              "type": "Text"
+            },
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            }
+          ],
+          "component": "magic prompt",
+          "help": "Rewrites the prompt into Ideogram's JSON caption with its magic prompt, on this machine: two calls without references (and an aspect for an auto canvas), one with them. Bypassed: the prompt and canvas pass through.",
+          "addons": [
+            "magic_prompt"
+          ],
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/encode",
+          "title": "Encode",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "refs",
+              "type": "rows",
+              "label": "References",
+              "default": [],
+              "min": 0,
+              "max": 8,
+              "item": {
+                "image": "Image"
+              },
+              "mention": "image {n}",
+              "wording": {
+                "style": "image",
+                "role": "Use {tag} as {layout}.",
+                "role_view": "{name} is from {tag}.",
+                "role_cell": "Use {tag} as {layout}.",
+                "once": "Draw {name} from {tag} exactly once.",
+                "place": "Show one view of {name} from {tag}.",
+                "material": "A new picture: {tags} {be} reference material only, not the canvas.",
+                "single": "The result is one single full-frame picture of this moment, a new shot, laid out as one image.",
+                "look": "Use only the colour, light and texture of {tag}, not its people or places."
+              },
+              "help": "Images to edit or combine, in order; the prompt names them image 1, image 2, … Alpha is dropped."
+            },
+            {
+              "name": "palette",
+              "type": "rows",
+              "label": "Palette",
+              "default": [],
+              "min": 0,
+              "max": 16,
+              "when": "len(refs) == 0",
+              "rules": [
+                {
+                  "when": "len(palette) > 0 && len(refs) > 0",
+                  "error": "palette: text to image only, no references or @elements"
+                }
+              ],
+              "item": {
+                "hex": {
+                  "type": "string",
+                  "label": "Colour",
+                  "default": "#000000",
+                  "min": 7,
+                  "max": 7
+                }
+              },
+              "help": "Up to 16 colours (#RRGGBB) the image is drawn in; text to image only."
+            },
+            {
+              "name": "caption",
+              "type": "text",
+              "label": "Caption",
+              "default": "",
+              "max": 20000,
+              "help": "Ideogram's JSON caption, used instead of the prompt when set: a text-to-image caption, or with references an instruction caption."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "prompt",
+              "type": "Text"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "cond",
+              "type": "Conditioning"
+            }
+          ],
+          "component": "text encoder",
+          "help": "Encodes the prompt and up to 8 reference images; with references the run is an edit.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/sample",
+          "title": "Sample",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "steps",
+              "type": "enum",
+              "label": "Steps",
+              "default": "12",
+              "enum": [
+                "12",
+                "8",
+                "4"
+              ],
+              "addons": {
+                "8": [
+                  "turbotime"
+                ],
+                "4": [
+                  "turbotime"
+                ]
+              },
+              "option_help": {
+                "12": "≈ 1:12 at 1 MP",
+                "8": "Turbo · ≈ 0:57",
+                "4": "Turbo · ≈ 0:40"
+              },
+              "help": "12: the official preset. 8 and 4: the community TurboTime LoRA (an add-on), the same schedule with fewer steps."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "cond",
+              "type": "Conditioning"
+            },
+            {
+              "name": "canvas",
+              "type": "Canvas"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "component": "transformer",
+          "help": "Denoises from the seed's noise: 12 steps of the official preset, or 8 or 4 with the TurboTime LoRA (no CFG or negative prompt).",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "ideogram-4-6/decode",
+          "title": "Decode",
+          "family": "ideogram-4-6",
+          "params": [
+            {
+              "name": "snapback",
+              "type": "bool",
+              "label": "Snapback",
+              "default": true,
+              "when": "len(encode.refs) > 0",
+              "help": "Restores the pixels the edit did not change from image 1. Off for restyles."
+            },
+            {
+              "name": "mode",
+              "type": "enum",
+              "label": "Decode",
+              "default": "chunked",
+              "enum": [
+                "chunked",
+                "full",
+                "tiled"
+              ],
+              "option_help": {
+                "chunked": "20 GB at 2K",
+                "full": "58 GB at 2K",
+                "tiled": "7 GB at 2K"
+              },
+              "rules": [
+                {
+                  "when": "mode == 'full' && canvas.width * canvas.height > 4194304",
+                  "error": "Full · too big"
+                }
+              ],
+              "help": "Chunked: the same pixels as Full, far less memory. Full: the official decode. Tiled: least memory, a slight colour shift between tiles."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "latent",
+              "type": "Latent"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "image",
+              "type": "Image"
+            }
+          ],
+          "component": "vae",
+          "help": "Turns the latent into an RGB image with the VAE; snapback restores what an edit left unchanged.",
+          "envs": [
+            "torch"
           ]
         }
       ]
