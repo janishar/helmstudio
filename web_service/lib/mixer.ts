@@ -977,13 +977,6 @@ export const VARIANTS: [Variant, string, string?][] = [
 
 /** YuE2 (plan 69): the workflows that make a YuE2 song (New take on one reruns it); yue2-cover covers any song. */
 export const YUE2_FLOWS = ["yue2", "yue2-cover", "yue2-score"];
-/** ACE Music (plan 81): the workflows that make an ACE Music take (one with a Retake state, API 1.170). */
-export const ACE_MUSIC_FLOWS = [
-  "ace-music",
-  "ace-music-cover",
-  "ace-music-retake",
-  "ace-music-score",
-];
 /** The take a New take regenerates on a clip take: its own, or a stem's song Via song; none Via stem or Lego. */
 export const songOf = (t: S<"MixTake"> | undefined, via: string) =>
   !t ? undefined : !t.stem ? t.id : via === "song" ? t.stem_of : undefined;

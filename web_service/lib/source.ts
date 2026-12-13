@@ -4,7 +4,6 @@
 // audio_map); the timeline maps a selection to a take's own time. Pure: no React, no fetch.
 import type { S } from "@/lib/api";
 import { desktop } from "@/lib/desktop";
-import { ACE_MUSIC_FLOWS } from "@/lib/mixer";
 import { rnd } from "@/lib/timeline";
 
 type Param = S<"ParamSchema">;
@@ -452,6 +451,13 @@ export const YUE2_COVER = "yue2-cover";
 export const shownOffers = (offers: S<"TakeOffer">[]) =>
   desktop() ? offers.filter((o) => o.workflow_id !== YUE2_COVER) : offers;
 
+/** ACE Music (plan 81): the workflows that make an ACE Music take (one with a Retake state, API 1.170). */
+export const ACE_MUSIC_FLOWS = [
+  "ace-music",
+  "ace-music-cover",
+  "ace-music-retake",
+  "ace-music-score",
+];
 /** ACE Music (plan 81, API 1.170): Cover, Retake and Score; Description and Lyrics together at most 4,096. */
 export const ACE_MUSIC_COVER = "ace-music-cover";
 export const ACE_MUSIC_RETAKE = "ace-music-retake";
