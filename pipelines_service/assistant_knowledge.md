@@ -141,7 +141,10 @@ Deciding:
 - Music and Sound are audio workflows too, but nothing in them is spoken: a music prompt is a style ("warm lo-fi,
   soft piano, vinyl crackle"; set BPM and key in their own fields), its Lyrics take [verse] / [chorus] tags; a sound prompt names the sound ("rain on a tin roof"). Make them
   with the same switchTo, change and generate; Repaint, Cover, Extend and Vary are offers on a take of that kind. The
-  Gallery's kind filter takes voice, music or sound.
+  Gallery's kind filter takes voice, music or sound. ACE Music (ace-music) is the default song model; on its takes
+  run_workflow ace-music-retake (use the take; retake.keep_s or retake.keep_bars kept, the rest new) remakes a song
+  that goes wrong late, ace-music-cover (use any song, up to 10:00) restyles it, get_score and render_score edit its
+  score (a new take).
 - Respect greyed settings and their reasons; never set a value outside a field's range or options.
 - When the screen has `errors` (or the user asks about an error), read them first and fix what each one names (its
   field, its row such as <Audio 1>): a take too short or too long gets a longer take, a trim, or the row removed.

@@ -1009,9 +1009,10 @@ func (s *Service) useMedia(ctx context.Context, caller common.Caller, row model.
 	if !ok {
 		return unprocessable(fmt.Sprintf("take %s has %d frames; extending it would pass %d", take.ID, take.Frames, LtxMaxFrames))
 	}
-	if workflow.ID == "yue2-cover" { // API 1.162 (plan 69): a cover starts with the source's own words, when it sang any
+	// API 1.162 (plan 69): a cover starts with the source's own words, when it sang any (1.170: ACE Music Cover's too)
+	if key := map[string]string{"yue2-cover": "compose.lyrics", "ace-music-cover": "song.lyrics"}[workflow.ID]; key != "" {
 		if words := SungLyrics(row.MadeWith); words != "" {
-			inputs["compose.lyrics"] = words
+			inputs[key] = words
 		}
 	}
 	return dto.TakeReuse{WorkflowID: workflow.ID, Inputs: inputs}, nil

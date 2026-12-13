@@ -156,12 +156,16 @@ type ScoreSection struct {
 type ScoreRender struct {
 	ABC  string  `json:"abc"`
 	Plan *string `json:"plan"`
+	Seed *int64  `json:"seed"` // API 1.170: an ACE Music take's render seed (-1 a new one; absent: the take's own)
 }
 
-// Validate: plan full or melody.
+// Validate: plan full or melody; seed -1 to 2^32-1.
 func (b *ScoreRender) Validate() string {
 	if b.Plan != nil && *b.Plan != "full" && *b.Plan != "melody" {
 		return "plan: full or melody"
+	}
+	if b.Seed != nil && (*b.Seed < -1 || *b.Seed > 4294967295) {
+		return "seed: -1 to 4294967295"
 	}
 	return ""
 }

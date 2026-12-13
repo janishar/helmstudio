@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/helmstudio/studio_service/api/gallery"
+	"github.com/helmstudio/studio_service/api/studio/message"
 	"github.com/helmstudio/studio_service/common"
 )
 
@@ -99,6 +100,43 @@ func TestAceMusic(t *testing.T) {
 	if r := e.call(userA, "POST", "/v1/studio/sessions/"+sid+"/runs", retake(take), 202); r["workflow_id"] != "ace-music-retake" {
 		t.Fatal(r)
 	}
+	// Use in: a Retake only of an ACE Music take; Use in Cover starts with the take's own lyrics
+	offers := func(id string) string {
+		raw, _ := json.Marshal(e.call(userA, "GET", "/v1/studio/takes/"+id+"/uses", nil, 200))
+		return string(raw)
+	}
+	if !strings.Contains(offers(take), `"ace-music-retake"`) || strings.Contains(offers(plain), `"ace-music-retake"`) {
+		t.Fatal(offers(take), offers(plain))
+	}
+	use := e.call(userA, "POST", "/v1/studio/takes/"+take+"/use", map[string]any{"workflow_id": "ace-music-cover"}, 200)
+	if in := use["inputs"].(map[string]any); in["song.lyrics"] != "[Verse 1]\nla la" {
+		t.Fatal(use)
+	}
+
+	// Score render: ace-music-score with the take's own description and lyrics, the seed asked; no plan
+	_ = e.store.Put(ctx, prefix+"0.abc", strings.NewReader(scoreABC), int64(len(scoreABC)), "text/plain")
+	if s := e.call(userA, "GET", "/v1/studio/takes/"+take+"/score", nil, 200); s["tempo"] != 86.0 {
+		t.Fatal(s)
+	}
+	render := e.call(userA, "POST", "/v1/studio/takes/"+take+"/score", map[string]any{"abc": scoreABC, "plan": "melody", "seed": -1}, 202)
+	in := render["inputs"].(map[string]any)
+	if render["workflow_id"] != "ace-music-score" || in["seed.seed"] != -1.0 || in["song.lyrics"] != "[Verse 1]\nla la" ||
+		in["prompt.text"] != "upbeat indie pop, bright female vocal" || in["compose.plan"] != nil || in["score.abc"] != scoreABC {
+		t.Fatal(flatInputs(render))
+	}
+	if again := e.call(userA, "POST", "/v1/studio/takes/"+take+"/score", map[string]any{"abc": scoreABC}, 202); again["inputs"].(map[string]any)["seed.seed"] != 7.0 {
+		t.Fatal("the take's own seed:", flatInputs(again))
+	}
+	e.call(userA, "POST", "/v1/studio/takes/"+take+"/score", map[string]any{"abc": scoreABC, "seed": -2}, 422)
+	// the Assistant's render_score card: ACE Music, about half the song plus its load
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	raw, _ := json.Marshal(map[string]any{"take_id": take, "abc": scoreABC, "seed": 3})
+	r := e.service.Tool(ctx, &message.ToolsRequest{OwnerID: userA, ThreadID: thread, CallID: thread + ":1:1", Tool: "render_score", Args: raw})
+	if preview, _ := json.Marshal(r.Preview); r.Code != "" || !strings.Contains(string(preview), "ACE Music") || strings.Contains(string(preview), "Plan") {
+		t.Fatal(r, string(preview))
+	}
+
 	// Cover: a Source up to 10:00
 	e.exec(`UPDATE takes SET audio = jsonb_set(audio, '{duration_s}', '600.5') WHERE id = $1`, plain)
 	cover := map[string]any{"workflow_id": "ace-music-cover", "inputs": map[string]any{

@@ -132,26 +132,46 @@ func parseScore(abc, plan string) dto.Score {
 	return out
 }
 
-// scoreTake is a ready take of the caller's with its score, session and made_with: 404 when not found, 422 No score.
-func scoreTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (gallerydto.ScoreFile, *string, json.RawMessage, error) {
-	var score gallerydto.ScoreFile
-	var raw, made json.RawMessage
-	var session *string
-	if !utility.IsUUID(takeID) {
-		return score, nil, nil, errNotFound
+// scored is a take with a score as scoreTake reads it: the score, session, made_with and (API 1.170) whether it is an
+// ACE Music take (a Retake state).
+type scored struct {
+	file    gallerydto.ScoreFile
+	session *string
+	made    json.RawMessage
+	ace     bool
+}
+
+// render is the take's score render: yue2-score, or on an ACE Music take ace-music-score (API 1.170), with the model's
+// name for a 409, the made_with inputs it repeats and its time for a song of `s` seconds (YuE2 ~2x, ACE Music ~0.5x
+// plus its load).
+func (t scored) render() (id, model string, again []string, est func(s float64) float64) {
+	if t.ace {
+		return aceMusicScore, "ACE Music", []string{"prompt.text", "seed.seed", "song.lyrics", "song.instrumental",
+			"song.plan_temperature", "song.score_temperature", "song.music_temperature"}, func(s float64) float64 { return s/2 + 15 }
 	}
-	err := tx.QueryRow(ctx, `SELECT score, session_id::text, made_with FROM takes
-		WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL AND ready`, takeID, ownerID).Scan(&raw, &session, &made)
+	return yue2Score, "YuE2-3B", []string{"prompt.text", "seed.seed", "compose.lyrics", "compose.instrumental", "compose.guidance"},
+		func(s float64) float64 { return 2 * s }
+}
+
+// scoreTake is a ready take of the caller's with its score: 404 when not found, 422 No score.
+func scoreTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (scored, error) {
+	var out scored
+	var raw json.RawMessage
+	if !utility.IsUUID(takeID) {
+		return out, errNotFound
+	}
+	err := tx.QueryRow(ctx, `SELECT score, session_id::text, made_with, state IS NOT NULL FROM takes
+		WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL AND ready`, takeID, ownerID).Scan(&raw, &out.session, &out.made, &out.ace)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
-		return score, nil, nil, errNotFound
+		return out, errNotFound
 	case err != nil:
-		return score, nil, nil, err
+		return out, err
 	}
-	if json.Unmarshal(raw, &score) != nil || score.Key == "" {
-		return score, nil, nil, errNoScore
+	if json.Unmarshal(raw, &out.file) != nil || out.file.Key == "" {
+		return out, errNoScore
 	}
-	return score, session, made, nil
+	return out, nil
 }
 
 // GetScore is GET /takes/{id}/score: the take's ABC, parsed. 404 `No score` for a take without one.
@@ -159,8 +179,8 @@ func (s *Service) GetScore(ctx context.Context, caller common.Caller, takeID str
 	var out dto.Score
 	var file gallerydto.ScoreFile
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		var err error
-		file, _, _, err = scoreTake(ctx, tx, caller.ID, takeID)
+		t, err := scoreTake(ctx, tx, caller.ID, takeID)
+		file = t.file
 		return err
 	})
 	if errors.Is(err, errNoScore) {
@@ -185,21 +205,24 @@ func (s *Service) GetScore(ctx context.Context, caller common.Caller, takeID str
 
 // RenderScore is POST /takes/{id}/score: yue2-score with the take in Source, the ABC, the plan (absent: the score's
 // own) and the take's own style, lyrics, guidance and seed (as again), in the take's session, else the caller's newest.
+// From API 1.170 an ACE Music take's runs ace-music-score: its own description, lyrics and sampling, body.Seed (absent:
+// the take's own), no plan; its take is a new one (versionRule).
 func (s *Service) RenderScore(ctx context.Context, caller common.Caller, takeID string, body *dto.ScoreRender) (dto.Run, error) {
 	var run dto.Run
 	if !s.registry.Ready() {
 		return run, network.NewServiceUnavailableError("studio is starting; try again", nil)
 	}
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		file, session, made, err := scoreTake(ctx, tx, caller.ID, takeID)
+		t, err := scoreTake(ctx, tx, caller.ID, takeID)
 		if err != nil {
 			return err
 		}
+		id, name, keys, _ := t.render()
 		in := map[string]any{"score.abc": body.ABC}
-		if err := scoreRefusal(yue2Score, in); err != nil {
+		if err := scoreRefusal(id, in); err != nil {
 			return err
 		}
-		workflow, _, why := s.pickRun([]string{yue2Score}, []string{"/score"}, "", "render", "YuE2-3B")
+		workflow, _, why := s.pickRun([]string{id}, []string{"/score"}, "", "render", name)
 		if why != "" {
 			return network.NewConflictError(why, nil)
 		}
@@ -207,21 +230,27 @@ func (s *Service) RenderScore(ctx context.Context, caller common.Caller, takeID 
 			Inputs map[string]any `json:"inputs"`
 			Typed  map[string]any `json:"typed"`
 		}
-		_ = json.Unmarshal(made, &mw)
+		_ = json.Unmarshal(t.made, &mw)
 		again := map[string]any{}
 		maps.Copy(again, mw.Inputs)
 		maps.Copy(again, mw.Typed) // the prompt as typed, as Reuse
-		for _, key := range []string{"prompt.text", "seed.seed", "compose.lyrics", "compose.instrumental", "compose.guidance"} {
+		for _, key := range keys {
 			if v, ok := again[key]; ok && hasParam(workflow, strings.Split(key, ".")[0], strings.Split(key, ".")[1]) {
 				in[key] = v
 			}
 		}
-		in["compose.plan"] = file.Plan
-		if body.Plan != nil {
-			in["compose.plan"] = *body.Plan
+		if t.ace {
+			if body.Seed != nil {
+				in["seed.seed"] = *body.Seed
+			}
+		} else {
+			in["compose.plan"] = t.file.Plan
+			if body.Plan != nil {
+				in["compose.plan"] = *body.Plan
+			}
 		}
 		in["score.source"] = map[string]any{"take_id": takeID}
-		sid, err := splitSession(ctx, tx, caller.ID, session)
+		sid, err := splitSession(ctx, tx, caller.ID, t.session)
 		if conflict := (*network.APIError)(nil); errors.As(err, &conflict) && conflict.Code == http.StatusConflict {
 			return network.NewConflictError("open Create once first: Render needs a session", nil)
 		} else if err != nil {
@@ -254,19 +283,21 @@ func (s *Service) getScoreTool(ctx context.Context, caller common.Caller, raw js
 }
 
 // renderScoreTool is render_score: without the Yes the generate card's preview (the take, the plan, the model, the
-// time: ~2x the song), with it the yue2-score run, answered at once (wait_run waits for its take).
+// time: ~2x the song; an ACE Music take's: no plan, ~half the song), with it the render run, answered at once
+// (wait_run waits for its take).
 func (s *Service) renderScoreTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest) message.ToolsReply {
 	var args struct {
 		TakeID string  `json:"take_id"`
 		ABC    string  `json:"abc"`
 		Plan   *string `json:"plan"`
+		Seed   *int64  `json:"seed"` // API 1.170: ACE Music takes
 	}
 	if err := strictArgs(req.Args, &args); err != nil {
 		return toolErr("invalid", "args: %v", err)
 	} else if !utility.IsUUID(args.TakeID) {
 		return toolErr("invalid", "args: take_id must be a uuid")
 	}
-	body := &dto.ScoreRender{ABC: args.ABC, Plan: args.Plan}
+	body := &dto.ScoreRender{ABC: args.ABC, Plan: args.Plan, Seed: args.Seed}
 	if detail := body.Validate(); detail != "" {
 		return toolErr("invalid", "args: %s", detail)
 	}
@@ -277,29 +308,36 @@ func (s *Service) renderScoreTool(ctx context.Context, caller common.Caller, req
 		}
 		return message.ToolsReply{Result: run}
 	}
-	var title, plan string
+	var title string
 	var seconds float64
+	var t scored
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
-		file, _, _, err := scoreTake(ctx, tx, caller.ID, args.TakeID)
+		var err error
+		t, err = scoreTake(ctx, tx, caller.ID, args.TakeID)
+		id, name, _, _ := t.render()
 		if err == nil {
-			err = scoreRefusal(yue2Score, map[string]any{"score.abc": args.ABC})
+			err = scoreRefusal(id, map[string]any{"score.abc": args.ABC})
 		}
 		if err != nil {
 			return err
 		}
-		if _, _, why := s.pickRun([]string{yue2Score}, []string{"/score"}, "", "render", "YuE2-3B"); why != "" {
+		if _, _, why := s.pickRun([]string{id}, []string{"/score"}, "", "render", name); why != "" {
 			return network.NewConflictError(why, nil)
 		}
-		plan = file.Plan
 		return tx.QueryRow(ctx, `SELECT title, coalesce((audio->>'duration_s')::float8, 0) FROM takes WHERE id = $1`,
 			args.TakeID).Scan(&title, &seconds)
 	})
 	if err != nil {
 		return apiRefused(err, "render_score")
 	}
+	_, _, _, est := t.render()
+	if t.ace {
+		return cardPreview("Render score?", [][2]string{{"Take", title}, {"Model", "ACE Music"}, {"Time", secsText(est(seconds))}}, "")
+	}
+	plan := t.file.Plan
 	if args.Plan != nil {
 		plan = *args.Plan
 	}
 	return cardPreview("Render score?", [][2]string{{"Take", title}, {"Plan", map[string]string{"full": "Full",
-		"melody": "Melody"}[plan]}, {"Model", "YuE2"}, {"Time", secsText(2 * seconds)}}, "")
+		"melody": "Melody"}[plan]}, {"Model", "YuE2"}, {"Time", secsText(est(seconds))}}, "")
 }
