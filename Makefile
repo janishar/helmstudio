@@ -21,7 +21,7 @@ PROD := $(PROD_ENV) docker compose -p helmstudio-prod -f deploy/docker-compose.y
 TEST_ADMIN := ADMIN_EMAIL=admin@helm.test ADMIN_PASSWORD="$${HELM_TEST_ADMIN_PASSWORD:-helm test admin pass 1}"
 
 .PHONY: secrets envs build up dev down logs ps contracts-check test resilience test-down prod prod-secrets prod-down \
-        prod-logs prod-ps runners runner-torch runner-mlx runner-native runner-code runners-stop runners-nvidia runners-nvidia-stop sglang h3 zonos3 \
+        prod-logs prod-ps runners runner-torch runner-mlx runner-native runner-code runners-stop runners-nvidia runners-nvidia-stop sglang h3 zonos3 pipersr \
         gpu-host-secrets gpu-host-reload gpu-host-tunnel gpu-host-tunnel-stop
 
 secrets:          ## deploy/secrets/ (git-ignored); never overwrites
@@ -135,13 +135,16 @@ runners: runner-torch runner-mlx runner-native runner-code  ## the native runner
 
 # the native env runs the vendored h3 (runner_service/vendor/h3c, pinned h3.c) and zonos3-server
 # (runner_service/vendor/zonos3): make rebuilds them only when a source changed
-runner-native: h3 zonos3
+runner-native: h3 zonos3 pipersr
 
 h3:               ## build the vendored h3 binary (Command Line Tools clang; about 1 s)
 	$(MAKE) -C runner_service/vendor/h3c -j8 h3
 
 zonos3:           ## build the vendored zonos3-server (cmake, offline; under 2 minutes from clean)
 	$(MAKE) -C runner_service zonos3
+
+pipersr:          ## build the pipersr Core ML caller (swiftc; Natural upscale, plan 82)
+	$(MAKE) -C runner_service pipersr
 
 runner-torch runner-mlx runner-native runner-code: runner-%: $(if $(filter prod,$(STACK)),prod-secrets,secrets)  ## one native runner (env torch, mlx, native or code) in the background
 	@env RUNNER_HOST=mac RUNNER_ENV=$* HEALTH_PORT=$(HEALTH_PORT_$*) NATS_URL_FILE=$(SECRETS)/nats_runner_mac_$*_url \
