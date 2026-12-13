@@ -127,6 +127,9 @@ def shape(short: int, rw: int, rh: int) -> tuple[int, int]:
 
 def target(task: str, width: int, height: int, frames: int) -> dict:
     """The request's target for a w × h canvas, or RunError's text as ValueError when SGLang cannot make it."""
+    if frames > MAX_FRAMES:  # studio plans up to 362 (the model's grid, h3's 15 s): SGLang's last length instead
+        log.info("sglang: %d frames clamped to %d (the Base fp8 variant's longest)", frames, MAX_FRAMES)
+        frames = MAX_FRAMES
     if not MIN_FRAMES <= frames <= MAX_FRAMES:
         raise ValueError(f"the Base fp8 variant makes {MIN_FRAMES} to {MAX_FRAMES} frames (4 to 15 s), not {frames}")
     short, g = min(width, height), math.gcd(width, height)

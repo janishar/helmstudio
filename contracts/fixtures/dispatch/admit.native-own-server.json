@@ -1,0 +1,31 @@
+{
+  "description": "2026-12-13: a MiniMax H3 Base fp8 run (a plan with no components: the native child's whole peak) on a host whose native key holds its own resident SGLang server (transformer_ref2va, pinned) and another model's component: the server is reused, inside P, never asked to unload; only the other model's entry gives way",
+  "host": "gcp",
+  "keys": {
+    "native": {
+      "state": "fresh",
+      "budget_gb": 55,
+      "used_gb": 0,
+      "resident": [
+        {"component": "transformer_ref2va", "model": "minimax-h3", "variant": "base-fp8", "precision": "fp8", "gb": 27.0, "pinned": true},
+        {"component": "transformer", "model": "omni", "variant": "base", "precision": "int8", "gb": 20.0, "pinned": false}
+      ]
+    }
+  },
+  "run": {
+    "env": "native",
+    "peak_gb": 40.0,
+    "own": {"model": "minimax-h3", "variant": "base-fp8"},
+    "needs": []
+  },
+  "expect": {
+    "decision": "unload",
+    "unload": {
+      "native": [
+        {"component": "transformer", "model": "omni", "variant": "base", "precision": "int8"}
+      ]
+    },
+    "budget_gb": null,
+    "error": null
+  }
+}

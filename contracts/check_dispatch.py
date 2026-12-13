@@ -32,7 +32,7 @@ def lane(env: str) -> str:
 
 def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: int | None, needs: set,
           referenced: set, running: str | None = None, ram_budget: int | None = None, ram_peak: int | None = None,
-          beside: str | None = None, reserved: int = 0) -> dict:
+          beside: str | None = None, reserved: int = 0, own: tuple | None = None) -> dict:
     """The admission decision for releasing a run to `env` of `host`. entries: (env, key, gb, pinned, fresh, used)
     for every resident entry of the host's present keys (gb in hundredths, used sortable, None = oldest); budget: the
     host's (None: no key reports memory); peak: the run's planned peak (None: no plan = the whole budget); needs: the
@@ -42,11 +42,12 @@ def admit(host: str, entries: list[tuple], budget: int | None, env: str, peak: i
     in host RAM (`device: cpu`) are not entries here. beside (API 1.137): the env of the other lane's run holding the
     host (its reservation is an entry of `entries`): a run that still does not fit after every victim waits for it
     (busy: nothing asked, no clock). reserved: what the host's enabled local servers hold (already out of budget), for
-    the reason of a run that can never fit by waiting."""
+    the reason of a run that can never fit by waiting. own: (model, variant) of a plan with no components (a native
+    child's whole peak): every entry of env of that model and variant is reused too."""
     if budget is None:
         return {"decision": "release", "unload": {}, "budget_gb": None, "error": None}
     p = budget if peak is None else peak
-    counted = [x for x in entries if not (x[0] == env and x[1] in needs)]
+    counted = [x for x in entries if not (x[0] == env and (x[1] in needs or own and x[1][1:3] == own))]
     if peak is None:  # P = B takes what it can get: other envs' measured excess (never freed) lowers it, never holds it
         p -= sum(x[2] for x in counted if x[0] != env and x[1][0] == "(measured)")
     c = sum(x[2] for x in counted)
@@ -139,7 +140,8 @@ def admit_fixture(fx: dict) -> dict:
     ram_peak = cgb(run["ram_peak_gb"]) if run.get("ram_peak_gb") is not None else None
     referenced = {(q["env"], entry_key(n)) for q in fx.get("queued", []) for n in q["needs"]}
     got = admit(fx["host"], entries, budget, run["env"], peak, {entry_key(n) for n in run["needs"]}, referenced,
-                running, ram_budget, ram_peak, beside and beside["env"], reserved)
+                running, ram_budget, ram_peak, beside and beside["env"], reserved,
+                (run["own"]["model"], run["own"]["variant"]) if run.get("own") else None)
     got["unload"] = {env: [as_component(k) for k in keys] for env, keys in got["unload"].items()}
     return got
 

@@ -684,13 +684,13 @@ func TestNativeHandoverWithThreeEnvs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hosts := func(torch, mlx string) []registry.Host {
+	hosts := func(torch, mlx string, native ...string) []registry.Host {
 		values := &registry.Registry{}
 		memory := `, "memory": {"budget_gb": 52, "used_gb": 0}, "resident": [`
 		for key, value := range map[string][]byte{
 			"mac.torch":  hostValue("mac", "torch", t0, memory+torch+`]`),
 			"mac.mlx":    hostValue("mac", "mlx", t0, memory+mlx+`]`),
-			"mac.native": hostValue("mac", "native", t0, memory+`]`)} {
+			"mac.native": hostValue("mac", "native", t0, memory+strings.Join(native, ", ")+`]`)} {
 			if err := values.SetHost(key, value); err != nil {
 				t.Fatal(err)
 			}
@@ -726,6 +726,17 @@ func TestNativeHandoverWithThreeEnvs(t *testing.T) {
 	small := strings.Replace(ltx, `"gb": 12`, `"gb": 10`, 1)
 	if got := d.decide(snapshot{values: hosts("", small)}, run, t0); got.decision != "release" || *got.budget != 42 {
 		t.Fatal("42 GB fits beside mlx's 10, released at the budget less the other envs':", got)
+	}
+	// 2026-12-13: the run's own resident server (Base fp8's SGLang, transformer_<partition>) is inside its peak: 27 +
+	// 42 > 52 still releases, never asks native to unload it; another model's entry there still gives way
+	server := `{"component": "transformer_ref2va", "model": "minimax-h3", "variant": "base", "precision": "int8", "gb": 27, "pinned": true}`
+	if got := d.decide(snapshot{values: hosts("", "", server)}, run, t0); got.decision != "release" {
+		t.Fatal("the run's own resident server is reused, not unloaded:", got)
+	}
+	other := `{"component": "transformer", "model": "omni", "variant": "base", "precision": "int8", "gb": 27, "pinned": false}`
+	if got := d.decide(snapshot{values: hosts("", "", server, other)}, run, t0); got.decision != "unload" ||
+		len(got.unload["native"]) != 1 || got.unload["native"][0].res.Model != "omni" {
+		t.Fatal("only what the run does not use is a victim:", got)
 	}
 }
 

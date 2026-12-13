@@ -75,10 +75,11 @@ func TestAdmitFixtures(t *testing.T) {
 				RAMGB    *float64            `json:"ram_budget_gb"`
 			} `json:"keys"`
 			Run struct {
-				Env       string              `json:"env"`
-				PeakGB    *float64            `json:"peak_gb"`
-				RAMPeakGB *float64            `json:"ram_peak_gb"`
-				Needs     []message.Component `json:"needs"`
+				Env       string                           `json:"env"`
+				PeakGB    *float64                         `json:"peak_gb"`
+				RAMPeakGB *float64                         `json:"ram_peak_gb"`
+				Needs     []message.Component              `json:"needs"`
+				Own       *struct{ Model, Variant string } `json:"own"` // a plan with no components (plan.own)
 			} `json:"run"`
 			Queued []struct {
 				Env   string              `json:"env"`
@@ -142,6 +143,9 @@ func TestAdmitFixtures(t *testing.T) {
 		}
 		for _, n := range fx.Run.Needs {
 			p.needs = append(p.needs, componentKey(n))
+		}
+		if fx.Run.Own != nil {
+			p.own = fx.Run.Own.Model + " " + fx.Run.Own.Variant
 		}
 		referenced := map[string]bool{}
 		for _, q := range fx.Queued {

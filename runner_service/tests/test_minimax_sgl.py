@@ -68,9 +68,10 @@ def test_the_canvas_and_length_sglang_can_make():
     assert sgl.target("fl2va", 800, 480, 107)["aspect_ratio"] == "5:3"  # keyframes: any W:H
     with pytest.raises(ValueError, match="only at 21:9, 16:9"):
         sgl.target("t2va", 800, 480, 107)
-    for frames in (22, 90, 362):  # SGLang: 4 to 15 s
+    for frames in (22, 90):  # SGLang: 4 to 15 s
         with pytest.raises(ValueError, match="makes 107 to 345 frames"):
             sgl.target("t2va", 864, 480, frames)
+    assert sgl.target("t2va", 864, 480, 362)["duration_seconds"] == 345 / 24  # a long block's 362: clamped to 345
 
 
 def test_a_runs_inputs_map_onto_the_canonical_request():
