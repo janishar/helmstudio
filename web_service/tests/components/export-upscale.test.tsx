@@ -48,7 +48,12 @@ const ROWS: Row[] = [
 
 function open(
   reasons: unknown[] = [],
-  { upscales = ROWS, below = true, job }: { upscales?: Row[]; below?: boolean; job?: unknown } = {},
+  {
+    upscales = ROWS,
+    below = true,
+    job,
+    done,
+  }: { upscales?: Row[]; below?: boolean; job?: unknown; done?: unknown } = {},
 ) {
   const clips = TL.tracks[0].clips;
   const plan = {
@@ -105,7 +110,7 @@ function open(
         ? { jobs: job ? [job] : [] }
         : path.includes("/runs/")
           ? RUNS[init!.params!.path!.run_id!]
-          : (job ?? { id: "j1", status: "queued", progress: null }),
+          : (done ?? job ?? { id: "j1", status: "queued", progress: null }),
     )) as never);
   render(<Export open tl={TL} onClose={() => undefined} />);
   return { bodies, clips };
@@ -258,5 +263,54 @@ describe("Export: counted lines", () => {
     expect(screen.getByText("Shot 2 is an image")).toBeTruthy();
     fireEvent.click(line);
     expect(await screen.findByText("1, 3")).toBeTruthy();
+  });
+});
+
+describe("Export: Save to (T1c-e)", () => {
+  const save = (label: string) =>
+    [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Save to"] button')].find(
+      (b) => b.textContent === label,
+    )!;
+  it("first time Gallery, nothing sent; Download is remembered and sent", async () => {
+    const { bodies } = open([], { below: false });
+    await waitFor(() => expect(save("Gallery").getAttribute("aria-pressed")).toBe("true"));
+    expect(document.querySelector('[aria-label="Save to"]')!.getAttribute("title")).toBe("Save to");
+    fireEvent.click(save("Download"));
+    expect(localStorage.getItem("helm.export.save")).toBe("download");
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() =>
+      expect(bodies).toEqual([{ revision: TL.revision, settings: MATCH, save: "download" }]),
+    );
+    cleanup();
+    open([], { below: false });
+    await waitFor(() => expect(save("Download").getAttribute("aria-pressed")).toBe("true"));
+  });
+  it("done, Download: the browser saves the url as the file name; Downloaded, size · mode, Again, Close", async () => {
+    const clicks: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      clicks.push(`${this.download} ${this.href}`);
+    });
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { headers: { "content-length": "88000000" } }),
+    );
+    const url = `${location.origin}/files/u/x/exports/j1/export.mp4?exp=1&sig=a`;
+    const job = {
+      id: "j1",
+      kind: "export",
+      status: "running",
+      save: "download",
+      mode: "conform",
+      progress: null,
+    };
+    open([], { below: false, job, done: { ...job, status: "succeeded", url, take_id: null } });
+    expect(await screen.findByText("Downloaded", undefined, { timeout: 3000 })).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("88 MB · re-encode")).toBeTruthy());
+    expect(clicks).toEqual([`${TL.name}.mp4 ${url}`]);
+    expect(screen.queryByText("Show in Gallery")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Again" }));
+    expect(clicks).toHaveLength(2);
+    expect(screen.getByText("Close", { selector: "button.key" })).toBeTruthy();
   });
 });

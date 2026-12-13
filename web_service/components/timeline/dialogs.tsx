@@ -13,10 +13,12 @@ import {
   Clock,
   Copy,
   Cpu,
+  Download,
   File as FileIcon,
   Film,
   Gauge,
   Gem,
+  Image as ImageIcon,
   Link2,
   Maximize2,
   MonitorPlay,
@@ -875,6 +877,16 @@ function Chip({
 const Sep = () => <span className="sep2" />;
 /** plan 82: the Upscale card's last pick (browser), as the last preset */
 const UPSCALE_KEY = "helm.export.upscale";
+/** plan 82 (T1c-e): Save to, the last pick (browser); first time Gallery */
+const SAVE_KEY = "helm.export.save";
+type Save = NonNullable<ExportReq["save"]>;
+/** A downloaded export's file: an <a download> click on the job's url, named after the file name field. */
+function saveFile(url: string, name: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+}
 const kHz = (r: number) => (r === 44100 ? "44.1" : "48");
 const fpsText = (f: number) => String(+f.toFixed(3));
 
@@ -910,6 +922,10 @@ function ExportBody({
   // plan 82 (T1c): the Upscale card's pick, the last one remembered (first time Auto); the job's upscale runs
   const [saved, setSaved] = useState(() => stored.get(UPSCALE_KEY));
   const [upRuns, setUpRuns] = useState<S<"Run">[]>([]);
+  const [save, setSave] = useState<Save>(() =>
+    stored.get(SAVE_KEY) === "download" ? "download" : "gallery",
+  );
+  const [fileBytes, setFileBytes] = useState<number | null>(null);
   // TD1: Replan asks for a new plan; Retry sends the last export again
   const [nonce, setNonce] = useState(0);
   const [sent, setSent] = useState<ExportReq | null>(null);
@@ -978,6 +994,18 @@ function ExportBody({
     return () => clearInterval(iv);
   }, [waitRuns]);
   const takeId = job?.status === "succeeded" ? job.take_id : null;
+  // T1c-e Download: once it succeeds the browser saves the file (once per job); its size from the link
+  const fileUrl = job?.status === "succeeded" && job.save === "download" ? safeUrl(job.url) : null;
+  const fileName = `${name.trim() || tl.name}${ext}`;
+  const savedJob = useRef("");
+  useEffect(() => {
+    if (!fileUrl || !jobId || savedJob.current === jobId) return;
+    savedJob.current = jobId;
+    saveFile(fileUrl, fileName);
+    fetch(fileUrl, { method: "HEAD" })
+      .then((r) => setFileBytes(Number(r.headers.get("content-length")) || null))
+      .catch(() => undefined); // the line goes without its size
+  }, [fileUrl, jobId, fileName]);
   useEffect(() => {
     if (!takeId) return;
     ok(api.GET("/v1/studio/takes/{take_id}", { params: { path: { take_id: takeId } } }))
@@ -1070,7 +1098,35 @@ function ExportBody({
             )}
           </>
         )}
-        {job.status === "succeeded" && (
+        {job.status === "succeeded" && job.save === "download" && (
+          <>
+            <p className="m-0 font-display text-lg font-bold">Downloaded</p>
+            <span className="mono text-[13px] text-t2">
+              {[fileBytes && bytes(fileBytes), job.mode === "copy" ? "stream copy" : "re-encode"]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+            {foot(
+              null,
+              <>
+                <button
+                  type="button"
+                  className="ghost h-key gap-1.5"
+                  disabled={!fileUrl}
+                  title={fileUrl ? undefined : "Link expired"}
+                  onClick={() => fileUrl && saveFile(fileUrl, fileName)}
+                >
+                  <Download size={13} aria-hidden />
+                  Again
+                </button>
+                <button type="button" className="key h-key px-[18px] text-[13px]" onClick={onClose}>
+                  Close
+                </button>
+              </>,
+            )}
+          </>
+        )}
+        {job.status === "succeeded" && job.save !== "download" && (
           <>
             <p className="m-0 font-display text-lg font-bold">Exported</p>
             <span className="mono text-[13px] text-t2">
@@ -1473,6 +1529,28 @@ function ExportBody({
           )}
         </span>,
         <>
+          <span className="seg" role="group" aria-label="Save to" title="Save to">
+            {(
+              [
+                ["gallery", "Gallery", ImageIcon],
+                ["download", "Download", Download],
+              ] as const
+            ).map(([v, label, Icon]) => (
+              <button
+                key={v}
+                type="button"
+                className="gap-1.5"
+                aria-pressed={save === v}
+                onClick={() => {
+                  stored.set(SAVE_KEY, v);
+                  setSave(v);
+                }}
+              >
+                <Icon size={13} aria-hidden />
+                {label}
+              </button>
+            ))}
+          </span>
           <button type="button" className="ghost h-key" onClick={onClose}>
             Cancel
           </button>
@@ -1488,6 +1566,7 @@ function ExportBody({
                 settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
                 ...(host ? { host } : {}),
                 ...(upRow ? { upscale: { model: upRow.model } } : {}),
+                ...(save === "download" ? { save } : {}),
               });
             }}
           >

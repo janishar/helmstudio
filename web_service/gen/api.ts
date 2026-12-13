@@ -11065,6 +11065,11 @@ export interface components {
                 model: components["schemas"]["ExportUpscaleModel"];
             };
             settings?: components["schemas"]["ExportSettings"];
+            /**
+             * @description from 1.170 (plan 82 section 9), export only (plan: ignored), Save to: absent = gallery (a take, as before); download: no take is kept: the succeeded job hands back `url` (the file, signed) and `take_id` null; its take is made already deleted, so the file is swept after an hour (contracts/README.md, Timeline: Save to)
+             * @enum {string}
+             */
+            save?: "gallery" | "download";
         };
         /** @description from 1.140 (alpha.11 row 10, plan 61; contracts/README.md, Timeline: export settings): the preset's values, then each field given. Absent on the request = the export as before 1.140 (the old bit rate, AAC 192 kb/s, no `output` rules) */
         ExportSettings: {
@@ -11281,8 +11286,13 @@ export interface components {
              * @description from 1.149, mix only (absent otherwise): the mix
              */
             mix_id?: string;
-            /** @description from 1.149, a mix's stems once it succeeded (absent otherwise): stems.zip, signed */
+            /** @description from 1.149, a mix's stems once it succeeded (absent otherwise): stems.zip, signed; from 1.170 an export with save `download` once it succeeded: the file, signed (for about an hour) */
             url?: string;
+            /**
+             * @description from 1.170, export only (absent otherwise): its Save to (TimelineExportCreate.save)
+             * @enum {string}
+             */
+            save?: "gallery" | "download";
             /** @description from 1.154, a mix's send or takes once it succeeded (absent otherwise): the stem takes, in track order */
             take_ids?: string[];
             /**
@@ -11334,7 +11344,7 @@ export interface components {
             } | null;
             /**
              * Format: uuid
-             * @description succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export; a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)
+             * @description succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export (from 1.170 null for save `download`); a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)
              */
             take_id: string | null;
             failure: {
