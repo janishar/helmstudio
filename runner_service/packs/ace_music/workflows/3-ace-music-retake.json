@@ -1,0 +1,51 @@
+{
+  "id": "ace-music-retake",
+  "title": "ACE Music Retake",
+  "action": "Retake",
+  "family": "ace-music",
+  "env": "mlx",
+  "media": "audio",
+  "nodes": {
+    "seed": {
+      "kind": "seed",
+      "params": {
+        "seed": -1
+      }
+    },
+    "model": {
+      "kind": "ace-music/model",
+      "params": {
+        "variant": "flash",
+        "precision": "bf16"
+      }
+    },
+    "retake": {
+      "kind": "ace-music/retake",
+      "in": {
+        "model": "model.model",
+        "seed": "seed.seed"
+      },
+      "params": {
+        "source": null,
+        "keep_s": 0,
+        "keep_bars": 0
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "retake.audio"
+      }
+    }
+  },
+  "studio": {
+    "composer": [
+      "retake.source",
+      "retake.keep_s"
+    ],
+    "quick": [
+      "retake.keep_bars",
+      "seed.seed"
+    ]
+  }
+}

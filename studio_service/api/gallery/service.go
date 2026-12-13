@@ -1020,9 +1020,10 @@ func (s *Service) useMedia(ctx context.Context, caller common.Caller, row model.
 	if !ok {
 		return unprocessable(fmt.Sprintf("take %s has %d frames; extending it would pass %d", take.ID, take.Frames, LtxMaxFrames))
 	}
-	if workflow.ID == "yue2-cover" { // API 1.162 (plan 69): a cover starts with the source's own words, when it sang any
+	// API 1.162 (plan 69): a cover starts with the source's own words, when it sang any (1.170: ACE Music Cover's too)
+	if key := map[string]string{"yue2-cover": "compose.lyrics", "ace-music-cover": "song.lyrics"}[workflow.ID]; key != "" {
 		if words := SungLyrics(row.MadeWith); words != "" {
-			inputs["compose.lyrics"] = words
+			inputs[key] = words
 		}
 	}
 	return dto.TakeReuse{WorkflowID: workflow.ID, Inputs: inputs}, nil
@@ -1122,6 +1123,13 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	var score dto.ScoreFile // API 1.162: a YuE2 take's score (contracts/README.md, YuE2 songs)
 	if json.Unmarshal(row.Score, &score) == nil && score.Key != "" {
 		out.Score = &dto.TakeScore{URL: signer.Sign(score.Key), Bytes: score.Bytes, Plan: score.Plan}
+		sign := func(f *dto.SideFile) *dto.TakeSideFile { // API 1.170: an ACE Music score's exports
+			if f == nil {
+				return nil
+			}
+			return &dto.TakeSideFile{URL: signer.Sign(f.Key), Bytes: f.Bytes}
+		}
+		out.Score.Midi, out.Score.MusicXML = sign(score.Midi), sign(score.MusicXML)
 	}
 	if m := out.MadeWith; m != nil { // API 1.168: a Slow-mo fill version
 		if of, key, ok := FillOf(m.WorkflowID, m.Inputs); ok {

@@ -100,7 +100,11 @@ def output(ctx, params: dict, inputs: dict) -> dict:
             audio["stem"] = media["stem"]
         extra = {}
         if score := media.get("score"):  # API 1.162: the ABC score a YuE2 song was planned from (README, YuE2 songs)
-            extra["score"] = (score["abc"].encode(), score["plan"])
+            # API 1.170: with its MIDI and MusicXML exports when the pack made them (README, ACE Music songs)
+            files = {k: score[k] for k in ("midi", "musicxml") if score.get(k)}
+            extra["score"] = (score["abc"].encode(), score["plan"], *((files,) if files else ()))
+        if state := media.get("state"):  # API 1.170: an ACE Music song's Retake state (README, ACE Music songs)
+            extra["state"] = state
         ctx.output(data, ext="wav", kind="audio", audio=audio, **extra)
         return {}
     poster: Image.Image = media["poster"]

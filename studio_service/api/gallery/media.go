@@ -33,6 +33,7 @@ type MediaTake struct {
 	HasAudio  bool    `json:"has_audio"`
 	Sound     string  `json:"sound,omitempty"` // API 1.79, an audio take's class (FactsOf; "" for Facts)
 	Title     string  `json:"title,omitempty"` // API 1.117: how a 422 names it (FactsOf; "" for Facts: its id)
+	Retake    bool    `json:"-"`               // API 1.170: an ACE Music take (a Retake state; FactsOf)
 }
 
 // Name is how a 422 names the take (API 1.117, contracts check.py take_name): its title in quotes, cut to 30
@@ -67,7 +68,7 @@ func Facts(id, kind string, width, height *int, video, audio json.RawMessage) Me
 // FactsOf is Facts of a gallery row, with (API 1.79) an audio take's class (null: voice).
 func FactsOf(row model.Take) MediaTake {
 	out := Facts(row.ID, row.Kind, row.Width, row.Height, row.Video, row.Audio)
-	out.Title = row.Title
+	out.Title, out.Retake = row.Title, row.Retake
 	if row.Kind == "audio" {
 		out.Sound = cmp.Or(deref(row.Sound), "voice")
 	}
@@ -154,8 +155,9 @@ func Offers(t MediaTake, workflows []registry.Workflow, rng *[2]float64) []dto.T
 			continue
 		}
 		// API 1.122: Revoice has its own dialog, never a use; API 1.136: nor is a code shot (contracts/README.md, Code shots)
-		// API 1.162: nor is a score render (POST …/score: the Score editor)
-		if registry.IsRevoice(wf.Nodes) || registry.IsCode(wf.Nodes) || wf.ID == "yue2-score" {
+		// API 1.162: nor is a score render (POST …/score: the Score editor; 1.170 ACE Music's too)
+		if registry.IsRevoice(wf.Nodes) || registry.IsCode(wf.Nodes) || wf.ID == "yue2-score" || wf.ID == "ace-music-score" ||
+			wf.ID == "ace-music-retake" && !t.Retake { // API 1.170: a Retake only of an ACE Music take
 			continue
 		}
 		class := registry.WorkflowSound(wf.Nodes, wf.NodeSchemas)

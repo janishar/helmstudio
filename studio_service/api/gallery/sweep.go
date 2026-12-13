@@ -3,6 +3,7 @@ package gallery
 import (
 	"context"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -46,7 +47,8 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 	removed := 0
 	err := common.System(ctx, s.pool, func(tx pgx.Tx) error {
 		rows, _ := tx.Query(ctx, `SELECT t.id::text, t.owner_id::text, t.key, t.video->'poster'->>'key', t.video->'last'->>'key',
-			t.thumb->>'key', t.facts->>'key', t.import_wait->'video'->'poster'->>'content_type', t.svg->>'key', t.score->>'key' FROM takes t
+			t.thumb->>'key', t.facts->>'key', t.import_wait->'video'->'poster'->>'content_type', t.svg->>'key', t.score->>'key',
+			t.score->'midi'->>'key', t.score->'musicxml'->>'key', t.state->>'key' FROM takes t
 			WHERE (t.deleted_at < clock_timestamp() - make_interval(secs => $1)
 				OR (NOT t.ready AND t.created_at < clock_timestamp() - make_interval(secs =>
 					CASE WHEN t.source = 'import' THEN $4::float8 ELSE $2::float8 END)))
@@ -64,6 +66,8 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			WaitPoster          *string // a pending video import's poster type (import_wait)
 			Svg                 *string // API 1.153: an SVG take's .svg
 			Score               *string // API 1.162: a YuE2 take's .abc
+			Midi, MusicXML      *string // API 1.170: an ACE Music score's exports
+			State               *string // API 1.170: an ACE Music take's Retake state
 		}])
 		if err != nil {
 			return err
@@ -73,7 +77,8 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			bad := func(key string) bool { return !common.Owns(row.Owner, key) || strings.HasSuffix(key, "/") }
 			if bad(row.Key) || (row.Poster != nil && bad(*row.Poster)) || (row.Last != nil && bad(*row.Last)) ||
 				(row.Thumb != nil && bad(*row.Thumb)) || (row.Grid != nil && bad(*row.Grid)) || (row.Svg != nil && bad(*row.Svg)) ||
-				(row.Score != nil && bad(*row.Score)) {
+				(row.Score != nil && bad(*row.Score)) || slices.ContainsFunc([]*string{row.Midi, row.MusicXML, row.State},
+				func(k *string) bool { return k != nil && bad(*k) }) {
 				log.Printf("take sweep: take %s key outside u/%s/, left alone", row.ID, row.Owner)
 				continue
 			}
@@ -95,6 +100,11 @@ func (s *Sweeper) Sweep(ctx context.Context) (int, error) {
 			}
 			if row.Score != nil { // API 1.162: its .abc, never shared either
 				keys = append(keys, *row.Score)
+			}
+			for _, k := range []*string{row.Midi, row.MusicXML, row.State} { // API 1.170: ACE Music's side files
+				if k != nil {
+					keys = append(keys, *k)
+				}
 			}
 			if row.Poster == nil && row.WaitPoster != nil && dto.UploadTypes[*row.WaitPoster] != "" &&
 				strings.HasSuffix(row.Key, ".mp4") { // an import that never completed

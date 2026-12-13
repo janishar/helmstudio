@@ -130,6 +130,9 @@ func (s *Service) probeRun(ctx context.Context, tx pgx.Tx, caller common.Caller,
 	if err == nil {
 		err = coverRefusal(ctx, tx, caller.ID, workflow.ID, body.Inputs) // API 1.162: before the media checks
 	}
+	if err == nil {
+		err = retakeRefusal(ctx, tx, caller.ID, workflow.ID, body.Inputs) // API 1.170: ACE Music takes only
+	}
 	if err != nil {
 		return workflow, model.Run{}, nil, err
 	}

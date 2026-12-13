@@ -82,7 +82,6 @@
       "standard": {
         "kind": "music",
         "model": "MiniMax Music 3",
-        "default": true,
         "fields": {
           "prompt": "prompt.text",
           "lyrics": "lm.lyrics",

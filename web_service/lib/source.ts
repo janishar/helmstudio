@@ -451,19 +451,58 @@ export const YUE2_COVER = "yue2-cover";
 export const shownOffers = (offers: S<"TakeOffer">[]) =>
   desktop() ? offers.filter((o) => o.workflow_id !== YUE2_COVER) : offers;
 
+/** ACE Music (plan 81): the workflows that make an ACE Music take (one with a Retake state, API 1.170). */
+export const ACE_MUSIC_FLOWS = [
+  "ace-music",
+  "ace-music-cover",
+  "ace-music-retake",
+  "ace-music-score",
+];
+/** ACE Music (plan 81, API 1.170): Cover, Retake and Score; Description and Lyrics together at most 4,096. */
+export const ACE_MUSIC_COVER = "ace-music-cover";
+export const ACE_MUSIC_RETAKE = "ace-music-retake";
+export const ACE_MUSIC_CAP = 4096;
+/** An ACE Music take (made by one of its workflows: it keeps a Retake state). */
+export const isAceMusic = (t: {
+  made_with?: { workflow_id?: string | null } | null;
+  workflow_id?: string | null;
+}) => ACE_MUSIC_FLOWS.includes(t.made_with?.workflow_id ?? t.workflow_id ?? "");
+/** Why an ACE Music Cover cannot take this Source in the Mac app (no SheetSage2 there, plan 69 decision 11): only an
+ * ACE Music take with its own score; "" when it can (or off the Mac app). */
+export const macCoverWhy = (t?: Pick<S<"Take">, "made_with" | "score"> | null) =>
+  !desktop() || !t ? "" : !isAceMusic(t) ? "ACE Music songs only" : !t.score ? "No score" : "";
+
+/** Whether a live host has ACE Music's Covers add-on (SheetSage2), which an outside song's Cover needs (plan 81). */
+export const coversHere = (list?: S<"ModelList"> | null) => {
+  const live = new Set(list?.hosts.filter((h) => h.live).map((h) => h.host));
+  return !!list?.models.some(
+    (m) =>
+      m.family === "ace-music" &&
+      m.addons?.some(
+        (a) =>
+          a.component === "covers" &&
+          a.hosts.some((h) => h.state === "present" && live.has(h.host)),
+      ),
+  );
+};
+
 /** The offer for each action among a take's offers (by `action`): the take's own family's first, then YuE2's (a take
- * with no Cover of its own gets YuE2 Cover: plan 69 decision 10), else the first. */
+ * with no Cover of its own gets YuE2 Cover: plan 69 decision 10), else the first. ACE Music Cover is never a take's
+ * Cover… (plan 81 decision 9: picked in the model popup), but in the Mac app on an ACE Music take with a score
+ * (`scored`): its own score, no SheetSage2. */
 export function actionOffers(
   offers: S<"TakeOffer">[],
   actions: string[],
   family?: string,
+  scored = false,
 ): Record<string, S<"TakeOffer"> | undefined> {
   const rank = (o: S<"TakeOffer">) => (o.family === family ? 2 : o.family === "yue2" ? 1 : 0);
+  const aceCover = desktop() && family === "ace-music" && scored;
   return Object.fromEntries(
     actions.map((a) => [
       a,
       shownOffers(offers)
-        .filter((o) => o.action === a)
+        .filter((o) => o.action === a && (o.workflow_id !== ACE_MUSIC_COVER || aceCover))
         .sort((x, y) => rank(y) - rank(x))[0],
     ]),
   );

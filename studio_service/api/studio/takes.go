@@ -44,6 +44,8 @@ func versionRule(workflows *registry.Registry, run model.Run, lineage []string, 
 	case slices.Contains(gallery.UpscaleWorkflows, run.WorkflowID) || slices.Contains(gallery.RevoiceWorkflows, run.WorkflowID) ||
 		run.WorkflowID == yue2Score: // API 1.162: a score render is a version of its source
 		return true
+	case run.WorkflowID == aceMusicScore || run.WorkflowID == aceMusicRetake: // API 1.170: a new take beside its source
+		return false
 	case magic:
 		return asset
 	case workflows == nil:

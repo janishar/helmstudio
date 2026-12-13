@@ -23,6 +23,9 @@ import {
 } from "@/lib/workflow";
 import {
   actionOffers,
+  isAceMusic,
+  coversHere,
+  macCoverWhy,
   actionSlot,
   audioMap,
   audioSpanEdge,
@@ -380,6 +383,55 @@ describe("music and sound takes (plan 38, docs/mock/CreateMusicSound.dc.html)", 
     } finally {
       delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
     }
+  });
+  it("ACE Music Cover is never a take's Cover… but in the Mac app on an ACE Music take with a score (plan 81)", () => {
+    const yue = { ...offer("Cover", "yue2"), workflow_id: "yue2-cover" } as S<"TakeOffer">;
+    const ace = {
+      ...offer("Cover", "ace-music"),
+      workflow_id: "ace-music-cover",
+    } as S<"TakeOffer">;
+    const covers = [offer("Cover", "ace-step"), yue, ace];
+    expect(actionOffers(covers, ["Cover"], "ace-music", true).Cover?.workflow_id).toBe(
+      "yue2-cover",
+    );
+    const t = (workflow_id: string, score?: object) =>
+      ({ made_with: { workflow_id }, score }) as unknown as S<"Take">;
+    expect(isAceMusic(t("ace-music-retake"))).toBe(true);
+    expect(isAceMusic(t("yue2"))).toBe(false);
+    expect(macCoverWhy(t("minimax-music3"))).toBe("");
+    (globalThis as { helmDesktop?: unknown }).helmDesktop = {};
+    try {
+      expect(actionOffers(covers, ["Cover"], "ace-music", true).Cover?.workflow_id).toBe(
+        "ace-music-cover",
+      );
+      expect(actionOffers(covers, ["Cover"], "ace-music", false).Cover?.workflow_id).toBe(
+        "ace-step-Cover",
+      );
+      expect(actionOffers(covers, ["Cover"], "minimax-music3", true).Cover?.workflow_id).toBe(
+        "ace-step-Cover",
+      );
+      expect(macCoverWhy(t("minimax-music3"))).toBe("ACE Music songs only");
+      expect(macCoverWhy(t("ace-music"))).toBe("No score");
+      expect(macCoverWhy(t("ace-music", { url: "x" }))).toBe("");
+    } finally {
+      delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
+    }
+  });
+  it("ACE Music Cover of an outside song on dev needs the Covers add-on on a live host (AM1e, as 8f)", () => {
+    const list = (state: string, live = true) =>
+      ({
+        hosts: [{ host: "mac", live }],
+        models: [
+          {
+            family: "ace-music",
+            addons: [{ component: "covers", hosts: [{ host: "mac", state }] }],
+          },
+        ],
+      }) as unknown as S<"ModelList">;
+    expect(coversHere(list("present"))).toBe(true);
+    expect(coversHere(list("absent"))).toBe(false);
+    expect(coversHere(list("present", false))).toBe(false);
+    expect(coversHere(null)).toBe(false);
   });
   it("reads a Repaint range as the board does and keeps its edges in the song, to the ms", () => {
     expect(rangeText(48, 65)).toBe("0:48 – 1:05 · 17 s");

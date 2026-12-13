@@ -29,6 +29,21 @@ export function tempoOf(abc: string): number | null {
   return n >= 20 && n <= 400 ? n : null;
 }
 
+/** Plan 81 (AceMusic AM1f): where bar `n` ends, in seconds, from the first `M:` (4/4 when absent or `C`) and `Q:`
+ * (its beat unit, else 1/4); null without a tempo. "Bar 36 · 1:04" at 4/4, Q:1/4=136. */
+export function barEnd(abc: string, n: number): number | null {
+  const bpm = tempoOf(abc);
+  if (!bpm) return null;
+  const head = (tag: string) => abc.split("\n").find((x) => x.trim().startsWith(tag))?.trim() ?? "";
+  const frac = (s: string | undefined, d: number) => {
+    const m = /^(\d+)\/(\d+)/.exec(s ?? "");
+    return m && Number(m[2]) ? Number(m[1]) / Number(m[2]) : d;
+  };
+  const metre = frac(head("M:").slice(2).trim(), 1);
+  const unit = frac(/^Q:\s*(\d+\/\d+)\s*=/.exec(head("Q:"))?.[1], 1 / 4);
+  return ((n * metre) / unit) * (60 / bpm);
+}
+
 /** The ABC with its first `Q:` line set to `bpm` (its note length kept); without one, `Q:1/4=<bpm>` before `K:`. */
 export function withTempo(abc: string, bpm: number): string {
   const lines = abc.split("\n");

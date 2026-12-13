@@ -4557,7 +4557,7 @@
    }
   },
   "get_score": {
-   "description": "A YuE2 take's score (ABC): its plan, sections and tempo, to edit and render with render_score. \"No score\" for a take without one (Plan Off, another model).",
+   "description": "A YuE2 or ACE Music take's score (ABC): its plan, sections and tempo, to edit and render with render_score. \"No score\" for a take without one (YuE2 Plan Off, ACE Music Score first off, another model).",
    "surfaces": [
     "assistant",
     "mcp"
@@ -4578,18 +4578,18 @@
      "take_id": {
       "type": "string",
       "format": "uuid",
-      "description": "a YuE2 song take"
+      "description": "a YuE2 or ACE Music song take"
      }
     }
    },
    "output": {
     "$ref": "../openapi.yaml#/components/schemas/Score",
-    "description": "from API 1.162 (contracts/README.md, YuE2 songs)"
+    "description": "from API 1.162 (contracts/README.md, YuE2 songs); 1.170 ACE Music takes (ACE Music songs)"
    }
   },
   "render_score": {
-   "description": "Render an edited YuE2 score as a new take, a version of take_id (the take's own style, lyrics and seed). Keep the voices Vocal and Ins; a section moved or cut needs the same change in the lyrics. Renders the whole song again. Uses GPU: the card shows the estimate.",
-   "mcp_description": "Render an edited YuE2 score (get_score's abc, changed) as a new take, a version of take_id; keep the voices Vocal and Ins. Returns the run (wait_run).",
+   "description": "Render an edited YuE2 or ACE Music score as a new take (YuE2: a version of take_id) with the take's own style and lyrics. Keep the voices Vocal and Ins; a section moved or cut needs the same change in the lyrics. Uses GPU: the card shows the estimate.",
+   "mcp_description": "Render an edited YuE2 or ACE Music score (get_score's abc, changed) as a new take (YuE2: a version of take_id); keep the voices Vocal and Ins. Returns the run (wait_run).",
    "surfaces": [
     "assistant",
     "mcp"
@@ -4613,7 +4613,7 @@
      "take_id": {
       "type": "string",
       "format": "uuid",
-      "description": "a YuE2 take with a score (get_score)"
+      "description": "a YuE2 or ACE Music take with a score (get_score)"
      },
      "abc": {
       "type": "string",
@@ -4627,13 +4627,19 @@
        "full",
        "melody"
       ],
-      "description": "absent: the score's own"
+      "description": "YuE2 only; absent: the score's own"
+     },
+     "seed": {
+      "type": "integer",
+      "minimum": -1,
+      "maximum": 4294967295,
+      "description": "ACE Music only: -1 a new one; absent: the take's own"
      }
     }
    },
    "output": {
     "$ref": "../openapi.yaml#/components/schemas/Run",
-    "description": "the yue2-score run (from API 1.162, contracts/README.md YuE2 songs); its take is a version of take_id"
+    "description": "the yue2-score run (from API 1.162, contracts/README.md YuE2 songs; its take a version of take_id) or, on an ACE Music take, the ace-music-score run (1.170, its take a new one)"
    }
   },
   "code_styles": {

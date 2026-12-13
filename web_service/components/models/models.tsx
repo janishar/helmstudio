@@ -550,6 +550,12 @@ function ModelSection({
         ))}
         <span className="mono text-[12px] text-t2">{m.id}</span>
         <div className="grow" />
+        {/* plan 81 (AceMusic AM3): ACE Music's one licence: its title on the card's line, before any download */}
+        {m.family === "ace-music" && licences.size === 1 && (
+          <span className="text-[12px] text-t2">
+            {list?.licences.find((l) => licences.has(l.id))?.title}
+          </span>
+        )}
         {licences.size > 1 && (
           <span className="flex items-center text-[12px] text-t2">
             Licence per variant

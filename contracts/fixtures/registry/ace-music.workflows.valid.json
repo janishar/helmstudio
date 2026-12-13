@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "mlx",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner mlx 0.3.0",
+  "workflows": [
+    {
+      "id": "ace-music",
+      "title": "ACE Music",
+      "family": "ace-music",
+      "env": "mlx",
+      "media": "audio",
+      "nodes": {
+        "prompt": {
+          "kind": "prompt",
+          "params": {
+            "text": ""
+          }
+        },
+        "seed": {
+          "kind": "seed",
+          "params": {
+            "seed": -1
+          }
+        },
+        "model": {
+          "kind": "ace-music/model",
+          "params": {
+            "variant": "flash",
+            "precision": "bf16"
+          }
+        },
+        "song": {
+          "kind": "ace-music/song",
+          "in": {
+            "model": "model.model",
+            "prompt": "prompt.text",
+            "seed": "seed.seed"
+          },
+          "params": {
+            "lyrics": "",
+            "instrumental": false,
+            "score_first": true,
+            "seconds": 0,
+            "bpm": 0,
+            "key": "auto",
+            "time": "auto",
+            "plan_temperature": 0,
+            "score_temperature": 0,
+            "music_temperature": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "song.audio"
+          }
+        }
+      },
+      "studio": {
+        "composer": [
+          "prompt.text",
+          "song.lyrics"
+        ],
+        "quick": [
+          "song.instrumental",
+          "song.score_first",
+          "song.seconds",
+          "song.bpm",
+          "song.key",
+          "song.time"
+        ],
+        "groups": [
+          {
+            "label": "BPM · key",
+            "items": [
+              "song.bpm",
+              "song.key",
+              "song.time"
+            ]
+          }
+        ],
+        "inspector": [
+          {
+            "title": "Song",
+            "items": [
+              "seed.seed"
+            ]
+          },
+          {
+            "title": "Advanced",
+            "items": [
+              "song.plan_temperature",
+              "song.score_temperature",
+              "song.music_temperature"
+            ]
+          }
+        ],
+        "count": {
+          "default": 1,
+          "max": 4
+        }
+      },
+      "standard": {
+        "kind": "music",
+        "model": "ACE Music",
+        "default": true,
+        "fields": {
+          "prompt": "prompt.text",
+          "lyrics": "song.lyrics",
+          "instrumental": "song.instrumental",
+          "length": "song.seconds",
+          "key": "song.key",
+          "bpm": "song.bpm",
+          "seed": "seed.seed"
+        },
+        "seconds": 0.5
+      }
+    },
+    {
+      "id": "ace-music-cover",
+      "title": "ACE Music Cover",
+      "action": "Cover",
+      "family": "ace-music",
+      "env": "mlx",
+      "media": "audio",
+      "nodes": {
+        "prompt": {
+          "kind": "prompt",
+          "params": {
+            "text": ""
+          }
+        },
+        "seed": {
+          "kind": "seed",
+          "params": {
+            "seed": -1
+          }
+        },
+        "model": {
+          "kind": "ace-music/model",
+          "params": {
+            "variant": "flash",
+            "precision": "bf16"
+          }
+        },
+        "transcribe": {
+          "kind": "ace-music/transcribe",
+          "in": {
+            "model": "model.model"
+          },
+          "params": {
+            "source": null
+          }
+        },
+        "song": {
+          "kind": "ace-music/song",
+          "in": {
+            "model": "model.model",
+            "prompt": "prompt.text",
+            "seed": "seed.seed",
+            "source": "transcribe.source"
+          },
+          "params": {
+            "lyrics": "",
+            "instrumental": false,
+            "score_first": true,
+            "seconds": 0,
+            "bpm": 0,
+            "key": "auto",
+            "time": "auto",
+            "plan_temperature": 0,
+            "score_temperature": 0,
+            "music_temperature": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "song.audio"
+          }
+        }
+      },
+      "studio": {
+        "composer": [
+          "prompt.text",
+          "song.lyrics",
+          "transcribe.source"
+        ],
+        "quick": [
+          "song.instrumental",
+          "seed.seed"
+        ],
+        "inspector": [
+          {
+            "title": "Advanced",
+            "items": [
+              "song.plan_temperature",
+              "song.score_temperature",
+              "song.music_temperature"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ace-music-retake",
+      "title": "ACE Music Retake",
+      "action": "Retake",
+      "family": "ace-music",
+      "env": "mlx",
+      "media": "audio",
+      "nodes": {
+        "seed": {
+          "kind": "seed",
+          "params": {
+            "seed": -1
+          }
+        },
+        "model": {
+          "kind": "ace-music/model",
+          "params": {
+            "variant": "flash",
+            "precision": "bf16"
+          }
+        },
+        "retake": {
+          "kind": "ace-music/retake",
+          "in": {
+            "model": "model.model",
+            "seed": "seed.seed"
+          },
+          "params": {
+            "source": null,
+            "keep_s": 0,
+            "keep_bars": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "retake.audio"
+          }
+        }
+      },
+      "studio": {
+        "composer": [
+          "retake.source",
+          "retake.keep_s"
+        ],
+        "quick": [
+          "retake.keep_bars",
+          "seed.seed"
+        ]
+      }
+    },
+    {
+      "id": "ace-music-score",
+      "title": "ACE Music Score",
+      "action": "Edit score",
+      "family": "ace-music",
+      "env": "mlx",
+      "media": "audio",
+      "nodes": {
+        "prompt": {
+          "kind": "prompt",
+          "params": {
+            "text": ""
+          }
+        },
+        "seed": {
+          "kind": "seed",
+          "params": {
+            "seed": -1
+          }
+        },
+        "model": {
+          "kind": "ace-music/model",
+          "params": {
+            "variant": "flash",
+            "precision": "bf16"
+          }
+        },
+        "score": {
+          "kind": "ace-music/score",
+          "params": {
+            "source": null,
+            "abc": ""
+          }
+        },
+        "song": {
+          "kind": "ace-music/song",
+          "in": {
+            "model": "model.model",
+            "prompt": "prompt.text",
+            "seed": "seed.seed",
+            "source": "score.source"
+          },
+          "params": {
+            "lyrics": "",
+            "instrumental": false,
+            "score_first": true,
+            "seconds": 0,
+            "bpm": 0,
+            "key": "auto",
+            "time": "auto",
+            "plan_temperature": 0,
+            "score_temperature": 0,
+            "music_temperature": 0
+          }
+        },
+        "output": {
+          "kind": "output",
+          "in": {
+            "media": "song.audio"
+          }
+        }
+      }
+    }
+  ]
+}

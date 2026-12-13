@@ -54,6 +54,7 @@ import {
   Chips,
   Inspector,
   RefChips,
+  SamplingTile,
   TextFields,
   canvasOf,
   useAutoRef,
@@ -88,7 +89,13 @@ import {
   useFrameGrid,
 } from "@/components/create/source";
 import {
+  ACE_MUSIC_CAP,
+  ACE_MUSIC_COVER,
+  ACE_MUSIC_RETAKE,
   actionOffers,
+  isAceMusic,
+  coversHere,
+  macCoverWhy,
   mediaItem,
   offerLabel,
   partOf,
@@ -131,6 +138,7 @@ import { PANEL, RenameForm, TakePanel } from "@/components/gallery/gallery";
 import { FrameIn } from "@/components/create/frame-in";
 import { Compare, ExplainDrawer } from "@/components/create/compare";
 import { openTakeDialog, scoreItem, svgDownload, takeGroups } from "@/components/take/dialogs";
+import { KeepChip, RetakeStage } from "@/components/create/retake";
 import { ElementEditor, ElementsPicker } from "@/components/create/elements";
 import {
   AddToTimeline,
@@ -197,7 +205,9 @@ import { ApiError, api, message, ok, okOr, type S } from "@/lib/api";
 import { downloaded, precisionPins } from "@/lib/models";
 import { audioDownloadItem } from "@/lib/audio-download";
 import { clock, safeUrl } from "@/lib/format";
+import { desktop } from "@/lib/desktop";
 import {
+  FIRST,
   KIND_LABEL,
   audioFormat,
   createKinds,
@@ -671,8 +681,8 @@ export function Create({
   );
   /** YuE2 Cover (plan 69, CreateMusicSound 8f): its form with the take in Source and, from a song run, its lyrics (POST
    * …/use fills both). */
-  const openCover = (takeId: string) =>
-    void applyUse(takeId, YUE2_COVER).then(() => setSourceView(true));
+  const openCover = (takeId: string, wid = YUE2_COVER) =>
+    void applyUse(takeId, wid).then(() => setSourceView(true));
   /** A "Use in…" offer: its workflow, with the inputs it prefills merged over the form. */
   const applyOffer = (o: S<"TakeOffer">) => {
     const w = workflows?.find((x) => x.id === o.workflow_id);
@@ -813,16 +823,17 @@ export function Create({
   const machineList = useMemo(() => machines(hosts), [hosts]);
   const runOn = pinnedMachine(machineList, runOnHost);
   const capKey = all.find((f) => f.param.type === "text" && f.param.name === "caption")?.key;
-  const { allNeeds, needs, blocks, formBlocks, raws, valueBlocks, heldNeeds, heldBlock } = useAddonGates(
-    workflow,
-    modelList,
-    all,
-    held,
-    pins,
-    machineList,
-    runOn,
-    !!capKey && String(held[capKey] ?? "").trim() !== "",
-  );
+  const { allNeeds, needs, blocks, formBlocks, raws, valueBlocks, heldNeeds, heldBlock } =
+    useAddonGates(
+      workflow,
+      modelList,
+      all,
+      held,
+      pins,
+      machineList,
+      runOn,
+      !!capKey && String(held[capKey] ?? "").trim() !== "",
+    );
   // a workflow with a Studio block shows exactly what it places (lib/studio.ts)
   const layout = useMemo(() => (workflow ? studioView(workflow, all) : null), [workflow, all]);
   // the params whose `when` holds now: the others are neither shown nor sent
@@ -1125,6 +1136,8 @@ export function Create({
   const valueChips = quickAll.filter(
     (f) =>
       ["int", "float", "enum"].includes(f.param.type) &&
+      // plan 81 (AceMusic AM1f): Retake's Keep up to is its own chip (Time | Bars)
+      !(workflow?.id === ACE_MUSIC_RETAKE && f.node === "retake") &&
       !f.model &&
       !grouped.has(f.key) &&
       !(f.param.type === "enum" && (f.param.enum?.length ?? 0) < 2),
@@ -1327,6 +1340,35 @@ export function Create({
           f.param.type === "media" && f.param.accepts?.includes("video") && isRefRaw(raws[f.key]),
       )
     );
+  // plan 81 (AceMusic AM1d, AM1f, AM1e): ACE Music's own holds on Generate (an outside song's Cover needs SheetSage2,
+  // the Covers add-on: greyed before Generate where no live host has it, as 8f), each its reason: Description and Lyrics
+  // over 4,096 together, a Retake of another model's take or by Bars without a score, a Mac app Cover of an outside song
+  const aceMusic = workflow?.family === "ace-music";
+  const aceSource = aceMusic ? fields.find((f) => f.param.type === "media") : undefined;
+  const aceSourceId =
+    aceSource && isRefRaw(raws[aceSource.key])
+      ? (raws[aceSource.key] as { take_id: string }).take_id
+      : "";
+  const aceTake = useTakes(aceSourceId ? [aceSourceId] : [])(aceSourceId);
+  const aceBars = workflow?.id === ACE_MUSIC_RETAKE && Number(raws["retake.keep_bars"] ?? 0) > 0;
+  const aceWhy = !aceMusic
+    ? ""
+    : (lyricsAll && fields.includes(lyricsAll)
+          ? [...String(raws[lyricsAll.key] ?? "")].length
+          : 0) +
+          [...(texts[0] ?? "")].length >
+        ACE_MUSIC_CAP
+      ? "Description + lyrics over 4,096"
+      : workflow?.id === ACE_MUSIC_RETAKE && aceTake && !isAceMusic(aceTake)
+        ? "ACE Music takes only"
+        : aceBars && aceTake && !aceTake.score
+          ? "No score"
+          : workflow?.id === ACE_MUSIC_COVER
+            ? macCoverWhy(aceTake) ||
+              (aceTake && !(isAceMusic(aceTake) && aceTake.score) && !coversHere(modelList)
+                ? "Covers not downloaded"
+                : "")
+            : "";
   const handles = [...new Set(texts.flatMap(mentioned))];
   const formInputs = buildInputs(fields, raws).inputs;
   // the graph as the form sets it: what the picker's fit reasons are about
@@ -1428,31 +1470,52 @@ export function Create({
     const id = v ?? String((w.id === workflow?.id && raws[vf.key]) || vf.initial);
     return `${base} · ${m.variants.find((x) => x.id === id)?.title ?? pretty(id)}`;
   };
+  // plan 81 (AceMusic AM1b, AM1e, AM1f): the default model's line says so; ACE Music Cover and Retake, and YuE2 Cover
+  // (not in the Mac app), are rows after their model, a workflow each
+  const coverRows = (w: S<"Workflow">): KindModel[] =>
+    workflows
+      ?.filter(
+        (c) =>
+          c.family === w.family &&
+          (c.id === ACE_MUSIC_COVER ||
+            c.id === ACE_MUSIC_RETAKE ||
+            (c.id === YUE2_COVER && !desktop())),
+      )
+      .map((c) => ({
+        key: c.id,
+        title: c.title,
+        checked: c.id === workflow?.id,
+        onPick: () => switchTo(c.id),
+      })) ?? [];
   const kindModels =
     musical && workflow && workflows
       ? {
-          title: modelName(workflow),
+          title: workflow.action ? workflow.title : modelName(workflow),
           rows: kindTemplates(workflows, kind).flatMap((w): KindModel[] => {
             const m = modelOf(w);
             const vf = variantOf(w);
             const vs = vf && m && m.variants.length > 1 ? (vf.param.enum ?? []) : [null];
             const held = vf && String((w.id === workflow.id && raws[vf.key]) || vf.initial);
             const here = downloaded(modelList, w.family, w.nodes);
-            return vs.map((v) => ({
-              key: `${w.id} ${v ?? ""}`,
-              title: modelName(w, v),
-              sub: [
-                (v ? m?.variants.find((x) => x.id === v) : m?.variants[0])?.help,
-                !here && "Not downloaded",
-              ]
-                .filter(Boolean)
-                .join(" · "),
-              checked: w.id === workflow.id && (!v || held === v),
-              onPick: () => {
-                if (w.id !== workflow.id) switchTo(w.id);
-                if (v && vf) setRaws((r) => ({ ...r, [vf.key]: v }));
-              },
-            }));
+            return vs
+              .map((v): KindModel => ({
+                key: `${w.id} ${v ?? ""}`,
+                title: modelName(w, v),
+                sub: [
+                  kind === "music" && w.family === FIRST.music
+                    ? "Default"
+                    : (v ? m?.variants.find((x) => x.id === v) : m?.variants[0])?.help,
+                  !here && "Not downloaded",
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+                checked: w.id === workflow.id && (!v || held === v),
+                onPick: () => {
+                  if (w.id !== workflow.id) switchTo(w.id);
+                  if (v && vf) setRaws((r) => ({ ...r, [vf.key]: v }));
+                },
+              }))
+              .concat(coverRows(w));
           }),
         }
       : undefined;
@@ -1520,7 +1583,8 @@ export function Create({
     clone: cloneWf && tries(cloneWf),
   };
   const paramCards = musical
-    ? seedField && fields.includes(seedField)
+    ? // plan 81 (AceMusic AM1): ACE Music's song keeps its Seed in the inspector (its Cover and Retake: a tile)
+      seedField && fields.includes(seedField) && !(aceMusic && !quickAll.includes(seedField))
       ? [seedField]
       : []
     : audio
@@ -1569,7 +1633,16 @@ export function Create({
   }
   async function generate(e: React.FormEvent) {
     e.preventDefault();
-    if (workflow && !blocked && !notDownloaded && !runOnOffline && !heldBlock && !noRunner && !down)
+    if (
+      workflow &&
+      !blocked &&
+      !notDownloaded &&
+      !runOnOffline &&
+      !heldBlock &&
+      !noRunner &&
+      !down &&
+      !aceWhy
+    )
       await send(workflow, fields);
   }
   /** Queues runs of `w` (Graph view passes the version it just saved) with the form's settings for it. */
@@ -1919,7 +1992,7 @@ export function Create({
   };
   const shownClass = classOf(shownTake);
   const stripActions = shownClass ? soundActions(shownClass) : [];
-  const actOffers = actionOffers(offers ?? [], stripActions, takeFamily);
+  const actOffers = actionOffers(offers ?? [], stripActions, takeFamily, !!shownTake?.score);
   const takeWorkflow = (t: Take) => allWorkflows?.find((w) => w.id === t.made_with?.workflow_id);
   const takeModel = (t: Take) => {
     const w = takeWorkflow(t);
@@ -2018,7 +2091,7 @@ export function Create({
       const acts = (cls ? soundActions(cls) : []).filter(
         (a) => !video || !!uses?.some((o) => o.action === a),
       );
-      const by = actionOffers(uses ?? [], acts, takeWorkflow(t)?.family);
+      const by = actionOffers(uses ?? [], acts, takeWorkflow(t)?.family, !!t.score);
       const g = takeGroups(t, { onError: setError }); // plan 56; plan 59 phase 4: a code take's rows
       // the shared group order (Menus 1.2)
       return menuGroups({
@@ -2060,7 +2133,9 @@ export function Create({
                   label: `${a}…`,
                   onPick: () => {
                     if (a === "Repaint") return startRepaint(o);
-                    if (o.workflow_id === YUE2_COVER) return openCover(t.id); // plan 69 8f: the form
+                    // plan 69 8f: the form (plan 81: ACE Music Cover's in the Mac app)
+                    if (o.workflow_id === YUE2_COVER || o.workflow_id === ACE_MUSIC_COVER)
+                      return openCover(t.id, o.workflow_id);
                     setSelected(t.id);
                     // the popup over its strip button, once the take is the shown one and its offers are read (a
                     // strip tile's take is not shown yet: its button comes with them; given up after about 2 s)
@@ -2078,7 +2153,15 @@ export function Create({
                   off: uses === null ? "Reading what it fits" : `Not on ${takeModel(t)}`,
                 };
           }),
-          scoreItem(t), // plan 69 phase 5: after Extend…
+          // plan 81 (ContextMenus 36): an ACE Music take's Retake… and Edit score…, in Create only
+          isAceMusic(t) &&
+            !!workflows?.some((w) => w.id === ACE_MUSIC_RETAKE) && {
+              id: "take.retake",
+              label: "Retake…",
+              icon: RotateCcw,
+              onPick: () => openCover(t.id, ACE_MUSIC_RETAKE),
+            },
+          scoreItem(t, true), // plan 69 phase 5: after Extend…
           cls === "sound" &&
             !!video && {
               id: "take.save_with_video",
@@ -2516,21 +2599,23 @@ export function Create({
       ? `${blocked} problem${blocked === 1 ? "" : "s"}`
       : noVoice
         ? "Pick a voice"
-        : badLine > 0
-          ? `Fix line ${badLine} first`
-          : rules.length > 0
-            ? `Fix ${rules.length} problem${rules.length === 1 ? "" : "s"}`
-            : heldBlock && !runOnOffline
-              ? heldBlock
-              : down
-                ? "Studio isn’t answering"
-                : noRunner
-                  ? noRunner.key
-                  : runOnOffline
-                    ? `${runOn.label} is offline`
-                    : noPrompt
-                      ? "Write a prompt"
-                      : "";
+        : aceWhy
+          ? aceWhy
+          : badLine > 0
+            ? `Fix line ${badLine} first`
+            : rules.length > 0
+              ? `Fix ${rules.length} problem${rules.length === 1 ? "" : "s"}`
+              : heldBlock && !runOnOffline
+                ? heldBlock
+                : down
+                  ? "Studio isn’t answering"
+                  : noRunner
+                    ? noRunner.key
+                    : runOnOffline
+                      ? `${runOn.label} is offline`
+                      : noPrompt
+                        ? "Write a prompt"
+                        : "";
   // RedesignCreate S1 (Shell 3.5's header line): session ▾ | kinds ▸ workflow ▾ … Studio/Graph, memory
   // `meta`: the Graph view's counts and save state, after its workflow ▾ (CD16)
   const topBar = (badge?: string, extra?: React.ReactNode, meta?: React.ReactNode) => (
@@ -2866,6 +2951,19 @@ export function Create({
                 : undefined
             }
           />
+        ) : workflow?.id === ACE_MUSIC_RETAKE && aceTake?.audio && sourceView ? (
+          <RetakeStage
+            take={aceTake}
+            raws={raws}
+            onChange={change}
+            busy={busy}
+            estimate={estimate}
+            why={aceWhy}
+            onCancel={() => setSourceView(false)}
+            onRun={() =>
+              void send(workflow, fields).then((r) => r.ids.length && setSourceView(false))
+            }
+          />
         ) : spanField && sourceSet && sourceView ? (
           source?.param.accepts?.includes("video") ? (
             <SourceStage
@@ -3126,7 +3224,8 @@ export function Create({
             // A1: the take's Magic prompt opens the caption editor with what Enhance wrote
             onEdit={
               captionField && shown.workflow_id === workflow?.id
-                ? (text) => setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0, capPalette))
+                ? (text) =>
+                    setCap(openDraft("", text, texts[0] ?? "", capRefs.length > 0, capPalette))
                 : undefined
             }
           />
@@ -3188,13 +3287,17 @@ export function Create({
                         {a}
                       </button>
                     );
-                  return a === "Repaint" || o.workflow_id === YUE2_COVER ? (
+                  return a === "Repaint" ||
+                    o.workflow_id === YUE2_COVER ||
+                    o.workflow_id === ACE_MUSIC_COVER ? (
                     <button
                       key={a}
                       type="button"
                       className="chip shrink-0"
                       title={offerLabel(o)}
-                      onClick={() => (a === "Repaint" ? startRepaint(o) : openCover(shownTake.id))}
+                      onClick={() =>
+                        a === "Repaint" ? startRepaint(o) : openCover(shownTake.id, o.workflow_id)
+                      }
                     >
                       {a}
                     </button>
@@ -3220,6 +3323,16 @@ export function Create({
                     </span>
                   );
                 })}
+              {/* plan 81 (AceMusic AM1): an ACE Music take's score, after Extend */}
+              {shownTake && isAceMusic(shownTake) && !!shownTake.score && (
+                <button
+                  type="button"
+                  className="chip shrink-0"
+                  onClick={() => openTakeDialog({ score: shownTake.id, title: shownTake.title })}
+                >
+                  Edit score
+                </button>
+              )}
               {/* Save as voice (API 1.31): a cloned voice where a workflow clones, or the designed voice the take was
                   made with, kept with its clip */}
               {shownTake?.kind === "audio" &&
@@ -3603,7 +3716,8 @@ export function Create({
                   id={idOf(lyricsAll.key)}
                   label={lyricsAll.param.label ?? lyricsAll.param.name}
                   tags={lyricsAll.param.tags ?? []}
-                  max={lyricsAll.param.max}
+                  max={aceMusic ? ACE_MUSIC_CAP : lyricsAll.param.max}
+                  also={aceMusic ? [...(texts[0] ?? "")].length : 0}
                   value={String(raws[lyricsAll.key] ?? toRaw(lyricsAll.initial, lyricsAll.param))}
                   onChange={(v) => change(lyricsAll.key, v)}
                   hidden={!fields.includes(lyricsAll)}
@@ -3755,6 +3869,9 @@ export function Create({
                     />
                   }
                 />
+                {workflow?.id === ACE_MUSIC_RETAKE && (
+                  <KeepChip take={aceTake} raws={raws} onChange={change} />
+                )}
                 {/* the shown take's sample rate (docs/mock/CreateAudio.dc.html: "24 kHz"; none before a take) */}
                 {audio && !musical && rateTake?.audio?.sample_rate && (
                   <span className="chip bevel rounded-field bg-s4">
@@ -3818,6 +3935,7 @@ export function Create({
                     // a broken rule: its line says why (docs/mock/H3Options.dc.html frames 4 and 6)
                     rules.length > 0 ||
                     noVoice ||
+                    !!aceWhy ||
                     badLine > 0 ||
                     notDownloaded ||
                     runOnOffline ||
@@ -3983,7 +4101,31 @@ export function Create({
                           (f) => !shortTexts.includes(f) && f !== instrumental && f !== lyricsAll,
                         ),
                       }))
-                      .filter((g) => g.fields.length || g.choices?.length)
+                      .map((g) => {
+                        // plan 81 (AceMusic AM1h): ACE Music's stage temperatures are one Sampling tile
+                        const temps = g.fields.filter((f) => f.param.name.endsWith("_temperature"));
+                        return aceMusic && temps.length
+                          ? {
+                              ...g,
+                              fields: g.fields.filter((f) => !temps.includes(f)),
+                              head: (
+                                <SamplingTile
+                                  fields={temps}
+                                  raws={raws}
+                                  onChange={change}
+                                  off={
+                                    raws["song.score_first"] === false
+                                      ? { "song.score_temperature": "Score first off" }
+                                      : {}
+                                  }
+                                />
+                              ),
+                            }
+                          : g;
+                      })
+                      .filter(
+                        (g) => g.fields.length || g.choices?.length || ("head" in g && g.head),
+                      )
                   : groups
               }
               resolved={shown?.workflow_id === workflow?.id ? shown?.resolved?.params : undefined}

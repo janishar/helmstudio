@@ -613,7 +613,10 @@ export interface paths {
          *     video (the offers' rule, contracts/README.md, Music and sound: offers by class): `repaint.source: take <id> is
          *     voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. From 1.162
          *     (contracts/README.md, YuE2 songs): `yue2-cover` with a Source over 6 min is 422 `Source over 6:00`; `yue2-score`
-         *     with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. When no host is eligible (none live with the env and the workflow),
+         *     with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. From 1.170 (contracts/README.md, ACE
+         *     Music songs): `ace-music-retake` with a Source take ACE Music did not make (no Retake state) is 422 `ACE Music
+         *     takes only`; `ace-music-cover` with a Source over 10 min 422 `Source over 10:00`; `ace-music-score` the same 422s
+         *     as `yue2-score`. When no host is eligible (none live with the env and the workflow),
          *     the run is created already `failed` with error `no live host for env <env>` (still 202) and nothing is sent.
          *     From 1.18 a host is eligible only with the run's model variant present at its precision and room for its
          *     planned peak; the other failure texts are in contracts/README.md, Several hosts: eligibility. From 1.35 a
@@ -1368,14 +1371,18 @@ export interface paths {
         get: operations["studioGetScore"];
         put?: never;
         /**
-         * From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take)
+         * From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take; from 1.170 `ace-music-score` on an ACE Music take, a new take)
          * @description contracts/README.md, YuE2 songs (plan 69). Runs `yue2-score` with the take in Source, `abc`, `plan` and the
          *     take's own style, lyrics, guidance and seed (as `again`), in the take's session, else the caller's newest. Its
          *     take is a version of this one (its stack). The run's first stage checks the ABC and fails with a short reason
          *     (`Bar 12: 5 beats`). 404 the take unknown, another user's, deleted or not ready; 409 `Can't render: no runner
          *     that can render is on; start the Mac's runner and ask again.`, `Can't render: YuE2-3B is not on this Mac;
          *     download it in Models and ask again.`, `open Create once first: Render needs a session`, the open-runs cap;
-         *     422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`.
+         *     422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`. From 1.170 (contracts/README.md,
+         *     ACE Music songs) an ACE Music take (one with a Retake state) runs `ace-music-score` instead: the take's own
+         *     description, lyrics and sampling, `seed` (absent: the take's own), `plan` ignored; its take is a new take beside
+         *     this one (parents the take), not a version; 409 `Can't render: ACE Music is not on this Mac; download it in
+         *     Models and ask again.`.
          */
         post: operations["studioRenderScore"];
         delete?: never;
@@ -6880,11 +6887,20 @@ export interface components {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
         };
-        /** @description from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed */
+        /** @description from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed. From 1.170 also an ACE Music take's (Score first, a cover, a score render, a Retake), with its MIDI and MusicXML exports */
         TakeScore: {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
             plan: components["schemas"]["ScorePlan"];
+            /** @description from 1.170 (ACE Music takes): the score as a Standard MIDI File (audio/midi) */
+            midi?: components["schemas"]["TakeScoreFile"];
+            /** @description from 1.170 (ACE Music takes): the score as MusicXML 4.0 (application/vnd.recordare.musicxml+xml) */
+            musicxml?: components["schemas"]["TakeScoreFile"];
+        };
+        /** @description from 1.170 (contracts/README.md, ACE Music songs): an export of a take's score, a side file beside it; absent when its score did not convert */
+        TakeScoreFile: {
+            url: components["schemas"]["SignedUrl"];
+            bytes: number;
         };
         /**
          * @description from 1.162: full = melody and chords (voices Vocal and Ins, chords in Ins), melody = the melody only
@@ -6911,6 +6927,8 @@ export interface components {
             abc: string;
             /** @description absent: the take's score's own */
             plan?: components["schemas"]["ScorePlan"];
+            /** @description from 1.170 (ACE Music takes): the render's seed, -1 a new one; absent: the take's own (YuE2 takes always the take's own) */
+            seed?: number;
         };
         /**
          * @description from 1.79 (contracts/README.md, Music and sound): what an audio take or workflow is: music (songs), sound (effects, ambience) or voice (speech); a class on kind audio, never a take kind of its own
