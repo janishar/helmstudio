@@ -28,6 +28,11 @@ Lego on its songs stay ACE-Step's, as for YuE2. About **54 h**.
 5. NVIDIA: **declared, untested** (torch, transformers LM backend, no vLLM) (owner: "Declare, untested").
 6. Score first: **on by default** (owner: "On").
 7. Mac app: **ships in it** (the existing mlx env, phase 0) (owner: "Ship in Mac app").
+8. Defaults: **Flash wherever it can do the job** (owner, 2026-12-13: "what ever it can do make it default"): Create's
+   song model, instrumental, Cover of any song (SheetSage2's score; a take's Cover… opens ACE Music Cover, replacing
+   plan 69 decision 10's YuE2 Cover, which stays a choice) and Retake on its own songs. ACE-Step 1.5 stays the default
+   only where Flash cannot: Repaint, Extend, Lego, and every edit but Cover on YuE2 or uploaded songs. The Assistant
+   and helm mcp pick the same defaults (phase 5: `regenerate_part` without a variant, `run_workflow` cover).
 
 
 ## Corrections from the scout
@@ -81,6 +86,24 @@ lower is better). Speed and memory: measured on our M5 Pro 64 GB unless marked.
 
 Reading: Flash is the best open score on this benchmark, close to YuE2 on lyrics, and far faster than YuE2 for long
 songs; ACE-Step stays the editing model (Repaint, Extend, Lego).
+
+## Can Flash replace ACE-Step 1.5? (2026-12-13)
+
+Owner: "will be need ace step 1.5 after this integration", "can flash do these things". Checked in upstream's code
+(`acemusic` @ d51f48d9: session.py, timeline.py, backend/*/dit.py, docs/API.md, CLI.md, COVER.md) and on this Mac.
+
+| Edit | Flash | Evidence |
+|---|---|---|
+| Repaint (a 3-90 s range, the rest kept) | **No** | No inpaint or range task. The DiT's source and mask inputs only lock the left overlap of its streaming windows. Nearest: Retake (keep the start, everything after is new). |
+| Extend | **No** | No continue past the end. Probe: a Retake forked at the end of a 29 s song with the length raised to 45 s gave back 29.16 s (the LM had already ended its song). Extending at the start: nothing. |
+| Lego (a new part on its own track) | **No** | It renders a whole mix only; no stem, track or part conditioning. |
+| Retake (keep up to a time) | **Yes**, its own songs only | Phase 0: a cut at 15 s, bit-identical up to 14.96 s, 10 s. Needs the song's saved token state, so not on other models' songs. |
+| Cover | **Yes**, any song | SheetSage2 transcribes it to a score, the new song follows it. Same idea as YuE2 Cover. |
+| Edits on YuE2 (or any outside) songs | **Cover only** | No audio encoder: Flash cannot read an outside song's audio into its tokens or latents, so no Repaint, Extend, Lego or Retake on them. |
+
+**Verdict: keep ACE-Step 1.5.** It stays the editing model for Repaint, Extend and Lego, on every song (Flash's, YuE2's,
+MiniMax's, uploads). What could go: its text-to-song entries in Create (Flash is the new default, decision 2), if the
+owner wants a shorter model list; the pack and at least one base variant (Lego runs on the bases) must stay.
 
 ## Where the weights go
 
@@ -242,8 +265,20 @@ not added to the runner's torch env; the CUDA variant uses upstream's transforme
 
 ## Boards
 
-One board, **AceMusic AM1-AM3**: AM1 Create with ACE Music as the default (Score first chip, on), AM2 Mixer regenerate
-with ACE Music and "Retake from here" in the clip menu (ContextMenus), AM3 Models card (licence line, 13.7 GB, T9). Owner approves before phase 4.
+One board, [AceMusic](../mock/AceMusic.dc.html) (styled: the boards server on 8455), frames:
+- **AM1** Create · ACE Music: the default song model; Description, Lyrics (one counter for both, 4,096), Score first
+  chip (on), Length, BPM · key, Seed in the inspector; fits 1440 × 900, no scroll.
+- **AM1b** Model popup (ACE Music first, Default), **AM1c** BPM · key popup, **AM1d** over the cap ("Description +
+  lyrics over 4,096", Generate greyed).
+- **AM2** Mixer · an ACE Music clip's menu with **Retake from here** (meta the playhead time) after Regenerate part ›;
+  its greyed states; Regenerate part › with each mode's model.
+- **AM2b** Retake from here: the Regenerate popover on a Retake tab (playhead to the clip's end, Seed, Takes, estimate).
+- **AM2c** Regenerate model per mode: New take ACE Music; Repaint, New part (Lego), a range ACE-Step.
+- **AM2d** Cover: ACE Music by default on any song, YuE2 and ACE-Step in its model chip; the take menu's models.
+- **AM3** Models card: ACE Music V1 Flash, 13.7 GB, T9, licence title and link, no credit line; the download dialog.
+
+Also ContextMenus frame 36 (Retake from here, the defaults) and docs/design-system (README, ContextMenu,
+MixerRegenerate, ModelPopup, TempoKey, LyricsBox). Owner approves before phase 4.
 
 ## Open points for the owner (all answered 2026-12-13: "Decided by the owner" above)
 
