@@ -1,0 +1,119 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "models": [
+    {
+      "id": "pipersr-2x",
+      "family": "pipersr",
+      "title": "PiperSR (Upscale)",
+      "media": [
+        "video"
+      ],
+      "runtimes": [
+        {
+          "runtime": "native",
+          "env": "native",
+          "devices": [
+            "mps"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "natural",
+          "presence": "present",
+          "bytes": 1856313,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "Natural",
+          "dir": "PiperSR-2x",
+          "source": {
+            "repo": "ModelPiper/PiperSR-2x",
+            "revision": "7bc566a63a11ae63f71b90d57f3c4280802ce444",
+            "allow_patterns": [
+              "PiperSR_2x_video_720p.mlpackage/*",
+              "PiperSR_2x_256.mlpackage/*"
+            ],
+            "licence": "pipersr",
+            "must_accept": false,
+            "gated": false,
+            "bytes": 1856313
+          },
+          "components": [
+            {
+              "component": "video",
+              "from_variant": "natural",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 928133
+            },
+            {
+              "component": "tile",
+              "from_variant": "natural",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 928180
+            }
+          ],
+          "files": [
+            {
+              "path": "PiperSR_2x_video_720p.mlpackage/Manifest.json",
+              "bytes": 617,
+              "component": "video"
+            },
+            {
+              "path": "PiperSR_2x_video_720p.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+              "bytes": 21956,
+              "component": "video"
+            },
+            {
+              "path": "PiperSR_2x_video_720p.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+              "bytes": 905560,
+              "component": "video"
+            },
+            {
+              "path": "PiperSR_2x_256.mlpackage/Manifest.json",
+              "bytes": 617,
+              "component": "tile"
+            },
+            {
+              "path": "PiperSR_2x_256.mlpackage/Data/com.apple.CoreML/model.mlmodel",
+              "bytes": 22003,
+              "component": "tile"
+            },
+            {
+              "path": "PiperSR_2x_256.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
+              "bytes": 905560,
+              "component": "tile"
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 0.5,
+              "components": [],
+              "planned_at": {
+                "mp": 2.0736,
+                "frames": 120
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "licences": [
+    {
+      "id": "pipersr",
+      "title": "PiperSR weights: CC BY 4.0",
+      "url": "https://huggingface.co/ModelPiper/PiperSR-2x",
+      "text": "Natural uses the PiperSR 2x weights by ModelPiper, under the Creative Commons Attribution 4.0 licence:\nhttps://creativecommons.org/licenses/by/4.0/. Powered by PiperSR from ModelPiper — https://modelpiper.com.\nOnly the weights are used; PiperSR's own code (AGPL-3.0) is not part of helmstudio.\n"
+    }
+  ]
+}

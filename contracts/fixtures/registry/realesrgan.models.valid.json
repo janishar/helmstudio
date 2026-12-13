@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "torch",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner torch 0.3.0",
+  "models": [
+    {
+      "id": "realesrgan-v1",
+      "family": "realesrgan",
+      "title": "Real-ESRGAN (Upscale)",
+      "media": [
+        "video"
+      ],
+      "runtimes": [
+        {
+          "runtime": "torch",
+          "env": "torch",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "anime",
+          "presence": "present",
+          "bytes": 2504012,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "Fast",
+          "dir": "Real-ESRGAN",
+          "source": {
+            "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth",
+            "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d",
+            "bytes": 2504012,
+            "licence": "realesrgan"
+          },
+          "components": [
+            {
+              "component": "net",
+              "from_variant": "anime",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 2504012
+            }
+          ],
+          "files": [
+            {
+              "path": "realesr-animevideov3.pth",
+              "bytes": 2504012,
+              "sha256": "b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d",
+              "component": "net"
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 4.32,
+              "components": [],
+              "planned_at": {
+                "mp": 2.0736,
+                "frames": 120
+              }
+            }
+          ]
+        },
+        {
+          "id": "general",
+          "presence": "present",
+          "bytes": 4885111,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "Sharp",
+          "dir": "Real-ESRGAN",
+          "source": {
+            "url": "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+            "sha256": "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292",
+            "bytes": 4885111,
+            "licence": "realesrgan"
+          },
+          "components": [
+            {
+              "component": "net",
+              "from_variant": "general",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 4885111
+            }
+          ],
+          "files": [
+            {
+              "path": "realesr-general-x4v3.pth",
+              "bytes": 4885111,
+              "sha256": "8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292",
+              "component": "net"
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 4.32,
+              "components": [],
+              "planned_at": {
+                "mp": 2.0736,
+                "frames": 120
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "licences": [
+    {
+      "id": "realesrgan",
+      "title": "Real-ESRGAN: BSD-3-Clause",
+      "url": "https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE",
+      "text": "Fast and Sharp use Real-ESRGAN's realesr-animevideov3 and realesr-general-x4v3 weights (Xintao Wang et al.),\nreleased under the BSD 3-Clause License: https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE.\n"
+    }
+  ]
+}
