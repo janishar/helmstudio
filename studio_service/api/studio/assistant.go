@@ -468,6 +468,7 @@ type AssistantThread struct {
 	CreatedAt time.Time       `json:"created_at"`
 	UpdatedAt time.Time       `json:"updated_at"`
 	Usage     json.RawMessage `json:"usage,omitempty"` // API 1.127: the last model call's prompt and cache hits
+	Running   int             `json:"running"`         // API 1.169: its background runs still going
 }
 
 // AssistantEntry is one stored entry of a chat.
@@ -483,11 +484,12 @@ type AssistantEntry struct {
 	Steer *string         `json:"steer,omitempty"` // API 1.59: waiting, read or next (a message sent while a turn worked)
 	Takes []string        `json:"takes,omitempty"` // API 1.65: a user entry's attached images
 	Files json.RawMessage `json:"files,omitempty"` // API 1.146: its attached files, [{name, chars, pages?}] (no text)
+	Run   json.RawMessage `json:"run,omitempty"`   // API 1.169: a run entry's AssistantRunCard
 }
 
 const entryCols = `id::text, turn, kind, at, text, line, card, error, steer, takes::text[],
 	(SELECT jsonb_agg(jsonb_strip_nulls(jsonb_build_object('name', f->>'name', 'chars', length(f->>'text'), 'pages', f->'pages'))
-		ORDER BY i) FROM jsonb_array_elements(files) WITH ORDINALITY AS x(f, i)) AS files`
+		ORDER BY i) FROM jsonb_array_elements(files) WITH ORDINALITY AS x(f, i)) AS files, run`
 
 // threadRow is an assistant_threads row.
 type threadRow struct {
@@ -506,10 +508,12 @@ type threadRow struct {
 	UpdatedAt time.Time
 	Auto      bool
 	Usage     json.RawMessage
+	Running   int
 }
 
 const threadCols = `id::text, owner_id::text, title, state, client_id, pending, caps, roles, actions, turn, step_seq,
-	created_at, updated_at, auto, usage`
+	created_at, updated_at, auto, usage, (SELECT count(*)::int FROM assistant_runs r WHERE r.thread_id = assistant_threads.id
+	AND r.state = 'running')`
 
 func (t threadRow) dto() AssistantThread {
 	pending := t.Pending
@@ -517,7 +521,7 @@ func (t threadRow) dto() AssistantThread {
 		pending = json.RawMessage("null")
 	}
 	return AssistantThread{ID: t.ID, Title: t.Title, State: t.State, ClientID: t.ClientID, Pending: pending, Caps: t.Caps,
-		Auto: t.Auto, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Usage: t.Usage}
+		Auto: t.Auto, CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt, Usage: t.Usage, Running: t.Running}
 }
 
 // pending is AssistantPending.
@@ -970,8 +974,9 @@ type AssistantPost struct {
 	Results  []AssistantResult `json:"results"`
 	CardID   *string           `json:"card_id"`
 	Answer   *string           `json:"answer"`
-	Takes    []string          `json:"takes"` // API 1.65: attached images (message only)
-	Files    []AssistantFile   `json:"files"` // API 1.146: attached text files and PDFs, as text (message only)
+	Takes    []string          `json:"takes"`  // API 1.65: attached images (message only)
+	Files    []AssistantFile   `json:"files"`  // API 1.146: attached text files and PDFs, as text (message only)
+	RunID    *string           `json:"run_id"` // API 1.169: a run card's Continue (continue only)
 	screen   *AssistantScreen
 }
 
@@ -997,11 +1002,14 @@ func sent(files []AssistantFile) []message.AssistantFile {
 // Validate checks the body of its kind (every other field absent).
 func (b *AssistantPost) Validate() string {
 	has := map[string]bool{"text": b.Text != nil, "screen": b.Screen != nil, "turn": b.Turn != nil, "results": b.Results != nil,
-		"card_id": b.CardID != nil, "answer": b.Answer != nil, "takes": b.Takes != nil, "files": b.Files != nil}
+		"card_id": b.CardID != nil, "answer": b.Answer != nil, "takes": b.Takes != nil, "files": b.Files != nil, "run_id": b.RunID != nil}
 	allowed, known := map[string][]string{"message": {"text", "screen", "takes", "files"}, "results": {"turn", "results", "screen"},
-		"answer": {"card_id", "answer"}, "continue": {}, "stop": {}}[b.Kind]
+		"answer": {"card_id", "answer"}, "continue": {"run_id"}, "stop": {}}[b.Kind]
 	if !known {
 		return "kind must be message, results, answer, continue or stop"
+	}
+	if b.RunID != nil && !utility.IsUUID(*b.RunID) {
+		return "run_id must be a run id"
 	}
 	if !clientIDPattern.MatchString(b.ClientID) {
 		return "client_id must be 8-64 letters, digits, _ or -"
@@ -1119,6 +1127,14 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 		}
 		// Continue here: the chat's actions run in this tab now; no command. updated_at moves so a tab replaying the
 		// chat's events never takes the snapshot before the move for the newer one
+		if body.Kind == "continue" && body.RunID != nil { // API 1.169: a run card's Continue
+			if status, _, err := s.assistantConfig(ctx, tx); err != nil {
+				return err
+			} else if !status.Enabled {
+				return errAssistantOff
+			}
+			return continueRun(ctx, tx, t, *body.RunID, body.ClientID, &out)
+		}
 		if body.Kind == "continue" {
 			if _, err := tx.Exec(ctx, `UPDATE assistant_threads SET client_id = $2, updated_at = clock_timestamp() WHERE id = $1`, t.ID, body.ClientID); err != nil {
 				return err
@@ -1183,6 +1199,7 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 		_, _, noListen := s.listenWorkflow(off) // API 1.108: listen is offered only when a listen workflow can run now
 		listen := noListen == ""
 		input := map[string]any{"kind": body.Kind}
+		var watches []watch
 		set := `turn = $2, state = 'working', client_id = $3, pending = NULL, roles = $4, actions = $5, updated_at = clock_timestamp()`
 		switch body.Kind {
 		case "message":
@@ -1257,6 +1274,11 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 			if files := turnFiles(append(files, sent(body.Files)...)); files != nil {
 				input["files"] = files
 			}
+			if runs, _, err := takeRuns(ctx, tx, t, false); err != nil { // API 1.169: ended background runs not yet read
+				return err
+			} else if len(runs) > 0 {
+				input["runs"] = runs
+			}
 			entry, err := putEntry(ctx, tx, t, "message:"+messageID, turn, "user", body.Text, nil, nil, nil)
 			if err == nil && (len(body.Takes) > 0 || len(body.Files) > 0) { // API 1.65, 1.146: its images and files, the entry sent again with them
 				entry, err = one[AssistantEntry](ctx, tx, `UPDATE assistant_entries SET takes = $3::uuid[], files = $4::jsonb
@@ -1301,6 +1323,9 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 			if body.screen != nil {
 				input["screen"] = body.Screen
 			}
+			if watches, err = backgroundRuns(ctx, tx, *wait, body.Results); err != nil { // API 1.169
+				return err
+			}
 		}
 		args := []any{t.ID, turn, body.ClientID, roles, actions}
 		if body.Kind == "message" {
@@ -1309,10 +1334,14 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 		if _, err := tx.Exec(ctx, `UPDATE assistant_threads SET `+set+` WHERE id = $1`, args...); err != nil {
 			return err
 		}
+		data := message.AssistantTurn{ThreadID: t.ID, Turn: turn, ClientID: body.ClientID, Roles: roles,
+			Tools: offeredTools(roles, snap.Search != nil, lookAt, listen, len(skills) > 0, guides, actions), Actions: append([]string{}, actions...), Settings: snap,
+			Input: input, Plugins: plugins, Skills: skills, Guides: cards}
 		if err := messaging.Enqueue(ctx, tx, messaging.Command{JobID: t.ID, OwnerID: t.OwnerID, MsgID: fmt.Sprintf("%s:%d", t.ID, turn),
-			Data: message.AssistantTurn{ThreadID: t.ID, Turn: turn, ClientID: body.ClientID, Roles: roles,
-				Tools: offeredTools(roles, snap.Search != nil, lookAt, listen, len(skills) > 0, guides, actions), Actions: append([]string{}, actions...), Settings: snap,
-				Input: input, Plugins: plugins, Skills: skills, Guides: cards}}); err != nil {
+			Data: data}); err != nil {
+			return err
+		}
+		if err := watchRuns(ctx, tx, t, watches, data); err != nil { // API 1.169: kept with the turn's command
 			return err
 		}
 		t, err = threadEvent(ctx, tx, t.ID)
@@ -1454,8 +1483,8 @@ func (p *Projector) ApplyAssistantStep(ctx context.Context, ownerID string, step
 			}
 			if stopped {
 				_, _, _, err = takeSteers(ctx, tx, t, "read")
-			} else {
-				err = nextFromSteers(ctx, tx, t)
+			} else if err = nextFromSteers(ctx, tx, t); err == nil {
+				err = autoRunDone(ctx, tx, t.ID) // API 1.169: runs that ended while it worked, when nothing else started
 			}
 			if err != nil {
 				return err
