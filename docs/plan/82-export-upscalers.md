@@ -189,9 +189,9 @@ prompt):
 | 6 | Combined review and fix, full `make test`, dev user test | 4 h |
 | | **Total** | **29 h** |
 
-## 9. Save to (waits for the owner's approval of T1c-e; not built)
+## 9. Save to (built, 2026-12-13)
 
-Owner, 2026-12-13: "also export to either save in gallery or just download". Board
+Owner, 2026-12-13: "also export to either save in gallery or just download"; on T1c-e: "Approve, build". Board
 [T1c-e](../mock/RedesignTimelinePipelinesDeep.dc.html) (`t1c-e`), design system ExportDialog "Save to".
 
 **Today** (scout):
@@ -210,6 +210,13 @@ Owner, 2026-12-13: "also export to either save in gallery or just download". Boa
   back without a take.
 - A deleted take keeps its object for `Grace` = 1 h, then the take sweep removes object and row
   (`studio_service/api/gallery/sweep.go`).
+
+**As built** (alpha.16 row 17): contracts (API 1.170, README "Timeline: Save to"), studio (`media_jobs.save`,
+migration 00097; the projector's deleted take; `url` signed until finished + `Grace`, then absent; ListExports and
+GET sign it), web (the foot's Seg, `helm.export.save`, Downloaded with its size from a HEAD of the link), helm mcp
+(`save`, download needs `out`) and `helm timeline export --download` (needs `-o`), the Assistant refuses download.
+Tests: studio TestTimelineExportDownload, web export-upscale (Save to), cli TestMCPExportDownload, contract
+test_export_download.
 
 **Change**:
 
@@ -247,7 +254,7 @@ Owner, 2026-12-13: "also export to either save in gallery or just download". Boa
    short ones, Auto's pick on the rest (mixed look).
 9. **Credit placement**: Natural's row title, Models' licence line, NOTICE, docs credits. Alternative: also a line in
    the dialog when Natural is picked (more words on screen).
-10. **Save to** (T1c-e, waits for approval): Seg Gallery · Download in the foot, last pick remembered, first time
+10. **Save to** (T1c-e, approved and built at this default): Seg Gallery · Download in the foot, last pick remembered, first time
     **Gallery** (today's behaviour, nothing lost by default). Download = the browser saves the file and **no take is
     kept**: the take is made already deleted, so the existing 1 h sweep removes the file (Again works for that hour;
     ~4 h, no new table or sweep). Alternatives: (a) a hidden take (a new `takes.hidden` column and every Gallery,

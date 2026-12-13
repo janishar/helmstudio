@@ -959,6 +959,29 @@ def test_export_stream_copy(api, anon, live, media):
     mp4_ok(anon, take)
 
 
+def test_export_download(api, anon, live, media):
+    """API 1.170 (plan 82 section 9) Save to download: no take kept, the job hands back the file's signed url; save
+    is on the job (gallery when absent); a save outside the enum is 422."""
+    tl = create(api, name="Contract download", take_ids=[live["v24a"]["id"], live["v24b"]["id"]])
+    r = api.post(f"{TL}/{tl['id']}/export", json={"revision": 1, "save": "disk"})
+    assert (r.status_code, r.json()["detail"]) == (422, "save must be gallery or download")
+    job = ok(api.post(f"{TL}/{tl['id']}/export", json={"revision": 1, "save": "download"}), 202)
+    assert job["save"] == "download" and "url" not in job
+    done = wait_job(api, job["id"])
+    assert (
+        done["status"] == "succeeded" and done["take_id"] is None and done["save"] == "download"
+    ), done
+    assert f"/exports/{job['id']}/export.mp4?" in done["url"]
+    mp4_ok(anon, done)  # the file through its link
+    listed = ok(api.get(f"{TL}/{tl['id']}/exports"))["jobs"][0]
+    assert listed["id"] == job["id"] and listed["url"] == done["url"]
+    gallery = ok(api.get(f"{STUDIO}/takes", params={"source": "export", "limit": 200}))["takes"]
+    assert not [t for t in gallery if (t.get("export") or {}).get("job_id") == job["id"]]
+    other = ok(api.post(f"{TL}/{tl['id']}/export", json={"revision": 1}), 202)
+    assert other["save"] == "gallery"
+    assert wait_job(api, other["id"])["take_id"]
+
+
 CODEC_ENCODERS = {"h264": ("h264_videotoolbox", "h264_nvenc", "libx264"),
                   "hevc": ("hevc_videotoolbox", "hevc_nvenc", "libx265"), "prores": ("prores_ks",)}  # fmt: skip
 
