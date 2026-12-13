@@ -8,7 +8,7 @@ background when asked". alpha.16 row 10. Boards first: this doc, its index row, 
 [AssistantBackground](../mock/AssistantBackground.dc.html) (BG1-BG7), ContextMenus frame 35 and the design system. No
 service code until the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval.
+**Status:** Board approved (owner, 2026-12-13: "Approve, build"); P1-P5 built on feat/assistant-bg (37f32752), design system updated; full `make test` and the real user test on dev left (P6).
 
 **Verdict.** Waiting on a run never holds the Assistant. **Stop** is instant: the wait in flight is dropped, the run
 goes on. A wait longer than **20 s** moves to the background by itself; the turn ends with one live line
@@ -173,3 +173,16 @@ background. The Assistant tool is `await`'s new `background` arg (features to As
 8. **Toast:** a) only when the drawer is closed or minimized, plus the pill dot; b) always. **a**.
 9. **Other waits** (job, download, export, media): a) runs only now; b) all. **a**; downloads are next if asked.
 10. **Ship order:** P1 first as its own commit (the Stop fix the owner hit), the rest after approval. Kept.
+
+## Decided while building (2026-12-13)
+
+1. **API 1.169.0** written over 1.167.0; plan 79 (feat/slowmo) takes 1.168.0, so only the `info.version` line conflicts at merge. Migration `00095_assistant_runs.sql` (renumber if plan 79 adds one first).
+2. **The card's name:** `await` gained an optional `title` ("Shot 2", the model knows what it started); without it, the run's workflow title. The card has no `progress`/`stage`: the tab reads progress from the run itself (open point 6).
+3. **No `auto`, `call_id` or `entry_id` columns:** Auto is read from the chat when the run ends (turning Auto off since stops it going on); the entry is keyed `run:<run_id>`. A watch keeps the turn command it was moved in (`next`), as a steer does; the run_done turn is made from it (its settings as they were then).
+4. **`continue` on a card = ended and not read.** The card shows Continue only while the chat is idle; in Auto a busy chat starts the turn itself at its end (steers first). A stopped wait never auto-continues; neither do runs that end during a turn that was stopped (they keep Continue).
+5. **The running line** shows after the reply of its turn; the card moves to where the run ended (`at`). The wait's own line is hidden once moved ("In the background"); after Stop it reads "Stopped" (faded). Studio stores a moved wait's line as `done`.
+6. **Retry** on a failed card sends "Retry <title>" as your message (the Assistant redoes it with its screen), not a raw re-run.
+7. **Open** on a done card opens its first take full screen; **Open run** opens the run's session in Create; **Stop run…** asks "Stop Shot 2?" then cancels the run.
+8. **Continue** while the chat works: 409 `the chat is busy`; a read or running run: 409 `nothing to continue`.
+9. **"2 running"** shows from two runs (one run is its line only, BG2). A cancelled run's card reads "Stopped" with Retry and Open run.
+10. **Not built:** the Assistant's `menu`/`press` target `run:<run_id>` (the drawer is not a screen; `await` with `background` covers it); the Chats list's dot for other chats with runs (open point 5); jobs, downloads and exports in the background (open point 9).
