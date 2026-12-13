@@ -10,6 +10,7 @@ import { PanelRight, Pause, PictureInPicture2, Play, SkipBack, SkipForward } fro
 import { clock, duration, objectFit, shown, type Doc, type Takes } from "@/lib/magic";
 import { pictures, playable } from "@/lib/magic-play";
 import { Preview } from "@/lib/timeline-preview";
+import type { S } from "@/lib/api";
 
 export type PlayerApi = {
   play: (from?: number) => void;
@@ -45,7 +46,12 @@ export function Player({
   apiRef,
   docked = false,
   onPlace,
+  fills,
+  fillUrls,
 }: {
+  /** API 1.168: each slowed shot's fill versions (the ready current one plays 1:1) and their signed links */
+  fills?: Record<string, S<"SlowmoFill">[]>;
+  fillUrls?: Record<string, string | undefined>;
   doc: Doc;
   takes: Takes;
   frame: number;
@@ -124,9 +130,22 @@ export function Player({
         );
     const p = playable(doc, takes);
     // each take's file: without them the engine loads no clip and only the still under the playhead shows
-    const urls = Object.fromEntries(Object.values(takes).map((t) => [t.id, t.url]));
+    const urls = {
+      ...Object.fromEntries(Object.values(takes).map((t) => [t.id, t.url])),
+      ...fillUrls,
+    };
+    // API 1.168: a shot's ready fill version plays frame for frame while it is the shot's own (model and length)
+    if (pv.current)
+      pv.current.fills = Object.fromEntries(
+        doc.blocks.flatMap((b) => {
+          const f = fills?.[b.id]?.find((x) => x.current && x.state === "ready");
+          return f?.take_id && b.frames === f.model && b.length === f.frames
+            ? [[b.id, { take: f.take_id, from: 0 }]]
+            : [];
+        }),
+      );
     if (p) pv.current?.setDoc(p.doc, p.facts, urls);
-  }, [doc, takes]);
+  }, [doc, takes, fills, fillUrls]);
   useEffect(() => {
     apiRef.current = {
       play: (from) => {

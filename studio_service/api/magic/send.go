@@ -125,6 +125,9 @@ func (sb *sendBuild) warn(f string, a ...any) {
 // s is board frames f in seconds.
 func (sb *sendBuild) s(f int) float64 { return float64(f) / sb.fps }
 
+// Shown is the take block b shows ("" none).
+func Shown(b *Block) string { return shown(b.Takes, b.Pinned) }
+
 // shown is the take a block or morph shows: its pinned one, else its latest ("" none).
 func shown(takes []string, pinned *string) string {
 	switch {
@@ -539,6 +542,7 @@ func (sb *sendBuild) layV1() (v1 []timeline.Clip, cursor int) {
 					lo, hi := in+int(math.Ceil(timeline.SpeedMin*float64(n))), in+int(math.Floor(timeline.SpeedMax*float64(n)))
 					out := min(max(timeline.Rnd(float64(a+n)*sh.speed), lo, in+1), hi, last)
 					c.In, c.Out, c.Hold, c.Speed = new(s(in)), new(s(out)), new(s(n)), "fill"
+					c.Frames = sh.b.Frames // API 1.168: normalize keeps it while the clip is slowed
 				}
 				if sh.dissolve > 0 {
 					c.TransitionIn = &timeline.Dissolve{Type: "dissolve", Frames: sh.dissolve}

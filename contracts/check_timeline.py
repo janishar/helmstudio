@@ -174,6 +174,11 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                     n["fit"] = c["fit"]
                 else:
                     add("fit_clip", name, cid)
+            if c.get("frames", "repeat") != "repeat":  # 1.168: a slowed V1 video clip's fill (README, Slow-mo)
+                if not (video and kind == "video"):
+                    add("frames_clip", name, cid)
+                elif n.get("speed") == "fill" and g.f(n["out"]) - g.f(n["in"]) < g.f(n["hold"]):
+                    n["frames"] = c["frames"]  # not slowed (1× or faster): dropped, the original plays
             n |= {"gain_db": c.get("gain_db", 0), "mute": c.get("mute", False)}
             if c.get("off"):  # 1.115: turned off, kept in place (README, Sound of a video and Turn off)
                 n["off"] = True
@@ -702,12 +707,15 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
             elif "hold" not in c:
                 c["hold"] = g.s(t_len(c, kind, g)) if on_v1 else g.snap(c["out"] - c["in"])
         for k in ("gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit",
-                  "off"):  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
-            if k in op:  # off: 1.115 (false or null turns it on: absent)
-                if op[k] is None or (op[k] == 0 and "fade" in k) or (k == "off" and not op[k]):
+                  "off", "frames"):  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
+            if k in op:  # off: 1.115 (false or null turns it on: absent); frames: 1.168 (repeat or null: absent)
+                if op[k] is None or (op[k] == 0 and "fade" in k) or (k == "off" and not op[k]) or op[k] == "repeat":
                     c.pop(k, None)
                 else:
                     c[k] = op[k]
+        if op.get("frames") not in (None, "repeat") and not (on_v1 and kind == "video" and c.get("speed") == "fill"
+                                                             and g.f(c["out"]) - g.f(c["in"]) < g.f(c["hold"])):
+            return "frames_clip"  # 1.168: a fill for a slowed V1 video clip only (README, Slow-mo)
     elif o == "fill":  # studio: a shot's take fills its slot (README, Timeline: New shot; take actions)
         tk, ln, cur = takes[op["take_id"]], t_len(c, kind, g), takes.get(c.get("take_id")) or {}
         sm, i0, o0 = tk.get("source_map"), c.get("in"), c.get("out")

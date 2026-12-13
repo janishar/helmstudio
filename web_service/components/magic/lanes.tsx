@@ -3,6 +3,7 @@
 // blocks (a node with a preview and a status), the joins with their transition chips, tie marks, effect badges.
 // Drag a block to move it (snapping to edges, the playhead and the ruler; Alt is Overwrite), its right edge to trim;
 // the board draws the op's result while dragging, with dashed outlines where things were.
+import { BlockFill } from "@/components/magic/slowmo";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, Square, Pin } from "lucide-react";
 import { useStoredFlag } from "@/lib/hydrated";
@@ -715,7 +716,7 @@ export function Lanes({
             </span>
           )}
         </div>
-        {pv && draft && <DragTip doc={doc} draft={draft} pv={pv} />}
+        {pv && draft && <DragTip doc={doc} draft={draft} pv={pv} takes={takes} />}
       </div>
     </div>
   );
@@ -743,7 +744,17 @@ function countText(d: Doc, lane: Lane, bs: Block[], fps: number): string {
 }
 
 /** What the drag does: "Shot 2 → B-roll · 0:10.0 – 0:18.0 · Line 2 comes too", or why it can't. */
-function DragTip({ doc, draft, pv }: { doc: Doc; draft: ReturnType<typeof apply>; pv: Preview }) {
+function DragTip({
+  doc,
+  draft,
+  pv,
+  takes,
+}: {
+  doc: Doc;
+  draft: ReturnType<typeof apply>;
+  pv: Preview;
+  takes?: Takes;
+}) {
   const fps = doc.target.fps;
   let text: string;
   if ("error" in draft) text = draft.error;
@@ -760,9 +771,13 @@ function DragTip({ doc, draft, pv }: { doc: Doc; draft: ReturnType<typeof apply>
       .map((l) => draft.doc.blocks.find((x) => x.id === l.block))
       .filter((x) => x && x.at !== doc.blocks.find((y) => y.id === x.id)?.at)
       .map((x) => x!.name.split(" · ")[0]);
+    // API 1.168 (SF9): a shot longer than its take says the rate it would play at slowed
+    const dur = b.kind === "video" && takes ? shown(b, takes)?.duration : undefined;
+    const slow =
+      dur && b.length > Math.round(dur * fps) ? ` · ${+(dur / (b.length / fps)).toFixed(2)}×` : "";
     text =
       op.op === "trim"
-        ? `Trim end · ${secs(was.length, fps)} → ${secs(b.length, fps)}`
+        ? `Trim end · ${secs(was.length, fps)} → ${secs(b.length, fps)}${slow}`
         : `${n}${b.lane !== was.lane ? ` → ${lane}` : ""} · ${clock(b.at, fps)} – ${clock(end(b), fps)}${comes.length ? ` · ${comes.join(", ")} come${comes.length > 1 ? "" : "s"} too` : ""}${op.op === "move" && op.mode === "overwrite" ? " · Overwrite" : ""}`;
   }
   return (
@@ -986,6 +1001,7 @@ function BlockView({
               <UpscaleIcon size={10} />
             </span>
           )}
+          {b.kind === "video" && <BlockFill fills={act.fills?.[b.id]} />}
           {ownLook(b) && (
             // API 1.127 (Own Look): its Look is its own, the dot its first colour
             <i

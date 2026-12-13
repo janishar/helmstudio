@@ -211,6 +211,15 @@ describe("every Magic menu item has an Assistant twin", () => {
     // ponytail: states the sample board has not (a References model, a detached sound, a morph); their own tests
     // (magic-refs, sound-and-off, magic-menus) cover the items, a fixture for each if one goes stale unseen
     const NOT_IN_SAMPLE = [
+      // API 1.168: a slowed shot's Slow-mo › (the sample has none; slowmo.test.tsx)
+      "block.slowmo",
+      "block.slowmo.original",
+      "block.slowmo.version",
+      "block.slowmo.fill_again",
+      "block.slowmo.delete",
+      "block.slowmo.delete_unused",
+      "block.slowmo.stop",
+      "block.slowmo.try_again",
       "block.put_sound_back",
       "block.references",
       "block.references.*",

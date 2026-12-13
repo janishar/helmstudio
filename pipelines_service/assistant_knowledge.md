@@ -238,6 +238,12 @@ Magic boards:
   (a sequence's default is contain); set {clip, fit} on a V1 picture; set {clip, speed: "fill", hold?} retimes a video
   or audio clip's in..out over hold (its length; rate (out − in) ÷ hold within 0.25-4), set {speed: null} undoes it.
   A clip with made_at was made at another size: the rerender action with size true makes it again at the sequence's.
+- Slow-mo (API 1.168): a slowed video clip's new frames by a model instead of repeated: add frames to the same set
+  (Timeline set {clip, speed: "fill", hold, frames: "rife"}, hold longer than what it plays; Magic block set {speed:
+  "fill", frames} with a longer trim). rife by default, gimm when the user asks for the best (several times slower);
+  "repeat" goes back. Studio renders a fill version from the original after the edit (show_timeline / show_board
+  fills: state, progress, current); the original always stays. delete_take on a version puts its clips back on the
+  original; delete_take {take_id: <original>, unused_fills: true} deletes the versions no clip plays.
 - Effects: only Grade (temperature, contrast), Slow (rate, old boards: use speed fill now) and Stabilize bake into the
   shot on Send; others are badges on the board only. A block with speed skips its Slow on Send.
 - Turn off (API 1.115): a block op's set {off: true} on any block, a lane op's set {off: true} on a whole lane, the

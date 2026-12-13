@@ -738,11 +738,14 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		for key, raw := range op.Set {
 			null := string(raw) == "null"
 			switch key {
-			case "speed", "fit": // 1.113
-				p := map[string]*string{"speed": &c.Speed, "fit": &c.Fit}[key]
+			case "speed", "fit", "frames": // 1.113; frames 1.168 (repeat or null: absent)
+				p := map[string]*string{"speed": &c.Speed, "fit": &c.Fit, "frames": &c.Frames}[key]
 				*p = ""
 				if !null {
 					_ = json.Unmarshal(raw, p)
+				}
+				if *p == "repeat" {
+					*p = ""
 				}
 			case "gain_db":
 				c.GainDB = nil
@@ -783,6 +786,11 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 						*p = nil
 					}
 				}
+			}
+		}
+		if c.Frames != "" && !(onV1 && kind == "video" && c.Slowed(g)) { // 1.168: a fill for a slowed V1 video clip only
+			if _, ok := op.Set["frames"]; ok {
+				return d, "frames_clip"
 			}
 		}
 	case "fill": // studio: a shot's take fills its slot (README, Timeline: New shot; take actions)

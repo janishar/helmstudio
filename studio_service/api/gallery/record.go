@@ -111,6 +111,33 @@ var SplitWorkflows = []string{"split", "split-6", "echo-split", "echo-split-6"}
 // after the take it upscaled with its new size.
 var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
 
+// FillWorkflows make Slow-mo fill versions (API 1.168, contracts/README.md Slow-mo), in order of preference: the vfi
+// pack's, else the fake's.
+var FillWorkflows = []string{"fill", "echo-fill"}
+
+// fillModels are the vfi variants by model (the fake carries the model as its stage's `model` param).
+var fillModels = map[string]string{"rife-4-25": "rife", "gimm-r": "gimm"}
+
+// FillVariants are the vfi variant of each model.
+var FillVariants = map[string]string{"rife": "rife-4-25", "gimm": "gimm-r"}
+
+// FillOf is a fill run's original and key from its workflow and inputs (a take's made_with, a run's inputs); ok false
+// for any other run.
+func FillOf(workflowID string, inputs map[string]any) (string, dto.FillKey, bool) {
+	src, _ := inputs["fill.source"].(map[string]any)
+	if !slices.Contains(FillWorkflows, workflowID) || src == nil {
+		return "", dto.FillKey{}, false
+	}
+	num := func(v any) float64 { f, _ := v.(float64); return f }
+	model, _ := inputs["fill.model"].(string)
+	if v, ok := inputs["model.variant"].(string); ok {
+		model = fillModels[v]
+	}
+	id, _ := src["take_id"].(string)
+	return id, dto.FillKey{Model: cmp.Or(model, "rife"), In: num(src["in"]), Out: num(src["out"]),
+		Frames: int(num(inputs["fill.frames"])), FPS: num(inputs["fill.fps"])}, id != ""
+}
+
 // Title is a run output's first title: the prompt's first line (at most 80 characters), else the workflow's title. A
 // longer line is cut at a word with "…" (alpha.2 item 21); when that would keep under 40 characters (a long word),
 // it is cut mid-word at 79.

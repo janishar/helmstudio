@@ -36,6 +36,8 @@ type MagicBoard struct {
 	// API 1.91: who wrote the name, as a sequence's
 	TitleSource string  `json:"title_source"`
 	NamedBy     *string `json:"named_by"`
+	// API 1.168: each slowed video block's fill versions and own run, by block id
+	Fills map[string][]SlowmoFill `json:"fills,omitempty"`
 }
 
 // MagicAssetRun is one run of Make views: an asset's view being made (API 1.83).
@@ -160,6 +162,9 @@ type MagicTake struct {
 	FPS    *float64 `json:"fps"`
 	// API 1.115: a video has sound (the shot's sound strip; Play plays it)
 	HasAudio bool `json:"has_audio,omitempty"`
+	// API 1.168: a Slow-mo fill version's original and key
+	FillOf *string          `json:"fill_of,omitempty"`
+	Fill   *gallery.FillKey `json:"fill,omitempty"`
 }
 
 // MagicBlockRun is one run of a block (its run history).
@@ -611,6 +616,7 @@ type MagicAgentView struct {
 	Name     string `json:"name"`
 	Revision int    `json:"revision"`
 	magic.Agent
+	Fills map[string][]SlowmoFill `json:"fills,omitempty"` // API 1.168: Slow-mo
 }
 
 // MagicVoiceDesign is POST …/assets/{asset_id}/voice/design (API 1.102): design_voice's input as a route's.

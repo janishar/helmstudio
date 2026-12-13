@@ -366,7 +366,8 @@ type toolArgs struct {
 // leaves the gallery through its own route (another user's or a gone take: a 404 as everywhere).
 func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest, confirmed bool) message.ToolsReply {
 	var a struct {
-		TakeID string `json:"take_id"`
+		TakeID      string `json:"take_id"`
+		UnusedFills bool   `json:"unused_fills"` // API 1.168: an original's Slow-mo versions no clip plays
 	}
 	if err := json.Unmarshal(req.Args, &a); err != nil || !utility.IsUUID(a.TakeID) {
 		return toolErr("invalid", "args: take_id is required")
@@ -391,10 +392,22 @@ func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req 
 		if t.Title != "" {
 			preview["title"] = t.Title
 		}
+		if a.UnusedFills { // 1.168: the card names what goes
+			preview["title"] = "Unused slow-mo of " + cmp.Or(t.Title, t.Kind)
+		}
 		if t.Place != nil {
 			preview["place"] = t.Place.Title
 		}
 		return message.ToolsReply{Preview: preview}
+	}
+	if a.UnusedFills { // 1.168: Delete unused, the used check studio's
+		body, failed := s.localCall(ctx, caller, http.MethodDelete, path+"/fills?unused=true", nil)
+		if failed != nil {
+			return *failed
+		}
+		var out dto.FillsDeleted
+		_ = json.Unmarshal(body, &out)
+		return message.ToolsReply{Result: map[string]any{"deleted": out.Deleted, "bytes": out.Bytes}}
 	}
 	if _, failed := s.localCall(ctx, caller, http.MethodDelete, path, nil); failed != nil {
 		return *failed

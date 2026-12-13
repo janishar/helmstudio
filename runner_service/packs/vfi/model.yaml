@@ -1,0 +1,71 @@
+# Slow-mo (plan 79, API 1.168, contracts/README.md "Slow-mo"): a span of a video take rendered to more frames by a
+# frame-interpolation model, for a slowed clip. In-process on the torch runner (plain PyTorch, no child): RIFE 4.25's
+# IFNet vendored from Practical-RIFE (MIT, vendor/VENDORED.md); GIMM-VFI-R (S-Lab, non-commercial) declared for
+# Models and its download, its code not vendored yet (torch.py refuses it). Both checkpoints are torch.save files, so
+# torch.py loads its components itself (load_component). Generates exactly the canonical vfi fixtures
+# (contracts/fixtures/registry/vfi.*.valid.json; tests/test_vfi.py).
+id: vfi-v1
+family: vfi
+title: Slow-mo
+media: [video]
+runtimes:
+  torch: {env: torch, devices: [mps, cuda]}   # plain PyTorch; estimates until plan 79's P0 measures the M5 Pro
+licences:                        # licences/<id>.md holds the text, shown before a download
+  rife: {title: "RIFE 4.25 (Practical-RIFE): MIT", url: https://github.com/hzwer/Practical-RIFE}
+  gimm: {title: "GIMM-VFI: S-Lab License 1.0 (non-commercial)", url: https://github.com/GSeanCDAT/GIMM-VFI}
+model:
+  help: "The model that makes the new frames: RIFE (fast, the default) or GIMM-VFI (best, several times slower)."
+  variant: {label: Model}
+  precision:
+    label: Precision
+    default: fp16
+    help: "Not a choice: fp16 on NVIDIA; Metal computes in float32 until P0 measures fp16 there."
+variants:
+  rife-4-25:
+    dir: RIFE
+    title: RIFE 4.25
+    # no `source`: upstream ships 4.25 on Google Drive only (Practical-RIFE's README), which the downloader cannot
+    # fetch; the owner's HF mirror (plan 79 open point 2a) is not approved yet. Until then flownet.pkl is placed by
+    # hand in <models>/RIFE (from the 4.25 release folder, upstream at github.com/hzwer/Practical-RIFE).
+  gimm-r:
+    dir: GIMM-VFI
+    title: GIMM-VFI-R
+    # revision main until the first download pins the commit (plan 79, Decided while building); the two files of
+    # GIMM-VFI-R (RAFT flow, perceptual), wherever the repo keeps them; bytes: the files on disk
+    source: {repo: GSean/GIMM-VFI, revision: main, allow_patterns: ["*gimmvfi_r_arb_lpips.pt", "*raft-things.pth"],
+             licence: gimm, must_accept: true, gated: false, bytes: 100416129}
+# memory plans (core/registry.py): a 5 s 864x480 shot, as P0's spike
+plan_media:
+  video: {width: 864, height: 480, frames: 120, fps: 24, duration_s: 5.0, has_audio: true}
+components:                      # torch.save checkpoints, fp32 as stored; loaded by torch.py's load_component
+  rife: {files: [flownet.pkl, "*/flownet.pkl"], dtype: stored, precision: [fp16], variants: [rife-4-25]}
+  gimm: {files: [gimmvfi_r_arb_lpips.pt, "*/gimmvfi_r_arb_lpips.pt"], dtype: stored, precision: [fp16],
+         variants: [gimm-r]}
+  raft: {files: [raft-things.pth, "*/raft-things.pth"], dtype: stored, precision: [fp16], variants: [gimm-r]}
+stages:
+  fill:
+    title: Fill frames
+    component: interpolator
+    help: "Renders a span of a video to exactly Frames frames at FPS: frame k is at source time in + k × span ÷ frames, made from the two source frames around it. Video only (the sound stays the clip's). Up to 20 s of source."
+    uses: [rife, gimm, raft]
+    inputs: {model: Model}
+    outputs: {video: Video}
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video], trim: true, max_s: 20,
+               help: "The video take and its span (in, out), up to 20 s."}
+      frames: {type: int, label: Frames, default: 240, min: 2, max: 9600,
+               help: "How many frames the span becomes (its new length × FPS)."}
+      fps: {type: float, label: FPS, default: 24, min: 1, max: 120, step: 0.001,
+            help: "The new video's frame rate (the sequence's or board's)."}
+      scale: {type: enum, label: Scale, default: auto, enum: [auto, full, half],
+              help: "The flow's working scale: half for 4K (RIFE's own advice); auto is half above 2048 px a side."}
+    phases: [{id: load, label: Load model}, {id: decode, label: Decode}, {id: fill, label: Fill},
+             {id: encode, label: Encode}]
+    # estimate until plan 79's P0: RIFE's peak at the take's size (GIMM's is studio's: the stage cannot see the
+    # variant); the decoded span is memory-mapped from disk, not held
+    peak_gb: "1.5 + 0.6 * mp"
+
+# The assistant's recipes (API 1.71): the Assistant slows a clip with frames on the edit ops, not this workflow
+recipes:
+  - {name: fill-default, title: Slow-mo fill (defaults), workflow: fill, params: {fill.scale: auto},
+     note: "Studio sets the take, span, frames and fps from the clip (edit_timeline / edit_board frames)."}

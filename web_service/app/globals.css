@@ -5704,6 +5704,98 @@ li:is(:hover, :focus-within) > .tmore,
   background: var(--a1);
   color: var(--on1);
 }
+/* API 1.168 (plan 79, SlowmoFill SF1-SF10): the Slow-mo popup's icon and cards, a clip's fill badge and bar */
+.sfi {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, #ffd27a, var(--a2));
+  color: var(--on2);
+  flex: 0 0 auto;
+}
+.sfms {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.sfms .upm {
+  min-height: 64px;
+}
+.sfms .upm .why {
+  margin-top: auto;
+}
+.sfms .upm[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.sfdim {
+  opacity: 0.4;
+}
+.best {
+  font:
+    600 9px/14px Inter,
+    sans-serif;
+  letter-spacing: 0.06em;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--s5);
+  color: var(--t1);
+}
+.sfb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font:
+    600 10px/16px Inter,
+    sans-serif;
+  background: color-mix(in srgb, #000 55%, transparent);
+  color: #fff;
+  white-space: nowrap;
+}
+.sfb.ok {
+  background: var(--a1);
+  color: var(--on1);
+}
+.sfb.bad {
+  background: var(--bad);
+  color: #2b0605;
+}
+.sfbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  z-index: 1;
+  background: color-mix(in srgb, #000 55%, transparent);
+}
+.sfbar i {
+  display: block;
+  height: 4px;
+  background: var(--a2);
+}
+.sfspin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, #fff 35%, transparent);
+  border-top-color: #fff;
+  box-sizing: border-box;
+  animation: sfspin 0.9s linear infinite;
+}
+@keyframes sfspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfspin {
+    animation: none;
+  }
+}
 .upmem {
   display: flex;
   flex-direction: column;

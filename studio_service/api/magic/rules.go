@@ -167,6 +167,10 @@ func Check(d Doc) string {
 			return where + ": speed must be fill"
 		case b.Draft != nil && b.Kind != "video": // API 1.124
 			return where + ": draft is for video blocks"
+		case b.Frames != "" && b.Kind != "video": // API 1.168
+			return where + ": frames is for video blocks"
+		case b.Frames != "" && !slices.Contains(FramesValues, b.Frames):
+			return where + ": frames must be one of repeat, rife, gimm"
 		case b.Draft != nil && checkDraft(b.Draft, true) != "":
 			return where + ": " + checkDraft(b.Draft, true)
 		}
@@ -479,9 +483,10 @@ type AgentBlock struct {
 	Request map[string]any `json:"request"`
 	MadeAt  *MadeAt        `json:"made_at,omitempty"` // API 1.112
 	// API 1.113: its own fit and speed, and with speed and a shown take the rate it needs (take ÷ block seconds)
-	Fit   *string `json:"fit,omitempty"`
-	Speed *string `json:"speed,omitempty"`
-	Rate  float64 `json:"rate,omitempty"`
+	Fit    *string `json:"fit,omitempty"`
+	Speed  *string `json:"speed,omitempty"`
+	Rate   float64 `json:"rate,omitempty"`
+	Frames string  `json:"frames,omitempty"` // API 1.168: Slow-mo
 	// API 1.115: a video's take has sound (the caller fills it: it needs the take), its own sound off, turned off
 	// (itself or its lane)
 	HasAudio *bool `json:"has_audio,omitempty"`
@@ -669,6 +674,7 @@ func AgentView(d Doc) Agent {
 		}
 		ab.Mute, ab.Off = b.Mute, d.IsOff(b) // API 1.115
 		ab.Fit, ab.Speed = b.Fit, b.Speed    // API 1.113 (the caller fills Rate: it needs the take's seconds)
+		ab.Frames = b.Frames                 // API 1.168
 		for _, l := range d.Links {
 			if l.Block == b.ID {
 				ab.TiedTo = l.To

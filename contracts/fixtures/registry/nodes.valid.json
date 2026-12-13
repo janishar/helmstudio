@@ -425,6 +425,76 @@
       "peak_gb": "0.01"
     },
     {
+      "kind": "echo/fill",
+      "title": "Fill frames (fake)",
+      "family": "echo",
+      "params": [
+        {
+          "name": "source",
+          "type": "media",
+          "label": "Take",
+          "default": null,
+          "accepts": [
+            "video"
+          ],
+          "trim": true,
+          "max_s": 20,
+          "help": "The video take and its span."
+        },
+        {
+          "name": "frames",
+          "type": "int",
+          "label": "Frames",
+          "default": 240,
+          "min": 2,
+          "max": 9600
+        },
+        {
+          "name": "fps",
+          "type": "float",
+          "label": "FPS",
+          "default": 24,
+          "min": 1,
+          "max": 120,
+          "step": 0.001
+        },
+        {
+          "name": "model",
+          "type": "enum",
+          "label": "Model",
+          "default": "rife",
+          "enum": [
+            "rife",
+            "gimm"
+          ]
+        },
+        {
+          "name": "fail",
+          "type": "bool",
+          "label": "Fail",
+          "default": false,
+          "help": "Fail the run (the tests' Fill failed)."
+        },
+        {
+          "name": "delay_ms",
+          "type": "int",
+          "label": "Delay per step (ms)",
+          "default": 300,
+          "min": 0,
+          "max": 10000
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "Video"
+        }
+      ],
+      "help": "Fake fill: a still clip of `<model> <frames> frames` with exactly Frames frames at FPS (rounded), the source's size; Model stands for the real workflow's variant.",
+      "peak_gb": "0.01"
+    },
+    {
       "kind": "echo/to_svg",
       "title": "To SVG (fake)",
       "family": "echo",

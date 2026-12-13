@@ -1712,6 +1712,79 @@
           "peak_gb": "0.01"
         },
         {
+          "kind": "echo/fill",
+          "title": "Fill frames (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "trim": true,
+              "max_s": 20,
+              "help": "The video take and its span."
+            },
+            {
+              "name": "frames",
+              "type": "int",
+              "label": "Frames",
+              "default": 240,
+              "min": 2,
+              "max": 9600
+            },
+            {
+              "name": "fps",
+              "type": "float",
+              "label": "FPS",
+              "default": 24,
+              "min": 1,
+              "max": 120,
+              "step": 0.001
+            },
+            {
+              "name": "model",
+              "type": "enum",
+              "label": "Model",
+              "default": "rife",
+              "enum": [
+                "rife",
+                "gimm"
+              ]
+            },
+            {
+              "name": "fail",
+              "type": "bool",
+              "label": "Fail",
+              "default": false,
+              "help": "Fail the run (the tests' Fill failed)."
+            },
+            {
+              "name": "delay_ms",
+              "type": "int",
+              "label": "Delay per step (ms)",
+              "default": 300,
+              "min": 0,
+              "max": 10000
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            }
+          ],
+          "help": "Fake fill: a still clip of `<model> <frames> frames` with exactly Frames frames at FPS (rounded), the source's size; Model stands for the real workflow's variant.",
+          "peak_gb": "0.01",
+          "envs": [
+            "fake"
+          ]
+        },
+        {
           "kind": "echo/code",
           "title": "Code shot (fake)",
           "family": "echo",
@@ -8068,6 +8141,135 @@
           ],
           "component": "vae",
           "help": "Turns the latent into an RGB image with the VAE; snapback restores what an edit left unchanged.",
+          "envs": [
+            "torch"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "vfi",
+      "title": "Slow-mo",
+      "nodes": [
+        {
+          "kind": "vfi/model",
+          "title": "Slow-mo",
+          "family": "vfi",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "rife-4-25",
+                "gimm-r"
+              ],
+              "default": "rife-4-25",
+              "label": "Model"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Not a choice: fp16 on NVIDIA; Metal computes in float32 until P0 measures fp16 there."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "The model that makes the new frames: RIFE (fast, the default) or GIMM-VFI (best, several times slower).",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "vfi/fill",
+          "title": "Fill frames",
+          "family": "vfi",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "trim": true,
+              "max_s": 20,
+              "help": "The video take and its span (in, out), up to 20 s."
+            },
+            {
+              "name": "frames",
+              "type": "int",
+              "label": "Frames",
+              "default": 240,
+              "min": 2,
+              "max": 9600,
+              "help": "How many frames the span becomes (its new length × FPS)."
+            },
+            {
+              "name": "fps",
+              "type": "float",
+              "label": "FPS",
+              "default": 24,
+              "min": 1,
+              "max": 120,
+              "step": 0.001,
+              "help": "The new video's frame rate (the sequence's or board's)."
+            },
+            {
+              "name": "scale",
+              "type": "enum",
+              "label": "Scale",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "full",
+                "half"
+              ],
+              "help": "The flow's working scale: half for 4K (RIFE's own advice); auto is half above 2048 px a side."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            }
+          ],
+          "component": "interpolator",
+          "help": "Renders a span of a video to exactly Frames frames at FPS: frame k is at source time in + k × span ÷ frames, made from the two source frames around it. Video only (the sound stays the clip's). Up to 20 s of source.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load model"
+            },
+            {
+              "id": "decode",
+              "label": "Decode"
+            },
+            {
+              "id": "fill",
+              "label": "Fill"
+            },
+            {
+              "id": "encode",
+              "label": "Encode"
+            }
+          ],
           "envs": [
             "torch"
           ]

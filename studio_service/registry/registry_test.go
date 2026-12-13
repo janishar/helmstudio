@@ -73,14 +73,14 @@ func TestWorkflows(t *testing.T) {
 	for _, w := range r.Workflows() {
 		ids = append(ids, w.ID)
 	}
-	if list := r.Workflows(); !slices.Equal(ids, []string{"echo", "echo-a2v", "echo-ask", "echo-code", "echo-dialogue", "echo-extend", "echo-image-to-video",
+	if list := r.Workflows(); !slices.Equal(ids, []string{"echo", "echo-a2v", "echo-ask", "echo-code", "echo-dialogue", "echo-extend", "echo-fill", "echo-image-to-video",
 		"echo-listen", "echo-music", "echo-music-extend", "echo-repaint", "echo-retake", "echo-revoice", "echo-revoice-audio",
 		"echo-revoice-scan", "echo-sound", "echo-sound-video", "echo-split", "echo-split-6", "echo-tiny", "echo-to-svg",
 		"echo-upscale", "echo-vary", "echo-video", "echo-voice-over"}) || list[2].Media != "text" || !IsText(list[2].Nodes) || IsText(list[0].Nodes) ||
 		!IsCode(list[3].Nodes) || IsCode(list[0].Nodes) || // API 1.136: echo-code
-		list[7].Media != "text" || !IsText(list[7].Nodes) || list[11].NodeSchemas["echo/retake"].Params[0].Accepts[0] != "video" ||
-		WorkflowSound(list[8].Nodes, list[8].NodeSchemas) != "music" || WorkflowSound(list[16].Nodes, list[16].NodeSchemas) != "sound" ||
-		WorkflowSound(list[24].Nodes, list[24].NodeSchemas) != "voice" { // API 1.79: the class of the node feeding the Audio output
+		list[8].Media != "text" || !IsText(list[8].Nodes) || list[12].NodeSchemas["echo/retake"].Params[0].Accepts[0] != "video" ||
+		WorkflowSound(list[9].Nodes, list[9].NodeSchemas) != "music" || WorkflowSound(list[17].Nodes, list[17].NodeSchemas) != "sound" ||
+		WorkflowSound(list[25].Nodes, list[25].NodeSchemas) != "voice" { // API 1.79: the class of the node feeding the Audio output
 		t.Fatalf("the echo workflows (echo-ask text), no lost: %v", ids)
 	}
 	if _, ok := r.Workflow("lost"); ok {

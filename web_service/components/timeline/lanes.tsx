@@ -14,6 +14,7 @@ import { Marks, OffBadge } from "@/components/fit";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Ellipsis, Link2, X } from "lucide-react";
 import type { S } from "@/lib/api";
+import { fillState, type Fill } from "@/lib/slowmo";
 import { clock, safeUrl } from "@/lib/format";
 import { actionShot } from "@/components/timeline/actions";
 import { MagnetIcon, ToolIcon, useWheelZoom } from "@/components/timeline/tools";
@@ -247,7 +248,17 @@ export function Lanes({
   onMarker,
   toolbar,
   onView,
+  onPastEnd,
+  fills,
+  runProgress,
 }: {
+  /** API 1.168: a plain V1 video clip's out edge dragged past its take's end (its new length; `keep`: the drag
+   * stopped at the take's end): the Slow-mo popup (SF10) */
+  onPastEnd?: (clip: string, length: number, keep: Op | null) => void;
+  /** API 1.168: each slowed clip's fill versions and own run (the bar, %, Waiting, the badge, Fill failed) */
+  fills?: Record<string, Fill[]>;
+  /** run id → its live progress ("Fill 3 / 10", the session's events) */
+  runProgress?: Record<string, string>;
   doc: Norm;
   takes: Record<string, TTake>;
   facts: Takes;
@@ -605,6 +616,15 @@ export function Lanes({
     onPreview(null);
     if (d.mode === "range") return;
     const { op } = opOf(d, e);
+    // API 1.168: a plain V1 video clip dragged past its take's end asks Slow-mo or Keep (SF10)
+    if (d.mode === "out" && d.track === 0 && onPastEnd) {
+      const c = d.doc.tracks[0].clips.find((x) => x.id === d.id);
+      const src = c?.take_id ? facts[c.take_id]?.duration_s : undefined;
+      const want = d.span[1] - d.span[0] + (e.clientX - d.x0) / pps;
+      if (c && src !== undefined && kindOf(c, facts) === "video" && c.speed !== "fill") {
+        if (g.f(want) > g.f(src) - g.f(c.in ?? 0)) return onPastEnd(c.id, want, op);
+      }
+    }
     if (op) onCommit(op);
   }
   function cancel() {
@@ -778,10 +798,12 @@ export function Lanes({
         )}
         {!tiny && (c.fit || c.speed || c.off) && (
           <span className="absolute right-1.5 bottom-[3px] z-[1] flex gap-1">
+            {!audio && <FillBadge fills={fills?.[c.id]} runProgress={runProgress} />}
             <Marks fit={c.fit} rate={rateOf(c)} />
             {c.off && <OffBadge />}
           </span>
         )}
+        {!audio && <FillBar fills={fills?.[c.id]} runProgress={runProgress} />}
         {ticks.map((k) => (
           <span key={k.line} aria-hidden>
             <span
@@ -1306,5 +1328,42 @@ export function Lanes({
         </div>
       </div>
     </div>
+  );
+}
+
+/** API 1.168 (SF3, SF4, SF7): a slowed clip's fill: "RIFE 42%" or Waiting while it renders, the model once it plays,
+ * "! Fill failed" (its reason on hover). */
+function FillBadge({
+  fills,
+  runProgress,
+}: {
+  fills?: Fill[];
+  runProgress?: Record<string, string>;
+}) {
+  const { own, badge } = fillState(fills);
+  if (!badge || !own) return null;
+  const live = own.run_id && runProgress?.[own.run_id]?.match(/(\d+) \/ (\d+)$/);
+  const text =
+    own.state === "running" && live
+      ? `${badge.text.split(" ")[0]} ${Math.round((Number(live[1]) / Number(live[2])) * 100)}%`
+      : badge.text;
+  return (
+    <span className={`sfb ${badge.look}`} title={badge.title}>
+      {badge.look === "run" && <span className="sfspin" aria-hidden />}
+      {text}
+    </span>
+  );
+}
+
+/** The thin bar on a clip's foot while its fill renders (SF3). */
+function FillBar({ fills, runProgress }: { fills?: Fill[]; runProgress?: Record<string, string> }) {
+  const { own, badge } = fillState(fills);
+  if (!own || badge?.look !== "run") return null;
+  const live = own.run_id && runProgress?.[own.run_id]?.match(/(\d+) \/ (\d+)$/);
+  const pct = live ? (Number(live[1]) / Number(live[2])) * 100 : (badge.pct ?? 0);
+  return (
+    <span className="sfbar" aria-hidden>
+      <i style={{ width: `${pct}%` }} />
+    </span>
   );
 }

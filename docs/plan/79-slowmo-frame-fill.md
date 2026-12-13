@@ -11,7 +11,7 @@ change the length again what will happen to older clip" (answered in §2, Length
 release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF10) and the design system. No service code until
 the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval.
+**Status:** Approved (owner, 2026-12-13: "Approve, build"); built on feat/slowmo (P1-P5, P6's design system and boards; P0 waits for the weights download yes; the full suite and the dev user test not run yet).
 
 **Verdict.** When a video clip is made slower, a popup asks how to fill the new frames: **Repeat frames** (today),
 **RIFE** (the default, preselected) or **GIMM-VFI** (Best). A model pick renders the slowed span as a **fill
@@ -229,3 +229,75 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
     and the used check stays in studio, not in the agent.
 14. **A global "Delete unused slow-mo" in Storage:** a) no, per clip only; b) a Storage row action over every
     original. **a** (the owner asked per clip); Storage counts them under takes.
+
+## Decided while building (2026-12-13; the owner may change any)
+
+1. **P0 skipped for now** (it needs weights; downloads not yet approved). Estimates and peaks in studio and the pack
+   are **estimates until P0**, fitted to the board's figures (5 s 864×480 at 0.5×: RIFE ~20 s, GIMM ~3 min):
+   RIFE `5 + 0.15 × MP × frames` s, `1.5 + 0.6 × MP` GB; GIMM `10 + 1.7 × MP × frames` s, `3 + 2.5 × MP` GB.
+2. **`fills` sit beside the document, not in it**: `Timeline.fills` and `MagicBoard.fills`, maps by clip / block id
+   (§3 and §4 said `TimelineClip.fills[]` and `MagicBlock.fills[]`). The clip and block schemas are the stored,
+   written shapes (`additionalProperties: false`); answers beside them follow `MagicBoard.status`.
+3. **The rule `frames_clip`**: normalize drops `frames` on a V1 video clip that is not slowed (1× again, `speed:
+   null`, a faster fill) instead of refusing it, so a drag back to 1× just plays the original; it is a problem on any
+   other clip, and the `set` op that sets it on a clip it leaves not slowed is the edit error `frames_clip`.
+4. **The fill key's model**: the vfi workflow carries it as the model node's variant (`rife-4-25`, `gimm-r`); the
+   fake `echo-fill` has no model node, so its stage takes a `model` param. Fill versions need no migration: `fill_of`
+   and `fill` are read from the take's `made_with` (as `upscale_of`).
+5. **`FillRequest` names the session's owner** with `timeline_id` or `board_id` (the run goes in that session, so the
+   editor's event stream shows its progress), as Upscale's `timeline`.
+6. **The vfi pack runs on the torch runner** (`runtimes.torch`, `torch.py`, in-process), not `native` as §5 wrote:
+   in-process torch is the torch runner's (an NVIDIA host always runs `torch`, `native` only with SGLang or zonos3).
+   Both checkpoints are torch.save files, loaded by the pack's own `load_component`; the core's weight suffixes gain
+   `.pkl` (RIFE's `flownet.pkl`). The stage takes its span as the `source` media's trim (`in`, `out`), so the 20 s cap
+   is the core's own `max_s` on the span.
+7. **RIFE weights: no `source` yet.** Upstream ships 4.25 on Google Drive only, which the downloader cannot fetch, and
+   the owner's HF mirror (open point 2a) is not approved: the variant's folder is `RIFE` (where the 4.25 release folder
+   already sits on this Mac) and Models shows it present or not; a download needs point 2.
+8. **GIMM-VFI-R is declared, not vendored.** Its source is not on this machine and fetching it was outside this build's
+   limits (no outside calls): the variant (`GSean/GIMM-VFI` at `main`, to pin at the first download; `licence: gimm`,
+   S-Lab non-commercial, `must_accept`) is on Models, its weights folder `GIMM-VFI`, and a gimm run fails `GIMM-VFI is
+   not in this build yet` (the clip shows Fill failed with that reason). Vendoring it (with the pure PyTorch warp and
+   correlation) is left open.
+9. **RIFE computes in float32 on Metal, fp16 on NVIDIA**; the model node's precision reads fp16 (not a choice) as the
+   core offers no fp32 precision.
+10. **Runs start from studio's write paths**: `EditTimeline`, every `editTimeline` write (the whole document, add clips,
+    undo, redo, restore), `EditMagicBoard` and every `editBoard` write; each fill run is made under a savepoint, so a
+    refusal (the open-runs cap) never fails the edit. A failed run is not restarted by a later edit (Try again is the
+    route). Send's new sequence starts its fills on its first edit or answer write (not on Send itself).
+11. **Export while a fill runs (open point 5a) is not built**: a clip whose fill is not ready exports repeated frames
+    (no wait, no "After 1 slow-mo" foot). The 1:1 read of a ready version is built.
+12. **Picking a version on another span** (made for other in..out) is greyed "Another part of the take" on the Timeline:
+    a version restores its length, not a slip.
+13. **The agent views carry `fills` beside the clips** (`TimelineAgentView.fills`, `MagicAgentView.fills`) and a Magic
+    agent block its `frames`; the Timeline agent clip's own fields are unchanged (its fixtures stay).
+14. **The fill key matches within 20 ms** on in, out and fps (a span snapped to the take's grid is still the same).
+15. **Web triggers ride the edit paths**: the Timeline wraps its commit for the lanes and the inspector (a set hold or
+    a trim that leaves a V1 video clip slower asks first; Speed › Slow or fast to fill stays 1× until the Length is
+    typed, which asks); a plain out-edge drag past the take's end asks on release (Slow-mo trims out to the take's end
+    and slows over the rest; Keep commits the drag as it stopped). Magic wraps the board's edit: any edit that leaves
+    a video shot longer than its take (a fill shot's trim, Time › fill, a plain drag) asks; Black is the edit as it was.
+    The popup's answer is one edit with the length and `frames` (the Timeline's edits hook takes several ops as one
+    revision).
+16. **SF9's dashed outline and grip are not drawn**; Magic's drag tip adds the rate ("Trim end · 5.0 s → 10.0 s ·
+    0.5×"). The popup's head glyph is lucide Clock (the board's clock).
+17. **Live progress** comes from the sequence's session events (fill runs run in it) and the 3 s reload while a fill
+    waits or renders; on a board, a fill run counts as going (the board is read again until it lands; Stop runs stops
+    it too).
+18. **Review fixes (2026-12-13).** Stop (any cancel of a fill run) puts its clips and blocks back on Original
+    (`frames` removed, a studio revision), so a later edit never starts it again. A fill version is refused as a
+    source (`Not a video`): fills never stack, also through a clip replaced with one. GIMM-VFI is greyed `Not in this
+    build` in the popup until its code is vendored. When the plan call fails (`Over 20 s`…) both model cards are
+    greyed with its reason and Repeat frames is picked.
+19. **Versions stay reachable**: `fills` lists every V1 video clip's and video block's versions, slowed or not, so
+    Delete unused works after a drag back to 1× or a speed removed; picking a version sets `speed: fill` again.
+    Deleting an **original** deletes its fill versions with it (they can never play again), not a Storage row.
+20. **Retry for agents**: an `edits` op that names a model in `frames` tries a failed key again (no new tool); the
+    menu's Try again stays the route.
+21. **Magic drops `frames`** on an edit that leaves a shot at or above 1× (as the Timeline's normalize, decision 3).
+22. **Dry runs show the estimate**: `try_timeline_edit` / `try_board_edit` add `<id>: slow-mo RIFE renders N frames,
+    ~20 s` per run the edit would start.
+23. **Used by N** counts every sequence and board: `SlowmoFill.uses`, counted by studio.
+24. **The vfi stage memory-maps the decoded span** from a raw temp file (a 20 s 4K span is ~15 GB): RAM holds only
+    the frames read; peak_gb drops its decoded-frames term. Decode reports 0% (the bar moves only in Fill).
+25. **Not a video** shows greyed on Timeline image and slot clips and Magic image blocks (SF5B).

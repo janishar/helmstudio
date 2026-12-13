@@ -87,6 +87,7 @@ HTTP_SCHEMAS = [
     "MagicSheetSpec",  # 1.128: a sheet's boxes
     "MagicSheetLayout", "MagicSheetLayoutList", "MagicSheetLayoutCreate",  # 1.129: saved layouts
     "Storage", "StorageMeasure", "StorageClear", "StorageAsked",  # 1.167: storage (plan 78)
+    "FillRequest", "FillPlan", "FillsDeleted", "SlowmoFills",  # 1.168: slow-mo (plan 79)
 ]
 OPENAPI = "https://helmstudio.local/contracts/openapi.yaml"
 OPERATION_PREFIX = {"/v1/studio/": "studio", "/files/": "files", "/auth/": "auth"}

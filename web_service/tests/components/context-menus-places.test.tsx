@@ -167,6 +167,7 @@ describe("Timeline", () => {
       "Detach sound",
       "Fit",
       "Speed",
+      "Slow-mo", // API 1.168
       "Split at playhead",
       "Mark clip as range",
       "Leave a gap",

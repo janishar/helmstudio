@@ -23,6 +23,7 @@ import (
 	"github.com/helmstudio/helmgo/utility"
 
 	"github.com/helmstudio/studio_service/api/gallery"
+	gallerymodel "github.com/helmstudio/studio_service/api/gallery/model"
 	"github.com/helmstudio/studio_service/api/magic"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/model"
@@ -1849,13 +1850,21 @@ func (s *Service) boardExtras(ctx context.Context, tx pgx.Tx, row boardRow, out 
 	if out.AssetRuns, err = assetRuns(ctx, tx, row.ID); err != nil {
 		return err
 	}
-	_, rows, err := loadTakes(ctx, tx, row.OwnerID, magic.TakeIDs(d))
+	rules, rows, err := loadTakes(ctx, tx, row.OwnerID, magic.TakeIDs(d))
 	if err != nil {
 		return err
 	}
+	// API 1.168: each slowed video block's Slow-mo versions, the ready ones among the takes
+	secs := func(id string) (float64, bool) { t, ok := rules[id]; return t.DurationS, ok && t.DurationS > 0 }
+	fills, more, err := fillsAnswer(ctx, tx, row.OwnerID, boardWants(d, secs), func(t gallerymodel.Take) gallerymodel.Take { return t })
+	if err != nil {
+		return err
+	}
+	out.Fills = fills
+	maps.Copy(rows, more)
 	for id, t := range rows {
 		td := gallery.TakeDTO(s.signer, t)
-		mt := dto.MagicTake{ID: id, Kind: t.Kind, URL: td.URL, ThumbURL: &td.ThumbURL}
+		mt := dto.MagicTake{ID: id, Kind: t.Kind, URL: td.URL, ThumbURL: &td.ThumbURL, FillOf: td.FillOf, Fill: td.Fill}
 		if t.Kind != "audio" { // API 1.112: its own size and fps
 			mt.Width, mt.Height = td.Width, td.Height
 		}
