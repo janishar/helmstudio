@@ -85,3 +85,4 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - **Scene panel** (MD2): "Scene 1 0:00–0:16" with ⋯, the script cut short with Show all, the breakdown as chips, Edit and Make frames.
 - **Send to Timeline** (MD14): the name, one line of what goes with Show, short warnings, Bake N · time by Send; at 100 sequences Open Timeline. Small surfaces (MD20): the Assistant's change bar, the dip bar (Shot 2 dips · Run again · Keep), Import's empty Elements, Morph (prompt, takes, Model and Length chips by Generate).
 - The header and stage pages are MagicHeader.
+- **Takes tiles** (alpha.16 row 16, owner 2026-12-13): the Takes tab shows its takes 5 a row (about 150 × 85, whole picture, contain), so a take fits the pane without scrolling; more wrap and scroll.

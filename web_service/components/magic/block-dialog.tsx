@@ -782,7 +782,7 @@ function Body({
               </div>
               <div className="flex min-h-0 grow flex-col gap-1.5 overflow-y-auto">
                 {tab === "takes" && (
-                  <div className="grid grid-cols-3 gap-2" role="list" aria-label="Takes">
+                  <div className="grid grid-cols-5 gap-2" role="list" aria-label="Takes">
                     {/* a Code shot at its stills has no take running yet (frame 3) */}
                     {(code?.step === "wait" ? [] : running).map((t) => (
                       <div key={t.id} className="nr" role="listitem">
