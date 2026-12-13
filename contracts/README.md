@@ -1593,7 +1593,7 @@ docs/mock/RedesignTimelinePipelinesDeep.dc.html T1c-a to T1c-d).
   null when `below_canvas` is empty.
 - **Auto's rule**, per clip, from its take's `made_with.workflow_id` family: `ltx` and `code` → `anime`; anything else
   (minimax-h3, uploads, other video) → `natural` where it can run, else `general`. A greyed choice is never Auto's
-  pick (`anime` greyed: `natural`, else `general`; both greyed with `natural`: `3b` when it can run).
+  pick (`anime` greyed: `natural`, else `general`; both greyed with `natural`: `3b` when it can run, else `anime`).
 - **Upscale** (the export request's `upscale {model}`; the card's popup, the last pick remembered, first time Auto):
   studio plans each clip's upscale at its own model to the output size, the take's aspect kept, snapped to 8 (the
   export's fit does the rest; a ratio above the model's own scale is one model pass, then a resize). A greyed choice

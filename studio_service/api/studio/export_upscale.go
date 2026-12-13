@@ -200,10 +200,11 @@ func (s *Service) belowOutput(doc timeline.Doc, rows map[string]gallerymodel.Tak
 		}
 		return nil
 	}
-	// Auto, per clip: ltx and code → anime, else natural, else general; never a greyed one (3b when all of those are)
+	// Auto, per clip: ltx and code → anime, else natural, else general; never a greyed one (3b when all of those are;
+	// anime last, so a clip always has a pick while any row can run: auto is greyed only when every row is)
 	auto := make([]string, len(out))
 	for i := range out {
-		prefs := []string{"natural", "general", "3b"}
+		prefs := []string{"natural", "general", "3b", "anime"}
 		if families[i] == "ltx" || families[i] == "code" {
 			prefs = []string{"anime", "natural", "general", "3b"}
 		}

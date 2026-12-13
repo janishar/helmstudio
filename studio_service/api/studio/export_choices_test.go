@@ -134,6 +134,25 @@ func TestBelowOutputChoices(t *testing.T) {
 		t.Fatal(why)
 	}
 
+	// only Fast can run for the H3 shot (Sharp's weights absent, Natural Mac only, Best over 20 s): Auto picks Fast
+	// for it rather than a greyed row
+	raw, _ := os.ReadFile(filepath.Join("..", "..", "..", "contracts", "fixtures", "registry", "realesrgan.models.valid.json"))
+	var models map[string]any
+	_ = json.Unmarshal(raw, &models)
+	for _, v := range anyList(anyList(models["models"])[0].(map[string]any)["variants"]) {
+		if v := v.(map[string]any); v["id"] == "general" {
+			v["presence"] = "missing"
+		}
+	}
+	raw, _ = json.Marshal(models)
+	if err := s.registry.SetRegistry("mac.torch.models", raw); err != nil {
+		t.Fatal(err)
+	}
+	below, choices, why = s.belowOutput(doc, rows, 1920, 1080, "auto")
+	if got := reasons(choices); got["general"] == "-" || got["auto"] != "-" || below[1].Model != "anime" || why != nil {
+		t.Fatal(got, below, why)
+	}
+
 	// no runner at all: every row greyed, auto too
 	s = &Service{registry: &registry.Registry{}}
 	if got := reasons(func() []dto.UpscaleChoice { _, c, _ := s.belowOutput(doc, rows, 1920, 1080, ""); return c }()); got["auto"] != "No runner" ||
