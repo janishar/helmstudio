@@ -694,6 +694,16 @@ func TestCanvasIsNotAnInput(t *testing.T) {
 	if madeAt(d, b, []magicRunRow{{Block: "s1", Takes: []string{t1}, Width: &w2, Height: &h2, FPS: &f2}}) != nil {
 		t.Fatal("made at the board's canvas")
 	}
+	// owner 2026-12-14 "why it says 720p": run under a 1280 x 720 canvas, its take made at the board's 1080 x 1920
+	w3, h3 := 1280, 720
+	if m := madeAt(d, b, []magicRunRow{{Block: "s1", Takes: []string{t1}, Width: &w3, Height: &h3, FPS: &f2,
+		TakeW: []int{1080}, TakeH: []int{1920}}}); m != nil {
+		t.Fatalf("the take is the board's size: %+v", m)
+	}
+	if m := madeAt(d, b, []magicRunRow{{Block: "s1", Takes: []string{t1}, Width: &w3, Height: &h3, FPS: &f2,
+		TakeW: []int{1280}, TakeH: []int{720}}}); m == nil || m.Width != 1280 {
+		t.Fatalf("made at another canvas: %+v", m)
+	}
 }
 
 // A frame's run sends a sheet as its one cell (owner 2026-12-01: a panel came back as the sheets pasted together): a
