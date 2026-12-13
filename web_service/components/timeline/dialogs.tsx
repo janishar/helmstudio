@@ -18,6 +18,7 @@ import {
   Gauge,
   Gem,
   Link2,
+  Maximize2,
   MonitorPlay,
   Pencil,
   Scan,
@@ -36,10 +37,18 @@ import { useMenuTools } from "@/components/assistant/tools";
 import { EmptyState, Skeleton, ErrorNote, Modal } from "@/components/kit";
 import { Marked, NoMatch, SearchField, useSearch } from "@/components/search";
 import { FullScreen } from "@/components/media";
-import { Switch } from "@/components/hub";
 import { ChipPop } from "@/components/magic/request";
 import { Seg } from "@/components/gallery/revoice";
-import { about, belowCanvas } from "@/lib/upscale";
+import {
+  EXPORT_UPSCALES,
+  approx,
+  autoTitle,
+  belowCanvas,
+  exportProgress,
+  upscalePick,
+  type ExportPick,
+} from "@/lib/upscale";
+import { stored } from "@/lib/hydrated";
 import { api, message, ok, type S } from "@/lib/api";
 import {
   CODECS,
@@ -788,12 +797,14 @@ function Row({
   on,
   off,
   mono,
+  title,
   onPick,
   children,
 }: {
   on: boolean;
   off?: string;
   mono?: string;
+  title?: string;
   onPick: () => void;
   children: React.ReactNode;
 }) {
@@ -803,7 +814,7 @@ function Row({
       className={`vr ${on ? "on" : ""} ${off ? "dis" : ""}`}
       aria-pressed={on}
       aria-disabled={off ? true : undefined}
-      title={off}
+      title={title || off}
       onClick={(e) => {
         if (off) return;
         onPick();
@@ -824,7 +835,7 @@ function Chip({
   off,
   Icon,
   k,
-  wide,
+  up,
   children,
 }: {
   label: string;
@@ -832,7 +843,8 @@ function Chip({
   off?: string;
   Icon: typeof Scan;
   k: string;
-  wide?: boolean;
+  /** plan 82: opens upward (the last row's card), 250 wide */
+  up?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -840,10 +852,10 @@ function Chip({
       label={label}
       value={value}
       off={off}
-      width={230}
-      below
+      width={up ? 250 : 230}
+      below={!up}
       chip={{
-        className: wide ? "sc wide" : "sc",
+        className: "sc",
         body: (
           <>
             <Orb Icon={Icon} k={k} size={26} />
@@ -861,6 +873,8 @@ function Chip({
 }
 
 const Sep = () => <span className="sep2" />;
+/** plan 82: the Upscale card's last pick (browser), as the last preset */
+const UPSCALE_KEY = "helm.export.upscale";
 const kHz = (r: number) => (r === 44100 ? "44.1" : "48");
 const fpsText = (f: number) => String(+f.toFixed(3));
 
@@ -893,8 +907,9 @@ function ExportBody({
   const [take, setTake] = useState<S<"Take"> | null>(null);
   const [full, setFull] = useState(false);
   const [error, setError] = useState("");
-  // API 1.124 (Upscale frame 5E): Upscale them first, on by default when shots are below the canvas
-  const [upFirst, setUpFirst] = useState(true);
+  // plan 82 (T1c): the Upscale card's pick, the last one remembered (first time Auto); the job's upscale runs
+  const [saved, setSaved] = useState(() => stored.get(UPSCALE_KEY));
+  const [upRuns, setUpRuns] = useState<S<"Run">[]>([]);
   // TD1: Replan asks for a new plan; Retry sends the last export again
   const [nonce, setNonce] = useState(0);
   const [sent, setSent] = useState<ExportReq | null>(null);
@@ -944,6 +959,24 @@ function ExportBody({
     }, 1000);
     return () => clearInterval(iv);
   }, [jobId, done]);
+  // T1c-d: while the job waits for its upscales, their runs (each second, as the job)
+  const waitRuns = job?.upscale?.waiting ? job.upscale.runs.map((r) => r.run_id).join() : "";
+  useEffect(() => {
+    if (!waitRuns) return;
+    const tick = () =>
+      Promise.all(
+        waitRuns
+          .split(",")
+          .map((run_id) =>
+            ok(api.GET("/v1/studio/runs/{run_id}", { params: { path: { run_id } } })),
+          ),
+      )
+        .then(setUpRuns)
+        .catch(() => undefined); // the line keeps the last; the job's own poll says what failed
+    void tick();
+    const iv = setInterval(tick, 1000);
+    return () => clearInterval(iv);
+  }, [waitRuns]);
   const takeId = job?.status === "succeeded" ? job.take_id : null;
   useEffect(() => {
     if (!takeId) return;
@@ -979,8 +1012,22 @@ function ExportBody({
   const hero = (
     <Hero thumb={thumb} plan={plan} name={name} setName={setName} ext={ext} locked={!!job} />
   );
+  // a clip's shot number, else its place (as studio says it)
+  const shotOf = (clip: string) => {
+    const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
+    return tl.tracks[0]?.clips[i]?.number ?? i + 1;
+  };
   if (job) {
-    const pr = job.progress;
+    const bar = exportProgress(
+      job,
+      upRuns,
+      (clip) => {
+        const c = tl.tracks[0]?.clips.find((x) => x.id === clip);
+        return (c?.take_id && tl.takes[c.take_id]?.video?.frames) || 0;
+      },
+      shotOf,
+      plan?.frames ?? 0,
+    );
     return (
       <div className={`xset ${BOX}`} aria-live="polite">
         {hero}
@@ -990,15 +1037,13 @@ function ExportBody({
               <span className="block h-1.5 flex-1 rounded-[3px] bg-s5">
                 <span
                   className="block h-1.5 rounded-[3px] bg-a1"
-                  style={{ width: `${pr ? (100 * pr.frames) / Math.max(1, pr.total) : 0}%` }}
+                  style={{ width: `${bar.pct}%` }}
                 />
               </span>
             </span>
             <span className="mono text-[13px]">
-              {pr ? `Frame ${pr.frames} / ${pr.total}` : job.status}
-              {job.upscale?.waiting && (
-                <span className="text-t2"> · Upscaling {job.upscale.runs.length} first</span>
-              )}
+              {bar.line}
+              {bar.tail && <span className="text-t2">{bar.tail}</span>}
             </span>
             {foot(
               null,
@@ -1133,12 +1178,15 @@ function ExportBody({
   const rate = (x: (typeof QUALITIES)[number]) => `${mbps(x, o.width, o.height, o.fps)} Mb/s`;
   const runs = hostsFor(plan.hosts ?? [], s.video);
 
-  const below = belowCanvas(plan.below_canvas, (clip) => {
-    // its shot number, else its place (as studio says it)
-    const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
-    return tl.tracks[0]?.clips[i]?.number ?? i + 1;
-  });
-  const upscale = !!below && upFirst;
+  const below = belowCanvas(plan.below_canvas, shotOf, o);
+  // plan 82: the Upscale card's pick and its row (Off: none); nothing below the output size, no upscale
+  const pick = upscalePick(saved, plan.upscales);
+  const upRow = below && pick !== "off" ? plan.upscales?.find((r) => r.model === pick) : undefined;
+  const choose = (p: ExportPick) => {
+    stored.set(UPSCALE_KEY, p);
+    setSaved(p);
+  };
+  const naturalOff = !!plan.upscales?.find((r) => r.model === "natural")?.reason;
   // alpha.11 row 8: one line per (code, its own detail), the shot numbers in the line's popup (CountPopup)
   const shapeOf = (clip: string) => {
     const c = tl.tracks[0]?.clips.find((x) => x.id === clip);
@@ -1152,10 +1200,7 @@ function ExportBody({
   const lines = groupedReasons(
     plan.reasons.filter((r) => r.code !== "settings"),
     (r) => reasonDetail(r, shapeOf, t),
-    (clip) => {
-      const i = tl.tracks[0]?.clips.findIndex((c) => c.id === clip) ?? -1;
-      return tl.tracks[0]?.clips[i]?.number ?? i + 1;
-    },
+    shotOf,
   );
   const blocked = plan.blocked[0]?.message;
   // an edit landed since the plan (TD1 Blocked): Replan asks again
@@ -1327,7 +1372,6 @@ function ExportBody({
           label="Runs on"
           Icon={Cpu}
           k="var(--ok)"
-          wide
           value={host ?? `Auto · ${plan.host ?? "none"}`}
         >
           <Row
@@ -1349,6 +1393,36 @@ function ExportBody({
               {r.host}
             </Row>
           ))}
+        </Chip>
+        {/* plan 82 (T1c-a to c): Upscale, its pick and the shots below the output size; "—" when none */}
+        <Chip
+          label="Upscale"
+          Icon={Maximize2}
+          k="#7ee0c8"
+          up
+          off={below ? undefined : "All shots at size"}
+          value={
+            below
+              ? `${EXPORT_UPSCALES.find(([p]) => p === pick)![1]}${pick === "off" ? "" : ` · ${below.numbers.length} ${below.numbers.length === 1 ? "shot" : "shots"}`}`
+              : "—"
+          }
+        >
+          {EXPORT_UPSCALES.map(([p, label, title]) => {
+            const row = plan.upscales?.find((r) => r.model === p);
+            return [
+              p === "anime" && <Sep key="sep" />,
+              <Row
+                key={p}
+                on={pick === p}
+                off={row?.reason ?? undefined}
+                mono={row ? (row.reason ?? approx(row.seconds)) : undefined}
+                title={p === "auto" ? autoTitle(naturalOff) : title}
+                onPick={() => choose(p)}
+              >
+                {label}
+              </Row>,
+            ];
+          })}
         </Chip>
       </div>
       {/* T1b A: the plan's notes as chips; a counted one opens its shot numbers (CountPopup) */}
@@ -1380,26 +1454,14 @@ function ExportBody({
             {r.message}
           </span>
         ))}
-        {below && (
-          <>
-            <CountLine warn text={below.text} numbers={below.numbers} />
-            <label className="upsw">
-              <Switch
-                on={upFirst}
-                label="Upscale them first"
-                onClick={() => setUpFirst((v) => !v)}
-              />
-              <span>Upscale them first</span>
-            </label>
-          </>
-        )}
+        {below && <CountLine warn text={below.text} numbers={below.numbers} />}
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}
       {foot(
         <span className="xct">
-          {upscale ? <Clock size={13} aria-hidden /> : <Cpu size={13} aria-hidden />}
-          {upscale && <span>{about(below.seconds)}</span>}
-          {upscale && " · "}
+          {upRow ? <Clock size={13} aria-hidden /> : <Cpu size={13} aria-hidden />}
+          {upRow && <span>{approx(upRow.seconds)}</span>}
+          {upRow && " · "}
           {plan.host ?? "no host"}
           {stale && (
             <>
@@ -1425,7 +1487,7 @@ function ExportBody({
                 revision: plan.revision,
                 settings: { ...changed(s, {}), ...(nm && nm !== tl.name ? { name: nm } : {}) },
                 ...(host ? { host } : {}),
-                ...(upscale ? { upscale: { model: "3b" } } : {}),
+                ...(upRow ? { upscale: { model: upRow.model } } : {}),
               });
             }}
           >

@@ -1,8 +1,11 @@
 # ExportDialog
 
-## Upscale card (plan 82; RedesignTimelinePipelinesDeep #t1c-a to #t1c-d; for approval)
+## Upscale card (plan 82; RedesignTimelinePipelinesDeep #t1c-a to #t1c-d; approved 2026-12-13, built)
 
-Replaces the notes' Upscale them first switch. Wins over the lines below once approved.
+Replaces the notes' Upscale them first switch. Wins over the lines below. Built: web_service
+`components/timeline/dialogs.tsx` (ExportBody's Upscale Chip, `up`: opens upward), `lib/upscale.ts`
+(`EXPORT_UPSCALES`, `upscalePick`, `exportProgress`, `approx`); last pick in `helm.export.upscale`, a greyed one falls
+back to Auto. Orb glyph: lucide `maximize-2` (the same two corners).
 
 - **Card**: an eighth settings card, Upscale, so Runs on no longer spans both columns (four rows of two; the dialog's
   height does not change). Orb: the upscale glyph (UpscaleDialog's two corners pulled apart), `--k` mint `#7ee0c8`.

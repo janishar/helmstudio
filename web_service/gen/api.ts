@@ -1392,7 +1392,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate
+         * Upscale: a video take made bigger (SeedVR2; from 1.170 Real-ESRGAN or PiperSR), its sound copied back (a run whose take is the new one); plan: true for the estimate
          * @description From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
          *     side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
          *     size and model with its time and peak, the tiles as Auto resolves them, the host, its budget, the run it
@@ -1406,6 +1406,11 @@ export interface paths {
          *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
          *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
          *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
+         *     From 1.170 (plan 82) `model` also `anime` (Fast), `general` (Sharp: both the realesrgan pack's
+         *     `realesrgan-upscale`) and `natural` (Natural: the pipersr pack's `pipersr-upscale`, Mac only); the fake
+         *     `echo-upscale` only where none of the model's is published. `Over 20 s` and `Over 2048 a side` are SeedVR2's
+         *     (3b, 7b) only: the others take any length and up to 4096 a side (`Over 4096 a side`); `tiles` is SeedVR2's
+         *     (ignored, `off` in the plan, for the others). 409 `Natural is Mac only` when no live Mac runner can run it.
          */
         post: operations["studioUpscale"];
         delete?: never;
@@ -3633,6 +3638,11 @@ export interface paths {
          *     sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
          *     From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
          *     MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
+         *     From 1.170 (plan 82; contracts/README.md, Upscale: the Timeline and Export) `upscale.model` is a choice
+         *     (ExportUpscaleModel: `auto` picks per shot) and the clips are those below the OUTPUT size (`settings.size`;
+         *     sequence = the canvas), each upscaled to it; a choice the plan's `upscales` greys is 409 with its reason
+         *     (`Natural is Mac only` for `Mac only`, `No Upscale model: Models`) or 422 (`Shot <n> over 20 s`, `Over 2048 a
+         *     side`). Cancelling the waiting job (POST …/media-jobs/{job_id}/cancel) cancels its upscale runs not yet done.
          *     From 1.140 `settings` (plan and export alike): 422 `Reel 9:16 needs a 9:16 sequence`, `the range must be inside
          *     the sequence, at least one frame`, `host <h> cannot export HEVC` (or `ProRes`); 409 blocked `no live host can
          *     export HEVC` (or `ProRes`) (contracts/README.md, Timeline: export settings).
@@ -6039,12 +6049,17 @@ export interface components {
             note?: string;
         } & components["schemas"]["Run"];
         /**
-         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)
+         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art; label Best 3B) or 7B (softer lines, more detail on real footage; Best 7B); from 1.170 (plan 82) `anime` Real-ESRGAN realesr-animevideov3 (label Fast: best on drawn and LTX shots), `general` Real-ESRGAN realesr-general-x4v3 (Sharp: sharpest, can halo), `natural` PiperSR 2x on the Neural Engine (Natural: truest, least flicker; Mac only; Powered by PiperSR from ModelPiper — https://modelpiper.com). The new three take any length and up to 4096 a side; 3b and 7b keep 20 s and 2048
          * @default 3b
          * @enum {string}
          */
-        UpscaleModel: "3b" | "7b";
-        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
+        UpscaleModel: "3b" | "7b" | "anime" | "general" | "natural";
+        /**
+         * @description from 1.170 (plan 82), Export's Upscale choice: `auto` each shot its own pick (README, Upscale: the Timeline and Export: ltx and code takes → anime; else natural where a live Mac runner can run it, else general; never a greyed one), else UpscaleModel (labels Fast, Sharp, Natural, Best 3B, Best 7B). Off is no `upscale`
+         * @enum {string}
+         */
+        ExportUpscaleModel: "auto" | "anime" | "general" | "natural" | "3b" | "7b";
+        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8; from 1.170 up to 4096 for anime, general and natural, studio still refusing 3b and 7b over 2048: 422 `Over 2048 a side`); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
         UpscaleSize: ("canvas" | "720p" | "1080p" | "2x") | {
             width: number;
             height: number;
@@ -6054,7 +6069,7 @@ export interface components {
             size: components["schemas"]["UpscaleSize"];
             model?: components["schemas"]["UpscaleModel"];
             /**
-             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736)
+             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736); SeedVR2's only (from 1.170 ignored for anime, general, natural)
              * @default auto
              * @enum {string}
              */
@@ -6099,7 +6114,11 @@ export interface components {
         MagicDraft: {
             /** @enum {integer} */
             height: 360 | 480 | 576;
-            model: components["schemas"]["UpscaleModel"];
+            /**
+             * @description SeedVR2 only (UpscaleModel's 3b or 7b; from 1.170 the other UpscaleModel values are not drafts' models)
+             * @enum {string}
+             */
+            model: "3b" | "7b";
         };
         /** @description from 1.124, a video block only (another kind: 422 `blocks[<i>]: draft is for video blocks`): `{off: true}` never drafts, a MagicDraft is its own; absent: the board's */
         MagicBlockDraft: {
@@ -6129,7 +6148,7 @@ export interface components {
              * @enum {string}
              */
             tiles: "on" | "off";
-            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size) */
+            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size); from 1.170 (idle GPU) anime 5 + frames × in_MP / (0.5 × 19), general 5 + frames × in_MP / (0.5 × 12), natural 5 + frames / 14 up to a 1280×720 take, × in_MP / 0.92 above (in_MP: the take's) */
             seconds: number;
             /** @description the child's planned peak (README Upscale, the memory plan) */
             peak_gb: number;
@@ -6162,7 +6181,7 @@ export interface components {
                 height: number;
                 reason: string | null;
             }[];
-            /** @description 3b then 7b at this size */
+            /** @description 3b then 7b at this size (the Upscale dialog's; from 1.170 still SeedVR2's only, whatever `model` was asked) */
             models: components["schemas"]["UpscaleCost"][];
         };
         /**
@@ -11041,9 +11060,9 @@ export interface components {
             revision?: number;
             /** @description run it on this host (one of its envs with `media`); absent = automatic */
             host?: string;
-            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export) */
+            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export). From 1.170 (plan 82) the card's choice: `model` an ExportUpscaleModel (`auto` per shot), each clip upscaled to the OUTPUT size (`settings.size`; sequence = the canvas), the take's aspect kept, snapped to 8; absent = Off: each clip fitted by ffmpeg lanczos, plus unsharp 5:5:0.6 (luma) on a clip scaled up */
             upscale?: {
-                model: components["schemas"]["UpscaleModel"];
+                model: components["schemas"]["ExportUpscaleModel"];
             };
             settings?: components["schemas"]["ExportSettings"];
         };
@@ -11215,15 +11234,25 @@ export interface components {
             env: string | null;
             /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264, from 1.140 libx265 and prores_ks); null without a host */
             hardware: boolean | null;
-            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export) */
+            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export). From 1.170 (plan 82) smaller than the OUTPUT size (`settings.size`; sequence = the canvas) and every such clip, any length (SeedVR2's 20 s shows as its `upscales` reason) */
             below_canvas?: {
                 clip: components["schemas"]["TimelineClipId"];
                 /** Format: uuid */
                 take_id: string;
                 width: number;
                 height: number;
-                /** @description the upscale's estimate (UpscalePlan.seconds) */
+                /** @description the upscale's estimate (UpscalePlan.seconds); from 1.170 at this item's `model` */
                 seconds: number;
+                /** @description from 1.170: the model this clip runs with: the asked `upscale.model`, Auto's pick for this clip when `auto` or no `upscale` is asked */
+                model: components["schemas"]["UpscaleModel"];
+            }[];
+            /** @description from 1.170 (plan 82, always sent): the Upscale popup's rows, in order auto, anime, general, natural, 3b (Off has none): each with the time it adds (the sum of `below_canvas` clips' estimates at that model; auto: each clip's own pick's) and why it is greyed (null: it can run). Every row 0 s and null when `below_canvas` is empty */
+            upscales?: {
+                /** @enum {string} */
+                model: "auto" | "anime" | "general" | "natural" | "3b";
+                seconds: number;
+                /** @description set: the row is greyed, e.g. `Mac only` (no live Mac runner can run Natural), `Shot 3 over 20 s` (3b: the first below-size clip over 20 s), `Over 2048 a side` (3b, a size past 2048), `No Upscale model: Models` (its weights on no live host); auto is greyed only when every other row is */
+                reason: string | null;
             }[];
         };
         /**
@@ -11278,14 +11307,17 @@ export interface components {
             format?: "mp3" | "wav";
             /** @description from 1.140, export only (absent otherwise): the settings it was sent with; null for an export without them */
             settings?: components["schemas"]["ExportSettingsResolved"] | null;
-            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
+            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs. From 1.170 (plan 82) Stop (cancelling the job) cancels its runs not yet done in the same transaction; finished ones and their takes stay */
             upscale?: {
-                model: components["schemas"]["UpscaleModel"];
+                /** @description from 1.170 as asked (`auto` included) */
+                model: components["schemas"]["ExportUpscaleModel"];
                 waiting: boolean;
                 runs: {
                     clip: components["schemas"]["TimelineClipId"];
                     /** Format: uuid */
                     run_id: string;
+                    /** @description from 1.170: the model this clip's run uses (Auto's pick for it) */
+                    model: components["schemas"]["UpscaleModel"];
                 }[];
             };
             /**
