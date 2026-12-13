@@ -518,3 +518,29 @@ func TestSpeedFixtures(t *testing.T) {
 		check(t, "agent_view.speed", c, Agent(c.Document, takesOf(common, c.Takes)))
 	}
 }
+
+// TestFramesFixtures runs the API 1.168 cases (plan 79, Slow-mo): a slowed V1 video clip's frames in normalize and
+// the set op, and the edits around it.
+func TestFramesFixtures(t *testing.T) {
+	common, _, cases := load(t, "normalize.frames.json")
+	for _, c := range cases {
+		n, probs := Normalize(c.Document, takesOf(common, c.Takes), c.Previous)
+		var got any = map[string]any{"problems": probs}
+		if n != nil {
+			got = map[string]any{"document": n}
+		}
+		check(t, "normalize.frames", c, got)
+	}
+	common, _, cases = load(t, "edits.frames.json")
+	for _, c := range cases {
+		r := Apply(c.Document, c.Op, takesOf(common, c.Takes))
+		var got any = map[string]any{"problems": r.Problems}
+		switch {
+		case r.Error != "":
+			got = map[string]any{"error": r.Error}
+		case r.Document != nil:
+			got = map[string]any{"document": r.Document}
+		}
+		check(t, "edits.frames", c, got)
+	}
+}

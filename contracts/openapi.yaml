@@ -10713,6 +10713,7 @@ components:
         target: {$ref: '#/components/schemas/TimelineTarget'}
         duration_s: {type: number, minimum: 0}
         frames: {type: integer, minimum: 0}
+        fills: {$ref: '#/components/schemas/SlowmoFills', description: 'from 1.168 (contracts/README.md, Slow-mo): each slowed V1 video clip''s fill versions and own run, by clip id; the `current` one names the clip''s frames model'}
         tracks:
           type: array
           items:
@@ -12562,6 +12563,8 @@ components:
         width: {type: [integer, 'null'], minimum: 1, description: 'from 1.112: the take''s own size (Take.width), null for audio; Play and Send fit it to the canvas by the board''s fit'}
         height: {type: [integer, 'null'], minimum: 1}
         fps: {type: [number, 'null'], exclusiveMinimum: 0, description: 'from 1.112, a video: its own frame rate (Take.video.fps); Play and Send retime it to the board''s fps, keeping its seconds; null otherwise'}
+        fill_of: {type: string, format: uuid, description: 'from 1.168, a slow-mo fill version (Take.fill_of): its original'}
+        fill: {$ref: '#/components/schemas/FillKey', description: 'from 1.168, with fill_of (Take.fill)'}
     MagicBlockRun:
       type: object
       required: [block, run_id, status, takes, current, by, created_at]
@@ -12831,6 +12834,7 @@ components:
         id: {$ref: '#/components/schemas/MagicId'}
         lane: {$ref: '#/components/schemas/MagicId'}
         kind: {$ref: '#/components/schemas/MagicKind'}
+        frames: {$ref: '#/components/schemas/SlowmoFrames', description: 'from 1.168, a video block: its Slow-mo model (absent: repeat)'}
         name: {type: string}
         at: {$ref: '#/components/schemas/MagicFrames'}
         length: {type: integer, minimum: 1}
@@ -12905,6 +12909,7 @@ components:
         target: {$ref: '#/components/schemas/MagicTarget'}
         frames: {type: integer, minimum: 0}
         duration_s: {type: number, minimum: 0}
+        fills: {$ref: '#/components/schemas/SlowmoFills', description: 'from 1.168 (contracts/README.md, Slow-mo): each slowed video block''s fill versions and own run, by block id'}
         lanes:
           type: array
           items:

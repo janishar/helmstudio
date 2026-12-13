@@ -73,6 +73,8 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 			row.Doc, _ = json.Marshal(clean(doc, &stored)) // what it would be: nothing is written
 		} else if err := storeUser(ctx, tx, &row, doc, userWrite(caller, opsSummary(body.Ops, stored.Target, doc.Target))); err != nil {
 			return err
+		} else if err := s.startTimelineFills(ctx, tx, caller, &row); err != nil { // API 1.168: Slow-mo
+			return err
 		} else if err := askTimelineName(ctx, tx, s.registry, s.remoteOn, &row); err != nil {
 			return err
 		}
@@ -151,6 +153,8 @@ func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Tak
 				text = "unknown marker " + op.ID
 			case "detach_track": // 1.115
 				text = "detach is for a V1 clip's own sound"
+			case "frames_clip": // 1.168
+				text = "Slow-mo fill is for a slowed video clip"
 			case "no_audio":
 				text = "clip " + op.Clip + " has no sound to detach"
 			}
@@ -295,7 +299,8 @@ func (s *Service) GetTimelineAgent(ctx context.Context, caller common.Caller, id
 	v := timeline.Agent(timeline.Doc{Target: tl.Target, Tracks: tl.Tracks, DurationS: tl.DurationS, Frames: tl.Frames,
 		Markers: tl.Markers, Ducking: tl.Ducking}, takes)
 	out := dto.TimelineAgentView{ID: tl.ID, Name: tl.Name, Revision: tl.Revision, Target: v.Target, DurationS: v.DurationS,
-		Frames: v.Frames, Tracks: v.Tracks, Clips: []dto.TimelineAgentClip{}, Links: v.Links, Markers: v.Markers, Ducking: v.Ducking}
+		Frames: v.Frames, Tracks: v.Tracks, Clips: []dto.TimelineAgentClip{}, Links: v.Links, Markers: v.Markers, Ducking: v.Ducking,
+		Fills: tl.Fills}
 	for _, c := range v.Clips {
 		ac := dto.TimelineAgentClip{AgentClip: c}
 		if t, ok := tl.Takes[deref(c.TakeID)]; ok {

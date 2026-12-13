@@ -74,7 +74,7 @@ func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Pl
 		return job, errors.New("the sequence is empty")
 	}
 	job.Samples = Rnd(float64(o.Frames) * float64(o.SampleRate) * float64(og.den) / float64(og.num))
-	x := exportOut{o: o, rate: og.RateString(), ranged: plan.Settings != nil && plan.Settings.Range != nil}
+	x := exportOut{o: o, rate: og.RateString(), ranged: plan.Settings != nil && plan.Settings.Range != nil, fills: map[string]string{}}
 	index := map[string]int{}
 	for _, t := range doc.Tracks {
 		for _, c := range t.Clips {
@@ -93,6 +93,21 @@ func BuildExport(doc Doc, takes map[string]Take, keys map[string]string, plan Pl
 			index[tid] = len(job.Inputs)
 			job.Inputs = append(job.Inputs, MediaInput{Key: key, Kind: tk.Kind})
 		}
+	}
+	for _, c := range doc.Tracks[0].Clips { // 1.168: a fill version, read beside its original (whose sound plays)
+		f, ok := plan.Fills[c.ID]
+		if !ok || !c.fill() {
+			continue
+		}
+		key, ok := keys[f]
+		if _, known := takes[f]; !ok || !known {
+			continue
+		}
+		if _, done := index[f]; !done {
+			index[f] = len(job.Inputs)
+			job.Inputs = append(job.Inputs, MediaInput{Key: key, Kind: "video"})
+		}
+		x.fills[c.ID] = f
 	}
 	conform := buildArgs(doc, takes, index, g, false, x)
 	if !plan.StreamCopy {
@@ -149,6 +164,7 @@ type exportOut struct {
 	o      ExportOutput
 	rate   string
 	ranged bool
+	fills  map[string]string // 1.168: a slowed clip's fill version
 }
 
 // buildArgs is the whole argument list: copy = the picture through the concat demuxer, conform = re-encoded.
@@ -217,6 +233,10 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 			r := c.Rate()
 			steps = []string{fmt.Sprintf("[%d:v:0]trim=start=%s:end=%s", next, secs(*c.In), secs(*c.Out)),
 				"setpts=(PTS-STARTPTS)/" + secs(r)}
+			if f, ok := x.fills[c.ID]; ok { // 1.168: its Slow-mo fill version, frame for frame (the sound stays the take's)
+				args = append(args, "-i", in(index[f]))
+				steps = []string{fmt.Sprintf("[%d:v:0]trim=start=0:end=%s", next+1, secs(*c.Hold))}
+			}
 			if tk := takes[c.Take()]; tk.HasAudio && !*c.Mute && !*v1.Mute {
 				// ponytail: its sound has no dissolve handles; a dissolve's fades fall inside its own length
 				s := sound{input: next, start: *c.In, end: *c.Out, at: *c.At, gain: *v1.GainDB + *c.GainDB, out: spans[i].tail,
@@ -225,6 +245,9 @@ func buildArgs(doc Doc, takes map[string]Take, index map[string]int, g Grid, cop
 				sounds = append(sounds, s)
 			}
 			next++
+			if _, ok := x.fills[c.ID]; ok {
+				next++
+			}
 		default:
 			args = append(args, "-i", in(index[c.Take()]))
 			steps = []string{fmt.Sprintf("[%d:v:0]trim=start=%s:end=%s", next, secs(spans[i].start), secs(spans[i].end))}

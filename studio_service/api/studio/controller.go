@@ -103,10 +103,12 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/takes/:id/speakers", c.getSpeakersHandler) // API 1.122: Revoice
 	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
 	group.POST("/takes/:id/revoice", c.revoiceHandler)
-	group.POST("/takes/:id/upscale", c.upscaleHandler) // API 1.124: Upscale
-	group.POST("/takes/:id/stems", c.stemsHandler)     // API 1.150: Split stems
-	group.GET("/takes/:id/score", c.getScoreHandler)   // API 1.162: a YuE2 take's score
-	group.POST("/takes/:id/score", c.scoreHandler)     // API 1.162: render an edited score
+	group.POST("/takes/:id/upscale", c.upscaleHandler)           // API 1.124: Upscale
+	group.POST("/takes/:id/fill", c.fillHandler)                 // API 1.168: Slow-mo
+	group.DELETE("/takes/:id/fills", c.deleteUnusedFillsHandler) // API 1.168: Delete unused
+	group.POST("/takes/:id/stems", c.stemsHandler)               // API 1.150: Split stems
+	group.GET("/takes/:id/score", c.getScoreHandler)             // API 1.162: a YuE2 take's score
+	group.POST("/takes/:id/score", c.scoreHandler)               // API 1.162: render an edited score
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -920,6 +922,31 @@ func (c *controller) upscaleHandler(ctx *gin.Context) {
 		return
 	}
 	reply(ctx, http.StatusAccepted, run, err)
+}
+
+// fillHandler: POST /takes/{id}/fill — 202 with the fill run, or 200 with the plan (plan: true; API 1.168).
+func (c *controller) fillHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.FillRequest](ctx, false)
+	if err != nil {
+		sendError(ctx, err)
+		return
+	}
+	plan, run, err := c.service.Fill(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	if plan != nil {
+		reply(ctx, http.StatusOK, plan, err)
+		return
+	}
+	reply(ctx, http.StatusAccepted, run, err)
+}
+
+// deleteUnusedFillsHandler: DELETE /takes/{id}/fills?unused=true — 200 with what went (API 1.168).
+func (c *controller) deleteUnusedFillsHandler(ctx *gin.Context) {
+	if ctx.Query("unused") != "true" {
+		sendError(ctx, network.NewUnprocessableError("unused=true only", nil))
+		return
+	}
+	out, err := c.service.DeleteUnusedFills(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"))
+	reply(ctx, http.StatusOK, out, err)
 }
 
 // saveTakeAsPipelineHandler: POST /takes/{id}/pipeline — 201 with the new pipeline; the body is optional.

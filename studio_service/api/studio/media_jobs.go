@@ -296,7 +296,10 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision
 	if body.Upscale != nil {
 		model = body.Upscale.Model
 	}
-	out.BelowCanvas = belowCanvas(doc, rows, model) // API 1.124
+	out.BelowCanvas = belowCanvas(doc, rows, model)                                     // API 1.124
+	if p.Fills, err = exportFills(ctx, tx, row.OwnerID, doc, rules, rows); err != nil { // API 1.168: Slow-mo
+		return planned{}, err
+	}
 	result := planned{rules: p, doc: doc, takes: rules, rows: rows}
 	if env, encoder, ok := codecEnvOf(s.registry, host, nil, codec); ok {
 		hardware := !slices.Contains([]string{"libx264", "libx265", "prores_ks"}, encoder) // VideoToolbox or (API 1.18) NVENC
@@ -492,6 +495,11 @@ func exportJob(p planned, row timelineRow, jobID string) (mediaRow, mediaCommand
 					parents = append(parents, take.ID)
 				}
 			}
+		}
+	}
+	for _, f := range p.rules.Fills { // API 1.168: each slowed clip's fill version, read 1:1
+		if take, ok := p.rows[f]; ok {
+			keys[f] = take.Key
 		}
 	}
 	job, err := timeline.BuildExport(p.doc, p.takes, keys, p.rules)

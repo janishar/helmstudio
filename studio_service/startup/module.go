@@ -113,6 +113,7 @@ func (m *Module) Controllers() []micro.Controller {
 	galleryService.SetMeasure(func(ctx context.Context, owner string, ids []string) string {
 		return studio.MeasureFacts(ctx, m.db, m.registry, owner, ids)
 	})
+	galleryService.SetDeleted(service.FillDeleted) // API 1.168: a Slow-mo fill version's clips back to their original
 	api := []micro.Controller{
 		studio.NewController(service, m.recheck, m.shutdown),
 		gallery.NewController(galleryService),

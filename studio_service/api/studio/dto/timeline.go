@@ -521,6 +521,8 @@ type TimelineTake struct {
 	Sound         *string               `json:"sound,omitempty"`      // 1.106, an audio take: its class (ducking)
 	RevoiceOf     string                `json:"revoice_of,omitempty"` // 1.123: the take a revoiced take changed
 	UpscaleOf     string                `json:"upscale_of,omitempty"` // 1.124: the take an upscaled take upscaled
+	FillOf        *string               `json:"fill_of,omitempty"`    // 1.168: a Slow-mo fill version's original
+	Fill          *gallerydto.FillKey   `json:"fill,omitempty"`
 }
 
 // TimelineProblem is one broken rule.
@@ -553,7 +555,8 @@ type Timeline struct {
 	TitleSource string  `json:"title_source"`
 	NamedBy     *string `json:"named_by"`
 	// plan 62 S6: the Magic board it was sent from (its latest send); nil when none or the board is deleted
-	FromBoard *TimelineBoard `json:"from_board,omitempty"`
+	FromBoard *TimelineBoard          `json:"from_board,omitempty"` // API 1.168: each slowed V1 video clip's fill versions and own run, by clip id
+	Fills     map[string][]SlowmoFill `json:"fills,omitempty"`
 }
 
 // TimelineBoard is the board a sequence was sent from (plan 62 S6).

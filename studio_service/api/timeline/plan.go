@@ -319,6 +319,8 @@ type Plan struct {
 	// 1.140: with settings, the output (export_plan's) and the settings as resolved
 	Output   *ExportOutput `json:"output,omitempty"`
 	Settings *Resolved     `json:"settings,omitempty"`
+	// 1.168, studio's: a slowed clip's ready Slow-mo fill version by clip id (its picture is read 1:1)
+	Fills map[string]string `json:"-"`
 }
 
 // PlanSound is one sound the mix reads (API 1.32): its clip, track and the facts it is resampled from (nil: unknown,

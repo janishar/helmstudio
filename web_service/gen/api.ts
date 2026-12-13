@@ -11096,6 +11096,8 @@ export interface components {
             target: components["schemas"]["TimelineTarget"];
             duration_s: number;
             frames: number;
+            /** @description from 1.168 (contracts/README.md, Slow-mo): each slowed V1 video clip's fill versions and own run, by clip id; the `current` one names the clip's frames model */
+            fills?: components["schemas"]["SlowmoFills"];
             tracks: {
                 name: string;
                 kind: components["schemas"]["TimelineTrackKind"];
@@ -13343,6 +13345,13 @@ export interface components {
             height?: number | null;
             /** @description from 1.112, a video: its own frame rate (Take.video.fps); Play and Send retime it to the board's fps, keeping its seconds; null otherwise */
             fps?: number | null;
+            /**
+             * Format: uuid
+             * @description from 1.168, a slow-mo fill version (Take.fill_of): its original
+             */
+            fill_of?: string;
+            /** @description from 1.168, with fill_of (Take.fill) */
+            fill?: components["schemas"]["FillKey"];
         };
         /** @description one run of a block (its run history) */
         MagicBlockRun: {
@@ -13715,6 +13724,8 @@ export interface components {
             id: components["schemas"]["MagicId"];
             lane: components["schemas"]["MagicId"];
             kind: components["schemas"]["MagicKind"];
+            /** @description from 1.168, a video block: its Slow-mo model (absent: repeat) */
+            frames?: components["schemas"]["SlowmoFrames"];
             name: string;
             at: components["schemas"]["MagicFrames"];
             length: number;
@@ -13812,6 +13823,8 @@ export interface components {
             target: components["schemas"]["MagicTarget"];
             frames: number;
             duration_s: number;
+            /** @description from 1.168 (contracts/README.md, Slow-mo): each slowed video block's fill versions and own run, by block id */
+            fills?: components["schemas"]["SlowmoFills"];
             lanes: {
                 id: components["schemas"]["MagicId"];
                 name: string;

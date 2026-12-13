@@ -261,3 +261,14 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
    correlation) is left open.
 9. **RIFE computes in float32 on Metal, fp16 on NVIDIA**; the model node's precision reads fp16 (not a choice) as the
    core offers no fp32 precision.
+10. **Runs start from studio's write paths**: `EditTimeline`, every `editTimeline` write (the whole document, add clips,
+    undo, redo, restore), `EditMagicBoard` and every `editBoard` write; each fill run is made under a savepoint, so a
+    refusal (the open-runs cap) never fails the edit. A failed run is not restarted by a later edit (Try again is the
+    route). Send's new sequence starts its fills on its first edit or answer write (not on Send itself).
+11. **Export while a fill runs (open point 5a) is not built**: a clip whose fill is not ready exports repeated frames
+    (no wait, no "After 1 slow-mo" foot). The 1:1 read of a ready version is built.
+12. **Picking a version on another span** (made for other in..out) is greyed "Another part of the take" on the Timeline:
+    a version restores its length, not a slip.
+13. **The agent views carry `fills` beside the clips** (`TimelineAgentView.fills`, `MagicAgentView.fills`) and a Magic
+    agent block its `frames`; the Timeline agent clip's own fields are unchanged (its fixtures stay).
+14. **The fill key matches within 20 ms** on in, out and fps (a span snapped to the take's grid is still the same).

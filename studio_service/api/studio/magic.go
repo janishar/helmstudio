@@ -15,6 +15,7 @@ import (
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
 
+	gallerymodel "github.com/helmstudio/studio_service/api/gallery/model"
 	"github.com/helmstudio/studio_service/api/magic"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/common"
@@ -322,6 +323,9 @@ func (s *Service) GetMagicAgent(ctx context.Context, caller common.Caller, id st
 		if err != nil {
 			return err
 		}
+		if out.Fills, _, err = fillsAnswer(ctx, tx, row.OwnerID, boardWants(d, secs), func(gallerymodel.Take) bool { return true }); err != nil {
+			return err // API 1.168: Slow-mo
+		}
 		modes := magic.JoinModes(d, secs) // API 1.106: a sound join's blend or dip
 		for i := range out.Transitions {
 			out.Transitions[i].Mode = modes[out.Transitions[i].ID]
@@ -424,6 +428,9 @@ func (s *Service) editBoard(ctx context.Context, caller common.Caller, id string
 		row, err := readBoard(ctx, tx, id, true)
 		if err == nil {
 			err = fn(tx, &row)
+		}
+		if err == nil { // API 1.168: Slow-mo
+			err = s.startBoardFills(ctx, tx, caller, &row)
 		}
 		if err == nil { // API 1.91: an undo, redo or restore may bring a prompt
 			err = askBoardName(ctx, tx, s.remoteOn, &row)
@@ -545,6 +552,9 @@ func (s *Service) EditMagicBoard(ctx context.Context, caller common.Caller, id s
 			return err
 		}
 		if err := s.stopGoneCode(ctx, tx, row.ID, before, &doc); err != nil { // API 1.138: a Code shot gone or off stops
+			return err
+		}
+		if err := s.startBoardFills(ctx, tx, caller, &row); err != nil { // API 1.168: Slow-mo
 			return err
 		}
 		if err := askBoardName(ctx, tx, s.remoteOn, &row); err != nil { // API 1.91
