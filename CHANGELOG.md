@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.0-alpha.17 (2026-12-14)
+
+A small fix release for MiniMax H3 Base fp8 (SGLang) on NVIDIA.
+
+### What's new
+
+- **MiniMax H3 Base fp8 (NVIDIA):**
+  - The SGLang server stays loaded between runs of the same model and LoRA, so the next shot starts at once; it
+    restarts when either changes, and stops on unload. Hosts shows it as loaded; progress counts the run's own steps.
+  - The Turbo, Turbo Ref and Turbo 4 Ref add-ons run there too (Turbo 4: about half Turbo 8's time, look on par).
+  - A 15 s block (362 frames) runs at 345 frames, SGLang's longest, instead of being refused.
+  - Clear refusals: a missing `model_index.json` names the file; Turbo without torch in the runner names the fix.
+- **Fixes:**
+  - Studio no longer unloads the model a run is about to use (the warm SGLang server was reloaded before every run,
+    about a minute per shot).
+
+### Known limits
+
+- Tested on one NVIDIA machine (RTX PRO 6000); the Mac is unchanged.
+- The browser journeys (Playwright e2e) were not run (in the backlog).
+
 ## 0.1.0-alpha.16 (2026-12-13)
 
 Slow-mo fill (RIFE and GIMM-VFI), Assistant background runs, ACE Music V1 Flash in Create, Export upscale choices, a Storage view and a Music video skill.

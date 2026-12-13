@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.16: slow-mo fill</strong> (RIFE and GIMM-VFI), Assistant background runs, ACE Music V1 Flash, Export upscale choices, a Storage view and a Music video skill.
+  <strong>New in alpha.17: MiniMax H3 Base fp8 on NVIDIA</strong> keeps SGLang loaded between runs and runs Turbo 4 Ref.
 </p>
 
 <p align="center">
@@ -168,7 +168,7 @@ own licence.
 | [MiniMax H3 Image](https://helmstudio.in/models/minimax-h3-image/) | Images, edits | Base | Base, fp8 |
 | Ideogram 4.6 | Images with text, edits, colour palettes | Dev | none |
 | [LTX-2.5](https://helmstudio.in/models/ltx/) | Video with sound | Distilled, Dev (MLX) | Distilled fp8, Dev int8 |
-| [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang) |
+| [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang), Turbo 8 and Turbo 4 LoRAs |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |
 | [ZONOS3](https://helmstudio.in/models/zonos3/) | Voice-over, dialogue | Mini | Mini |
 | ACE Music V1 Flash | Songs up to 10 min with their score, Cover, Retake | BF16 (MLX) | Declared (untested) |
