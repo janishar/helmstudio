@@ -108,7 +108,7 @@
           "label": "Sound"
         }
       ],
-      "peak_gb": "1 + 1.6 * width * height / 1e6"
+      "peak_gb": "0.6 + 2.3 * width * height / 1e6"
     },
     {
       "kind": "output",

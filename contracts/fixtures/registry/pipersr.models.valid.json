@@ -25,7 +25,7 @@
         {
           "id": "natural",
           "presence": "present",
-          "bytes": 1856313,
+          "bytes": 928133,
           "precisions": [
             "fp16"
           ],
@@ -35,13 +35,12 @@
             "repo": "ModelPiper/PiperSR-2x",
             "revision": "7bc566a63a11ae63f71b90d57f3c4280802ce444",
             "allow_patterns": [
-              "PiperSR_2x_video_720p.mlpackage/*",
-              "PiperSR_2x_256.mlpackage/*"
+              "PiperSR_2x_video_720p.mlpackage/*"
             ],
             "licence": "pipersr",
             "must_accept": false,
             "gated": false,
-            "bytes": 1856313
+            "bytes": 928133
           },
           "components": [
             {
@@ -51,14 +50,6 @@
                 "fp16"
               ],
               "bytes": 928133
-            },
-            {
-              "component": "tile",
-              "from_variant": "natural",
-              "precisions": [
-                "fp16"
-              ],
-              "bytes": 928180
             }
           ],
           "files": [
@@ -76,21 +67,6 @@
               "path": "PiperSR_2x_video_720p.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
               "bytes": 905560,
               "component": "video"
-            },
-            {
-              "path": "PiperSR_2x_256.mlpackage/Manifest.json",
-              "bytes": 617,
-              "component": "tile"
-            },
-            {
-              "path": "PiperSR_2x_256.mlpackage/Data/com.apple.CoreML/model.mlmodel",
-              "bytes": 22003,
-              "component": "tile"
-            },
-            {
-              "path": "PiperSR_2x_256.mlpackage/Data/com.apple.CoreML/weights/weight.bin",
-              "bytes": 905560,
-              "component": "tile"
             }
           ],
           "memory": [

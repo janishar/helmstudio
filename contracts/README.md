@@ -1562,12 +1562,12 @@ docs/mock/RedesignTimelinePipelinesDeep.dc.html T1c-a to T1c-d).
     `general`: realesr-general-x4v3; both in dir `Real-ESRGAN`, each one file fetched by URL from the v0.2.5.0 GitHub
     release with its SHA-256: registry `source_url`; licence `realesrgan`, BSD-3-Clause, not asked to accept) and
     `realesrgan/upscale` (`source` media `[video]`, any length; `width`, `height` 16-4096 in steps of 8 → `video`,
-    `report`; phases `load`, `upscale`, `mux`; peak_gb `1 + 1.6 × output MP`): the ×4 model frame by frame in
+    `report`; phases `load`, `upscale`, `mux`; peak_gb `0.6 + 2.3 × output MP`, measured): the ×4 model frame by frame in
     batches, then an antialiased bicubic resize to the size. Workflow `realesrgan-upscale`.
   - **The pipersr family** (`fixtures/registry/pipersr.*.valid.json`, the native runner's `packs/pipersr`, device
     mps only, so it is published only on a Mac): `pipersr/model` (variant `natural`, dir `PiperSR-2x`, Hub
-    `ModelPiper/PiperSR-2x` at 7bc566a63a11ae63f71b90d57f3c4280802ce444, its video 720p and 256 px tile Core ML
-    models; licence `pipersr`, CC BY 4.0, not asked to accept) and `pipersr/upscale` (as realesrgan's; peak_gb 0.5):
+    `ModelPiper/PiperSR-2x` at 7bc566a63a11ae63f71b90d57f3c4280802ce444, its video 720p Core ML model only: a frame
+    bigger than 1280×720 goes through it in overlapping tiles of that size; licence `pipersr`, CC BY 4.0, not asked to accept) and `pipersr/upscale` (as realesrgan's; peak_gb 0.5):
     PiperSR 2× on the Apple Neural Engine (a Swift Core ML caller, `.cpuAndNeuralEngine`), then lanczos to the size.
     Only its weights are used (its AGPL-3.0 code is not). Credit, wherever Natural is named (its popup row's title,
     the pack's licence on Models, NOTICE, the docs' credits): **Powered by PiperSR from ModelPiper —

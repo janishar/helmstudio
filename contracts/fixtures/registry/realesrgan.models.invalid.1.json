@@ -59,7 +59,7 @@
           "memory": [
             {
               "precision": "fp16",
-              "peak_gb": 4.32,
+              "peak_gb": 5.37,
               "components": [],
               "planned_at": {
                 "mp": 2.0736,
@@ -104,7 +104,7 @@
           "memory": [
             {
               "precision": "fp16",
-              "peak_gb": 4.32,
+              "peak_gb": 5.37,
               "components": [],
               "planned_at": {
                 "mp": 2.0736,
