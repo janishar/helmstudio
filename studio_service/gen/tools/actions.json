@@ -181,7 +181,7 @@
      }
     },
     "await": {
-     "description": "Wait for a run, model job, download, export, media job (frame_take, mux_take) or clone in this tab (at most 10 min, then still running).",
+     "description": "Wait for a run, model job, download, export, media job (frame_take, mux_take) or clone in this tab (at most 10 min). A run past 20 s, or with background (the user said let it run), answers still_running: it runs in the background, its end comes to you; never await it again.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -201,6 +201,16 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64
+       },
+       "background": {
+        "type": "boolean",
+        "description": "a run (API 1.169): in the background at once"
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "description": "a run (API 1.169): what it makes, short (Shot 2), its card's name"
        }
       },
       "required": [

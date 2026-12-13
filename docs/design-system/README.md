@@ -180,7 +180,7 @@ The components here are static renditions of the app's own classes in `component
 - **Storage** (plan 78, alpha.16 row 2; docs/mock/Storage.dc.html ST1–ST6; built in `web_service/components/storage.tsx`): StorageBar (kind bar, disk cards, size rows, measuring), SettingsNav (Storage under You), SettingsSection (Storage), RowList (size rows), ContextMenu (Storage rows).
 
 - **Slow-mo fill** (plan 79, alpha.16 row 9; docs/mock/SlowmoFill.dc.html SF1–SF10; board, not built): SlowmoFill (the popup), TimelineClip (fill states and badge), ContextMenu (Slow-mo ›).
-- **Background runs** (plan 80, alpha.16 row 10; docs/mock/AssistantBackground.dc.html BG1–BG7; board, not built): AssistantDrawer (the waiting line's Background chip, the background run line, the header "2 running" chip and its list, the result card), Toast ("Shot 2 done · Open"), ContextMenu (frame 35, `bgrun.*`).
+- **Background runs** (plan 80, alpha.16 row 10; docs/mock/AssistantBackground.dc.html BG1–BG7; built on feat/assistant-bg): AssistantDrawer (the waiting line's Background chip, the background run line, the header "2 running" chip and its list, the result card), Toast ("Shot 2 done · Open"), ContextMenu (frame 35, `bgrun.*`).
 
 ## Plan 62 as built (rounds 1–2)
 

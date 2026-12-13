@@ -351,6 +351,83 @@ def test_attached_audio_and_files_reach_the_model(api, anon, assistant):
     ok(api.delete(url), 204)
 
 
+def test_a_run_in_the_background_frees_the_chat_and_its_card_continues(api, api_b, assistant):
+    """API 1.169 (plan 80): the tab's await answers still_running (background): the turn ends, the chat is idle with the
+    run's line and `running` 1; its end is the result card (Continue); Continue starts a run_done turn the model reads
+    as data; a second Continue is 409."""
+    from helpers import new_session, start_run, wait_run
+
+    tid = ok(api.post(THREADS, json={"client_id": TAB}), 201)["id"]
+    url = f"{THREADS}/{tid}"
+    run = start_run(
+        api,
+        new_session(api)["id"],
+        {"prompt.text": "a fox", "echo.steps": 20, "echo.delay_ms": 300},
+    )
+    fake("POST", "/__script", {assistant: [
+        {"content": "Making it.", "tool_calls": [{"tool": "await", "args": {"what": "run", "id": run["id"], "title": "Shot 2"}}]},
+        {"content": "Shot 2 is running."},
+        {"content": "Shot 2 is done."},
+    ]})  # fmt: skip
+    ok(api.post(f"{url}/messages", json={"kind": "message", "client_id": TAB, "text": "Make shot 2, let it run",
+                                         "screen": screen("/")}), 202)  # fmt: skip
+    got = wait_for(
+        lambda: (g := ok(api.get(url)))["state"] == "waiting" and g["pending"] and g,
+        timeout=60,
+        what="the await",
+    )
+    (a,) = got["pending"]["actions"]
+    assert a["name"] == "await" and a["args"]["title"] == "Shot 2"
+    ok(api.post(f"{url}/messages", json={"kind": "results", "client_id": TAB, "turn": got["pending"]["turn"],
+                                         "results": [{"id": a["id"], "status": "still_running",
+                                                      "line": {"text": "Running", "undo": False},
+                                                      "result": {"run_id": run["id"], "background": True}}]}), 202)  # fmt: skip
+
+    def card(g: dict) -> dict:
+        return next(e["run"] for e in g["entries"] if e["kind"] == "run")
+
+    got = wait_for(
+        lambda: (g := ok(api.get(url)))["state"] == "idle" and g, timeout=60, what="the turn's end"
+    )
+    assert got["running"] == 1 or card(got)["state"] == "done", (
+        got
+    )  # the run may already have ended
+    assert card(got)["title"] == "Shot 2"
+    wait_run(api, run["id"])
+    got = wait_for(lambda: (g := ok(api.get(url)))["running"] == 0 and card(g)["state"] == "done" and g,
+                   timeout=60, what="the card")  # fmt: skip
+    c = card(got)
+    assert c["continue"] is True and len(c["take_ids"]) >= 1 and c["took_s"] >= 0, c
+    assert (
+        api_b.post(
+            f"{url}/messages", json={"kind": "continue", "client_id": TAB, "run_id": run["id"]}
+        ).status_code
+        == 404
+    )
+    ok(
+        api.post(
+            f"{url}/messages", json={"kind": "continue", "client_id": TAB, "run_id": run["id"]}
+        ),
+        202,
+    )
+    got = wait_for(
+        lambda: (g := ok(api.get(url)))["state"] == "idle" and g,
+        timeout=60,
+        what="the run_done turn",
+    )
+    assert card(got)["continue"] is False
+    assert "Shot 2 is done." in [e["text"] for e in got["entries"] if e["kind"] == "assistant"]
+    last = [r for r in fake("GET", "/__requests") if r["model"] == assistant][-1]
+    assert "Background runs that ended" in str(last["body"]["messages"]) and run["id"] in str(
+        last["body"]["messages"]
+    )
+    r = api.post(
+        f"{url}/messages", json={"kind": "continue", "client_id": TAB, "run_id": run["id"]}
+    )
+    assert r.status_code == 409 and r.json()["detail"] == "nothing to continue"
+    ok(api.delete(url), 204)
+
+
 def test_auto_mode_runs_a_generation_by_itself_and_asks_past_the_cap(api, api_b, admin, assistant):
     """Last: it shares the module's model with the tests that count its calls. API 1.68 (board Assistant frame 13): the chat's Auto switch travels with the turn; pipelines lets a generation
     within the hour's caps run without its card (`auto`) and asks past them (`asks`)."""

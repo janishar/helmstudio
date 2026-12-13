@@ -12,10 +12,11 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { EmptyState, ErrorNote, Modal, ModelsLink, Skeleton } from "@/components/kit";
+import { EmptyState, ErrorNote, Modal, ModelsLink, Skeleton, Toast } from "@/components/kit";
 import { askName } from "@/components/name-dialog";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  ArrowDownToLine,
   ArrowRight,
   ArrowUp,
   Power,
@@ -103,7 +104,24 @@ import {
   type ThreadView,
 } from "@/lib/assistant";
 import { followEvents } from "@/lib/runs";
-import { Registry, awaitIt, navigateTo, undoRuns } from "@/components/assistant/tools";
+import {
+  AWAIT_CAP_MS,
+  IN_BACKGROUND,
+  Registry,
+  awaitIt,
+  navigateTo,
+  undoRuns,
+} from "@/components/assistant/tools";
+import {
+  RunCardView,
+  RunLine,
+  RunsChip,
+  StopRunDialog,
+  useRunProbe,
+  useRunRoutes,
+  type RunActs,
+  type RunCard,
+} from "@/components/assistant/runs";
 import { Options, Refs } from "@/components/assistant/answer";
 import { atQuery, liveOptions, refText, splitOptions, withPicks } from "@/lib/answer-refs";
 import { mod, openMenu, type Item } from "@/components/context-menu";
@@ -132,7 +150,7 @@ import { skillLines } from "@/lib/skills";
 
 type Line = S<"AssistantLine">;
 /** A line this tab ran (or is running): shown until the server's entry of the same id comes. */
-type Local = { status: Line["status"]; text: string };
+type Local = { status: Line["status"]; text: string; bg?: boolean };
 type Asking = { id: string; card: ScreenCard; busy?: boolean };
 
 const page = (id: string) => (since: number) =>
@@ -143,6 +161,13 @@ const page = (id: string) => (since: number) =>
   ) as Promise<S<"AssistantEventPage">>;
 
 /** A moment for the screen to render what the last action changed and register its fresh actions and summary. */
+/** a run card's end, as the toast and the pill say it */
+const ENDED: Record<RunCard["state"], string> = {
+  running: "running",
+  done: "done",
+  failed: "failed",
+  cancelled: "stopped",
+};
 const settle = () => new Promise((r) => setTimeout(r, 150));
 /** Phone width: the dock is the bar at the top and the drawer a bottom sheet. */
 const PHONE = "(max-width: 767px)";
@@ -216,6 +241,10 @@ export function useAssistant(me: S<"User"> | null) {
   const stop = useRef(false);
   // Stop pressed while the turn works: its next park, if it parks before ending, runs nothing
   const stopNext = useRef(false);
+  // the await in flight (plan 80): Stop drops it at once, the run goes on; Background or a message moves it
+  const awaiting = useRef<AbortController | null>(null);
+  const awaitingRun = useRef(false); // a message moves only a run's wait; a job's or download's takes it as a steer
+  const batching = useRef<Promise<void> | null>(null); // this tab's batch, until its results posted
   const threadId = view?.thread.id;
   useEffect(() => {
     threadRef.current = threadId;
@@ -225,7 +254,21 @@ export function useAssistant(me: S<"User"> | null) {
     reg.configure(me?.roles ?? [], {
       navigate: (a) =>
         navigateTo(reg, a as Parameters<typeof navigateTo>[1], (url) => router.push(url)),
-      await: (a, { progress }) => awaitIt(a as { what: string; id: string }, progress),
+      await: async (a, { progress }) => {
+        const c = new AbortController();
+        awaiting.current = c;
+        awaitingRun.current = a.what === "run";
+        try {
+          return await awaitIt(
+            a as { what: string; id: string; background?: boolean },
+            progress,
+            AWAIT_CAP_MS,
+            c.signal,
+          );
+        } finally {
+          if (awaiting.current === c) awaiting.current = null;
+        }
+      },
       readScreen: (a) => reg.read(String(a.part), a.from as number | undefined),
       menu: (a) => reg.menu(String(a.on)),
       press: (a) => reg.press(String(a.on), String(a.id), a.value),
@@ -443,10 +486,12 @@ export function useAssistant(me: S<"User"> | null) {
         // each action acts on the screen as the ones before it left it (Create's actions read the last render)
         if (i > 0) await settle();
         const first = `${words(a.name)}…`;
+        // plan 80 (BG1): a wait on a run has Background on its line
+        const bg = a.name === "await" && (a.args as { what?: string }).what === "run";
         setRunning({ n: i + 1, of: p.actions.length, text: first });
-        setLocal(a.id, { status: "running", text: first });
+        setLocal(a.id, { status: "running", text: first, bg });
         const progress = (text: string) => {
-          setLocal(a.id, { status: "running", text });
+          setLocal(a.id, { status: "running", text, bg });
           setRunning({ n: i + 1, of: p.actions.length, text });
         };
         const { out, key } = await reg.run(a as Action, progress);
@@ -473,7 +518,12 @@ export function useAssistant(me: S<"User"> | null) {
         }
         if (o.undo) undoFns.current[a.id] = o.undo;
         setLocal(a.id, {
-          status: o.status === "still_running" ? "running" : (o.status as Line["status"]),
+          status:
+            o.status === "still_running"
+              ? (o.result as { background?: boolean } | undefined)?.background
+                ? "done"
+                : "running"
+              : (o.status as Line["status"]),
           text: o.text,
         });
         results.push(toResult(a.id, o));
@@ -503,7 +553,10 @@ export function useAssistant(me: S<"User"> | null) {
     const k = `${thread.id}:${p.turn}:${p.actions.map((a) => a.id).join()}`;
     if (handled.current.has(k)) return;
     handled.current.add(k);
-    void runBatch(thread, p);
+    const b = runBatch(thread, p).finally(() => {
+      if (batching.current === b) batching.current = null;
+    });
+    batching.current = b;
   }, [thread, cid, runBatch]);
   // the stopped turn ended without parking: a later turn's batch runs as usual
   useEffect(() => {
@@ -521,6 +574,11 @@ export function useAssistant(me: S<"User"> | null) {
       const t = text.trim();
       if (!t) return false;
       setRunsLeft(null); // a new message: the offer goes
+      // plan 80: a message while it waits on a run moves the wait to the background first, so the turn reads it now
+      if (awaiting.current && awaitingRun.current) {
+        awaiting.current.abort("message");
+        await batching.current;
+      }
       let id = view?.thread.id;
       if (!id) {
         try {
@@ -689,6 +747,12 @@ export function useAssistant(me: S<"User"> | null) {
     );
   }, [reg, entries, chatState, threadId]);
   const continueHere = () => threadId && void post(threadId, { kind: "continue", client_id: cid });
+  // plan 80: a run card's Continue, the wait's Background chip, the take a card opens, Stop run…'s confirm
+  const continueRun = (runId: string) =>
+    threadId && void post(threadId, { kind: "continue", client_id: cid, run_id: runId });
+  const toBackground = () => awaiting.current?.abort("bg");
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [stopping2, setStopping2] = useState<RunCard | null>(null);
   // the running turn takes a message as a steer (board frame 8): while it works, or runs this tab's actions
   const t = view?.thread;
   const steering =
@@ -698,6 +762,7 @@ export function useAssistant(me: S<"User"> | null) {
   /** Stop: this tab's actions stop, a screen card is cancelled, and the turn ends at its next step. */
   const stopAll = () => {
     stop.current = true;
+    awaiting.current?.abort("stop"); // plan 80: the wait ends now, the run goes on
     reg
       .current()
       ?.spec.runs?.()
@@ -758,7 +823,10 @@ export function useAssistant(me: S<"User"> | null) {
   }, [ready, setOpen, open, full]);
 
   // a new answer is one that came while the drawer was not open (the minimized bar's green dot)
-  const lastAnswer = view?.entries.findLast((e) => e.kind === "assistant");
+  // plan 80: a background run's end counts as news too (the pill's dot)
+  const lastAnswer = view?.entries.findLast(
+    (e) => e.kind === "assistant" || (e.kind === "run" && e.run?.state !== "running"),
+  );
   const lastId = lastAnswer?.id ?? null;
   const [seen, setSeen] = useState<string | null | undefined>(undefined);
   if (view && (seen === undefined || (open && seen !== lastId))) setSeen(lastId);
@@ -794,6 +862,25 @@ export function useAssistant(me: S<"User"> | null) {
   const floating = !!placed.p && wide && enabled && !full;
   const pos = floating ? clampTo(ww, wh, placed.p!.x * ww, placed.p!.y * wh) : null;
 
+  // plan 80: the chat's background runs, the running ones read every 5 s while the drawer is open
+  const routes = useRunRoutes();
+  const runCards = (view?.entries ?? []).flatMap((e) => (e.kind === "run" && e.run ? [e.run] : []));
+  const going = runCards.filter((c) => c.state === "running");
+  const probe = useRunProbe(
+    going.map((c) => c.run_id),
+    open,
+  );
+  const vt = view?.thread;
+  const runActs: RunActs = {
+    continueRun,
+    retry: (c) => void send(`Retry ${c.title}`),
+    open: (c) => (c.take_ids[0] ? setViewing(c.take_ids[0]) : routes.openRun(c.run_id)),
+    openRun: routes.openRun,
+    gallery: routes.gallery,
+    stop: setStopping2,
+    busy: vt && vt.state !== "idle" ? (vt.auto ? "Auto goes on" : "Working") : undefined,
+  };
+
   const readOnly = elsewhere(view?.thread, cid);
   const serverCardWaits =
     !readOnly && !!view?.entries.some((e) => e.kind === "card" && e.card?.state === "waiting");
@@ -823,7 +910,12 @@ export function useAssistant(me: S<"User"> | null) {
     setPlace,
     min,
     minimize,
-    newAnswer: !open && !!lastId && lastId !== seen ? (lastAnswer?.text ?? "") : null,
+    newAnswer:
+      !open && !!lastId && lastId !== seen
+        ? lastAnswer?.run
+          ? `${lastAnswer.run.title} ${ENDED[lastAnswer.run.state]}`
+          : (lastAnswer?.text ?? "")
+        : null,
     retry,
     shrunk,
     setShrunk,
@@ -850,6 +942,16 @@ export function useAssistant(me: S<"User"> | null) {
     deleteChat,
     answerCard,
     continueHere,
+    continueRun,
+    toBackground,
+    going,
+    runningN: vt?.running ?? going.length,
+    probe,
+    runActs,
+    viewing,
+    setViewing,
+    stopRun: stopping2,
+    setStopRun: setStopping2,
     stopAll,
     stopping: !!stopFor,
     runsLeft,
@@ -913,6 +1015,7 @@ function LineIcon({ status, text }: { status: Line["status"]; text: string }) {
     return <CircleMinus {...p} strokeWidth={2} />;
   if (/^(Opened|Went to)/.test(text)) return <ArrowRight {...p} strokeWidth={2} />;
   if (/^Remembered/.test(text)) return <Brain {...p} strokeWidth={2} />;
+  if (text === "Stopped") return <CircleMinus {...p} strokeWidth={2} className="skip" />; // plan 80 (BG6)
   if (/^Read more · /.test(text)) return <BookText {...p} strokeWidth={2} className="skip" />; // plan 46: readScreen
   if (/^Auto · /.test(text)) return <Zap {...p} strokeWidth={2} />; // ran by itself (board frame 13)
   return <Check {...p} />;
@@ -1224,7 +1327,7 @@ function LineRow({ l, a, n = 1 }: { l: Line; a: AssistantApi; n?: number }) {
         className={
           off
             ? "text-t2 line-through"
-            : status === "did_not_run" || status === "cancelled"
+            : status === "did_not_run" || status === "cancelled" || l.text === "Stopped"
               ? "text-t2"
               : ""
         }
@@ -1256,6 +1359,13 @@ function LineRow({ l, a, n = 1 }: { l: Line; a: AssistantApi; n?: number }) {
         <span className="text-t2" style={{ flex: "none" }}>
           Undone
         </span>
+      )}
+      {(l as { bg?: boolean }).bg && l.status === "running" && (
+        // plan 80 (BG1): the wait on a run moves to the background now
+        <button type="button" className="chip bgc" onClick={a.toBackground}>
+          <ArrowDownToLine size={12} strokeWidth={2} aria-hidden />
+          Background
+        </button>
       )}
       {canToggle && (
         <button
@@ -1801,8 +1911,14 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
         })
       : undefined;
   const latestReply = entries.findLast((e) => e.kind === "assistant")?.id;
+  // plan 80 (BG2): a run in the background shows after the reply of its turn, its card where it ended
+  let live: React.ReactNode[] = [];
   const flush = (key: string) => {
-    if (!words.length && !lines.length && fold === null) return;
+    if (!words.length && !lines.length && fold === null) {
+      out.push(...live);
+      live = [];
+      return;
+    }
     const said = words;
     // read on click: by then the chips have their titles (Copy says titles, never [[…]])
     const copy = said.length > 0 && (() => said.map((w) => plainAnswer(w.text ?? "")).join("\n\n"));
@@ -1904,6 +2020,8 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
         )}
       </div>,
     );
+    out.push(...live);
+    live = [];
     words = [];
     lines = [];
     fold = null;
@@ -1917,7 +2035,10 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
         folded.add(n);
         fold = n;
       }
-    } else if (e.kind === "line" && e.line) lines.push(e.line);
+    } else if (e.kind === "line" && e.line) {
+      if (e.line.text !== IN_BACKGROUND) lines.push(e.line); // the run's own line says it
+    } else if (e.kind === "run" && e.run?.state === "running")
+      live.push(<RunLine key={e.id} c={e.run} p={a.probe[e.run.run_id]} x={a.runActs} />);
     else {
       flush(e.id);
       if (e.kind === "user" && e.steer === "waiting")
@@ -1959,6 +2080,8 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
             )}
           </div>,
         );
+      else if (e.kind === "run" && e.run)
+        out.push(<RunCardView key={e.id} c={e.run} x={a.runActs} />);
       else if (e.kind === "card" && e.card) {
         const c = e.card;
         out.push(
@@ -2017,7 +2140,7 @@ function Thread({ a, entries }: { a: AssistantApi; entries: Entry[] }) {
   // what this tab runs now, until the server's lines come
   const pending = a.view?.thread.pending?.actions ?? [];
   for (const act of pending)
-    if (!known.has(act.id) && a.local[act.id])
+    if (!known.has(act.id) && a.local[act.id] && a.local[act.id].text !== IN_BACKGROUND)
       lines.push({ id: act.id, undo: true, ...a.local[act.id] });
   flush("end");
   if (a.asking)
@@ -2573,7 +2696,61 @@ export function AssistantDrawer({ a }: { a: AssistantApi }) {
     <>
       <Announce a={a} />
       <Drawer a={a} />
+      <RunToast a={a} />
+      <StopRunDialog c={a.stopRun} onClose={() => a.setStopRun(null)} />
+      {a.viewing && <Viewing id={a.viewing} onClose={() => a.setViewing(null)} />}
     </>
+  );
+}
+
+/** A background run's take, full screen (its card's Open). */
+function Viewing({ id, onClose }: { id: string; onClose: () => void }) {
+  const take = useTakes([id])(id);
+  return take ? <FullScreen take={take} onClose={onClose} /> : null;
+}
+
+/** plan 80 (BG4): a background run that ends while the drawer is closed or minimized: "Shot 2 done · Open". */
+function RunToast({ a }: { a: AssistantApi }) {
+  const ended = (a.view?.entries ?? []).flatMap((e) =>
+    e.kind === "run" && e.run && e.run.state !== "running" ? [e.run] : [],
+  );
+  const [seen, setSeen] = useState<Set<string> | null>(null);
+  const [shown, setShown] = useState<RunCard | null>(null);
+  const tid = a.view?.thread.id;
+  const [forThread, setForThread] = useState(tid);
+  // what had ended when the chat was first read is not news
+  if (seen === null || forThread !== tid) {
+    setSeen(new Set(ended.map((c) => c.run_id)));
+    setForThread(tid);
+  } else {
+    const fresh = ended.find((c) => !seen.has(c.run_id));
+    if (fresh) {
+      setSeen(new Set([...seen, fresh.run_id]));
+      if (!a.open) setShown(fresh);
+    }
+  }
+  if (!shown || a.open) return null;
+  const done = shown.state === "done";
+  return (
+    <Toast
+      tone={done ? "ok" : shown.state === "failed" ? "bad" : undefined}
+      onClose={() => setShown(null)}
+      actions={
+        <button
+          type="button"
+          className="chip"
+          onClick={() => {
+            if (done) a.runActs.open(shown);
+            else a.setOpen(true);
+            setShown(null);
+          }}
+        >
+          Open
+        </button>
+      }
+    >
+      {shown.title} {ENDED[shown.state]}
+    </Toast>
   );
 }
 
@@ -3339,6 +3516,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                 {!(chip && !full && !phone) && <span className="truncate">Assistant</span>}
               </h2>
               {chip}
+              <RunsChip runs={a.going} count={a.runningN} probe={a.probe} x={a.runActs} />
               <span className="flex-1" />
               <button
                 ref={chatsBtn}

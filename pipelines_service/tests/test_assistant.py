@@ -871,6 +871,37 @@ async def test_await_past_its_cap_reaches_the_model_and_the_turn_goes_on(pool, f
     assert step["done"] and "still_running" in c.asked()[-1]["messages"][1]["content"]
 
 
+async def test_a_background_run_ends_the_await_and_its_end_comes_back_as_data(pool, fake):
+    """API 1.169 (plan 80): still_running with background tells the model it goes on without this turn; run_done
+    starts a turn with the ended runs as a data block (no user words); a message carries them before its words."""
+    c = Chat(pool, fake)
+    run = str(uuid.uuid4())
+    c.script(calls(("await", {"what": "run", "id": run, "title": "Shot 2"})), {"content": "Shot 2 is running."})
+    await c.say("make shot 2 and let it run")
+    moved = {"id": c.cid(1, 0), "status": "still_running", "line": {"text": "Running", "undo": False},
+             "result": {"run_id": run, "background": True}}  # fmt: skip
+    step = await c.results(moved)
+    sent = c.asked()[-1]["messages"][1]["content"]
+    assert step["done"] and assistant.BACKGROUND in sent
+    assert "Background runs that ended" in assistant.SYSTEM
+    take = str(uuid.uuid4())
+    ended = {"run_id": run, "title": "Shot 2", "status": "succeeded", "take_ids": [take]}
+    c.script({"content": "Shot 2 is done. Next: shot 3."})
+    step = await c.send({"kind": "run_done", "runs": [ended]})
+    sent = c.asked()[-1]["messages"][1]["content"]
+    assert step["done"] and step["text"] == "Shot 2 is done. Next: shot 3."
+    assert f"Run {run} (Shot 2) ended: succeeded, takes [[take:{take}]]" in sent
+    assert sent.rstrip().count("User:") == 1  # only the first message's words
+    failed = {"run_id": run, "title": "Shot 3", "status": "failed", "take_ids": [], "error": "out of memory"}
+    c.script({"content": "Shot 3 failed: out of memory."})
+    inp = {"kind": "message", "message_id": str(uuid.uuid4()), "text": "and now?", "at": now(), "runs": [failed],
+           "screen": {"route": c.route, "ids": {}, "roles": c.roles, "as_of": now(), "hidden": False,
+                      "actions": ACTIONS, "fields": {}}}  # fmt: skip
+    await c.send(inp)
+    sent = c.asked()[-1]["messages"][1]["content"]
+    assert sent.index("ended: failed, error: out of memory") < sent.index("User: and now?")
+
+
 async def test_a_parked_chat_resumes_after_a_restart_and_a_redelivery_does_nothing_twice(pool, fake):
     c = Chat(pool, fake)
     c.script(calls(("generate", {})), {"content": "Done."})
