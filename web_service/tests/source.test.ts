@@ -23,6 +23,8 @@ import {
 } from "@/lib/workflow";
 import {
   actionOffers,
+  isAceMusic,
+  macCoverWhy,
   actionSlot,
   audioMap,
   audioSpanEdge,
@@ -377,6 +379,39 @@ describe("music and sound takes (plan 38, docs/mock/CreateMusicSound.dc.html)", 
     (globalThis as { helmDesktop?: unknown }).helmDesktop = {};
     try {
       expect(actionOffers(covers, ["Cover"], "yue2").Cover?.family).toBe("ace-step");
+    } finally {
+      delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
+    }
+  });
+  it("ACE Music Cover is never a take's Cover… but in the Mac app on an ACE Music take with a score (plan 81)", () => {
+    const yue = { ...offer("Cover", "yue2"), workflow_id: "yue2-cover" } as S<"TakeOffer">;
+    const ace = {
+      ...offer("Cover", "ace-music"),
+      workflow_id: "ace-music-cover",
+    } as S<"TakeOffer">;
+    const covers = [offer("Cover", "ace-step"), yue, ace];
+    expect(actionOffers(covers, ["Cover"], "ace-music", true).Cover?.workflow_id).toBe(
+      "yue2-cover",
+    );
+    const t = (workflow_id: string, score?: object) =>
+      ({ made_with: { workflow_id }, score }) as unknown as S<"Take">;
+    expect(isAceMusic(t("ace-music-retake"))).toBe(true);
+    expect(isAceMusic(t("yue2"))).toBe(false);
+    expect(macCoverWhy(t("minimax-music3"))).toBe("");
+    (globalThis as { helmDesktop?: unknown }).helmDesktop = {};
+    try {
+      expect(actionOffers(covers, ["Cover"], "ace-music", true).Cover?.workflow_id).toBe(
+        "ace-music-cover",
+      );
+      expect(actionOffers(covers, ["Cover"], "ace-music", false).Cover?.workflow_id).toBe(
+        "ace-step-Cover",
+      );
+      expect(actionOffers(covers, ["Cover"], "minimax-music3", true).Cover?.workflow_id).toBe(
+        "ace-step-Cover",
+      );
+      expect(macCoverWhy(t("minimax-music3"))).toBe("ACE Music songs only");
+      expect(macCoverWhy(t("ace-music"))).toBe("No score");
+      expect(macCoverWhy(t("ace-music", { url: "x" }))).toBe("");
     } finally {
       delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
     }

@@ -1005,7 +1005,7 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     ).toBe("true");
   });
 
-  it("the model chip lists the kind's models, MiniMax Music 3 first; what this one lacks stays greyed", async () => {
+  it("the model chip lists the kind's models; what this one lacks stays greyed", async () => {
     serveMusic();
     const minimax = {
       ...cls("echo-music"),
@@ -1023,7 +1023,7 @@ describe("Create's Music and Sound (frames 1-5)", () => {
           sessions: [],
           workflows: [...all(), minimax],
           sessionId: "s1",
-          runs: [run({ status: "queued" })],
+          runs: [run({ status: "queued", workflow_id: "minimax-music3" })],
           takes: [],
         }}
       />,
@@ -1034,7 +1034,7 @@ describe("Create's Music and Sound (frames 1-5)", () => {
       }),
     );
     const composer = screen.getByRole("form", { name: "Composer" });
-    // Music opens on MiniMax (owner, 2026-11-27); Echo music's BPM grouped with Length is not on it
+    // Music opens on MiniMax (its last run); Echo music's BPM grouped with Length is not on it
     const greyed = await within(composer).findByText("Length · BPM");
     expect(greyed.getAttribute("aria-disabled")).toBe("true");
     expect(greyed.getAttribute("title")).toBe("Not on MiniMax Music 3");
@@ -1042,11 +1042,11 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     const pop = await waitFor(() => popOf("Model"));
     const rows = within(pop).getAllByRole("menuitemradio", { hidden: true });
     expect(rows.map((r) => r.firstChild?.firstChild?.textContent)).toEqual([
-      "MiniMax Music 3",
       "Echo music",
+      "MiniMax Music 3",
     ]);
-    expect(rows[0].getAttribute("aria-checked")).toBe("true");
-    fireEvent.click(rows[1]);
+    expect(rows[1].getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(rows[0]);
     expect(await within(composer).findByRole("button", { name: "Length · BPM" })).toBeTruthy();
   });
   it("YuE2 (plan 69 frame 8): lyrics counter with the cap, Plan Full · Melody · Off, Instrumental greyed when Plan is Off", async () => {
@@ -1062,11 +1062,19 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     } as unknown as S<"Workflow">;
     render(
       <Create
-        initial={{ sessions: [], workflows: [yue], sessionId: "s1", runs: [run({ status: "queued" })], takes: [] }}
+        initial={{
+          sessions: [],
+          workflows: [yue],
+          sessionId: "s1",
+          runs: [run({ status: "queued" })],
+          takes: [],
+        }}
       />,
     );
     const composer = screen.getByRole("form", { name: "Composer" });
-    const lyrics = (await within(composer).findByRole("textbox", { name: "Lyrics" })) as HTMLTextAreaElement;
+    const lyrics = (await within(composer).findByRole("textbox", {
+      name: "Lyrics",
+    })) as HTMLTextAreaElement;
     expect(lyrics.maxLength).toBe(4000);
     expect(within(composer).getByText("0 / 4,000").className).toContain("text-t2");
     fireEvent.change(lyrics, { target: { value: "a".repeat(3900) } });
@@ -1075,8 +1083,16 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     const plan = await within(composer).findByText("Plan: Full");
     fireEvent.click(plan);
     const pop = popOf("Plan");
-    expect(within(pop).getAllByRole("button", { hidden: true }).map((b) => b.textContent)).toEqual(
-      expect.arrayContaining([expect.stringMatching(/^Full/), expect.stringMatching(/^Melody/), expect.stringMatching(/^Off/)]),
+    expect(
+      within(pop)
+        .getAllByRole("button", { hidden: true })
+        .map((b) => b.textContent),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^Full/),
+        expect.stringMatching(/^Melody/),
+        expect.stringMatching(/^Off/),
+      ]),
     );
     fireEvent.click(within(pop).getByRole("button", { name: /^Off/, hidden: true }));
     const sw = within(composer).getByRole("switch", { name: "Instrumental" });
@@ -1091,7 +1107,10 @@ describe("Create's Music and Sound (frames 1-5)", () => {
     const auto = within(lpop).getByRole("switch", { name: "Auto", hidden: true });
     expect(auto.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(auto);
-    const slider = within(lpop).getByRole("slider", { name: "Length", hidden: true }) as HTMLInputElement;
+    const slider = within(lpop).getByRole("slider", {
+      name: "Length",
+      hidden: true,
+    }) as HTMLInputElement;
     expect([slider.min, slider.max, slider.step]).toEqual(["30", "740", "10"]);
     // board 8g: no number box, no help line; the clock beside the label, announced on the slider
     expect(within(lpop).queryByRole("spinbutton", { hidden: true })).toBeNull();

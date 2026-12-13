@@ -1,15 +1,19 @@
 "use client";
 // Plan 69 phase 5: the Score editor (docs/mock/RedesignTakeDialogs.dc.html G19): a YuE2 take's ABC with line numbers,
 // Sections (click jumps), Tempo (the `Q:` line), Plan (Full · Melody), the check's reason, "≈ m:ss", Render (a new
-// take, a version of this one). Opened by the take's Edit score… and the take panel's Score.
+// take, a version of this one). Opened by the take's Edit score… and the take panel's Score. Plan 81 (AceMusic AM1g):
+// an ACE Music take's has no Plan; a Seed (Random: a new one), Download ▾ ABC · MIDI · MusicXML, Render a new take.
 import { useEffect, useRef, useState } from "react";
-import { TriangleAlert } from "lucide-react";
+import { ChevronDown, TriangleAlert } from "lucide-react";
 import { api, message, ok, type S } from "@/lib/api";
 import { clock } from "@/lib/format";
 import { isActive } from "@/lib/runs";
 import { checkReason, sectionsOf, tempoOf, withTempo } from "@/lib/score";
 import { useTakes } from "@/lib/take-cache";
+import { isAceMusic } from "@/lib/source";
+import { safeUrl } from "@/lib/format";
 import { Modal } from "@/components/kit";
+import { openMenu } from "@/components/context-menu";
 
 type Plan = S<"ScorePlan">;
 const LINE = 20; // px, the pane's line height
@@ -30,6 +34,7 @@ export function ScoreDialog({
   const [tempoDraft, setTempoDraft] = useState<string | null>(null);
   const [run, setRun] = useState<S<"Run"> | null>(null);
   const [top, setTop] = useState(1);
+  const [seedText, setSeedText] = useState("");
   const ta = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const alive = useRef(true);
@@ -49,6 +54,15 @@ export function ScoreDialog({
   const rendering = !!run && isActive(run.status);
   const seed = t?.made_with?.seed;
   const secs = t?.audio?.duration_s;
+  const ace = !!t && isAceMusic(t);
+  // the files a Download ▾ offers (the ABC always; MIDI and MusicXML when the score converted)
+  const files = (
+    [
+      ["ABC", t?.score?.url],
+      ["MIDI", t?.score?.midi?.url],
+      ["MusicXML", t?.score?.musicxml?.url],
+    ] as const
+  ).filter(([, u]) => !!u);
 
   const edit = (v: string) => (setAbc(v), setError(""));
   const jump = (line: number) => {
@@ -70,7 +84,9 @@ export function ScoreDialog({
       let r = (await ok(
         api.POST("/v1/studio/takes/{take_id}/score", {
           params: { path: { take_id: take } },
-          body: { abc: text, plan },
+          body: ace
+            ? { abc: text, seed: /^\d+$/.test(seedText) ? Number(seedText) : -1 }
+            : { abc: text, plan },
         }),
       )) as S<"Run">;
       setRun(r);
@@ -106,6 +122,34 @@ export function ScoreDialog({
           </span>
         </span>
       }
+      end={
+        ace &&
+        files.length > 0 && (
+          <button
+            type="button"
+            className="chip bevel rounded-field"
+            onClick={(e) =>
+              openMenu(e, {
+                title: "Download",
+                items: files.map(([label, u]) => ({
+                  id: `score.download_${label.toLowerCase()}`,
+                  label,
+                  yours: true,
+                  onPick: () => {
+                    const a = document.createElement("a");
+                    a.href = safeUrl(u) ?? "";
+                    a.download = "";
+                    a.click();
+                  },
+                })),
+              })
+            }
+          >
+            Download
+            <ChevronDown size={14} aria-hidden />
+          </button>
+        )
+      }
       width="w-[min(96vw,1040px)]"
       foot={{
         status: error ? (
@@ -116,7 +160,7 @@ export function ScoreDialog({
         ) : rendering ? (
           `Rendering · ${pct}%`
         ) : (
-          secs != null && `≈ ${clock(2 * secs)}`
+          secs != null && `≈ ${clock(ace ? 0.5 * secs + 15 : 2 * secs)}`
         ),
         actions: (
           <button
@@ -126,7 +170,14 @@ export function ScoreDialog({
             title={error || undefined}
             onClick={() => void render()}
           >
-            Render
+            {ace ? (
+              <span className="flex flex-col items-center leading-tight">
+                Render
+                <small className="text-[11px] font-medium">new take</small>
+              </span>
+            ) : (
+              "Render"
+            )}
           </button>
         ),
       }}
@@ -195,19 +246,42 @@ export function ScoreDialog({
             />
             <span className="mono text-meta text-t2">BPM</span>
           </label>
-          <span className="heading">Plan</span>
-          <div className="seg self-start" role="group" aria-label="Plan">
-            {(
-              [
-                ["full", "Full"],
-                ["melody", "Melody"],
-              ] as const
-            ).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={plan === v} onClick={() => (setPlan(v), setError(""))}>
-                {l}
-              </button>
-            ))}
-          </div>
+          {ace ? (
+            <>
+              <span className="heading">Seed</span>
+              <label className="in flex items-center gap-2 focus-within:ring-[1.5px] focus-within:ring-a1">
+                <input
+                  aria-label="Seed"
+                  inputMode="numeric"
+                  placeholder="Random"
+                  value={seedText}
+                  onChange={(e) => (setSeedText(e.target.value.replace(/\D/g, "")), setError(""))}
+                  className="mono min-w-0 flex-1 bg-transparent outline-none placeholder:text-t2"
+                />
+              </label>
+            </>
+          ) : (
+            <>
+              <span className="heading">Plan</span>
+              <div className="seg self-start" role="group" aria-label="Plan">
+                {(
+                  [
+                    ["full", "Full"],
+                    ["melody", "Melody"],
+                  ] as const
+                ).map(([v, l]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={plan === v}
+                    onClick={() => (setPlan(v), setError(""))}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </Modal>

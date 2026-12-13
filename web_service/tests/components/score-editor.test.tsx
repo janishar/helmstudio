@@ -106,7 +106,17 @@ describe("Edit score…", () => {
     expect(scoreItem(made("minimax-music3"))).toBe(false);
     expect(scoreItem(made("ace-step"))).toBe(false);
   });
+  it("an ACE Music take's in Create only (ContextMenus 36): greyed No score with Score first off", () => {
+    expect(scoreItem(made("ace-music", { score: SCORE }))).toBe(false); // the Gallery's, as today
+    const row = scoreItem(made("ace-music-retake", { score: SCORE }), true);
+    expect(row && [row.id, row.off]).toEqual(["take.edit_score", undefined]);
+    const off = scoreItem(made("ace-music"), true);
+    expect(off && off.off).toBe("No score");
+    expect(scoreItem(made("minimax-music3"), true)).toBe(false);
+  });
 });
+
+const text = () => screen.getByLabelText<HTMLTextAreaElement>("Score (ABC)");
 
 describe("the Score dialog", () => {
   function open(post: (body: unknown) => { status?: number; data?: unknown; error?: unknown }) {
@@ -125,7 +135,6 @@ describe("the Score dialog", () => {
     act(() => openTakeDialog({ score: t.id, title: t.title }));
     return { spy, dlg: screen.getByRole("dialog", { name: "Score" }) };
   }
-  const text = () => screen.getByLabelText<HTMLTextAreaElement>("Score (ABC)");
 
   it("reads the score: the text, its Sections, Tempo, Plan, ≈ 2× the take", async () => {
     const { dlg } = open(() => ({}));
@@ -183,5 +192,48 @@ describe("the Score dialog", () => {
     );
     expect(text().value).toBe(ABC);
     expect(dlg.hasAttribute("open")).toBe(true);
+  });
+});
+
+describe("the Score dialog on an ACE Music take (AceMusic AM1g)", () => {
+  it("no Plan; Seed (Random: -1); Download ▾ ABC · MIDI · MusicXML; Render a new take, ≈ half the take + 15 s", async () => {
+    const t = made("ace-music", {
+      score: {
+        ...SCORE,
+        midi: { url: "/files/u/x/1.mid", bytes: 9 },
+        musicxml: { url: "/files/u/x/1.musicxml", bytes: 9 },
+      },
+    });
+    answer("GET", {
+      "/v1/studio/takes/{take_id}": () => ({ data: t }),
+      "/v1/studio/takes/{take_id}/score": () => ({
+        data: { abc: ABC, plan: "full", sections: sectionsOf(ABC), tempo: 92 },
+      }),
+    });
+    const spy = answer("POST", {
+      "/v1/studio/takes/{take_id}/score": () => ({ status: 422, error: { detail: "Score empty" } }),
+    });
+    render(<TakeDialogs />);
+    act(() => openTakeDialog({ score: t.id, title: t.title }));
+    const dlg = screen.getByRole("dialog", { name: "Score" });
+    await waitFor(() => expect(text().value).toBe(ABC));
+    expect(within(dlg).queryByRole("group", { name: "Plan" })).toBeNull();
+    await waitFor(() => expect(within(dlg).getByText("≈ 1:20")).toBeTruthy());
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Download/ }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((m) => m.textContent),
+    ).toEqual(["ABC", "MIDI", "MusicXML"]);
+    fireEvent.keyDown(menu, { key: "Escape" });
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Render/ }));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    expect(spy.mock.calls[0][1]).toMatchObject({ body: { abc: ABC, seed: -1 } });
+    expect((spy.mock.calls[0][1] as { body: object }).body).not.toHaveProperty("plan");
+    fireEvent.change(within(dlg).getByLabelText("Seed"), { target: { value: "42" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: /^Render/ }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(spy.mock.calls[1][1]).toMatchObject({ body: { abc: ABC, seed: 42 } });
   });
 });

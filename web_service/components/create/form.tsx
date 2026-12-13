@@ -936,12 +936,7 @@ function CanvasPicker({
       onClick={() =>
         set(
           large
-            ? tierSize(
-                ratio,
-                aspectTier(ratio, tier ?? 1, grid, min, max),
-                grid,
-                min,
-              )
+            ? tierSize(ratio, aspectTier(ratio, tier ?? 1, grid, min, max), grid, min)
             : fit(ratio, mp),
         )
       }
@@ -1234,7 +1229,6 @@ const addonHint = (why: string, owner?: string) =>
     ? `${why}. Reset the caption to use Enhance.`
     : `${why}. An admin downloads it in Models, under ${owner ? `${owner}'s` : "the model's"} optional add-ons.`;
 
-
 type Choice = NonNullable<S<"StudioLayout">["inspector"]>[number]["choices"] extends
   (infer C)[] | undefined
   ? C
@@ -1359,6 +1353,72 @@ export function Tile({
           />
         ))}
     </>
+  );
+}
+
+/** Plan 81 (AceMusic AM1h): Advanced's one Sampling tile, "Auto" or "Custom" once any stage is set, opening its
+ * stages' temperatures (Plan, Score, Music), Auto each; `off` greys one with why (Score with Score first off). */
+export function SamplingTile({
+  fields,
+  raws,
+  onChange,
+  off = {},
+}: {
+  fields: Field[];
+  raws: Record<string, Raw>;
+  onChange: (key: string, raw: Raw) => void;
+  off?: Record<string, string>;
+}) {
+  const [open, setOpen] = useState(false);
+  const custom = fields.some((f) => !isAuto(f.param, rawOf(f, raws)));
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        id="sampling-tile"
+        aria-expanded={open}
+        aria-controls="sampling-ed"
+        onClick={() => setOpen(!open)}
+        className="set bevel flex items-center justify-between gap-2"
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-[12px] text-t2">Sampling</span>
+          <span className="truncate font-semibold">{custom ? "Custom" : "Auto"}</span>
+        </span>
+        <ChevronRight
+          size={14}
+          aria-hidden
+          className={`shrink-0 text-t2 transition-transform ${open ? "rotate-90" : ""}`}
+        />
+      </button>
+      {open && (
+        <div
+          id="sampling-ed"
+          role="group"
+          aria-label="Sampling"
+          className="flex flex-col gap-2.5 rounded-field bg-s3 p-3"
+        >
+          <span className="heading">Temperature</span>
+          {fields.map((f) =>
+            off[f.key] ? (
+              <div key={f.key} className="opacity-55" inert title={off[f.key]}>
+                <Slider f={f} raw={rawOf(f, raws)} onChange={onChange} inPop />
+              </div>
+            ) : (
+              <Slider key={f.key} f={f} raw={rawOf(f, raws)} onChange={onChange} inPop />
+            ),
+          )}
+          <button
+            type="button"
+            className="chip bevel self-start rounded-field"
+            disabled={!custom}
+            onClick={() => fields.forEach((f) => onChange(f.key, "0"))}
+          >
+            Reset
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -269,6 +269,8 @@ describe("the sound classes as kinds (plan 38, docs/mock/CreateMusicSound.dc.htm
     w("ace", "music", "ace-step"),
     w("repaint", "music", "ace-step", "Repaint"),
     w("minimax", "music", "minimax-music3"),
+    w("acemusic", "music", "ace-music"),
+    w("acecover", "music", "ace-music", "Cover"),
     w("sfx", "sound", "stable-audio-3"),
     w("foley", "sound", "mmaudio", "Add sound"),
   ];
@@ -279,21 +281,24 @@ describe("the sound classes as kinds (plan 38, docs/mock/CreateMusicSound.dc.htm
     expect(kindOf({ media: "text" })).toBeUndefined();
     expect(sideOf(ws[0])).toBe("sound"); // voice keeps the old draft key
     expect(sideOf(ws[1])).toBe("music");
-    expect(sideOf(ws[4])).toBe("effects");
+    expect(sideOf(ws[6])).toBe("effects");
     expect(sideOf(qwen)).toBe("picture");
   });
-  it("opens Music on MiniMax (owner, 2026-11-27) and never on a take action", () => {
-    expect(workflowFor(ws, [], "music")).toBe("minimax");
+  it("opens Music on ACE Music (plan 81 decision 2) and never on a take action", () => {
+    expect(workflowFor(ws, [], "music")).toBe("acemusic");
     expect(kindTemplates(ws, "music").map((x) => (x as { id: string }).id)).toEqual([
-      "minimax",
+      "acemusic",
       "ace",
+      "minimax",
     ]);
     expect(workflowFor(ws, [{ workflow_id: "ace" }], "music")).toBe("ace");
     expect(workflowFor(ws, [], "sound")).toBe("sfx");
     expect(workflowFor(ws, [], "sound", "foley")).toBe("foley");
   });
   it("lists YuE2 once: Score is a take action (alpha.15 row 3), Cover too", () => {
-    const yue = yue2Workflows.workflows.map((x) => ({ ...x, sound: "music" }) as unknown as S<"Workflow">);
+    const yue = yue2Workflows.workflows.map(
+      (x) => ({ ...x, sound: "music" }) as unknown as S<"Workflow">,
+    );
     expect(kindTemplates(yue, "music").map((x) => x.id)).toEqual(["yue2"]);
   });
   it("reads a sound's line: rate and channels", () => {

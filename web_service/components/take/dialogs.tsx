@@ -15,7 +15,7 @@ import { CompareView } from "@/components/create/compare";
 import { WhatWentIn } from "@/components/take/what-went-in";
 import { CodeEdit } from "@/components/take/code-edit";
 import { ScoreDialog } from "@/components/take/score";
-import { YUE2_FLOWS } from "@/lib/mixer";
+import { ACE_MUSIC_FLOWS, YUE2_FLOWS } from "@/lib/mixer";
 import { isCodeTake } from "@/lib/code";
 import { api, message, ok } from "@/lib/api";
 import { safeUrl } from "@/lib/format";
@@ -277,9 +277,11 @@ export function codeActions(t: TakeRef, o: { onError?: (msg: string) => void } =
 }
 
 /** Plan 69 phase 5 (ContextMenus 32): a YuE2 take's Edit score… (after Extend…), greyed "No score" without one (Plan
- * Off); none on another take. */
-export function scoreItem(t: TakeRef): MenuItem | false {
-  if (!YUE2_FLOWS.includes(t.made_with?.workflow_id ?? t.workflow_id ?? "")) return false;
+ * Off); none on another take. `ace` (Create only, plan 81 ContextMenus 36): an ACE Music take's too (Score first off:
+ * "No score"). */
+export function scoreItem(t: TakeRef, ace = false): MenuItem | false {
+  const w = t.made_with?.workflow_id ?? t.workflow_id ?? "";
+  if (!YUE2_FLOWS.includes(w) && !(ace && ACE_MUSIC_FLOWS.includes(w))) return false;
   return {
     id: "take.edit_score",
     label: "Edit score…",
