@@ -63,11 +63,14 @@ func TestTimelineUpscale(t *testing.T) {
 		t.Fatal(got)
 	}
 
-	// the plan lists both clips below the canvas
-	below := e.call(userA, "POST", base+"/export/plan", map[string]any{}, 200)["below_canvas"].([]any)
+	// the plan lists both clips below the output (the canvas: no settings), each at Auto's pick (an upload: Natural,
+	// the fake standing in), and the Upscale popup's five rows (API 1.170)
+	xplan := e.call(userA, "POST", base+"/export/plan", map[string]any{}, 200)
+	below, rows := xplan["below_canvas"].([]any), xplan["upscales"].([]any)
 	if len(below) != 2 || below[0].(map[string]any)["clip"] != ids[0] || below[0].(map[string]any)["width"] != 256.0 ||
-		below[0].(map[string]any)["seconds"].(float64) <= 0 {
-		t.Fatal(below)
+		below[0].(map[string]any)["seconds"].(float64) <= 0 || below[0].(map[string]any)["model"] != "natural" ||
+		len(rows) != 5 || rows[0].(map[string]any)["model"] != "auto" || rows[0].(map[string]any)["reason"] != nil {
+		t.Fatal(below, rows)
 	}
 
 	// Upscale them first: the job waits, not sent; one run failing fails it
@@ -79,7 +82,7 @@ func TestTimelineUpscale(t *testing.T) {
 		for _, r := range u["runs"].([]any) {
 			runs = append(runs, r.(map[string]any)["run_id"].(string))
 		}
-		if job["status"] != "queued" || u["waiting"] != true || len(runs) != 2 {
+		if job["status"] != "queued" || u["waiting"] != true || len(runs) != 2 || u["runs"].([]any)[0].(map[string]any)["model"] != "3b" {
 			t.Fatal(job)
 		}
 		return job, runs
@@ -124,17 +127,39 @@ func TestTimelineUpscale(t *testing.T) {
 		t.Fatal("undo")
 	}
 
-	// cancelling a waiting job ends it at once
+	// cancelling a waiting job ends it at once and (API 1.170) cancels its runs not yet done; a finished one stays
 	e.exec(`UPDATE media_jobs SET status = 'cancelled' WHERE id = $1`, job["id"])
-	job = export2(e, base)
+	job = export2(e, base, "auto")
+	u := job["upscale"].(map[string]any)
+	first, second := u["runs"].([]any)[0].(map[string]any), u["runs"].([]any)[1].(map[string]any)
+	if u["model"] != "auto" || first["model"] != "natural" {
+		t.Fatal(u)
+	}
+	if in := e.call(userA, "GET", "/v1/studio/runs/"+first["run_id"].(string), nil, 200)["inputs"].(map[string]any); in["upscale.width"] != 512.0 {
+		t.Fatal(in)
+	}
+	succeed(first["run_id"].(string))
 	if got := e.call(userA, "POST", "/v1/studio/media-jobs/"+job["id"].(string)+"/cancel", nil, 200); got["status"] != "cancelled" {
 		t.Fatal(got)
 	}
+	if got := e.call(userA, "GET", "/v1/studio/runs/"+second["run_id"].(string), nil, 200); got["status"] != "cancelled" {
+		t.Fatal(got)
+	}
+	if got := e.call(userA, "GET", "/v1/studio/runs/"+first["run_id"].(string), nil, 200); got["status"] != "succeeded" {
+		t.Fatal(got)
+	}
+	if got := e.call(userA, "GET", "/v1/studio/media-jobs/"+job["id"].(string), nil, 200); got["status"] != "cancelled" {
+		t.Fatal("a cancelled run fails no ended export", got)
+	}
+
+	// a choice outside the five is refused
+	rev := e.call(userA, "GET", base, nil, 200)["revision"]
+	e.call(userA, "POST", base+"/export", map[string]any{"revision": rev, "upscale": map[string]any{"model": "4x"}}, 422)
 }
 
-// export2 exports base's current revision with Upscale them first.
-func export2(e *env, base string) map[string]any {
+// export2 exports base's current revision with Upscale at model.
+func export2(e *env, base, model string) map[string]any {
 	e.t.Helper()
 	rev := e.call(userA, "GET", base, nil, 200)["revision"].(float64)
-	return e.call(userA, "POST", base+"/export", map[string]any{"revision": rev, "upscale": map[string]any{"model": "3b"}}, 202)
+	return e.call(userA, "POST", base+"/export", map[string]any{"revision": rev, "upscale": map[string]any{"model": model}}, 202)
 }

@@ -7,6 +7,9 @@ import (
 
 // Upscale (API 1.124, contracts/README.md "Upscale"): a video take made bigger with SeedVR2.
 
+// UpscaleModels are UpscaleModel's values (API 1.170, plan 82: Fast, Sharp and Natural after SeedVR2's 3B and 7B).
+var UpscaleModels = []string{"3b", "7b", "anime", "general", "natural"}
+
 // UpscaleSize is 720p, 1080p, 2x or {width, height}.
 type UpscaleSize struct {
 	Named         string
@@ -62,11 +65,11 @@ func (b *UpscaleRequest) Validate() string {
 		return "size is required"
 	case b.Size.Named != "" && !slices.Contains([]string{"canvas", "720p", "1080p", "2x"}, b.Size.Named):
 		return "size must be canvas, 720p, 1080p, 2x or {width, height}"
-	case b.Size.Named == "" && (b.Size.Width < 16 || b.Size.Width > 2048 || b.Size.Height < 16 ||
-		b.Size.Height > 2048 || b.Size.Width%8 != 0 || b.Size.Height%8 != 0):
-		return "width and height must be 16-2048, multiples of 8"
-	case b.Model != nil && *b.Model != "3b" && *b.Model != "7b":
-		return "model must be 3b or 7b"
+	case b.Size.Named == "" && (b.Size.Width < 16 || b.Size.Width > 4096 || b.Size.Height < 16 ||
+		b.Size.Height > 4096 || b.Size.Width%8 != 0 || b.Size.Height%8 != 0):
+		return "width and height must be 16-4096, multiples of 8" // API 1.170: 3b and 7b refused past 2048 by the plan
+	case b.Model != nil && !slices.Contains(UpscaleModels, *b.Model):
+		return "model must be 3b, 7b, anime, general or natural"
 	case b.Tiles != nil && !slices.Contains([]string{"auto", "on", "off"}, *b.Tiles):
 		return "tiles must be auto, on or off"
 	}

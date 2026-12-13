@@ -238,6 +238,8 @@ type planned struct {
 	takes map[string]timeline.Take
 	rows  map[string]gallerymodel.Take
 	env   *registry.Host
+	// upscaleWhy is why the asked Upscale choice is greyed (API 1.170), nil when it can run
+	upscaleWhy *string
 }
 
 // plan is the export plan of doc (a stored revision of row): normalized against the takes now, with the env that
@@ -292,12 +294,13 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, row timelineRow, revision
 	for _, r := range p.Blocked {
 		out.Blocked = append(out.Blocked, exportReason(r, doc, rules))
 	}
-	model := "3b"
+	asked := ""
 	if body.Upscale != nil {
-		model = body.Upscale.Model
+		asked = body.Upscale.Model
 	}
-	out.BelowCanvas = belowCanvas(doc, rows, model) // API 1.124
 	result := planned{rules: p, doc: doc, takes: rules, rows: rows}
+	// API 1.124; from 1.170 below the output size, with the Upscale rows
+	out.BelowCanvas, out.Upscales, result.upscaleWhy = s.belowOutput(doc, rows, o.Width, o.Height, asked)
 	if env, encoder, ok := codecEnvOf(s.registry, host, nil, codec); ok {
 		hardware := !slices.Contains([]string{"libx264", "libx265", "prores_ks"}, encoder) // VideoToolbox or (API 1.18) NVENC
 		out.Host, out.Env, out.Hardware, out.Encoder, result.env = &env.Host, &env.Env, &hardware, &encoder, &env
@@ -564,25 +567,31 @@ func (s *Service) CancelMediaJob(ctx context.Context, caller common.Caller, id s
 	}
 	var out mediaRow
 	ask := false
-	err := s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
-		if out, err = one[mediaRow](ctx, tx, `SELECT `+mediaCols+` FROM media_jobs WHERE id = $1 AND kind NOT IN ('thumbs', 'facts')
+	// API 1.170: its upscale runs are locked after it, a run ending locks it after itself (retried once on a deadlock)
+	err := retryDeadlock(func() error {
+		return s.tx(ctx, caller, func(tx pgx.Tx) (err error) {
+			if out, err = one[mediaRow](ctx, tx, `SELECT `+mediaCols+` FROM media_jobs WHERE id = $1 AND kind NOT IN ('thumbs', 'facts')
 			FOR UPDATE`, id); err != nil {
-			return err
-		}
-		if jobEnded[out.Status] {
-			return network.NewConflictError("job already ended", nil)
-		}
-		if waitingUpscale(out) { // API 1.124: never sent; its runs go on
+				return err
+			}
+			if jobEnded[out.Status] {
+				return network.NewConflictError("job already ended", nil)
+			}
+			if waitingUpscale(out) { // API 1.124: never sent; from 1.170 its runs not yet done are cancelled with it
+				if err := endMedia(ctx, tx, &out, "cancelled", nil); err != nil {
+					return err
+				}
+				return s.cancelUpscales(ctx, tx, out)
+			}
+			if s.mediaKeyLive(out, time.Now()) {
+				ask = true
+				return nil
+			}
+			if err := purgeMedia(ctx, s.purge, out); err != nil {
+				return network.NewServiceUnavailableError("could not reach the runner's queue; try again", err)
+			}
 			return endMedia(ctx, tx, &out, "cancelled", nil)
-		}
-		if s.mediaKeyLive(out, time.Now()) {
-			ask = true
-			return nil
-		}
-		if err := purgeMedia(ctx, s.purge, out); err != nil {
-			return network.NewServiceUnavailableError("could not reach the runner's queue; try again", err)
-		}
-		return endMedia(ctx, tx, &out, "cancelled", nil)
+		})
 	})
 	if err == nil && ask {
 		if err := s.cancel(ctx, id); err != nil {

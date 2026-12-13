@@ -1,6 +1,6 @@
 // Export settings (API 1.140, plan 61; owner, 2026-12-07: "Approved, build it"): presets and chips resolved on the
 // plan (settings reasons, output, hosts and their encoders), refusals by codec, a ProRes export stored as a .mov take
-// titled by its name, and the Assistant's export_timeline (no card; upscale and out are helm mcp's).
+// titled by its name, and the Assistant's export_timeline (no card; out is helm mcp's; from 1.170 upscale is its choice).
 package tests
 
 import (
@@ -116,12 +116,19 @@ func TestTimelineExportSettings(t *testing.T) {
 			CallID: fmt.Sprintf("%s:1:%d", thread, n), Tool: "export_timeline", Args: raw})
 	}
 	id := tl["id"].(string)
-	for _, bad := range []map[string]any{{"timeline_id": id, "out": "/tmp/x.mp4"}, {"timeline_id": id, "upscale": map[string]any{"model": "3b"}}} {
-		if r := ask(bad); r.Code != "invalid" || !strings.Contains(r.Error, "helm mcp only") {
-			t.Fatal(r)
-		}
+	if r := ask(map[string]any{"timeline_id": id, "out": "/tmp/x.mp4"}); r.Code != "invalid" || r.Error != "args: out is helm mcp only" {
+		t.Fatal(r)
 	}
-	r := ask(map[string]any{"timeline_id": id, "plan_only": true, "settings": map[string]any{"preset": "youtube_1080p"}})
+	// API 1.170: upscale is the Upscale card's choice (its plan's rows); a model outside the choices is invalid
+	if r := ask(map[string]any{"timeline_id": id, "upscale": map[string]any{"model": "best"}}); r.Code != "invalid" ||
+		!strings.Contains(r.Error, "upscale.model must be auto, anime, general, natural, 3b or 7b") {
+		t.Fatal(r)
+	}
+	r := ask(map[string]any{"timeline_id": id, "plan_only": true, "upscale": map[string]any{"model": "auto"}})
+	if raw, _ := json.Marshal(r.Result); r.Code != "" || !strings.Contains(string(raw), `"upscales":[{"model":"auto"`) {
+		t.Fatal(r)
+	}
+	r = ask(map[string]any{"timeline_id": id, "plan_only": true, "settings": map[string]any{"preset": "youtube_1080p"}})
 	raw, _ := json.Marshal(r.Result)
 	if r.Code != "" || r.Preview != nil || !strings.Contains(string(raw), `"preset":"youtube_1080p"`) || strings.Contains(string(raw), `"job"`) {
 		t.Fatal(r)

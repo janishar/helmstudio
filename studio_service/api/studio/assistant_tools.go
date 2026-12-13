@@ -746,26 +746,27 @@ func (s *Service) lookAt(ctx context.Context, caller common.Caller, req *message
 }
 
 // exportTimelineTool is the Assistant's export_timeline (API 1.140, plan 61): the plan of the current revision, then
-// its export with host and settings; plan_only answers the plan. upscale and out are helm mcp's only.
+// its export with host and settings; plan_only answers the plan. out is helm mcp's only; from 1.170 (plan 82) upscale
+// {model} is the Upscale card's choice.
 func (s *Service) exportTimelineTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
 	var a struct {
 		TimelineID string                   `json:"timeline_id"`
 		Settings   *timeline.ExportSettings `json:"settings"`
 		Host       *string                  `json:"host"`
 		PlanOnly   bool                     `json:"plan_only"`
-		Upscale    json.RawMessage          `json:"upscale"`
+		Upscale    *dto.ExportUpscale       `json:"upscale"`
 		Out        *string                  `json:"out"`
 	}
 	if err := strictArgs(raw, &a); err != nil {
 		return toolErr("invalid", "args: %v", err)
 	}
-	if len(a.Upscale) > 0 || a.Out != nil {
-		return toolErr("invalid", "args: upscale and out are helm mcp only")
+	if a.Out != nil {
+		return toolErr("invalid", "args: out is helm mcp only")
 	}
 	if !utility.IsUUID(a.TimelineID) {
 		return toolErr("invalid", "args: timeline_id must be a sequence id")
 	}
-	body := &dto.TimelineExportCreate{Host: a.Host, Settings: a.Settings}
+	body := &dto.TimelineExportCreate{Host: a.Host, Settings: a.Settings, Upscale: a.Upscale}
 	if detail := body.Validate(); detail != "" {
 		return toolErr("invalid", "args: %s", detail)
 	}

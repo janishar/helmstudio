@@ -428,7 +428,8 @@ type TimelineExportCreate struct {
 	Settings *timeline.ExportSettings `json:"settings"` // API 1.140: presets and the dialog's chips
 }
 
-// ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3).
+// ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3); from 1.170 the Upscale card's choice
+// (ExportUpscaleModel: auto or an UpscaleModel).
 type ExportUpscale struct {
 	Model string `json:"model"`
 }
@@ -440,8 +441,8 @@ func (b *TimelineExportCreate) Validate() string {
 		return "revision must be at least 1"
 	case b.Host != nil && !HostName.MatchString(*b.Host):
 		return "host must be a host name"
-	case b.Upscale != nil && b.Upscale.Model != "3b" && b.Upscale.Model != "7b":
-		return "upscale.model must be 3b or 7b"
+	case b.Upscale != nil && b.Upscale.Model != "auto" && !slices.Contains(UpscaleModels, b.Upscale.Model):
+		return "upscale.model must be auto, anime, general, natural, 3b or 7b"
 	case b.Settings != nil:
 		return b.Settings.Check()
 	}
@@ -635,18 +636,31 @@ type ExportPlan struct {
 	Env            *string              `json:"env"`
 	Hardware       *bool                `json:"hardware"`
 	BelowCanvas    []BelowCanvas        `json:"below_canvas"`       // API 1.124: always sent
+	Upscales       []UpscaleChoice      `json:"upscales"`           // API 1.170: always sent, auto, anime, general, natural, 3b
 	Settings       *timeline.Resolved   `json:"settings,omitempty"` // API 1.140: when the request had them
 	Encoder        *string              `json:"encoder"`            // API 1.140
 	Hosts          []ExportHost         `json:"hosts"`              // API 1.140: always sent
 }
 
-// BelowCanvas is a V1 clip whose take is smaller than the canvas and could be upscaled to it (API 1.124).
+// BelowCanvas is a V1 clip whose take is smaller than the output (API 1.124: the canvas; 1.170 the output size) and
+// could be upscaled to it, at Model (the asked one, else Auto's pick).
 type BelowCanvas struct {
 	Clip    string  `json:"clip"`
 	TakeID  string  `json:"take_id"`
 	Width   int     `json:"width"`
 	Height  int     `json:"height"`
 	Seconds float64 `json:"seconds"`
+	Model   string  `json:"model"` // API 1.170
+	// the upscale's size: the take's aspect kept, fitted to the output by the clip's fit, snapped to 8 (studio's)
+	ToWidth  int `json:"-"`
+	ToHeight int `json:"-"`
+}
+
+// UpscaleChoice is a row of Export's Upscale popup (API 1.170): the time it adds, why it is greyed (nil: it can run).
+type UpscaleChoice struct {
+	Model   string  `json:"model"`
+	Seconds float64 `json:"seconds"`
+	Reason  *string `json:"reason"`
 }
 
 // MediaJob is an export or frame job.

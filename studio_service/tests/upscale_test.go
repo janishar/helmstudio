@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -77,6 +78,30 @@ func TestUpscale(t *testing.T) {
 		inputs["upscale.tiles"] != "on" {
 		t.Fatal(run)
 	}
+	// API 1.170: Fast, Sharp and Natural (the fake standing in where their packs are not published): any length, up to
+	// 4096 a side, no tiles; their own estimate; the dialog's models stay SeedVR2's
+	longPath := "/v1/studio/takes/" + long + "/upscale"
+	e.exec(`UPDATE takes SET bytes = 5 WHERE id = $1`, long)
+	p := e.call(userA, "POST", longPath, map[string]any{"size": map[string]any{"width": 4096, "height": 2048}, "model": "anime", "plan": true}, 200)
+	if p["reason"] != nil || p["tiles"] != "off" || p["model"] != "anime" || p["seconds"] != 5.0+math.Round(504*0.032768/9.5) ||
+		p["models"].([]any)[0].(map[string]any)["model"] != "3b" {
+		t.Fatal(p)
+	}
+	if got := detail(longPath, map[string]any{"size": "2x", "model": "3b"}, 422); got != "Over 20 s" {
+		t.Fatal(got)
+	}
+	if got := detail(path, map[string]any{"size": map[string]any{"width": 4104, "height": 2048}, "model": "general"}, 422); got != "width and height must be 16-4096, multiples of 8" {
+		t.Fatal(got)
+	}
+	if got := detail(path, map[string]any{"size": "2x", "model": "1b"}, 422); got != "model must be 3b, 7b, anime, general or natural" {
+		t.Fatal(got)
+	}
+	nat := e.call(userA, "POST", longPath, map[string]any{"size": "2x", "model": "natural"}, 202)
+	if in := nat["inputs"].(map[string]any); nat["workflow_id"] != "echo-upscale" || in["upscale.width"] != 512.0 {
+		t.Fatal(nat)
+	}
+	e.call(userA, "POST", "/v1/studio/runs/"+nat["id"].(string)+"/cancel", nil, 202)
+
 	// queued behind it, the next plan names it
 	if p := e.call(userA, "POST", path, map[string]any{"size": "2x", "plan": true}, 200); p["after"] == nil ||
 		p["after"].(map[string]any)["run_id"] != run["id"] {

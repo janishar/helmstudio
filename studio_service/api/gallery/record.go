@@ -107,9 +107,9 @@ var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "ech
 // stem titled after the take it was split from.
 var SplitWorkflows = []string{"split", "split-6", "echo-split", "echo-split-6"}
 
-// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale), in order of preference: titled
+// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale): titled
 // after the take it upscaled with its new size.
-var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
+var UpscaleWorkflows = []string{"upscale", "realesrgan-upscale", "pipersr-upscale", "echo-upscale"} // API 1.170: Real-ESRGAN, PiperSR
 
 // Title is a run output's first title: the prompt's first line (at most 80 characters), else the workflow's title. A
 // longer line is cut at a word with "…" (alpha.2 item 21); when that would keep under 40 characters (a long word),

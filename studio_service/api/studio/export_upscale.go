@@ -8,21 +8,23 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
 	gallerymodel "github.com/helmstudio/studio_service/api/gallery/model"
-	"github.com/helmstudio/studio_service/api/magic"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/model"
 	"github.com/helmstudio/studio_service/api/timeline"
 	"github.com/helmstudio/studio_service/common"
+	"github.com/helmstudio/studio_service/registry"
 )
 
 // Export's Upscale them first (API 1.124, plan 48 phase 3; contracts/README.md "Upscale: the Timeline and Export"):
-// the V1 clips below the canvas upscaled first, one run each in the sequence's session; the export job waits queued
+// the V1 clips below the canvas (from 1.170 the output size, each at its own model: plan 82) upscaled first, one run each in the sequence's session; the export job waits queued
 // (media_jobs.upscale, not sent) until the last succeeds (ChainUpscale → chainExport, from the projector), then the
 // clips' takes are replaced in one revision and the job is planned and sent. One that fails or stops fails the job
 // (runEnded → exportUpscaleEnded).
@@ -38,6 +40,7 @@ type exportUpscale struct {
 type exportUpscaled struct {
 	Clip   string `json:"clip"`
 	RunID  string `json:"run_id"`
+	Model  string `json:"model"`   // API 1.170: this clip's (Auto's pick)
 	TakeID string `json:"take_id"` // the take it upscales
 	Shot   string `json:"shot"`    // "Shot 2", for the failure's words
 }
@@ -73,28 +76,171 @@ func upscaleTakeOf(row gallerymodel.Take) upscaleTake {
 		Height: deref(row.Height), Frames: v.Frames, Seconds: v.DurationS}
 }
 
-// belowCanvas are doc's V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be
-// upscaled to it, with the upscale's estimate at model.
-func belowCanvas(doc timeline.Doc, rows map[string]gallerymodel.Take, model string) []dto.BelowCanvas {
-	out := []dto.BelowCanvas{}
-	if len(doc.Tracks) == 0 {
-		return out
+// exportChoices are Export's Upscale popup rows (API 1.170, plan 82), in its order; Off has none.
+var exportChoices = []string{"auto", "anime", "general", "natural", "3b"}
+
+// upscaleFit is a take of tw × th scaled to w × h by fit, its aspect kept, snapped to 8: crop covers, fit_width and
+// fit_height to that side, contain inside (the export's fit does the rest).
+func upscaleFit(fit string, tw, th, w, h int) (int, int) {
+	sx, sy := float64(w)/float64(tw), float64(h)/float64(th)
+	scale := min(sx, sy)
+	switch fit {
+	case "crop":
+		scale = max(sx, sy)
+	case "fit_width":
+		scale = sx
+	case "fit_height":
+		scale = sy
 	}
-	w, h := doc.Target.Width, doc.Target.Height
-	for _, c := range doc.Tracks[0].Clips {
+	return snap8(float64(tw) * scale), snap8(float64(th) * scale)
+}
+
+// takeFamily is the family of the workflow that made row: a code shot's code, else the registry's, else the id's first
+// word ("" for an upload).
+func (s *Service) takeFamily(row gallerymodel.Take) string {
+	if len(row.Code) > 0 && string(row.Code) != "null" {
+		return "code"
+	}
+	var made struct {
+		WorkflowID string `json:"workflow_id"`
+	}
+	_ = json.Unmarshal(row.MadeWith, &made)
+	templates := s.registry.Workflows()
+	if i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == made.WorkflowID }); i >= 0 {
+		return templates[i].Family
+	}
+	family, _, _ := strings.Cut(made.WorkflowID, "-")
+	return family
+}
+
+// choiceWords are a popup row's words for upscalePick's why.
+func choiceWords(why string) string {
+	switch why {
+	case natMacOnly:
+		return "Mac only"
+	case noUpscaler:
+		return "No runner"
+	}
+	return why
+}
+
+// choiceRefused is the export's error for its greyed choice (README, Upscale: the Timeline and Export): the state is
+// 409, the request's length or size 422.
+func choiceRefused(why string) error {
+	switch {
+	case why == "Mac only":
+		return network.NewConflictError(natMacOnly, nil)
+	case why == "No runner":
+		return network.NewConflictError(noUpscaler, nil)
+	case strings.HasSuffix(why, " over 20 s") || strings.HasPrefix(why, "Over "):
+		return network.NewUnprocessableError(why, nil)
+	}
+	return network.NewConflictError(why, nil)
+}
+
+// belowOutput are doc's V1 clips (on, not offline) whose video take is smaller than the output w × h, each at asked
+// (absent or auto: Auto's pick for it) with its estimate; Export's Upscale rows; and why asked is greyed (nil: it can
+// run, or nothing is below). API 1.170 (plan 82; before it below_canvas was the canvas's, up to 20 s).
+func (s *Service) belowOutput(doc timeline.Doc, rows map[string]gallerymodel.Take, w, h int, asked string) ([]dto.BelowCanvas,
+	[]dto.UpscaleChoice, *string) {
+	out, choices := []dto.BelowCanvas{}, []dto.UpscaleChoice{}
+	for _, m := range exportChoices {
+		choices = append(choices, dto.UpscaleChoice{Model: m})
+	}
+	var takes []upscaleTake
+	var families []string
+	for i := 0; len(doc.Tracks) > 0 && i < len(doc.Tracks[0].Clips); i++ {
+		c := doc.Tracks[0].Clips[i]
 		row, ok := rows[c.Take()]
 		if !ok || c.Off || c.Offline {
 			continue
 		}
 		t := upscaleTakeOf(row)
-		if upscaleCheck(t) != "" || sizeReason(w, h, t) != nil {
+		if upscaleCheck(t, "anime") != "" { // not a video
 			continue
 		}
-		tiled := float64(w*h)/1e6 > untiledMaxMP // ponytail: Auto without the host's budget; the run's plan resolves it
-		_, seconds := upscaleCost(model, tiled, w, h, max(t.Frames, 1))
-		out = append(out, dto.BelowCanvas{Clip: c.ID, TakeID: row.ID, Width: t.Width, Height: t.Height, Seconds: seconds})
+		tw, th := upscaleFit(doc.Target.FitOf(c), t.Width, t.Height, w, h)
+		if tw <= t.Width && th <= t.Height {
+			continue
+		}
+		out = append(out, dto.BelowCanvas{Clip: c.ID, TakeID: row.ID, Width: t.Width, Height: t.Height, ToWidth: tw, ToHeight: th})
+		takes, families = append(takes, t), append(families, s.takeFamily(row))
 	}
-	return out
+	if len(out) == 0 {
+		return out, choices, nil
+	}
+	picked := map[string]string{} // upscalePick's why per model
+	why := func(m string) string {
+		if _, ok := picked[m]; !ok {
+			_, _, _, picked[m] = s.upscalePick(m)
+		}
+		return picked[m]
+	}
+	names := shotNames(doc)
+	clipWhy := func(m string, i int) string {
+		side := fastMaxSide
+		if seedVR2(m) {
+			side = upscaleMaxSide
+		}
+		switch {
+		case why(m) != "":
+			return choiceWords(why(m))
+		case seedVR2(m) && takes[i].Seconds > upscaleMaxS:
+			return names[out[i].Clip] + " over 20 s"
+		case out[i].ToWidth > side || out[i].ToHeight > side:
+			return fmt.Sprintf("Over %d a side", side)
+		}
+		return ""
+	}
+	rowWhy := func(m string) *string {
+		for i := range out {
+			if r := clipWhy(m, i); r != "" {
+				return &r
+			}
+		}
+		return nil
+	}
+	// Auto, per clip: ltx and code → anime, else natural, else general; never a greyed one (3b when all of those are)
+	auto := make([]string, len(out))
+	for i := range out {
+		prefs := []string{"natural", "general", "3b"}
+		if families[i] == "ltx" || families[i] == "code" {
+			prefs = []string{"anime", "natural", "general", "3b"}
+		}
+		auto[i] = prefs[0]
+		if j := slices.IndexFunc(prefs, func(m string) bool { return clipWhy(m, i) == "" }); j >= 0 {
+			auto[i] = prefs[j]
+		}
+	}
+	cost := func(m string, i int) float64 {
+		return upscaleSeconds(m, takes[i].Width, takes[i].Height, out[i].ToWidth, out[i].ToHeight, max(takes[i].Frames, 1))
+	}
+	for i := range out {
+		out[i].Model = cmp.Or(asked, "auto")
+		if out[i].Model == "auto" {
+			out[i].Model = auto[i]
+		}
+		out[i].Seconds = cost(out[i].Model, i)
+	}
+	for k := range choices {
+		m := choices[k].Model
+		for i := range out {
+			choices[k].Seconds += cost(map[bool]string{true: auto[i], false: m}[m == "auto"], i)
+		}
+		if m != "auto" {
+			choices[k].Reason = rowWhy(m)
+		}
+	}
+	if !slices.ContainsFunc(choices[1:], func(c dto.UpscaleChoice) bool { return c.Reason == nil }) {
+		choices[0].Reason = choices[1].Reason // auto greyed only when every other row is
+	}
+	switch i := slices.Index(exportChoices, asked); {
+	case asked == "":
+		return out, choices, nil
+	case i >= 0:
+		return out, choices, choices[i].Reason
+	}
+	return out, choices, rowWhy(asked) // 7b: API and tools only
 }
 
 // waitingUpscale reports whether job is an export still waiting for its upscales.
@@ -110,13 +256,15 @@ func (s *Service) exportUpscales(ctx context.Context, tx pgx.Tx, caller common.C
 	if err != nil {
 		return mediaRow{}, nil, err
 	}
-	canvas := &magic.Target{Width: p.doc.Target.Width, Height: p.doc.Target.Height}
-	model, names := body.Upscale.Model, shotNames(p.doc)
-	u := exportUpscale{Model: model, Host: body.Host, Waiting: true, Runs: []exportUpscaled{}}
+	if p.upscaleWhy != nil { // API 1.170: a greyed choice
+		return mediaRow{}, nil, choiceRefused(*p.upscaleWhy)
+	}
+	names := shotNames(p.doc)
+	u := exportUpscale{Model: body.Upscale.Model, Host: body.Host, Waiting: true, Runs: []exportUpscaled{}}
 	var runs []dto.Run
-	for _, b := range p.out.BelowCanvas {
+	for _, b := range p.out.BelowCanvas { // each at its own model, to the output size (API 1.170)
 		plan, workflow, node, err := s.upscalePlan(ctx, tx, caller.ID, upscaleTakeOf(p.rows[b.TakeID]),
-			&dto.UpscaleRequest{Size: &dto.UpscaleSize{Named: "canvas"}, Model: &model}, canvas)
+			&dto.UpscaleRequest{Size: &dto.UpscaleSize{Width: b.ToWidth, Height: b.ToHeight}, Model: &b.Model}, nil)
 		if err != nil {
 			return mediaRow{}, nil, err
 		}
@@ -133,7 +281,7 @@ func (s *Service) exportUpscales(ctx context.Context, tx pgx.Tx, caller common.C
 			return mediaRow{}, nil, err
 		}
 		runs = append(runs, run)
-		u.Runs = append(u.Runs, exportUpscaled{Clip: b.Clip, RunID: run.ID, TakeID: b.TakeID, Shot: names[b.Clip]})
+		u.Runs = append(u.Runs, exportUpscaled{Clip: b.Clip, RunID: run.ID, Model: b.Model, TakeID: b.TakeID, Shot: names[b.Clip]})
 	}
 	raw, _ := json.Marshal(u)
 	parents, _ := json.Marshal([]string{})
@@ -142,6 +290,31 @@ func (s *Service) exportUpscales(ctx context.Context, tx pgx.Tx, caller common.C
 		Settings: settingsJSON(p.rules.Settings)},
 		mediaCommand{}) // not sent: chainExport sends it
 	return job, runs, err
+}
+
+// cancelUpscales cancels the upscale runs of a cancelled export job not yet done (API 1.170: Stop), each by the run
+// cancel; finished ones and their takes stay. The job has ended, so a run ending here fails no export.
+func (s *Service) cancelUpscales(ctx context.Context, tx pgx.Tx, job mediaRow) error {
+	var u exportUpscale
+	if err := json.Unmarshal(job.Upscale, &u); err != nil {
+		return err
+	}
+	ids := []string{}
+	for _, r := range u.Runs {
+		ids = append(ids, r.RunID)
+	}
+	rows, _ := tx.Query(ctx, `SELECT `+model.RunCols+` FROM runs WHERE id = ANY($1::uuid[])
+		AND status IN ('queued', 'running') ORDER BY id FOR UPDATE`, ids)
+	open, err := pgx.CollectRows(rows, pgx.RowToStructByPos[model.Run])
+	if err != nil {
+		return err
+	}
+	for _, run := range open {
+		if _, err := s.cancelRun(ctx, tx, run); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // waitingFor is the waiting export job (locked) that run is one of the upscales of; errNotFound when none.

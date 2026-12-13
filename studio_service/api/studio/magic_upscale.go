@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -142,7 +143,7 @@ func (s *Service) MagicUpscale(ctx context.Context, caller common.Caller, id, bl
 		if err != nil {
 			return err
 		}
-		if why := upscaleCheck(t); why != "" {
+		if why := upscaleCheck(t, cmp.Or(deref(body.Model), "3b")); why != "" {
 			return network.NewUnprocessableError(why, nil)
 		}
 		var workflow registry.Workflow
@@ -371,7 +372,7 @@ func (s *Service) chainIn(ctx context.Context, tx pgx.Tx, caller common.Caller, 
 	if err != nil {
 		return "", "", err
 	}
-	if why := upscaleCheck(t); why != "" {
+	if why := upscaleCheck(t, key.Model); why != "" {
 		return "", why, nil
 	}
 	// at the canvas as it is now (it may have changed while the draft ran), so magic_runs' size is the upscale's
