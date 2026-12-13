@@ -119,7 +119,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Slow-mo › (plan 79, board SlowmoFill SF5, SF7; not built; ids `clip.slowmo.*`, `block.slowmo.*`): under Edit in time after Speed, on a slowed video clip or block; radio rows Original then each fill version (model, mono rate), a rule, Fill again…, danger Delete version… and Delete unused… last; failed: Original ✓, Try again. Greyed: "Not slowed", "Not a video", "Over 20 s".
 - Background runs (plan 80, board AssistantBackground BG2-BG7, ContextMenus 35; not built; ids `bgrun.*`): a background run line, its result card and a "2 running" row. Running: Open run, Copy run id, danger Stop run…; done: Open (↵), Show in Gallery, Continue (greyed "Auto goes on" in Auto), Copy run id; failed: Retry, Open run, Copy run id. The Assistant's target `run:<run_id>`.
 
-### ACE Music in Create (alpha.16 row 11, plan 81; ContextMenus frame 36, AceMusic AM1f, AM1g; board, not built)
+### ACE Music in Create (alpha.16 row 11, plan 81; ContextMenus frame 36, AceMusic AM1f, AM1g; built)
 
 - Create's take menu only (the stage take, a strip tile), on an ACE Music take, after Extend…: **Retake…**
   (`take.retake`, lucide `RotateCcw`; Create's ACE Music Retake with the take) and **Edit score…** (`take.edit_score`,

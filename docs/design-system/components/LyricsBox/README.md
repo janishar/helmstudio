@@ -30,4 +30,5 @@ Board: CreateMusicSound 8, 8c, 8d. For a model with a lyrics cap (YuE2: 4,000 ch
 
 ## Shared cap (plan 81, ACE Music)
 
-AceMusic AM1, AM1d. ACE Music caps description + lyrics together at 4,096: the counter counts both ("1,543 / 4,096", `title` "Description + lyrics"). Tags [Verse] [Pre-Chorus] [Chorus] [Bridge] [Outro]. Over the cap (pasted text): counter and the line "Description + lyrics over 4,096" in `bad`, Generate greyed with that reason; no hard stop (either field can be cut).
+AceMusic AM1, AM1d. ACE Music caps description + lyrics together at 4,096: the counter counts both ("1,543 / 4,096", `title` "Description + lyrics"). Tags [Verse] [Pre-Chorus] [Chorus] [Bridge] [Outro]. Over the cap (pasted text): counter and the line "Description + lyrics over 4,096" in `bad`, Generate greyed with that reason; no hard stop (either field can be cut). Built: the counter is `warn` in the last 100, `bad` over; the reason sits in
+Generate's slot (`gen-why`), not under the box.

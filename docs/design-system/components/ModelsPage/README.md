@@ -12,7 +12,8 @@ Models and its dialogs (plan 62, RedesignModelsSystem M1–M17, RedesignHubSyste
 - **Licence line on the card** (plan 69, board RedesignModelsSystem M21, not built): a family head may carry its
   licence in `sub` at the right ("CC BY-NC 4.0 · creators may sell songs"); the side panel's Licence row keeps the
   short name ("CC BY-NC 4.0 ›"). A tag `Mac · experimental` on a variant whose Mac path is unvalidated upstream.
-  A pack's extra download (YuE2's Covers, SheetSage2) is an Add-on row.
+  A pack's extra download (YuE2's Covers, SheetSage2) is an Add-on row. Built (plan 81, AceMusic AM3): a model whose
+  variants name one licence shows its title on the card's line (t2, 12px); several keep "Licence per variant".
 
 ### Model off (alpha.14 row 5, plan 70; RedesignModelsSystem M18–M20)
 
