@@ -357,6 +357,17 @@ func TestMCPWrites(t *testing.T) {
 	if res, out := call(t, cs, "edit_take", map[string]any{"take_id": id, "starred": false}); res.IsError || out["take_id"] != id || out["starred"] != true {
 		t.Fatalf("edit_take %v %s", out, text(res)) // the server's answer, not the ask
 	}
+	// API 1.168: delete_take with unused_fills is Delete unused on the original (its answer as the server's)
+	f.extra["DELETE /v1/studio/takes/"+id+"/fills"] = func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("unused") != "true" {
+			w.WriteHeader(422)
+			return
+		}
+		fmt.Fprint(w, `{"deleted":3,"bytes":1200}`)
+	}
+	if res, out := call(t, cs, "delete_take", map[string]any{"take_id": id, "unused_fills": true}); res.IsError || out["deleted"] != float64(3) {
+		t.Fatalf("delete_take unused_fills %v %s", out, text(res))
+	}
 	res, _ := call(t, cs, "pick", map[string]any{"batch_id": id, "row": 5, "reject": true})
 	if !res.IsError || !strings.Contains(text(res), "row 5 is not waiting") {
 		t.Fatalf("pick row 5: %q", text(res))
