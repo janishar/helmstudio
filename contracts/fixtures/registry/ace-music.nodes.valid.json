@@ -163,10 +163,7 @@
           "label": "Transcribe"
         }
       ],
-      "peak_gb": "5",
-      "addons": [
-        "covers"
-      ]
+      "peak_gb": "5"
     },
     {
       "kind": "ace-music/song",

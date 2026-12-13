@@ -58,12 +58,6 @@ TRANSCRIBE_PHASES = {"load": ("loading SheetSage2", "load"), "transcribe": ("tra
 COVER_MAX_S = 600  # studio refuses a longer Source first (422 "Source over 10:00")
 
 
-def offered(workflow: dict) -> bool:
-    """Registration gate (core.registry): ace-music-cover only where envs/sheetsage is set up (as yue2-cover: the Mac
-    app's bundle has none, plan 69 decision 11)."""
-    return SHEETSAGE.is_file() or all(n["kind"] != "ace-music/transcribe" for n in workflow["nodes"].values())
-
-
 # --- the child
 
 

@@ -8198,9 +8198,6 @@
             }
           ],
           "peak_gb": "5",
-          "addons": [
-            "covers"
-          ],
           "envs": [
             "mlx",
             "torch"

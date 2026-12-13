@@ -45,10 +45,9 @@ def common():
 
 def test_the_mlx_runner_publishes_the_canonical_fixtures(monkeypatch):
     pytest.importorskip("mlx.core")
-    c = common()
+    common()
     from core import registry
 
-    monkeypatch.setattr(c, "SHEETSAGE", Path(__file__))  # the cover is canonical
     values, _, _ = registry.build("mlx")
     want = fixture("nodes")["nodes"]
     kinds = {n["kind"] for n in want if n["kind"].startswith("ace-music/")}
@@ -66,13 +65,14 @@ def test_the_mlx_runner_publishes_the_canonical_fixtures(monkeypatch):
     assert lic["title"] == "ACE Music v1 Flash Community License" and "500,000" in lic["text"]
 
 
-def test_the_cover_is_offered_only_where_sheetsage_is_set_up(monkeypatch, tmp_path):
+def test_the_cover_is_offered_without_sheetsage(monkeypatch, tmp_path):
+    """plan 81 build: the Mac app (no envs/sheetsage) covers ACE Music takes from their own score, so the cover is
+    always published and its transcribe stage asks for no add-on (an outside song fails in the run)."""
     c = common()
-    cover = next(w for w in fixture("workflows")["workflows"] if w["id"] == "ace-music-cover")
     monkeypatch.setattr(c, "SHEETSAGE", tmp_path / "python")
-    assert not c.offered(cover) and c.offered(fixture("workflows")["workflows"][0])
-    (tmp_path / "python").touch()
-    assert c.offered(cover)
+    assert not hasattr(c, "offered")
+    (node,) = [n for n in fixture("nodes")["nodes"] if n["kind"] == "ace-music/transcribe"]
+    assert "addons" not in node
 
 
 # --- the score's exports

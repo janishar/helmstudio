@@ -74,7 +74,8 @@ stages:
     title: Transcribe
     help: "The Source's score for a cover: an ACE Music take's own (and its lyrics), else its melody and chords written by SheetSage2. Keeps the tune, not the voice or the sound."
     uses: []
-    addons: [covers]
+    # no `addons`: an ACE Music take's own score needs no SheetSage2, so the Mac app (no envs/sheetsage) covers its own
+    # songs; another song without the Covers add-on or envs/sheetsage fails the run with the reason (plan 81 build)
     inputs: {model: Model}
     outputs: {source: Conditioning}
     params:

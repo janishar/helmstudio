@@ -6661,9 +6661,11 @@ Retake), `ace-music-score` (`action` Edit score, as `yue2-score`).
   "Use in…" (`GET …/takes/{id}/uses`) offers it only on a take with a Retake state. Its take is a new take beside
   the source (parents the source), not a version.
 - **`ace-music-cover`**: `transcribe.source` any audio take up to 10 min (POST …/runs: 422 `Source over 10:00`);
-  an ACE Music take's own score and lyrics (empty Lyrics take them), else SheetSage2's score (YuE2's Covers add-on,
-  the node's `addons`; offered only where envs/sheetsage is set up, as `yue2-cover`). `POST …/takes/{id}/use` into it
-  fills `song.lyrics` with the words the source sang (as `yue2-cover`'s `compose.lyrics`).
+  an ACE Music take's own score and lyrics (empty Lyrics take them), else SheetSage2's score (YuE2's Covers add-on and
+  envs/sheetsage, checked in the run: `Covers not downloaded: Models`). Published on every mlx runner, the Mac app's
+  too, which covers ACE Music takes only (no envs/sheetsage); its transcribe node lists no `addons`.
+  `POST …/takes/{id}/use` into it fills `song.lyrics` with the words the source sang (as `yue2-cover`'s
+  `compose.lyrics`).
 - **`ace-music-score`**: `score.source` the take and `score.abc` its edited ABC (the same 422s as `yue2-score`:
   `Score empty`, `Score over 64 KB`); its first stage checks the ABC (`Bar 12: 5 beats`) and sings it with the take's
   own description and lyrics. `POST …/takes/{id}/score` on an ACE Music take (a Retake state) runs it: the take's
