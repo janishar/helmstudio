@@ -136,7 +136,7 @@ components:
     addon:
       title: Turbo 4 Ref LoRA
       tag: v1.0 · 4 steps
-      help: For References. Base only.
+      help: For References.
       source: {repo: lightx2v/Minimax-h3-Turbo, revision: c2bf13b837e33bd851b370285fc7db99482d2ab2,
                allow_patterns: [minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors],
                licence: minimax-h3-community, must_accept: true, gated: false, bytes: 1383677808}
@@ -144,7 +144,7 @@ components:
     files: minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base, base-int8]
+    variants: [base, base-int8, base-fp8]   # 2026-12-13: ran on Base fp8 (GOTCHAS.md)
 stages:
   canvas:
     title: Canvas

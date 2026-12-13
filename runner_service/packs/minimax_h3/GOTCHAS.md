@@ -174,6 +174,11 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   worker at start ("exited during initialization": `hf download` given several `--include` patterns after one flag
   treats the rest as file names and fetched none of the `*.json`); a native runner whose venv lacks torch /
   safetensors fails Turbo's LoRA prep (ModuleNotFoundError).
+- **2026-12-13, same VM: Turbo 4 Ref ran clean on Base fp8** (owner: "use turbo 4 for all shots"), same References
+  request as the Turbo 8 check (s7, 9 pictures, 1344 × 768 × 107), 4 steps: generate 557 s (vs 1029 s), about 90 s
+  server start and encode, ~7.7 min sampling (~115 s a step, as Turbo 8's), GPU peak 63.5 GB; SGLang took the
+  ready_lora copy (`--lora-path`) and started. Look on par with Turbo 8 (same shots, cuts and faces), so turbo4_ref
+  lists `base-fp8` too.
 - **Preset order by time** (owner 24.12 point 3: swap Turbo and Fast if Fast is quicker): measured 2026-11-22 through
   the pack at 864 × 480 × 124, seed 42, one after the other (the contract suite building on the same Mac, so both
   slower than the spike's 340 s): Fast 344.5 s (peak 19.1 GB), Turbo 420.0 s (peak 24.6 GB, the runner's measure;
