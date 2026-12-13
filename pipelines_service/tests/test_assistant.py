@@ -2721,6 +2721,21 @@ def test_the_skills_point_to_the_official_prompt_guides_and_send_voices_as_refer
         assert "the base three fields" not in text, skill
 
 
+def test_music_video_skill_links_the_others_and_keeps_the_lessons():
+    """alpha.16 row 20 (owner, 2026-12-13: "also add new a skill music video which does end to end processing form
+    music to video"): plugins/music-video is a built-in skill that links the Magic director and Long songs instead of
+    repeating them, and keeps the lessons of the first music video (LTX shots run once, RIFE fill, muted shots,
+    Export upscale Fast for anime)."""
+    root = assistant.Path(__file__).resolve().parents[2] / "plugins" / "music-video"
+    manifest = json.loads((root / "plugin.json").read_text())
+    assert manifest["name"] == "music-video" and manifest["kind"] == "skill" and manifest["format"] == 1
+    skill = (root / "SKILL.md").read_text()
+    for words in ("Magic director", "Long songs", "`checklist.md`", "Never run a shot twice", "`rife`", "mute true",
+                  "`anime` (Fast", "at most 2 redraw rounds", "estimates run high"):  # fmt: skip
+        assert words in skill, words
+    assert (root / "checklist.md").is_file()
+
+
 # --- the menu as actions (plan 46 phase 2, API 1.118)
 
 

@@ -1,0 +1,14 @@
+{
+  "name": "music-video",
+  "title": "Music video",
+  "version": "0.1.0",
+  "kind": "skill",
+  "format": 1,
+  "description": "Teaches the Assistant to make a music video end to end on a Magic board: a song (made or brought), read for its sections, scenes on those sections, sheets, frames and panels checked, one LTX shot per frame from the panels, slow-mo fill, then Send and Export with upscale.",
+  "author": "helmstudio",
+  "source": "plugins/music-video",
+  "may_do": [
+    "Teach the Assistant how to turn a song into a music video on a Magic board (text it reads)"
+  ],
+  "when": "The user wants a music video: a song of theirs or one to make, scenes on its sections, shots timed to it, slow-mo, and an exported video."
+}
