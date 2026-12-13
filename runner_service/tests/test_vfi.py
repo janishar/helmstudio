@@ -169,3 +169,24 @@ def test_the_fake_fill_makes_exactly_frames_and_fails_on_purpose():
     assert v["frames"] == 48 and v["fps"] == 24 and v["poster"].size == (256, 144)
     with pytest.raises(RunError, match="Out of memory"):
         fake.fill(Ctx(), params | {"fail": True}, {})
+
+
+def test_a_hard_cut_is_held_never_blended(tmp_path, monkeypatch):
+    """A take that cuts between panels (owner, 2026-12-13: "the shots now jumps at cuts"): the new frames across the
+    cut repeat the nearer real frame; the model only runs within a shot."""
+    a, near = np.zeros((48, 64, 3), np.uint8), np.full((48, 64, 3), 6, np.uint8)
+    b = np.full((48, 64, 3), 200, np.uint8)
+    assert vfi.is_cut(a, b) and not vfi.is_cut(a, near)
+    clip = tmp_path / "in.mp4"  # 4 black frames, then 4 white: one cut in the middle, at 8 fps
+    media.ffmpeg(["-f", "lavfi", "-i", "color=black:s=64x48:r=8:d=0.5", "-f", "lavfi", "-i", "color=white:s=64x48:r=8:d=0.5",
+                  "-filter_complex", "[0][1]concat=n=2:v=1", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(clip)])  # fmt: skip
+    pairs = []
+
+    def fake(net, x, y, t, scale, device):
+        pairs.append((int(x.mean()), int(y.mean())))
+        return x
+
+    monkeypatch.setattr(vfi, "interpolate", fake)
+    src = {"take_id": "t", "kind": "video", "duration_s": 1.0, "in": 0, "out": 1.0, "data": clip.read_bytes()}
+    vfi.fill(Ctx(object()), {"source": src, "frames": 32, "fps": 8, "scale": "auto"}, {"model": Model()})
+    assert pairs and all(abs(x - y) < 20 for x, y in pairs)  # never called across black|white

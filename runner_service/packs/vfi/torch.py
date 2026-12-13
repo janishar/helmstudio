@@ -151,6 +151,17 @@ def interpolate(net, a: np.ndarray, b: np.ndarray, t: float, scale: float, devic
     return out.permute(1, 2, 0).cpu().numpy()
 
 
+# A hard cut inside a take (LTX and H3 shots cut between panels): the mean absolute grey change between two frames,
+# sampled every 8th pixel. Measured on the music video's shots: cuts 22-90, motion under 9 (2026-12-13).
+CUT_DIFF = 15.0
+
+
+def is_cut(a: np.ndarray, b: np.ndarray) -> bool:
+    """True when a and b are on two sides of a cut: blending them makes a ghost of two shots."""
+    grey = lambda f: f[::8, ::8].astype(np.float32).mean(axis=2)
+    return float(np.abs(grey(a) - grey(b)).mean()) > CUT_DIFF
+
+
 def fill(ctx, params: dict, inputs: dict) -> dict:
     src, model = params["source"], inputs["model"]
     gimm = model.variant == "gimm-r"
@@ -180,6 +191,8 @@ def fill(ctx, params: dict, inputs: dict) -> dict:
                 a, b, t = plan[k]
                 if t == 0:
                     made = [clip[a]]
+                elif is_cut(clip[a], clip[b]):  # never blend across a cut: hold the nearer real frame
+                    made = [clip[a] if t < 0.5 else clip[b]]
                 elif gimm:  # every new frame of this pair (up to GIMM_TS) in one call
                     ts = [t]
                     while len(ts) < GIMM_TS and k + len(ts) < frames and plan[k + len(ts)][:2] == (a, b) \
