@@ -168,7 +168,8 @@ class Ctx:
         elapsed = now - self._phase[2]
         eta = round(elapsed / step * (of - step), 1) if step and elapsed > 0 else None
         extra = ({"phase_id": phase_id} if phase_id else {}) | {k: v for k, v in chunks.items() if v is not None}
-        self._call(self._progress(self.node, step, of, phase, eta, **extra))
+        # the contract wants step >= 1 (evt.run.progress); a node may report 0 for "starting"
+        self._call(self._progress(self.node, max(1, step), of, phase, eta, **extra))
 
     def output(
         self,

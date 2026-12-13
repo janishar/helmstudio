@@ -257,6 +257,19 @@ async def test_progress_eta_is_per_phase(monkeypatch):
     ]
 
 
+async def test_progress_step_zero_is_sent_as_one():
+    """evt.run.progress wants step >= 1: a node's 0 ("starting", the vfi pack's decode) goes out as 1."""
+    sent = []
+
+    async def progress(*a, **kw):
+        sent.append(a)
+
+    c = Ctx(progress=progress, output=None, check=lambda: None, loop=asyncio.get_running_loop())
+    c.node, c.started = "fill", 0.0
+    await asyncio.to_thread(lambda: c.progress(0, 240, "decoding", "decode"))
+    assert sent[0][1] == 1
+
+
 # --- LoRA Stack: cache keys and loads (contracts/README.md "LoRAs": a strength change re-runs Sample and Decode
 # only, adapters never reload the base, a baked model is its own residency entry)
 
