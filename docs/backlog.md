@@ -340,3 +340,5 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   "A Create session · import it in Create").
 - Not planned yet: needs a board first (the delete confirm, the export and import entries, the refusal), and links to
   Storage (plan 78) and the backup item above.
+
+- **Fill loading on every route** (owner, 2026-12-13: "what about showing loadin in next redu?", then "okay leave we wil see it later"): a slow-mo fill started outside the board's own edit (a forced new version, the fill route) showed no "Waiting" on the board's shot; every fill run tied to a clip or block should show its loading state on the board and the timeline.
