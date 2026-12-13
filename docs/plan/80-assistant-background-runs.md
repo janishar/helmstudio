@@ -8,7 +8,7 @@ background when asked". alpha.16 row 10. Boards first: this doc, its index row, 
 [AssistantBackground](../mock/AssistantBackground.dc.html) (BG1-BG7), ContextMenus frame 35 and the design system. No
 service code until the owner approves the frames.
 
-**Status:** Board approved (owner, 2026-12-13: "Approve, build"); P1-P5 built on feat/assistant-bg (37f32752), design system updated; full `make test` and the real user test on dev left (P6).
+**Status:** Board approved (owner, 2026-12-13: "Approve, build"); P1-P5 built on feat/assistant-bg (f35f9f4d), review fixed, design system updated; full `make test` and the real user test on dev left (P6).
 
 **Verdict.** Waiting on a run never holds the Assistant. **Stop** is instant: the wait in flight is dropped, the run
 goes on. A wait longer than **20 s** moves to the background by itself; the turn ends with one live line
