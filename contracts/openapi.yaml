@@ -2752,7 +2752,8 @@ paths:
 
         From 1.169 (contracts/README.md, Assistant: background runs): `continue` with `run_id` is a run card's
         Continue: the chat's ended runs not yet read start a turn (input `run_done`); 409 `the chat is busy` while a
-        turn runs, 409 `nothing to continue` when that run has not ended or was read.
+        turn runs, 409 `nothing to continue` when that run has not ended or was read, 404 when the chat does not
+        watch it.
       parameters: [{$ref: '#/components/parameters/ThreadId'}]
       requestBody:
         required: true

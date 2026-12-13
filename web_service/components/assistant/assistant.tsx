@@ -161,6 +161,13 @@ const page = (id: string) => (since: number) =>
   ) as Promise<S<"AssistantEventPage">>;
 
 /** A moment for the screen to render what the last action changed and register its fresh actions and summary. */
+/** a run card's end, as the toast and the pill say it */
+const ENDED: Record<RunCard["state"], string> = {
+  running: "running",
+  done: "done",
+  failed: "failed",
+  cancelled: "stopped",
+};
 const settle = () => new Promise((r) => setTimeout(r, 150));
 /** Phone width: the dock is the bar at the top and the drawer a bottom sheet. */
 const PHONE = "(max-width: 767px)";
@@ -236,6 +243,7 @@ export function useAssistant(me: S<"User"> | null) {
   const stopNext = useRef(false);
   // the await in flight (plan 80): Stop drops it at once, the run goes on; Background or a message moves it
   const awaiting = useRef<AbortController | null>(null);
+  const awaitingRun = useRef(false); // a message moves only a run's wait; a job's or download's takes it as a steer
   const batching = useRef<Promise<void> | null>(null); // this tab's batch, until its results posted
   const threadId = view?.thread.id;
   useEffect(() => {
@@ -249,6 +257,7 @@ export function useAssistant(me: S<"User"> | null) {
       await: async (a, { progress }) => {
         const c = new AbortController();
         awaiting.current = c;
+        awaitingRun.current = a.what === "run";
         try {
           return await awaitIt(
             a as { what: string; id: string; background?: boolean },
@@ -566,7 +575,7 @@ export function useAssistant(me: S<"User"> | null) {
       if (!t) return false;
       setRunsLeft(null); // a new message: the offer goes
       // plan 80: a message while it waits on a run moves the wait to the background first, so the turn reads it now
-      if (awaiting.current) {
+      if (awaiting.current && awaitingRun.current) {
         awaiting.current.abort("message");
         await batching.current;
       }
@@ -904,7 +913,7 @@ export function useAssistant(me: S<"User"> | null) {
     newAnswer:
       !open && !!lastId && lastId !== seen
         ? lastAnswer?.run
-          ? `${lastAnswer.run.title} ${lastAnswer.run.state === "done" ? "done" : "failed"}`
+          ? `${lastAnswer.run.title} ${ENDED[lastAnswer.run.state]}`
           : (lastAnswer?.text ?? "")
         : null,
     retry,
@@ -936,6 +945,7 @@ export function useAssistant(me: S<"User"> | null) {
     continueRun,
     toBackground,
     going,
+    runningN: vt?.running ?? going.length,
     probe,
     runActs,
     viewing,
@@ -2723,7 +2733,7 @@ function RunToast({ a }: { a: AssistantApi }) {
   const done = shown.state === "done";
   return (
     <Toast
-      tone={done ? "ok" : "bad"}
+      tone={done ? "ok" : shown.state === "failed" ? "bad" : undefined}
       onClose={() => setShown(null)}
       actions={
         <button
@@ -2739,7 +2749,7 @@ function RunToast({ a }: { a: AssistantApi }) {
         </button>
       }
     >
-      {shown.title} {done ? "done" : "failed"}
+      {shown.title} {ENDED[shown.state]}
     </Toast>
   );
 }
@@ -3506,7 +3516,7 @@ function Drawer({ a }: { a: AssistantApi }) {
                 {!(chip && !full && !phone) && <span className="truncate">Assistant</span>}
               </h2>
               {chip}
-              <RunsChip runs={a.going} probe={a.probe} x={a.runActs} />
+              <RunsChip runs={a.going} count={a.runningN} probe={a.probe} x={a.runActs} />
               <span className="flex-1" />
               <button
                 ref={chatsBtn}

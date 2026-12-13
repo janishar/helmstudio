@@ -237,10 +237,13 @@ export function RunCardView({ c, x }: { c: RunCard; x: RunActs }) {
 /** "2 running" in the header (BG3): a click lists them. */
 export function RunsChip({
   runs,
+  count,
   probe,
   x,
 }: {
   runs: RunCard[];
+  /** the chat's running count (AssistantThread.running): runs outside the loaded entries too */
+  count: number;
   probe: Record<string, Probe>;
   x: RunActs;
 }) {
@@ -259,8 +262,8 @@ export function RunsChip({
       removeEventListener("keydown", esc);
     };
   }, [open]);
-  if (runs.length < 2) return null;
-  const n = `${runs.length} running`;
+  if (count < 2) return null;
+  const n = `${count} running`;
   return (
     <span ref={box} className="rchw">
       <button type="button" className="st rch" aria-expanded={open} onClick={() => setOpen(!open)}>

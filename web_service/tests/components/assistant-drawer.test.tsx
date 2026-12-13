@@ -1724,7 +1724,7 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(posts.some((p) => p.kind === "results")).toBe(true));
     const r = posts.find((p) => p.kind === "results") as { results: S<"AssistantActionResult">[] };
     expect(r.results.map((x) => x.status)).toEqual(["still_running", "did_not_run"]);
-    expect(r.results[0]).toMatchObject({ line: { text: "Stopped" }, result: { background: true } });
+    expect(r.results[0]).toMatchObject({ line: { text: "Stopped" }, result: { background: true, stopped: true } });
     expect(api.POST).not.toHaveBeenCalledWith("/v1/studio/runs/{run_id}/cancel", expect.anything());
   });
 

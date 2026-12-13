@@ -6967,17 +6967,18 @@ Waiting on a run never holds the chat: the run goes on, the chat is free, its en
   touched), the rest of the batch is `did_not_run`, the turn ends at its next step.
 - **To the background.** The tab's `await` on a run waits at most 20 s; past that, at once with `background` true,
   on Stop, or when the user sends a message while it waits, it answers `still_running` with `result {run_id,
-  background: true}` (and `progress`, 0..1, when known). Jobs, downloads, exports and media keep the 10 min wait.
+  background: true}` (and `progress`, 0..1, when known; `stopped: true` on Stop). Jobs, downloads, exports and media keep the 10 min wait.
 - **The watch.** Studio's `results` for an `await` (`what: run`) answered `still_running` adds the run to the chat's
   `assistant_runs` (once per run) and an entry of kind `run` (`AssistantRunCard`, state `running`, title the await's
   `title`, else the workflow's), keyed `run:<run_id>`. `AssistantThread.running` counts them. A stopped turn's
-  watch is `stopped`.
+  watch, or one whose result has `stopped`, is `stopped`.
 - **Its end.** In the transaction that makes the run terminal, the watch and its entry change (state, `take_ids`,
   `took_s`, `error`; `at` moves to now, so the card shows where it ended), sent on the chat's events. Then: Auto on
   and not stopped → a `cmd.assistant.turn` with input `run_done` (every ended watch not yet read), at once when the
   chat is idle, else when its turn ends (steers first); otherwise the card's `continue` is true and POST
-  `…/messages` `{kind: continue, run_id}` starts that turn (409 `the chat is busy`, 409 `nothing to continue`).
-  A `message` input carries the ended runs not yet read as `runs`. A watch is read once it went in a turn.
+  `…/messages` `{kind: continue, run_id}` starts that turn (409 `the chat is busy`, 409 `nothing to continue`, 404
+  a run the chat does not watch). A turn takes the oldest 16; the rest wait for the next. A `message` input (also one
+  made from steers) carries the ended runs not yet read as `runs`. A watch is read once it went in a turn.
 - **Pipelines.** `run_done` and `runs` reach the model as data lines (`Run <id> (<title>) ended: <status>, takes …`),
   never as the user's words. A `still_running` result with `background` tells it the run goes on and its end comes
   back: one line, never await it again in that turn.

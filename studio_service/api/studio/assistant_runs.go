@@ -23,7 +23,10 @@ import (
 // result card and, in Auto, starts a run_done turn.
 
 // watch is a run an await moved to the background.
-type watch struct{ RunID, Title string }
+type watch struct {
+	RunID, Title string
+	Stopped      bool // the tab's Stop moved it (its result says so; the stop POST may land after it)
+}
 
 // runCard is AssistantRunCard.
 type runCard struct {
@@ -51,8 +54,18 @@ func backgroundRuns(ctx context.Context, tx pgx.Tx, wait pending, results []Assi
 				Title string `json:"title"`
 			} `json:"args"`
 		}
+		var stopped bool
 		if json.Unmarshal(raw, &a) != nil || a.Name != "await" || a.Args.What != "run" || !utility.IsUUID(a.Args.ID) ||
-			!slices.ContainsFunc(results, func(r AssistantResult) bool { return r.ID == a.ID && r.Status == "still_running" }) {
+			!slices.ContainsFunc(results, func(r AssistantResult) bool {
+				var res struct {
+					Stopped bool `json:"stopped"`
+				}
+				if r.ID != a.ID || r.Status != "still_running" {
+					return false
+				}
+				stopped = json.Unmarshal(r.Result, &res) == nil && res.Stopped
+				return true
+			}) {
 			continue
 		}
 		var title string
@@ -62,7 +75,7 @@ func backgroundRuns(ctx context.Context, tx pgx.Tx, wait pending, results []Assi
 		} else if err != nil {
 			return nil, err
 		}
-		out = append(out, watch{RunID: a.Args.ID, Title: cutRunes(cmp.Or(a.Args.Title, title), 60)})
+		out = append(out, watch{RunID: a.Args.ID, Title: cutRunes(cmp.Or(a.Args.Title, title), 60), Stopped: stopped})
 	}
 	return out, nil
 }
@@ -79,8 +92,21 @@ func watchRuns(ctx context.Context, tx pgx.Tx, t threadRow, ws []watch, next mes
 		return err
 	}
 	for _, w := range ws {
+		// already watched: skipped before the run's lock (the projector ending it would wait on this chat's lock)
+		var watched bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM assistant_runs WHERE thread_id = $1 AND run_id = $2)`, t.ID,
+			w.RunID).Scan(&watched); err != nil {
+			return err
+		} else if watched {
+			continue
+		}
+		// FOR SHARE waits for a projector ending the run right now, so its status is never older than the watch
+		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1 FOR SHARE`, w.RunID)
+		if err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `INSERT INTO assistant_runs (thread_id, owner_id, run_id, title, stopped, next)
-			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, t.ID, t.OwnerID, w.RunID, w.Title, stopped, toJSON(next))
+			VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`, t.ID, t.OwnerID, w.RunID, w.Title, stopped || w.Stopped, toJSON(next))
 		if err != nil {
 			return err
 		} else if tag.RowsAffected() == 0 {
@@ -93,10 +119,6 @@ func watchRuns(ctx context.Context, tx pgx.Tx, t threadRow, ws []watch, next mes
 		if err == nil {
 			err = putAssistantEvent(ctx, tx, t.ID, t.OwnerID, map[string]any{"type": "entry", "entry": entry})
 		}
-		if err != nil {
-			return err
-		}
-		run, err := one[model.Run](ctx, tx, `SELECT `+model.RunCols+` FROM runs WHERE id = $1`, w.RunID)
 		if err != nil {
 			return err
 		}
@@ -177,7 +199,9 @@ func continueRun(ctx context.Context, tx pgx.Tx, t threadRow, runID, clientID st
 	var state string
 	var read bool
 	err := tx.QueryRow(ctx, `SELECT state, read FROM assistant_runs WHERE thread_id = $1 AND run_id = $2`, t.ID, runID).Scan(&state, &read)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && (state == "running" || read) {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return errNotFound
+	} else if err == nil && (state == "running" || read) {
 		return errNothingToContinue
 	} else if err != nil {
 		return err
@@ -230,8 +254,10 @@ func takeRuns(ctx context.Context, tx pgx.Tx, t threadRow, auto bool) ([]map[str
 		RunID string
 		Next  json.RawMessage
 	}
-	rows, _ := tx.Query(ctx, `WITH r AS (UPDATE assistant_runs SET read = true WHERE thread_id = $1 AND state <> 'running'
-		AND NOT read AND NOT ($2 AND stopped) RETURNING run_id, next, ended_at) SELECT run_id::text, next FROM r ORDER BY ended_at, run_id`,
+	// the oldest 16 a turn; the rest wait for the next one
+	rows, _ := tx.Query(ctx, `WITH r AS (UPDATE assistant_runs SET read = true WHERE thread_id = $1 AND run_id IN (
+		SELECT run_id FROM assistant_runs WHERE thread_id = $1 AND state <> 'running' AND NOT read AND NOT ($2 AND stopped)
+		ORDER BY ended_at, run_id LIMIT 16) RETURNING run_id, next, ended_at) SELECT run_id::text, next FROM r ORDER BY ended_at, run_id`,
 		t.ID, auto)
 	got, err := pgx.CollectRows(rows, pgx.RowToStructByPos[row])
 	if err != nil || len(got) == 0 {
@@ -258,5 +284,5 @@ func takeRuns(ctx context.Context, tx pgx.Tx, t threadRow, auto bool) ([]map[str
 		}
 		runs = append(runs, ran)
 	}
-	return runs[max(0, len(runs)-16):], got[len(got)-1].Next, nil
+	return runs, got[len(got)-1].Next, nil
 }

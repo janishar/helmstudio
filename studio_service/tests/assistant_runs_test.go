@@ -27,6 +27,7 @@ func TestAssistantBackgroundRuns(t *testing.T) {
 		}
 		return nil
 	}
+	stoppedResult := false // the tab's result says Stop (its stop POST lost the race)
 	// a message, a park on an await of the run, its result still_running (moved to the background), the turn ends
 	moved := func(turn int, title string, stop bool) (string, string) {
 		runID, sessionID := e.newRun(userA)
@@ -45,7 +46,7 @@ func TestAssistantBackgroundRuns(t *testing.T) {
 		}
 		e.call(userA, "POST", msgs, map[string]any{"kind": "results", "client_id": tabA, "turn": turn, "results": []any{
 			map[string]any{"id": call, "status": "still_running", "line": map[string]any{"text": "Running", "undo": false},
-				"result": map[string]any{"run_id": runID, "background": true}}}}, 202)
+				"result": map[string]any{"run_id": runID, "background": true, "stopped": stoppedResult}}}}, 202)
 		seq++
 		e.step(userA, message.AssistantStep{ThreadID: id, Turn: turn + 1, Seq: seq, Text: "Running.", Done: true})
 		return runID, sessionID
@@ -152,6 +153,41 @@ func TestAssistantBackgroundRuns(t *testing.T) {
 	sent = e.turns()
 	if len(sent) != 1 || sent[0].Data.Input["runs"] == nil || card(four)["continue"] != false {
 		t.Fatal("the message carries it", sent)
+	}
+	turn = sent[0].Data.Turn
+	seq++
+	e.step(userA, message.AssistantStep{ThreadID: id, Turn: turn, Seq: seq, Done: true})
+
+	// 5. Auto on, Stop known only from the result: still a stopped wait, no turn by itself
+	e.call(userA, "PATCH", threads+"/"+id, map[string]any{"auto": true}, 200)
+	stoppedResult = true
+	five, s5 := moved(turn, "Shot 5", false)
+	if n := e.count(`SELECT count(*) FROM assistant_runs WHERE run_id = $1 AND stopped`, five); n != 1 {
+		t.Fatal("stopped by its result", n)
+	}
+	e.turns()
+	finish(five, s5)
+	if sent := e.turns(); len(sent) != 0 || card(five)["continue"] != true {
+		t.Fatal("stopped by its result: Continue only", sent)
+	}
+
+	// 6. Auto off, a steer becomes the next turn: it carries the runs that ended meanwhile
+	e.call(userA, "PATCH", threads+"/"+id, map[string]any{"auto": false}, 200)
+	stoppedResult = false
+	six, s6 := moved(turn+2, "Shot 6", false)
+	e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA, "text": "next", "screen": screen("/")}, 202)
+	sent = e.turns()
+	turn = sent[len(sent)-1].Data.Turn // after the moved wait's own turn
+	if got := e.call(userA, "POST", msgs, map[string]any{"kind": "message", "client_id": tabA, "text": "and this", "screen": screen("/")}, 202); got["steer"] != true {
+		t.Fatal("a steer", got)
+	}
+	e.steers()
+	finish(six, s6)
+	seq++
+	e.step(userA, message.AssistantStep{ThreadID: id, Turn: turn, Seq: seq, Done: true})
+	sent = e.turns()
+	if len(sent) != 1 || sent[0].Data.Input["runs"] == nil || card(six)["continue"] != false {
+		t.Fatal("the steer's turn carries it", sent)
 	}
 	// the chat's watches go with it
 	e.call(userA, "DELETE", threads+"/"+id, nil, 204)

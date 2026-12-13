@@ -1519,6 +1519,12 @@ func nextFromSteers(ctx context.Context, tx pgx.Tx, t threadRow) error {
 		data.Input["files"] = files
 	}
 	data.Input["at"] = time.Now().UTC().Format(time.RFC3339Nano)
+	delete(data.Input, "runs")
+	if runs, _, err := takeRuns(ctx, tx, t, false); err != nil { // API 1.169: as a message, it carries the ended runs
+		return err
+	} else if len(runs) > 0 {
+		data.Input["runs"] = runs
+	}
 	if _, err := tx.Exec(ctx, `UPDATE assistant_threads SET turn = $2, state = 'working', pending = NULL, roles = $3, actions = $4,
 		caps = '{"model_calls": 0, "tool_calls": 0, "memory_writes": 0}', last_message_at = clock_timestamp(), summarized_at = NULL,
 		updated_at = clock_timestamp() WHERE id = $1`, t.ID, data.Turn, data.Roles, data.Actions); err != nil {

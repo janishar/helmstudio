@@ -106,7 +106,7 @@ describe("await", () => {
     expect(await p).toEqual({
       status: "still_running",
       text: "Stopped",
-      result: { run_id: "r1", background: true },
+      result: { run_id: "r1", background: true, stopped: true },
     });
     expect(get.mock.calls.length).toBe(calls);
   });

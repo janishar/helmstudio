@@ -634,6 +634,7 @@ export async function awaitIt(
       run_id: args.id,
       background: true,
       ...(pct !== undefined && { progress: pct / 100 }),
+      ...(signal?.reason === "stop" && { stopped: true }), // its watch never continues by itself
     },
   });
   const dropped = (): Outcome =>
