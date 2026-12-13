@@ -6959,6 +6959,30 @@ A per-chat switch: safe steps run without asking, up to the admin's caps; the re
   takes; a saved item's deletes it. An `asks` action shows
   its card with `asks` as the waiting line. Stop ends the turn as before.
 
+### Assistant: background runs (API 1.169; plan 80, board docs/mock/AssistantBackground.dc.html, owner 2026-12-13: "Approve, build"; normative)
+
+Waiting on a run never holds the chat: the run goes on, the chat is free, its end comes back.
+
+- **Stop is instant.** Stop drops the `await` in flight in the tab: it answers `still_running` at once (the run is not
+  touched), the rest of the batch is `did_not_run`, the turn ends at its next step.
+- **To the background.** The tab's `await` on a run waits at most 20 s; past that, at once with `background` true,
+  on Stop, or when the user sends a message while it waits, it answers `still_running` with `result {run_id,
+  background: true}` (and `progress`, 0..1, when known). Jobs, downloads, exports and media keep the 10 min wait.
+- **The watch.** Studio's `results` for an `await` (`what: run`) answered `still_running` adds the run to the chat's
+  `assistant_runs` (once per run) and an entry of kind `run` (`AssistantRunCard`, state `running`, title the await's
+  `title`, else the workflow's), keyed `run:<run_id>`. `AssistantThread.running` counts them. A stopped turn's
+  watch is `stopped`.
+- **Its end.** In the transaction that makes the run terminal, the watch and its entry change (state, `take_ids`,
+  `took_s`, `error`; `at` moves to now, so the card shows where it ended), sent on the chat's events. Then: Auto on
+  and not stopped → a `cmd.assistant.turn` with input `run_done` (every ended watch not yet read), at once when the
+  chat is idle, else when its turn ends (steers first); otherwise the card's `continue` is true and POST
+  `…/messages` `{kind: continue, run_id}` starts that turn (409 `the chat is busy`, 409 `nothing to continue`).
+  A `message` input carries the ended runs not yet read as `runs`. A watch is read once it went in a turn.
+- **Pipelines.** `run_done` and `runs` reach the model as data lines (`Run <id> (<title>) ended: <status>, takes …`),
+  never as the user's words. A `still_running` result with `background` tells it the run goes on and its end comes
+  back: one line, never await it again in that turn.
+- **helm mcp:** no change (`wait_run` answers `still_running` after its `timeout_s`).
+
 ### Assistant: shot list (API 1.69; alpha.2 items 28 and 29, owner 2026-11-25; Assistant board frame 18, owner approved; normative)
 
 The owner's case: in a new chat, "For Shot 3, I don't have your shot list". The plan of a film now lives in Memory,

@@ -2682,6 +2682,10 @@ export interface paths {
          *     with `steer` `waiting` and `cmd.assistant.steer` is written; the turn reads it at its next step (`read`), or,
          *     when the turn ends first, it starts the next turn (`next`, several in order as one). `stop` (same tab) ends
          *     the running turn at its next step: the rest of its calls do not run; idle, it does nothing (202).
+         *
+         *     From 1.169 (contracts/README.md, Assistant: background runs): `continue` with `run_id` is a run card's
+         *     Continue: the chat's ended runs not yet read start a turn (input `run_done`); 409 `the chat is busy` while a
+         *     turn runs, 409 `nothing to continue` when that run has not ended or was read.
          */
         post: operations["studioPostAssistantMessage"];
         delete?: never;
@@ -9466,6 +9470,8 @@ export interface components {
             id: string;
             /** @description from 1.68: the chat's Auto switch (starts off): safe steps run without asking (contracts/README.md, Assistant: Auto mode) */
             auto: boolean;
+            /** @description from 1.169: its runs in the background still going (the header chip "2 running"; contracts/README.md, Assistant: background runs); absent = 0 */
+            running?: number;
             /** @description from 1.127: the chat's last model call: its prompt tokens and the cache hits its reply reported (null: none reported); absent before its first call (contracts/README.md, Assistant: context and cache) */
             usage?: {
                 prompt_tokens: number;
@@ -9509,14 +9515,18 @@ export interface components {
             /** Format: uuid */
             id: string;
             turn: number;
-            /** @enum {string} */
-            kind: "user" | "assistant" | "line" | "card" | "notice";
+            /**
+             * @description run (1.169): a run in the background, then its result card
+             * @enum {string}
+             */
+            kind: "user" | "assistant" | "line" | "card" | "notice" | "run";
             /** Format: date-time */
             at: string;
             /** @description user, assistant, notice: shown as text, never HTML; from 1.63 an assistant text may hold an ```options block and [[take|element|voice|workflow:<id>]] refs, shown as cards and chips (contracts/README.md, Assistant: pick one and refs) */
             text?: string;
             line?: components["schemas"]["AssistantLine"];
             card?: components["schemas"]["AssistantCard"];
+            run?: components["schemas"]["AssistantRunCard"];
             error?: components["schemas"]["AssistantError"];
             /**
              * @description API 1.59, a user entry sent while a turn worked: waiting (shown dimmed, "at the next step"), read (the turn took it), next (the turn ended first: it started the next turn, "sent as the next message"). Absent on other entries
@@ -9527,7 +9537,24 @@ export interface components {
             takes?: string[];
             /** @description API 1.146, a user entry: the files attached to it (AssistantPost.files), in order, without their text; absent when none */
             files?: components["schemas"]["AssistantFileInfo"][];
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
+        /** @description from 1.169 (contracts/README.md, Assistant: background runs): a run the chat waits on in the background (running, its live line; the tab reads its progress from GET /v1/studio/runs/{run_id}), then its result card (`at` moves to its end) */
+        AssistantRunCard: {
+            /** Format: uuid */
+            run_id: string;
+            /** @enum {string} */
+            state: "running" | "done" | "failed" | "cancelled";
+            /** @description the await's title (`Shot 2`), else the workflow's */
+            title: string;
+            /** @description done: its takes; empty otherwise */
+            take_ids: string[];
+            /** @description ended: from its start to its end */
+            took_s?: number;
+            /** @description failed: why */
+            error?: string;
+            /** @description ended, not read and no turn started from it (Auto off, or the wait was stopped): the card shows Continue */
+            continue: boolean;
+        };
         AssistantThreadDetail: components["schemas"]["AssistantThread"] & {
             /** @description the newest 200, oldest first */
             entries: components["schemas"]["AssistantEntry"][];
@@ -9580,6 +9607,11 @@ export interface components {
              */
             kind: "continue" | "stop";
             client_id: components["schemas"]["AssistantClientId"];
+            /**
+             * Format: uuid
+             * @description from 1.169, continue only: a run card's Continue (a run_done turn), not Continue here
+             */
+            run_id?: string;
         };
         AssistantAccepted: {
             thread: components["schemas"]["AssistantThread"];
