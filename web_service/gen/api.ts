@@ -13388,6 +13388,13 @@ export interface components {
             greyed: {
                 [key: string]: string;
             };
+            /** @description from 1.167.1 (alpha.16 row 15): its length param in frames, so a client works out the clip a block runs as (the block's seconds × fps on this grid, capped at max: LTX 24, 9, 8, 321, a 13.4 s clip) and where a shot's frame panels land on it (each start × clip ÷ the frame's length when the clip is shorter); absent: its length is in seconds, or none */
+            frames?: {
+                fps: number;
+                min: number;
+                step: number;
+                max: number | null;
+            };
             /** @description the pack's declared GPU seconds per unit (`standard.seconds`) */
             seconds?: number | null;
             advanced: components["schemas"]["MagicParam"][];

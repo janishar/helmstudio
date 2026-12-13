@@ -18,6 +18,7 @@ import { useVoices } from "@/lib/library";
 import { machines, pinnedMachine, runnerWhy } from "@/lib/run-on";
 import {
   estText,
+  keyframeTimes,
   lookFor,
   rebaseRequest,
   secs,
@@ -483,6 +484,9 @@ type FrameArgs = {
   set: (p: Partial<MagicRequest>) => void;
 };
 
+/** Seconds as the keyframe strip writes them: "0", "3.3", "13.4". */
+const secs1 = (s: number) => String(+s.toFixed(1));
+
 /** A shot made from a frame (API 1.127, StoryboardPanels frame 4): From Frame 2, its Mode (the model: References or
  * First and last frame; LTX Keyframes), its Panels set (Sketch only with References) and the count or why not yet.
  * Its parts, laid out by FromFrame (Add) or the block dialog's top bar and left pane (plan 53). */
@@ -577,12 +581,19 @@ function frameParts({ doc, id, req, kinds, model, takes, set }: FrameArgs) {
       ))}
     </span>
   );
+  // Keyframes: each panel at its time on the clip (scaled when the clip is shorter than the frame; BlockDialog 8)
+  const kf = keyframeTimes(
+    ps.map((p) => p.length),
+    doc.target.fps,
+    shot!.length,
+    model?.frames ?? undefined,
+  );
   const line =
     mode === "references"
       ? `${n} pictures (of ${max}): ${assets} assets, ${ps.length} panels${lookIn ? (n < max ? " · Look" : " · Look left out") : ""}`
       : mode === "first_last"
         ? `First: panel 1 · Last: panel ${ps.length}${ps.length > 2 ? ` · Panels 2–${ps.length - 1} as words` : ""}`
-        : `${ps.length} keyframes`;
+        : `${ps.length} keyframes · ${secs1(kf.clip)} s`;
   // the first and last panels' pictures in the set (BlockDialog frame 2)
   const art = (i: number) => {
     const t = ps[i]?.takes?.[set_];
@@ -600,6 +611,7 @@ function frameParts({ doc, id, req, kinds, model, takes, set }: FrameArgs) {
     max,
     panels: ps.length,
     pair: mode === "first_last" ? ([art(0), art(ps.length - 1)] as const) : null,
+    keys: mode === "keyframes" ? ps.map((_, i) => ({ art: art(i), s: kf.times[i] })) : null,
   };
 }
 
@@ -1243,10 +1255,27 @@ export function RequestForm({
           )
         )}
         {ff && !ff.pair && !refsShown && (
-          <span className="lb shrink-0">
-            From {ff.name} ·{" "}
-            <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
-          </span>
+          <div className="fld shrink-0">
+            <span className="lb">
+              From {ff.name} ·{" "}
+              <span className={`cnt ${ff.why ? "bad" : ""}`}>{ff.why || ff.line}</span>
+            </span>
+            {ff.keys && (
+              <div className="rfg" role="list" aria-label="Keyframes">
+                {ff.keys.map((k, i) => (
+                  <div
+                    key={i}
+                    role="listitem"
+                    className="rf"
+                    title={`Panel ${i + 1}`}
+                    style={{ backgroundImage: k.art }}
+                  >
+                    <i>{secs1(k.s)} s</i>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
         {refsShown &&
           (block.kind === "video" ? (

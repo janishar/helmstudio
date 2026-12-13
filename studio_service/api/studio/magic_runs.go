@@ -240,7 +240,8 @@ func magicKinds(ws []registry.Workflow) dto.MagicKinds {
 				}
 			}
 			info.Models = append(info.Models, dto.MagicModel{WorkflowID: w.ID, Name: w.Standard.Model, Title: w.Title, Env: w.Env, Family: modelFamily(w),
-				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video, Refs: refs})
+				Fields: fields, Greyed: greyed, Seconds: w.Standard.Seconds, Advanced: advancedParams(w), Video: video, Refs: refs,
+				Frames: magicFrames(w)})
 		}
 		if kind == "video" { // API 1.138: Code, always listed
 			info.Models = append(info.Models, codeModel(ws))
@@ -836,6 +837,50 @@ func rowField(p registry.Param, typ string) string {
 
 // standardInputs is a run's inputs for block b's request on workflow w (its standard block): each shared field the
 // model fills on its param, `set` and `advanced` under them; voiceID is the voice it speaks in ("" none).
+// lengthGrid is model w's length param when it is in frames, and its fps (the fps param's value, else the board's).
+func lengthGrid(w registry.Workflow, boardFPS int) (p registry.Param, fps float64, ok bool) {
+	fps = float64(max(boardFPS, 1))
+	path, ok := w.Standard.Fields["length"]
+	p, found := findParam(w, path)
+	if !ok || !found || p.Type != "frames" {
+		return p, fps, false
+	}
+	nodeID, _, _ := strings.Cut(path, ".")
+	node := w.Nodes[nodeID]
+	if v, ok := number(merged(w.NodeSchemas[node.Kind], node.Params)[p.FPS]); ok && v > 0 {
+		fps = v
+	}
+	return p, fps, true
+}
+
+// clipFrames is block b's clip on model w: its length in the workflow's frames, on the frames param's grid (capped at
+// its max), and that fps; 0 frames when w's length is not a frames param. API 1.106: a music or sound block with a
+// crossfade after it runs that much longer (its tail).
+func clipFrames(w registry.Workflow, d magic.Doc, b *magic.Block) (frames, fps float64) {
+	p, fps, ok := lengthGrid(w, d.Target.FPS)
+	if !ok {
+		return 0, fps
+	}
+	return onGrid(math.Round(float64(b.Length+magic.Tail(d, b))/float64(max(d.Target.FPS, 1))*fps), p), fps
+}
+
+// magicFrames is model w's frames grid for clients (API 1.167.1, MagicModel.frames), nil when its length is not in
+// frames. fps is the workflow's own (a model without an fps param: 24, the board default).
+func magicFrames(w registry.Workflow) *dto.MagicFrames {
+	p, fps, ok := lengthGrid(w, 24)
+	if !ok {
+		return nil
+	}
+	f := &dto.MagicFrames{FPS: fps, Min: 0, Step: 1, Max: p.Max}
+	if p.Min != nil {
+		f.Min = *p.Min
+	}
+	if p.Step != nil && *p.Step > 0 {
+		f.Step = *p.Step
+	}
+	return f
+}
+
 func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magicPics, voiceID string, seed int64) map[string]any {
 	st, req, target := w.Standard, b.Request, d.Target
 	inputs, own := map[string]any{}, map[string]any{}
@@ -934,18 +979,10 @@ func standardInputs(w registry.Workflow, d magic.Doc, b *magic.Block, pics magic
 			inputs[pw], inputs[ph] = fitSize(wd, hd, w1, h1)
 		}
 	}
-	// the clip's length in the workflow's frames (its fps param's value), on the frames param's grid; API 1.106: a
-	// music or sound block with a crossfade after it runs that much longer (its tail)
-	frames, fps, length := 0.0, float64(target.FPS), b.Length+magic.Tail(d, b)
+	frames, fps := clipFrames(w, d, b)
 	if path, p, ok := param("length"); ok && p.Type != "frames" { // API 1.85: a float param is the block's seconds
-		inputs[path] = onGrid(float64(length)/float64(target.FPS), p)
+		inputs[path] = onGrid(float64(b.Length+magic.Tail(d, b))/float64(target.FPS), p)
 	} else if ok {
-		nodeID, _, _ := strings.Cut(path, ".")
-		node := w.Nodes[nodeID]
-		if v, ok := number(merged(w.NodeSchemas[node.Kind], node.Params)[p.FPS]); ok && v > 0 {
-			fps = v
-		}
-		frames = onGrid(math.Round(float64(length)/float64(target.FPS)*fps), p)
 		inputs[path] = frames
 	}
 	if path, p, ok := param("refs"); ok {

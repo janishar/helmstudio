@@ -212,9 +212,18 @@ type MagicModel struct {
 	Greyed     map[string]string `json:"greyed"`
 	Seconds    *float64          `json:"seconds"`
 	Advanced   []MagicParam      `json:"advanced"`
-	Video      *MagicVideo       `json:"video,omitempty"` // API 1.85: its workflow for a sound from a shot's video
-	Refs       *MagicRefs        `json:"refs,omitempty"`  // API 1.116: its reference limits and tags
-	Code       bool              `json:"code,omitempty"`  // API 1.138: the code workflow (Code shots)
+	Video      *MagicVideo       `json:"video,omitempty"`  // API 1.85: its workflow for a sound from a shot's video
+	Refs       *MagicRefs        `json:"refs,omitempty"`   // API 1.116: its reference limits and tags
+	Code       bool              `json:"code,omitempty"`   // API 1.138: the code workflow (Code shots)
+	Frames     *MagicFrames      `json:"frames,omitempty"` // API 1.167.1: its length param's frames grid
+}
+
+// MagicFrames is a model's length param in frames (API 1.167.1): fps, then the grid (min, step) and its cap.
+type MagicFrames struct {
+	FPS  float64  `json:"fps"`
+	Min  float64  `json:"min"`
+	Step float64  `json:"step"`
+	Max  *float64 `json:"max"`
 }
 
 // MagicRefs are a model's reference limits and prompt tags (API 1.116), from its rows params' schema.

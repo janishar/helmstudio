@@ -805,7 +805,7 @@ function Body({
                           role="listitem"
                           aria-label={label}
                           title={label}
-                          className={`tk relative grid aspect-video place-items-center overflow-hidden rounded-field bg-s3 bg-cover bg-center ${picked === id ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+                          className={`tk relative grid aspect-video place-items-center overflow-hidden rounded-field bg-s3 bg-contain bg-center bg-no-repeat bg-origin-content p-[2px] ${picked === id ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
                           style={sound ? undefined : { backgroundImage: t.art }}
                           aria-current={picked === id}
                           onClick={() => setPicked(id)}

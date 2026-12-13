@@ -5716,7 +5716,10 @@ creature, a vehicle, a crowd, a sign, an effect, or your own pictures of a perso
     the frame's words, panel 1's camera and action, then each later panel as timed words (`At 1.5 s, close: the bus
     lights fill the glass.`).
   - **Keyframes**: every Film panel a keyframe row at its start (the 0.1 s grid, at most the clip's last frame), the
-    prompt as First and last frame's. Sheets never reach it.
+    prompt as First and last frame's. Sheets never reach it. From 1.167.1 (alpha.16 rows 14, 15) a clip shorter than
+    the frame (the model's length cap, or its frames grid; Time Fill stretches it) scales every start by clip ÷ frame
+    length, in the rows, the prompt's times and `reads` alike (a 28 s frame of 4 panels on LTX's 13.4 s: 0, 3.3, 6.6,
+    10 s), so none is dropped; `MagicModel.frames` gives clients the grid to show the same times.
   - Its inputs hash includes the frame's words, its assets' first sheet takes and notes, and each panel's length,
     words and take in its set (not the other set's), so a redraw or a retime turns it out of date.
 - **A panel as a frame**: a pick `{block, part: "panel", panel: "p3"}` (refs, `first`, `last`) is that panel's Film

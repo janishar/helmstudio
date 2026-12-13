@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.167.0
+  version: 1.167.1
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -12572,6 +12572,16 @@ components:
         family: {type: string, description: 'from 1.94: its `<family>/model` node''s family, the `Model.family` of GET /v1/studio/models whose variants its Variant offers; absent: no model node (contracts/README.md, Magic: variants)'}
         fields: {type: array, items: {$ref: '#/components/schemas/MagicField'}, description: 'the kind''s shared fields it fills'}
         greyed: {type: object, additionalProperties: {type: string}, description: 'the kind''s fields it cannot fill, each with the reason (`MiniMax H3 can''t take a last frame`)'}
+        frames:
+          type: object
+          required: [fps, min, step, max]
+          additionalProperties: false
+          description: 'from 1.167.1 (alpha.16 row 15): its length param in frames, so a client works out the clip a block runs as (the block''s seconds × fps on this grid, capped at max: LTX 24, 9, 8, 321, a 13.4 s clip) and where a shot''s frame panels land on it (each start × clip ÷ the frame''s length when the clip is shorter); absent: its length is in seconds, or none'
+          properties:
+            fps: {type: number, exclusiveMinimum: 0}
+            min: {type: number}
+            step: {type: number, exclusiveMinimum: 0}
+            max: {type: [number, 'null']}
         seconds: {type: [number, 'null'], description: 'the pack''s declared GPU seconds per unit (`standard.seconds`)'}
         advanced: {type: array, items: {$ref: '#/components/schemas/MagicParam'}}
         refs:

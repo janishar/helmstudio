@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -105,12 +106,12 @@ func TestShotFromPanels(t *testing.T) {
 	}
 	delete(shot.Request, "panels_look")
 
-	// Keyframes (LTX): each Film panel pinned at its start
+	// Keyframes (LTX): each Film panel pinned at its start, scaled to the clip (105 frames on its grid)
 	shot.Request["model"] = "ltx-image-to-video"
 	fp = frameShot(ltx, d, shot)
 	inputs = standardInputs(ltx, d, shot, fp.pics, "", 42)
 	if got := flat(map[string]any{"k": inputs["keyframes.images"]}); got != "k=[map[image:map[take_id:"+t1+"] seconds:0] "+
-		"map[image:map[take_id:"+t2+"] seconds:1.5] map[image:map[take_id:"+t3+"] seconds:3]]" {
+		"map[image:map[take_id:"+t2+"] seconds:1.4] map[image:map[take_id:"+t3+"] seconds:2.9]]" {
 		t.Fatal(got)
 	}
 	if _, detail := resolve(ltx, inputs); detail != "" {
@@ -197,5 +198,40 @@ func TestPanelStatuses(t *testing.T) {
 	magic.SetPanels(frame, ps)
 	if st := panelStatuses(d, frame, runs, "film"); st.Panels[0].Status != "out_of_date" {
 		t.Fatal(st)
+	}
+}
+
+// A frame longer than its keyframes clip (LTX caps it at 321 frames; Time Fill stretches it): the panels' times scale
+// to the clip, so all 4 land in order and none is dropped or clamped onto another (owner, 2026-12-13).
+func TestKeyframesScaledToClip(t *testing.T) {
+	ltx := canonical(t, "ltx.", "mac.mlx", "ltx-image-to-video")
+	takes := []string{"11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
+		"33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444"}
+	frame := block("frame", 4*7*board.FPS, `{"prompt":"Neon side streets"}`)
+	frame.ID = "f1"
+	var ps []magic.Panel
+	for i, tk := range takes {
+		ps = append(ps, magic.Panel{ID: "p" + string(rune('1'+i)), Length: 7 * board.FPS, Takes: map[string]string{"film": tk}})
+	}
+	magic.SetPanels(frame, ps)
+	shot := block("video", 4*7*board.FPS, `{"model":"ltx-image-to-video"}`)
+	shot.FromFrame = &frame.ID
+	d := magic.Doc{Target: board, Blocks: []*magic.Block{frame, shot}}
+	fp := frameShot(ltx, d, shot)
+	inputs := standardInputs(ltx, d, shot, fp.pics, "", 42)
+	got := flat(map[string]any{"k": inputs["keyframes.images"]})
+	want := "k=[map[image:map[take_id:" + takes[0] + "] seconds:0] map[image:map[take_id:" + takes[1] + "] seconds:3.3] " +
+		"map[image:map[take_id:" + takes[2] + "] seconds:6.6] map[image:map[take_id:" + takes[3] + "] seconds:10]]"
+	if got != want {
+		t.Fatalf("\n got %s\nwant %s", got, want)
+	}
+	if f := magicFrames(ltx); f == nil || f.Max == nil || fmt.Sprint(f.FPS, f.Min, f.Step, *f.Max) != "24 9 8 321" {
+		t.Fatalf("%+v", f) // API 1.167.1: the grid clients scale the strip's times with
+	}
+	if fp.reads[3].Tag != "At 10 s" {
+		t.Fatal(fp.reads[3].Tag)
+	}
+	if _, detail := resolve(ltx, inputs); detail != "" {
+		t.Fatal(detail)
 	}
 }

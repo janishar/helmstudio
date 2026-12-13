@@ -1650,6 +1650,29 @@ export function panelStatuses(d: Doc, b: Block, takes: Takes, look = lookOf(b)):
   });
 }
 
+/** A model's length grid in frames (API 1.167.1, `MagicModel.frames`). */
+export type FramesGrid = { fps: number; min: number; step: number; max: number | null };
+
+/** A shot from a frame on Keyframes (LTX): the clip's seconds and each panel's time on it, as studio sends them
+ * (alpha.16 rows 14, 15): `frames` block frames at `fps` on the model's grid (capped at its max); a clip shorter than
+ * the frame scales every start by clip ÷ frame; each on the 0.1 s grid, at most the clip's last frame. */
+export function keyframeTimes(lengths: number[], fps: number, frames: number, grid?: FramesGrid) {
+  const f = Math.max(fps, 1);
+  let at = 0;
+  const starts = lengths.map((n) => ((at += n), (at - n) / f));
+  const span = at / f;
+  if (!grid) return { clip: frames / f, times: starts.map((s) => Math.floor(s * 10) / 10) };
+  let n =
+    grid.min + Math.round((Math.round((frames / f) * grid.fps) - grid.min) / grid.step) * grid.step;
+  if (grid.max != null && n > grid.max)
+    n = grid.min + Math.floor((grid.max - grid.min) / grid.step) * grid.step;
+  n = Math.max(n, grid.min);
+  const clip = n / grid.fps;
+  const k = span > clip ? clip / span : 1;
+  const end = Math.max(0, Math.floor(((n - 1) / grid.fps) * 10) / 10);
+  return { clip, times: starts.map((s) => Math.min(Math.floor(s * k * 10) / 10, end)) };
+}
+
 /** A panel's picked take in `look` as the board draws it (done), else undefined. */
 export function panelTake(
   b: Block,
