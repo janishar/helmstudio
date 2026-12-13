@@ -292,18 +292,37 @@ type SvgFile struct {
 	Bytes int64  `json:"bytes"`
 }
 
-// ScoreFile is a YuE2 take's .abc as evt.run.output sends it and takes.score keeps it (API 1.162).
+// ScoreFile is a YuE2 take's .abc as evt.run.output sends it and takes.score keeps it (API 1.162); from 1.170 an ACE
+// Music take's, with its MIDI and MusicXML exports.
 type ScoreFile struct {
-	Key   string `json:"key"`
-	Bytes int64  `json:"bytes"`
-	Plan  string `json:"plan"`
+	Key      string    `json:"key"`
+	Bytes    int64     `json:"bytes"`
+	Plan     string    `json:"plan"`
+	Midi     *SideFile `json:"midi,omitempty"`
+	MusicXML *SideFile `json:"musicxml,omitempty"`
 }
 
-// TakeScore is Take.score (API 1.162, contracts/README.md YuE2 songs): the ABC file, signed, and its plan.
+// SideFile is a side file of a take as evt.run.output names it (API 1.170): a score export, an ACE Music take's Retake
+// state (takes.state, never served).
+type SideFile struct {
+	Key   string `json:"key"`
+	Bytes int64  `json:"bytes"`
+}
+
+// TakeScore is Take.score (API 1.162, contracts/README.md YuE2 songs): the ABC file, signed, and its plan; from 1.170
+// its exports (ACE Music songs).
 type TakeScore struct {
+	URL      string        `json:"url"`
+	Bytes    int64         `json:"bytes"`
+	Plan     string        `json:"plan"`
+	Midi     *TakeSideFile `json:"midi,omitempty"`
+	MusicXML *TakeSideFile `json:"musicxml,omitempty"`
+}
+
+// TakeSideFile is a score export, signed (API 1.170, openapi TakeScoreFile).
+type TakeSideFile struct {
 	URL   string `json:"url"`
 	Bytes int64  `json:"bytes"`
-	Plan  string `json:"plan"`
 }
 
 // TakeSvg is Take.svg (API 1.153): the SVG file, signed.

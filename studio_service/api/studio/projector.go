@@ -19,6 +19,7 @@ import (
 	"github.com/helmstudio/helmgo/utility"
 
 	"github.com/helmstudio/studio_service/api/gallery"
+	gallerydto "github.com/helmstudio/studio_service/api/gallery/dto"
 	"github.com/helmstudio/studio_service/api/studio/message"
 	"github.com/helmstudio/studio_service/api/studio/model"
 	"github.com/helmstudio/studio_service/common"
@@ -238,6 +239,9 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	if badScore(data, prefix) { // API 1.162: a score that breaks the rule is dropped, the song kept
 		data.Score = nil
 	}
+	if badState(data, prefix) { // API 1.170: a Retake state that breaks the rule is dropped, the song kept
+		data.State = nil
+	}
 	version, err := isVersion(ctx, tx, p.Workflows, run, lineage)
 	if err != nil {
 		return nil, err
@@ -260,7 +264,7 @@ func (p *Projector) applyOutput(ctx context.Context, tx pgx.Tx, run model.Run, e
 	takeID, err := gallery.Record(ctx, tx, gallery.Output{OwnerID: run.OwnerID, SessionID: run.SessionID, RunID: run.ID,
 		Index: data.Index, Key: data.Key, Kind: data.Kind, Width: data.Width, Height: data.Height, Bytes: data.Bytes,
 		Etag: data.Etag, MadeWith: made, BatchID: run.BatchID, Parents: lineage, Video: data.Video, SourceMap: data.SourceMap,
-		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version, Svg: data.Svg, Score: data.Score})
+		Audio: data.Audio, Thumb: data.Thumb, Sound: sound, Version: version, Svg: data.Svg, Score: data.Score, State: data.State})
 	if err == nil {
 		err = magicTitle(ctx, tx, run, takeID) // API 1.126: "<board> · <block>", "<asset> · <view>"
 	}
@@ -355,8 +359,23 @@ func badSvg(data message.Output, prefix string) bool {
 // audio output's <prefix><index>.abc, plan full or melody.
 func badScore(data message.Output, prefix string) bool {
 	s := data.Score
-	return s != nil && (data.Kind != "audio" || s.Key != prefix+strconv.Itoa(data.Index)+".abc" || s.Bytes < 1 ||
-		(s.Plan != "full" && s.Plan != "melody"))
+	if s == nil {
+		return false
+	}
+	base := prefix + strconv.Itoa(data.Index)
+	return data.Kind != "audio" || s.Key != base+".abc" || s.Bytes < 1 || (s.Plan != "full" && s.Plan != "melody") ||
+		badSide(s.Midi, base+".mid") || badSide(s.MusicXML, base+".musicxml") // API 1.170: its exports
+}
+
+// badState reports whether an output's Retake state breaks evt.run.output (API 1.170, contracts/README.md ACE Music
+// songs): an audio output's <prefix><index>.state.zip.
+func badState(data message.Output, prefix string) bool {
+	return data.State != nil && (data.Kind != "audio" || badSide(data.State, prefix+strconv.Itoa(data.Index)+".state.zip"))
+}
+
+// badSide reports whether a named side file is not the one key it may be (nil is fine).
+func badSide(f *gallerydto.SideFile, key string) bool {
+	return f != nil && (f.Key != key || f.Bytes < 1)
 }
 
 // badAudio reports whether an output's audio part breaks evt.run.output (API 1.30): an audio output is a .wav with

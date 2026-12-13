@@ -1111,6 +1111,13 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	var score dto.ScoreFile // API 1.162: a YuE2 take's score (contracts/README.md, YuE2 songs)
 	if json.Unmarshal(row.Score, &score) == nil && score.Key != "" {
 		out.Score = &dto.TakeScore{URL: signer.Sign(score.Key), Bytes: score.Bytes, Plan: score.Plan}
+		sign := func(f *dto.SideFile) *dto.TakeSideFile { // API 1.170: an ACE Music score's exports
+			if f == nil {
+				return nil
+			}
+			return &dto.TakeSideFile{URL: signer.Sign(f.Key), Bytes: f.Bytes}
+		}
+		out.Score.Midi, out.Score.MusicXML = sign(score.Midi), sign(score.MusicXML)
 	}
 	if out.Parents == nil {
 		out.Parents = []string{}

@@ -30,7 +30,16 @@ import (
 const (
 	yue2Score     = "yue2-score"
 	scoreMaxBytes = 65536
+	// API 1.170 (contracts/README.md, ACE Music songs; plan 81)
+	aceMusicCover, aceMusicRetake, aceMusicScore = "ace-music-cover", "ace-music-retake", "ace-music-score"
+	aceMusicOnly                                 = "ACE Music takes only"
 )
+
+// coverMax is each cover workflow's longest Source and its 422: YuE2's 6 min (API 1.162), ACE Music's 10 (1.170).
+var coverMax = map[string]struct {
+	s    float64
+	text string
+}{yue2Cover: {yue2CoverMaxS, yue2SourceOver}, aceMusicCover: {600, "Source over 10:00"}}
 
 var (
 	errNoScore = network.NewUnprocessableError("No score", nil)
@@ -39,9 +48,10 @@ var (
 	scoreTempo   = regexp.MustCompile(`^Q:\s*(?:[0-9]+/[0-9]+\s*=\s*)?([0-9]+)`)
 )
 
-// scoreRefusal is the ABC's 422 (blank, over 64 KB of UTF-8) for yue2-score, on POST …/score and POST …/runs alike.
+// scoreRefusal is the ABC's 422 (blank, over 64 KB of UTF-8) for yue2-score (and from API 1.170 ace-music-score), on
+// POST …/score and POST …/runs alike.
 func scoreRefusal(workflowID string, inputs map[string]any) error {
-	if workflowID != yue2Score {
+	if workflowID != yue2Score && workflowID != aceMusicScore {
 		return nil
 	}
 	abc, _ := inputs["score.abc"].(string)
@@ -54,13 +64,42 @@ func scoreRefusal(workflowID string, inputs map[string]any) error {
 	return nil
 }
 
-// coverRefusal is yue2-cover's 422 for a Source over 6 min (API 1.162), on POST …/runs before the media checks (its
-// param reads up to 600 s, as any song input; YuE2 sings at most 6 min).
+// coverRefusal is a cover's 422 for a Source over its longest (coverMax: yue2-cover 6 min, API 1.162; ace-music-cover
+// 10 min, 1.170), on POST …/runs before the media checks (its param reads up to 600 s, as any song input).
 func coverRefusal(ctx context.Context, tx pgx.Tx, ownerID, workflowID string, inputs map[string]any) error {
-	if workflowID != yue2Cover {
+	limit, ok := coverMax[workflowID]
+	ids := mediaIDs(inputs)
+	if !ok || len(ids) == 0 {
+		return nil // the media checks name a missing one
+	}
+	rows, err := inputTakes(ctx, tx, ownerID, ids)
+	for _, row := range rows {
+		if t := gallery.Facts(row.ID, row.Kind, row.Width, row.Height, row.Video, row.Audio); t.DurationS > limit.s+0.0005 {
+			return network.NewUnprocessableError(limit.text, nil)
+		}
+	}
+	return err
+}
+
+// retakeRefusal is ace-music-retake's 422 (API 1.170): its Source must be an ACE Music take, one with a Retake state
+// (takes.state); an unknown or another user's take is left to the media checks.
+func retakeRefusal(ctx context.Context, tx pgx.Tx, ownerID, workflowID string, inputs map[string]any) error {
+	ids := mediaIDs(inputs)
+	if workflowID != aceMusicRetake || len(ids) == 0 {
 		return nil
 	}
-	var ids []string // its one media input (transcribe.source), by value: any take it is given
+	var other bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM takes WHERE id = ANY($1::uuid[]) AND owner_id = $2
+		AND deleted_at IS NULL AND ready AND state IS NULL)`, ids, ownerID).Scan(&other)
+	if err == nil && other {
+		err = network.NewUnprocessableError(aceMusicOnly, nil)
+	}
+	return err
+}
+
+// mediaIDs are the take ids of a run request's media values, by value: a cover's or a Retake's one Source.
+func mediaIDs(inputs map[string]any) []string {
+	var ids []string
 	for _, v := range inputs {
 		if m, ok := v.(map[string]any); ok {
 			if id, _ := m["take_id"].(string); utility.IsUUID(id) {
@@ -68,16 +107,7 @@ func coverRefusal(ctx context.Context, tx pgx.Tx, ownerID, workflowID string, in
 			}
 		}
 	}
-	if len(ids) == 0 {
-		return nil // the media checks name it
-	}
-	rows, err := inputTakes(ctx, tx, ownerID, ids)
-	for _, row := range rows {
-		if t := gallery.Facts(row.ID, row.Kind, row.Width, row.Height, row.Video, row.Audio); t.DurationS > yue2CoverMaxS+0.0005 {
-			return network.NewUnprocessableError(yue2SourceOver, nil)
-		}
-	}
-	return err
+	return ids
 }
 
 // parseScore is abc as the editor reads it: its section markers in order with their first line (from 1), and the
