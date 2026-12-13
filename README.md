@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.15: Ideogram 4.6</strong>, int8 weights on disk for MiniMax H3 and LTX-2.5, and a Length cap for YuE2.
+  <strong>New in alpha.16: slow-mo fill</strong> (RIFE and GIMM-VFI), Assistant background runs, ACE Music V1 Flash, Export upscale choices, a Storage view and a Music video skill.
 </p>
 
 <p align="center">
@@ -38,7 +38,7 @@
 ## What you can do
 
 - **Create images, video, voice, music and sound.** Pick a model, write a prompt, make takes. Music makes songs
-  with lyrics and sections; Sound makes effects from words or for a video. Call characters and places by name
+  with lyrics and sections (ACE Music V1 Flash by default, up to 10 minutes with its score); Sound makes effects from words or for a video. Call characters and places by name
   with `@`, and set a look (film, camera, colour, lighting) once. Each setting chip under the prompt opens a small
   popup; one button opens them all.
 - **Make code shots.** Titles, credits, maps, explainers and charts as short films: pick one of 17 styles (ink wash, vector,
@@ -48,7 +48,7 @@
   from its own code at a new size or length for 0 tokens. Use a code shot on a Magic block too, and add your own
   style packs as plugins. Any writer: an API provider, a local server or your Claude subscription.
 - **Mix in the Mixer.** A multitrack mixer next to Magic: channel strips (fader, pan, mute, solo, meters, 8-band EQ,
-  compressor), groups and FX buses (reverb, delay, chorus) with sends, automation, and a master with loudness. Split a
+  compressor; cut bands up to 48 dB/oct), snap to the playhead and other clips, groups and FX buses (reverb, delay, chorus) with sends, automation, and a master with loudness. Split a
   song into stems, regenerate part of a stem or song (Repaint, Cover, New take) with versions to A/B, add a new part
   that fits the song (Lego), loop a clip, then export the mixdown or send the mix or its stems to Magic.
 - **Turn an image into an SVG.** Image → SVG (Unlimited-SVG) makes logos and title art editable vectors; a code shot
@@ -62,7 +62,8 @@
 - **Change the size and frame rate later.** A Magic board or a Timeline sequence takes a new size (9:16 1080 × 1920
   among the presets) and any frame rate after it is made, in one undoable edit; shots made at the old size are fitted
   and scaled, with a badge and Run again at the new size. Each clip or block can fit on its own (Fit, Fill, Fit width,
-  Fit height) and play slow or fast to fill its length, with the sound keeping its pitch.
+  Fit height) and play slow or fast to fill its length, with the sound keeping its pitch. Slow-mo fill makes the new
+  frames with RIFE (seconds) or GIMM-VFI (best, minutes); the original take stays and each fill is a version.
 - **Revoice and upscale a video take.** Give each speaker a new voice with the timing kept, so the lips still
   match; or upscale a take with SeedVR2 to the canvas, 1080p or 2×. From the Gallery, a Magic shot or a Timeline
   clip; Magic can draft a shot and upscale it in one run.
@@ -75,9 +76,11 @@
   model's guide (its good settings and pitfalls) before it uses it. It watches a video as a grid of frames with
   their times, reads exact facts (length, loudness, silence, cuts), and listens to a take with Qwen3-Omni to judge
   the sound. Open it from the Assistant drawer, dock it or
-  drag it anywhere on the screen; the first launch opens it with a setup message.
-- **Set up in one place.** **Settings** sits at the foot of the rail: **You** (Account, Appearance, Memory), and for
-  admins **AI** (the Assistant, In pipelines, Providers, Plugins) and **Studio** (Users, Hosts, API keys). Editors open
+  drag it anywhere on the screen; the first launch opens it with a setup message. Stop frees it at once, and long runs
+  go on in the background with a result card when they end.
+- **Set up in one place.** **Settings** sits at the foot of the rail: **You** (Account, Appearance, Memory, Storage: disk use
+  in one place), and for admins **AI** (the Assistant, In pipelines, Providers, Plugins) and **Studio** (Users, Hosts,
+  API keys). Editors open
   as dialogs.
 - **Let it run in Auto mode.** Turn on Auto in a chat and the Assistant makes safe local takes and safe saves
   without asking, within caps an admin sets. It still asks before deletes, overwrites and anything that leaves your
@@ -86,7 +89,8 @@
   trim, level or join audio. Each edit is a new take with Undo, from the Gallery or by asking the Assistant.
 - **Extend it with plugins and skills.** Settings › Plugins turns on model providers and Assistant tools such as web
   search (no key needed), or, on the Mac, your own Claude plan through Claude Code you sign in to yourself (off
-  by default, only for you, no key to paste). Skills teach the Assistant a craft (Animator, Cinematic filmmaker, and the always-on Magic director); add your own by
+  by default, only for you, no key to paste). Skills teach the Assistant a craft (Animator, Cinematic filmmaker, Long songs, Music video: a song to a finished
+  music video, and the always-on Magic director); add your own by
   dropping a folder into `~/.helm/plugins/`.
 - **See a workflow two ways.** Every workflow is a small graph of typed steps, shown as a **Studio** form or as a
   **Graph** on a node canvas. Editing one edits the other.
@@ -97,7 +101,8 @@
   timeline.
 - **Cut on the Timeline.** Put takes in a sequence, direct new shots and voice lines in place, trim, blade and
   ripple, and export. **Export settings** has presets (YouTube, Reel 9:16, ProRes master) and chips for codec
-  (H.264, H.265, ProRes), size, frame rate, quality, audio and range, as .mp4 or .mov. Clone a sequence to try another cut; an untitled one is named from its shots.
+  (H.264, H.265, ProRes), size, frame rate, quality, audio and range, as .mp4 or .mov, an Upscale choice (Fast, Sharp, Natural, Best)
+  and Save to Gallery or Download. Clone a sequence to try another cut; an untitled one is named from its shots.
 - **Right-click anything.** Clips, takes, Magic blocks, nodes, chat answers, models and list rows each have their own menu with
   its shortcuts; text fields get Cut, Copy, Paste and Insert @….
 - **Manage models.** Download weights per machine, pick variants (Base, Turbo, Distilled, community fp8 / int8),
@@ -166,7 +171,9 @@ own licence.
 | [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang) |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |
 | [ZONOS3](https://helmstudio.in/models/zonos3/) | Voice-over, dialogue | Mini | Mini |
+| ACE Music V1 Flash | Songs up to 10 min with their score, Cover, Retake | BF16 (MLX) | Declared (untested) |
 | ACE-Step 1.5 | Songs with lyrics, Repaint, Cover, Lego | 2B turbo, 2B base, XL turbo, XL sft, XL base | 2B turbo, 2B base, XL turbo, XL sft, XL base |
+| RIFE, GIMM-VFI | Slow-mo frame fill | RIFE 4.25, GIMM-VFI-R | RIFE 4.25, GIMM-VFI-R (untested) |
 | Unlimited-SVG | Image → SVG | Base | Base (untested) |
 | MiniMax Music 3 | Songs with lyrics | Base | Base |
 | YuE2-3B | Songs with lyrics (Plan Full, Melody or Off), instrumentals, covers (SheetSage2, dev and source installs), score editing | Base | Base (untested) |
@@ -342,7 +349,7 @@ Issues and pull requests are welcome. The working rules are in [CLAUDE.md](CLAUD
 ## Licence
 
 Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Bundled third-party code keeps its own MIT, Apache-2.0 or
-BSD-3-Clause licence. Model weights are not in this repository and keep their own licences.
+BSD-3-Clause licence (GIMM-VFI's model code, for slow-mo fill: S-Lab License 1.0, non-commercial). Model weights are not in this repository and keep their own licences.
 
 Export's upscalers: Fast and Sharp are [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause); Natural is
 Powered by PiperSR from ModelPiper — https://modelpiper.com (weights CC BY 4.0).
