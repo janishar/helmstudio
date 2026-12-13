@@ -7,7 +7,7 @@ Boards first: this doc, its index row, the release row, the board
 [RedesignTimelinePipelinesDeep](../mock/RedesignTimelinePipelinesDeep.dc.html) T1c (`t1c-a` to `t1c-d`) and the design
 system (ExportDialog). No service code until the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval (T1c-a to T1c-d; Save to, T1c-e, section 9).
+**Status:** Built on feat/export-upscalers (owner, 2026-12-13: "Approve, build" on T1c a-d with open points 1-9 at their defaults, then "Approve, build" on T1c-e, open point 10 at its default). Contract-stack gates pending (see Build notes).
 
 **Verdict.** Export's Upscale them first switch becomes an **Upscale** card with a popup: **Auto**, **Off**, **Fast**,
 **Sharp**, **Natural**, **Best**, each with its added time. Off is today's resize made crisper (lanczos + a light
@@ -260,3 +260,20 @@ test_export_download.
     ~4 h, no new table or sweep). Alternatives: (a) a hidden take (a new `takes.hidden` column and every Gallery,
     search and picker query filters it; ~7 h, files pile up unless swept); (b) Download also keeps the take (just a
     download after Gallery; ~2 h, but not what "just download" asks).
+
+## Build notes (2026-12-13)
+
+Calls made in the build (the owner's approval covered the open points; these are the builders' own):
+
+- Contracts: `ExportUpscaleModel` [auto, anime, general, natural, 3b, 7b] for export; `UpscaleModel` gains anime, general, natural on the take and board-shot routes; Magic's Draft, then upscale stays 3b/7b. `ExportPlan.upscales` is 5 rows (auto, anime, general, natural, 3b). Auto falls back: anime greyed → natural, else general, else 3b, else anime; Auto is greyed only when every row is.
+- pipersr fetches only the 720p video model; bigger frames are tiled with it (1280×720 tiles, 16 px overlap; joins bit-exact), so the 256 tile model is not used. The Swift caller reads the allowed shapes from the model and compiles it per run (~1 s).
+- Real-ESRGAN peak refit from measurements: `0.6 + 2.3 × output MP` (1080p 5.4 GB). Weights load per run (2-5 MB); MPS cache emptied after each run.
+- Shared model folder: two variants in one folder now own only their own files (deleting Fast no longer deletes Sharp's weights).
+- A clip is below only when its aspect-kept target (following the clip's fit) is bigger than the take.
+- Off: `flags=lanczos+accurate_rnd+bitexact`, `unsharp=5:5:0.6:5:5:0` only when scaled up; bake stays bicubic.
+- Stop: the job ends first, then its queued or running upscale runs are cancelled in the same transaction (one deadlock retry); finished takes stay.
+- Web: the pick is remembered when chosen (`helm.export.upscale`); a greyed remembered pick falls back to Auto, then Off. The job line's "≈ N min" is the current run's remaining time. The job's runs are polled each second while the export waits.
+- Save to: `save` stored in `media_jobs.save` (migration 00097; renumber at merge: 00095 is on alpha.11, 00096 on feat/ace-music-flash). Download: the take is made already deleted, `take_id` null, a signed `url` until finished + 1 h; the dialog's Again greys "Link expired" after. The Assistant refuses download; helm mcp and `helm timeline export --download` need `out`.
+- `make pipersr` added to the root Makefile (`runner-native`) and to the release dmg job with its binary check.
+
+Left open: Fast and Sharp measured only with the GPU busy (an LTX render); idle numbers are the 2026-12-13 test's. NVIDIA untested (backlog, as SeedVR2's). Natural on the native runner queues behind H3 or SeedVR2 runs. The docs site's credits (helmstudio-docs repo) not updated. Upscale on a board shot accepts the new models through the API (the UI sends 3b/7b only).
