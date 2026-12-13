@@ -61,7 +61,10 @@ export class Preview {
     this.urls = urls;
     this.g = new Grid(doc.target);
     const keep = new Set(doc.tracks.flatMap((t) => t.clips.map((c) => keyOf(c))));
-    for (const [k, e] of this.els) if (!keep.has(k)) this.drop(k, e);
+    // a fill clip's elements are its key + ":fill:<version>" / ":snd": kept too, else every setDoc (each board read,
+    // each re-render while playing) dropped and remade them: the player went black and jumped (owner 2026-12-13)
+    for (const [k, e] of this.els)
+      if (!keep.has(k.replace(/:(fill:[^:]*|snd)$/, ""))) this.drop(k, e);
     if (this.frame > doc.frames) this.frame = doc.frames;
     this.apply(!this.playing);
   }
@@ -172,9 +175,11 @@ export class Preview {
       if (fill) {
         // 1.168: the fill version's frame for source time t is (t − in) ÷ rate, frame for frame
         const r = w.rate ?? 1;
-        const pic = this.ensureOf(`${keyOf(c)}:fill`, fill.take, "video");
+        // keyed by the version too: a newer version gets its own element (the old one goes below)
+        const fk = `${keyOf(c)}:fill:${fill.take}`;
+        const pic = this.ensureOf(fk, fill.take, "video");
         if (pic) {
-          keys.add(`${keyOf(c)}:fill`);
+          keys.add(fk);
           const t = w.t === null ? null : (w.t - fill.from) / r;
           this.show(pic, { ...w, t, rate: 1, gain: 0 }, parked);
         }
