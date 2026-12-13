@@ -92,8 +92,38 @@ Phases 1-3 (contracts, runner pack, studio's 422s), on feat/ace-music-flash. API
     (`uv lock --check` passes with uv 0.13.8); desktop/stack.json and the root Makefile's mlx runner sync the extra.
     Locally synced offline without `protobuf` and `tinytag` (not in the cache; unused on this path).
 13. YuE2's short ABC reasons moved to `packs/yue2/abc_check.py` (standard library), shared by both score stages.
-14. `ace-music-score` is never a "Use in" offer (as `yue2-score`); `ace-music-retake` is offered for any music take and
-    refused (422) on another model's: the take menu's Retake… is the web's (phase 4).
+14. `ace-music-score` is never a "Use in" offer (as `yue2-score`); ~~`ace-music-retake` is offered for any music take~~
+    (superseded by 15) and refused (422) on another model's: the take menu's Retake… is the web's (phase 4).
+
+Phases 4-5 (studio leftovers, web, Assistant and helm mcp), same branch, API still 1.170.0:
+
+15. **Use in** offers `ace-music-retake` only on a take with a Retake state (`Take.Retake`, `t.state IS NOT NULL`).
+    `POST …/use` into `ace-music-cover` fills `song.lyrics` with the source's sung words (as `yue2-cover`).
+16. **Score render** (`POST …/takes/{id}/score`, `render_score`): an ACE Music take runs `ace-music-score` with its own
+    description, lyrics, instrumental and sampling; `ScoreRender.seed` (absent: the take's own; the editor's Random sends
+    -1); `plan` ignored. Its take, and a Retake's, is a **new take** beside the source (parents kept, no stack: AM1f,
+    AM1g); YuE2's render stays a version. The estimate is half the song plus 15 s (board: 2:10 → ≈ 1:20).
+17. **Mac app Cover**: `ace-music-cover` is published on every runner (the sheetsage gate dropped) and its transcribe
+    stage lists no add-on, so the Mac app covers ACE Music takes from their own score; an outside song needs SheetSage2
+    and envs/sheetsage, still dev only (plan 69 decision 11): the run fails `Covers not downloaded: Models` / `Covers
+    are not set up` there, and the Mac app greys outside sources "ACE Music songs only". A take's Cover… in the Mac app
+    opens ACE Music Cover on an ACE Music take with a score; elsewhere Cover… keeps YuE2 Cover (decision 9). Trade-off: on
+    dev without the Covers add-on an outside song is no longer greyed before Generate; the run says why.
+18. **Create**: ACE Music first and "Default" in the model popup, then ACE Music Cover and Retake; YuE2 Cover after
+    YuE2. Model title "ACE Music", variants "V1 Flash" / "V1 Flash (NVIDIA)". One Description + Lyrics counter (lyrics not
+    counted with Instrumental on), Generate greyed "Description + lyrics over 4,096". Advanced › Sampling: one tile
+    (Auto / Custom), Score greyed "Score first off". Seed in the inspector's Shape section (no composer tile; Cover and
+    Retake keep theirs).
+19. **Retake** in Create: a Keep up to chip (Time | Bars; Bars greyed "No score"), the take's waveform with a draggable
+    cut on the stage, greyed "ACE Music takes only" on another model's take.
+20. **Score dialog** on an ACE Music take: no Plan, a Seed box (empty = Random), Download ▾ ABC · MIDI · MusicXML (the
+    exports only when present), Render "new take". Create's take menu adds Retake… and Edit score… on ACE Music takes
+    only (`scoreItem(t, true)` from Create); the stage strip gets Edit score on one with a score. Gallery, Magic,
+    Timeline and Mixer unchanged.
+21. **Models card**: a model whose variants name one licence shows its title on the card line (every pack).
+22. **Assistant and helm mcp**: `run_workflow` already reaches the four workflows; `get_take` already carries
+    `score.midi` / `.musicxml`; `render_score` takes `seed`; helm mcp's instructions and the Assistant's knowledge name
+    ACE Music the default song model with Cover, Retake (`keep_s` / `keep_bars`) and score edits.
 
 ## Corrections from the scout
 
