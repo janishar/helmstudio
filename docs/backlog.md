@@ -342,3 +342,5 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   Storage (plan 78) and the backup item above.
 
 - **Fill loading on every route** (owner, 2026-12-13: "what about showing loadin in next redu?", then "okay leave we wil see it later"): a slow-mo fill started outside the board's own edit (a forced new version, the fill route) showed no "Waiting" on the board's shot; every fill run tied to a clip or block should show its loading state on the board and the timeline.
+
+- **Slow-mo "Delete unused" misses replaced versions** (found 2026-12-13 on the owner's "delete the unused ghosted fills after the redo"): studio counts every fill version with the same model, span and frame count as "used", so an older version replaced by a newer one is never removed by Delete unused (it deleted 0 of 21); only the version a clip plays (the newest ready one) should count.
