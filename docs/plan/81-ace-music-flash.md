@@ -19,6 +19,17 @@ Lego on its songs stay ACE-Step's, as for YuE2. About **54 h**.
    variant runs the BF16 LM on MLX (upstream: 16-bit RTF 0.33 on an M5 Max, against 0.29 for 8-bit); the quantised
    LM folders are not fetched.
 
+2. Create's default song model: **ACE Music Flash** (owner: "ACE Music Flash"); MiniMax, ACE-Step and YuE2 stay in
+   the list. The pack's `standard` block carries `default`, MiniMax's loses it; Magic's song default follows.
+3. Licence credit: **none in the app** (owner: "no credit when we publish somewhere it will be the responsibility of
+   the publisher"). The Models card shows the licence (title and link) before the download, as every pack; no "ACE
+   Music" link on the player, About or CLI help.
+4. Retake: **its own item**, "Retake from here" in the clip's right-click menu (owner: "Own menu item").
+5. NVIDIA: **declared, untested** (torch, transformers LM backend, no vLLM) (owner: "Declare, untested").
+6. Score first: **on by default** (owner: "On").
+7. Mac app: **ships in it** (the existing mlx env, phase 0) (owner: "Ship in Mac app").
+
+
 ## Corrections from the scout
 
 | Assumed (brief) | Found |
@@ -63,7 +74,7 @@ lower is better). Speed and memory: measured on our M5 Pro 64 GB unless marked.
 
 | Model | SongBench | PER | Weights | Speed (Mac) | Peak (Mac) | Mac | NVIDIA |
 |---|---|---|---|---|---|---|---|
-| **ACE Music V1 Flash** | **6.582** | 9.5 % (8.1 % with score) | 13.7 GB (BF16) | ~0.3x real time (M5 Max, upstream) | ~25 GB (upstream) | MLX | vLLM + torch, from 8 GB |
+| **ACE Music V1 Flash** | **6.582** | 9.5 % (8.1 % with score) | 13.7 GB (BF16) | 3 min song in 90 s (0.5x real time, BF16) | 18.7 GB | MLX | vLLM + torch, from 8 GB |
 | YuE2-3B | 6.494 (ACE's run; paper 6.732) | 8.3 % | 7.3 GB | ~2x real time | 12-15 GB | torch MPS (upstream "experimental") | 24 GB baseline, 8 GB low-VRAM |
 | MiniMax Music 3 | 6.283 | n/a | ~22 GB | 10 s song in 84 s cold | 27 GB | torch MPS | torch (untested here) |
 | ACE-Step 1.5 (2B / XL) | 6.012 (2B, 1.7B planner) | 7.5 % | 9-26 GB by variant | XL turbo 30 s in 16 s warm; XL sft ~1.2 s per s | 24-27 GB | torch MPS | torch (untested here) |
@@ -198,8 +209,8 @@ the `ace-music` extra).
 | 1 | **Pack** `runner_service/packs/ace_music`: model.yaml (one variant `flash` on mlx, the BF16 LM; `flash-cuda` declared on torch, untested), stages in upstream's order: **plan** (the LM's plan and optional score; cancel point per token), **music** (music tokens with the drafter), **render** (DiT + decoder, per window); params Description, Lyrics (with section tags), Instrumental, Length (Auto, 30-600 s), BPM, Key, Time, Score first (bool), seed; 4,096-character refusal ("Description + lyrics over 4,096"). The score rides on the Audio value as YuE2's (`score {abc, plan}`). GOTCHAS.md, licence text, goldens (`tests/test_ace_music_golden.py`, MLX, `-m gpu`), registry fixtures `ace-music.{models,nodes,workflows}.valid.json`, `"ace-music."` in `CANONICAL`, palette group. | 16 |
 | 2 | **Cover and Retake** workflows: `ace-music-cover` (a Source song, new description; lyrics from the source if empty; length the source's), `ace-music-retake` (a Source take of this model and a time: the start kept, the rest made again, new seed). Score render: `ace-music-score` (an edited ABC rendered as a version of the take). | 10 |
 | 3 | **Studio and contracts**: `regenModels` and `regenVariants` gain `ace-music` (New take on an ACE Music song reruns it; Repaint, Extend, Lego stay ACE-Step's; "Retake from here" maps to `ace-music-retake` when the range runs to the song's end); GET/POST `/takes/{id}/score` accept ACE Music takes (pickRun by the take's workflow, not only `yue2-score`); a Source over 10 min refused on Cover. openapi: the regenerate `variant` enum + `ace-music`, mode `retake`; score endpoints' text. `make contracts-check`. | 9 |
-| 4 | **Web**: Create shows it from the registry (no code); the **attribution** "ACE Music" link on a take of this model (Create result, Gallery player) and on About/credits, per the licence; the Models card licence line; the Mixer's regenerate model picker and the Retake item in the clip's right-click menu (shared menu). Design system and boards updated. | 7 |
-| 5 | **Assistant and helm mcp**: `assistant.md` (below); `models`/`read_model_guide` pick it up from the pack; `regenerate_part` accepts `variant: ace-music` and mode `retake`; `get_score`/`render_score` accept ACE Music takes; helm CLI help carries the "ACE Music" credit line (licence: CLI help). | 4 |
+| 4 | **Web**: Create shows it from the registry (no code); Create's default song model (decision 2); the Models card licence line; the Mixer's regenerate model picker and the Retake item in the clip's right-click menu (shared menu). Design system and boards updated. | 7 |
+| 5 | **Assistant and helm mcp**: `assistant.md` (below); `models`/`read_model_guide` pick it up from the pack; `regenerate_part` accepts `variant: ace-music` and mode `retake`; `get_score`/`render_score` accept ACE Music takes. | 4 |
 | 6 | **Gates and test**: ace_music/studio/web `make test lint`, the touched contract tests, the full `make test` once; one real user test on dev in the browser pane (a 2-min song with lyrics, then a Retake at 1:00), owner signed in. | 3 |
 | | **Total** | **54** |
 
@@ -231,11 +242,10 @@ not added to the runner's torch env; the CUDA variant uses upstream's transforme
 
 ## Boards
 
-One board, **AceMusic AM1-AM4**: AM1 Create with ACE Music picked (Score first chip, the credit line), AM2 the
-take's player with the "ACE Music" credit, AM3 Mixer regenerate with ACE Music and the Retake item in the clip menu
-(ContextMenus), AM4 Models card (licence line, 11.9 GB, T9). Owner approves before phase 4.
+One board, **AceMusic AM1-AM3**: AM1 Create with ACE Music as the default (Score first chip, on), AM2 Mixer regenerate
+with ACE Music and "Retake from here" in the clip menu (ContextMenus), AM3 Models card (licence line, 13.7 GB, T9). Owner approves before phase 4.
 
-## Open points for the owner
+## Open points for the owner (all answered 2026-12-13: "Decided by the owner" above)
 
 1. ~~Download~~: decided, BF16 on the T9 (above).
 2. **Create's default song model**: Recommended: **keep MiniMax** until phase 6's test; then revisit (Flash may beat it).
