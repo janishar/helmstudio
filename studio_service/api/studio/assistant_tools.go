@@ -747,7 +747,7 @@ func (s *Service) lookAt(ctx context.Context, caller common.Caller, req *message
 
 // exportTimelineTool is the Assistant's export_timeline (API 1.140, plan 61): the plan of the current revision, then
 // its export with host and settings; plan_only answers the plan. out is helm mcp's only; from 1.170 (plan 82) upscale
-// {model} is the Upscale card's choice.
+// {model} is the Upscale card's choice; save is gallery only here (download is helm mcp's: no browser to save to).
 func (s *Service) exportTimelineTool(ctx context.Context, caller common.Caller, raw json.RawMessage) message.ToolsReply {
 	var a struct {
 		TimelineID string                   `json:"timeline_id"`
@@ -756,6 +756,7 @@ func (s *Service) exportTimelineTool(ctx context.Context, caller common.Caller, 
 		PlanOnly   bool                     `json:"plan_only"`
 		Upscale    *dto.ExportUpscale       `json:"upscale"`
 		Out        *string                  `json:"out"`
+		Save       *string                  `json:"save"`
 	}
 	if err := strictArgs(raw, &a); err != nil {
 		return toolErr("invalid", "args: %v", err)
@@ -763,10 +764,13 @@ func (s *Service) exportTimelineTool(ctx context.Context, caller common.Caller, 
 	if a.Out != nil {
 		return toolErr("invalid", "args: out is helm mcp only")
 	}
+	if a.Save != nil && *a.Save == "download" {
+		return toolErr("invalid", "args: save download is helm mcp only")
+	}
 	if !utility.IsUUID(a.TimelineID) {
 		return toolErr("invalid", "args: timeline_id must be a sequence id")
 	}
-	body := &dto.TimelineExportCreate{Host: a.Host, Settings: a.Settings, Upscale: a.Upscale}
+	body := &dto.TimelineExportCreate{Host: a.Host, Settings: a.Settings, Upscale: a.Upscale, Save: a.Save}
 	if detail := body.Validate(); detail != "" {
 		return toolErr("invalid", "args: %s", detail)
 	}

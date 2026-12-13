@@ -70,11 +70,12 @@ type mediaRow struct {
 	Format                               *string         // audio (API 1.131): mp3 or wav
 	Settings                             json.RawMessage // export (API 1.140): its settings as resolved
 	MixID                                *string         // mix (API 1.149): the mix it renders
+	Save                                 *string         // export (API 1.170): gallery or download; null = gallery
 }
 
 const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_id::text, timeline_name, revision, parents,
 	source_take_id::text, at, mode, reason, frames, progress, take_id::text, failure, created_at, heard_at, started_at,
-	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings, mix_id::text`
+	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings, mix_id::text, save`
 
 func (r mediaRow) dto() dto.MediaJob {
 	settings := r.Settings
@@ -86,7 +87,20 @@ func (r mediaRow) dto() dto.MediaJob {
 	return dto.MediaJob{Settings: settings, ID: r.ID, Kind: r.Kind, Status: r.Status, Host: r.Host, Env: r.Env, TimelineID: r.TimelineID,
 		Revision: r.Revision, SourceTakeID: r.SourceTakeID, Mode: r.Mode, Reason: r.Reason, Progress: nullable(r.Progress),
 		TakeID: r.TakeID, Failure: nullable(r.Failure), CreatedAt: r.CreatedAt, StartedAt: r.StartedAt, FinishedAt: r.FinishedAt,
-		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale), Format: r.Format, MixID: r.MixID}
+		VideoTakeID: r.VideoTakeID, SendID: r.SendID, Upscale: nullable(r.Upscale), Format: r.Format, MixID: r.MixID,
+		Save: r.save()}
+}
+
+// save is an export's Save to (API 1.170): gallery unless download; nil for other kinds.
+func (r mediaRow) save() *string {
+	if r.Kind != "export" {
+		return nil
+	}
+	if r.Save != nil && *r.Save == "download" {
+		return r.Save
+	}
+	gallery := "gallery"
+	return &gallery
 }
 
 // mediaCommand is cmd.media.job's data.
@@ -212,10 +226,10 @@ func insertMediaJob(ctx context.Context, tx pgx.Tx, j mediaRow, command mediaCom
 			MaxOpenMediaJobs), nil)
 	}
 	row, err := one[mediaRow](ctx, tx, `INSERT INTO media_jobs (id, owner_id, kind, host, env, timeline_id, timeline_name,
-		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings, mix_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) RETURNING `+mediaCols,
+		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings, mix_id, save)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING `+mediaCols,
 		j.ID, j.OwnerID, j.Kind, j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode,
-		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings, j.MixID)
+		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings, j.MixID, j.Save)
 	if err != nil || command.Kind == "" { // API 1.124: an export waiting for its upscales is sent when they end
 		return row, err
 	}
@@ -470,18 +484,19 @@ func (s *Service) ExportTimeline(ctx context.Context, caller common.Caller, id s
 		if err != nil {
 			return err
 		}
+		j.Save = body.Save
 		out, err = insertMediaJob(ctx, tx, j, command)
 		return err
 	})
 	if err != nil {
-		return out.dto(), err
+		return s.mediaDTO(out), err
 	}
 	for i := range runs {
 		if err := s.placeQueued(ctx, &runs[i]); err != nil {
-			return out.dto(), err
+			return s.mediaDTO(out), err
 		}
 	}
-	return out.dto(), nil
+	return s.mediaDTO(out), nil
 }
 
 // exportJob is the export of plan p (row's revision it planned) as job jobID: its row and its command.
@@ -539,7 +554,7 @@ func (s *Service) ListExports(ctx context.Context, caller common.Caller, id stri
 		rows, err := collect[mediaRow](ctx, tx, `SELECT `+mediaCols+` FROM media_jobs WHERE timeline_id = $1 AND kind = 'export'
 			ORDER BY created_at DESC, id LIMIT 20`, id)
 		for _, r := range rows {
-			out.Jobs = append(out.Jobs, r.dto())
+			out.Jobs = append(out.Jobs, s.mediaDTO(r))
 		}
 		return err
 	})
@@ -1153,22 +1168,9 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	if job.Kind == "mix" { // API 1.149
 		return storeMixTake(ctx, tx, job, id, r)
 	}
-	prefix := common.OwnerPrefix(job.OwnerID) + "exports/" + job.ID + "/"
+	prefix := exportPrefix(job)
 	v := r.Video
-	file, mime, title := "export.mp4", "video/mp4", deref(job.TimelineName)
-	var st struct { // API 1.140: ProRes writes export.mov (1.142: a mov container); the take's title is the settings' name
-		Video     string  `json:"video"`
-		Container string  `json:"container"`
-		Name      *string `json:"name"`
-	}
-	if len(job.Settings) > 0 && json.Unmarshal(job.Settings, &st) == nil {
-		if st.Container == "mov" || st.Container == "" && st.Video == "prores" {
-			file, mime = "export.mov", "video/quicktime"
-		}
-		if st.Name != nil {
-			title = *st.Name
-		}
-	}
+	file, mime, title := exportFile(job)
 	if !inside(r.Key, prefix, file) || v == nil || !inside(v.Poster.Key, prefix, ".poster.png") ||
 		v.Last == nil || !inside(v.Last.Key, prefix, ".last.png") {
 		return "", "the result is outside the job's prefix", nil
@@ -1183,15 +1185,47 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	}
 	export, _ := json.Marshal(map[string]any{"timeline_id": job.TimelineID, "timeline_name": job.TimelineName,
 		"revision": job.Revision, "job_id": job.ID, "mode": mode})
+	// API 1.170 Save to download: the take is made already deleted, so the take sweep removes its files after Grace;
+	// the job hands back the file's url meanwhile and no take id
+	download := deref(job.Save) == "download"
 	if _, err := tx.Exec(ctx, `INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, width, height, bytes,
-		etag, video, ready, export, thumb) VALUES ($1, $2, 'video', 'export', $3, $4, $12, $5, $6, $7, $8, $9, true, $10,
-		$11)`, id, job.OwnerID, title, r.Key, r.Width, r.Height, r.Bytes, r.Etag, v, export, thumb, mime); err != nil {
+		etag, video, ready, export, thumb, deleted_at) VALUES ($1, $2, 'video', 'export', $3, $4, $12, $5, $6, $7, $8, $9, true, $10,
+		$11, CASE WHEN $13 THEN clock_timestamp() END)`, id, job.OwnerID, title, r.Key, r.Width, r.Height, r.Bytes, r.Etag, v,
+		export, thumb, mime, download); err != nil {
 		return "", "", err
 	}
 	_, err := tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
 		SELECT $1, parent::uuid, $2, idx - 1 FROM jsonb_array_elements_text(coalesce($3::jsonb, '[]')) WITH ORDINALITY AS u(parent, idx)
 		ON CONFLICT DO NOTHING`, id, job.OwnerID, string(job.Parents))
+	if download {
+		return "", "", err
+	}
 	return id, "", err
+}
+
+// exportPrefix is an export job's output_prefix.
+func exportPrefix(job mediaRow) string {
+	return common.OwnerPrefix(job.OwnerID) + "exports/" + job.ID + "/"
+}
+
+// exportFile is an export's file name (under exportPrefix), its type and its take's title: API 1.140 ProRes writes
+// export.mov (1.142: a mov container); the title is the settings' name, else the sequence's.
+func exportFile(job mediaRow) (file, mime, title string) {
+	file, mime, title = "export.mp4", "video/mp4", deref(job.TimelineName)
+	var st struct {
+		Video     string  `json:"video"`
+		Container string  `json:"container"`
+		Name      *string `json:"name"`
+	}
+	if len(job.Settings) > 0 && json.Unmarshal(job.Settings, &st) == nil {
+		if st.Container == "mov" || st.Container == "" && st.Video == "prores" {
+			file, mime = "export.mov", "video/quicktime"
+		}
+		if st.Name != nil {
+			title = *st.Name
+		}
+	}
+	return file, mime, title
 }
 
 // resolveFrames replaces every frameRef {frame_of, at} in inputs (a re-render step's frame source, API 1.17) with the

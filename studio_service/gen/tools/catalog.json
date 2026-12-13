@@ -6294,7 +6294,7 @@
       "required": [
        "model"
       ],
-      "description": "Upscale the plan's below_canvas clips (below the output size) to the output size first, their takes replaced in one revision, then the export (the job waits queued meanwhile). model: auto (each shot its pick: Fast on LTX and Code shots, else Natural on a Mac, else Sharp), anime (Fast), general (Sharp), natural (Natural, Mac only), 3b or 7b (Best, slow, shots up to 20 s, 2048 a side). Omit = Off (a crisper resize). plan.upscales gives each choice's time or why it can't (helm mcp only)",
+      "description": "Upscale the plan's below_canvas clips (below the output size) to the output size first, their takes replaced in one revision, then the export (the job waits queued meanwhile). model: auto (each shot its pick: Fast on LTX and Code shots, else Natural on a Mac, else Sharp), anime (Fast), general (Sharp), natural (Natural, Mac only), 3b or 7b (Best, slow, shots up to 20 s, 2048 a side). Omit = Off (a crisper resize). plan.upscales gives each choice's time or why it can't",
       "properties": {
        "model": {
         "type": "string",
@@ -6311,6 +6311,14 @@
      },
      "plan_only": {
       "type": "boolean"
+     },
+     "save": {
+      "type": "string",
+      "enum": [
+       "gallery",
+       "download"
+      ],
+      "description": "from 1.170, Save to: gallery (absent) keeps a take; download: the file only, no take kept (the job's url, about an hour). helm mcp only, with out (the file saved there); the Assistant takes gallery only"
      },
      "out": {
       "type": "string",
@@ -6337,7 +6345,7 @@
      }
     }
    },
-   "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master: ProRes .mov) and fields to change (container: mp4 or mov). plan_only: only the plan. upscale: below-size shots first (omit = Off). out: wait up to 10 min and save the file there."
+   "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel, prores_master) and fields to change. plan_only: only the plan. upscale: below-size shots first (omit = Off). out: wait up to 10 min, save the file there. save download (with out): no take."
   },
   "try_timeline_edit": {
    "description": "Try edits on a sequence without saving: the result it would have (diff, warnings, the new timeline) or the op that fails and why. Then apply the same ops with edit_timeline.",

@@ -11,10 +11,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/helmstudio/helmgo/micro"
 
 	"github.com/helmstudio/studio_service/api/studio"
 	"github.com/helmstudio/studio_service/api/studio/message"
+	"github.com/helmstudio/studio_service/common"
 )
 
 func TestTimelineExportSettings(t *testing.T) {
@@ -140,6 +143,71 @@ func TestTimelineExportSettings(t *testing.T) {
 	}
 	_ = json.Unmarshal(raw, &out)
 	if r.Code != "" || out.Job["status"] != "queued" || out.Job["mode"] != "copy" || !strings.Contains(string(raw), `"settings":null`) {
+		t.Fatal(r)
+	}
+}
+
+// Save to (API 1.170, plan 82 section 9): download keeps no take (made already deleted), the job hands back the
+// file's url, take_id null, save on the job; the Assistant refuses download.
+func TestTimelineExportDownload(t *testing.T) {
+	e := setup(t)
+	group := &micro.NatsJetStreamGroup{}
+	studio.NewProjector(e.pool).MountMedia(group)
+	e.mediaHost(0)
+	a := e.clipTake(userA, 2, true, nil)
+	tl := e.call(userA, "POST", "/v1/studio/timelines", map[string]any{"take_ids": []string{a}, "name": "Fox"}, 201)
+	base := "/v1/studio/timelines/" + tl["id"].(string)
+	if out := e.call(userA, "POST", base+"/export", map[string]any{"revision": 1, "save": "disk"}, 422); out["detail"] != "save must be gallery or download" {
+		t.Fatal(out)
+	}
+	job := e.call(userA, "POST", base+"/export", map[string]any{"revision": 1, "save": "download"}, 202)
+	jobID := job["id"].(string)
+	if job["save"] != "download" || job["url"] != nil {
+		t.Fatal(job)
+	}
+	e.relay()
+	prefix := "u/" + userA + "/exports/" + jobID + "/"
+	frame := func(name string) map[string]any {
+		return map[string]any{"key": prefix + name, "width": 256, "height": 128, "bytes": 9}
+	}
+	e.media(group, userA, jobID, "status", 1, map[string]any{"status": "succeeded", "encoder": "libx264", "result": map[string]any{
+		"key": prefix + "export.mp4", "width": 256, "height": 128, "bytes": 9000000, "mode": "copy",
+		"video": map[string]any{"duration_s": 2, "fps": 24, "frames": 48, "has_audio": true,
+			"poster": frame("export.poster.png"), "last": frame("export.last.png")}}})
+	got := e.call(userA, "GET", "/v1/studio/media-jobs/"+jobID, nil, 200)
+	url, _ := got["url"].(string)
+	if got["status"] != "succeeded" || got["take_id"] != nil || got["save"] != "download" ||
+		!strings.Contains(url, "/files/"+prefix+"export.mp4?") {
+		t.Fatal(got)
+	}
+	var deleted int
+	if err := common.System(t.Context(), e.pool, func(tx pgx.Tx) error {
+		return tx.QueryRow(t.Context(), `SELECT count(*) FROM takes WHERE key = $1 AND deleted_at IS NOT NULL`,
+			prefix+"export.mp4").Scan(&deleted)
+	}); err != nil || deleted != 1 {
+		t.Fatal(deleted, err)
+	}
+	list := e.call(userA, "GET", base+"/exports", nil, 200)["jobs"].([]any)
+	if l := list[0].(map[string]any); l["url"] != url || l["save"] != "download" {
+		t.Fatal(list)
+	}
+	// past the hour the sweep took the file: no url
+	if err := common.System(t.Context(), e.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(t.Context(), `UPDATE media_jobs SET finished_at = now() - interval '2 hours' WHERE id = $1`, jobID)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.call(userA, "GET", "/v1/studio/media-jobs/"+jobID, nil, 200); got["url"] != nil {
+		t.Fatal(got)
+	}
+
+	e.assistantOn()
+	thread := e.call(userA, "POST", "/v1/studio/assistant/threads", map[string]any{"client_id": tabA}, 201)["id"].(string)
+	raw, _ := json.Marshal(map[string]any{"timeline_id": tl["id"], "save": "download"})
+	r := e.service.Tool(context.Background(), &message.ToolsRequest{OwnerID: userA, ThreadID: thread, CallID: thread + ":1:1",
+		Tool: "export_timeline", Args: raw})
+	if r.Code != "invalid" || r.Error != "args: save download is helm mcp only" {
 		t.Fatal(r)
 	}
 }

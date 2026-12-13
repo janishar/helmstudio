@@ -426,6 +426,7 @@ type TimelineExportCreate struct {
 	Host     *string                  `json:"host"`
 	Upscale  *ExportUpscale           `json:"upscale"`  // API 1.124: Upscale them first
 	Settings *timeline.ExportSettings `json:"settings"` // API 1.140: presets and the dialog's chips
+	Save     *string                  `json:"save"`     // API 1.170: gallery (absent) or download
 }
 
 // ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3); from 1.170 the Upscale card's choice
@@ -443,6 +444,8 @@ func (b *TimelineExportCreate) Validate() string {
 		return "host must be a host name"
 	case b.Upscale != nil && b.Upscale.Model != "auto" && !slices.Contains(UpscaleModels, b.Upscale.Model):
 		return "upscale.model must be auto, anime, general, natural, 3b or 7b"
+	case b.Save != nil && *b.Save != "gallery" && *b.Save != "download":
+		return "save must be gallery or download"
 	case b.Settings != nil:
 		return b.Settings.Check()
 	}
@@ -689,6 +692,7 @@ type MediaJob struct {
 	MixID        *string         `json:"mix_id,omitempty"`        // API 1.149, mix only
 	URL          *string         `json:"url,omitempty"`           // API 1.149, a mix's stems: stems.zip signed once made
 	TakeIDs      []string        `json:"take_ids,omitempty"`      // API 1.154, a mix's send or takes: its stem takes
+	Save         *string         `json:"save,omitempty"`          // API 1.170, export only: gallery or download
 }
 
 // MediaJobList is GET …/exports.

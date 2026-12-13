@@ -287,7 +287,7 @@ func (s *Service) exportUpscales(ctx context.Context, tx pgx.Tx, caller common.C
 	parents, _ := json.Marshal([]string{})
 	job, err := insertMediaJob(ctx, tx, mediaRow{ID: utility.NewID(), OwnerID: caller.ID, Kind: "export", Host: p.env.Host,
 		Env: p.env.Env, TimelineID: &row.ID, TimelineName: &row.Name, Revision: &row.Revision, Parents: parents, Upscale: raw,
-		Settings: settingsJSON(p.rules.Settings)},
+		Settings: settingsJSON(p.rules.Settings), Save: body.Save},
 		mediaCommand{}) // not sent: chainExport sends it
 	return job, runs, err
 }
