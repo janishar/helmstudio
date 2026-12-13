@@ -11,7 +11,7 @@ change the length again what will happen to older clip" (answered in §2, Length
 release row, the board [SlowmoFill](../mock/SlowmoFill.dc.html) (SF1-SF10) and the design system. No service code until
 the owner approves the frames.
 
-**Status:** Approved (owner, 2026-12-13: "Approve, build"); building on feat/slowmo (P1-P5, P6's design system and boards; P0 waits for the weights download yes).
+**Status:** Approved (owner, 2026-12-13: "Approve, build"); built on feat/slowmo (P1-P5, P6's design system and boards; P0 waits for the weights download yes; the full suite and the dev user test not run yet).
 
 **Verdict.** When a video clip is made slower, a popup asks how to fill the new frames: **Repeat frames** (today),
 **RIFE** (the default, preselected) or **GIMM-VFI** (Best). A model pick renders the slowed span as a **fill
