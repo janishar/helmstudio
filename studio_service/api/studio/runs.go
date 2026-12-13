@@ -341,6 +341,9 @@ func (s *Service) DeleteRun(ctx context.Context, caller common.Caller, runID str
 // cancelRun stops an open run locked in tx: never sent (not released, or its command still in the outbox) is
 // cancelled at once; otherwise it is marked and its id written to the KV cancels before the mark commits.
 func (s *Service) cancelRun(ctx context.Context, tx pgx.Tx, run model.Run) (model.Run, error) {
+	if err := fillCancelled(ctx, tx, run); err != nil { // API 1.168: a stopped Slow-mo fill's clips go back to Original
+		return run, err
+	}
 	tag, err := tx.Exec(ctx, `DELETE FROM outbox WHERE job_id = $1`, run.ID)
 	if err != nil {
 		return run, err

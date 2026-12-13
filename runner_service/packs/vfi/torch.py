@@ -72,16 +72,19 @@ def rate(fps: float) -> str:
 
 
 def decode(path: Path, start: float, end: float, w: int, h: int) -> np.ndarray:
-    """The span's frames as uint8 RGB (n, h, w, 3), at the take's own frame rate."""
-    argv = ["ffmpeg", "-v", "error", "-nostdin", "-ss", f"{start:.6f}", "-i", str(path), "-t", f"{end - start:.6f}",
-            "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]  # fmt: skip
+    """The span's frames as uint8 RGB (n, h, w, 3), at the take's own frame rate, memory-mapped from a raw file beside
+    `path`: a 20 s 4K span is ~15 GB, so it stays on disk and only the frames read are paged in. ponytail: a temp file
+    as big as the span; stream two frames at a time from ffmpeg if disk ever runs short."""
+    raw = path.with_suffix(".rgb")
+    argv = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", f"{start:.6f}", "-i", str(path), "-t", f"{end - start:.6f}",
+            "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", str(raw)]  # fmt: skip
     r = subprocess.run(argv, capture_output=True, check=False, timeout=600)
     if r.returncode != 0:
         raise RunError(f"decoding the take failed: {media.last_line(r.stderr.decode(errors='replace'))}")
-    clip = np.frombuffer(r.stdout, np.uint8)
-    if clip.size == 0 or clip.size % (w * h * 3):
+    size = raw.stat().st_size if raw.exists() else 0
+    if size == 0 or size % (w * h * 3):
         raise RunError("decoding the take failed: no whole frames in the span")
-    return clip.reshape(-1, h, w, 3)
+    return np.memmap(raw, np.uint8, "r").reshape(-1, h, w, 3)
 
 
 def interpolate(net, a: np.ndarray, b: np.ndarray, t: float, scale: float, device) -> np.ndarray:
@@ -112,7 +115,7 @@ def fill(ctx, params: dict, inputs: dict) -> dict:
         except media.MediaError as e:
             raise RunError(f"{ctx.node}: the take cannot be read: {e}") from None
         w, h = stream["width"], stream["height"]
-        ctx.progress(1, 1, "decoding", "decode")
+        ctx.progress(0, frames, "decoding", "decode")  # 0%: only the fill phase moves the bar
         clip = decode(tmp / "in.mp4", start, end, w, h)
         scale = {"full": 1.0, "half": 0.5}.get(params["scale"], 0.5 if max(w, h) > HALF_ABOVE else 1.0)
         argv = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}",
@@ -126,7 +129,7 @@ def fill(ctx, params: dict, inputs: dict) -> dict:
                 frame = clip[a] if t == 0 else interpolate(net, clip[a], clip[b], t, scale, ctx.device)
                 enc.stdin.write(np.ascontiguousarray(frame).tobytes())
                 ctx.progress(k + 1, frames, "filling", "fill")
-            ctx.progress(1, 1, "encoding", "encode")
+            ctx.progress(frames, frames, "encoding", "encode")
             enc.stdin.close()
             err = enc.stderr.read().decode(errors="replace")
             if enc.wait(timeout=600) != 0:

@@ -75,6 +75,7 @@ type SlowmoFill struct {
 	Error    *string  `json:"error"`
 	Current  bool     `json:"current"`
 	Used     bool     `json:"used"`
+	Uses     int      `json:"uses"` // clips and blocks of the caller playing it, in any sequence or board
 	Bytes    int64    `json:"bytes"`
 }
 

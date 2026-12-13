@@ -284,3 +284,20 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 17. **Live progress** comes from the sequence's session events (fill runs run in it) and the 3 s reload while a fill
     waits or renders; on a board, a fill run counts as going (the board is read again until it lands; Stop runs stops
     it too).
+18. **Review fixes (2026-12-13).** Stop (any cancel of a fill run) puts its clips and blocks back on Original
+    (`frames` removed, a studio revision), so a later edit never starts it again. A fill version is refused as a
+    source (`Not a video`): fills never stack, also through a clip replaced with one. GIMM-VFI is greyed `Not in this
+    build` in the popup until its code is vendored. When the plan call fails (`Over 20 s`…) both model cards are
+    greyed with its reason and Repeat frames is picked.
+19. **Versions stay reachable**: `fills` lists every V1 video clip's and video block's versions, slowed or not, so
+    Delete unused works after a drag back to 1× or a speed removed; picking a version sets `speed: fill` again.
+    Deleting an **original** deletes its fill versions with it (they can never play again), not a Storage row.
+20. **Retry for agents**: an `edits` op that names a model in `frames` tries a failed key again (no new tool); the
+    menu's Try again stays the route.
+21. **Magic drops `frames`** on an edit that leaves a shot at or above 1× (as the Timeline's normalize, decision 3).
+22. **Dry runs show the estimate**: `try_timeline_edit` / `try_board_edit` add `<id>: slow-mo RIFE renders N frames,
+    ~20 s` per run the edit would start.
+23. **Used by N** counts every sequence and board: `SlowmoFill.uses`, counted by studio.
+24. **The vfi stage memory-maps the decoded span** from a raw temp file (a 20 s 4K span is ~15 GB): RAM holds only
+    the frames read; peak_gb drops its decoded-frames term. Decode reports 0% (the bar moves only in Fill).
+25. **Not a video** shows greyed on Timeline image and slot clips and Magic image blocks (SF5B).

@@ -14,6 +14,7 @@
    "error": null,
    "current": true,
    "used": true,
+   "uses": 1,
    "bytes": 4000000
   },
   {
@@ -30,6 +31,7 @@
    "error": null,
    "current": false,
    "used": false,
+   "uses": 0,
    "bytes": 0
   }
  ],
@@ -48,6 +50,7 @@
    "error": "Out of memory",
    "current": true,
    "used": false,
+   "uses": 0,
    "bytes": 0
   }
  ]

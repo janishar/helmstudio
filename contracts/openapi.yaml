@@ -1579,13 +1579,13 @@ paths:
       description: |
         From 1.168 (contracts/README.md, Slow-mo; plan 79). The take is the original (a fill version is 422 `Not a
         video`). With `plan: true` → 200 FillPlan (nothing is run): each model's estimate and why it cannot run
-        (`Not downloaded`, `Runner off`). Without → 202 Run of the fill workflow (`fill`, the vfi pack's; else the
+        (`Not downloaded`, `Runner off`, `Not in this build`). Without → 202 Run of the fill workflow (`fill`, the vfi pack's; else the
         fake `echo-fill`) in the sequence's or board's session when one is named, else the take's, else the caller's
         newest; its take is a fill version: `fill_of` the take, `fill` the span, model, frames and fps, video only,
         hidden from the Gallery's grid. An edit that sets a clip's or block's `frames` starts this run itself; this
         route is the Assistant's and the menu's Try again. 404 the take, sequence or board unknown, another user's,
         deleted or not ready; 409 `No slow-mo model: Models`, `Can't fill: no runner that can fill is on; start the
-        Mac's runner and ask again.`, `open Create once first: Slow-mo needs a session`; 422 `Not a video`, `Over 20
+        Mac's runner and ask again.`, `GIMM-VFI is not in this build yet`, `open Create once first: Slow-mo needs a session`; 422 `Not a video`, `Over 20
         s`, `in and out are outside the take`, `Not slower: frames must be more than the span's own`.
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       requestBody:
@@ -9908,7 +9908,7 @@ components:
         seconds: {type: number, minimum: 0, description: 'the estimate (contracts/README.md, Slow-mo: estimates; estimates until the Mac is measured)'}
         peak_gb: {type: number, minimum: 0}
         present: {type: boolean, description: 'its weights are on a host'}
-        reason: {type: [string, 'null'], description: 'why it cannot run now, the popup''s words: `Not downloaded`, `Runner off`, `NVIDIA only`; null when it can'}
+        reason: {type: [string, 'null'], description: 'why it cannot run now, the popup''s words: `Not downloaded`, `Runner off`, `NVIDIA only`, `Not in this build`; null when it can'}
     FillPlan:
       type: object
       additionalProperties: false
@@ -9928,7 +9928,7 @@ components:
     SlowmoFill:
       type: object
       additionalProperties: false
-      required: [take_id, run_id, model, rate, in, out, frames, fps, state, progress, error, current, used, bytes]
+      required: [take_id, run_id, model, rate, in, out, frames, fps, state, progress, error, current, used, uses, bytes]
       description: 'from 1.168: a fill version of a clip''s or block''s take, or the run making one for it (contracts/README.md, Slow-mo: versions)'
       properties:
         take_id: {type: [string, 'null'], format: uuid, description: 'the fill version; null while its run is waiting, running or failed'}
@@ -9944,11 +9944,12 @@ components:
         error: {type: [string, 'null'], description: 'failed: why, in plain words (`Out of memory`, `Model missing`)'}
         current: {type: boolean, description: 'this clip''s or block''s own key (its `frames`, span, length and fps): the one it plays, or renders for it'}
         used: {type: boolean, description: 'a ready one some clip or block of the caller plays (Delete unused keeps it)'}
+        uses: {type: integer, minimum: 0, description: 'a ready one: how many clips and blocks of the caller play it, in any sequence or board (Delete version… names them)'}
         bytes: {type: integer, minimum: 0, description: 'a ready one''s size; 0 otherwise'}
     SlowmoFills:
       type: object
       additionalProperties: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/SlowmoFill'}}
-      description: 'from 1.168, by clip or block id: each slowed video clip''s or block''s fill versions of its take (newest first) and its own run; a clip without any is left out'
+      description: 'from 1.168, by clip or block id: each video clip''s or block''s fill versions of its take (newest first; listed while it is not slowed too, so Delete unused stays reachable) and its own run; a clip without any is left out'
 
     # ---------------------------------------------------------- studio: storage (1.167, plan 78)
     Storage:

@@ -1582,7 +1582,8 @@ original take. The original always stays the clip's `take_id`; every fill render
   original plays, nothing deleted) and it is `frames_clip` on any other clip; the `set` op that sets it on a V1 video
   clip it leaves not slowed is the edit error `frames_clip`. Split, trim, roll, slide and replace carry it as they
   carry `speed`. A Magic block: on a video block only (else 422 `blocks[<i>]: frames is for video blocks`); it plays a
-  fill only while its fill rate (its shown take's seconds ÷ its own) is below 1. Send carries it onto the V1 clip.
+  fill only while its fill rate (its shown take's seconds ÷ its own) is below 1; an edit that leaves it at or above 1
+drops it, as the Timeline's normalize does. Send carries it onto the V1 clip.
 - **A fill version** is a take made by a fill workflow (`fill`, the vfi pack's; the fake `echo-fill`): `fill_of` its
   original (the stage's `source`) and `fill` its key `{model, in, out, frames, fps}`: the source span in..out
   rendered to exactly `frames` frames at `fps`, video only (no sound: the clip's sound stays the original's, retimed
@@ -1597,23 +1598,29 @@ original take. The original always stays the clip's `take_id`; every fill render
 - **The run** (an ordinary run of the fill workflow, so the queue, progress and Stop are today's): after a sequence
   or board write is stored (`edits`, the whole document, undo, redo, restore, Send), studio starts one for each clip
   or block with a model in `frames` whose key has no ready version, no queued or running run and no failed run
-  (Try again is the route below); in the sequence's or board's session. A span over 20 s or a model that cannot run
-  starts nothing (the clip plays repeated frames).
-- **Answers**: `Timeline.fills` and `MagicBoard.fills` (SlowmoFills, by clip or block id): for each slowed video clip
-  or block with a take, every fill version of its take (newest first) with `{take_id, run_id, model, rate, in, out,
-  frames, fps, state (ready | waiting | running | failed), progress, error, current, used, bytes}` and its own run
-  while it waits, runs or failed; `current` marks its own key, `used` a ready one some clip or block of the caller
-  plays. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
+  (Try again is the route below; an `edits` op that names a model in `frames` again also tries a failed key again);
+  in the sequence's or board's session. A span over 20 s or a model that cannot run starts nothing (the clip plays
+  repeated frames). A dry run (`dry_run`) adds a warning per run it would start: `<clip or block id>: slow-mo RIFE
+  renders 240 frames, ~20 s`. **Stop** (`POST /v1/studio/runs/{id}/cancel`, any cancel) of a fill run puts the clips
+  and blocks it rendered for back on Original (`frames` removed, a studio revision), unless a ready version of its
+  key already plays. A fill version is not a source: the route and the runs refuse it (`Not a video`).
+- **Answers**: `Timeline.fills` and `MagicBoard.fills` (SlowmoFills, by clip or block id): for each V1 video clip
+  or video block with a take (slowed or not, so Delete unused stays reachable), every fill version of its take
+  (newest first) with `{take_id, run_id, model, rate, in, out, frames, fps, state (ready | waiting | running |
+  failed), progress, error, current, used, uses, bytes}` and, while slowed, its own run while it waits, runs or
+  failed; `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
 - **The route** `POST /v1/studio/takes/{take_id}/fill` FillRequest `{model, in, out, frames, fps, plan, timeline_id
   | board_id}`: with `plan: true` → 200 FillPlan `{frames, models: [rife, gimm]}`, each `{model, seconds, peak_gb,
-  present, reason}` (`Not downloaded`, `Runner off`; null when it can run); without → 202 Run. 404, 409 and 422 as
+  present, reason}` (`Not downloaded`, `Runner off`, `Not in this build` (GIMM-VFI until its code is vendored); null
+  when it can run); without → 202 Run. 404, 409 and 422 as
   openapi says (`Not a video`, `Over 20 s`, `Not slower: frames must be more than the span's own`).
 - **Estimates** (estimate until plan 79's P0 measures the Mac; fitted to the board's ~20 s and ~3 min for a 5 s
   864×480 shot at 0.5×): RIFE `5 + 0.15 × MP × frames` s, peak `1.5 + 0.6 × MP` GB; GIMM-VFI `10 + 1.7 × MP ×
   frames` s, peak `3 + 2.5 × MP` GB (MP of the take's own size, frames the version's).
 - **Delete**: a fill version deletes as a take (`DELETE /v1/studio/takes/{take_id}`); in the same transaction every
   clip and block that played it and has no other ready version of its key goes back to Original (`frames` removed,
-  a studio revision of each sequence and board). **Delete unused**: `DELETE /v1/studio/takes/{take_id}/fills?unused=true`
+  a studio revision of each sequence and board). Deleting an **original** deletes its fill versions with it.
+  **Delete unused**: `DELETE /v1/studio/takes/{take_id}/fills?unused=true`
   on the original soft-deletes each of its fill versions no clip or block plays → `{deleted, bytes}`.
 - **Export** reads a ready fill version 1:1 for the clip's picture (no retime, no fps resampling), the sound from the
   original as before; a clip whose fill is not ready exports repeated frames.

@@ -100,7 +100,48 @@ def test_frames_is_for_a_slowed_video_clip(api):
         api, tl, {"op": "set", "clip": clip, "speed": "fill", "hold": 2 * d, "frames": "gimm"}
     )
     back = edit(api, tl, {"op": "set", "clip": clip, "hold": d})  # 1×: the original plays
-    assert "frames" not in back["tracks"][0]["clips"][0] and clip not in back.get("fills", {})
+    assert "frames" not in back["tracks"][0]["clips"][0]
+    assert not any(f["current"] for f in back.get("fills", {}).get(clip, []))
+
+
+def test_stop_retry_and_versions_of_a_clip_not_slowed(api):
+    take = small_take(api)
+    tl, clip, d = sequence(api, take)
+    slow = {"op": "set", "clip": clip, "speed": "fill", "hold": 2 * d, "frames": "rife"}
+    dry = ok(
+        api.post(
+            f"{STUDIO}/timelines/{tl['id']}/edits",
+            json={"base_revision": tl["revision"], "ops": [slow], "dry_run": True},
+        )
+    )
+    assert any(w.startswith(f"{clip}: slow-mo RIFE renders") for w in dry["warnings"]), dry
+
+    # Stop: the run ends and the clip stays on Original; later edits start nothing
+    tl = edit(api, tl, slow)
+    (f,) = tl["fills"][clip]
+    ok(api.post(f"{STUDIO}/runs/{f['run_id']}/cancel"), 202)
+    now = ok(api.get(f"{STUDIO}/timelines/{tl['id']}"))
+    assert "frames" not in now["tracks"][0]["clips"][0] and not now.get("fills", {}).get(clip)
+    now = edit(api, now, {"op": "set", "clip": clip, "fit": "crop"})
+    assert not now.get("fills", {}).get(clip)
+
+    # naming frames again renders; a fill version is never filled again (fills never stack)
+    tl = ready(api, edit(api, now, {"op": "set", "clip": clip, "frames": "rife"})["id"], clip)
+    (f,) = tl["fills"][clip]
+    fill = f["take_id"]
+    assert f["uses"] == 1
+    r = api.post(
+        f"{STUDIO}/takes/{fill}/fill",
+        json={"in": 0, "out": d, "frames": round(4 * d * 24), "fps": 24, "model": "rife"},
+    )
+    assert r.status_code == 422 and r.json()["detail"] == "Not a video", r.text
+
+    # back to 1×: its versions stay listed (Delete unused reachable); the original's delete takes them along
+    back = edit(api, tl, {"op": "set", "clip": clip, "hold": d})
+    (f,) = back["fills"][clip]
+    assert f["take_id"] == fill and not f["current"] and not f["used"] and f["uses"] == 0
+    assert api.delete(f"{STUDIO}/takes/{take}").status_code == 204
+    assert api.get(f"{STUDIO}/takes/{fill}").status_code == 404
 
 
 def test_the_fill_route_plans_runs_and_refuses(api, api_b):

@@ -69,11 +69,17 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 		}
 		out = dto.TimelineEditResult{Revision: row.Revision, DryRun: body.DryRun, Diff: timeline.DiffDocs(before, doc),
 			Warnings: warnings}
+		retry := framesNamed(body.Ops)
 		if body.DryRun {
-			row.Doc, _ = json.Marshal(clean(doc, &stored)) // what it would be: nothing is written
+			row.Doc, _ = json.Marshal(clean(doc, &stored))                                 // what it would be: nothing is written
+			more, err := s.fillWarnings(ctx, tx, caller, timelineWants(doc, rules), retry) // API 1.168: its slow-mo
+			if err != nil {
+				return err
+			}
+			out.Warnings = append(out.Warnings, more...)
 		} else if err := storeUser(ctx, tx, &row, doc, userWrite(caller, opsSummary(body.Ops, stored.Target, doc.Target))); err != nil {
 			return err
-		} else if err := s.startTimelineFills(ctx, tx, caller, &row); err != nil { // API 1.168: Slow-mo
+		} else if err := s.startTimelineFills(ctx, tx, caller, &row, retry...); err != nil { // API 1.168: Slow-mo
 			return err
 		} else if err := askTimelineName(ctx, tx, s.registry, s.remoteOn, &row); err != nil {
 			return err
@@ -373,4 +379,16 @@ func (s *Service) TimelineFrame(ctx context.Context, caller common.Caller, id st
 		return nil
 	})
 	return out, err
+}
+
+// framesNamed are the clips whose set op names a fill model (API 1.168): their failed fill is tried again.
+func framesNamed(ops []timeline.Op) []string {
+	var out []string
+	for _, op := range ops {
+		var m string
+		if raw, ok := op.Set["frames"]; ok && op.Op == "set" && json.Unmarshal(raw, &m) == nil && slices.Contains(fillModels, m) {
+			out = append(out, op.Clip)
+		}
+	}
+	return out
 }

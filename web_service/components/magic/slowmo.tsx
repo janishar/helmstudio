@@ -113,6 +113,14 @@ export function useBlockSlowmo({
 
   /** The block menu's Slow-mo › (SF5, SF5B, SF7B), on a video shot. */
   const menuItem = (b: Block): MenuItem | null => {
+    if (b.kind === "image")
+      return {
+        id: "block.slowmo",
+        label: "Slow-mo",
+        icon: Clock as LucideIcon,
+        off: "Not a video",
+        items: [],
+      };
     if (b.kind !== "video") return null;
     const t = shown(b, takes);
     const list = fills[b.id] ?? [];
@@ -178,9 +186,7 @@ export function useBlockSlowmo({
         label: "Delete version…",
         danger: true,
         onPick: () => {
-          const used = Object.values(fills).filter((l) =>
-            l.some((f) => f.current && f.take_id === own.take_id),
-          ).length;
+          const used = own.uses; // every sequence and board, counted by studio
           setConfirm({
             title: `Delete ${versionName(own)}?`,
             line: `Used by ${used} shot${used === 1 ? "" : "s"}`,

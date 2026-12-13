@@ -643,7 +643,7 @@
            "gimm",
            null
           ],
-          "description": "from 1.168, a video block slowed by speed fill (its shown take shorter than the block): rife or gimm renders a fill version of the take after the edit is stored; repeat or null: frames repeated"
+          "description": "from 1.168, a video block slowed by speed fill (its shown take shorter than the block): rife or gimm renders a fill version of the take after the edit is stored (a dry run says the estimate; naming it again tries a failed fill again); repeat or null: frames repeated"
          },
          "mute": {
           "type": [
@@ -6702,7 +6702,7 @@
             "gimm",
             null
            ],
-           "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored; repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
+           "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored (a dry run says the estimate; naming it again tries a failed fill again); repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
           }
          }
         },
@@ -7614,7 +7614,7 @@
             "gimm",
             null
            ],
-           "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored; repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
+           "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored (a dry run says the estimate; naming it again tries a failed fill again); repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
           }
          }
         },

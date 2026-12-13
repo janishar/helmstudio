@@ -1429,13 +1429,13 @@ export interface paths {
          * Slow-mo: a span of a video take rendered to more frames with RIFE or GIMM-VFI (a fill version); plan: true for the estimates
          * @description From 1.168 (contracts/README.md, Slow-mo; plan 79). The take is the original (a fill version is 422 `Not a
          *     video`). With `plan: true` → 200 FillPlan (nothing is run): each model's estimate and why it cannot run
-         *     (`Not downloaded`, `Runner off`). Without → 202 Run of the fill workflow (`fill`, the vfi pack's; else the
+         *     (`Not downloaded`, `Runner off`, `Not in this build`). Without → 202 Run of the fill workflow (`fill`, the vfi pack's; else the
          *     fake `echo-fill`) in the sequence's or board's session when one is named, else the take's, else the caller's
          *     newest; its take is a fill version: `fill_of` the take, `fill` the span, model, frames and fps, video only,
          *     hidden from the Gallery's grid. An edit that sets a clip's or block's `frames` starts this run itself; this
          *     route is the Assistant's and the menu's Try again. 404 the take, sequence or board unknown, another user's,
          *     deleted or not ready; 409 `No slow-mo model: Models`, `Can't fill: no runner that can fill is on; start the
-         *     Mac's runner and ask again.`, `open Create once first: Slow-mo needs a session`; 422 `Not a video`, `Over 20
+         *     Mac's runner and ask again.`, `GIMM-VFI is not in this build yet`, `open Create once first: Slow-mo needs a session`; 422 `Not a video`, `Over 20
          *     s`, `in and out are outside the take`, `Not slower: frames must be more than the span's own`.
          */
         post: operations["studioFill"];
@@ -10226,7 +10226,7 @@ export interface components {
             peak_gb: number;
             /** @description its weights are on a host */
             present: boolean;
-            /** @description why it cannot run now, the popup's words: `Not downloaded`, `Runner off`, `NVIDIA only`; null when it can */
+            /** @description why it cannot run now, the popup's words: `Not downloaded`, `Runner off`, `NVIDIA only`, `Not in this build`; null when it can */
             reason: string | null;
         };
         /** @description from 1.168: POST …/takes/{take_id}/fill with plan: true */
@@ -10269,10 +10269,12 @@ export interface components {
             current: boolean;
             /** @description a ready one some clip or block of the caller plays (Delete unused keeps it) */
             used: boolean;
+            /** @description a ready one: how many clips and blocks of the caller play it, in any sequence or board (Delete version… names them) */
+            uses: number;
             /** @description a ready one's size; 0 otherwise */
             bytes: number;
         };
-        /** @description from 1.168, by clip or block id: each slowed video clip's or block's fill versions of its take (newest first) and its own run; a clip without any is left out */
+        /** @description from 1.168, by clip or block id: each video clip's or block's fill versions of its take (newest first; listed while it is not slowed too, so Delete unused stays reachable) and its own run; a clip without any is left out */
         SlowmoFills: {
             [key: string]: components["schemas"]["SlowmoFill"][];
         };

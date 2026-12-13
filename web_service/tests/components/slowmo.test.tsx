@@ -75,6 +75,19 @@ describe("the popup", () => {
     expect(screen.getByRole("link", { name: "Models" })).toBeTruthy();
   });
 
+  it("greys both models with the plan's refusal and starts on Repeat frames", async () => {
+    answer("POST", {
+      "/v1/studio/takes/{take_id}/fill": () => ({ status: 422, error: { detail: "Over 20 s" } }),
+    });
+    const done = vi.fn();
+    render(<SlowmoDialog ask={ask()} onCancel={() => undefined} onDone={done} />);
+    await waitFor(() => expect(screen.getAllByText("Over 20 s")).toHaveLength(2));
+    expect(radios().map((r) => r.getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    fireEvent.click(radios()[1]);
+    fireEvent.click(screen.getByRole("button", { name: "Fill" }));
+    expect(done).toHaveBeenCalledWith({ group: "slowmo", pick: "repeat" });
+  });
+
   it("asks Slow-mo or Keep on a plain drag: the other is Done, nothing filled (SF10)", async () => {
     answer("POST", { "/v1/studio/takes/{take_id}/fill": () => ({ data: plan() }) });
     const done = vi.fn();
@@ -100,6 +113,7 @@ const fill = (over: Partial<Fill>): Fill => ({
   error: null,
   current: true,
   used: false,
+  uses: 0,
   bytes: 0,
   ...over,
 });

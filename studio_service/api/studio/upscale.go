@@ -50,6 +50,7 @@ type upscaleTake struct {
 	Width, Height int
 	Frames        int
 	Seconds       float64
+	Workflow      string // what made it (made_with's workflow_id; "" for an upload)
 }
 
 func readUpscaleTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (upscaleTake, error) {
@@ -57,9 +58,9 @@ func readUpscaleTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (up
 	var w, h *int
 	err := tx.QueryRow(ctx, `SELECT kind, session_id::text, title, width, height, coalesce((video->>'frames')::int,
 		round((video->>'duration_s')::float8 * coalesce((video->>'fps')::float8, 24))::int, 0),
-		coalesce((video->>'duration_s')::float8, 0)
+		coalesce((video->>'duration_s')::float8, 0), coalesce(made_with->>'workflow_id', '')
 		FROM takes WHERE id = $1 AND owner_id = $2 AND deleted_at IS NULL AND ready`, takeID, ownerID).
-		Scan(&t.Kind, &t.SessionID, &t.Title, &w, &h, &t.Frames, &t.Seconds)
+		Scan(&t.Kind, &t.SessionID, &t.Title, &w, &h, &t.Frames, &t.Seconds, &t.Workflow)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return t, errNotFound
 	}

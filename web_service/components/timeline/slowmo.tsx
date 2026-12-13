@@ -154,7 +154,17 @@ export function useSlowmo({
 
   /** The clip menu's Slow-mo › (SF5, SF5B, SF7B). */
   const menuItem = (c: Clip, off?: string): Item => {
-    if (!base || !tl || kindOf(c, facts) !== "video" || !c.take_id || c.offline) return null;
+    if (!base || !tl) return null;
+    const kind = kindOf(c, facts);
+    if (kind === "image" || kind === "slot")
+      return {
+        id: "clip.slowmo",
+        label: "Slow-mo",
+        icon: Clock as LucideIcon,
+        off: "Not a video",
+        items: [],
+      };
+    if (kind !== "video" || !c.take_id || c.offline) return null;
     const g = new Grid(base.target);
     const fills: Fill[] = tl.fills?.[c.id] ?? [];
     const own = fills.find((f) => f.current);
@@ -179,7 +189,8 @@ export function useSlowmo({
         checked: f.current,
         off: same(f) ? undefined : "Another part of the take",
         // a version made at another rate restores the length it was made for
-        onPick: () => commit({ op: "set", clip: c.id, hold: g.s(f.frames), frames: f.model }),
+        onPick: () =>
+          commit({ op: "set", clip: c.id, speed: "fill", hold: g.s(f.frames), frames: f.model }),
       })),
       "-",
       own?.state === "waiting" || own?.state === "running"
@@ -212,9 +223,7 @@ export function useSlowmo({
         label: "Delete version…",
         danger: true,
         onPick: () => {
-          const used = Object.values(tl.fills ?? {}).filter((l) =>
-            l.some((f) => f.current && f.take_id === own.take_id),
-          ).length;
+          const used = own.uses; // every sequence and board, counted by studio
           setConfirm({
             title: `Delete ${versionName(own)}?`,
             line: `Used by ${used} clip${used === 1 ? "" : "s"}`,

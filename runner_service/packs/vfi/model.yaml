@@ -62,8 +62,8 @@ stages:
     phases: [{id: load, label: Load model}, {id: decode, label: Decode}, {id: fill, label: Fill},
              {id: encode, label: Encode}]
     # estimate until plan 79's P0: RIFE's peak at the take's size (GIMM's is studio's: the stage cannot see the
-    # variant); the decoded span is held as uint8 frames
-    peak_gb: "1.5 + 0.6 * mp + 3 * mp * frames / 1000"
+    # variant); the decoded span is memory-mapped from disk, not held
+    peak_gb: "1.5 + 0.6 * mp"
 
 # The assistant's recipes (API 1.71): the Assistant slows a clip with frames on the edit ops, not this workflow
 recipes:

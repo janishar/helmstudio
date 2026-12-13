@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"math"
 	"slices"
@@ -72,6 +73,9 @@ func (s *Service) fillPick(m string) (registry.Workflow, string, string) {
 		if i < 0 {
 			continue
 		}
+		if _, real := templates[i].Nodes["model"]; real && m == "gimm" { // decision 8: its code is not vendored yet
+			return registry.Workflow{}, "Not in this build", "GIMM-VFI is not in this build yet"
+		}
 		_, _, reason := eligible(s.registry, s.registry.Hosts(), fillProbe(templates[i], m), time.Now())
 		switch {
 		case reason == "":
@@ -100,7 +104,7 @@ func fillInputs(w registry.Workflow, takeID string, key gallerydto.FillKey) map[
 // fillCheck is why the span of take t cannot be filled to key ("" when it can).
 func fillCheck(t upscaleTake, key gallerydto.FillKey) string {
 	switch {
-	case t.Kind != "video" || t.Width == 0:
+	case t.Kind != "video" || t.Width == 0 || slices.Contains(gallery.FillWorkflows, t.Workflow): // a fill version: fill its original
 		return "Not a video"
 	case key.Out-key.In > fillMaxS+1e-6:
 		return "Over 20 s"
@@ -133,6 +137,7 @@ func (s *Service) Fill(ctx context.Context, caller common.Caller, takeID string,
 		}
 		var sid string
 		switch {
+		case body.Plan: // reads only: no session made or touched
 		case body.TimelineID != nil:
 			row, err := readTimeline(ctx, tx, *body.TimelineID, false)
 			if err == nil {
@@ -294,13 +299,14 @@ func (set fillSet) run(orig string, key gallerydto.FillKey) *fillRun {
 
 // ------------------------------------------------------------------ clips and blocks
 
-// fillWant is a clip's or block's original and own key (Model "" when it plays repeated frames).
+// fillWant is a clip's or block's original and own key (Model "" when it plays repeated frames or is not slowed: an
+// unslowed one is still listed, so its versions stay reachable for Delete unused).
 type fillWant struct {
 	id, orig string
 	key      gallerydto.FillKey
 }
 
-// timelineWants are doc's slowed V1 video clips with a take (Slowed: speed fill, rate < 1).
+// timelineWants are doc's V1 video clips with a take; a slowed one (speed fill, rate < 1) carries its key.
 func timelineWants(doc timeline.Doc, rules map[string]timeline.Take) []fillWant {
 	var out []fillWant
 	if len(doc.Tracks) == 0 {
@@ -308,28 +314,50 @@ func timelineWants(doc timeline.Doc, rules map[string]timeline.Take) []fillWant 
 	}
 	g := timeline.NewGrid(doc.Target)
 	for _, c := range doc.Tracks[0].Clips {
-		if timeline.Kind(c, rules) != "video" || c.Take() == "" || !c.Slowed(g) || c.In == nil || c.Out == nil {
+		if timeline.Kind(c, rules) != "video" || c.Take() == "" {
 			continue
 		}
-		out = append(out, fillWant{id: c.ID, orig: c.Take(), key: gallerydto.FillKey{Model: c.Frames, In: *c.In,
-			Out: *c.Out, Frames: g.F(*c.Hold), FPS: doc.Target.FPS}})
+		w := fillWant{id: c.ID, orig: c.Take()}
+		if c.Slowed(g) && c.In != nil && c.Out != nil {
+			w.key = gallerydto.FillKey{Model: c.Frames, In: *c.In, Out: *c.Out, Frames: g.F(*c.Hold), FPS: doc.Target.FPS}
+		}
+		out = append(out, w)
 	}
 	return out
 }
 
-// boardWants are d's video blocks with speed fill whose shown take plays slower than 1× (its seconds ÷ the block's).
+// boardSlowed is whether video block b plays its shown take slower than 1× by speed fill.
+func boardSlowed(d magic.Doc, b *magic.Block, seconds func(string) (float64, bool)) bool {
+	r := magic.FillRate(d, b, seconds)
+	return b.Kind == "video" && r > 0 && r < 1
+}
+
+// boardWants are d's video blocks with a shown take; a slowed one (boardSlowed) carries its key.
 func boardWants(d magic.Doc, seconds func(string) (float64, bool)) []fillWant {
 	var out []fillWant
 	for _, b := range d.Blocks {
 		take := magic.Shown(b)
 		dur, ok := seconds(take)
-		if b.Kind != "video" || !ok || magic.FillRate(d, b, seconds) >= 1 || magic.FillRate(d, b, seconds) == 0 {
+		if b.Kind != "video" || !ok {
 			continue
 		}
-		out = append(out, fillWant{id: b.ID, orig: take, key: gallerydto.FillKey{Model: b.Frames, In: 0, Out: dur,
-			Frames: b.Length, FPS: float64(d.Target.FPS)}})
+		w := fillWant{id: b.ID, orig: take}
+		if boardSlowed(d, b, seconds) {
+			w.key = gallerydto.FillKey{Model: b.Frames, In: 0, Out: dur, Frames: b.Length, FPS: float64(d.Target.FPS)}
+		}
+		out = append(out, w)
 	}
 	return out
+}
+
+// dropStaleFrames removes frames from every block of d it no longer slows (the Timeline's normalize does the same for
+// a clip, decision 3), so a later speed fill never renders a fill no popup asked for.
+func dropStaleFrames(d magic.Doc, seconds func(string) (float64, bool)) {
+	for _, b := range d.Blocks {
+		if b.Frames != "" && !boardSlowed(d, b, seconds) {
+			b.Frames = ""
+		}
+	}
 }
 
 // usedKeys are the keys every clip and block of the caller plays a fill with, by original (Delete unused keeps them).
@@ -390,7 +418,12 @@ func fillsOf(set fillSet, wants []fillWant, used map[string][]gallerydto.FillKey
 				f.RunID = &t.runID
 			}
 			f.Current = current != nil && current.id == t.id
-			f.Used = slices.ContainsFunc(used[w.orig], t.key.Same)
+			for _, k := range used[w.orig] {
+				if k.Same(t.key) {
+					f.Uses++
+				}
+			}
+			f.Used = f.Uses > 0
 			list = append(list, f)
 			if !slices.Contains(ids, t.id) {
 				ids = append(ids, t.id)
@@ -454,11 +487,18 @@ func fillsAnswer[T any](ctx context.Context, tx pgx.Tx, ownerID string, wants []
 
 // ------------------------------------------------------------------ starting, deleting
 
-// startFills starts a fill run for each want with a model whose key has no ready version and no open or failed run
-// (Try again is the route), in session's session; a span over 20 s, a take that cannot be read or a model that
-// cannot run now starts nothing (the clip plays repeated frames). Each run is made under a savepoint, so a refusal
-// (the open-runs cap) leaves the write as it is.
-func (s *Service) startFills(ctx context.Context, tx pgx.Tx, caller common.Caller, wants []fillWant, session func() (string, error)) error {
+// fillJob is a fill run startFills would start.
+type fillJob struct {
+	w        fillWant
+	t        upscaleTake
+	workflow registry.Workflow
+}
+
+// fillJobs are the runs wants need: each want with a model whose key has no ready version and no open or failed run
+// (a failed one blocks unless the want's id is in retry: an edit that names frames again tries again; the menu's Try
+// again is the route); a span over 20 s, a take that cannot be read or a model that cannot run now needs none (the
+// clip plays repeated frames).
+func (s *Service) fillJobs(ctx context.Context, tx pgx.Tx, caller common.Caller, wants []fillWant, retry []string) ([]fillJob, error) {
 	var origs []string
 	for _, w := range wants {
 		if w.key.Model != "" && !slices.Contains(origs, w.orig) {
@@ -466,38 +506,75 @@ func (s *Service) startFills(ctx context.Context, tx pgx.Tx, caller common.Calle
 		}
 	}
 	if len(origs) == 0 || !s.registry.Ready() {
-		return nil
+		return nil, nil
 	}
 	set, err := readFills(ctx, tx, origs)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	var started []gallerydto.FillKey
+	var jobs []fillJob
 	for _, w := range wants {
-		if w.key.Model == "" || set.ready(w.orig, w.key) != nil || set.run(w.orig, w.key) != nil ||
-			slices.ContainsFunc(started, w.key.Same) {
+		r := set.run(w.orig, w.key)
+		blocked := r != nil && (r.status != "failed" || !slices.Contains(retry, w.id))
+		if w.key.Model == "" || set.ready(w.orig, w.key) != nil || blocked ||
+			slices.ContainsFunc(jobs, func(j fillJob) bool { return j.w.key.Same(w.key) && j.w.orig == w.orig }) {
 			continue
 		}
 		t, err := readUpscaleTake(ctx, tx, caller.ID, w.orig)
 		if errors.Is(err, errNotFound) || err == nil && fillCheck(t, w.key) != "" {
 			continue
 		} else if err != nil {
-			return err
+			return nil, err
 		}
 		workflow, why, _ := s.fillPick(w.key.Model)
 		if why != "" {
 			continue
 		}
-		sid, err := session()
-		if err != nil {
-			return err
-		}
+		jobs = append(jobs, fillJob{w: w, t: t, workflow: workflow})
+	}
+	return jobs, nil
+}
+
+// fillWarnings are a dry run's lines for the fills its edit would start (plan §3: try_*_edit shows its estimate).
+func (s *Service) fillWarnings(ctx context.Context, tx pgx.Tx, caller common.Caller, wants []fillWant, retry []string) ([]string, error) {
+	jobs, err := s.fillJobs(ctx, tx, caller, wants, retry)
+	var out []string
+	for _, j := range jobs {
+		secs, _ := fillCost(j.w.key.Model, j.t.Width, j.t.Height, j.w.key.Frames)
+		out = append(out, fmt.Sprintf("%s: slow-mo %s renders %d frames, ~%s", j.w.id, fillNames[j.w.key.Model],
+			j.w.key.Frames, durationWords(secs)))
+	}
+	return out, err
+}
+
+var fillNames = map[string]string{"rife": "RIFE", "gimm": "GIMM-VFI"}
+
+// durationWords is "~20 s" or "~3 min".
+func durationWords(secs float64) string {
+	if secs < 90 {
+		return fmt.Sprintf("%.0f s", secs)
+	}
+	return fmt.Sprintf("%.0f min", math.Round(secs/60))
+}
+
+// startFills starts fillJobs' runs in session's session. Each run is made under a savepoint, so a refusal (the
+// open-runs cap) leaves the write as it is.
+func (s *Service) startFills(ctx context.Context, tx pgx.Tx, caller common.Caller, wants []fillWant, retry []string, session func() (string, error)) error {
+	jobs, err := s.fillJobs(ctx, tx, caller, wants, retry)
+	if err != nil || len(jobs) == 0 {
+		return err
+	}
+	sid, err := session()
+	if err != nil {
+		return err
+	}
+	for _, j := range jobs {
 		sp, err := tx.Begin(ctx)
 		if err != nil {
 			return err
 		}
-		if _, err := s.createRun(ctx, sp, caller, sid, &dto.RunRequest{WorkflowID: workflow.ID,
-			Inputs: fillInputs(workflow, w.orig, w.key)}); err != nil {
+		if _, err := s.createRun(ctx, sp, caller, sid, &dto.RunRequest{WorkflowID: j.workflow.ID,
+			Inputs: fillInputs(j.workflow, j.w.orig, j.w.key)}); err != nil {
 			if rb := sp.Rollback(ctx); rb != nil {
 				return rb
 			}
@@ -506,38 +583,37 @@ func (s *Service) startFills(ctx context.Context, tx pgx.Tx, caller common.Calle
 		if err := sp.Commit(ctx); err != nil {
 			return err
 		}
-		started = append(started, w.key)
 	}
 	return nil
 }
 
 // startTimelineFills is startFills for a stored sequence, in its session.
-func (s *Service) startTimelineFills(ctx context.Context, tx pgx.Tx, caller common.Caller, row *timelineRow) error {
+func (s *Service) startTimelineFills(ctx context.Context, tx pgx.Tx, caller common.Caller, row *timelineRow, retry ...string) error {
 	doc := row.doc()
 	rules, _, err := loadTakes(ctx, tx, row.OwnerID, docTakeIDs(doc))
 	if err != nil {
 		return err
 	}
-	return s.startFills(ctx, tx, caller, timelineWants(doc, rules), func() (string, error) {
+	return s.startFills(ctx, tx, caller, timelineWants(doc, rules), retry, func() (string, error) {
 		return s.timelineSession(ctx, tx, row)
 	})
 }
 
 // startBoardFills is startFills for a stored board, in its session.
-func (s *Service) startBoardFills(ctx context.Context, tx pgx.Tx, caller common.Caller, row *boardRow) error {
+func (s *Service) startBoardFills(ctx context.Context, tx pgx.Tx, caller common.Caller, row *boardRow, retry ...string) error {
 	doc := row.doc()
 	secs, err := takeSeconds(ctx, tx, row.OwnerID, doc)
 	if err != nil {
 		return err
 	}
-	return s.startFills(ctx, tx, caller, boardWants(doc, secs), func() (string, error) {
+	return s.startFills(ctx, tx, caller, boardWants(doc, secs), retry, func() (string, error) {
 		return boardSession(ctx, tx, row)
 	})
 }
 
-// FillDeleted is the take delete's hook (gallery.Deleted): when the take was a fill version, every clip and block
-// that played it and has no other ready version of its key goes back to its original (frames removed, a studio
-// revision of each sequence and board), in the delete's transaction.
+// FillDeleted is the take delete's hook (gallery.Deleted). A fill version: every clip and block that played it and has
+// no other ready version of its key goes back to its original (fillReset). An original: its fill versions go with it
+// (no clip can play them once it is gone).
 func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID string) error {
 	var wid string
 	var raw []byte
@@ -546,7 +622,10 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 		return err
 	}
 	if !slices.Contains(gallery.FillWorkflows, wid) {
-		return nil
+		_, err := tx.Exec(ctx, `WITH gone AS (UPDATE takes SET deleted_at = clock_timestamp() WHERE deleted_at IS NULL
+			AND made_with->>'workflow_id' = ANY($1) AND made_with->'inputs'->'fill.source'->>'take_id' = $2 RETURNING id)
+			DELETE FROM run_outputs WHERE take_id IN (SELECT id FROM gone)`, gallery.FillWorkflows, takeID)
+		return err
 	}
 	var made gallerydto.MadeWith
 	_ = json.Unmarshal(raw, &made)
@@ -558,6 +637,31 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 	if err != nil || set.ready(orig, key) != nil { // another ready version of the key still plays
 		return err
 	}
+	return fillReset(ctx, tx, ownerID, orig, key, "slow-mo deleted")
+}
+
+// fillCancelled is cancelRun's hook: a fill run stopped puts the clips and blocks it rendered for back on their
+// original (plan 79 SF3: "the clip stays on Original"), unless a ready version of its key already plays.
+func fillCancelled(ctx context.Context, tx pgx.Tx, run model.Run) error {
+	if !slices.Contains(gallery.FillWorkflows, run.WorkflowID) {
+		return nil
+	}
+	var in map[string]any
+	_ = json.Unmarshal(run.Inputs, &in)
+	orig, key, ok := gallery.FillOf(run.WorkflowID, in)
+	if !ok {
+		return nil
+	}
+	set, err := readFills(ctx, tx, []string{orig})
+	if err != nil || set.ready(orig, key) != nil {
+		return err
+	}
+	return fillReset(ctx, tx, run.OwnerID, orig, key, "slow-mo stopped")
+}
+
+// fillReset removes frames from every clip and block that plays orig with key (a studio revision of each sequence
+// and board), in tx.
+func fillReset(ctx context.Context, tx pgx.Tx, ownerID, orig string, key gallerydto.FillKey, why string) error {
 	hit := func(w fillWant) bool { return w.orig == orig && w.key.Model != "" && w.key.Same(key) }
 	timelines, err := collect[timelineRow](ctx, tx, `SELECT `+timelineCols+` FROM timelines WHERE deleted_at IS NULL
 		AND doc::text ~ '"frames": ?"' FOR UPDATE`)
@@ -577,7 +681,7 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 			}
 		}
 		if changed {
-			if err := storeStudio(ctx, tx, &row, doc, "slow-mo deleted"); err != nil {
+			if err := storeStudio(ctx, tx, &row, doc, why); err != nil {
 				return err
 			}
 		}
@@ -604,7 +708,7 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 		}
 		undo, redo, err := boardPointers(ctx, tx, row.ID, row.Revision)
 		if err == nil {
-			err = storeBoard(ctx, tx, &row, doc, write{by: "studio", ops: "slow-mo deleted"}, undo, redo)
+			err = storeBoard(ctx, tx, &row, doc, write{by: "studio", ops: why}, undo, redo)
 		}
 		if err != nil {
 			return err

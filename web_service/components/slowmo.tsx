@@ -53,7 +53,11 @@ export function SlowmoDialog({
         setPlan(p);
         setPick(startPick(p));
       })
-      .catch((e) => live && setError(message(e)));
+      .catch((e) => {
+        if (!live) return;
+        setError(message(e)); // Over 20 s, Not a video…: neither model can fill it
+        setPick("repeat");
+      });
     return () => {
       live = false;
     };
@@ -68,9 +72,11 @@ export function SlowmoDialog({
     const line =
       v === "repeat"
         ? { text: "Now", off: false }
-        : plan
-          ? modelLine(plan, v)
-          : { text: "", off: false };
+        : error
+          ? { text: error, off: true }
+          : plan
+            ? modelLine(plan, v)
+            : { text: "", off: false };
     return (
       <button
         key={v}
@@ -119,7 +125,6 @@ export function SlowmoDialog({
       }
       width="w-[min(94vw,600px)]"
       foot={{
-        status: error ? <span className="why">{error}</span> : undefined,
         actions: (
           <button type="button" className="key sm" onClick={done} autoFocus>
             {dim ? "Done" : "Fill"}

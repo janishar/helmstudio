@@ -114,7 +114,7 @@ def test_fill_renders_exactly_frames_at_fps_from_the_span(tmp_path):
     out = vfi.fill(ctx, {"source": src, "frames": 16, "fps": 8, "scale": "auto"}, {"model": Model()})
     v = out["video"]
     assert v["frames"] == 16 and v["fps"] == 8 and v["poster"].size == (64, 48) and not v["has_audio"]
-    assert [p for p, *_ in ctx.seen if p != "fill"] == ["decode", "encode"]
+    assert [p for p, *_ in ctx.seen if p != "fill"] == ["decode", "encode"] and ctx.seen[0] == ("decode", 0, 16)
     assert ctx.seen[-2] == ("fill", 16, 16)
 
 
