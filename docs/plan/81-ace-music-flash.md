@@ -52,6 +52,49 @@ Best open model on its makers' benchmark; a 3 min song in 90 s on this Mac (YuE2
     again (`--score`, `ace-music-score`) and downloaded as ABC, MIDI or MusicXML; per-stage sampling (Plan, Score,
     Music temperature, Auto) in Advanced. Outside Create nothing changes.
 
+## Decided in the build (2026-12-13)
+
+Phases 1-3 (contracts, runner pack, studio's 422s), on feat/ace-music-flash. API **1.170.0** (plans 79 and 80 hold
+1.168 and 1.169); studio migration **00096** (plan 80's branch holds 00095: merge that first, or renumber).
+
+1. **Retake state**: every ACE Music take keeps upstream's session state as `<prefix><n>.state.zip` (a zip of
+   `state.npz` and `events.jsonl`, a few MB) beside its WAV, named in `evt.run.output` `state {key, bytes}` (kind audio
+   only), kept in `takes.state` (never served; the sweep deletes it). A take with a state is an ACE Music take: POST
+   …/runs refuses `ace-music-retake` on any other (422 `ACE Music takes only`). The runner finds it from the Source
+   alone (its key with `.wav` → `.state.zip`) and rebuilds `audio.f32` from the Source's WAV.
+2. **The take is upstream's raw PCM at 16 bits** (`audio.f32`), not its loudness-gained 24-bit `music.wav` (as the other
+   song packs; the Mixer masters). So a Retake's kept start repeats the take's samples exactly (golden).
+3. **Score exports at render time, in the pack** (`export.py`, standard library, from the notes yue2's vendored checker
+   reads: the same two-voice dialect): `<prefix><n>.mid` and `.musicxml`, `evt.run.output` `score.midi` /
+   `score.musicxml`, `Take.score.midi` / `.musicxml` (`TakeScoreFile {url, bytes}`, signed). Nothing converts on
+   request. Notes and rests only; chord symbols stay in the ABC (no MusicXML `<harmony>` yet). A score the checker
+   cannot read keeps no exports.
+4. **One child process per run** (`child/acemusic.py` on the env's own Python, core.child): upstream's Pipeline with its
+   two workers, killed as a group on cancel. `uses: []`, `peak_gb: 19` (the summed peak), as MiniMax H3. No resident
+   workers: each run loads (3 s warm, ~13 s cold from the T9).
+5. **Stages**: `song` (Plan, Score, Music as one stage's phases: upstream streams the DiT windows while the LM writes, so
+   they are not separate runner stages), `retake`, `transcribe` (cover), `score` (score render). A cover or score render
+   wires a `source: Conditioning` (`{abc, caption, lyrics}`) into `song`; empty Lyrics take the source's, an empty
+   description (a score render) the take's own.
+6. **Cover**: an ACE Music take's own score and lyrics (no transcription); anything else SheetSage2 through YuE2 Cover's
+   child (`envs/sheetsage`), Plan full (chords kept). The `covers` add-on is YuE2's, declared again (same folder and
+   source: one download serves both; deleting it from either card removes it for both). Offered only where
+   `envs/sheetsage` is set up, as `yue2-cover`: **not in the Mac app** (open question, below).
+7. **Retake by bars** keeps whole line groups (1-4 bars) up to the asked bar; `keep_bars` > 0 wins over `keep_s`; no score:
+   `No score`; all of it: `Bars past the score's end`. `keep_s` past the end keeps the whole take.
+8. **Instrumental**: Lyrics empty and the description starts "Instrumental, " when it does not say so; Score first as set.
+9. **Create's default song model**: the `ace-music` standard block carries `default`; MiniMax Music 3's lost it (its
+   workflow and fixture; studio's Magic test now expects ACE Music, ACE-Step, MiniMax).
+10. **4,096 characters**: refused in the run (`Description + lyrics over 4,096`), not by studio.
+11. **NVIDIA** (`flash-cuda`, torch runtime, `--backend pytorch --lm-backend transformers`): declared only; the torch env
+    has no `ace-music` extra, so the stage says it is not installed until a host adds it.
+12. **Env**: the `ace-music` extra and the mlx-dspark metadata override exactly as phase 0; the lock is phase 0's
+    (`uv lock --check` passes with uv 0.13.8); desktop/stack.json and the root Makefile's mlx runner sync the extra.
+    Locally synced offline without `protobuf` and `tinytag` (not in the cache; unused on this path).
+13. YuE2's short ABC reasons moved to `packs/yue2/abc_check.py` (standard library), shared by both score stages.
+14. `ace-music-score` is never a "Use in" offer (as `yue2-score`); `ace-music-retake` is offered for any music take and
+    refused (422) on another model's: the take menu's Retake… is the web's (phase 4).
+
 ## Corrections from the scout
 
 | Assumed (brief) | Found |
