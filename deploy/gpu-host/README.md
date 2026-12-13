@@ -186,14 +186,15 @@ docker compose logs -f runner-native
 ```
 
 **MiniMax H3 video (`base-fp8`) needs the native runner too**, and the whole card. Its generate starts `sglang serve` (the
-`native` target's `/opt/sglang`, its own Python and torch, never the torch runner's) as a child of the run: one
-server per run on 127.0.0.1, killed after it, so nothing stays in VRAM. It loads the partition the run needs (FL2VA
+`native` target's `/opt/sglang`, its own Python and torch, never the torch runner's) as a child server on 127.0.0.1,
+kept loaded between runs while the partition, DiT and LoRA stay the same (a resident component on the Hosts card,
+stopped by After run unload, the idle unload, Unload or the runner's stop). It loads the partition the run needs (FL2VA
 for text or frames to video, Ref2VA for references) with the FP8 DiT and the int8 text encoder as weight overrides,
 the text encoder layerwise offloaded to host RAM; a cold start reads about 70 GB. SGLang's limits apply: 107 to 345
 frames (4 to 15 s), and text-to-video or references only at 21:9, 16:9, 4:3, 1:1, 3:4 or 9:16 (864 × 480 is 16:9);
 first/last frame runs take any canvas; `speed: fast` is h3's only. VRAM is not budgeted for the native runner (its
 budget is host RAM): SGLang measured 95.8 GB peak on this card at 1344 × 768 × 345 with a 33 GB FP8 DiT, so keep the
-torch runner empty while it runs (`after_run: unload`, no pins). The licence (`minimax-h3-community`, accepted by the
+torch runner empty while it runs (`after_run: unload`, no pins), and Unload the native env before a torch run here. The licence (`minimax-h3-community`, accepted by the
 admin on download) excludes the EU, the UK, the Republic of Korea and the US: check where the host runs.
 
 ## Stopping, preemption, revoking

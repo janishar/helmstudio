@@ -1,10 +1,12 @@
 """The minimax_h3 base-fp8 variant (SGLang on CUDA, packs/minimax_h3/sgl.py) without a GPU: SGLang's canvas and length
 rules, the request a run's inputs map to, and generate against a fake `sglang serve` (a script that serves the
-/v1/videos API on its --port): argv, progress, the MP4, refusals, a failed job and cancel."""
+/v1/videos API on its --port): argv, progress, the MP4, refusals, a failed job and cancel; the server kept between
+runs (one per partition, DiT and LoRA), restarted when it died or hangs, stopped on unload."""
 
 import json
 import os
 import shutil
+import signal
 import sys
 from pathlib import Path
 
@@ -13,6 +15,7 @@ from PIL import Image
 
 from core import child, media, models, pack
 from core.graph import Cancelled, RunError
+from core.residency import Residency
 from packs.minimax_h3 import native, sgl
 
 FAKE = """#!{python}
@@ -29,6 +32,7 @@ class H(BaseHTTPRequestHandler):
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         json.dump({{"argv": a, "cwd": os.getcwd(), "env": sorted(os.environ), "body": body}}, open(log, "w"))
+        polls.clear()
         if mode == "refuse":
             return self.reply(400, {{"detail": "conditions[0].uri: no such file"}})
         self.reply(200, {{"id": "job1", "status": "queued", "progress": 0}})
@@ -145,7 +149,7 @@ def fake(tmp_path, monkeypatch):
             return [folder / f"{component}.safetensors"]
 
     class Ctx:
-        node, seen, cancel_after = "generate", [], None
+        node, seen, cancel_after, residency = "generate", [], None, Residency(1000)
 
         def check(self):
             self.pid = child.LIVE["pid"] or getattr(self, "pid", None)
@@ -161,7 +165,23 @@ def fake(tmp_path, monkeypatch):
     # Mac-only speed values a run on Base fp8 ignores (on Base: token reduction at 40 layers and reuse 3 is refused)
     params = {"steps": 4, "layers": 40, "reuse": 3, "token_reduction": True, "render": "75%", "refs": [],
               "quality": "exact", "flow_shift": 8.0, "audio_flow_shift": 3}  # fmt: skip
-    return Ctx(), inputs, params, log, folder
+    ctx = Ctx()
+    yield ctx, inputs, params, log, folder
+    ctx.residency.unload()  # the runner's shutdown: every kept server stops
+    assert child.LIVE["pid"] is None
+
+
+def servers(res: Residency) -> dict:
+    """The kept servers: residency key → pid."""
+    return {k: e[1].proc.proc.pid for k, e in res.entries.items() if isinstance(e[1], sgl.Server)}
+
+
+def gone(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    return False
 
 
 def test_generate_serves_the_partition_and_returns_its_video(fake, monkeypatch):
@@ -202,13 +222,15 @@ def test_generate_serves_the_partition_and_returns_its_video(fake, monkeypatch):
     assert key["frame_index"] == 0 and key["uri"].endswith(".png") and key["uri"].startswith("/")
     assert not Path(key["uri"]).exists()  # the per-run folder went
     assert v["mp4"][4:8] == b"ftyp" and v["has_audio"] and v["poster"].size == (256, 256)
-    assert ctx.seen[0] == (1, 1, "starting sglang", "encode") and (40, 100, "sampling", "sample") in ctx.seen
-    assert child.LIVE["pid"] is None
+    # SGLang's 40 % and 80 % of 4 steps: steps 2 and 4
+    assert ctx.seen == [(1, 1, "starting sglang", "encode"), (2, 4, "sampling", "sample"), (4, 4, "sampling", "sample")]
+    assert list(servers(ctx.residency)) == [("minimax-h3", "base-fp8", "transformer_fl2va", "fp8")]
     # references: the Ref2VA server
     refs = params | {"refs": [{"image": Image.new("RGB", (8, 8))}]}
     native.generate(ctx, refs, {k: x for k, x in inputs.items() if k != "first"})
     run = json.loads(log.read_text())
     assert run["argv"][8] == "ref2va" and run["body"]["task"] == "ref2va"
+    assert list(servers(ctx.residency)) == [("minimax-h3", "base-fp8", "transformer_ref2va", "fp8")]  # fl2va's went
     assert run["argv"][run["argv"].index("--component-weights-paths.transformer") + 1].endswith(
         "transformer_ref2va.safetensors"
     )
@@ -241,6 +263,56 @@ def test_generate_refusals_failures_and_cancel(fake, monkeypatch):
     monkeypatch.setattr(sgl, "SGLANG", Path("/nonexistent/sglang"))
     with pytest.raises(RunError, match="SGLang is not found"):
         native.generate(ctx, params, inputs)
+
+
+def test_the_server_is_kept_for_the_same_partition_dit_and_lora(fake, monkeypatch, tmp_path):
+    """Owner 2026-12-13 "keep sglang loaded between runs": one process for two runs of the same key; a LoRA or
+    partition change starts another (the old one stops); unload stops it."""
+    ctx, inputs, _, log, _ = fake
+    monkeypatch.setattr(sgl, "ready_lora", lambda p: p)
+    model, res = inputs["model"], ctx.residency
+    body = sgl.request("a fox", 1, 50, {"width": 864, "height": 480}, 124, None, None, [], [], [])
+    run = lambda lora=None, b=body: sgl.generate(ctx, model, b, tmp_path / "o.mp4", tmp_path, lora=lora)
+    run()
+    (first,) = servers(res).values()
+    ctx.seen.clear()
+    run()
+    assert servers(res) == {("minimax-h3", "base-fp8", "transformer_fl2va", "fp8"): first}
+    assert ctx.seen == [(20, 50, "sampling", "sample"), (40, 50, "sampling", "sample")]  # no start, step k of 50
+    run(lora=tmp_path / "turbo.safetensors")
+    (turbo,) = servers(res).values()
+    assert turbo != first and gone(first)
+    a = json.loads(log.read_text())["argv"]
+    assert a[a.index("--lora-path") + 1] == str(tmp_path / "turbo.safetensors")
+    run(lora=tmp_path / "turbo.safetensors")
+    assert list(servers(res).values()) == [turbo]
+    refs = sgl.request(
+        "<Picture 1>", 1, 4, {"width": 864, "height": 480}, 124, None, None, [tmp_path / "a.png"], [], []
+    )
+    run(b=refs)
+    (ref,) = servers(res).values()
+    assert ref != turbo and gone(turbo)
+    folder_ = res.entries[("minimax-h3", "base-fp8", "transformer_ref2va", "fp8")][1].folder
+    res.unload()  # After run unload, the idle unload, runner.unload, Unload all, shutdown
+    assert not servers(res) and gone(ref) and child.LIVE["pid"] is None and not folder_.exists()
+
+
+def test_a_dead_or_hung_server_is_started_again(fake, monkeypatch, tmp_path):
+    ctx, inputs, *_ = fake
+    monkeypatch.setattr(sgl, "HEALTH_S", 0.5)
+    body = sgl.request("a fox", 1, 4, {"width": 864, "height": 480}, 124, None, None, [], [], [])
+    run = lambda: sgl.generate(ctx, inputs["model"], body, tmp_path / "o.mp4", tmp_path)
+    run()
+    (first,) = servers(ctx.residency).values()
+    os.killpg(first, signal.SIGKILL)
+    run()
+    (second,) = servers(ctx.residency).values()
+    assert second != first
+    os.kill(second, signal.SIGSTOP)  # hung: it does not answer
+    ctx.seen.clear()
+    run()
+    (third,) = servers(ctx.residency).values()
+    assert third != second and gone(second) and ctx.seen[0] == (1, 1, "starting sglang", "encode")
 
 
 def test_find_and_child_env(tmp_path):

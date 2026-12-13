@@ -77,6 +77,11 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   so the clip is exactly the frames asked); canvas from short edge + aspect (adapt_shape_v1, sgl.shape), aspect one
   of six for t2va / ref2va, any for fl2va. Anything it would resize is refused, never silently changed.
 - **No abort in SGLang** (`DELETE /v1/videos/{id}` only forgets the job): cancel kills the server's process group.
+- **Kept between runs** (owner, 2026-12-13): the server is the residency entry `transformer_<partition>` (fp8,
+  SERVER_GB = 27, the pinned text encoder: host RAM, the native budget), reused while partition, DiT and LoRA match;
+  another key, an exit or no HTTP answer in HEALTH_S stops it and starts a new one; a failed, silent (IDLE_S) or
+  cancelled run stops it. It goes as any component: After run unload / keep_pinned, the idle unload, runner.unload,
+  Unload all, shutdown. Its VRAM is not budgeted: a torch run on the same card may need the native env's Unload first.
 - **Quality and shifts (API 1.37).** SGLang's `quality` (exact / lossless / high) is not h3's reuse; `high` is
   audited for 4×H200 only (refused on our one-card FP8 deployment), so `generate.quality` offers lossless (sent as
   nothing: SGLang's default) and exact; `flow_shift` / `audio_flow_shift` are sent only when not 12 / 3. h3's speed
@@ -120,7 +125,7 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   copy-on-write pages that stay resident (the spike swapped). The peak formula adds 4.5 GB on Turbo (20.7 → 25.0 GB at
   864 × 480 × 124 copied; the merge adds nothing on top). `H3_LORA` is always sent (empty with `none`): a stray one in
   the runner's environment never merges. `H3_LORA_STRENGTH` is sent as 1 (owner: fixed).
-- **SGLang (NVIDIA)** gets an SGLang-ready copy as `--lora-path` on the run's one server (no `/set_lora`); on the FP8
+- **SGLang (NVIDIA)** gets an SGLang-ready copy as `--lora-path` on its server (another LoRA: another server, no `/set_lora`); on the FP8
   weights it applies it dynamically ("quantized weights cannot be merged in place"). Turbo sends no flow shifts.
 - **SGLang cannot take the files as they are (sglang 0.5.23, read 2026-11-22).** Its fused qkv gathers to_q/k/v's
   `.alpha` into one 3-element tensor, then `_apply_lora_to_layers` calls `.item()` on it: FL2V fails "a Tensor with 3
