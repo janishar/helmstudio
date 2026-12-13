@@ -41,7 +41,7 @@
   ],
   "venvs": [
     { "name": "runner", "project": "runner_service", "extras": ["torch", "revoice", "seedvr2", "yue2"] },
-    { "name": "mlx", "project": "runner_service/envs/mlx", "extras": ["llm"] },
+    { "name": "mlx", "project": "runner_service/envs/mlx", "extras": ["llm", "ace-music"] },
     { "name": "code", "project": "runner_service/envs/code", "extras": [] }
   ],
   "runners": [

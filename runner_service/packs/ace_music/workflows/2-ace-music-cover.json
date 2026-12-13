@@ -1,0 +1,86 @@
+{
+  "id": "ace-music-cover",
+  "title": "ACE Music Cover",
+  "action": "Cover",
+  "family": "ace-music",
+  "env": "mlx",
+  "media": "audio",
+  "nodes": {
+    "prompt": {
+      "kind": "prompt",
+      "params": {
+        "text": ""
+      }
+    },
+    "seed": {
+      "kind": "seed",
+      "params": {
+        "seed": -1
+      }
+    },
+    "model": {
+      "kind": "ace-music/model",
+      "params": {
+        "variant": "flash",
+        "precision": "bf16"
+      }
+    },
+    "transcribe": {
+      "kind": "ace-music/transcribe",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null
+      }
+    },
+    "song": {
+      "kind": "ace-music/song",
+      "in": {
+        "model": "model.model",
+        "prompt": "prompt.text",
+        "seed": "seed.seed",
+        "source": "transcribe.source"
+      },
+      "params": {
+        "lyrics": "",
+        "instrumental": false,
+        "score_first": true,
+        "seconds": 0,
+        "bpm": 0,
+        "key": "auto",
+        "time": "auto",
+        "plan_temperature": 0,
+        "score_temperature": 0,
+        "music_temperature": 0
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "song.audio"
+      }
+    }
+  },
+  "studio": {
+    "composer": [
+      "prompt.text",
+      "song.lyrics",
+      "transcribe.source"
+    ],
+    "quick": [
+      "song.instrumental",
+      "seed.seed"
+    ],
+    "inspector": [
+      {
+        "title": "Advanced",
+        "items": [
+          "song.plan_temperature",
+          "song.score_temperature",
+          "song.music_temperature"
+        ]
+      }
+    ]
+  }
+}

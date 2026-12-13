@@ -25,6 +25,20 @@ dependencies = [
 # tree (datasets, pandas, opencv, ...), so an extra: `uv sync --project envs/mlx --extra llm`. mlx-lm is not
 # needed: it is text-only and does not load the vision tower. llguidance (structured output) comes with mlx-vlm.
 llm = ["mlx-vlm>=0.7.12"]
+# the ace_music pack (plan 81, ACE Music V1 Flash): upstream's `acemusic` package at the commit phase 0 ran, without
+# its `mlx` extra (mlx>=0.32.5: 0.32.4 runs it, phase 0), plus what its MLX path imports. mlx-dspark (the drafter)
+# imports mlx-vlm at load; its own pin (mlx-vlm>=0.8.1) is dropped below so the llm pack's 0.7.12 stays.
+ace-music = [
+    "acemusic @ git+https://github.com/ACE-Music/ACE-Music-V1-Flash@d51f48d9be1702b4ce6c01e91276eb4918281b09",
+    "mlx-lm==0.32.2",
+    "mlx-dspark==0.21.3",
+    "mlx-vlm>=0.7.12",
+    "scipy>=1.18",
+    "soundfile>=0.13",
+    "loguru>=0.7",
+    "py3langid>=0.3,<0.4",
+    "tinytag>=2.3",
+]
 
 [dependency-groups]
 dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5"]
@@ -32,3 +46,10 @@ dev = ["pytest>=9.2.0", "pytest-asyncio>=1.5.0", "ruff==0.17.5"]
 [tool.uv]
 package = false
 required-version = "==0.13.8"
+
+# plan 81 phase 0: mlx-dspark 0.21.3 asks mlx-vlm>=0.8.1, which would move the llm pack's mlx-vlm 0.7.12 to 0.8.4;
+# it runs on 0.7.12 (it imports mlx_vlm.models.rope_utils, present there)
+[[tool.uv.dependency-metadata]]
+name = "mlx-dspark"
+version = "0.21.3"
+requires-dist = ["mlx", "mlx-lm", "mlx-vlm", "numpy", "huggingface-hub"]

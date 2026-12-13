@@ -1,0 +1,156 @@
+# ACE Music V1 Flash (plan 81): a whole song from a description and lyrics, 48 kHz stereo, up to 10 min. Three models
+# (a looped Qwen3.5-2B LM with a DSpark drafter: the plan, an optional ABC score, then music tokens at 25 a second; a
+# 2B flow-matching DiT with a spectral decoder), run by upstream's own `acemusic` package (the mlx env's `ace-music`
+# extra, commit d51f48d9) as one child process (child/acemusic.py) that starts upstream's two worker processes and
+# streams the DiT's windows while the LM writes. So the runner loads no component (`uses: []`, as MiniMax H3) and
+# peak_gb is the whole run's (the processes summed). Measured on the M5 Pro 64 GB (plan 81, Phase 0 result):
+# 30 s in 19 s warm, a 3 min song in 90 s (RTF 0.50), 17.1-18.7 GB peak. Generates exactly the canonical ace-music
+# fixtures (contracts/fixtures/registry/ace-music.*.valid.json; tests/test_ace_music.py).
+id: ace-music-v1-flash
+family: ace-music
+title: ACE Music V1 Flash
+media: [audio]
+sound: music
+runtimes:
+  mlx: {env: mlx}
+  # plan 81 decision 5: NVIDIA declared, untested (upstream's transformers LM backend and PyTorch DiT; no vLLM). The
+  # torch env has no `ace-music` extra yet: the stage says so until an NVIDIA host adds it
+  torch: {env: torch, devices: [cuda]}
+licences:  # the Models card line (plan 81 decision 3: no credit line in the app)
+  ace-music-flash: {title: ACE Music v1 Flash Community License, url: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE}
+  sheetsage2-cc-by-nc: {title: "CC BY-NC 4.0", url: https://huggingface.co/m-a-p/SheetSage2}
+model:
+  help: The weights to load.
+  variant: {label: Variant, help: "Flash: plans the song, writes its score, then the music; about half real time on a Mac, 19 GB."}
+  precision: {label: Precision, help: "BF16: the language model and the text encoders unquantized (upstream --bits 16)."}
+variants:
+  # decision 1: the BF16 set (config.json, lm/ with its loop weights, drafter/, dit/ with its text towers and tokenizer,
+  # decoder/); never the quantized LM folders. Bytes: the files of this set at this revision (13.7 GB)
+  flash:
+    dir: ACE-Music-V1-Flash
+    title: Flash
+    devices: [mps]
+    source: {repo: ACE-Music/ACE-Music-V1-Flash, revision: 24af681c6be59f85cca8213a898de2e0b854ea04,
+             allow_patterns: [config.json, LICENSE, LICENSE-APACHE-2.0.txt, README.md, "lm/*", "drafter/*", "dit/*",
+                              "decoder/*"],
+             licence: ace-music-flash, must_accept: true, gated: false, bytes: 13667278800}
+  flash-cuda:
+    dir: ACE-Music-V1-Flash
+    title: Flash (NVIDIA)
+    devices: [cuda]
+    source: {repo: ACE-Music/ACE-Music-V1-Flash, revision: 24af681c6be59f85cca8213a898de2e0b854ea04,
+             allow_patterns: [config.json, LICENSE, LICENSE-APACHE-2.0.txt, README.md, "lm/*", "drafter/*", "dit/*",
+                              "decoder/*"],
+             licence: ace-music-flash, must_accept: true, gated: false, bytes: 13667278800}
+components:
+  # read by upstream's workers in the child, never a residency entry: they size the variant and its presence
+  lm: {files: [lm/model.safetensors, lm/loop/weights.safetensors], dtype: stored, precision: [bf16]}
+  drafter: {files: drafter/model.safetensors, dtype: stored, precision: [bf16]}
+  dit: {files: dit/weights.safetensors, dtype: stored, precision: [bf16]}   # with the prompt and lyrics encoders
+  decoder: {files: decoder/weights.safetensors, dtype: stored, precision: [bf16]}
+  # ACE Music Cover's transcriber: YuE2's add-on (plan 69 phase 4), the same folder and source: SheetSage2 with its
+  # MERT-v2 encoder, run by the transcribe stage on envs/sheetsage. Downloaded once for both packs
+  covers:
+    dir: SheetSage2
+    files: [model.safetensors, MERT-v2-FullSong/model.safetensors]
+    dtype: fp32
+    precision: [fp32]
+    addon:
+      title: Covers
+      tag: SheetSage2
+      help: "SheetSage2 with its MERT-v2 encoder: ACE Music Cover writes the source song's melody as a score with it."
+      source: {repo: m-a-p/SheetSage2, revision: fc5537d158e6045d5f45b3410c831fce638ca4c1,
+               allow_patterns: [config.json, processor_config.json, __init__.py, "*_sheetsage2.py", "*_mert2.py",
+                                model.safetensors, LICENSE, THIRD_PARTY_NOTICES.md],
+               licence: sheetsage2-cc-by-nc, must_accept: true, gated: false, bytes: 2758855805}
+      sources:
+        - {repo: m-a-p/MERT-v2-FullSong, revision: ef3b0e441d17b9f6ecd3b031d8d6d2d8f25fc683, dir: SheetSage2/MERT-v2-FullSong,
+           allow_patterns: [config.json, preprocessor_config.json, weights_manifest.json, "*_mert2.py", model.safetensors,
+                            LICENSE, THIRD_PARTY_NOTICES.md]}
+plan_media: {audio: {duration_s: 30, has_audio: true, in: 0, out: 30}}
+stages:
+  # workflow ace-music-cover: the Source's score, its own on an ACE Music take, else SheetSage2's (as YuE2 Cover)
+  transcribe:
+    title: Transcribe
+    help: "The Source's score for a cover: an ACE Music take's own (and its lyrics), else its melody and chords written by SheetSage2. Keeps the tune, not the voice or the sound."
+    uses: []
+    addons: [covers]
+    inputs: {model: Model}
+    outputs: {source: Conditioning}
+    params:
+      source: {type: media, label: Source, default: null, accepts: [audio], max_s: 600, help: "The song to cover, up to 10:00."}
+    phases: [{id: load, label: Load SheetSage2}, {id: transcribe, label: Transcribe}]
+    peak_gb: "5"                  # SheetSage2's child on the CPU (plan 69 phase 4: 4.5 GB RSS for a 2:07 song)
+    stall_s: 960                  # the child's own idle limit is 900 s
+  # workflow ace-music-score: an edited score, checked before anything starts; the song stage sings it
+  score:
+    title: Score
+    help: "Checks an edited ABC score (voices Vocal and Ins, whole bars) and hands it on with the take's own description and lyrics; a bad bar fails at once (\"Bar 12: 5 beats\")."
+    uses: []
+    inputs: {}
+    outputs: {source: Conditioning}
+    params:
+      source: {type: media, label: Source, default: null, accepts: [audio], max_s: 600, help: "The ACE Music take whose score this is."}
+      abc: {type: text, label: Score, default: "", min: 0, max: 65536,
+            help: "ABC with the voices Vocal and Ins, as ACE Music wrote it; section comments (% verse) mark the parts."}
+    stall_s: 60
+  song:
+    title: Song
+    help: "Plans the song (tempo, key, metre, length), writes its ABC score when Score first is on, then its music, rendered in 30 s windows as it goes; seeded. A score wired in (a cover, an edited score) is followed as it is."
+    uses: []
+    inputs: {model: Model, prompt: Text, seed: Seed, source: {type: Conditioning, optional: true}}
+    outputs: {audio: Audio}
+    params:
+      lyrics: {type: text, label: Lyrics, default: "", min: 0, max: 4096, tags: [verse, pre-chorus, chorus, bridge, intro, outro],
+               when: "instrumental == false",
+               help: "One phrase a line, section tags in square brackets: [Verse 1], [Chorus]. With the description, up to 4,096 characters."}
+      instrumental: {type: bool, label: Instrumental, default: false, help: "No words: the lyrics are left out."}
+      score_first: {type: bool, label: Score first, default: true,
+                    help: "Writes the song as an ABC score before the music: better lyrics, a score to edit; about 3 s slower to start."}
+      seconds: {type: float, label: Length, default: 0, auto: true, min: 30, max: 600, step: 10,
+                help: "Auto: the plan picks it from the lyrics, at least 30 s. The model may end a little early."}
+      bpm: {type: int, label: BPM, default: 0, auto: true, min: 30, max: 300, help: "Auto: the plan picks it."}
+      key: {type: enum, label: Key, default: auto,
+            enum: [auto, C major, C minor, "C# major", "C# minor", D major, D minor, Eb major, Eb minor, E major,
+                   E minor, F major, F minor, "F# major", "F# minor", G major, G minor, Ab major, Ab minor, A major,
+                   A minor, Bb major, Bb minor, B major, B minor],
+            help: "Auto: the plan picks it."}
+      time: {type: enum, label: Time, default: auto, enum: [auto, "2/4", "3/4", "4/4", "6/8"],
+             help: "Beats per bar. Auto: the plan picks it."}
+      plan_temperature: {type: float, label: Plan, default: 0, auto: true, min: 0.05, max: 2, step: 0.05,
+                         help: "Sampling temperature of the plan. Auto: 1.0."}
+      score_temperature: {type: float, label: Score, default: 0, auto: true, min: 0.05, max: 2, step: 0.05,
+                          help: "Sampling temperature of the score. Auto: 0.7."}
+      music_temperature: {type: float, label: Music, default: 0, auto: true, min: 0.05, max: 2, step: 0.05,
+                          help: "Sampling temperature of the music tokens. Auto: 1.0."}
+    phases: [{id: load, label: Load}, {id: plan, label: Plan}, {id: score, label: Score}, {id: music, label: Music}]
+    # measured (phase 0, the child's processes summed, top every 2 s): 17.1-18.1 GB for 30 s, 18.7 for 3 min; each
+    # MLX worker caps its buffer cache at 2 GiB, so a 10 min song stays near
+    peak_gb: "19"
+    stall_s: 360                  # the child's own idle limit is 300 s
+  # workflow ace-music-retake: upstream's Session.fork (keep up to a time) or fork_score (keep the score's opening bars)
+  retake:
+    title: Retake
+    help: "Keeps an ACE Music take up to a time (bit for bit, cut on the model's 0.08 s frame) or its score's opening bars, and writes the rest again with a new seed; the take's own description and lyrics."
+    uses: []
+    inputs: {model: Model, seed: Seed}
+    outputs: {audio: Audio}
+    params:
+      source: {type: media, label: Take, default: null, accepts: [audio], max_s: 600, help: "An ACE Music take."}
+      keep_s: {type: float, label: Keep up to, default: 0, min: 0, max: 600, step: 0.04,
+               help: "Seconds kept from the start; the rest is new."}
+      keep_bars: {type: int, label: Bars, default: 0, min: 0, max: 400,
+                  help: "The score's opening bars kept instead (0: keep by time). Takes with a score."}
+    phases: [{id: load, label: Load}, {id: plan, label: Plan}, {id: score, label: Score}, {id: music, label: Music}]
+    peak_gb: "19"
+    stall_s: 360
+
+# The assistant's recipes (API 1.71, contracts/README.md "Assistant: model guides"); assistant.md says when.
+recipes:
+  - {name: song, title: Song, workflow: ace-music, params: {song.instrumental: false, song.score_first: true},
+     note: "Description: genre, voice, lead instruments, mood, production (~350 characters); lyrics with [Verse 1] and [Chorus] tags."}
+  - {name: instrumental, title: Instrumental, workflow: ace-music, params: {song.instrumental: true},
+     note: "Description names the lead instruments; no lyrics."}
+  - {name: exact-tempo, title: Exact tempo and key, workflow: ace-music,
+     params: {song.bpm: 120, song.key: A minor, song.time: "4/4"},
+     note: "Set BPM, key and time as values, not words; the plan keeps them."}

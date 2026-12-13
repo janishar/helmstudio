@@ -1,0 +1,108 @@
+{
+  "id": "ace-music",
+  "title": "ACE Music",
+  "family": "ace-music",
+  "env": "mlx",
+  "media": "audio",
+  "nodes": {
+    "prompt": {
+      "kind": "prompt",
+      "params": {
+        "text": ""
+      }
+    },
+    "seed": {
+      "kind": "seed",
+      "params": {
+        "seed": -1
+      }
+    },
+    "model": {
+      "kind": "ace-music/model",
+      "params": {
+        "variant": "flash",
+        "precision": "bf16"
+      }
+    },
+    "song": {
+      "kind": "ace-music/song",
+      "in": {
+        "model": "model.model",
+        "prompt": "prompt.text",
+        "seed": "seed.seed"
+      },
+      "params": {
+        "lyrics": "",
+        "instrumental": false,
+        "score_first": true,
+        "seconds": 0,
+        "bpm": 0,
+        "key": "auto",
+        "time": "auto",
+        "plan_temperature": 0,
+        "score_temperature": 0,
+        "music_temperature": 0
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "song.audio"
+      }
+    }
+  },
+  "studio": {
+    "composer": [
+      "prompt.text",
+      "song.lyrics"
+    ],
+    "quick": [
+      "song.instrumental",
+      "song.score_first",
+      "song.seconds",
+      "song.bpm",
+      "song.key",
+      "song.time",
+      "seed.seed"
+    ],
+    "groups": [
+      {
+        "label": "BPM · key",
+        "items": [
+          "song.bpm",
+          "song.key",
+          "song.time"
+        ]
+      }
+    ],
+    "inspector": [
+      {
+        "title": "Advanced",
+        "items": [
+          "song.plan_temperature",
+          "song.score_temperature",
+          "song.music_temperature"
+        ]
+      }
+    ],
+    "count": {
+      "default": 1,
+      "max": 4
+    }
+  },
+  "standard": {
+    "kind": "music",
+    "model": "ACE Music",
+    "default": true,
+    "fields": {
+      "prompt": "prompt.text",
+      "lyrics": "song.lyrics",
+      "instrumental": "song.instrumental",
+      "length": "song.seconds",
+      "key": "song.key",
+      "bpm": "song.bpm",
+      "seed": "seed.seed"
+    },
+    "seconds": 0.5
+  }
+}

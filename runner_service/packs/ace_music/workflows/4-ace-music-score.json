@@ -1,0 +1,63 @@
+{
+  "id": "ace-music-score",
+  "title": "ACE Music Score",
+  "action": "Edit score",
+  "family": "ace-music",
+  "env": "mlx",
+  "media": "audio",
+  "nodes": {
+    "prompt": {
+      "kind": "prompt",
+      "params": {
+        "text": ""
+      }
+    },
+    "seed": {
+      "kind": "seed",
+      "params": {
+        "seed": -1
+      }
+    },
+    "model": {
+      "kind": "ace-music/model",
+      "params": {
+        "variant": "flash",
+        "precision": "bf16"
+      }
+    },
+    "score": {
+      "kind": "ace-music/score",
+      "params": {
+        "source": null,
+        "abc": ""
+      }
+    },
+    "song": {
+      "kind": "ace-music/song",
+      "in": {
+        "model": "model.model",
+        "prompt": "prompt.text",
+        "seed": "seed.seed",
+        "source": "score.source"
+      },
+      "params": {
+        "lyrics": "",
+        "instrumental": false,
+        "score_first": true,
+        "seconds": 0,
+        "bpm": 0,
+        "key": "auto",
+        "time": "auto",
+        "plan_temperature": 0,
+        "score_temperature": 0,
+        "music_temperature": 0
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "song.audio"
+      }
+    }
+  }
+}
