@@ -271,9 +271,10 @@ class Residency:
             evicted()
         entry.clear()  # drop the reference to the loaded module here, so free() can return its memory
 
-    def release(self, keys: set[tuple]) -> None:
-        """Unload these components now (a stage's model.yaml `unload_after`), pinned ones excepted."""
-        victims = [k for k in self.entries if k in keys and not self.pinned(k)]
+    def release(self, keys: set[tuple], force: bool = False) -> None:
+        """Unload these components now (a stage's model.yaml `unload_after`), pinned ones excepted (force: them too:
+        a resident server that cannot serve the run, minimax_h3 sgl.py)."""
+        victims = [k for k in self.entries if k in keys and (force or not self.pinned(k))]
         for k in victims:
             self.in_use.discard(k)
             self._evict(k)

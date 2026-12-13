@@ -77,6 +77,11 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   so the clip is exactly the frames asked); canvas from short edge + aspect (adapt_shape_v1, sgl.shape), aspect one
   of six for t2va / ref2va, any for fl2va. Anything it would resize is refused, never silently changed.
 - **No abort in SGLang** (`DELETE /v1/videos/{id}` only forgets the job): cancel kills the server's process group.
+- **Kept between runs** (owner, 2026-12-13): the server is the residency entry `transformer_<partition>` (fp8,
+  SERVER_GB = 27, the pinned text encoder: host RAM, the native budget), reused while partition, DiT and LoRA match;
+  another key, an exit or no HTTP answer in HEALTH_S stops it and starts a new one; a failed, silent (IDLE_S) or
+  cancelled run stops it. It goes as any component: After run unload / keep_pinned, the idle unload, runner.unload,
+  Unload all, shutdown. Its VRAM is not budgeted: a torch run on the same card may need the native env's Unload first.
 - **Quality and shifts (API 1.37).** SGLang's `quality` (exact / lossless / high) is not h3's reuse; `high` is
   audited for 4×H200 only (refused on our one-card FP8 deployment), so `generate.quality` offers lossless (sent as
   nothing: SGLang's default) and exact; `flow_shift` / `audio_flow_shift` are sent only when not 12 / 3. h3's speed
@@ -120,7 +125,7 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   copy-on-write pages that stay resident (the spike swapped). The peak formula adds 4.5 GB on Turbo (20.7 → 25.0 GB at
   864 × 480 × 124 copied; the merge adds nothing on top). `H3_LORA` is always sent (empty with `none`): a stray one in
   the runner's environment never merges. `H3_LORA_STRENGTH` is sent as 1 (owner: fixed).
-- **SGLang (NVIDIA)** gets an SGLang-ready copy as `--lora-path` on the run's one server (no `/set_lora`); on the FP8
+- **SGLang (NVIDIA)** gets an SGLang-ready copy as `--lora-path` on its server (another LoRA: another server, no `/set_lora`); on the FP8
   weights it applies it dynamically ("quantized weights cannot be merged in place"). Turbo sends no flow shifts.
 - **SGLang cannot take the files as they are (sglang 0.5.23, read 2026-11-22).** Its fused qkv gathers to_q/k/v's
   `.alpha` into one 3-element tensor, then `_apply_lora_to_layers` calls `.item()` on it: FL2V fails "a Tensor with 3
@@ -162,6 +167,18 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   alpha.6 row 3 (sgl.preflight) makes the links and refuses a long hostname or a missing gcc. The limit stays in
   alpha.6 (owner, 2026-11-27: rows 1-3 moved to the next release): lifting it waits for the alpha.7 GPU check; if
   Turbo still fails there, the stderr tail shows the cause.
+- **2026-12-13, JarvisLabs RTX PRO 6000 VM (host-native, sglang 0.5.23): Turbo Ref ran clean on Base fp8**
+  (References, 9 pictures, 1344 × 768 × 107, 8 steps: generate 1029 s, about 60 s server start, 50 s encode,
+  ~112 s a step, 20 s decode; GPU peak 63.5 GB), so both Turbo add-ons list `base-fp8` (alpha.17 row 1). Two setup
+  gaps seen on the way, now named by the launcher: a partition folder without `model_index.json` kills SGLang's
+  worker at start ("exited during initialization": `hf download` given several `--include` patterns after one flag
+  treats the rest as file names and fetched none of the `*.json`); a native runner whose venv lacks torch /
+  safetensors fails Turbo's LoRA prep (ModuleNotFoundError).
+- **2026-12-13, same VM: Turbo 4 Ref ran clean on Base fp8** (owner: "use turbo 4 for all shots"), same References
+  request as the Turbo 8 check (s7, 9 pictures, 1344 × 768 × 107), 4 steps: generate 557 s (vs 1029 s), about 90 s
+  server start and encode, ~7.7 min sampling (~115 s a step, as Turbo 8's), GPU peak 63.5 GB; SGLang took the
+  ready_lora copy (`--lora-path`) and started. Look on par with Turbo 8 (same shots, cuts and faces), so turbo4_ref
+  lists `base-fp8` too.
 - **Preset order by time** (owner 24.12 point 3: swap Turbo and Fast if Fast is quicker): measured 2026-11-22 through
   the pack at 864 × 480 × 124, seed 42, one after the other (the contract suite building on the same Mac, so both
   slower than the spike's 340 s): Fast 344.5 s (peak 19.1 GB), Turbo 420.0 s (peak 24.6 GB, the runner's measure;

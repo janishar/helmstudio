@@ -508,7 +508,10 @@ holds the reference (`admit`, `simulate`). One run at a time per host and lane (
   capped to 52 − 22.4 = 29.6 GB, plan 29.25, its own excess ≥ 0.6 GB idle and about 2.8 with Qwen loaded: the text
   encoder evicted and reloaded around every still). Its own excess may make room in other envs (victims) but never
   makes X wait: when no victim is taken and X fits without it, X is released (its runner drops its own caches).
-- **Reused** entries: entries of X's env equal to one of its needs (they are inside P). **Counted** C = Σ `gb` of every
+- **Reused** entries: entries of X's env equal to one of its needs (they are inside P); for a plan with no
+  `components` (a native child's whole peak), also every entry of X's env of X's model id and variant (2026-12-13:
+  MiniMax H3 Base fp8's resident SGLang server, `transformer_<partition>`, which the runner reuses or replaces itself;
+  `admit.native-own-server.json`). **Counted** C = Σ `gb` of every
   entry of every present key that is not reused (measured excess included). **Pinned** entries: counted entries
   with `pinned: true` in fresh keys (an idle runner marks only its setting's pins, RUNNER_PIN). From API 1.16 (plan
   03-runtime 6.2, "a pin never blocks a run") a pin is a **last-resort victim**: it never fails or holds a run by

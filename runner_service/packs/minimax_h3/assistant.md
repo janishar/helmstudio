@@ -131,7 +131,9 @@ Mac (M5 Pro 64 GB, int8, measured) [pack]:
 
 NVIDIA (RTX PRO 6000 96 GB, Base fp8, 864 x 480 x 124, including the server start) [pack]: 8 steps 77 s, 20 steps
 97 s, Turbo 8 steps 117 s; References with Turbo 206 s; GPU peak 32-37 GB. Base fp8 is already clean at 8 steps
-without the LoRA. Host RAM peak and per-step times: not known yet.
+without the LoRA. Host RAM peak and per-step times: not known yet. The server stays loaded between runs: the next run
+with the same partition (text or frames vs references) and the same Turbo choice skips the start; changing either
+starts it again.
 
 ## Pitfalls
 - A finished shot whose picture is right but a voice is wrong: revoice the take (find_speakers, then revoice), do not run the shot again. [Revoice]

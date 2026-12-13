@@ -569,11 +569,14 @@ func (e entry) component() message.Component {
 
 // plan is what a run loads on a host: its needs (entry keys of its env, device components only) and its planned peak
 // in hundredths (-1: no plan, which admit plans at the whole budget); ramPeak is its plan's ram_peak_gb in hundredths
-// (-1: none, not checked).
+// (-1: none, not checked); own is "<model> <variant>" for a plan of no components (a native child's whole peak):
+// every resident entry of the run's env of that model and variant is inside the peak (the runner reuses or replaces
+// it itself: MiniMax H3 Base fp8's SGLang server, transformer_<partition>), never a victim.
 type plan struct {
 	needs   []string
 	peak    int
 	ramPeak int
+	own     string
 }
 
 // planOf reads run's plan in <host>.<env>.models: its <family>/model node's variant's memory item for the node's
@@ -623,6 +626,9 @@ func planOf(reg *registry.Registry, host string, run model.Run) plan {
 			loras = bake
 		}
 		out.needs = append(out.needs, entryKey(c.Component, found.ID, c.Variant, c.Precision, computeOf(found, models[0], c.Component), loras))
+	}
+	if len(memory.Components) == 0 {
+		out.own = found.ID + " " + models[0].variant
 	}
 	var bytes int64
 	seen := map[string]bool{}
@@ -689,7 +695,7 @@ func admit(host string, entries []entry, budget int, env string, run plan, refer
 	var counted []entry
 	c, own := 0, 0
 	for _, e := range entries {
-		if e.env == env && slices.Contains(needs, e.key) {
+		if e.env == env && (slices.Contains(needs, e.key) || run.own != "" && e.res.Model+" "+e.res.Variant == run.own) {
 			continue // reused: inside the peak
 		}
 		counted = append(counted, e)

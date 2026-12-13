@@ -1,6 +1,10 @@
 """The base-fp8 variant's generate (NVIDIA hosts, docs/plan/17-nvidia-quantized.md phase 2): MiniMax H3 by SGLang Diffusion
-(sglang 0.5.23 in its own venv, SGLANG; Dockerfile.cuda stage `sglang`) as the run's child server (core.child.serve,
-killed after the run, as zonos3-server: nothing stays in VRAM), on 127.0.0.1. One server serves one partition
+(sglang 0.5.23 in its own venv, SGLANG; Dockerfile.cuda stage `sglang`) as a resident child server (core.child.start,
+as omni's llama-server), on 127.0.0.1: the residency entry `transformer_<partition>` (fp8, SERVER_GB), kept between
+runs while the partition, DiT and LoRA stay the same, and stopped as any component goes (After run unload or
+keep_pinned, the idle unload, runner.unload / Unload all, another env's hand-over, shutdown). A run needing other
+files, or finding it exited or not answering HEALTH_S, stops it and starts its own; a failed or cancelled run stops
+it too (SGLang has no abort; a silent one, IDLE_S, is never reused). One server serves one partition
 (--model-variant): fl2va for text and frames to video, ref2va for references; the variant's Comfy-Org pruned FP8 DiT
 and int8 ConvRot text encoder are weight overrides over the official skeleton (formats detected from the files), the
 text encoder layerwise offloaded (one 96 GB card) on torch_sdpa (SM120).
@@ -13,10 +17,10 @@ frames / 24}, seed, num_inference_steps; API 1.37 `quality` (exact; lossless, SG
 unchanged (plan 20 24.3 A5; unverified on the VM). SGLang derives the canvas from short edge and aspect (adapt_shape_v1: shape()
 here) and the frames from the duration (4-15 s, snapped up to 5 + 17k), so only canvases and lengths it can make
 exactly are accepted (cuda_error). API 1.41: `lora: turbo` starts the server with `--lora-path` the add-on file
-native.lora_file picked for the partition (Turbo LoRA for fl2va, Turbo Ref LoRA for ref2va; one server per run, so
-no /set_lora) as an SGLang-ready copy (ready_lora: alpha folded into lora_B, GOTCHAS.md); SGLang's default
-`--lora-merge-mode auto` keeps it unmerged on the FP8 weights (unverified on the VM). Polled every POLL s: `progress` (0-99, the denoise) → phase sampling (phase id
-sample; the server's start is encode, and once the denoise reaches 99, decode_video: SGLang reports nothing of its
+native.lora_file picked for the partition (Turbo LoRA for fl2va, Turbo Ref LoRA for ref2va; another LoRA is
+another server, no /set_lora) as an SGLang-ready copy (ready_lora: alpha folded into lora_B, GOTCHAS.md); SGLang's default
+`--lora-merge-mode auto` keeps it unmerged on the FP8 weights (unverified on the VM). Polled every POLL s: `progress` (0-99, the denoise) → phase sampling, step ceil(progress × steps / 100) of the
+run's num_inference_steps (phase id sample; the server's start is encode, and once the denoise reaches 99, decode_video: SGLang reports nothing of its
 decode); cancel kills the server (SGLang has no abort). Its MP4 (H.264 + AAC 32 kHz, 24 fps) is the output."""
 
 import hashlib
@@ -27,6 +31,7 @@ import os
 import re
 import shutil
 import socket
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -90,6 +95,10 @@ READY_S = 1800  # cold: ~70 GB of weights from disk plus JIT kernels; ponytail: 
 POLL = 1.0
 REQUEST_S = 60
 IDLE_S = 1800  # no progress change for this long fails the run (the decode reports none)
+HEALTH_S = 10  # a kept server that does not answer within this is hung: stopped, not reused
+# ponytail: what the idle server holds in the native budget (host RAM): the text encoder's ~27 GB pinned (layerwise
+# offload); its VRAM is not budgeted (deploy/gpu-host/README.md). Measure it on the VM if hand-overs misjudge it.
+SERVER_GB = 27.0
 FPS = 24
 # SGLang's MiniMax H3 limits (minimax_h3/constants.py, task_profiles.py, resolved_plan.py at 0.5.23)
 MIN_FRAMES, MAX_FRAMES = 107, 345  # 4-15 s on the 5 + 17k grid
@@ -118,6 +127,9 @@ def shape(short: int, rw: int, rh: int) -> tuple[int, int]:
 
 def target(task: str, width: int, height: int, frames: int) -> dict:
     """The request's target for a w × h canvas, or RunError's text as ValueError when SGLang cannot make it."""
+    if frames > MAX_FRAMES:  # studio plans up to 362 (the model's grid, h3's 15 s): SGLang's last length instead
+        log.info("sglang: %d frames clamped to %d (the Base fp8 variant's longest)", frames, MAX_FRAMES)
+        frames = MAX_FRAMES
     if not MIN_FRAMES <= frames <= MAX_FRAMES:
         raise ValueError(f"the Base fp8 variant makes {MIN_FRAMES} to {MAX_FRAMES} frames (4 to 15 s), not {frames}")
     short, g = min(width, height), math.gcd(width, height)
@@ -148,6 +160,17 @@ def request(prompt: str, seed: int, steps: int, size: dict, frames: int, first, 
     if audio_flow_shift != AUDIO_FLOW_SHIFT:
         body["audio_flow_shift"] = audio_flow_shift
     return body
+
+
+PARTS = {"fl2va": "FL2VA", "ref2va": "Ref2VA"}  # --model-variant's folder in the official skeleton
+
+
+def skeleton(node: str, model, partition: str) -> None:
+    """The partition's model_index.json: without it SGLang's worker dies at start ("exited during initialization",
+    2026-12-13, a hand download that left out the skeleton's *.json); the variant's presence counts only weights."""
+    if not (model.folder() / PARTS[partition] / "model_index.json").is_file():
+        raise RunError(f"{node}: {PARTS[partition]}/model_index.json is missing in {model.folder()}: download Base fp8 "
+                       "again from Models")  # fmt: skip
 
 
 def argv(model, partition: str, port: int, tmp: Path, lora: Path | None = None) -> list[str]:
@@ -183,8 +206,11 @@ def ready_lora(src: Path) -> Path:
     out = src.parent / models.SGLANG_COPIES / f"{src.stem}-{key}{src.suffix}"
     if out.is_file():
         return out
-    from safetensors import safe_open  # the torch env only (CUDA hosts)
-    from safetensors.torch import load_file, save_file
+    try:  # the torch env's packages (CUDA hosts): a native runner started alone may lack them
+        from safetensors import safe_open
+        from safetensors.torch import load_file, save_file
+    except ImportError as e:
+        raise RunError(f"Turbo on Base fp8 needs {e.name} in the runner's venv: uv sync --extra torch") from None
 
     with safe_open(str(src), "pt") as f:
         meta = f.metadata() or {}
@@ -231,9 +257,10 @@ def call(node: str, port: int, path: str, body: dict | None = None, timeout: flo
         raise RunError(f"{node}: SGLang could not be reached ({getattr(e, 'reason', e)})") from None
 
 
-def wait(ctx, port: int, job: str) -> None:
-    """Poll the job until completed (progress forwarded), failed (its message) or silent for IDLE_S."""
-    sent, seen = 0, time.monotonic()
+def wait(ctx, port: int, job: str, steps: int) -> None:
+    """Poll the job until completed (progress forwarded as step k of `steps`), failed (its message) or silent for
+    IDLE_S."""
+    sent, step, seen = 0, 0, time.monotonic()
     while True:
         ctx.check()
         v = json.loads(call(ctx.node, port, f"/v1/videos/{job}"))
@@ -245,7 +272,9 @@ def wait(ctx, port: int, job: str) -> None:
             text = " ".join(line.strip() for line in why.splitlines() if line.strip() and line.strip() != "stderr:")
             raise RunError(f"{ctx.node}: SGLang failed: {text[-400:] or why}")
         if (p := int(v.get("progress") or 0)) > sent:
-            ctx.progress(p, 100, "sampling", "sample")
+            if (k := min(steps, max(1, math.ceil(p * steps / 100)))) > step:
+                ctx.progress(k, steps, "sampling", "sample")
+                step = k
             if p >= 99:  # ponytail: the denoise's last report taken as the decode's start; SGLang names no decode
                 ctx.progress(1, 1, "decoding", "decode_video")
             sent, seen = p, time.monotonic()
@@ -254,16 +283,70 @@ def wait(ctx, port: int, job: str) -> None:
         time.sleep(POLL)
 
 
+class Server:
+    """A resident `sglang serve`: its child, port, folder (cwd, outputs) and the (DiT, LoRA) it loaded; evicted()
+    stops it (core.residency)."""
+
+    def __init__(self, proc: child._Child, port: int, folder: Path, loaded: tuple) -> None:
+        self.proc, self.port, self.folder, self.loaded = proc, port, folder, loaded
+
+    def evicted(self) -> None:
+        self.proc.stop()
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def healthy(self) -> bool:
+        """Running and answering HTTP (any status: the route does not matter) within HEALTH_S."""
+        if self.proc.proc.poll() is not None:
+            return False
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{self.port}/health", timeout=HEALTH_S).close()
+        except urllib.error.HTTPError:
+            pass
+        except OSError:
+            return False
+        return True
+
+
 def generate(ctx, model, body: dict, out: Path, tmp: Path, lora: Path | None = None) -> None:
-    """Start the partition's server (with `lora`: its LoRA), run `body`, write its MP4 to `out`."""
+    """Run `body` on the partition's server (with `lora`: its LoRA), kept or started, and write its MP4 to `out`."""
     if not SGLANG.is_file():
         raise RunError(f"{ctx.node}: SGLang is not found at {SGLANG} (set SGLANG_BIN; docs/guides: NVIDIA on Linux)")
     preflight(ctx.node, SGLANG)
     partition = "ref2va" if body["task"] == "ref2va" else "fl2va"
-    ctx.progress(1, 1, "starting sglang", "encode")  # a phase without steps: 1 of 1
+    skeleton(ctx.node, model, partition)
     lora = ready_lora(lora) if lora else None
-    with child.serve(ctx, argv(model, partition, free_port(), tmp, lora), cwd=tmp, name="sglang",
-                     ready=READY, ready_s=READY_S, env=child_env(SGLANG)) as port:  # fmt: skip
-        job = json.loads(call(ctx.node, port, "/v1/videos", body))["id"]
-        wait(ctx, port, job)
-        out.write_bytes(call(ctx.node, port, f"/v1/videos/{job}/content", timeout=600))
+    res, key = ctx.residency, ("minimax-h3", model.variant, f"transformer_{partition}", "fp8")
+    loaded = (model.files(f"transformer_{partition}")[0], lora)
+    # one server on the card: another partition's, one with other files, a dead or hung one goes (pinned too)
+    res.release({k for k, e in list(res.entries.items()) if isinstance(e[1], Server)
+                 and (k != key or e[1].loaded != loaded or not e[1].healthy())}, force=True)  # fmt: skip
+
+    def start() -> Server:
+        ctx.progress(1, 1, "starting sglang", "encode")  # a phase without steps: 1 of 1
+        folder = Path(tempfile.mkdtemp(prefix="sglang-")).resolve()
+        try:
+            proc, port = child.start(ctx, argv(model, partition, free_port(), folder, lora), cwd=folder, name="sglang",
+                                     ready=READY, ready_s=READY_S, env=child_env(SGLANG))  # fmt: skip
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+        return Server(proc, port, folder, loaded)
+
+    server = res.get(key, SERVER_GB, 0.0, start)
+    try:
+        job = json.loads(call(ctx.node, server.port, "/v1/videos", body))["id"]
+        wait(ctx, server.port, job, body["num_inference_steps"])
+        out.write_bytes(call(ctx.node, server.port, f"/v1/videos/{job}/content", timeout=600))
+    except BaseException as e:
+        # a cancel (SGLang has no abort), a failed or silent job: this server is not reused. One that died under
+        # the run: its own reason, not the body's; a cancel stays a cancel
+        why = server.proc.why() if isinstance(e, RunError) and server.proc.proc.poll() is not None else None
+        if isinstance(e, RunError):
+            log.error("sglang failed; its last stderr lines:\n%s", "\n".join(server.proc.tail))
+        res.release({key}, force=True)
+        if why:
+            raise RunError(f"{ctx.node}: {why}") from e
+        raise
+    for p in (server.folder / d for d in ("out", "in")):  # the run's files: the server stays, they go
+        for f in p.glob("*"):
+            shutil.rmtree(f) if f.is_dir() else f.unlink()

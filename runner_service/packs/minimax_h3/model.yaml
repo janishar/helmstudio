@@ -99,7 +99,7 @@ components:
     addon:
       title: Turbo LoRA
       tag: v1.2 · 8 steps
-      help: For text, image and first-last to video. The Turbo preset needs it; Base only (not yet on Base fp8).
+      help: For text, image and first-last to video. The Turbo preset needs it.
       source: {repo: lightx2v/Minimax-h3-Turbo, revision: c2bf13b837e33bd851b370285fc7db99482d2ab2,
                allow_patterns: [minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors],
                licence: minimax-h3-community, must_accept: true, gated: false, bytes: 1543291302}
@@ -108,13 +108,15 @@ components:
     files: minimax_h3_fl2v_turbo_8step_v1.2_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base, base-int8]   # 2026-11-25: SGLang (Base fp8) fails at worker start with it; Create greys Turbo there
+    # 2026-11-25 SGLang (Base fp8) failed at worker start with it (a host gap, GOTCHAS.md); 2026-12-13 Turbo Ref ran
+    # clean there (RTX PRO 6000 VM, References, 8 steps), so both add-ons are Base fp8's too
+    variants: [base, base-int8, base-fp8]
   turbo_ref:
     dir: MiniMax-H3-Turbo
     addon:
       title: Turbo Ref LoRA
       tag: v1.1 · 8 steps
-      help: For References. Turbo needs it when references are wired; Base only (not yet on Base fp8).
+      help: For References. Turbo needs it when references are wired.
       source: {repo: lightx2v/Minimax-h3-Turbo, revision: c2bf13b837e33bd851b370285fc7db99482d2ab2,
                allow_patterns: [minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors],
                licence: minimax-h3-community, must_accept: true, gated: false, bytes: 1383677808}
@@ -124,7 +126,7 @@ components:
     files: minimax_h3_ref2v_turbo_8step_v1.1_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base, base-int8]
+    variants: [base, base-int8, base-fp8]
   # plan alpha.10 (owner 2026-12-01: "yes download and add turbo 4"): lightx2v's 4-step Ref2V LoRA, for References
   # only (the FL2V 4-step one wants video shift 6; h3 has 12 built in). Its header is turbo_ref's (624 tensors, the
   # same keys, rank 128, no .alpha, metadata alpha 8, key_format minimax-h3-diffusers): h3_lora.c scales it 8 / 128.
@@ -134,7 +136,7 @@ components:
     addon:
       title: Turbo 4 Ref LoRA
       tag: v1.0 · 4 steps
-      help: For References. Base only.
+      help: For References.
       source: {repo: lightx2v/Minimax-h3-Turbo, revision: c2bf13b837e33bd851b370285fc7db99482d2ab2,
                allow_patterns: [minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors],
                licence: minimax-h3-community, must_accept: true, gated: false, bytes: 1383677808}
@@ -142,7 +144,7 @@ components:
     files: minimax_h3_ref2v_turbo_4step_v1.0_768p_bf16.safetensors
     dtype: stored
     precision: [int8]
-    variants: [base, base-int8]
+    variants: [base, base-int8, base-fp8]   # 2026-12-13: ran on Base fp8 (GOTCHAS.md)
 stages:
   canvas:
     title: Canvas
