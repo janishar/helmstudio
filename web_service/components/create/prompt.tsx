@@ -552,8 +552,15 @@ export function StyleTags({
           // the paste in the line being typed, kept as pasted (the input would drop its line breaks)
           const el = e.currentTarget;
           const line =
-            draft.slice(0, el.selectionStart ?? draft.length) + t + draft.slice(el.selectionEnd ?? draft.length);
-          onLong([...tags, line].filter((x) => x.trim()).join(", ").slice(0, maxLength));
+            draft.slice(0, el.selectionStart ?? draft.length) +
+            t +
+            draft.slice(el.selectionEnd ?? draft.length);
+          onLong(
+            [...tags, line]
+              .filter((x) => x.trim())
+              .join(", ")
+              .slice(0, maxLength),
+          );
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -684,9 +691,7 @@ export function StyleField({
             always
             maxLength={maxLength}
             placeholder="Style"
-            editor={(p) => (
-              <textarea {...p} value={value} onChange={(e) => put(e.target.value)} />
-            )}
+            editor={(p) => <textarea {...p} value={value} onChange={(e) => put(e.target.value)} />}
           />
         </span>
         {toggle}
@@ -752,12 +757,15 @@ export function LyricsBox({
   hidden,
   error,
   max,
+  also = 0,
 }: {
   id: string;
   label: string;
   tags: string[];
   /** the param's cap: the box stops there and counts under the text ("3,812 / 4,000", `warn` in the last 100) */
   max?: number;
+  /** characters counted with the lyrics against `max` (ACE Music: the description, AceMusic AM1, AM1d) */
+  also?: number;
   value: string;
   onChange: (v: string) => void;
   /** the Instrumental switch, when the model has one (`why`: a rule refuses it now: greyed, the reason on hover) */
@@ -899,9 +907,10 @@ export function LyricsBox({
       {!hidden && max != null && (
         <span
           aria-live="polite"
-          className={`mono self-end text-[12px] ${value.length >= max - 100 ? "font-semibold text-warn" : "text-t2"}`}
+          title={also ? "Description + lyrics" : undefined}
+          className={`mono self-end text-[12px] ${value.length + also > max ? "font-semibold text-bad" : value.length + also >= max - 100 ? "font-semibold text-warn" : "text-t2"}`}
         >
-          {value.length.toLocaleString("en-US")} / {max.toLocaleString("en-US")}
+          {(value.length + also).toLocaleString("en-US")} / {max.toLocaleString("en-US")}
         </span>
       )}
       {hidden && instrumental?.on && (

@@ -2042,3 +2042,62 @@
 .mx .pq-dim {
   opacity: 0.45;
 }
+
+/* ---- alpha.16 row 3 · snap (board MixerBoard MX11-MX11c; design system TimelineOverlays, TimelineTools "Mixer snap") */
+/* the guide over the playhead, its tag in the ruler; both under the sticky heads */
+.mx .mx-snl {
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+}
+.mx .mx-sntag {
+  top: 2px;
+  z-index: 4;
+}
+/* a dragged clip lifted over its ghost; a trimmed edge and a dragged range handle turn a1 */
+.mx .mx-cl.lift {
+  opacity: 1;
+  box-shadow:
+    0 0 0 2px var(--t1),
+    0 12px 20px -6px rgba(0, 0, 0, 0.55);
+}
+.mx .mx-cl.tr-l::before,
+.mx .mx-cl.tr-r::after,
+.mx .rg-rng.sn-from i.l,
+.mx .rg-rng.sn-to i.r {
+  background: var(--a1);
+}
+
+/* alpha.16 row 1 (BU6a, BU6b): a cut's slope chip, the Q drag tag */
+.mx .pq-sl {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--s1);
+  box-shadow: inset 0 0 0 1px var(--s3);
+}
+.mx .pq-sl button {
+  height: 22px;
+  min-width: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font:
+    700 11px "JetBrains Mono",
+    monospace;
+  color: var(--t2);
+  cursor: pointer;
+}
+.mx .pq-sl button[aria-checked="true"] {
+  background: var(--s5);
+  color: var(--t1);
+}
+.mx .pq-tg {
+  font:
+    700 9px "JetBrains Mono",
+    monospace;
+  fill: var(--on1);
+  text-anchor: middle;
+}

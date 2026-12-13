@@ -33,6 +33,12 @@ const goingOf = (w: S<"MagicBoard">): Going[] => [
   ...(w.asset_runs ?? [])
     .filter((r) => isGoing(r.status))
     .map((r) => ({ run: r.run_id, block: r.asset, by: "user" as const })),
+  // API 1.168: a shot's Slow-mo fill while it waits or renders (the board is read again until it lands)
+  ...Object.entries(w.fills ?? {}).flatMap(([block, l]) =>
+    l
+      .filter((f) => f.current && f.run_id && (f.state === "waiting" || f.state === "running"))
+      .map((f) => ({ run: f.run_id!, block, by: "user" as const })),
+  ),
 ];
 
 export type BoardRow = {
@@ -65,6 +71,9 @@ export type Board = {
   tryEdit: (ops: Op[]) => Promise<string[]>;
   /** API 1.112: the canvas each block's shown take was made for, when it is not the board's (studio's status) */
   madeAt: Record<string, MadeAt>;
+  /** API 1.168: each slowed shot's fill versions and own run (Slow-mo), and the ready ones' signed links */
+  fills: Record<string, S<"SlowmoFill">[]>;
+  fillUrls: Record<string, string | undefined>;
   /** API 1.124: the running step of each Draft, then upscale pair (studio's status) */
   steps: Record<string, "draft" | "upscale">;
   /** API 1.138: Code shots out of date by options, texts, length or canvas alone: Run re-renders (0 tokens) */
@@ -452,6 +461,12 @@ export function useApiBoard():
       ).then((r) => r.warnings),
     madeAt: Object.fromEntries(
       Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.made_at ? [[b, st.made_at]] : [])),
+    ),
+    fills: wire.fills ?? {},
+    fillUrls: Object.fromEntries(
+      Object.values(wire.fills ?? {})
+        .flat()
+        .flatMap((f) => (f.take_id ? [[f.take_id, wire.takes?.[f.take_id]?.url]] : [])),
     ),
     steps: Object.fromEntries(
       Object.entries(wire.status ?? {}).flatMap(([b, st]) => (st.step ? [[b, st.step]] : [])),

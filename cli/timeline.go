@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const timelineUse = "usage: helm timeline show <id> [--agent] | add <id> [--track A2] <take_id>... | edit <id> -f ops.json [--revision n] [--dry-run] | revisions <id> [--before n] [--limit k] | restore <id> --to n --revision n | export <id> [-o file] [--plan] [--host h]"
+const timelineUse = "usage: helm timeline show <id> [--agent] | add <id> [--track A2] <take_id>... | edit <id> -f ops.json [--revision n] [--dry-run] | revisions <id> [--before n] [--limit k] | restore <id> --to n --revision n | export <id> [-o file [--download]] [--plan] [--host h]"
 
 type tlTarget struct {
 	Width      int     `json:"width"`
@@ -111,6 +111,7 @@ func timelineCmd(args []string, stdin io.Reader, stdout, stderr io.Writer, stop 
 	out := fs.String("o", "", "export: save the MP4 here")
 	plan := fs.Bool("plan", false, "export: only print the export plan")
 	host := fs.String("host", "", "export: run it on this host")
+	download := fs.Bool("download", false, "export: the file only, no take kept (needs -o)")
 	agent := fs.Bool("agent", false, "show: the agent view as JSON (every clip flat, seconds and frames)")
 	file := fs.String("f", "", "edit: the ops, a JSON list or {base_revision, ops} (- = stdin)")
 	dry := fs.Bool("dry-run", false, "edit: try the ops, store nothing")
@@ -160,7 +161,10 @@ func timelineCmd(args []string, stdin io.Reader, stdout, stderr io.Writer, stop 
 			return err
 		}
 	case "export":
-		return c.exportTimeline(base, *out, *host, *plan, stdout, stop)
+		if *download && *out == "" {
+			return errors.New("download needs out (-o file)")
+		}
+		return c.exportTimeline(base, *out, *host, *plan, *download, stdout, stop)
 	default:
 		return errors.New(timelineUse)
 	}
@@ -369,6 +373,7 @@ type mediaJob struct {
 		Total  int `json:"total"`
 	} `json:"progress"`
 	TakeID  *string `json:"take_id"`
+	URL     string  `json:"url"` // API 1.171: a download's file (save download), no take
 	Failure *struct {
 		Class  string `json:"class"`
 		Detail string `json:"detail"`
@@ -376,8 +381,8 @@ type mediaJob struct {
 }
 
 // exportTimeline prints the plan (--plan), or exports the current revision: it follows the job (an interrupt
-// cancels it) and saves the MP4 to out when given.
-func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io.Writer, stop <-chan os.Signal) error {
+// cancels it) and saves the MP4 to out when given; download (API 1.171, needs out) keeps no take.
+func (c *client) exportTimeline(base, out, host string, planOnly, download bool, stdout io.Writer, stop <-chan os.Signal) error {
 	body := map[string]any{}
 	if host != "" {
 		body["host"] = host
@@ -423,6 +428,9 @@ func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io
 		return nil
 	}
 	body["revision"] = p.Revision
+	if download {
+		body["save"] = "download"
+	}
 	var j mediaJob
 	if err := c.call(http.MethodPost, base+"/export", body, http.StatusAccepted, &j); err != nil {
 		return err
@@ -441,7 +449,7 @@ func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io
 		}
 		switch j.Status {
 		case "succeeded":
-			_, err := c.saveExport(context.Background(), deref(j.TakeID), out, stdout)
+			_, err := c.saveExport(context.Background(), j, out, stdout)
 			return err
 		case "failed", "cancelled":
 			if j.Failure != nil {
@@ -465,17 +473,22 @@ func (c *client) exportTimeline(base, out, host string, planOnly bool, stdout io
 }
 
 // saveExport prints the export's take and, with out, saves its file (.mp4 or .mov: API 1.140, 1.142) through
-// the signed link; out without an extension gets the file's. It returns the path saved.
-func (c *client) saveExport(ctx context.Context, takeID, out string, stdout io.Writer) (string, error) {
-	fmt.Fprintf(stdout, "take %s\n", takeID)
+// the signed link (a download's, API 1.171: the job's url, no take); out without an extension gets the file's. It
+// returns the path saved.
+func (c *client) saveExport(ctx context.Context, j mediaJob, out string, stdout io.Writer) (string, error) {
+	t := struct {
+		URL string `json:"url"`
+	}{j.URL}
+	if j.TakeID != nil {
+		fmt.Fprintf(stdout, "take %s\n", *j.TakeID)
+	}
 	if out == "" {
 		return "", nil
 	}
-	var t struct {
-		URL string `json:"url"`
-	}
-	if err := c.callCtx(ctx, http.MethodGet, "/v1/studio/takes/"+url.PathEscape(takeID), nil, http.StatusOK, &t); err != nil {
-		return "", err
+	if t.URL == "" {
+		if err := c.callCtx(ctx, http.MethodGet, "/v1/studio/takes/"+url.PathEscape(deref(j.TakeID)), nil, http.StatusOK, &t); err != nil {
+			return "", err
+		}
 	}
 	link, err := c.fileLink(t.URL)
 	if err != nil {

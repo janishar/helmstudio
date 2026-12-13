@@ -7,8 +7,10 @@ type Take = S<"Take">;
 type Run = S<"Run">;
 type Plan = S<"UpscalePlan">;
 
-/** The workflows an upscale run is made with (the real pack's and the echo fake), in studio's order. */
-export const UPSCALE_WORKFLOWS = ["upscale", "echo-upscale"];
+/** SeedVR2's upscale workflows (the real pack's and the echo fake), in studio's order: the Upscale dialog's. */
+export const SEEDVR2_WORKFLOWS = ["upscale", "echo-upscale"];
+/** Every workflow an upscale run is made with (plan 82 adds Real-ESRGAN and PiperSR): the Upscaled mark. */
+export const UPSCALE_WORKFLOWS = [...SEEDVR2_WORKFLOWS, "realesrgan-upscale", "pipersr-upscale"];
 
 /** The Upscaled mark: a take made by an upscale workflow. */
 export const isUpscaled = (t: Pick<Take, "made_with">) =>
@@ -144,18 +146,93 @@ export function clipUpscaleOff(
   );
 }
 
-/** Export's Upscale them first (frame 5E; alpha.11 row 8: the shot numbers move to the line's popup): "3 shots
- * below canvas", the numbers and the upscales' time, from the plan's below_canvas and each clip's shot number;
- * null when none. */
+/** Export's below-size chip (plan 82, T1c-a): "3 shots below 1920×1080" (the output size) and the shot numbers for
+ * its CountPopup, from the plan's below_canvas and each clip's shot number; null when none. */
 export function belowCanvas(
-  below: { clip: string; seconds: number }[] | undefined,
+  below: { clip: string }[] | undefined,
   shot: (clip: string) => number,
-): { text: string; numbers: number[]; seconds: number } | null {
+  size: { width: number; height: number },
+): { text: string; numbers: number[] } | null {
   if (!below?.length) return null;
   const n = below.length;
   return {
-    text: `${n} ${n === 1 ? "shot" : "shots"} below canvas`,
+    text: `${n} ${n === 1 ? "shot" : "shots"} below ${size.width}×${size.height}`,
     numbers: below.map((b) => shot(b.clip)),
-    seconds: below.reduce((s, b) => s + b.seconds, 0),
+  };
+}
+
+// ------------------------------------------------------------------------------- Export's Upscale card (plan 82)
+
+type Upscales = NonNullable<S<"ExportPlan">["upscales"]>;
+/** A pick of the card: off, or a row of plan.upscales. */
+export type ExportPick = "off" | Upscales[number]["model"];
+
+const CREDIT = "Powered by PiperSR from ModelPiper — https://modelpiper.com";
+/** The popup's rows in order (T1c-a): pick, label, title (the model; Natural carries the credit). */
+export const EXPORT_UPSCALES: [ExportPick, string, string][] = [
+  ["auto", "Auto", ""],
+  ["off", "Off", ""],
+  ["anime", "Fast", "Real-ESRGAN anime"],
+  ["general", "Sharp", "Real-ESRGAN general"],
+  ["natural", "Natural", `PiperSR · ${CREDIT}`],
+  ["3b", "Best", "SeedVR2 3B"],
+];
+/** Auto's title: its rule, Natural or Sharp elsewhere as Natural can run. */
+export const autoTitle = (naturalOff: boolean) =>
+  `Per shot: Fast on LTX and Code, ${naturalOff ? "Sharp" : "Natural"} elsewhere`;
+
+/** A run's model as the card says it (the job line's "· Natural"). */
+export const upscaleLabel = (m: S<"UpscaleModel"> | ExportPick) =>
+  m === "7b" ? "Best 7B" : (EXPORT_UPSCALES.find(([p]) => p === m)?.[1] ?? m);
+
+/** "≈ 6 min" or "≈ 40 s" (T1c's times). */
+export const approx = (seconds: number) =>
+  seconds < 60 ? `≈ ${Math.ceil(seconds)} s` : `≈ ${Math.round(seconds / 60)} min`;
+
+/** The last pick (browser), first time Auto; one the plan greys now falls back to Auto (Off when Auto is greyed). */
+export function upscalePick(saved: string | null, rows: Upscales | undefined): ExportPick {
+  const row = (m: string) => rows?.find((r) => r.model === m);
+  if (saved === "off") return "off";
+  const p = row(saved ?? "") && !row(saved!)!.reason ? (saved as ExportPick) : "auto";
+  return p === "auto" && row("auto")?.reason ? "off" : p;
+}
+
+type Job = S<"MediaJob">;
+type Run2 = Pick<Run, "id" | "status" | "progress">;
+/** The export job's bar and line (T1c-d): the upscales' frames (all shots), then the export's. While waiting the
+ * line is "Upscaling 2 / 3 · Shot 4" with "· Natural · ≈ 3 min" (the run's eta); after it the export's frames.
+ * `runs`: the job's runs as last fetched; `frames`: a clip's take's frames; `exportFrames`: the plan's. */
+export function exportProgress(
+  job: Pick<Job, "status" | "progress" | "upscale">,
+  runs: Run2[],
+  frames: (clip: string) => number,
+  shot: (clip: string) => number,
+  exportFrames: number,
+): { pct: number; line: string; tail: string } {
+  const up = job.upscale?.runs ?? [];
+  const waiting = !!job.upscale?.waiting;
+  const at = up.map((u) => runs.find((r) => r.id === u.run_id));
+  const size = up.map((u, i) => frames(u.clip) || at[i]?.progress?.of || 1);
+  const upTotal = size.reduce((a, b) => a + b, 0);
+  const upDone = waiting
+    ? at.reduce((a, r, i) => {
+        if (r?.status === "succeeded") return a + size[i];
+        const p = r?.progress;
+        return a + (p ? Math.min(1, p.step / p.of) * size[i] : 0);
+      }, 0)
+    : upTotal;
+  const pr = job.progress;
+  const exTotal = pr?.total ?? exportFrames;
+  const exDone = waiting ? 0 : (pr?.frames ?? 0);
+  const pct = (100 * (upDone + exDone)) / Math.max(1, upTotal + exTotal);
+  if (!waiting || !up.length)
+    return { pct, line: pr ? `Frame ${pr.frames} / ${pr.total}` : job.status, tail: "" };
+  const f = at.findIndex((r) => r?.status !== "succeeded");
+  const k = f < 0 ? up.length - 1 : f;
+  const eta = at[k]?.progress?.eta_s;
+  return {
+    pct,
+    line: `Upscaling ${k + 1} / ${up.length} · Shot ${shot(up[k].clip)}`,
+    tail: ` · ${upscaleLabel(up[k].model)}${eta ? ` · ${approx(eta)}` : ""}`,
   };
 }

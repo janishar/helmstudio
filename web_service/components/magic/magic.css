@@ -528,8 +528,11 @@
   position: relative;
   width: 64px;
   height: 40px;
+  box-sizing: border-box;
+  padding: 3px;
   border-radius: 9px 9px 9px 4px;
-  background: var(--s3) center / cover;
+  /* the whole picture inside the tile, never cropped (alpha.16 row 15, BlockDialog 8) */
+  background: var(--s3) center / contain no-repeat content-box padding-box;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15);
 }
 .mg-add .rf i {

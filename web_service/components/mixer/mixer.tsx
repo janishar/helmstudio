@@ -92,6 +92,7 @@ import {
   mixerMenu,
   mixerPress,
   panelItems,
+  snapItem,
   regenItem,
   type Act,
   type Panels,
@@ -105,7 +106,7 @@ import {
   type Snap,
 } from "@/components/mixer/regen";
 import { ItemButton, useItemKeys } from "@/components/item-button";
-import { ZoomGroup, zoomItems } from "@/components/timeline/tools";
+import { MagnetIcon, ZoomGroup, zoomItems } from "@/components/timeline/tools";
 import { spanText } from "@/lib/timeline-tools";
 import {
   EffectPopup,
@@ -367,6 +368,9 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   // or clip is selected (owner, 2026-12-08: "its shoudl come later after selection")
   const [inspector, setInspector] = useStoredFlag("mixer-inspector");
   const [consoleOn, setConsole] = useStoredFlag("mixer-console");
+  // Snapping (alpha.16 row 3, board MX11): on by default, remembered in this browser as the panels are
+  const [snapOn, setSnapOn] = useStoredFlag("mixer-snap");
+  const snapping = snapItem(snapOn, () => setSnapOn(!snapOn));
   // shown only with a selection; turning it on with nothing selected selects the first track so it opens
   const inspectorShown = inspector && sel.length > 0;
   const panels: Panels = {
@@ -665,6 +669,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             copied,
             copy: (fx, value) => setCopied({ fx, value }),
             zoom,
+            snapping,
             split: (take) => {
               const tk = take ? mix.takes[take] : undefined;
               setSplitOf(tk ? { id: take!, title: tk.title, seconds: tk.duration_s } : null);
@@ -695,6 +700,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       zoomTo,
       range,
       modelsOff,
+      snapOn,
     ],
   );
   const actRef = useRef<Act | null>(null);
@@ -904,6 +910,8 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   useItemKeys(panelItems(panels), true, "input, textarea, select, [contenteditable], dialog");
   // ⌘− ⌘= ⇧Z: the zoom's keys
   useItemKeys(zoom, !!mix, "input, textarea, select, [contenteditable], dialog");
+  // N: Snapping
+  useItemKeys([snapping], !!mix, "input, textarea, select, [contenteditable], dialog");
 
   // ---------------------------------------------------------------- pieces
   const stripAct: StripAct = {
@@ -954,6 +962,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             range,
             setRange,
             snap: snapT,
+            magnet: snapOn,
             ask: (mode, clips) => setAsking({ mode, clips }),
             modelsOff,
             regens: mix.regens ?? [],
@@ -980,6 +989,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       zoomTo,
       range,
       snapT,
+      snapOn,
       modelsOff,
     ],
   );
@@ -1209,7 +1219,13 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           </span>
           <span className="grow" />
           {!empty && (
-            <ZoomGroup items={zoom} text={spanText(view / pps, 30, atFit ? lengthOf(doc) : null)} />
+            <>
+              <ItemButton item={snapping} iconOnly className="tl-tg" glyph={<MagnetIcon />} />
+              <ZoomGroup
+                items={zoom}
+                text={spanText(view / pps, 30, atFit ? lengthOf(doc) : null)}
+              />
+            </>
           )}
         </div>
       </main>

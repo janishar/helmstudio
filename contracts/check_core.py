@@ -31,7 +31,7 @@ REQ_REPLY = [
     n for p in SCHEMA_FILES if (n := p.name.removesuffix(".schema.json")).startswith("req.")
 ]
 # Canonical registries a runner publishes verbatim: fixtures/registry/<prefix>{nodes,workflows}.valid.json
-CANONICAL = ["", "qwen-image.", "ltx.", "llm.", "server.", "minimax-h3-image.", "minimax-h3.", "qwen3-tts.", "zonos3.", "minimax-music3.", "stable-audio-3.", "mmaudio.", "ace-step.", "yue2.", "ideogram-4-6."]
+CANONICAL = ["", "qwen-image.", "ltx.", "llm.", "server.", "minimax-h3-image.", "minimax-h3.", "qwen3-tts.", "zonos3.", "minimax-music3.", "stable-audio-3.", "mmaudio.", "ace-step.", "yue2.", "ideogram-4-6.", "ace-music."]
 REGISTRY_KEYS = [
     "nodes",
     "workflows",
@@ -86,6 +86,8 @@ HTTP_SCHEMAS = [
     "MagicViewsCreate",  # 1.127: a freeform asset's prompts
     "MagicSheetSpec",  # 1.128: a sheet's boxes
     "MagicSheetLayout", "MagicSheetLayoutList", "MagicSheetLayoutCreate",  # 1.129: saved layouts
+    "Storage", "StorageMeasure", "StorageClear", "StorageAsked",  # 1.167: storage (plan 78)
+    "FillRequest", "FillPlan", "FillsDeleted", "SlowmoFills",  # 1.168: slow-mo (plan 79)
 ]
 OPENAPI = "https://helmstudio.local/contracts/openapi.yaml"
 OPERATION_PREFIX = {"/v1/studio/": "studio", "/files/": "files", "/auth/": "auth"}

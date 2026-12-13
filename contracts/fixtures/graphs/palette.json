@@ -1654,7 +1654,6 @@
               "accepts": [
                 "video"
               ],
-              "max_s": 20,
               "help": "The video take."
             },
             {
@@ -1663,7 +1662,7 @@
               "label": "Width",
               "default": 1280,
               "min": 16,
-              "max": 2048,
+              "max": 4096,
               "step": 8
             },
             {
@@ -1672,7 +1671,7 @@
               "label": "Height",
               "default": 736,
               "min": 16,
-              "max": 2048,
+              "max": 4096,
               "step": 8
             },
             {
@@ -1710,6 +1709,79 @@
             "fake"
           ],
           "peak_gb": "0.01"
+        },
+        {
+          "kind": "echo/fill",
+          "title": "Fill frames (fake)",
+          "family": "echo",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "trim": true,
+              "max_s": 20,
+              "help": "The video take and its span."
+            },
+            {
+              "name": "frames",
+              "type": "int",
+              "label": "Frames",
+              "default": 240,
+              "min": 2,
+              "max": 9600
+            },
+            {
+              "name": "fps",
+              "type": "float",
+              "label": "FPS",
+              "default": 24,
+              "min": 1,
+              "max": 120,
+              "step": 0.001
+            },
+            {
+              "name": "model",
+              "type": "enum",
+              "label": "Model",
+              "default": "rife",
+              "enum": [
+                "rife",
+                "gimm"
+              ]
+            },
+            {
+              "name": "fail",
+              "type": "bool",
+              "label": "Fail",
+              "default": false,
+              "help": "Fail the run (the tests' Fill failed)."
+            },
+            {
+              "name": "delay_ms",
+              "type": "int",
+              "label": "Delay per step (ms)",
+              "default": 300,
+              "min": 0,
+              "max": 10000
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            }
+          ],
+          "help": "Fake fill: a still clip of `<model> <frames> frames` with exactly Frames frames at FPS (rounded), the source's size; Model stands for the real workflow's variant.",
+          "peak_gb": "0.01",
+          "envs": [
+            "fake"
+          ]
         },
         {
           "kind": "echo/code",
@@ -2718,7 +2790,15 @@
                 "bf16",
                 "fp8"
               ],
-              "help": "Quantized at load: int8 about 19 GB for the transformer, bf16 about 38 GB."
+              "help": "Quantized at load: int8 about 19 GB for the transformer, bf16 about 38 GB.",
+              "addons": {
+                "bf16": [
+                  "bf16_files"
+                ],
+                "int4": [
+                  "bf16_files"
+                ]
+              }
             },
             {
               "name": "compute",
@@ -5535,6 +5615,239 @@
       ]
     },
     {
+      "family": "realesrgan",
+      "title": "Real-ESRGAN (Upscale)",
+      "nodes": [
+        {
+          "kind": "realesrgan/model",
+          "title": "Real-ESRGAN (Upscale)",
+          "family": "realesrgan",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "anime",
+                "general"
+              ],
+              "default": "anime",
+              "label": "Model"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Not a choice."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "Real-ESRGAN, 4x then scaled to the size. Fast (anime video model): best on drawn and LTX shots. Sharp (general model): sharpest, can halo.",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "realesrgan/upscale",
+          "title": "Upscale",
+          "family": "realesrgan",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "help": "The video take."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1920,
+              "min": 16,
+              "max": 4096,
+              "step": 8,
+              "help": "The new width (studio keeps the take's aspect)."
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 1080,
+              "min": 16,
+              "max": 4096,
+              "step": 8,
+              "help": "The new height."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "component": "whole model",
+          "help": "Makes the video bigger frame by frame (Real-ESRGAN 4x, then scaled to the size), its aspect kept; the sound is copied back as it is. Any length.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load model"
+            },
+            {
+              "id": "upscale",
+              "label": "Upscale"
+            },
+            {
+              "id": "mux",
+              "label": "Sound"
+            }
+          ],
+          "peak_gb": "0.6 + 2.3 * width * height / 1e6",
+          "envs": [
+            "torch"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "pipersr",
+      "title": "PiperSR (Upscale)",
+      "nodes": [
+        {
+          "kind": "pipersr/model",
+          "title": "PiperSR (Upscale)",
+          "family": "pipersr",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "natural"
+              ],
+              "default": "natural",
+              "label": "Model"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Not a choice."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "PiperSR 2x on the Apple Neural Engine (Mac only): the truest look, least flicker. Powered by PiperSR from ModelPiper — https://modelpiper.com",
+          "envs": [
+            "native"
+          ]
+        },
+        {
+          "kind": "pipersr/upscale",
+          "title": "Upscale",
+          "family": "pipersr",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "help": "The video take."
+            },
+            {
+              "name": "width",
+              "type": "int",
+              "label": "Width",
+              "default": 1920,
+              "min": 16,
+              "max": 4096,
+              "step": 8,
+              "help": "The new width (studio keeps the take's aspect)."
+            },
+            {
+              "name": "height",
+              "type": "int",
+              "label": "Height",
+              "default": 1080,
+              "min": 16,
+              "max": 4096,
+              "step": 8,
+              "help": "The new height."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            },
+            {
+              "name": "report",
+              "type": "Text"
+            }
+          ],
+          "component": "whole model",
+          "help": "Makes the video bigger frame by frame (PiperSR 2x, then lanczos to the size), its aspect kept; the sound is copied back as it is. Any length.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load model"
+            },
+            {
+              "id": "upscale",
+              "label": "Upscale"
+            },
+            {
+              "id": "mux",
+              "label": "Sound"
+            }
+          ],
+          "peak_gb": "0.5",
+          "envs": [
+            "native"
+          ]
+        }
+      ]
+    },
+    {
       "family": "stems",
       "title": "Stems",
       "nodes": [
@@ -8061,6 +8374,535 @@
           "component": "vae",
           "help": "Turns the latent into an RGB image with the VAE; snapback restores what an edit left unchanged.",
           "envs": [
+            "torch"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "vfi",
+      "title": "Slow-mo",
+      "nodes": [
+        {
+          "kind": "vfi/model",
+          "title": "Slow-mo",
+          "family": "vfi",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "rife-4-25",
+                "gimm-r"
+              ],
+              "default": "rife-4-25",
+              "label": "Model"
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "fp16"
+              ],
+              "default": "fp16",
+              "label": "Precision",
+              "help": "Not a choice: fp16 on NVIDIA; Metal computes in float32 until P0 measures fp16 there."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "The model that makes the new frames: RIFE (fast, the default) or GIMM-VFI (best, several times slower).",
+          "envs": [
+            "torch"
+          ]
+        },
+        {
+          "kind": "vfi/fill",
+          "title": "Fill frames",
+          "family": "vfi",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "video"
+              ],
+              "trim": true,
+              "max_s": 20,
+              "help": "The video take and its span (in, out), up to 20 s."
+            },
+            {
+              "name": "frames",
+              "type": "int",
+              "label": "Frames",
+              "default": 240,
+              "min": 2,
+              "max": 9600,
+              "help": "How many frames the span becomes (its new length × FPS)."
+            },
+            {
+              "name": "fps",
+              "type": "float",
+              "label": "FPS",
+              "default": 24,
+              "min": 1,
+              "max": 120,
+              "step": 0.001,
+              "help": "The new video's frame rate (the sequence's or board's)."
+            },
+            {
+              "name": "scale",
+              "type": "enum",
+              "label": "Scale",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "full",
+                "half"
+              ],
+              "help": "The flow's working scale: half for 4K (RIFE's own advice); auto is half above 2048 px a side."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "video",
+              "type": "Video"
+            }
+          ],
+          "component": "interpolator",
+          "help": "Renders a span of a video to exactly Frames frames at FPS: frame k is at source time in + k × span ÷ frames, made from the two source frames around it. Video only (the sound stays the clip's). Up to 20 s of source.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load model"
+            },
+            {
+              "id": "decode",
+              "label": "Decode"
+            },
+            {
+              "id": "fill",
+              "label": "Fill"
+            },
+            {
+              "id": "encode",
+              "label": "Encode"
+            }
+          ],
+          "envs": [
+            "torch"
+          ]
+        }
+      ]
+    },
+    {
+      "family": "ace-music",
+      "title": "ACE Music",
+      "nodes": [
+        {
+          "kind": "ace-music/score",
+          "title": "Score",
+          "family": "ace-music",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Source",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 600,
+              "help": "The ACE Music take whose score this is."
+            },
+            {
+              "name": "abc",
+              "type": "text",
+              "label": "Score",
+              "default": "",
+              "min": 0,
+              "max": 65536,
+              "help": "ABC with the voices Vocal and Ins, as ACE Music wrote it; section comments (% verse) mark the parts."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "source",
+              "type": "Conditioning"
+            }
+          ],
+          "help": "Checks an edited ABC score (voices Vocal and Ins, whole bars) and hands it on with the take's own description and lyrics; a bad bar fails at once (\"Bar 12: 5 beats\").",
+          "envs": [
+            "mlx",
+            "torch"
+          ]
+        },
+        {
+          "kind": "ace-music/model",
+          "title": "ACE Music",
+          "family": "ace-music",
+          "params": [
+            {
+              "name": "variant",
+              "type": "enum",
+              "enum": [
+                "flash",
+                "flash-cuda"
+              ],
+              "default": "flash",
+              "label": "Variant",
+              "help": "Flash: plans the song, writes its score, then the music; about half real time on a Mac, 19 GB."
+            },
+            {
+              "name": "precision",
+              "type": "enum",
+              "enum": [
+                "bf16"
+              ],
+              "default": "bf16",
+              "label": "Precision",
+              "help": "BF16: the language model and the text encoders unquantized (upstream --bits 16)."
+            }
+          ],
+          "inputs": [],
+          "outputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "help": "The weights to load.",
+          "envs": [
+            "mlx",
+            "torch"
+          ]
+        },
+        {
+          "kind": "ace-music/transcribe",
+          "title": "Transcribe",
+          "family": "ace-music",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Source",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 600,
+              "help": "The song to cover, up to 10:00."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "source",
+              "type": "Conditioning"
+            }
+          ],
+          "help": "The Source's score for a cover: an ACE Music take's own (and its lyrics), else its melody and chords written by SheetSage2. Keeps the tune, not the voice or the sound.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load SheetSage2"
+            },
+            {
+              "id": "transcribe",
+              "label": "Transcribe"
+            }
+          ],
+          "peak_gb": "5",
+          "envs": [
+            "mlx",
+            "torch"
+          ]
+        },
+        {
+          "kind": "ace-music/song",
+          "title": "Song",
+          "family": "ace-music",
+          "params": [
+            {
+              "name": "lyrics",
+              "type": "text",
+              "label": "Lyrics",
+              "default": "",
+              "min": 0,
+              "max": 4096,
+              "tags": [
+                "verse",
+                "pre-chorus",
+                "chorus",
+                "bridge",
+                "intro",
+                "outro"
+              ],
+              "when": "instrumental == false",
+              "help": "One phrase a line, section tags in square brackets: [Verse 1], [Chorus]. With the description, up to 4,096 characters."
+            },
+            {
+              "name": "instrumental",
+              "type": "bool",
+              "label": "Instrumental",
+              "default": false,
+              "help": "No words: the lyrics are left out."
+            },
+            {
+              "name": "score_first",
+              "type": "bool",
+              "label": "Score first",
+              "default": true,
+              "help": "Writes the song as an ABC score before the music: better lyrics, a score to edit; about 3 s slower to start."
+            },
+            {
+              "name": "seconds",
+              "type": "float",
+              "label": "Length",
+              "default": 0,
+              "auto": true,
+              "min": 30,
+              "max": 600,
+              "step": 10,
+              "help": "Auto: the plan picks it from the lyrics, at least 30 s. The model may end a little early."
+            },
+            {
+              "name": "bpm",
+              "type": "int",
+              "label": "BPM",
+              "default": 0,
+              "auto": true,
+              "min": 30,
+              "max": 300,
+              "help": "Auto: the plan picks it."
+            },
+            {
+              "name": "key",
+              "type": "enum",
+              "label": "Key",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "C major",
+                "C minor",
+                "C# major",
+                "C# minor",
+                "D major",
+                "D minor",
+                "Eb major",
+                "Eb minor",
+                "E major",
+                "E minor",
+                "F major",
+                "F minor",
+                "F# major",
+                "F# minor",
+                "G major",
+                "G minor",
+                "Ab major",
+                "Ab minor",
+                "A major",
+                "A minor",
+                "Bb major",
+                "Bb minor",
+                "B major",
+                "B minor"
+              ],
+              "help": "Auto: the plan picks it."
+            },
+            {
+              "name": "time",
+              "type": "enum",
+              "label": "Time",
+              "default": "auto",
+              "enum": [
+                "auto",
+                "2/4",
+                "3/4",
+                "4/4",
+                "6/8"
+              ],
+              "help": "Beats per bar. Auto: the plan picks it."
+            },
+            {
+              "name": "plan_temperature",
+              "type": "float",
+              "label": "Plan",
+              "default": 0,
+              "auto": true,
+              "min": 0.05,
+              "max": 2,
+              "step": 0.05,
+              "help": "Sampling temperature of the plan. Auto: 1.0."
+            },
+            {
+              "name": "score_temperature",
+              "type": "float",
+              "label": "Score",
+              "default": 0,
+              "auto": true,
+              "min": 0.05,
+              "max": 2,
+              "step": 0.05,
+              "help": "Sampling temperature of the score. Auto: 0.7."
+            },
+            {
+              "name": "music_temperature",
+              "type": "float",
+              "label": "Music",
+              "default": 0,
+              "auto": true,
+              "min": 0.05,
+              "max": 2,
+              "step": 0.05,
+              "help": "Sampling temperature of the music tokens. Auto: 1.0."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "prompt",
+              "type": "Text"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            },
+            {
+              "name": "source",
+              "type": "Conditioning",
+              "optional": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "audio",
+              "type": "Audio"
+            }
+          ],
+          "help": "Plans the song (tempo, key, metre, length), writes its ABC score when Score first is on, then its music, rendered in 30 s windows as it goes; seeded. A score wired in (a cover, an edited score) is followed as it is.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load"
+            },
+            {
+              "id": "plan",
+              "label": "Plan"
+            },
+            {
+              "id": "score",
+              "label": "Score"
+            },
+            {
+              "id": "music",
+              "label": "Music"
+            }
+          ],
+          "peak_gb": "19",
+          "sound": "music",
+          "envs": [
+            "mlx",
+            "torch"
+          ]
+        },
+        {
+          "kind": "ace-music/retake",
+          "title": "Retake",
+          "family": "ace-music",
+          "params": [
+            {
+              "name": "source",
+              "type": "media",
+              "label": "Take",
+              "default": null,
+              "accepts": [
+                "audio"
+              ],
+              "max_s": 600,
+              "help": "An ACE Music take."
+            },
+            {
+              "name": "keep_s",
+              "type": "float",
+              "label": "Keep up to",
+              "default": 0,
+              "min": 0,
+              "max": 600,
+              "step": 0.04,
+              "help": "Seconds kept from the start; the rest is new."
+            },
+            {
+              "name": "keep_bars",
+              "type": "int",
+              "label": "Bars",
+              "default": 0,
+              "min": 0,
+              "max": 400,
+              "help": "The score's opening bars kept instead (0: keep by time). Takes with a score."
+            }
+          ],
+          "inputs": [
+            {
+              "name": "model",
+              "type": "Model"
+            },
+            {
+              "name": "seed",
+              "type": "Seed"
+            }
+          ],
+          "outputs": [
+            {
+              "name": "audio",
+              "type": "Audio"
+            }
+          ],
+          "help": "Keeps an ACE Music take up to a time (bit for bit, cut on the model's 0.08 s frame) or its score's opening bars, and writes the rest again with a new seed; the take's own description and lyrics.",
+          "phases": [
+            {
+              "id": "load",
+              "label": "Load"
+            },
+            {
+              "id": "plan",
+              "label": "Plan"
+            },
+            {
+              "id": "score",
+              "label": "Score"
+            },
+            {
+              "id": "music",
+              "label": "Music"
+            }
+          ],
+          "peak_gb": "19",
+          "sound": "music",
+          "envs": [
+            "mlx",
             "torch"
           ]
         }

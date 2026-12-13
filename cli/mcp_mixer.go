@@ -36,12 +36,12 @@ func (s *mcpServer) mixerHandlers() map[string]toolFunc {
 		"split_stems": plain(func(ctx context.Context, in args) (any, error) {
 			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/stems", in.pick("model"), http.StatusAccepted)
 		}),
-		// API 1.162 (contracts/README.md, YuE2 songs): a YuE2 take's score, and an edited one rendered (the run; wait_run)
+		// API 1.162 (YuE2 songs; 1.170 ACE Music songs): a take's score, and an edited one rendered (the run; wait_run)
 		"get_score": plain(func(ctx context.Context, in args) (any, error) {
 			return s.get(ctx, "/takes/"+in.esc("take_id")+"/score")
 		}),
 		"render_score": plain(func(ctx context.Context, in args) (any, error) {
-			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/score", in.pick("abc", "plan"), http.StatusAccepted)
+			return s.send(ctx, http.MethodPost, "/takes/"+in.esc("take_id")+"/score", in.pick("abc", "plan", "seed"), http.StatusAccepted)
 		}),
 		"list_mixes": plain(func(ctx context.Context, in args) (any, error) {
 			if q := in.str("q"); q != "" {
@@ -197,7 +197,7 @@ func (s *mcpServer) waitMix(ctx context.Context, raw json.RawMessage, out string
 			}
 			return map[string]any{"job": raw, "saved": out}, err
 		case j.Status == "succeeded" && j.TakeID != nil:
-			saved, err := s.c.saveExport(tool, *j.TakeID, out, io.Discard)
+			saved, err := s.c.saveExport(tool, mediaJob{TakeID: j.TakeID}, out, io.Discard)
 			return map[string]any{"job": raw, "saved": saved}, err
 		case j.Status == "succeeded", j.Status == "failed", j.Status == "cancelled":
 			return map[string]any{"job": raw}, nil

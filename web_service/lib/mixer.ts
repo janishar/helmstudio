@@ -3,6 +3,7 @@
 // studio. Studio keeps the mix rules: the page sends ops and shows the mix studio answers (no local apply).
 import { ApiError, api, ok, type S } from "@/lib/api";
 import { desktop } from "@/lib/desktop";
+import { MAGNET_PX, snapPoint } from "@/lib/timeline";
 
 export type Mix = S<"Mix">;
 export type MixDoc = S<"MixDoc">;
@@ -322,8 +323,17 @@ export function rbj(b: EQBand, rate: number): [number, number, number, number, n
       return [1, -2 * cs, 1, 1 + al, -2 * cs, 1 - al];
   }
 }
-/** A band's gain in dB at `hz` (48 kHz, the render's rate). */
+/** A cut at 48 dB/oct (contracts MixEQSlope): four 12 dB biquads in series, three Butterworth, the band's Q last. */
+export const isCut = (t: BandType) => t === "low_cut" || t === "high_cut";
+export const slopeOf = (b: EQBand) => (isCut(b.type) && b.slope === 48 ? 48 : 12);
+export const cascade = (b: EQBand): EQBand[] =>
+  slopeOf(b) === 48 ? [...Array(3).fill({ ...b, q: SHELF_Q }), b] : [b];
+/** A band's gain in dB at `hz` (48 kHz, the render's rate); a 48 dB cut its four biquads'. */
 export function bandDb(b: EQBand, hz: number): number {
+  if (slopeOf(b) === 48) return cascade(b).reduce((s, x) => s + biquadDb(x, hz), 0);
+  return biquadDb(b, hz);
+}
+function biquadDb(b: EQBand, hz: number): number {
   const [b0, b1, b2, a0, a1, a2] = rbj(b, 48000);
   const w = (2 * Math.PI * hz) / 48000;
   const [c1, s1, c2, s2] = [Math.cos(w), Math.sin(w), Math.cos(2 * w), Math.sin(2 * w)];
@@ -349,14 +359,23 @@ export const bandSnap = (b: EQBand): EQBand => ({
   db: clamp(Math.round(b.db * 2) / 2, -18, 18),
   q: clamp(Math.round(b.q * 100) / 100, 0.1, 18),
 });
-/** A dot dragged by (dx, dy) curve units from where it started: ↔ Hz, ↕ dB (a band with gain). */
-export function bandDrag(b: EQBand, dx: number, dy: number): EQBand {
+/** Whether a drag sets Q (EQ Eight): ⌥ on any band, or a cut's or notch's ↕ (they have no gain). */
+export const dragsQ = (b: EQBand, alt: boolean) => alt || !hasGain(b.type);
+/** A dot dragged by (dx, dy) curve units from where it started: ↔ Hz, ↕ dB (a band with gain) or Q (a cut, a notch;
+ * Q doubles every 40 units up); ⌥: ↕ Q only. */
+export function bandDrag(b: EQBand, dx: number, dy: number, alt = false): EQBand {
   // a box not laid out yet (width 0) gives NaN or an infinity: no move
   if (!Number.isFinite(dx)) dx = 0;
   if (!Number.isFinite(dy)) dy = 0;
+  if (dragsQ(b, alt)) {
+    const hz = alt ? b.hz : 20 * 10 ** (((eqX(b.hz) + dx) / EQ_W) * 3);
+    return bandSnap({ ...b, hz, q: b.q * 2 ** (-dy / 40) });
+  }
   const hz = 20 * 10 ** (((eqX(b.hz) + dx) / EQ_W) * 3);
-  return bandSnap({ ...b, hz, db: hasGain(b.type) ? b.db - (dy * 12) / 40 : b.db });
+  return bandSnap({ ...b, hz, db: b.db - (dy * 12) / 40 });
 }
+/** A Q as the knob and the drag tag show it: "0.60", "1.2", "4". */
+export const qText = (q: number) => (q < 1 ? q.toFixed(2) : String(+q.toFixed(2)));
 /** A focused dot's key: up/down 0.5 dB (shift 5), left/right a sixth of an octave (shift an octave). */
 export function bandKey(b: EQBand, key: string, shift: boolean): EQBand | null {
   if ((key === "ArrowUp" || key === "ArrowDown") && hasGain(b.type))
@@ -373,7 +392,7 @@ export const bandWheel = (b: EQBand, deltaY: number) =>
   bandSnap({ ...b, q: b.q * 2 ** (deltaY < 0 ? 0.1 : -0.1) });
 /** "5 Bell +2.0 dB at 1.2 kHz". */
 export const bandText = (b: EQBand, i: number) =>
-  `${i + 1} ${BAND_TYPES.find((x) => x[0] === b.type)![1]}${hasGain(b.type) ? ` ${dbText(b.db, true)} dB` : ""} at ${hzText(b.hz)}`;
+  `${i + 1} ${BAND_TYPES.find((x) => x[0] === b.type)![1]}${hasGain(b.type) ? ` ${dbText(b.db, true)} dB` : ""}${slopeOf(b) === 48 ? " 48 dB/oct" : ""} at ${hzText(b.hz)}`;
 
 /** What an effect starts at (studio's defaults): shown before one is set. */
 export const DEFAULTS = {
@@ -985,6 +1004,51 @@ export const yue2CoverNow = () => (void yue2Cover(), coverOn === true);
 export function snapTime(t: number, bpm?: number): number {
   const step = bpm ? 60 / bpm : 0.1;
   return Math.round(Math.max(0, Math.round(t / step) * step) * 1000) / 1000;
+}
+
+// ------------------------------------------------------------------ snapping (alpha.16 row 3, board MX11-MX11c)
+
+/** What a dragged time snaps to: the playhead, the section markers and every clip's start and end on any track
+ * (`skip`'s own aside: a small drag would snap back to it). */
+export const snapTargets = (d: MixDoc, playhead: number, skip?: string): number[] => [
+  playhead,
+  ...d.sections.map((s) => s.at),
+  ...d.tracks.flatMap((t) =>
+    t.clips.filter((c) => c.id !== skip).flatMap((c) => [c.at, clipEnd(c)]),
+  ),
+];
+
+/** A dragged time on the magnet: the nearest target (with a bpm, the nearest beat too) within MAGNET_PX (the Timeline's), else null.
+ * `on` is the toggle with ⌘ held flipping it. The Timeline's snapPoint, with no frame grid. */
+export function magnet(
+  t: number,
+  targets: number[],
+  pps: number,
+  on: boolean,
+  bpm?: number,
+): number | null {
+  if (!on) return null;
+  const beat = bpm ? 60 / bpm : 0;
+  const list = beat ? [...targets, Math.round(t / beat) * beat] : targets;
+  const s = snapPoint(t, list, pps, { snap: () => NaN }, MAGNET_PX); // NaN: nothing in reach
+  return Number.isNaN(s) ? null : s;
+}
+
+/** A moved span (start `at`, `len` long) on the magnet: its start or its end, whichever lands nearer; `at` the new
+ * start, `line` where it snapped. Null: neither in reach. */
+export function magnetSpan(
+  at: number,
+  len: number,
+  targets: number[],
+  pps: number,
+  on: boolean,
+  bpm?: number,
+): { at: number; line: number } | null {
+  const a = magnet(at, targets, pps, on, bpm);
+  const b = magnet(at + len, targets, pps, on, bpm);
+  if (a !== null && (b === null || Math.abs(a - at) <= Math.abs(b - at - len)))
+    return { at: a, line: a };
+  return b === null ? null : { at: b - len, line: b };
 }
 
 /** m:ss.t, the Inspector's From and To (board RG1 "0:48.0"). */

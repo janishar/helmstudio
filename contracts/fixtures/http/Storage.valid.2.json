@@ -1,0 +1,117 @@
+{
+  "takes": {
+    "count": 4784,
+    "bytes": 9600000000,
+    "kinds": [
+      {
+        "kind": "video",
+        "count": 612,
+        "bytes": 6800000000
+      },
+      {
+        "kind": "audio",
+        "count": 268,
+        "bytes": 1300000000
+      },
+      {
+        "kind": "image",
+        "count": 3904,
+        "bytes": 1200000000
+      },
+      {
+        "kind": "thumbnails",
+        "count": 4516,
+        "bytes": 300000000
+      }
+    ],
+    "deleted": {
+      "count": 3,
+      "bytes": 120000000
+    }
+  },
+  "database_bytes": 400000000,
+  "hosts": [
+    {
+      "measured_at": "2026-12-13T10:00:00Z",
+      "measuring": false,
+      "disks": [
+        {
+          "name": "This Mac",
+          "root": "/",
+          "connected": true,
+          "total_bytes": 994662584320,
+          "free_bytes": 229000000000,
+          "app_bytes": 292000000000
+        },
+        {
+          "name": "ALI T9",
+          "root": "/Volumes/ALI T9",
+          "connected": true,
+          "total_bytes": 1000000000000,
+          "free_bytes": 409000000000,
+          "app_bytes": 370000000000
+        }
+      ],
+      "models": {
+        "bytes": 642000000000,
+        "disks": [
+          {
+            "disk": "This Mac",
+            "bytes": 272000000000,
+            "here": true,
+            "connected": true
+          },
+          {
+            "disk": "ALI T9",
+            "bytes": 370000000000,
+            "here": false,
+            "connected": true
+          }
+        ],
+        "items": [
+          {
+            "model": "minimax-h3",
+            "variant": "int8",
+            "title": "MiniMax H3 · int8",
+            "bytes": 140600000000,
+            "disk": "This Mac",
+            "here": true,
+            "connected": true,
+            "path": "~/GenAI/models/minimax-h3-int8"
+          },
+          {
+            "model": "ltx-2.5",
+            "title": "LTX-2.5",
+            "bytes": 82600000000,
+            "disk": "ALI T9",
+            "here": false,
+            "connected": true,
+            "path": "~/GenAI/models/ltx-2.5"
+          }
+        ],
+        "other": {
+          "count": 4,
+          "bytes": 91800000000,
+          "path": "~/GenAI/models"
+        }
+      },
+      "caches": {
+        "bytes": 400000000,
+        "loras": 300000000,
+        "downloads": 100000000,
+        "path": "~/.cache/helmstudio-runner"
+      },
+      "app": {
+        "bytes": 9700000000,
+        "home": 4100000000,
+        "envs": 2600000000,
+        "vm": 15000000000,
+        "bundle": 600000000,
+        "path": "~/Library/Application Support/helmstudio"
+      },
+      "host": "mac",
+      "online": true,
+      "bytes": 662100000000
+    }
+  ]
+}

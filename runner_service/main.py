@@ -29,12 +29,13 @@ import ssl
 import time
 
 import nats
+from nats.js.errors import KeyNotFoundError
 
 import config
 import health
 from config import ENV, HOST, INBOX_PREFIX, NATS_URL
 from consumer import ACK_WAIT, Consumer
-from core import child, download, looks, lora, media, models, registry, voices
+from core import child, download, looks, lora, media, models, registry, storage, voices
 from core.graph import GPU
 from core.residency import POLICIES, Residency, host_device, ram_gb
 from messaging import delivery, plugin_runs, schemas
@@ -51,6 +52,8 @@ SUBJECT = f"cmd.run.{HOST}.{ENV}"
 IDLE_CHECK = 30  # seconds between keep_warm idle checks
 RESCAN = 60  # seconds between rescans of the models root and the shared LoRAs
 UNLOAD = "https://helmstudio.local/contracts/messages/req.runner.unload.schema.json"
+STORAGE = "https://helmstudio.local/contracts/messages/req.runner.storage.schema.json"
+FIRST_MEASURE = 30  # seconds after ready: the other envs' runners have published their models keys by then
 
 
 def residency_for(packs) -> tuple[Residency | None, str, object]:
@@ -190,6 +193,7 @@ async def main() -> None:
     await registry.publish(js, values)
     settings: Settings | None = None
     can_media = await asyncio.to_thread(media.detect)  # ffmpeg here: this env also runs media jobs
+    meter: storage.Meter | None = None
 
     def extra() -> dict:
         """The hosts key beyond idle/busy: memory and resident (with weights), disk, machine, token, policy."""
@@ -200,7 +204,8 @@ async def main() -> None:
             out["host_ram"] = loader.host_ram()
         return out | {"models_disk": models.disk(models.packs.downloads_root()), "models_disks": models.disks(), "machine": machine | {"gpu_limit_gb": settings.gpu_limit_gb},
                       "hub_token": tok.is_file() and tok.stat().st_size > 0,
-                      "policy": settings.policy()} | ({"media": can_media} if can_media else {})  # fmt: skip
+                      "policy": settings.policy()} | ({"media": can_media} if can_media else {}) \
+            | ({"storage": meter.value} if meter and meter.value else {})  # fmt: skip
 
     host = Host(await js.key_value("hosts"), extra=extra)
     node_schemas = registry.node_schemas(values)
@@ -313,8 +318,43 @@ async def main() -> None:
             await msg.respond(json.dumps(await asyncio.to_thread(models.check_folders, paths)).encode())
 
         await nc.subscribe(f"runner.folders.check.{HOST}", cb=on_folders)
+
+        # API 1.167 (plan 78): Settings › Storage, measured here (req.runner.storage), answered at once
+        registry_kv = plugins_kv
+
+        async def host_models() -> list[dict]:
+            """Every env's models value of this host (each runner publishes its own packs'), else this one's."""
+            # each key by name (direct get): a keys() listing needs a consumer on the registry, which a runner may not make
+            found = [values["models"]]
+            for env in ("torch", "mlx", "native", "code"):
+                if env == ENV:
+                    continue
+                try:
+                    found.append(json.loads((await registry_kv.get(f"{HOST}.{env}.models")).value))
+                except KeyNotFoundError:
+                    pass
+                except Exception:
+                    log.warning("storage: could not read %s.%s.models", HOST, env, exc_info=True)
+            return found
+
+        meter = storage.Meter(host_models, host.put)
+
+        async def on_storage(msg) -> None:
+            try:
+                request = json.loads(msg.data or b"{}")
+            except ValueError:
+                request = {}
+            ok = not schemas.errors(STORAGE + "#/$defs/request", request)
+            if ok:
+                meter.ask(request["action"])
+            log.info("storage asked: %s", request.get("action") if ok else "off-contract")
+            await msg.respond(json.dumps({"accepted": ok}).encode())
+
+        await nc.subscribe(f"runner.storage.{HOST}", cb=on_storage)
     server = await health.serve(nc)
     log.info("runner %s.%s ready on %s (device %s)", HOST, ENV, SUBJECT, device)
+    if meter:
+        loop.call_later(FIRST_MEASURE, meter.ask, "measure")
 
     async def run(m) -> None:
         await consumer.handle(m)

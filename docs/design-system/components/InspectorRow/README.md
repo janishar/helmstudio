@@ -14,3 +14,7 @@ Quality group gains a setting card "Decode · Chunked" (the inspector's setting 
 Chunked · Full · Tiled, each with its memory at 2K on the right (mono "20 GB", "58 GB", "7 GB"); a choice over this
 Mac's memory is greyed with "Too big" in place of its GB, and a form that holds it shows the reason under the card and
 blocks Generate ("Decode Full · too big"). Chunked is the default.
+
+**A value that needs a missing add-on** (API 1.41; H3Options 11, LtxFeatures 18): the preset pill is `aria-disabled`,
+transparent with a `ln` border, its name at 0.55, the reason in 12px `t2` under the pills ("bf16 files not
+downloaded"); the setting card's popup row is `aria-disabled` with the reason on the right. Web `valueBlocks`.

@@ -27,6 +27,11 @@ const TIMELINE_NOT_IN_FIXTURE = [
   "sequence.export",
   "sequence.delete",
   "take.compare_original", // an upscaled or revoiced clip: take-dialogs.test.tsx
+  // API 1.168: a slowed clip's versions and its run's rows (slowmo.test.tsx)
+  "clip.slowmo.version",
+  "clip.slowmo.delete",
+  "clip.slowmo.stop",
+  "clip.slowmo.try_again",
   "take.code_edit", // a code shot's clip (plan 59 phase 4): code-edit.test.tsx
   "take.code_rerender",
   "take.code_download",

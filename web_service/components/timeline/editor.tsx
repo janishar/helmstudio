@@ -71,6 +71,8 @@ import { FIT_LABEL, OffBadge } from "@/components/fit";
 import { ActionsNote, ClipActions } from "@/components/timeline/actions";
 import { timelineTools } from "@/components/timeline/assistant";
 import { useTimelineEdits } from "@/components/timeline/use-timeline-edits";
+import { playingFills, useSlowmo } from "@/components/timeline/slowmo";
+import { filling } from "@/lib/slowmo";
 import { until, useScreenTools } from "@/components/assistant/tools";
 import { useLibraryDialog } from "@/components/assistant/library";
 import { markRange, rangeInTake, removeTrack } from "@/lib/source";
@@ -343,8 +345,9 @@ export function TimelineEditor({ id }: { id?: string }) {
           tlRef.current?.takes[id]?.width,
           tlRef.current?.takes[id]?.height,
         );
+    if (pv.current) pv.current.fills = playingFills(doc, tl); // 1.168: Slow-mo
     if (doc) pv.current?.setDoc(doc, facts, urls);
-  }, [doc, facts, urls]);
+  }, [doc, facts, urls, tl]);
   const stage = useCallback((el: HTMLDivElement | null) => {
     if (el && !pv.current)
       pv.current = new Preview(el, setFrame, (s) => {
@@ -374,6 +377,11 @@ export function TimelineEditor({ id }: { id?: string }) {
     setError,
     setSaid,
   });
+  // API 1.168 (Slow-mo): an edit that slows a V1 video clip asks how to fill first
+  const slow = useSlowmo({ tl, base, facts, commit, reload, setError });
+  const commitSlow = (op: Op) => {
+    if (!slow.guard(op)) commit(op);
+  };
 
   const undo = (redo = false) =>
     server((t) =>
@@ -413,7 +421,7 @@ export function TimelineEditor({ id }: { id?: string }) {
   // ------------------------------------------------------------------ shots: progress and fills
   // V1's shots and (1.32) the audio tracks' lines
   const shots = (tl?.tracks ?? []).flatMap((t) => t.clips).filter(shotBusy);
-  const live = shots.length > 0;
+  const live = shots.length > 0 || filling(tl?.fills); // 1.168: a fill renders
   useEffect(() => {
     if (!live) return;
     const t = setInterval(() => void reload().catch(() => undefined), 3000);
@@ -1479,6 +1487,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           ],
           time: [
             ...(c.offline ? [] : fitSpeedRows(doc, c, ti, facts, commit, inspect(null), off)),
+            ti === 0 && slow.menuItem(c, off), // 1.168: Slow-mo ›
             ...edit.slice(0, -2),
           ],
           links: [
@@ -2004,7 +2013,10 @@ export function TimelineEditor({ id }: { id?: string }) {
           }}
           onSeek={(f) => pv.current?.seek(f)}
           onPreview={setDragOp}
-          onCommit={commit}
+          onCommit={commitSlow}
+          onPastEnd={slow.pastEnd}
+          fills={tl.fills}
+          runProgress={runProgress}
           onZoom={zoomTo}
           onAddTrack={() => commit({ op: "add_track" })}
           onRemoveTrack={askRemove}
@@ -2071,7 +2083,7 @@ export function TimelineEditor({ id }: { id?: string }) {
                 setTl(nt);
                 setDraft(null);
               }}
-              onCommit={commit}
+              onCommit={commitSlow}
               onShot={(s) => setShot(s)}
               onRerender={() => setDialog("rerender")}
               onDeselect={() => setSel([])}
@@ -2343,6 +2355,7 @@ export function TimelineEditor({ id }: { id?: string }) {
           }
         />
       )}
+      {slow.dialogs}
       {upscaling && (
         <UpscaleDialog
           key={upscaling.take.id}

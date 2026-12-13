@@ -481,6 +481,13 @@ func frameShot(w registry.Workflow, d magic.Doc, b *magic.Block) *framePlan {
 			lines = append(lines, timedWords(starts[i], ps[i]))
 		}
 	case "keyframes":
+		// a clip shorter than its frame (capped by the model, stretched by Time Fill): the panels' times scaled to it,
+		// so every panel lands in order and none is dropped
+		if frames, cfps := clipFrames(w, d, b); frames > 0 && float64(at)/fps > frames/cfps {
+			for i := range starts {
+				starts[i] *= frames / cfps / (float64(at) / fps)
+			}
+		}
 		for i, p := range ps {
 			fp.pics.Keys = append(fp.pics.Keys, keyframe{Take: p.Takes["film"], S: starts[i]})
 			fp.reads = append(fp.reads, magic.ReadsRef{Tag: "At " + secondsWords(starts[i]), What: fmt.Sprintf("Panel %d · Film", i+1), TakeID: p.Takes["film"]})

@@ -94,6 +94,64 @@ describe("await", () => {
     });
   });
 
+  it("Stop (plan 80) drops the wait at once; the run is not touched", async () => {
+    vi.useFakeTimers();
+    const get = answer("GET", { "/v1/studio/runs/{run_id}": () => run("running") });
+    const c = new AbortController();
+    const p = awaitIt({ what: "run", id: "r1" }, () => undefined, 600_000, c.signal);
+    await vi.advanceTimersByTimeAsync(3000);
+    const calls = get.mock.calls.length;
+    c.abort("stop");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await p).toEqual({
+      status: "still_running",
+      text: "Stopped",
+      result: { run_id: "r1", background: true, stopped: true },
+    });
+    expect(get.mock.calls.length).toBe(calls);
+  });
+
+  it("a run moves to the background past 20 s, with its progress", async () => {
+    vi.useFakeTimers();
+    answer("GET", {
+      "/v1/studio/runs/{run_id}": () =>
+        run("running", { progress: { node: "n", step: 38, of: 100 } }),
+    });
+    const lines: string[] = [];
+    const p = awaitIt({ what: "run", id: "r1" }, (t) => lines.push(t));
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await p).toEqual({
+      status: "still_running",
+      text: "In the background",
+      result: { run_id: "r1", background: true, progress: 0.38 },
+    });
+    expect(lines[0]).toBe("Waiting for run · 38% · 0:00");
+  });
+
+  it("background asked: at once, nothing read; a job keeps its 10 min and its old Stop", async () => {
+    const get = answer("GET", { "/v1/studio/runs/{run_id}": () => run("running") });
+    expect(
+      await awaitIt({ what: "run", id: "r1", background: true }, () => undefined),
+    ).toMatchObject({ status: "still_running", result: { run_id: "r1", background: true } });
+    expect(get).not.toHaveBeenCalled();
+    answer("GET", {
+      "/v1/studio/admin/model-jobs/{job_id}": () => ({ data: { state: "running", title: "x" } }),
+    });
+    const c = new AbortController();
+    const p = awaitIt({ what: "job", id: "j" }, () => undefined, 600_000, c.signal);
+    c.abort("stop");
+    expect(await p).toEqual({ status: "still_running", text: "Stopped · it runs on" });
+  });
+
+  it("Stop drops a wait for a hidden tab too", async () => {
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    answer("GET", { "/v1/studio/runs/{run_id}": () => run("running") });
+    const c = new AbortController();
+    const p = awaitIt({ what: "run", id: "r1" }, () => undefined, 600_000, c.signal);
+    c.abort();
+    expect(await p).toMatchObject({ status: "still_running" });
+  });
+
   it("a hidden tab waits until it is shown, and the time hidden does not count", async () => {
     vi.useFakeTimers();
     Object.defineProperty(document, "hidden", { value: true, configurable: true });

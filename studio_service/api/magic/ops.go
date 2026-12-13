@@ -140,6 +140,19 @@ type Block struct {
 	Off  bool `json:"off,omitempty"`
 	// Draft is a video block's own Draft, then upscale (API 1.124; absent: the board's)
 	Draft *Draft `json:"draft,omitempty"`
+	// Frames is a slowed video block's new frames (API 1.168, Slow-mo): rife or gimm; "" = repeat
+	Frames string `json:"frames,omitempty"`
+}
+
+// FramesValues are a block's or clip's frames that render a fill version (API 1.168).
+var FramesValues = []string{"rife", "gimm"}
+
+// frames is a written frames value as stored: repeat (or none) is "".
+func frames(v *string) string {
+	if v == nil || *v == "repeat" {
+		return ""
+	}
+	return *v
 }
 
 func (b *Block) end() int { return b.At + b.Length }
@@ -657,6 +670,7 @@ type BlockNew struct {
 	Speed     *string        `json:"speed"`    // API 1.113
 	Mute      *bool          `json:"mute"`     // API 1.115
 	Off       *bool          `json:"off"`      // API 1.115
+	Frames    *string        `json:"frames"`   // API 1.168
 }
 
 // LaneNew is a lane as lane_add gives it.
@@ -1065,7 +1079,7 @@ func opAdd(d *Doc, f fields, before map[string]Block) Applied {
 	b := Block{Lane: nb.Lane, At: nb.At, Length: nb.Length, Kind: nb.Kind, Name: nb.Name, Request: nb.Request,
 		Takes: nb.Takes, Pinned: nb.Pinned, Note: nb.Note, Effects: nb.Effects, FromFrame: nb.FromFrame, GainDB: nb.GainDB,
 		FadeIn: nonZero(nb.FadeIn), FadeOut: nonZero(nb.FadeOut), Fit: nb.Fit, Speed: nb.Speed, Mute: val2(nb.Mute),
-		Off: val2(nb.Off)}
+		Off: val2(nb.Off), Frames: frames(nb.Frames)}
 	if nb.ID != nil {
 		b.ID = *nb.ID
 	} else {
@@ -1355,6 +1369,7 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 		Mute    *bool           `json:"mute"`     // API 1.115: false or null turns it on; the board rules check kind
 		Off     *bool           `json:"off"`      // API 1.115: false or null turns it on
 		Draft   *Draft          `json:"draft"`    // API 1.124: null: the board's; the board rules check kind and values
+		Frames  *string         `json:"frames"`   // API 1.168: repeat or null: absent; the board rules check kind and value
 	}
 	if err := strict(f.Set, &set); err != nil {
 		return refused("set: " + err.Error())
@@ -1406,6 +1421,9 @@ func opBlock(d *Doc, f fields, before map[string]Block) Applied {
 	}
 	if _, ok := keys["mute"]; ok {
 		b.Mute = val2(set.Mute)
+	}
+	if _, ok := keys["frames"]; ok {
+		b.Frames = frames(set.Frames)
 	}
 	if _, ok := keys["off"]; ok {
 		b.Off = val2(set.Off)

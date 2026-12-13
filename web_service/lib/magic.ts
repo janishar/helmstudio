@@ -163,6 +163,8 @@ export type Block = {
   off?: boolean;
   /** API 1.124: a video block's own Draft, then upscale (absent: the board's) */
   draft?: BlockDraft;
+  /** API 1.168, a slowed video block: its new frames by RIFE or GIMM-VFI (a fill version); absent = repeat */
+  frames?: "rife" | "gimm" | "repeat";
 };
 /** API 1.106: Duck music under voice (a board without it: on at −12 dB). */
 export type Ducking = { on: boolean; db?: number };
@@ -311,6 +313,8 @@ export type Op =
         off?: boolean | null;
         /** API 1.124: null: the board's */
         draft?: BlockDraft | null;
+        /** API 1.168: repeat or null: frames repeated */
+        frames?: "rife" | "gimm" | "repeat" | null;
       };
     }
   /** API 1.115: Detach sound (the shot's own sound as a sound block tied to it) */
@@ -697,11 +701,13 @@ function applyOp(doc: Doc, op: Op): Applied {
       if (op.set.draft && b.kind !== "video")
         // API 1.124
         return { error: `blocks[${bi}]: draft is for video blocks` };
+      if (op.set.frames && op.set.frames !== "repeat" && b.kind !== "video")
+        return { error: `blocks[${bi}]: frames is for video blocks` }; // API 1.168
       const why = op.set.draft ? draftWhy(op.set.draft, true) : null;
       if (why) return { error: `blocks[${bi}]: ${why}` };
       Object.assign(b, structuredClone(op.set));
-      for (const k of ["fit", "speed", "mute", "off", "draft"] as const)
-        if (k in op.set && !op.set[k]) delete b[k];
+      for (const k of ["fit", "speed", "mute", "off", "draft", "frames"] as const)
+        if (k in op.set && (!op.set[k] || op.set[k] === "repeat")) delete b[k];
       if ("pinned" in op.set && !op.set.pinned) delete b.pinned;
       if ("gain_db" in op.set && !op.set.gain_db) delete b.gain_db; // 0 or null: no level
       for (const k of ["fade_in", "fade_out"] as const) {
@@ -1648,6 +1654,29 @@ export function panelStatuses(d: Doc, b: Block, takes: Takes, look = lookOf(b)):
     }
     return t.inputs === inputsOf(d, panelBlock(b, p, look), takes) ? { s: "done" } : { s: "old" };
   });
+}
+
+/** A model's length grid in frames (API 1.167.1, `MagicModel.frames`). */
+export type FramesGrid = { fps: number; min: number; step: number; max: number | null };
+
+/** A shot from a frame on Keyframes (LTX): the clip's seconds and each panel's time on it, as studio sends them
+ * (alpha.16 rows 14, 15): `frames` block frames at `fps` on the model's grid (capped at its max); a clip shorter than
+ * the frame scales every start by clip ÷ frame; each on the 0.1 s grid, at most the clip's last frame. */
+export function keyframeTimes(lengths: number[], fps: number, frames: number, grid?: FramesGrid) {
+  const f = Math.max(fps, 1);
+  let at = 0;
+  const starts = lengths.map((n) => ((at += n), (at - n) / f));
+  const span = at / f;
+  if (!grid) return { clip: frames / f, times: starts.map((s) => Math.floor(s * 10) / 10) };
+  let n =
+    grid.min + Math.round((Math.round((frames / f) * grid.fps) - grid.min) / grid.step) * grid.step;
+  if (grid.max != null && n > grid.max)
+    n = grid.min + Math.floor((grid.max - grid.min) / grid.step) * grid.step;
+  n = Math.max(n, grid.min);
+  const clip = n / grid.fps;
+  const k = span > clip ? clip / span : 1;
+  const end = Math.max(0, Math.floor(((n - 1) / grid.fps) * 10) / 10);
+  return { clip, times: starts.map((s) => Math.min(Math.floor(s * k * 10) / 10, end)) };
 }
 
 /** A panel's picked take in `look` as the board draws it (done), else undefined. */

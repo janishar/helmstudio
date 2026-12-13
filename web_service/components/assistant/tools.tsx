@@ -488,22 +488,40 @@ export async function until(cond: () => boolean, ms: number) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (cond()) return true;
   return cond();
 }
-const visible = () =>
+const visible = (signal?: AbortSignal) =>
   new Promise<void>((r) => {
     const on = () => {
-      if (document.hidden) return;
+      if (document.hidden && !signal?.aborted) return;
       document.removeEventListener("visibilitychange", on);
       r();
     };
     document.addEventListener("visibilitychange", on);
+    signal?.addEventListener("abort", on, { once: true });
+  });
+/** sleep, cut short by the signal */
+const nap = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((r) => {
+    const t = setTimeout(r, ms);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        r();
+      },
+      { once: true },
+    );
   });
 
 /** await's cap (§22.3): 10 minutes of the tab shown, then "still running". */
 export const AWAIT_CAP_MS = 10 * 60_000;
 export const POLL_MS = 2000;
+/** plan 80: a run's wait moves to the background past this (shown) */
+export const BG_MS = 20_000;
+/** the line of a wait moved to the background (the run's own line shows instead) */
+export const IN_BACKGROUND = "In the background";
 
 type Ended = { end: "done" | "failed"; text: string; result?: Record<string, unknown> };
-type Waiting = { text: string };
+type Waiting = { text: string; pct?: number };
 /** One read of what await waits on. */
 type Probe = () => Promise<Ended | Waiting>;
 
@@ -542,8 +560,15 @@ const what = {
           text: r.status === "cancelled" ? "Run stopped" : `Run failed · ${r.error ?? "no reason"}`,
           result: { status: r.status },
         };
+      const pct = r.progress ? Math.round((100 * r.progress.step) / r.progress.of) : undefined;
       return {
-        text: r.status === "queued" && r.position ? `${ordinal(r.position)} in line` : "running",
+        text:
+          r.status === "queued" && r.position
+            ? `${ordinal(r.position)} in line`
+            : pct !== undefined
+              ? `${pct}%`
+              : "running",
+        pct,
       };
     },
   job:
@@ -577,12 +602,15 @@ const what = {
 };
 
 /** await (§22.3): reads what it waits on every 2 s from the tab, the line saying where it is; a hidden tab waits
- * until it shows ("Waiting for the tab"), and after 10 minutes shown it answers still_running.
+ * until it shows ("Waiting for the tab"), and after 10 minutes shown it answers still_running. Plan 80: `signal`
+ * (Stop) drops the wait at once with still_running; what it waits on goes on.
  * ponytail: polls the run, job or media job; the session SSE in lib/runs.ts if a tab ever awaits many at once */
 export async function awaitIt(
-  args: { what: string; id: string },
+  args: { what: string; id: string; background?: boolean },
   progress: (text: string) => void,
   cap = AWAIT_CAP_MS,
+  signal?: AbortSignal,
+  bg = BG_MS,
 ): Promise<Outcome> {
   const make =
     args.what === "run"
@@ -596,23 +624,46 @@ export async function awaitIt(
   const probe = make(args.id);
   const label = args.what === "run" ? "run" : args.what;
   let shown = 0;
+  const run = args.what === "run";
+  let pct: number | undefined;
+  // plan 80: a run goes on in the background (past bg, background asked, Stop or a message): its end comes back
+  const away = (text: string): Outcome => ({
+    status: "still_running",
+    text,
+    result: {
+      run_id: args.id,
+      background: true,
+      ...(pct !== undefined && { progress: pct / 100 }),
+      ...(signal?.reason === "stop" && { stopped: true }), // its watch never continues by itself
+    },
+  });
+  const dropped = (): Outcome =>
+    !run
+      ? { status: "still_running", text: "Stopped · it runs on" }
+      : away(signal?.reason === "stop" ? "Stopped" : IN_BACKGROUND);
+  if (run && args.background) return away(IN_BACKGROUND);
   for (;;) {
+    if (signal?.aborted) return dropped();
     if (document.hidden) {
       progress("Waiting for the tab · it is hidden");
-      await visible();
+      await visible(signal);
+      if (signal?.aborted) return dropped();
     }
     const p = await probe().catch((e: unknown) => ({ end: "failed" as const, text: message(e) }));
     if ("end" in p) {
       const result = "result" in p ? p.result : undefined;
       return p.end === "done" ? done(p.text, { result }) : { ...failed(p.text), result };
     }
+    pct = p.pct;
+    if (run && shown >= bg) return away(IN_BACKGROUND);
     if (shown >= cap)
       return {
         status: "still_running",
         text: "Still running · 10 min passed. Say go on when it is done",
       };
+    if (signal?.aborted) return dropped();
     progress(`Waiting for ${label} · ${p.text} · ${clock(shown / 1000)}`);
-    await sleep(POLL_MS);
+    await nap(POLL_MS, signal);
     shown += POLL_MS;
   }
 }

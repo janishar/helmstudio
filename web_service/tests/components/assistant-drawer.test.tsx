@@ -1705,6 +1705,29 @@ describe("steer while it answers (board frame 8)", () => {
     await waitFor(() => expect(posts).toEqual([{ kind: "stop", client_id: ME }]));
   });
 
+  it("Stop (plan 80 P1) drops an await at once: still_running, the results post, the run goes on", async () => {
+    const posts = serve({
+      existing: thread({ client_id: ME }),
+      entries: [entry(1, { kind: "user", text: "Make shot 2" })],
+      extraGet: {
+        "/v1/studio/runs/{run_id}": () => ({ data: { id: "r1", status: "running", outputs: [] } }),
+      },
+    });
+    await openDrawer();
+    await waitFor(() => expect(onEvent).not.toBeNull());
+    park([
+      { id: id(1), name: "await", args: { what: "run", id: "r1" } },
+      { id: id(2), name: "navigate", args: { to: "/gallery" } },
+    ]);
+    await screen.findByText(/Waiting for run/);
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await waitFor(() => expect(posts.some((p) => p.kind === "results")).toBe(true));
+    const r = posts.find((p) => p.kind === "results") as { results: S<"AssistantActionResult">[] };
+    expect(r.results.map((x) => x.status)).toEqual(["still_running", "did_not_run"]);
+    expect(r.results[0]).toMatchObject({ line: { text: "Stopped" }, result: { background: true, stopped: true } });
+    expect(api.POST).not.toHaveBeenCalledWith("/v1/studio/runs/{run_id}/cancel", expect.anything());
+  });
+
   it("Stopping… (board frame 15): chip, bubble and Stop read it at once, focus to the box, until idle", async () => {
     const posts = serveSteer([entry(1, { kind: "user", text: "Make it blue hour" })]);
     await openDrawer();
@@ -2375,5 +2398,160 @@ describe("alpha.5: move the drawer (plan 36 §40, board frames 29 and 30)", () =
     expect(drawer().className).toContain("sheet");
     expect(drawer().className).not.toContain("float");
     expect(screen.queryByRole("button", { name: /^Move the Assistant/ })).toBeNull();
+  });
+});
+
+describe("background runs (plan 80, board AssistantBackground)", () => {
+  const RUN = "aaaaaaaa-0000-4000-8000-000000000001";
+  const RUN2 = "aaaaaaaa-0000-4000-8000-000000000002";
+  const TAKE = "bbbbbbbb-0000-4000-8000-000000000001";
+  const card = (over: Partial<S<"AssistantRunCard">> = {}): S<"AssistantRunCard"> => ({
+    run_id: RUN,
+    state: "running",
+    title: "Shot 2",
+    take_ids: [],
+    continue: false,
+    ...over,
+  });
+  const runEntry = (
+    n: number,
+    over: Partial<S<"AssistantRunCard">> = {},
+    at = "2026-11-22T00:00:05Z",
+  ) => entry(n, { kind: "run", at, run: card(over) });
+  const runGet = {
+    "/v1/studio/runs/{run_id}": () => ({
+      data: {
+        id: RUN,
+        session_id: "s1",
+        status: "running",
+        outputs: [],
+        progress: { node: "n", step: 38, of: 100 },
+        created_at: new Date(Date.now() - 24_000).toISOString(),
+      },
+    }),
+  };
+  const waiting = async () => {
+    await waitFor(() => expect(onEvent).not.toBeNull());
+    park([{ id: id(1), name: "await", args: { what: "run", id: RUN } }]);
+    return screen.findByText(/Waiting for run/);
+  };
+
+  it("BG1: Background on the waiting line moves it at once", async () => {
+    const posts = serve({
+      existing: thread({ client_id: ME }),
+      entries: [entry(1, { kind: "user", text: "Make shot 2" })],
+      extraGet: runGet,
+    });
+    await openDrawer();
+    await waiting();
+    fireEvent.click(screen.getByRole("button", { name: "Background" }));
+    await waitFor(() => expect(posts.map((p) => p.kind)).toEqual(["results"]));
+    const r = posts[0] as { results: S<"AssistantActionResult">[] };
+    expect(r.results[0]).toMatchObject({
+      status: "still_running",
+      line: { text: "In the background" },
+      result: { run_id: RUN, background: true },
+    });
+  });
+
+  it("a message while it waits moves the wait first, then joins the turn", async () => {
+    const posts = serve({
+      existing: thread({ client_id: ME }),
+      entries: [entry(1, { kind: "user", text: "Make shot 2" })],
+      extraGet: runGet,
+    });
+    await openDrawer();
+    await waiting();
+    const box = screen.getByRole("textbox", { name: "Message the assistant" });
+    fireEvent.change(box, { target: { value: "let it run" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() => expect(posts.map((p) => p.kind)).toEqual(["results", "message"]));
+  });
+
+  it("BG2-BG3: the running lines after the reply, the header's 2 running and its list, their menu", async () => {
+    serve({
+      existing: thread({ running: 2 }),
+      entries: [
+        entry(1, { kind: "user", text: "Make shots 2 and 3" }),
+        runEntry(2),
+        runEntry(3, { run_id: RUN2, title: "Shot 3" }),
+        entry(4, { kind: "assistant", text: "Both are running.", at: "2026-11-22T00:00:06Z" }),
+      ],
+      extraGet: runGet,
+    });
+    await openDrawer();
+    const line = await screen.findByText("Running · 38% · Shot 2");
+    const reply = screen.getByText("Both are running.");
+    expect(reply.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "2 running" }));
+    const list = screen.getByRole("dialog", { name: "2 running" });
+    expect(within(list).getByText("Shot 2 · 38%")).toBeTruthy();
+    fireEvent.contextMenu(line);
+    const items = screen.getAllByRole("menuitem").map((m) => m.textContent);
+    expect(items.join("|")).toMatch(/Open run.*Copy run id.*Stop run…/);
+  });
+
+  it("BG5: a done card: Continue posts its run; Open shows its take", async () => {
+    const posts = serve({
+      existing: thread(),
+      entries: [
+        entry(1, { kind: "user", text: "Make shot 2" }),
+        runEntry(2, { state: "done", take_ids: [TAKE], took_s: 161, continue: true }),
+      ],
+    });
+    await openDrawer();
+    expect(await screen.findByText("Done · 2:41")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(posts).toEqual([{ kind: "continue", client_id: ME, run_id: RUN }]));
+  });
+
+  it("BG4: Auto on and working: no Continue; Continue greyed in its menu", async () => {
+    serve({
+      existing: thread({ auto: true, state: "working", client_id: ME }),
+      entries: [
+        entry(1, { kind: "user", text: "Make shot 2" }),
+        runEntry(2, { state: "done", took_s: 161, continue: true }),
+      ],
+    });
+    await openDrawer();
+    await screen.findByText("Done · 2:41");
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    fireEvent.contextMenu(screen.getByText("Done · 2:41"));
+    expect(screen.getByRole("menuitem", { name: /Continue/ }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+  });
+
+  it("BG7: a failed card says why; Retry asks again in words", async () => {
+    const posts = serve({
+      existing: thread(),
+      entries: [
+        entry(1, { kind: "user", text: "Make shot 2" }),
+        runEntry(2, { state: "failed", error: "out of memory", took_s: 10 }),
+      ],
+    });
+    await openDrawer();
+    expect(await screen.findByText("Failed · out of memory")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(posts[0]).toMatchObject({ kind: "message", text: "Retry Shot 2" }));
+  });
+
+  it("BG4: the drawer closed, a run's end is a toast", async () => {
+    serve({
+      existing: thread({ running: 1 }),
+      entries: [entry(1, { kind: "user", text: "Make shot 2" }), runEntry(2)],
+      extraGet: runGet,
+    });
+    await openDrawer();
+    await waitFor(() => expect(onEvent).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: /^Close \(/ }));
+    act(() =>
+      onEvent!({
+        seq: 30,
+        type: "entry",
+        entry: runEntry(2, { state: "done", took_s: 161, continue: true }, "2026-11-22T00:02:46Z"),
+      }),
+    );
+    expect(await screen.findByText("Shot 2 done")).toBeTruthy();
   });
 });

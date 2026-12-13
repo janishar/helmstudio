@@ -14,7 +14,7 @@ import (
 
 // Caps (contracts/README.md, Timeline).
 const (
-	MagnetPx       = 6   // an edge lands on a cut within this many screen pixels
+	MagnetPx       = 8   // an edge lands on a cut within this many screen pixels (API 1.166.1; 6 before)
 	ImageHoldS     = 3.0 // an image take added to V1 holds this long
 	MaxAudioTracks = 8
 	MaxClips       = 1000
@@ -152,6 +152,13 @@ type Clip struct {
 	Fit   string `json:"fit,omitempty"`
 	// 1.115: turned off, kept in place (V1: black and silence for its length; an audio clip: silence)
 	Off bool `json:"off,omitempty"`
+	// 1.168: a slowed V1 video clip's new frames: rife or gimm (a fill version); "" = repeat (README, Slow-mo)
+	Frames string `json:"frames,omitempty"`
+}
+
+// Slowed is whether c (normalized, on V1) is a fill clip playing slower than 1× (1.168, Slow-mo), in frames.
+func (c Clip) Slowed(g Grid) bool {
+	return c.Speed == "fill" && c.Hold != nil && g.F(val(c.Out))-g.F(val(c.In)) < g.F(*c.Hold)
 }
 
 // fill is whether c is a fill clip (1.113: timed by its hold, as an image).
@@ -523,6 +530,13 @@ func Normalize(doc Doc, takes map[string]Take, previous *Doc) (*Doc, []Problem) 
 					n.Fit = c.Fit
 				} else {
 					add("fit_clip", name, cid)
+				}
+			}
+			if c.Frames != "" && c.Frames != "repeat" { // 1.168: a slowed V1 video clip's fill (README, Slow-mo)
+				if !video || kind != "video" {
+					add("frames_clip", name, cid)
+				} else if n.Slowed(g) { // not slowed (1× or faster): dropped, the original plays
+					n.Frames = c.Frames
 				}
 			}
 			n.GainDB, n.Mute, n.Off = new(val(c.GainDB)), new(c.Mute != nil && *c.Mute), c.Off

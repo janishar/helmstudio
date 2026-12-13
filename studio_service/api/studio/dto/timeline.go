@@ -426,9 +426,11 @@ type TimelineExportCreate struct {
 	Host     *string                  `json:"host"`
 	Upscale  *ExportUpscale           `json:"upscale"`  // API 1.124: Upscale them first
 	Settings *timeline.ExportSettings `json:"settings"` // API 1.140: presets and the dialog's chips
+	Save     *string                  `json:"save"`     // API 1.171: gallery (absent) or download
 }
 
-// ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3).
+// ExportUpscale is the export's Upscale them first (API 1.124, plan 48 phase 3); from 1.171 the Upscale card's choice
+// (ExportUpscaleModel: auto or an UpscaleModel).
 type ExportUpscale struct {
 	Model string `json:"model"`
 }
@@ -440,8 +442,10 @@ func (b *TimelineExportCreate) Validate() string {
 		return "revision must be at least 1"
 	case b.Host != nil && !HostName.MatchString(*b.Host):
 		return "host must be a host name"
-	case b.Upscale != nil && b.Upscale.Model != "3b" && b.Upscale.Model != "7b":
-		return "upscale.model must be 3b or 7b"
+	case b.Upscale != nil && b.Upscale.Model != "auto" && !slices.Contains(UpscaleModels, b.Upscale.Model):
+		return "upscale.model must be auto, anime, general, natural, 3b or 7b"
+	case b.Save != nil && *b.Save != "gallery" && *b.Save != "download":
+		return "save must be gallery or download"
 	case b.Settings != nil:
 		return b.Settings.Check()
 	}
@@ -521,6 +525,8 @@ type TimelineTake struct {
 	Sound         *string               `json:"sound,omitempty"`      // 1.106, an audio take: its class (ducking)
 	RevoiceOf     string                `json:"revoice_of,omitempty"` // 1.123: the take a revoiced take changed
 	UpscaleOf     string                `json:"upscale_of,omitempty"` // 1.124: the take an upscaled take upscaled
+	FillOf        *string               `json:"fill_of,omitempty"`    // 1.168: a Slow-mo fill version's original
+	Fill          *gallerydto.FillKey   `json:"fill,omitempty"`
 }
 
 // TimelineProblem is one broken rule.
@@ -553,7 +559,8 @@ type Timeline struct {
 	TitleSource string  `json:"title_source"`
 	NamedBy     *string `json:"named_by"`
 	// plan 62 S6: the Magic board it was sent from (its latest send); nil when none or the board is deleted
-	FromBoard *TimelineBoard `json:"from_board,omitempty"`
+	FromBoard *TimelineBoard          `json:"from_board,omitempty"` // API 1.168: each slowed V1 video clip's fill versions and own run, by clip id
+	Fills     map[string][]SlowmoFill `json:"fills,omitempty"`
 }
 
 // TimelineBoard is the board a sequence was sent from (plan 62 S6).
@@ -635,18 +642,31 @@ type ExportPlan struct {
 	Env            *string              `json:"env"`
 	Hardware       *bool                `json:"hardware"`
 	BelowCanvas    []BelowCanvas        `json:"below_canvas"`       // API 1.124: always sent
+	Upscales       []UpscaleChoice      `json:"upscales"`           // API 1.171: always sent, auto, anime, general, natural, 3b
 	Settings       *timeline.Resolved   `json:"settings,omitempty"` // API 1.140: when the request had them
 	Encoder        *string              `json:"encoder"`            // API 1.140
 	Hosts          []ExportHost         `json:"hosts"`              // API 1.140: always sent
 }
 
-// BelowCanvas is a V1 clip whose take is smaller than the canvas and could be upscaled to it (API 1.124).
+// BelowCanvas is a V1 clip whose take is smaller than the output (API 1.124: the canvas; 1.171 the output size) and
+// could be upscaled to it, at Model (the asked one, else Auto's pick).
 type BelowCanvas struct {
 	Clip    string  `json:"clip"`
 	TakeID  string  `json:"take_id"`
 	Width   int     `json:"width"`
 	Height  int     `json:"height"`
 	Seconds float64 `json:"seconds"`
+	Model   string  `json:"model"` // API 1.171
+	// the upscale's size: the take's aspect kept, fitted to the output by the clip's fit, snapped to 8 (studio's)
+	ToWidth  int `json:"-"`
+	ToHeight int `json:"-"`
+}
+
+// UpscaleChoice is a row of Export's Upscale popup (API 1.171): the time it adds, why it is greyed (nil: it can run).
+type UpscaleChoice struct {
+	Model   string  `json:"model"`
+	Seconds float64 `json:"seconds"`
+	Reason  *string `json:"reason"`
 }
 
 // MediaJob is an export or frame job.
@@ -675,6 +695,7 @@ type MediaJob struct {
 	MixID        *string         `json:"mix_id,omitempty"`        // API 1.149, mix only
 	URL          *string         `json:"url,omitempty"`           // API 1.149, a mix's stems: stems.zip signed once made
 	TakeIDs      []string        `json:"take_ids,omitempty"`      // API 1.154, a mix's send or takes: its stem takes
+	Save         *string         `json:"save,omitempty"`          // API 1.171, export only: gallery or download
 }
 
 // MediaJobList is GET …/exports.

@@ -69,7 +69,7 @@ def position_errors(nodes: dict, palette: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- media inputs (README, "Media inputs")
-UPSCALE_KINDS = ("seedvr2/upscale", "echo/upscale")  # API 1.124: Upscale runs only through its route (never ltx/upscale)
+UPSCALE_KINDS = ("seedvr2/upscale", "echo/upscale", "realesrgan/upscale", "pipersr/upscale", "vfi/fill", "echo/fill")  # API 1.124 (1.171 plan 82): Upscale runs only through its route (never ltx/upscale); 1.168 Slow-mo fill too
 CODE_KINDS = ("code/render", "echo/code")  # API 1.136: code shots are never an offer (README, Code shots)
 LTX_MAX_FRAMES = 321  # ltx/duration's max: the longest clip retake, extend and audio to video make
 

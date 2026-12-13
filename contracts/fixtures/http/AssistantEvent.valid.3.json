@@ -1,0 +1,20 @@
+{
+  "seq": 12,
+  "type": "entry",
+  "entry": {
+    "id": "4c8d0e2f-3a5b-4c7d-9e1f-2b3c4d5e6f70",
+    "turn": 2,
+    "kind": "run",
+    "at": "2026-12-13T10:24:41Z",
+    "run": {
+      "run_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+      "state": "done",
+      "title": "Shot 2",
+      "take_ids": [
+        "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+      ],
+      "took_s": 161,
+      "continue": true
+    }
+  }
+}

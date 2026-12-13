@@ -1,0 +1,12 @@
+{
+ "frames": 240,
+ "models": [
+  {
+   "model": "rife",
+   "seconds": 20,
+   "peak_gb": 1.8,
+   "present": true,
+   "reason": null
+  }
+ ]
+}

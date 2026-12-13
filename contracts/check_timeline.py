@@ -19,7 +19,7 @@ from check_video import take_uses
 # The frame-rate table: fps as JSON writes it → the exact rate num/den.
 RATES = [(23.976, 24000, 1001), (24, 24, 1), (25, 25, 1), (29.97, 30000, 1001), (30, 30, 1), (48, 48, 1), (50, 50, 1),
          (59.94, 60000, 1001), (60, 60, 1)]
-T_MAGNET_PX = 6  # an edge lands on a cut within this many screen pixels
+T_MAGNET_PX = 8  # an edge lands on a cut within this many screen pixels
 T_IMAGE_HOLD_S = 3.0  # an image take added to V1 holds this long
 T_MAX_AUDIO_TRACKS, T_MAX_CLIPS, T_MAX_BYTES, T_MAX_ALTERNATIVES, T_MAX_RERENDER = 8, 1000, 262144, 32, 22
 T_MAX_MARKERS = 200  # 1.50: markers on a sequence
@@ -174,6 +174,11 @@ def t_normalize(doc: dict, takes: dict, previous: dict | None = None) -> tuple[d
                     n["fit"] = c["fit"]
                 else:
                     add("fit_clip", name, cid)
+            if c.get("frames", "repeat") != "repeat":  # 1.168: a slowed V1 video clip's fill (README, Slow-mo)
+                if not (video and kind == "video"):
+                    add("frames_clip", name, cid)
+                elif n.get("speed") == "fill" and g.f(n["out"]) - g.f(n["in"]) < g.f(n["hold"]):
+                    n["frames"] = c["frames"]  # not slowed (1× or faster): dropped, the original plays
             n |= {"gain_db": c.get("gain_db", 0), "mute": c.get("mute", False)}
             if c.get("off"):  # 1.115: turned off, kept in place (README, Sound of a video and Turn off)
                 n["off"] = True
@@ -702,12 +707,15 @@ def t_edit_op(doc: dict, op: dict, takes: dict) -> dict | str:
             elif "hold" not in c:
                 c["hold"] = g.s(t_len(c, kind, g)) if on_v1 else g.snap(c["out"] - c["in"])
         for k in ("gain_db", "mute", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit",
-                  "off"):  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
-            if k in op:  # off: 1.115 (false or null turns it on: absent)
-                if op[k] is None or (op[k] == 0 and "fade" in k) or (k == "off" and not op[k]):
+                  "off", "frames"):  # link: 1.50; the fades and crossfade: 1.106 (0 removes them too); speed and fit: 1.113
+            if k in op:  # off: 1.115 (false or null turns it on: absent); frames: 1.168 (repeat or null: absent)
+                if op[k] is None or (op[k] == 0 and "fade" in k) or (k == "off" and not op[k]) or op[k] == "repeat":
                     c.pop(k, None)
                 else:
                     c[k] = op[k]
+        if op.get("frames") not in (None, "repeat") and not (on_v1 and kind == "video" and c.get("speed") == "fill"
+                                                             and g.f(c["out"]) - g.f(c["in"]) < g.f(c["hold"])):
+            return "frames_clip"  # 1.168: a fill for a slowed V1 video clip only (README, Slow-mo)
     elif o == "fill":  # studio: a shot's take fills its slot (README, Timeline: New shot; take actions)
         tk, ln, cur = takes[op["take_id"]], t_len(c, kind, g), takes.get(c.get("take_id")) or {}
         sm, i0, o0 = tk.get("source_map"), c.get("in"), c.get("out")

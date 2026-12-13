@@ -162,13 +162,13 @@ class ModelJobs:
             more = p.spec["variants"][vid].get("sources", [])
         if src is None:
             raise JobError("not_downloadable", f"{what} has no download source")
-        if src["must_accept"]:
+        if src.get("must_accept"):  # a URL source (plan 82) never asks
             want = hashlib.sha256(models.licence_text(p, src["licence"]).encode()).hexdigest()
             if data.get("licence") != {"id": src["licence"], "sha256": want}:
                 raise JobError("licence", f"licence {src['licence']} changed since it was accepted")
-        gated = src["gated"] or any(s["gated"] for s in more)
+        gated = src.get("gated", False) or any(s["gated"] for s in more)
         token = download.read_token(self.token_file) if gated else None
-        log.info("model job %s: %s %s from %s, token: %s", job_id, p.spec["id"], addon or vid, src["repo"],
+        log.info("model job %s: %s %s from %s, token: %s", job_id, p.spec["id"], addon or vid, src.get("repo") or src["url"],
                  "present" if token else "absent")  # fmt: skip
         progress = download.Progress()
         # API 1.78: into the job's folder, else the downloads folder (else the next connected one)

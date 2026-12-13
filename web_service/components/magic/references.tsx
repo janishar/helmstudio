@@ -12,6 +12,7 @@ import {
   lookKey,
   lookFor,
   lookParts,
+  panelTake,
   shown,
   turnTakes,
   type Asset,
@@ -68,18 +69,26 @@ function refName(d: Doc, r: Ref, label: string) {
   const b = d.blocks.find((x) => x.id === r.block);
   if (r.part === "turn") return `${label} · ${b ? lineName(d, b, r.turn) : "gone"}`;
   const name = b?.name.split(" · ")[0] ?? "gone";
+  if (r.part === "panel")
+    return `${label} · ${name} · panel ${(b?.request.panels ?? []).findIndex((p) => p.id === r.panel) + 1}`;
   return `${label} · ${r.part === "take" ? name : `${name} ${r.part} frame`}`;
 }
 
 /** A thumbnail's picture: an asset's first view, a block's shown take (a sound has none). */
-function artOf(d: Doc, takes: Takes, r: Ref) {
+export function artOf(d: Doc, takes: Takes, r: Ref) {
   if (isVoice(r)) return undefined;
   if ("asset" in r) {
     const a = d.assets.find((x) => x.id === r.asset);
     return a?.sheet.map((t) => takes[t]?.art).find(Boolean);
   }
   const b = d.blocks.find((x) => x.id === r.block);
-  return b && shown(b, takes)?.art;
+  if (!b) return undefined;
+  if (r.part === "panel") {
+    // a frame's panel: that panel's own picture, never the frame's shown take (it showed panel 1 for every panel)
+    const p = b.request.panels?.find((x) => x.id === r.panel);
+    return p && panelTake(b, p, takes)?.art;
+  }
+  return shown(b, takes)?.art;
 }
 
 /** What + offers (MagicReferences 1): the board's assets, then every other block's take (a shot's video, a still, a

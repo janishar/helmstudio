@@ -181,7 +181,7 @@
      }
     },
     "await": {
-     "description": "Wait for a run, model job, download, export, media job (frame_take, mux_take) or clone in this tab (at most 10 min, then still running).",
+     "description": "Wait for a run, model job, download, export, media job (frame_take, mux_take) or clone in this tab (at most 10 min). A run past 20 s, or with background (the user said let it run), answers still_running: it runs in the background, its end comes to you; never await it again.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -201,6 +201,16 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 64
+       },
+       "background": {
+        "type": "boolean",
+        "description": "a run (API 1.169): in the background at once"
+       },
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "description": "a run (API 1.169): what it makes, short (Shot 2), its card's name"
        }
       },
       "required": [
@@ -2332,6 +2342,19 @@
               null
              ],
              "description": "from 1.113, a V1 video or image clip: its own fit over the sequence's: contain (Fit: the whole picture, black bars), crop (Fill: center crop), fit_width or fit_height (keep the aspect ratio, fill the width or the height); null: the sequence's"
+            },
+            "frames": {
+             "type": [
+              "string",
+              "null"
+             ],
+             "enum": [
+              "repeat",
+              "rife",
+              "gimm",
+              null
+             ],
+             "description": "from 1.168, a slowed V1 video clip (speed fill, rate < 1, after this op's speed and hold; else frames_clip): how its new frames are made: rife (RIFE, the default pick) or gimm (GIMM-VFI, best, slower) render a fill version from the clip's original take after the edit is stored; repeat or null: frames repeated. Set it with speed and hold in one set op to slow a clip with fill."
             }
            }
           },
@@ -3162,6 +3185,46 @@
      ]
     },
     "clip.upscale": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.original": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.version": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.fill_again": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.delete": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.delete_unused": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.stop": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.slowmo.try_again": {
      "on": [
       "clip"
      ]
@@ -4641,6 +4704,46 @@
       "block"
      ]
     },
+    "block.slowmo": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.original": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.version": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.fill_again": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.delete": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.delete_unused": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.stop": {
+     "on": [
+      "block"
+     ]
+    },
+    "block.slowmo.try_again": {
+     "on": [
+      "block"
+     ]
+    },
     "block.use_as_reference": {
      "on": [
       "block"
@@ -5923,17 +6026,20 @@
     },
     "zoom.in": {
      "on": [
-      "mix"
+      "mix",
+      "ruler"
      ]
     },
     "zoom.out": {
      "on": [
-      "mix"
+      "mix",
+      "ruler"
      ]
     },
     "zoom.fit": {
      "on": [
-      "mix"
+      "mix",
+      "ruler"
      ]
     },
     "point.clear_lane": {
@@ -6220,6 +6326,11 @@
     "strip.send.*": {
      "on": [
       "strip"
+     ]
+    },
+    "ruler.snapping": {
+     "on": [
+      "ruler"
      ]
     }
    }

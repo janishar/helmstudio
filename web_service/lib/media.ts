@@ -45,8 +45,8 @@ const designsOnly = (w: Workflow) =>
 export const createKinds = (ws: Pick<Workflow, "media" | "sound">[]): Kind[] =>
   KINDS.filter((k) => ws.some((w) => kindOf(w) === k));
 
-/** The family a kind opens on before any run (owner, 2026-11-27: "MiniMax default" for Music). */
-const FIRST: Partial<Record<Kind, string>> = { music: "minimax-music3", sound: "stable-audio-3" };
+/** The family a kind opens on before any run (plan 81 decision 2: "ACE Music Flash" for Music). */
+export const FIRST: Partial<Record<Kind, string>> = { music: "ace-music", sound: "stable-audio-3" };
 
 /** The kind's templates a tab opens or its model popup lists: not a take action (Repaint, Cover, Extend, Vary,
  * Add sound: offered on a take, `action`), the kind's default family first. */

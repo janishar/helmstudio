@@ -168,7 +168,8 @@ class Ctx:
         elapsed = now - self._phase[2]
         eta = round(elapsed / step * (of - step), 1) if step and elapsed > 0 else None
         extra = ({"phase_id": phase_id} if phase_id else {}) | {k: v for k, v in chunks.items() if v is not None}
-        self._call(self._progress(self.node, step, of, phase, eta, **extra))
+        # the contract wants step >= 1 (evt.run.progress); a node may report 0 for "starting"
+        self._call(self._progress(self.node, max(1, step), of, phase, eta, **extra))
 
     def output(
         self,
@@ -186,13 +187,15 @@ class Ctx:
         thumb=None,
         svg=None,
         score=None,
+        state=None,
     ) -> None:
         """A video also passes `video` ({duration_s, fps, frames, has_audio[, stream]}), `poster` and `last` (the
         last frame; PNG bytes), and `source_map` when it was made from a media take (README, Media inputs); an
         audio output passes `audio` ({duration_s, sample_rate}) and no width or height (README, Voices); an image or
         a video `thumb` (API 1.48, README Thumbnails: (WebP bytes, width, height) from core.images.thumb, or None);
         an SVG image (API 1.153) its PNG poster as `data` and the sanitised SVG bytes as `svg`; a YuE2 song (API 1.162)
-        its score as `score` (UTF-8 ABC bytes, plan)."""
+        its score as `score` (UTF-8 ABC bytes, plan[, {midi, musicxml: bytes}]: API 1.170); an ACE Music song (API
+        1.170) its Retake state as `state` (zip bytes)."""
         index, self.outputs = self.outputs, self.outputs + 1
         extra = {"video": video, "poster": poster, "last": last} if video is not None else {}
         if audio is not None:
@@ -205,6 +208,8 @@ class Ctx:
             extra["svg"] = svg
         if score is not None:  # API 1.162: a song's ABC score, stored beside its WAV
             extra["score"] = score
+        if state is not None:  # API 1.170: an ACE Music song's Retake state, stored beside its WAV
+            extra["state"] = state
         if video is not None and self.auto:  # auto length: the clip's real frames (README, Video)
             self.resolved |= dict.fromkeys(self.auto, video["frames"])
             extra["resolved"] = {"params": dict(self.resolved)}
@@ -901,10 +906,11 @@ def _media_values(nodes: dict, schemas: dict, nid: str) -> list[dict]:
             if p["type"] == "media" and isinstance(v := nodes[n].get("params", {}).get(p["name"]), dict)]  # fmt: skip
 
 
-def stage_sizes(nodes: dict, schemas: dict, nid: str, inputs: dict) -> dict:
+def stage_sizes(nodes: dict, schemas: dict, nid: str, inputs: dict, edges: tuple = (), short: int = 0) -> dict:
     """The graph's sizes a peak_gb formula at `nid` sees: mp, images, frames, mp_in, fps. Without a Canvas or a
     frames param upstream, a media value gives them: a video take its size, frames and fps, an audio part its
-    length at 24 fps (README, Media inputs: planned_at counts the media facts)."""
+    length at 24 fps (README, Media inputs: planned_at counts the media facts). `refs_mp`: the references' megapixels
+    summed, each with its short side brought into `edges` (model.yaml `fit_refs`, the high edge lowered to `short`)."""
     mp, refs = _canvas_mp(nodes, schemas, nid), _image_values(nodes, schemas, nid)
     media = _media_values(nodes, schemas, nid)
     video = next((v for v in media if v.get("kind") == "video" and "width" in v), None)
@@ -922,10 +928,23 @@ def stage_sizes(nodes: dict, schemas: dict, nid: str, inputs: dict) -> dict:
     mp_in = max((v["width"] * v["height"] / 1e6 for v in refs), default=0.0)
     # a video take reaches an ask stage as one picture, its grid of 12 frames (core.ask.frame_grid)
     n = len(refs)
-    return {"mp": mp, "images": n, "frames": frames, "mp_in": mp_in, "fps": fps}
+    refs_mp = sum(_edged(v["width"], v["height"], edges, short) for v in refs)
+    return {"mp": mp, "images": n, "frames": frames, "mp_in": mp_in, "fps": fps, "refs_mp": refs_mp}
 
 
-def stage_peak(nodes: dict, schemas: dict, nid: str, impl, params: dict, inputs: dict, plan: bool = False) -> float:
+def _edged(w: int, h: int, edges: tuple, short: int) -> float:
+    """A reference's megapixels with its short side brought into edges (lo, hi; hi lowered to `short`): kept inside,
+    else scaled to the nearer edge (MiniMax's before_encoder.bound_short_edge)."""
+    if edges:
+        lo, hi, s = edges[0], min(edges[1], short or edges[1]), min(w, h)
+        f = lo / s if s < lo else hi / s if s > hi else 1
+        w, h = w * f, h * f
+    return w * h / 1e6
+
+
+def stage_peak(
+    nodes: dict, schemas: dict, nid: str, impl, params: dict, inputs: dict, plan: bool = False, short: int = 0
+) -> float:
     """The stage's peak_gb formula at `nid` (0 without one), over its params and the graph's sizes; `images` also
     counts the Image values of the params the stage `sees` (minimax/enhance: the encode node's refs). `speech_seconds` is
     the run's speech length (speech_seconds); a memory plan (`plan`) takes a stage's max_seconds when it has one."""
@@ -933,7 +952,7 @@ def stage_peak(nodes: dict, schemas: dict, nid: str, impl, params: dict, inputs:
         return 0.0
     from core.pack import evaluate
 
-    sizes = stage_sizes(nodes, schemas, nid, inputs)
+    sizes = stage_sizes(nodes, schemas, nid, inputs, impl.fit_refs, short)
     sizes["speech_seconds"] = (
         impl.max_seconds
         if plan and impl.max_seconds is not None
@@ -943,6 +962,16 @@ def stage_peak(nodes: dict, schemas: dict, nid: str, impl, params: dict, inputs:
         values, specs = seen(nodes, schemas, nid, impl.sees)
         sizes["images"] += len(images.values(specs, values))
     return evaluate(impl.peak, params | sizes)
+
+
+def fit_sides(nodes: dict, schemas: dict, nid: str, edges: tuple) -> list[int]:
+    """The short sides (128 px steps, largest first, down to the low edge) the references of `nid` may shrink to when
+    the run is short of memory (model.yaml `fit_refs`); none without fit_refs or a reference above the low edge. A
+    step lowers only the references above it: the largest go first."""
+    if not edges:
+        return []
+    top = max((min(v["width"], v["height"], edges[1]) for v in _image_values(nodes, schemas, nid)), default=0)
+    return list(range((top - 1) // 128 * 128, edges[0] - 1, -128))
 
 
 def pull_order(nodes: dict, sinks: list[str]) -> list[str]:
@@ -984,8 +1013,16 @@ async def run(nodes: dict, impls: dict, schemas: dict, ctx: Ctx, cache: Cache) -
             if impl.alone:  # model.yaml: none of its model's other components stay beside it (the plan says so)
                 ids = {key[0] for key in comps}
                 ctx.residency.release({key for key in ctx.residency.entries if key[0] in ids and key not in needs})
+            # model.yaml fit_refs: when the run is short, its references shrink (short side, 128 px a step, down to
+            # fit_refs) to the largest that fits; the stage gets the side as params["fit_refs"]
             peak = stage_peak(nodes, schemas, nid, impl, params, inputs)
-            ctx.residency.admit(needs, peak, later() - set(needs))
+            if not (sides := fit_sides(nodes, schemas, nid, impl.fit_refs)):
+                ctx.residency.admit(needs, peak, later() - set(needs))
+            else:
+                peaks = [peak] + [stage_peak(nodes, schemas, nid, impl, params, inputs, short=s) for s in sides]
+                if i := ctx.residency.admit_fit(needs, peaks, later() - set(needs)):
+                    params = params | {"fit_refs": sides[i - 1]}
+                    ctx.texts[f"{nid}.refs"] = f"References shrunk to {sides[i - 1]} px to fit memory"
         outs = impl.fn(ctx, params, inputs)
         if impl.unload_after and ctx.residency is not None:  # model.yaml: the stage's components go now
             comps = _components(nodes, impls, schemas, nid)
@@ -1024,7 +1061,12 @@ async def run(nodes: dict, impls: dict, schemas: dict, ctx: Ctx, cache: Cache) -
         outs = await loop.run_in_executor(GPU, job, nid, impl, params, inputs)
         log.info("%s: ran in %.1f s", nid, time.monotonic() - ctx.started)
         # a value backed by a file on disk (a code render's Video `path`) is never cached: the file goes with its run
-        if not uncached and not any(isinstance(v, dict) and "path" in v for v in outs.values()):
+        # nor one made from shrunk references (fit_refs): the next run plans its memory again
+        if (
+            not uncached
+            and f"{nid}.refs" not in ctx.texts
+            and not any(isinstance(v, dict) and "path" in v for v in outs.values())
+        ):
             cache[k[nid]] = outs
         done[nid] = outs
         report(nid, impl, outs)

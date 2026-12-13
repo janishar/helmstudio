@@ -36,6 +36,7 @@ type Output struct {
 	Sound                     string         // API 1.79, kind audio: its workflow's class ("" is voice)
 	Svg                       *dto.SvgFile   // API 1.153: an SVG image's .svg (Key is its PNG poster)
 	Score                     *dto.ScoreFile // API 1.162: a YuE2 song's .abc
+	State                     *dto.SideFile  // API 1.170: an ACE Music song's Retake state (.state.zip)
 	// API 1.126: a version of its first parent (Upscale, Revoice, Make views, an offered edit): it joins that parent's
 	// stack when of the same kind; otherwise its run's first take of its kind's (the takes_stack_new trigger)
 	Version bool
@@ -60,12 +61,12 @@ func Record(ctx context.Context, tx pgx.Tx, output Output) (string, error) {
 	var id string
 	err := tx.QueryRow(ctx, `INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, width, height, bytes,
 		session_id, run_id, output_idx, made_with, ready, created_at, batch_id, etag, video, source_map, audio, thumb, sound,
-		svg, score) VALUES ($1, $2, $3, CASE WHEN $15::uuid IS NULL THEN 'create' ELSE 'pipeline' END, $4, $5, $6, $7, $8, $9, $10,
-		$11, $12, $13, true, coalesce($14, clock_timestamp()), $15, $16, $17, $18, $19, $20, $21, $22, $23)
+		svg, score, state) VALUES ($1, $2, $3, CASE WHEN $15::uuid IS NULL THEN 'create' ELSE 'pipeline' END, $4, $5, $6, $7, $8, $9, $10,
+		$11, $12, $13, true, coalesce($14, clock_timestamp()), $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)
 		ON CONFLICT (run_id, output_idx) DO UPDATE SET run_id = EXCLUDED.run_id RETURNING id::text`,
 		utility.NewID(), output.OwnerID, output.Kind, Title(output.MadeWith), output.Key, contentType, output.Width,
 		output.Height, output.Bytes, output.SessionID, output.RunID, output.Index, output.MadeWith, output.CreatedAt,
-		output.BatchID, output.Etag, output.Video, output.SourceMap, output.Audio, output.Thumb, sound, output.Svg, output.Score).Scan(&id)
+		output.BatchID, output.Etag, output.Video, output.SourceMap, output.Audio, output.Thumb, sound, output.Svg, output.Score, output.State).Scan(&id)
 	if err != nil || len(output.Parents) == 0 {
 		return id, err
 	}
@@ -107,9 +108,36 @@ var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "ech
 // stem titled after the take it was split from.
 var SplitWorkflows = []string{"split", "split-6", "echo-split", "echo-split-6"}
 
-// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale), in order of preference: titled
+// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale): titled
 // after the take it upscaled with its new size.
-var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
+var UpscaleWorkflows = []string{"upscale", "realesrgan-upscale", "pipersr-upscale", "echo-upscale"} // API 1.171: Real-ESRGAN, PiperSR
+
+// FillWorkflows make Slow-mo fill versions (API 1.168, contracts/README.md Slow-mo), in order of preference: the vfi
+// pack's, else the fake's.
+var FillWorkflows = []string{"fill", "echo-fill"}
+
+// fillModels are the vfi variants by model (the fake carries the model as its stage's `model` param).
+var fillModels = map[string]string{"rife-4-25": "rife", "gimm-r": "gimm"}
+
+// FillVariants are the vfi variant of each model.
+var FillVariants = map[string]string{"rife": "rife-4-25", "gimm": "gimm-r"}
+
+// FillOf is a fill run's original and key from its workflow and inputs (a take's made_with, a run's inputs); ok false
+// for any other run.
+func FillOf(workflowID string, inputs map[string]any) (string, dto.FillKey, bool) {
+	src, _ := inputs["fill.source"].(map[string]any)
+	if !slices.Contains(FillWorkflows, workflowID) || src == nil {
+		return "", dto.FillKey{}, false
+	}
+	num := func(v any) float64 { f, _ := v.(float64); return f }
+	model, _ := inputs["fill.model"].(string)
+	if v, ok := inputs["model.variant"].(string); ok {
+		model = fillModels[v]
+	}
+	id, _ := src["take_id"].(string)
+	return id, dto.FillKey{Model: cmp.Or(model, "rife"), In: num(src["in"]), Out: num(src["out"]),
+		Frames: int(num(inputs["fill.frames"])), FPS: num(inputs["fill.fps"])}, id != ""
+}
 
 // Title is a run output's first title: the prompt's first line (at most 80 characters), else the workflow's title. A
 // longer line is cut at a word with "…" (alpha.2 item 21); when that would keep under 40 characters (a long word),

@@ -50,6 +50,10 @@ const (
 // turned off or removed, and a copy of yours can't replace it.
 const magicSkill = "magic-director"
 
+// onByDefault are built-in skills that start on at their first scan; an admin may turn them off (owner, 2026-12-13:
+// "yes make it on by default" for music-video).
+var onByDefault = map[string]bool{"music-video": true}
+
 var skillFileRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}\.(md|txt|json)$`)
 
 // foundPlugin is one plugin a scan found.
@@ -400,7 +404,7 @@ func (s *Service) ScanPlugins(ctx context.Context) ([]string, error) {
 			always := name == magicSkill && f.Origin == "built_in" // API 1.96: on from the first scan, kept on
 			// API 1.137: a built-in code-styles pack is on from its first scan; an admin may turn it off. Your copy that
 			// replaces it starts off (its styles reach every user's writer), and the built-in is on again when it goes
-			first := always || f.M.Kind == "code-styles" && f.Origin == "built_in" && f.Blocked == ""
+			first := always || f.Origin == "built_in" && f.Blocked == "" && (f.M.Kind == "code-styles" || onByDefault[name])
 			if err := tx.QueryRow(ctx, `INSERT INTO plugins (name, manifest, origin, dir, replaces, blocked, problem, enabled)
 				VALUES ($1, $2, $3, $4, $5, $6, $7, $9)
 				ON CONFLICT (name) DO UPDATE SET manifest = excluded.manifest, origin = excluded.origin, dir = excluded.dir,

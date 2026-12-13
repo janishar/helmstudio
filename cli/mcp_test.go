@@ -125,7 +125,7 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 			t.Errorf("%s: annotations %+v, catalog read_only %v destructive %v", name, a, ct.ReadOnly, ct.Destructive)
 		}
 	}
-	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora"} {
+	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora", "clear_caches"} {
 		if a := got[name].Annotations; a.ReadOnlyHint || !*a.DestructiveHint {
 			t.Errorf("%s: not destructive: %+v", name, a)
 		}
@@ -314,6 +314,7 @@ func TestMCPWrites(t *testing.T) {
 	f.extra["POST /v1/studio/runs/"+id+"/cancel"] = record(`{"id":"r","status":"cancelled"}`, 202)
 	f.extra["POST /v1/studio/timelines/"+id+"/export/plan"] = record(`{"revision":3}`, 200)
 	f.extra["POST /v1/studio/timelines/"+id+"/export"] = record(`{"id":"j1","status":"queued"}`, 202)
+	f.extra["POST /v1/studio/admin/storage/clear-caches"] = record(`{"hosts":["mac"]}`, 202)
 	calls := []struct {
 		tool string
 		in   map[string]any
@@ -328,6 +329,7 @@ func TestMCPWrites(t *testing.T) {
 		{"add_to_timeline", map[string]any{"timeline_id": id, "take_ids": []string{id}, "track": "A2"}},
 		{"cancel_run", map[string]any{"run_id": id}},
 		{"export_timeline", map[string]any{"timeline_id": id}},
+		{"clear_caches", map[string]any{"host": "mac"}},
 	}
 	for _, c := range calls {
 		if res, _ := call(t, cs, c.tool, c.in); res.IsError {
@@ -346,6 +348,7 @@ func TestMCPWrites(t *testing.T) {
 		"POST /v1/studio/runs/" + id + "/cancel map[]",
 		"POST /v1/studio/timelines/" + id + "/export/plan map[]",
 		"POST /v1/studio/timelines/" + id + "/export map[revision:3]",
+		"POST /v1/studio/admin/storage/clear-caches map[host:mac]",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("calls:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -353,6 +356,17 @@ func TestMCPWrites(t *testing.T) {
 	// alpha.12 row 5 (alpha.13 row 19: edit_take): the take's star as the server answers it
 	if res, out := call(t, cs, "edit_take", map[string]any{"take_id": id, "starred": false}); res.IsError || out["take_id"] != id || out["starred"] != true {
 		t.Fatalf("edit_take %v %s", out, text(res)) // the server's answer, not the ask
+	}
+	// API 1.168: delete_take with unused_fills is Delete unused on the original (its answer as the server's)
+	f.extra["DELETE /v1/studio/takes/"+id+"/fills"] = func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("unused") != "true" {
+			w.WriteHeader(422)
+			return
+		}
+		fmt.Fprint(w, `{"deleted":3,"bytes":1200}`)
+	}
+	if res, out := call(t, cs, "delete_take", map[string]any{"take_id": id, "unused_fills": true}); res.IsError || out["deleted"] != float64(3) {
+		t.Fatalf("delete_take unused_fills %v %s", out, text(res))
 	}
 	res, _ := call(t, cs, "pick", map[string]any{"batch_id": id, "row": 5, "reject": true})
 	if !res.IsError || !strings.Contains(text(res), "row 5 is not waiting") {
@@ -982,7 +996,7 @@ func TestMCPPanels(t *testing.T) {
 // run_blocks on a scene answers studio's refusal.
 func TestMCPScenes(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
-	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "get_score reads a YuE2 take's ABC") {
+	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "get_score reads a YuE2 or ACE Music take's ABC") || !strings.Contains(in, "ace-music-retake") {
 		t.Error("instructions: no get_score / render_score")
 	}
 	if in := cs.InitializeResult().Instructions; !strings.Contains(in, "the script lane (the first) holds scenes") ||
@@ -1195,6 +1209,33 @@ func TestMCPExportSettingsAndMovOut(t *testing.T) {
 	res, got := call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "settings": settings, "out": out})
 	want := "map[preset:prores_master range:map[in:0 out:48]]"
 	if res.IsError || fmt.Sprint(plan["settings"]) != want || fmt.Sprint(export["settings"]) != want || export["revision"] != 3.0 {
+		t.Fatalf("export %s (sent %v %v)", text(res), plan, export)
+	}
+	if b, err := os.ReadFile(out + ".mov"); err != nil || string(b) != "mov" || got["saved"] != out+".mov" {
+		t.Fatalf("saved %v %q %v", got["saved"], b, err)
+	}
+}
+
+// API 1.171 Save to: save download needs out, goes on the export only (not the plan) and saves the job's url (no take).
+func TestMCPExportDownload(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	var plan, export map[string]any
+	f.extra["POST /v1/studio/timelines/tl1/export/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&plan)
+		fmt.Fprint(w, `{"revision":3}`)
+	}
+	f.extra["POST /v1/studio/timelines/tl1/export"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&export)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"j1","status":"succeeded","take_id":null,"save":"download","url":"/files/u/o1/media/j1/export.mov?exp=1&sig=ok"}`)
+	}
+	if res, _ := call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "save": "download"}); !res.IsError ||
+		!strings.Contains(text(res), "download needs out") || plan != nil {
+		t.Fatalf("download without out: %s", text(res))
+	}
+	out := t.TempDir() + "/cut"
+	res, got := call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "save": "download", "out": out})
+	if _, ok := plan["save"]; res.IsError || ok || export["save"] != "download" {
 		t.Fatalf("export %s (sent %v %v)", text(res), plan, export)
 	}
 	if b, err := os.ReadFile(out + ".mov"); err != nil || string(b) != "mov" || got["saved"] != out+".mov" {

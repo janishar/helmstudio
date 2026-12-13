@@ -563,7 +563,7 @@ def load(
 
 # weight files a component may list: safetensors (streamed by load), and torch.save checkpoints (plan 38: MMAudio's
 # .pth, open_clip's .bin, BigVGAN's .pt), read only by a pack's own load_component through state_dict()
-WEIGHTS = (".safetensors", ".pth", ".bin", ".pt")
+WEIGHTS = (".safetensors", ".pth", ".bin", ".pt", ".pkl")  # .pkl: RIFE's flownet.pkl (plan 79)
 
 
 def state_dict(path) -> dict:

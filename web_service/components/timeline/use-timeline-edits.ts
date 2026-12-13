@@ -57,21 +57,25 @@ export function useTimelineEdits({
 
   /** Saves `op` on the latest stored revision through /edits; a 409 reloads and tries once more on the new one. */
   const save = useCallback(
-    async (op: Op): Promise<void> => {
+    async (ops: Op[]): Promise<void> => {
       let cur = tlRef.current;
       try {
         await editTimelineRetry(
           async (retried) => {
             cur = tlRef.current;
             if (!cur) return;
-            const r = apply(cur, op, factsOf(cur.takes));
-            // it no longer fits the newer revision (a slide past a handle another tab just trimmed): dropped, and said
-            // (plan 23 §27.7)
-            if (!("document" in r))
-              return setNotice(
-                `The sequence changed: your ${noun(op)} no longer fits and was not saved.`,
-              );
-            const t = await editTimeline(cur, [op]);
+            let d: Norm = cur;
+            for (const op of ops) {
+              const r = apply(d, op, factsOf(cur.takes));
+              // it no longer fits the newer revision (a slide past a handle another tab just trimmed): dropped, and
+              // said (plan 23 §27.7)
+              if (!("document" in r))
+                return setNotice(
+                  `The sequence changed: your ${noun(op)} no longer fits and was not saved.`,
+                );
+              d = r.document;
+            }
+            const t = await editTimeline(cur, ops);
             tlRef.current = t;
             setTl(t);
             if (retried)
@@ -93,21 +97,28 @@ export function useTimelineEdits({
     [reload, tlRef, setTl, setNotice, setError],
   );
 
+  /** One edit (one revision, one undo step): an op, or (API 1.168, Slow-mo) several in order. */
   const commit = useCallback(
-    (raw: Op) => {
+    (raws: Op | Op[]) => {
       const b = draft ?? tlRef.current;
       if (!b) return;
-      const op = withIds(raw, b); // the ids it makes, the same on a 409 re-apply
-      const r = apply(b, op, facts);
-      if ("error" in r) return setNotice(say(r.error));
-      if ("problems" in r) return setNotice(sayProblems(r.problems));
+      const ops: Op[] = [];
+      let d: Norm = b;
+      for (const raw of Array.isArray(raws) ? raws : [raws]) {
+        const op = withIds(raw, d); // the ids it makes, the same on a 409 re-apply
+        const r = apply(d, op, facts);
+        if ("error" in r) return setNotice(say(r.error));
+        if ("problems" in r) return setNotice(sayProblems(r.problems));
+        ops.push(op);
+        d = r.document;
+      }
       setNotice("");
       setError("");
-      setSaid(describe(op, b, facts, (cid) => nameIn(b, cid, tlRef.current?.takes ?? {})));
-      setDraft(r.document);
+      setSaid(describe(ops[0], b, facts, (cid) => nameIn(b, cid, tlRef.current?.takes ?? {})));
+      setDraft(d);
       pending.current++;
       queue.current = queue.current.then(async () => {
-        await save(op);
+        await save(ops);
         if (!--pending.current) setDraft(null);
       });
     },

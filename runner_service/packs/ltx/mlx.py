@@ -22,6 +22,7 @@ import itertools
 import json
 import logging
 import math
+import os
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,10 @@ from pathlib import Path
 import mlx.core as mx
 import numpy as np
 from PIL import Image
+
+# Cap the VAE decode's tiling budget (the vendored default is half of RAM): clips up to about 704x448x97 stay
+# untiled, longer ones tile in time at about 20-23 GB; model.yaml's decode peak_gb caps at the same 24.
+os.environ.setdefault("LTX2_VAE_DECODE_BUDGET_GB", "24")
 
 from core import media
 from core.graph import RunError, auto_frames

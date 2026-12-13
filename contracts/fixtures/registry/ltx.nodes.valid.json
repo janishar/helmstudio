@@ -155,7 +155,15 @@
             "bf16",
             "fp8"
           ],
-          "help": "Quantized at load: int8 about 19 GB for the transformer, bf16 about 38 GB."
+          "help": "Quantized at load: int8 about 19 GB for the transformer, bf16 about 38 GB.",
+          "addons": {
+            "bf16": [
+              "bf16_files"
+            ],
+            "int4": [
+              "bf16_files"
+            ]
+          }
         },
         {
           "name": "compute",

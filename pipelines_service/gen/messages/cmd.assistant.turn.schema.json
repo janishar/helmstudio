@@ -4,6 +4,26 @@
   "title": "studio → pipelines: one input to an assistant chat",
   "description": "From API 1.44 (plan 18, 22.3). Written by studio's outbox in the transaction that stores the input (POST /v1/studio/assistant/threads/{id}/messages, or a chat ended for its summary); subject `cmd.assistant.turn` (stream CMD, durable `pipelines-assistant`, filter `cmd.assistant.>`: chats handled concurrently, each chat's inputs in order), Nats-Msg-Id `<thread_id>:<turn>`. pipelines runs the chat's LangGraph graph (thread `assistant:<thread_id>`, its state holding owner_id: an input whose owner differs is dropped): a message starts a turn, results and an answer resume the parked one (`Command(resume=…)`), summarize writes the chat's summary. Studio sets owner_id from its thread row, roles from the owner's token, `tools` from tools/catalog.json by those roles and the settings, `actions` from the screen's registered ones. A redelivered input (same turn) does nothing twice.",
   "allOf": [{"$ref": "envelope.schema.json"}],
+  "$defs": {
+    "runs": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "background runs that ended (API 1.169), oldest first",
+      "items": {
+        "type": "object",
+        "required": ["run_id", "title", "status", "take_ids"],
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {"$ref": "defs.schema.json#/$defs/uuid"},
+          "title": {"type": "string", "minLength": 1, "maxLength": 60},
+          "status": {"enum": ["succeeded", "failed", "cancelled"]},
+          "take_ids": {"type": "array", "maxItems": 16, "items": {"$ref": "defs.schema.json#/$defs/uuid"}},
+          "error": {"type": "string", "maxLength": 500}
+        }
+      }
+    }
+  },
   "properties": {
     "type": {"const": "cmd.assistant.turn"},
     "version": {"const": 1},
@@ -107,7 +127,18 @@
                 "files": {"$ref": "assistant.schema.json#/$defs/files", "description": "from API 1.146: the text files and PDFs attached to it (and to the steers joined into it), as text"},
                 "screen": {"$ref": "assistant.schema.json#/$defs/screen"},
                 "at": {"type": "string", "format": "date-time"},
-                "results": {"type": "array", "maxItems": 30, "items": {"$ref": "assistant.schema.json#/$defs/result"}, "description": "the parked turn's pending actions that never ran (did_not_run: the tab was closed), resumed before this message starts a turn"}
+                "results": {"type": "array", "maxItems": 30, "items": {"$ref": "assistant.schema.json#/$defs/result"}, "description": "the parked turn's pending actions that never ran (did_not_run: the tab was closed), resumed before this message starts a turn"},
+                "runs": {"$ref": "#/$defs/runs", "description": "from API 1.169: the chat's background runs that ended and the model has not had yet, before the user's words"}
+              }
+            },
+            {
+              "type": "object",
+              "required": ["kind", "runs"],
+              "additionalProperties": false,
+              "description": "from API 1.169 (contracts/README.md, Assistant: background runs): background runs ended; a new turn goes on with the plan (Auto, or the card's Continue)",
+              "properties": {
+                "kind": {"const": "run_done"},
+                "runs": {"$ref": "#/$defs/runs"}
               }
             },
             {

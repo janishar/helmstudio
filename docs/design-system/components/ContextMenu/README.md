@@ -111,3 +111,17 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   greyed "No box", Move up / Move down greyed at the ends, Delete ⌫); an edit-instruction row (Edit, Duplicate, Move to ›
   Change · Keep · Style change · Style keep with its own greyed "Here", Delete ⌫). Ids `caption.box.*`,
   `caption.row.*`, `caption.entry.*` (the edit lists, `+ Add` items `caption.entry.add.<type>`).
+- **Mixer ruler and empty lane** (alpha.16 row 3, MixerBoard MX11; `ruler`, ids `ruler.snapping`, `zoom.*`): Snapping ✓ N, a rule, Zoom in
+  ⌘=, Zoom out ⌘−, Fit ⇧Z; the same items as the Timeline's ruler menu.
+
+- Storage (plan 78, board Storage ST1-ST3, ST6; built in `components/storage.tsx`): Models: Open in Models; a model: Open in Models, Show in Finder (Mac app) (no delete here: owner 2026-12-13, decision 12); Not helmstudio's and App: Show in Finder (Mac app); a take kind: Open in Gallery (filtered to it); Caches: Clear…, Show in Finder (Mac app); Database: none. Ids `storage.models.open`, `storage.model.open`, `storage.model.finder`, `storage.kind.gallery`, `storage.caches.clear`, `storage.finder`. The Takes & media row itself: Open in Gallery (`storage.kind.gallery`, unfiltered); Thumbnails, "N more" and "Deleted, not yet freed" have none; a row whose only item is Show in Finder has no ⋯ in a browser. Show in Finder greyed "Not on this Mac" for another host, "Not connected" for an unplugged drive. Open in Gallery goes to `/gallery?kind=<kind>`, a model's Open in Models to `/models?model=<id>`.
+
+- Slow-mo › (plan 79, board SlowmoFill SF5, SF7; built on feat/slowmo, `components/timeline/slowmo.tsx` and `components/magic/slowmo.tsx`, a clock icon; Stop while it renders; ids `clip.slowmo.*`, `block.slowmo.*`): under Edit in time after Speed, on a slowed video clip or block; radio rows Original then each fill version (model, mono rate), a rule, Fill again…, danger Delete version… and Delete unused… last; failed: Original ✓, Try again. Greyed: "Not slowed", "Not a video", "Over 20 s".
+- Background runs (plan 80, board AssistantBackground BG2-BG7, ContextMenus 35; built in components/assistant/runs.tsx `runMenu`; ids `bgrun.*`): a background run line, its result card and a "2 running" row. Running: Open run, Copy run id, danger Stop run…; done: Open (↵), Show in Gallery, Continue (greyed "Auto goes on" in Auto), Copy run id; failed: Retry, Open run, Copy run id. The Assistant's target `run:<run_id>`.
+
+### ACE Music in Create (alpha.16 row 11, plan 81; ContextMenus frame 36, AceMusic AM1f, AM1g; built)
+
+- Create's take menu only (the stage take, a strip tile), on an ACE Music take, after Extend…: **Retake…**
+  (`take.retake`, lucide `RotateCcw`; Create's ACE Music Retake with the take) and **Edit score…** (`take.edit_score`,
+  ScoreEditor; greyed "No score" when Score first was off). Absent on other models' takes. Cover…, Repaint…, Extend…
+  unchanged; Gallery, Magic, Timeline and the Mixer unchanged.

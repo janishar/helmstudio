@@ -69,9 +69,17 @@ func (s *Service) EditTimeline(ctx context.Context, caller common.Caller, id str
 		}
 		out = dto.TimelineEditResult{Revision: row.Revision, DryRun: body.DryRun, Diff: timeline.DiffDocs(before, doc),
 			Warnings: warnings}
+		retry := framesNamed(body.Ops)
 		if body.DryRun {
-			row.Doc, _ = json.Marshal(clean(doc, &stored)) // what it would be: nothing is written
+			row.Doc, _ = json.Marshal(clean(doc, &stored))                                 // what it would be: nothing is written
+			more, err := s.fillWarnings(ctx, tx, caller, timelineWants(doc, rules), retry) // API 1.168: its slow-mo
+			if err != nil {
+				return err
+			}
+			out.Warnings = append(out.Warnings, more...)
 		} else if err := storeUser(ctx, tx, &row, doc, userWrite(caller, opsSummary(body.Ops, stored.Target, doc.Target))); err != nil {
+			return err
+		} else if err := s.startTimelineFills(ctx, tx, caller, &row, retry...); err != nil { // API 1.168: Slow-mo
 			return err
 		} else if err := askTimelineName(ctx, tx, s.registry, s.remoteOn, &row); err != nil {
 			return err
@@ -151,6 +159,8 @@ func applyOps(doc timeline.Doc, ops []timeline.Op, rules map[string]timeline.Tak
 				text = "unknown marker " + op.ID
 			case "detach_track": // 1.115
 				text = "detach is for a V1 clip's own sound"
+			case "frames_clip": // 1.168
+				text = "Slow-mo fill is for a slowed video clip"
 			case "no_audio":
 				text = "clip " + op.Clip + " has no sound to detach"
 			}
@@ -295,7 +305,8 @@ func (s *Service) GetTimelineAgent(ctx context.Context, caller common.Caller, id
 	v := timeline.Agent(timeline.Doc{Target: tl.Target, Tracks: tl.Tracks, DurationS: tl.DurationS, Frames: tl.Frames,
 		Markers: tl.Markers, Ducking: tl.Ducking}, takes)
 	out := dto.TimelineAgentView{ID: tl.ID, Name: tl.Name, Revision: tl.Revision, Target: v.Target, DurationS: v.DurationS,
-		Frames: v.Frames, Tracks: v.Tracks, Clips: []dto.TimelineAgentClip{}, Links: v.Links, Markers: v.Markers, Ducking: v.Ducking}
+		Frames: v.Frames, Tracks: v.Tracks, Clips: []dto.TimelineAgentClip{}, Links: v.Links, Markers: v.Markers, Ducking: v.Ducking,
+		Fills: tl.Fills}
 	for _, c := range v.Clips {
 		ac := dto.TimelineAgentClip{AgentClip: c}
 		if t, ok := tl.Takes[deref(c.TakeID)]; ok {
@@ -368,4 +379,16 @@ func (s *Service) TimelineFrame(ctx context.Context, caller common.Caller, id st
 		return nil
 	})
 	return out, err
+}
+
+// framesNamed are the clips whose set op names a fill model (API 1.168): their failed fill is tried again.
+func framesNamed(ops []timeline.Op) []string {
+	var out []string
+	for _, op := range ops {
+		var m string
+		if raw, ok := op.Set["frames"]; ok && op.Op == "set" && json.Unmarshal(raw, &m) == nil && slices.Contains(fillModels, m) {
+			out = append(out, op.Clip)
+		}
+	}
+	return out
 }

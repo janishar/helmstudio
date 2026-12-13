@@ -51,7 +51,8 @@ Tags: [pack] = this pack's files and tests, [card] = the makers' pages (Sources)
 - `model.precision`: Base is always int8 at load (bf16 would be 66 GB per model); Base fp8 is fp8 as stored [pack].
   Nothing to choose here in practice.
 - `encode.refs`: 0 to 16 images, named `<Picture 1>`, `<Picture 2>` ... in order; alpha dropped [pack] [card]. Each
-  adds about 1.25 GB to encode and to sample [pack].
+  adds about 1.25 GB to encode, and to sample 1.25 GB per megapixel of its copy (short side 1024 to 2048: a 2K sheet
+  about 5 GB) [pack].
 - `enhance.bypass`: true by default (label "No enhance") [pack]. Off: a short prompt in any language becomes a
   detailed English description [card], and an auto canvas gets an aspect (1:1, 5:4, 4:3, 3:2, 16:9, 21:9, 4:5, 3:4,
   2:3, 9:16; from docs/reference-notes/minimax-h3-image.md, the old studio; the pack accepts any W:H) [pack].
@@ -92,6 +93,9 @@ All Mac numbers: 64 GB M-series, torch 2.15 MPS, int8 [pack].
 - The plan's peak is 38.9 GB at 4 MP [pack].
 - References: about 1.1 to 1.25 GB each; past about 10 small references the sample stage no longer fits a 52 GB
   budget and the run fails with "does not fit in memory" [pack].
+- Big references (2K sheets, about 5 GB each in sample): when the run would not fit, the run's copies shrink (short
+  side down to 1024, never below) and the take says "References shrunk to N px to fit memory"; the takes themselves
+  stay as they are [pack].
 - Weights: enhancer 27.1 GB int8, text encoder 25.7, transformer 31.0 + VAE 2.2 [pack]. Downloads: Base fp8 about
   49.8 + 20.3 + 27.1 GB of files, enhancer 17.9 GB [pack].
 - NVIDIA times and peaks: not recorded yet.

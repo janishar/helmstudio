@@ -357,3 +357,87 @@ func TestExportSettingsRuns(t *testing.T) {
 		}
 	}
 }
+
+// TestExportFill (1.168, Slow-mo): a slowed clip with a ready fill version reads its picture from the version 1:1 (no
+// retime) and its sound from the take, retimed; the export has the clip's frames and sound (ffmpeg, skipped without).
+func TestExportFill(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("no ffmpeg")
+	}
+	dir := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command(ffmpeg, args...).CombinedOutput(); err != nil {
+			t.Fatalf("ffmpeg %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	a, f := filepath.Join(dir, "a.mp4"), filepath.Join(dir, "f.mp4")
+	run("-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=256x128:r=24:d=2", "-f", "lavfi", "-i",
+		"sine=f=440:d=2:r=48000", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", a)
+	run("-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=256x128:r=24:d=2", "-frames:v", "48", "-c:v", "libx264",
+		"-pix_fmt", "yuv420p", f)
+	id := func(s string) *string { return &s }
+	takes := map[string]Take{"A": {Kind: "video", DurationS: 2, HasAudio: true}, "F": {Kind: "video", DurationS: 2}}
+	written := Doc{Target: Target{Width: 256, Height: 128, FPS: 24, SampleRate: 48000}, Tracks: []Track{{Kind: "video",
+		Clips: []Clip{{ID: "a", TakeID: id("A"), In: new(0.0), Out: new(1.0), Hold: new(2.0), Speed: "fill", Frames: "rife"}}}}}
+	doc, probs := Normalize(written, takes, nil)
+	if probs != nil || doc.Tracks[0].Clips[0].Frames != "rife" {
+		t.Fatal(probs)
+	}
+	plan := ExportPlan(*doc, takes, nil)
+	plan.Fills = map[string]string{"a": "F"}
+	job, err := BuildExport(*doc, takes, map[string]string{"A": "u/o/a.mp4", "F": "u/o/f.mp4"}, plan)
+	all := strings.Join(job.Args, " ")
+	if err != nil || len(job.Inputs) != 2 || !strings.Contains(all, "[1:v:0]trim=start=0:end=2") || strings.Contains(all, "setpts=(PTS-STARTPTS)/") {
+		t.Fatalf("%v inputs %v args %s", err, job.Inputs, all)
+	}
+	files := map[string]string{"u/o/a.mp4": a, "u/o/f.mp4": f}
+	out := filepath.Join(dir, "out.mp4")
+	var args []string
+	for _, arg := range job.Args {
+		switch {
+		case arg == "{venc}":
+			args = append(args, "-c:v", "libx264")
+		case arg == "{out}":
+			args = append(args, out)
+		case strings.HasPrefix(arg, "{in:"):
+			n, _ := strconv.Atoi(strings.TrimSuffix(strings.TrimPrefix(arg, "{in:"), "}"))
+			args = append(args, files[job.Inputs[n].Key])
+		default:
+			args = append(args, arg)
+		}
+	}
+	run(args...)
+	probe, err := exec.Command("ffprobe", "-v", "error", "-count_frames", "-show_entries", "stream=codec_type,nb_read_frames",
+		"-of", "csv=p=0", out).Output()
+	if err != nil || !strings.Contains(string(probe), "video,48") || !strings.Contains(string(probe), "audio") {
+		t.Fatalf("%v %s", err, probe)
+	}
+}
+
+// 1.171 (plan 82): the fit scales with lanczos (accurate_rnd, bitexact and the colour matrix kept), a light luma
+// unsharp right after the scale only on a picture made bigger by its fit; a bake's FitSteps stays bicubic.
+func TestPictureStepsLanczos(t *testing.T) {
+	tg := Target{Width: 1920, Height: 1080}
+	steps := func(fit string, w, h int) string {
+		return strings.Join(pictureSteps(tg, fit, "24/1", &Stream{Width: w, Height: h, Color: map[string]any{"space": "bt709"}}), ",")
+	}
+	up := steps("contain", 960, 544)
+	if !strings.Contains(up, "flags=lanczos+accurate_rnd+bitexact:in_color_matrix=bt709:in_range=tv:out_color_matrix=bt709") ||
+		!strings.Contains(up, ":out_range=tv,unsharp=5:5:0.6:5:5:0,pad=1920:1080") {
+		t.Fatal(up)
+	}
+	for _, same := range []string{steps("contain", 3840, 2160), steps("contain", 1920, 1080), steps("crop", 1920, 1200),
+		strings.Join(pictureSteps(tg, "contain", "24/1", nil), ",")} {
+		if strings.Contains(same, "unsharp") || !strings.Contains(same, "flags=lanczos") {
+			t.Fatal(same)
+		}
+	}
+	if !strings.Contains(steps("crop", 1920, 1000), "unsharp") || !strings.Contains(steps("fit_width", 960, 1080), "unsharp") {
+		t.Fatal("crop covers, fit_width scales to the width")
+	}
+	if got := strings.Join(FitSteps("crop", 1920, 1080), ","); !strings.Contains(got, "flags=bicubic") || strings.Contains(got, "unsharp") {
+		t.Fatal(got)
+	}
+}

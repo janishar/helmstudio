@@ -44,3 +44,15 @@ Every surface a token; Parchment (BU6) draws the graph on `in` cream with the `a
   builds bells, cuts and notches as BiquadFilterNodes and shelves as IIRFilterNodes (swapped with a 20 ms crossfade).
 - The popup widens to 366px when it holds the EQ (`.mx-pop:has(.pq-eq)`). The first band that changes the sound opens
   selected. Screen readers: "5 Bell −3.0 dB at 350 Hz".
+
+## Cut slope and Q drags (alpha.16 row 1; boards BU6, BU6a, BU6b; built)
+
+- **Slope chip** `pq-sl`: on a Low cut or High cut band only, in the band row after the type chip. Two radios "12" and
+  "48" (dB/oct, the title says so): a 2px-padded pill on `s1` with a 1px `s3` ring, buttons 22px, `mono` 11/700 `t2`;
+  the checked one `s5` with `t1`. New and migrated cuts are 12. 48 = four 12 dB biquads in series, three at Q 0.707
+  and the band's Q on the last (its resonance), the same live and in render (`MixEQBand.slope`, API 1.166; `cascade`
+  in lib/mixer.ts); the curve draws the cascade. Double-click puts a 48 cut back to 12.
+- **Q drags** (as EQ Eight): on a cut or notch dot, ↕ sets Q (they have no gain); on any dot, ⌥ + drag sets Q. Wheel Q
+  stays. While dragging, a ↕ mark beside the dot and an `a1` tag above it (`pq-tg`, `mono` 9/700 `on1`): "Q 1.2",
+  "⌥ Q 0.60". The Q knob follows (and shows "0.60", "1.2", "4": `qText`). ↕ Q doubles every 40 curve units up; ⌥ keeps
+  Hz and dB. One edit on release, as today.

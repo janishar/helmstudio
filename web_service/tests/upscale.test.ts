@@ -172,19 +172,23 @@ describe("Timeline and Export (phase 3)", () => {
       "At canvas size",
     );
   });
-  it("Export's shots below the canvas: the short line, their numbers for the popup and the upscales' time", () => {
+  it("Export's shots below the output size: the short line and their numbers for the popup", () => {
     const shot = (c: string) => ({ a: 2, b: 4, c: 5 })[c] ?? 0;
-    expect(belowCanvas([], shot)).toBeNull();
-    expect(belowCanvas([{ clip: "a", seconds: 60 }], shot)).toEqual({
-      text: "1 shot below canvas",
+    const size = { width: 1920, height: 1080 };
+    expect(belowCanvas([], shot, size)).toBeNull();
+    expect(belowCanvas([{ clip: "a" }], shot, size)).toEqual({
+      text: "1 shot below 1920×1080",
       numbers: [2],
-      seconds: 60,
     });
     expect(
       belowCanvas(
-        ["a", "b", "c"].map((clip) => ({ clip, seconds: 300 })),
+        ["a", "b", "c"].map((clip) => ({ clip })),
         shot,
+        size,
       ),
-    ).toEqual({ text: "3 shots below canvas", numbers: [2, 4, 5], seconds: 900 });
+    ).toEqual({
+      text: "3 shots below 1920×1080",
+      numbers: [2, 4, 5],
+    });
   });
 });

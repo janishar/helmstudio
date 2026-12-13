@@ -58,6 +58,7 @@ type Service struct {
 	find     Find
 	offers   Offerable
 	measure  Measure
+	deleted  Deleted
 	// mediaTools is the media-tools container's address (API 1.160: an Apple Lossless upload's conversion)
 	mediaTools string
 }
@@ -77,6 +78,13 @@ type Measure func(ctx context.Context, owner string, ids []string) string
 
 // SetMeasure sets how GET /takes/{id} measures a take's facts on demand for the Assistant and helm mcp.
 func (s *Service) SetMeasure(measure Measure) { s.measure = measure }
+
+// Deleted runs in a take delete's transaction, after the take is soft-deleted (studio's: a Slow-mo fill version's
+// clips and blocks go back to their original, API 1.168).
+type Deleted func(ctx context.Context, tx pgx.Tx, ownerID, takeID string) error
+
+// SetDeleted sets what a take delete also does.
+func (s *Service) SetDeleted(deleted Deleted) { s.deleted = deleted }
 
 // NewService returns the service.
 func NewService(db *pgxpool.Pool, signer *common.Signer, store storage.Store, registry *registry.Registry, find Find) *Service {
@@ -304,7 +312,8 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // the model id (which names its family). ponytail: ILIKE scans the caller's takes; a pg_trgm index if galleries grow
 // to tens of thousands.
 func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter) (dto.TakePage, error) {
-	conds, args := []string{visible}, []any{}
+	// API 1.168: a Slow-mo fill version is the clip's, never the grid's
+	conds, args := []string{visible, `coalesce(t.made_with->>'workflow_id', '') NOT IN ('fill', 'echo-fill')`}, []any{}
 	where := func(cond string, values ...any) {
 		for _, value := range values {
 			args = append(args, value)
@@ -712,8 +721,10 @@ func (s *Service) Delete(ctx context.Context, caller common.Caller, id string) e
 		if tag.RowsAffected() == 0 {
 			return errNotFound
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM run_outputs WHERE take_id = $1`, id)
-		return err
+		if _, err = tx.Exec(ctx, `DELETE FROM run_outputs WHERE take_id = $1`, id); err != nil || s.deleted == nil {
+			return err
+		}
+		return s.deleted(ctx, tx, caller.ID, id)
 	})
 }
 
@@ -1009,9 +1020,10 @@ func (s *Service) useMedia(ctx context.Context, caller common.Caller, row model.
 	if !ok {
 		return unprocessable(fmt.Sprintf("take %s has %d frames; extending it would pass %d", take.ID, take.Frames, LtxMaxFrames))
 	}
-	if workflow.ID == "yue2-cover" { // API 1.162 (plan 69): a cover starts with the source's own words, when it sang any
+	// API 1.162 (plan 69): a cover starts with the source's own words, when it sang any (1.170: ACE Music Cover's too)
+	if key := map[string]string{"yue2-cover": "compose.lyrics", "ace-music-cover": "song.lyrics"}[workflow.ID]; key != "" {
 		if words := SungLyrics(row.MadeWith); words != "" {
-			inputs["compose.lyrics"] = words
+			inputs[key] = words
 		}
 	}
 	return dto.TakeReuse{WorkflowID: workflow.ID, Inputs: inputs}, nil
@@ -1111,6 +1123,18 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 	var score dto.ScoreFile // API 1.162: a YuE2 take's score (contracts/README.md, YuE2 songs)
 	if json.Unmarshal(row.Score, &score) == nil && score.Key != "" {
 		out.Score = &dto.TakeScore{URL: signer.Sign(score.Key), Bytes: score.Bytes, Plan: score.Plan}
+		sign := func(f *dto.SideFile) *dto.TakeSideFile { // API 1.170: an ACE Music score's exports
+			if f == nil {
+				return nil
+			}
+			return &dto.TakeSideFile{URL: signer.Sign(f.Key), Bytes: f.Bytes}
+		}
+		out.Score.Midi, out.Score.MusicXML = sign(score.Midi), sign(score.MusicXML)
+	}
+	if m := out.MadeWith; m != nil { // API 1.168: a Slow-mo fill version
+		if of, key, ok := FillOf(m.WorkflowID, m.Inputs); ok {
+			out.FillOf, out.Fill = &of, &key
+		}
 	}
 	if out.Parents == nil {
 		out.Parents = []string{}

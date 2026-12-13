@@ -143,14 +143,16 @@ type Take struct {
 	Parents     []string   `json:"parents"`
 	Children    *[]TakeRef `json:"children,omitempty"` // only GET /takes/{id}
 	BatchID     *string    `json:"batch_id,omitempty"`
-	StackID     string     `json:"stack_id"`         // API 1.126 (contracts/README.md, Stacks)
-	Stack       *TakeStack `json:"stack,omitempty"`  // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
-	Place       *TakePlace `json:"place,omitempty"`  // API 1.126 (contracts/README.md, Places)
-	Code        *TakeCode  `json:"code,omitempty"`   // API 1.137: a code shot's style, writer and tokens
-	Format      string     `json:"format,omitempty"` // API 1.153, kind image: svg for an SVG take; absent = png
-	Svg         *TakeSvg   `json:"svg,omitempty"`    // API 1.153, format svg only: its .svg, signed
-	Score       *TakeScore `json:"score,omitempty"`  // API 1.162, a YuE2 take with a score: its .abc, signed
-	Video       *VideoInfo `json:"video,omitempty"`  // kind video only
+	StackID     string     `json:"stack_id"`          // API 1.126 (contracts/README.md, Stacks)
+	Stack       *TakeStack `json:"stack,omitempty"`   // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
+	Place       *TakePlace `json:"place,omitempty"`   // API 1.126 (contracts/README.md, Places)
+	Code        *TakeCode  `json:"code,omitempty"`    // API 1.137: a code shot's style, writer and tokens
+	FillOf      *string    `json:"fill_of,omitempty"` // API 1.168: a Slow-mo fill version's original
+	Fill        *FillKey   `json:"fill,omitempty"`    // API 1.168: its span, model, frames and fps
+	Format      string     `json:"format,omitempty"`  // API 1.153, kind image: svg for an SVG take; absent = png
+	Svg         *TakeSvg   `json:"svg,omitempty"`     // API 1.153, format svg only: its .svg, signed
+	Score       *TakeScore `json:"score,omitempty"`   // API 1.162, a YuE2 take with a score: its .abc, signed
+	Video       *VideoInfo `json:"video,omitempty"`   // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
 	// only GET /takes/{id}, a video or audio take: its facts (API 1.104, openapi TakeFacts); null until made
@@ -292,18 +294,37 @@ type SvgFile struct {
 	Bytes int64  `json:"bytes"`
 }
 
-// ScoreFile is a YuE2 take's .abc as evt.run.output sends it and takes.score keeps it (API 1.162).
+// ScoreFile is a YuE2 take's .abc as evt.run.output sends it and takes.score keeps it (API 1.162); from 1.170 an ACE
+// Music take's, with its MIDI and MusicXML exports.
 type ScoreFile struct {
-	Key   string `json:"key"`
-	Bytes int64  `json:"bytes"`
-	Plan  string `json:"plan"`
+	Key      string    `json:"key"`
+	Bytes    int64     `json:"bytes"`
+	Plan     string    `json:"plan"`
+	Midi     *SideFile `json:"midi,omitempty"`
+	MusicXML *SideFile `json:"musicxml,omitempty"`
 }
 
-// TakeScore is Take.score (API 1.162, contracts/README.md YuE2 songs): the ABC file, signed, and its plan.
+// SideFile is a side file of a take as evt.run.output names it (API 1.170): a score export, an ACE Music take's Retake
+// state (takes.state, never served).
+type SideFile struct {
+	Key   string `json:"key"`
+	Bytes int64  `json:"bytes"`
+}
+
+// TakeScore is Take.score (API 1.162, contracts/README.md YuE2 songs): the ABC file, signed, and its plan; from 1.170
+// its exports (ACE Music songs).
 type TakeScore struct {
+	URL      string        `json:"url"`
+	Bytes    int64         `json:"bytes"`
+	Plan     string        `json:"plan"`
+	Midi     *TakeSideFile `json:"midi,omitempty"`
+	MusicXML *TakeSideFile `json:"musicxml,omitempty"`
+}
+
+// TakeSideFile is a score export, signed (API 1.170, openapi TakeScoreFile).
+type TakeSideFile struct {
 	URL   string `json:"url"`
 	Bytes int64  `json:"bytes"`
-	Plan  string `json:"plan"`
 }
 
 // TakeSvg is Take.svg (API 1.153): the SVG file, signed.
@@ -585,3 +606,23 @@ type TakeCode struct {
 	RunID  string  `json:"run_id"`
 	Sound  *string `json:"sound,omitempty"` // plan 59 phase 6: music or music_effects (absent: off)
 }
+
+// FillKey is a Slow-mo fill version's key (API 1.168, openapi FillKey): the span in..out of its original rendered to
+// exactly Frames frames at FPS by Model.
+type FillKey struct {
+	Model  string  `json:"model"`
+	In     float64 `json:"in"`
+	Out    float64 `json:"out"`
+	Frames int     `json:"frames"`
+	FPS    float64 `json:"fps"`
+}
+
+// Same is whether k and o name one version: the model and frames exactly, in, out and fps within 20 ms (under a
+// frame at 48 fps: a trim snapped to another grid is still the same span).
+func (k FillKey) Same(o FillKey) bool {
+	near := func(a, b float64) bool { return a-b < 0.02 && b-a < 0.02 }
+	return k.Model == o.Model && k.Frames == o.Frames && near(k.In, o.In) && near(k.Out, o.Out) && near(k.FPS, o.FPS)
+}
+
+// Rate is what it plays ÷ its length.
+func (k FillKey) Rate() float64 { return (k.Out - k.In) / (float64(k.Frames) / k.FPS) }

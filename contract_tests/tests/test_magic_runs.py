@@ -77,6 +77,8 @@ def test_kinds_and_settings(api):
     assert video["echo-video"]["name"] == "Echo video"
     assert video["echo-video"]["greyed"]["first"] == "Echo video can't take a first frame"
     assert "first" in video["echo-image-to-video"]["fields"]
+    # 1.167.1: a frames length param's grid, for a shot's keyframe times on its clip
+    assert video["echo-image-to-video"]["frames"] == {"fps": 24, "min": 9, "step": 8, "max": 121}
     assert any(p["path"] == "video.delay_ms" for p in video["echo-video"]["advanced"])
     assert [m["workflow_id"] for m in kinds["image"]["models"]] == ["echo"]
     assert [m["workflow_id"] for m in kinds["voice"]["models"]] == ["echo-voice-over"]

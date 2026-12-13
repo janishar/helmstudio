@@ -460,10 +460,11 @@ func TestMagicPrompt(t *testing.T) {
 	}
 }
 
-// API 1.85 (plan 39 phase H): Music and Sound. MiniMax Music 3 is the default; MMAudio's two workflows are one model
+// API 1.85 (plan 39 phase H): Music and Sound. ACE Music is the default (API 1.170, plan 81 decision 2: MiniMax Music 3
+// before), the rest fastest first; MMAudio's two workflows are one model
 // whose `video` runs a request with `from`; a sound from a shot needs its take; a block keeps only takes of its kind.
 func TestMagicMusicAndSound(t *testing.T) {
-	ws := []registry.Workflow{canonical(t, "ace-step.", "mac.torch", "ace-step-music"),
+	ws := []registry.Workflow{canonical(t, "ace-music.", "mac.mlx", "ace-music"), canonical(t, "ace-step.", "mac.torch", "ace-step-music"),
 		canonical(t, "minimax-music3.", "mac.torch", "minimax-music3"), canonical(t, "stable-audio-3.", "mac.torch", "sa3-sound"),
 		canonical(t, "mmaudio.", "mac.torch", "mmaudio-video"), canonical(t, "mmaudio.", "mac.torch", "mmaudio-sound")}
 	got := map[string]string{}
@@ -479,8 +480,8 @@ func TestMagicMusicAndSound(t *testing.T) {
 		got[k.Kind] = strings.Join(models, "; ")
 	}
 	want := map[string]string{
-		"music": "minimax-music3[prompt lyrics length key bpm seed]map[]; " +
-			"ace-step-music[prompt lyrics length key bpm seed]map[]",
+		"music": "ace-music[prompt lyrics length key bpm seed]map[]; ace-step-music[prompt lyrics length key bpm seed]map[]; " +
+			"minimax-music3[prompt lyrics length key bpm seed]map[]",
 		"sound": "sa3-sound[prompt length seed]map[from:Stable Audio 3 Small-SFX can't take a shot's video]; " +
 			"mmaudio-sound[from prompt length seed]map[] video mmaudio-video",
 	}

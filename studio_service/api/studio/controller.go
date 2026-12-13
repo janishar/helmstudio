@@ -67,6 +67,7 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.POST("/runs/:id/cancel", c.cancelRunHandler)
 	group.DELETE("/runs/:id", c.deleteRunHandler)
 	group.GET("/hosts", c.listHostsHandler)
+	group.GET("/storage", c.storageHandler)
 	group.GET("/queue", c.queueHandler)
 	group.GET("/batches", c.listBatchesHandler)
 	group.POST("/batches", c.createBatchHandler)
@@ -102,10 +103,12 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/takes/:id/speakers", c.getSpeakersHandler) // API 1.122: Revoice
 	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
 	group.POST("/takes/:id/revoice", c.revoiceHandler)
-	group.POST("/takes/:id/upscale", c.upscaleHandler) // API 1.124: Upscale
-	group.POST("/takes/:id/stems", c.stemsHandler)     // API 1.150: Split stems
-	group.GET("/takes/:id/score", c.getScoreHandler)   // API 1.162: a YuE2 take's score
-	group.POST("/takes/:id/score", c.scoreHandler)     // API 1.162: render an edited score
+	group.POST("/takes/:id/upscale", c.upscaleHandler)           // API 1.124: Upscale
+	group.POST("/takes/:id/fill", c.fillHandler)                 // API 1.168: Slow-mo
+	group.DELETE("/takes/:id/fills", c.deleteUnusedFillsHandler) // API 1.168: Delete unused
+	group.POST("/takes/:id/stems", c.stemsHandler)               // API 1.150: Split stems
+	group.GET("/takes/:id/score", c.getScoreHandler)             // API 1.162: a YuE2 take's score
+	group.POST("/takes/:id/score", c.scoreHandler)               // API 1.162: render an edited score
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -148,6 +151,8 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.PUT("/admin/hosts/:host/settings", c.putHostSettingsHandler)
 	group.PUT("/admin/hosts/:host/pins", c.putHostPinsHandler)
 	group.PUT("/admin/hosts/:host/folders", c.putHostFoldersHandler)
+	group.POST("/admin/storage/measure", c.measureStorageHandler)
+	group.POST("/admin/storage/clear-caches", c.clearCachesHandler)
 	group.GET("/library", c.listLibraryHandler)
 	group.POST("/library", c.createLibraryItemHandler)
 	group.GET("/library/:id", c.getLibraryItemHandler)
@@ -919,6 +924,31 @@ func (c *controller) upscaleHandler(ctx *gin.Context) {
 	reply(ctx, http.StatusAccepted, run, err)
 }
 
+// fillHandler: POST /takes/{id}/fill — 202 with the fill run, or 200 with the plan (plan: true; API 1.168).
+func (c *controller) fillHandler(ctx *gin.Context) {
+	body, err := strictBody[dto.FillRequest](ctx, false)
+	if err != nil {
+		sendError(ctx, err)
+		return
+	}
+	plan, run, err := c.service.Fill(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), body)
+	if plan != nil {
+		reply(ctx, http.StatusOK, plan, err)
+		return
+	}
+	reply(ctx, http.StatusAccepted, run, err)
+}
+
+// deleteUnusedFillsHandler: DELETE /takes/{id}/fills?unused=true — 200 with what went (API 1.168).
+func (c *controller) deleteUnusedFillsHandler(ctx *gin.Context) {
+	if ctx.Query("unused") != "true" {
+		sendError(ctx, network.NewUnprocessableError("unused=true only", nil))
+		return
+	}
+	out, err := c.service.DeleteUnusedFills(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"))
+	reply(ctx, http.StatusOK, out, err)
+}
+
 // saveTakeAsPipelineHandler: POST /takes/{id}/pipeline — 201 with the new pipeline; the body is optional.
 func (c *controller) saveTakeAsPipelineHandler(ctx *gin.Context) {
 	body, err := optionalBody[dto.TakePipeline](ctx)
@@ -1418,6 +1448,38 @@ func (c *controller) putHostFoldersHandler(ctx *gin.Context) {
 		out, err = c.service.PutHostFolders(ctx.Request.Context(), caller, ctx.Param("host"), body)
 	}
 	reply(ctx, http.StatusOK, out, err)
+}
+
+// storageHandler: GET /storage (API 1.167).
+func (c *controller) storageHandler(ctx *gin.Context) {
+	out, err := c.service.Storage(ctx.Request.Context(), common.MustCaller(ctx))
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// measureStorageHandler: POST /admin/storage/measure (API 1.167) — 202; the body is optional.
+func (c *controller) measureStorageHandler(ctx *gin.Context) {
+	caller := common.MustCaller(ctx)
+	body, err := &dto.StorageMeasure{}, error(nil)
+	if !caller.IsAdmin() {
+		err = errAdmin
+	} else if ctx.Request.ContentLength != 0 {
+		body, err = strictBody[dto.StorageMeasure](ctx, false)
+	}
+	var out dto.StorageAsked
+	if err == nil {
+		out, err = c.service.AskStorage(ctx.Request.Context(), caller, deref(body.Host), "measure")
+	}
+	reply(ctx, http.StatusAccepted, out, err)
+}
+
+// clearCachesHandler: POST /admin/storage/clear-caches (API 1.167) — 202.
+func (c *controller) clearCachesHandler(ctx *gin.Context) {
+	caller, body, err := adminBody[dto.StorageClear](ctx)
+	var out dto.StorageAsked
+	if err == nil {
+		out, err = c.service.AskStorage(ctx.Request.Context(), caller, body.Host, "clear")
+	}
+	reply(ctx, http.StatusAccepted, out, err)
 }
 
 // putHostPinsHandler: PUT /admin/hosts/{host}/pins.

@@ -110,6 +110,7 @@ var problemText = map[string]string{
 	"marker_past_end":  "it is after the sequence's end",
 	"fade_clip":        "an image, an empty slot or a line placeholder has no sound to fade", // 1.106
 	"crossfade_track":  "a crossfade goes on an audio track; V1 dissolves",
+	"frames_clip":      "Slow-mo fill is for a slowed video clip", // 1.168
 }
 
 // takeNames is how a refusal names takes (API 1.117, contracts check.py take_name): each title in quotes, cut to
@@ -275,6 +276,7 @@ func (s *Service) timelineTake(row gallerymodel.Take) dto.TimelineTake {
 		out.RevoiceOf = timeline.RevoiceSource(m.WorkflowID, m.Inputs) // API 1.123: Use on clip
 		out.UpscaleOf = timeline.UpscaleSource(m.WorkflowID, m.Inputs) // API 1.124
 	}
+	out.FillOf, out.Fill = t.FillOf, t.Fill // API 1.168
 	return out
 }
 
@@ -413,6 +415,13 @@ func (s *Service) timelineDTO(ctx context.Context, tx pgx.Tx, row timelineRow) (
 	for id, take := range rows {
 		out.Takes[id] = s.timelineTake(take)
 	}
+	// API 1.168: each slowed clip's Slow-mo versions, the ready ones among the takes
+	fills, more, err := fillsAnswer(ctx, tx, row.OwnerID, timelineWants(doc, rules), s.timelineTake)
+	if err != nil {
+		return out, err
+	}
+	out.Fills = fills
+	maps.Copy(out.Takes, more)
 	if out.Defaults, err = s.liveDefaults(ctx, tx, row); err != nil {
 		return out, err
 	}
@@ -820,6 +829,9 @@ func (s *Service) editTimeline(ctx context.Context, caller common.Caller, id str
 			return err
 		}
 		if err := fn(tx, &row); err != nil {
+			return err
+		}
+		if err := s.startTimelineFills(ctx, tx, caller, &row); err != nil { // API 1.168: Slow-mo
 			return err
 		}
 		if err := askTimelineName(ctx, tx, s.registry, s.remoteOn, &row); err != nil { // API 1.76

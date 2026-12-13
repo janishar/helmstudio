@@ -2512,6 +2512,130 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
+  /* plan 80 (AssistantBackground BG1-BG7): a run in the background, its card, "2 running" and its list */
+  .ast .bgl {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px 12px 12px 5px;
+    background: var(--s1);
+    font-size: 12px;
+    color: var(--t1b);
+  }
+  .ast .bgl .bgr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ast .bgl .bar {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--s4);
+    overflow: hidden;
+  }
+  .ast .bgl .bar i {
+    display: block;
+    height: 3px;
+    background: var(--a2);
+  }
+  .ast .bgl .run {
+    flex: 0 0 auto;
+    animation: ast-spin 1s linear infinite;
+  }
+  .ast .chip.bgc {
+    flex: none;
+    height: 26px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ast .rc {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 16px 16px 16px 6px;
+    background: var(--s1);
+    font-size: 13px;
+  }
+  .ast .rc .th {
+    flex: 0 0 72px;
+    height: 44px;
+    border-radius: 7px;
+    background: var(--s3) center / cover;
+  }
+  .ast .rc .th.bad {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--bad) 16%, var(--s2));
+    color: var(--bad);
+    font-weight: 700;
+  }
+  .ast .rc .rcb {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ast .rc b {
+    font-weight: 600;
+  }
+  .ast .rc .rcs {
+    color: var(--t2);
+  }
+  .ast .rc.bad .rcs {
+    color: var(--bad);
+  }
+  .ast .rc .rca {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .ast .rc .go,
+  .ast .rc .chip {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .ast .rc .chip.ghost {
+    background: none;
+    box-shadow: none;
+    color: var(--t2);
+  }
+  .ast .rchw {
+    position: relative;
+  }
+  .ast .rch {
+    border: 0;
+    cursor: pointer;
+  }
+  .ast .rch .run {
+    animation: ast-spin 1s linear infinite;
+  }
+  .ast .bgpop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 240px;
+    padding: 12px;
+    border-radius: 16px 16px 16px 6px;
+    background: var(--s2);
+    border: 1px solid var(--s5);
+    box-shadow: 0 24px 40px -12px color-mix(in srgb, var(--shd) 85%, transparent);
+  }
+  .ast .bgpop > b {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--t2);
+  }
   .ast .thumbs img {
     width: 100%;
     aspect-ratio: 16 / 10;
@@ -5580,6 +5704,98 @@ li:is(:hover, :focus-within) > .tmore,
   background: var(--a1);
   color: var(--on1);
 }
+/* API 1.168 (plan 79, SlowmoFill SF1-SF10): the Slow-mo popup's icon and cards, a clip's fill badge and bar */
+.sfi {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(155deg, #ffd27a, var(--a2));
+  color: var(--on2);
+  flex: 0 0 auto;
+}
+.sfms {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+.sfms .upm {
+  min-height: 64px;
+}
+.sfms .upm .why {
+  margin-top: auto;
+}
+.sfms .upm[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.sfdim {
+  opacity: 0.4;
+}
+.best {
+  font:
+    600 9px/14px Inter,
+    sans-serif;
+  letter-spacing: 0.06em;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: var(--s5);
+  color: var(--t1);
+}
+.sfb {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font:
+    600 10px/16px Inter,
+    sans-serif;
+  background: color-mix(in srgb, #000 55%, transparent);
+  color: #fff;
+  white-space: nowrap;
+}
+.sfb.ok {
+  background: var(--a1);
+  color: var(--on1);
+}
+.sfb.bad {
+  background: var(--bad);
+  color: #2b0605;
+}
+.sfbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  z-index: 1;
+  background: color-mix(in srgb, #000 55%, transparent);
+}
+.sfbar i {
+  display: block;
+  height: 4px;
+  background: var(--a2);
+}
+.sfspin {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, #fff 35%, transparent);
+  border-top-color: #fff;
+  box-sizing: border-box;
+  animation: sfspin 0.9s linear infinite;
+}
+@keyframes sfspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sfspin {
+    animation: none;
+  }
+}
 .upmem {
   display: flex;
   flex-direction: column;
@@ -5734,15 +5950,7 @@ li:is(:hover, :focus-within) > .tmore,
   white-space: nowrap;
 }
 
-/* API 1.124 (plan 48 phase 2; Upscale frame 4A): the Canvas dialog's Draft, then upscale: its switch row and the time
-   line */
-.upsw {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 500;
-}
+/* API 1.124 (plan 48 phase 2; Upscale frame 4A): the Canvas dialog's Draft, then upscale: the time line */
 .upsave {
   display: flex;
   flex-wrap: wrap;
@@ -6005,9 +6213,6 @@ li:is(:hover, :focus-within) > .tmore,
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: var(--t1);
   text-align: left;
-}
-.xset .sc.wide {
-  grid-column: span 2;
 }
 .xset .sc:hover {
   background: var(--s2);
@@ -6874,6 +7079,40 @@ li:is(:hover, :focus-within) > .tmore,
 .rows > li:hover,
 .rows > li[aria-current="true"] {
   background: var(--s3);
+}
+/* Storage (plan 78, StorageBar): the kind and disk bars, a size row's sub-rows, the dashed "Not helmstudio's" row and
+   the shimmer of a size being measured */
+.sbar {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--s4);
+  overflow: hidden;
+}
+.sbar > i {
+  display: block;
+  min-width: 4px;
+  height: 100%;
+}
+.sbar.wait,
+.shim {
+  background: linear-gradient(90deg, var(--s4), var(--s5), var(--s4));
+}
+.shim {
+  display: inline-block;
+  width: 56px;
+  height: 12px;
+  border-radius: 6px;
+}
+.rows > li.sub {
+  min-height: 34px;
+  padding: 0 10px 0 38px;
+}
+.rows > li.dash {
+  margin: 2px 0 2px 28px;
+  padding-left: 9px;
+  border: 1px dashed var(--ln);
 }
 /* plan 65 (docs/mock/ImageToSvgBoard.dc.html SV2, SV4): an SVG take's badge on its picture, its view's checker stage */
 .svg-badge {

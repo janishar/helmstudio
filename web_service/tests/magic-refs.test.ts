@@ -291,3 +291,26 @@ describe("voices as references (MagicReferences 4)", () => {
     expect(lineReferenceItem(a, v1, 1)).toBeNull(); // no take yet
   });
 });
+
+// A frame's panel as a reference shows that panel's own picture, not the frame's shown take (owner, 2026-12-13:
+// "fix the thumbnail strip": Pictures 5-9 all showed panel 1).
+describe("artOf: panel references", () => {
+  it("shows each panel's own take", async () => {
+    const { artOf } = await import("@/components/magic/references");
+    const d = sampleBoard().doc;
+    const f = d.blocks[0];
+    f.request = {
+      ...f.request,
+      panels: [
+        { id: "p1", action: "a", length: 24, takes: { film: "t1" } },
+        { id: "p2", action: "b", length: 24, takes: { film: "t2" } },
+      ],
+    } as typeof f.request;
+    const takes = {
+      t1: { status: "done", art: "url(one)" },
+      t2: { status: "done", art: "url(two)" },
+    } as never;
+    const art = (panel: string) => artOf(d, takes, { block: f.id, part: "panel", panel } as Ref);
+    expect(art("p1")).not.toBe(art("p2"));
+  });
+});

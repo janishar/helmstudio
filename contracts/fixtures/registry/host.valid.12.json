@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "mlx",
+  "state": "idle",
+  "run_id": null,
+  "updated_at": "2026-11-16T10:00:00Z",
+  "published_by": "runner mlx 0.3.0",
+  "memory": {
+    "budget_gb": 48,
+    "used_gb": 21.0
+  },
+  "resident": [
+    {
+      "component": "transformer",
+      "model": "ltx-2.5",
+      "variant": "distilled",
+      "precision": "int8",
+      "gb": 19.2,
+      "pinned": true,
+      "pinned_why": "pin",
+      "last_used": "2026-11-16T09:58:00Z"
+    },
+    {
+      "component": "upscaler",
+      "model": "ltx-2.5",
+      "variant": "distilled",
+      "precision": "bf16",
+      "gb": 0.93,
+      "pinned": false
+    }
+  ],
+  "models_disk": {
+    "root": "~/GenAI/models",
+    "free_bytes": 812345678848,
+    "total_bytes": 1995218165760,
+    "writable": true
+  },
+  "machine": {
+    "os": "macos",
+    "accel": "metal",
+    "packaging": "native",
+    "ram_gb": 64,
+    "gpu_limit_gb": 60
+  },
+  "hub_token": false,
+  "policy": {
+    "after_run": "keep_warm",
+    "idle_unload_min": 10,
+    "reserve_gb": 12,
+    "reserve_mode": "auto",
+    "settings_version": 3
+  },
+  "models_disks": [
+    {
+      "id": "3f2a9c1e7b04",
+      "name": "Mac",
+      "root": "~/GenAI/models",
+      "connected": true,
+      "free_bytes": 812345678848,
+      "total_bytes": 1995218165760,
+      "writable": true,
+      "downloads": true
+    },
+    {
+      "id": "a81d0e5c22f9",
+      "name": "T9",
+      "root": "/Volumes/T9/models",
+      "connected": false,
+      "writable": false,
+      "downloads": false
+    }
+  ],
+  "storage": {
+    "measured_at": "2026-12-13T10:00:00Z",
+    "measuring": false,
+    "disks": [
+      {
+        "name": "This Mac",
+        "root": "/",
+        "connected": true,
+        "total_bytes": 994662584320,
+        "free_bytes": 229000000000,
+        "app_bytes": 292000000000
+      },
+      {
+        "name": "ALI T9",
+        "root": "/Volumes/ALI T9",
+        "connected": true,
+        "total_bytes": 1000000000000,
+        "free_bytes": 409000000000,
+        "app_bytes": 370000000000
+      }
+    ],
+    "models": {
+      "bytes": 642000000000,
+      "disks": [
+        {
+          "disk": "This Mac",
+          "bytes": 272000000000,
+          "here": true,
+          "connected": true
+        },
+        {
+          "disk": "ALI T9",
+          "bytes": 370000000000,
+          "here": false,
+          "connected": true
+        }
+      ],
+      "items": [
+        {
+          "model": "minimax-h3",
+          "variant": "int8",
+          "title": "MiniMax H3 · int8",
+          "bytes": 140600000000,
+          "disk": "This Mac",
+          "here": true,
+          "connected": true,
+          "path": "~/GenAI/models/minimax-h3-int8"
+        },
+        {
+          "model": "ltx-2.5",
+          "title": "LTX-2.5",
+          "bytes": 82600000000,
+          "disk": "ALI T9",
+          "here": false,
+          "connected": true,
+          "path": "~/GenAI/models/ltx-2.5"
+        }
+      ],
+      "other": {
+        "count": 4,
+        "bytes": 91800000000,
+        "path": "~/GenAI/models"
+      }
+    },
+    "caches": {
+      "bytes": 400000000,
+      "loras": 300000000,
+      "downloads": 100000000,
+      "path": "~/.cache/helmstudio-runner"
+    },
+    "app": {
+      "bytes": 19700000000,
+      "home": 4100000000,
+      "envs": 2600000000,
+      "vm": 15000000000,
+      "bundle": 600000000,
+      "path": "~/Library/Application Support/helmstudio"
+    }
+  }
+}

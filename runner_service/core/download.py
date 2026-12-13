@@ -10,6 +10,7 @@ job stops (cancel, restart), so that one file starts again; keep own .part files
 
 import errno
 import fnmatch
+import hashlib
 import logging
 import os
 import shutil
@@ -18,6 +19,8 @@ import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
 
 from core import models
 from core import pack as packs
@@ -324,6 +327,8 @@ def download(pack, vid: str | None, *, endpoint: str, token: str | None, cache: 
         src, what = spec["variants"][vid].get("source"), f"{spec['title']} {vid}"
     if src is None:
         raise JobError("not_downloadable", f"{what} has no download source")
+    if "url" in src:
+        return fetch_url(pack, vid, src, progress, host)
     api = HfApi(endpoint=endpoint, token=token or False)
     try:
         if addon:
@@ -379,6 +384,66 @@ def download(pack, vid: str | None, *, endpoint: str, token: str | None, cache: 
     if separate:
         out["separate"] = separate
     return out
+
+
+CHUNK = 1 << 20
+
+
+def fetch_url(pack, vid: str, src: dict, progress: Progress, host: str) -> dict:
+    """Plan 82 (API 1.171 source_url): the one pinned file at `src["url"]` (https only, no token) into the variant's
+    folder as the URL's last path segment, through a .part file: free space checked first, the stream capped at
+    `bytes`, its SHA-256 checked before it lands (hash_mismatch), a cut or refused fetch is `network`. A file
+    already there at its size and hash is kept."""
+    url = src["url"]
+    if not url.startswith("https://"):
+        raise JobError("internal", "a model source URL must be https")
+    it = checked([Item(url, "", url.rsplit("/", 1)[1], src["bytes"], src["sha256"], models.folder(pack, vid))])[0]
+    progress.total_bytes, progress.files_total = it.size, 1
+    if complete(it, progress):
+        progress.done_bytes, progress.files_done = it.size, 1
+        return {"bytes": 0, "files": 0}
+    if (free := disk_free(packs.models_root())) < it.size + MARGIN:
+        raise JobError("disk_full", f"host {host} has {free / 1e9:.1f} GB free; this download needs "
+                                    f"{(it.size + MARGIN) / 1e9:.1f} GB")  # fmt: skip
+    dest, part = it.dest / it.path, it.dest / f"{it.path}.part"
+    (it.dest / models.MARKER).parent.mkdir(parents=True, exist_ok=True)
+    (it.dest / models.MARKER).write_text(f'{{"url": "{url}", "variant": "{vid}"}}\n')
+    progress.file, progress.size = it.path, it.size
+    h = hashlib.sha256()
+    try:
+        with urlopen(Request(url, headers={"User-Agent": "helmstudio-runner"}), timeout=60) as r, part.open("wb") as f:
+            if not r.geturl().startswith("https://"):  # a redirect off https
+                raise JobError("network", f"{it.path}: the download left https")
+            while chunk := r.read(CHUNK):
+                progress.check()
+                if progress.current + len(chunk) > it.size:
+                    raise JobError("network", f"the server sent more than {it.size} bytes for {it.path}")
+                f.write(chunk)
+                h.update(chunk)
+                progress.current += len(chunk)
+                progress.fetched += len(chunk)
+    except JobError, Cancelled:
+        part.unlink(missing_ok=True)
+        raise
+    except HTTPError as e:
+        part.unlink(missing_ok=True)
+        raise JobError("not_found" if e.code == 404 else "network", f"cannot fetch {it.path}: HTTP {e.code}") from None
+    except OSError as e:
+        part.unlink(missing_ok=True)
+        if e.errno == errno.ENOSPC:
+            raise JobError("disk_full", "the disk filled up during the download") from None
+        raise JobError("network", f"cannot fetch {it.path}: {type(e).__name__}") from None
+    if progress.current != it.size:
+        part.unlink()
+        raise JobError("network", f"{it.path} arrived incomplete")
+    if h.hexdigest() != it.sha256:
+        part.unlink()
+        raise JobError("hash_mismatch", f"{it.path}: SHA-256 differs from the pinned one")
+    part.replace(dest)
+    models.hashes.put(dest, it.sha256)
+    (it.dest / models.MARKER).unlink(missing_ok=True)
+    progress.done_bytes, progress.files_done, progress.current, progress.file = it.size, 1, 0, None
+    return {"bytes": progress.fetched, "files": 1}
 
 
 def verify(it: Item, progress: Progress) -> None:

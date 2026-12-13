@@ -146,6 +146,8 @@ type Band struct {
 	DB   float64 `json:"db"`
 	Q    float64 `json:"q"`
 	On   bool    `json:"on"`
+	// Slope is a cut's dB/oct (API 1.166): 0 (absent) is 12; 48 is four 12 dB biquads in series, Q on the last.
+	Slope int `json:"slope,omitempty"`
 }
 
 // ShelfQ is a shelf's Q that is the old 3-band EQ's slope 1 (1/√2, written 0.707; rendered as slope 1).
@@ -208,9 +210,9 @@ type Point struct {
 
 // NewBands are a new EQ's bands: 1-3 the old 3-band EQ's at 0 dB (on), 4-8 off.
 func NewBands() []Band {
-	return []Band{{"low_shelf", 120, 0, ShelfQ, true}, {"bell", 1200, 0, 1, true}, {"high_shelf", 8000, 0, ShelfQ, true},
-		{"low_cut", 30, 0, ShelfQ, false}, {"bell", 250, 0, 1, false}, {"bell", 3000, 0, 1, false},
-		{"notch", 6000, 0, 4, false}, {"high_cut", 18000, 0, ShelfQ, false}}
+	return []Band{{"low_shelf", 120, 0, ShelfQ, true, 0}, {"bell", 1200, 0, 1, true, 0},
+		{"high_shelf", 8000, 0, ShelfQ, true, 0}, {"low_cut", 30, 0, ShelfQ, false, 0}, {"bell", 250, 0, 1, false, 0},
+		{"bell", 3000, 0, 1, false, 0}, {"notch", 6000, 0, 4, false, 0}, {"high_cut", 18000, 0, ShelfQ, false, 0}}
 }
 
 // Effect defaults, as a new chip starts.
@@ -393,7 +395,7 @@ func (d *Doc) FreshID(prefix string, taken ...string) string {
 // in is whether v is in [lo, hi].
 func in(v, lo, hi float64) bool { return v >= lo && v <= hi && !math.IsNaN(v) }
 
-// checkEQ is "" or why an EQ breaks a rule: 8 bands, each a type, 20 Hz-20 kHz, ±18 dB, Q 0.1-18.
+// checkEQ is "" or why an EQ breaks a rule: 8 bands, each a type, 20 Hz-20 kHz, ±18 dB, Q 0.1-18, slope 12 or 48.
 func checkEQ(e *EQ) string {
 	if len(e.Bands) != 8 {
 		return "eq: 8 bands"
@@ -408,6 +410,8 @@ func checkEQ(e *EQ) string {
 			return fmt.Sprintf("eq: band %d: db is -18 to 18", i+1)
 		case !in(b.Q, 0.1, 18):
 			return fmt.Sprintf("eq: band %d: q is 0.1 to 18", i+1)
+		case b.Slope != 0 && b.Slope != 12 && b.Slope != 48:
+			return fmt.Sprintf("eq: band %d: slope is 12 or 48", i+1)
 		}
 	}
 	return ""

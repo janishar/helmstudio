@@ -72,6 +72,7 @@ class Node:
     reports: tuple[str, ...] = ()  # Text outputs reported as the run's resolved.texts (`<node>.<output>`)
     max_seconds: float | None = None  # model.yaml: caps peak_gb's `speech_seconds`; memory plans plan at it
     by_variant: bool = False  # its cache key holds its Model's variant (it branches on it over shared components)
+    fit_refs: tuple = ()  # model.yaml [lo, hi]: its references' short-side edges; short of memory, hi may drop to lo
 
 
 @dataclass(eq=False)
@@ -641,9 +642,9 @@ def _nodes(stages: dict, family: str | None, code: str, pack: Pack | None, modul
         if shared := {p["name"] for p in schema["params"]} & {i["name"] for i in schema["inputs"]}:
             raise ValueError(f"{schema['kind']}: params and inputs share the names {sorted(shared)}")
         # a param would be shadowed by the size of its name; frames, fps and images params feed those sizes
-        if taken := set(stage.get("params") or {}) & {"mp", "mp_in", "speech_seconds"}:
+        if taken := set(stage.get("params") or {}) & {"mp", "mp_in", "refs_mp", "speech_seconds"}:
             raise ValueError(f"{schema['kind']}: params {sorted(taken)} are peak_gb size names")
-        names = {"mp", "images", "frames", "mp_in", "fps", "speech_seconds"} | set(stage.get("params") or {})
+        names = {"mp", "images", "frames", "mp_in", "refs_mp", "fps", "speech_seconds"} | set(stage.get("params") or {})
         cap = stage.get("max_seconds")
         if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int | float) or cap <= 0):
             raise ValueError(f"{schema['kind']}: max_seconds must be a number > 0")
@@ -684,7 +685,7 @@ def _nodes(stages: dict, family: str | None, code: str, pack: Pack | None, modul
         node = Node(fn=fn, uses=uses, peak=peak, stall_s=stage.get("stall_s", STALL_S), code=code, pack=pack,
                     check=check, unload_after=unload, alone=bool(stage.get("alone")),
                     sees=dict(stage.get("sees") or {}), reports=tuple(stage.get("reports", ())), max_seconds=cap,
-                    by_variant=bool(stage.get("by_variant")))  # fmt: skip
+                    by_variant=bool(stage.get("by_variant")), fit_refs=tuple(stage.get("fit_refs", ())))  # fmt: skip
         outs = {o["name"]: o["type"] for o in schema["outputs"]}
         if bad := [o for o in (*node.sees.values(), *node.reports) if outs.get(o) != "Text"]:
             raise ValueError(f"{schema['kind']}: sees / reports name outputs that are not Text: {bad}")

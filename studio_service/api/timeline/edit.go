@@ -738,11 +738,14 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 		for key, raw := range op.Set {
 			null := string(raw) == "null"
 			switch key {
-			case "speed", "fit": // 1.113
-				p := map[string]*string{"speed": &c.Speed, "fit": &c.Fit}[key]
+			case "speed", "fit", "frames": // 1.113; frames 1.168 (repeat or null: absent)
+				p := map[string]*string{"speed": &c.Speed, "fit": &c.Fit, "frames": &c.Frames}[key]
 				*p = ""
 				if !null {
 					_ = json.Unmarshal(raw, p)
+				}
+				if *p == "repeat" {
+					*p = ""
 				}
 			case "gain_db":
 				c.GainDB = nil
@@ -783,6 +786,11 @@ func edit(doc Doc, op Op, takes map[string]Take) (Doc, string) {
 						*p = nil
 					}
 				}
+			}
+		}
+		if c.Frames != "" && !(onV1 && kind == "video" && c.Slowed(g)) { // 1.168: a fill for a slowed V1 video clip only
+			if _, ok := op.Set["frames"]; ok {
+				return d, "frames_clip"
 			}
 		}
 	case "fill": // studio: a shot's take fills its slot (README, Timeline: New shot; take actions)
@@ -1316,7 +1324,7 @@ func abs(x int) int { return max(x, -x) }
 var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "echo-revoice-audio"}
 
 // UpscaleWorkflows make upscaled takes (API 1.124, contracts/README.md Upscale).
-var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
+var UpscaleWorkflows = []string{"upscale", "realesrgan-upscale", "pipersr-upscale", "echo-upscale"} // API 1.171: Real-ESRGAN, PiperSR
 
 // RevoiceSource is the take a revoice run's take changed (its workflow's <node>.source), "" for any other run.
 func RevoiceSource(workflowID string, inputs map[string]any) string {

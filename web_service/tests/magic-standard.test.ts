@@ -8,6 +8,7 @@ import { soundLook } from "@/components/magic/sound-mark";
 import type { S } from "@/lib/api";
 import type { Machine } from "@/lib/run-on";
 import {
+  advancedBlocks,
   advancedOf,
   madeBy,
   modelOf,
@@ -228,6 +229,51 @@ describe("variants", () => {
       "turbo",
       "turbo-fp8",
     ]);
+  });
+
+  it("an Advanced value whose add-on is missing is greyed with why (API 1.41; LTX's bf16 and int4)", () => {
+    const precision = {
+      path: "model.precision",
+      param: {
+        name: "precision",
+        type: "enum",
+        default: "int8",
+        enum: ["int8", "int4", "bf16"],
+        addons: { bf16: ["bf16_files"], int4: ["bf16_files"] },
+      },
+    } as Model["advanced"][number];
+    const m: Model = { ...qwen, advanced: [variant, precision] };
+    // the Mac lists the add-on: present, or missing
+    const withAddon = (present: boolean) =>
+      ({
+        ...list,
+        hosts: [{ host: "mac", live: true }],
+        models: [
+          {
+            ...list.models[0],
+            addons: [
+              {
+                component: "bf16_files",
+                title: "bf16 files",
+                variants: ["base", "turbo"],
+                hosts: [{ host: "mac", state: present ? "present" : "missing" }],
+              },
+            ],
+          },
+        ],
+      }) as unknown as S<"ModelList">;
+    const mac = mc("mac", "mps");
+    const why = "bf16 files not downloaded";
+    expect(advancedBlocks(m, { kind: "frame" }, withAddon(false), [mac])).toEqual({
+      "model.precision": { int4: why, bf16: why },
+    });
+    expect(
+      advancedBlocks(m, { kind: "frame" }, withAddon(false), [mac], mac)["model.precision"].bf16,
+    ).toBe(`${why} on mac`);
+    expect(advancedBlocks(m, { kind: "frame" }, withAddon(true), [mac])).toEqual({}); // the owner's Mac
+    // a variant the add-on is not for needs none
+    const fp8 = { kind: "frame" as const, advanced: { "model.variant": "turbo-fp8" } };
+    expect(advancedBlocks(m, fp8, withAddon(false), [mac])).toEqual({});
   });
 
   it("runs, takes and the model line say the variant; the pack's rate is only the workflow's own variant's", () => {

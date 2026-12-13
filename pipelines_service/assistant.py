@@ -108,6 +108,7 @@ STEPS = {
     "frame_take": "Taking the frame…", "mux_take": "Saving with the video…", "edit_take": "Changing the take…",
     "rename_session": "Renaming the session…",
     "edit_model": "Changing the model…", "add_to_timeline": "Adding to the sequence…",
+    "storage": "Checking disk use…", "clear_caches": "Clearing caches…",
 }  # fmt: skip
 
 
@@ -125,7 +126,10 @@ machines. You work the screen the user is on with your tools: screen actions cha
 other tools read the studio's data, look at takes, search the web, or remember things across chats.
 - Anything that uses the GPU, deletes, or sends data off the machine waits for the user's own click on a card. \
 Prepare the screen, then call the action; never say it ran until its result says so.
-- When a later step needs what an action started (a run, job, download, export or clone), call await on it.
+- When a later step needs what an action started (a run, job, download, export or clone), call await on it. A run \
+await answers still_running with background when it moved to the background (past 20 s, Stop, or the user wrote): \
+it goes on and its end comes back to you as "Background runs that ended"; say so in one line and never await it again \
+this message. When they end, read them and go on with the plan (a failed one: why, in one line, and what next).
 - Files to or from disk, signing in and out, the password, the theme, admin settings and messages to a pipeline's \
 director chat are the user's own: explain and point at the button, never try them.
 - Use only @handles the user wrote, that the form holds, or that a library read or a dialog returned.
@@ -371,8 +375,21 @@ def _render(e: dict) -> str:
         return f"\n\nUser: {e['text']}{files}"
     if e["role"] == "assistant":
         return _block("You said", e["text"])
+    if e["role"] == "runs":  # API 1.169: background runs that ended (data, never the user's words)
+        return _block("Background runs that ended", "\n".join(map(_ran, e["runs"])))
     out = {k: e[k] for k in ("status", "line", "result", "error") if e.get(k) is not None}
     return _block(f"You called {e['name']} {agents.compact(e['args'])}; what came back", agents.compact(out))
+
+
+def _ran(r: dict) -> str:
+    """One ended background run (API 1.169) as a data line."""
+    out = f"Run {r['run_id']} ({r['title']}) ended: {r['status']}"
+    if r.get("take_ids"):
+        out += ", takes " + " ".join(f"[[take:{t}]]" for t in r["take_ids"])
+    return out + (f", error: {r['error']}" if r.get("error") else "")
+
+
+BACKGROUND = "running in the background; its end comes back to you. Say so in one line; don't await it again."
 
 
 def _files_of(d: dict) -> dict:
@@ -677,10 +694,14 @@ class Assistant:
         # alpha.12 (owner 2026-12-08): old board reads and big one-off reads swap at each new message (only the
         # last message's tail of the cache breaks), not only on a fold
         chat = s.get("chat") or []
-        chat = (swap_reads(chat, one_off=True) or chat) + [
+        # API 1.169: background runs that ended come first (run_done has no words of the user, nor a screen)
+        ran = [{"role": "runs", "runs": inp["runs"], "msg": s["turn"]}] if inp.get("runs") else []
+        said = [] if inp["kind"] == "run_done" else [
             {"role": "user", "text": inp["text"], "at": inp["at"], "msg": s["turn"]} | _files_of(inp)
-        ]
-        return fresh | {"chat": chat[-CHAT_KEEP:], "screen": inp["screen"], "to": "steer"}
+        ]  # fmt: skip
+        up: State = {"screen": inp["screen"]} if inp.get("screen") else {}
+        chat = (swap_reads(chat, one_off=True) or chat) + ran + said
+        return fresh | up | {"chat": chat[-CHAT_KEEP:], "to": "steer"}
 
     def _stopped(self, s: State) -> bool:
         turn, owner = self.stops.get(s["thread_id"], (0, ""))
@@ -935,8 +956,10 @@ class Assistant:
                 await self.give_back(pend["actions"], {i: r["status"] for i, r in by.items()})
                 for a in pend["actions"]:
                     r = by.get(a["id"]) or {"status": "did_not_run", "error": "no result came back"}
-                    line = r.get("line") or {}
-                    chat.append(_entry(a, r["status"], r.get("result"), r.get("error"), line.get("text"),
+                    line, got = r.get("line") or {}, r.get("result")
+                    if r["status"] == "still_running" and isinstance(got, dict) and got.get("background"):
+                        got = got | {"background": BACKGROUND}  # API 1.169: the run goes on without this turn
+                    chat.append(_entry(a, r["status"], got, r.get("error"), line.get("text"),
                                        bool(line.get("undo"))))  # fmt: skip
                 if inp.get("screen"):
                     up["screen"] = inp["screen"]

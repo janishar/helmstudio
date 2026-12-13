@@ -39,6 +39,9 @@ import {
   undoMix,
   snapTime,
   clockTenths,
+  magnet,
+  magnetSpan,
+  snapTargets,
   regenEstimate,
   type Bus,
   clipVersions,
@@ -675,6 +678,37 @@ describe("the 8-band EQ (the render's biquads)", () => {
     });
     expect(eqBands({ on: true, bands: NEW_BANDS })).toHaveLength(3); // off bands left out
   });
+
+  it("a 48 dB/oct cut is four 12 dB biquads in series: three Butterworth, its Q on the last (live and render)", () => {
+    const cut = { type: "low_cut" as const, hz: 100, db: 0, q: 2, on: true, slope: 48 as const };
+    const bw = { ...cut, q: 0.707, slope: undefined };
+    for (const hz of [25, 50, 100, 200, 1000])
+      expect(bandDb(cut, hz)).toBeCloseTo(
+        3 * bandDb(bw, hz) + bandDb({ ...cut, slope: undefined }, hz),
+        9,
+      );
+    // 48 dB an octave well below the corner
+    const flat = { ...cut, q: 0.707 };
+    expect(bandDb(flat, 100)).toBeCloseTo(-12.04, 1);
+    expect(bandDb(flat, 12.5) - bandDb(flat, 25)).toBeCloseTo(-48, 0);
+    expect(bandDb({ ...cut, type: "high_cut", hz: 5000, q: 0.707 }, 10000)).toBeLessThan(-40);
+    // a bell ignores a slope it kept from being a cut
+    expect(bandDb({ ...cut, type: "bell", db: 3 }, 100)).toBeCloseTo(3, 3);
+    const bs = eqBands({ on: true, bands: [cut, { ...cut, type: "high_cut", slope: undefined }] });
+    expect(bs.map((b) => b.type)).toEqual([
+      "highpass",
+      "highpass",
+      "highpass",
+      "highpass",
+      "lowpass",
+    ]);
+    expect(bs.map((b) => b.type !== "iir" && +b.q.toFixed(3))).toEqual([
+      -3.012, -3.012, -3.012, 6.021, 6.021,
+    ]);
+    expect(eqFilter({ on: true, bands: [{ ...cut, type: "high_cut", hz: 14000 }] })).toBe(
+      "lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=0.707,lowpass=f=14000:p=2:t=q:w=2",
+    );
+  });
 });
 
 describe("mapping (the render's twin)", () => {
@@ -910,5 +944,43 @@ describe("clipVersions (user test 2026-12-09)", () => {
   it("shows on a whole clip back on its original", () => {
     const doc = { tracks: [{ id: "t", clips: [clip("a", "o", 0)] }] } as never;
     expect(clipVersions(m, doc, clip("a", "o", 0))).toEqual(["o", "n"]);
+  });
+});
+
+describe("snap (alpha.16 row 3, board MX11-MX11c)", () => {
+  const pps = 10; // 8 px = 0.8 s
+  it("holds on the nearest target within 8 px, else nothing", () => {
+    expect(magnet(10.5, [10, 11], pps, true)).toBe(10); // a tie: the earlier
+    expect(magnet(10.7, [10, 11], pps, true)).toBe(11);
+    expect(magnet(10.79, [10], pps, true)).toBe(10); // 7.9 px
+    expect(magnet(10.81, [10], pps, true)).toBeNull(); // 8.1 px
+  });
+
+  it("off holds on nothing; ⌘ inverts the toggle (the caller passes on = toggle !== ⌘)", () => {
+    expect(magnet(10.1, [10], pps, false)).toBeNull();
+    const on = (toggle: boolean, cmd: boolean) => toggle !== cmd;
+    expect(magnet(10.1, [10], pps, on(true, true))).toBeNull();
+    expect(magnet(10.1, [10], pps, on(false, true))).toBe(10);
+  });
+
+  it("counts the playhead, section markers and other clips' edges (not the dragged one's), and beats with a bpm", () => {
+    const d = {
+      sections: [{ id: "s1", name: "Chorus", at: 48 }],
+      tracks: [
+        { clips: [{ id: "a", at: 0, in: 0, out: 20 }] },
+        { clips: [{ id: "b", at: 30, in: 5, out: 15 }] },
+      ],
+    } as unknown as MixDoc;
+    expect(snapTargets(d, 12.3, "a").sort((x, y) => x - y)).toEqual([12.3, 30, 40, 48]);
+    expect(magnet(47.5, snapTargets(d, 0), pps, true)).toBe(48);
+    // 120 bpm: a beat each 0.5 s; the nearest target wins (a beat over a farther section)
+    expect(magnet(47.3, [48], pps, true, 120)).toBe(47.5);
+    expect(magnet(47.3, [48], pps, true)).toBe(48);
+  });
+
+  it("a moved clip snaps by its start or its end, whichever is nearer", () => {
+    expect(magnetSpan(9.6, 5, [10, 20], pps, true)).toEqual({ at: 10, line: 10 });
+    expect(magnetSpan(14.9, 5, [10, 20], pps, true)).toEqual({ at: 15, line: 20 });
+    expect(magnetSpan(12, 5, [10, 20], pps, true)).toBeNull();
   });
 });

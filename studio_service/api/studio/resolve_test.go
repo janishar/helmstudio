@@ -299,6 +299,8 @@ func TestVersionRule(t *testing.T) {
 		{"a board frame", run("echo-retake", retake), []string{"v"}, true, false, false},
 		{"Make views", run("echo", refs), []string{"a"}, true, true, true},
 		{"no parent", run("upscale", nil), nil, false, false, false},
+		{"ACE Music's Retake: a new take (API 1.170)", run("ace-music-retake", retake), []string{"v"}, false, false, false},
+		{"ACE Music's score render: a new take", run("ace-music-score", nil), []string{"v"}, false, false, false},
 	} {
 		if got := versionRule(&r, c.run, c.lineage, c.magic, c.asset); got != c.want {
 			t.Errorf("%s: %v", c.name, got)

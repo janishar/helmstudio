@@ -67,9 +67,9 @@ def test_upscale_refusals(api, api_b):
         ({"size": "4k"}, "size must be canvas, 720p, 1080p, 2x or {width, height}"),
         (
             {"size": {"width": 1004, "height": 576}},
-            "width and height must be 16-2048, multiples of 8",
+            "width and height must be 16-4096, multiples of 8",
         ),
-        ({"size": "2x", "model": "1b"}, "model must be 3b or 7b"),
+        ({"size": "2x", "model": "1b"}, "model must be 3b, 7b, anime, general or natural"),
         ({"size": {"width": 512, "height": 288}}, "Already 1024×576 or bigger"),
         ({"size": "1080p", "tiles": "off"}, "Untiled is measured up to 1280×736: tiles on"),
     ]:

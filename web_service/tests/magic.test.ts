@@ -510,3 +510,19 @@ describe("dialogue, Loop and sections", () => {
     expect(sectionsOf(b, take, 8)).toEqual(take.sections);
   });
 });
+
+describe("keyframeTimes (alpha.16 rows 14, 15)", async () => {
+  const { keyframeTimes } = await import("@/lib/magic");
+  const ltx = { fps: 24, min: 9, step: 8, max: 321 };
+  it("scales a frame longer than the clip onto it, as studio sends it", () => {
+    // a 28 s frame of four 7 s panels on LTX: a 13.4 s clip, none dropped
+    expect(keyframeTimes([168, 168, 168, 168], 24, 672, ltx)).toEqual({
+      clip: 321 / 24,
+      times: [0, 3.3, 6.6, 10],
+    });
+  });
+  it("keeps the panels' own times when the clip is as long", () => {
+    expect(keyframeTimes([36, 36], 24, 72, { ...ltx, max: null }).times).toEqual([0, 1.5]);
+    expect(keyframeTimes([36, 36], 24, 72).times).toEqual([0, 1.5]);
+  });
+});

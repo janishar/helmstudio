@@ -40,9 +40,17 @@ describe("EQ band maths", () => {
     expect(bandDrag(bell, 0, 0)).toEqual(bell);
     expect(bandDrag(bell, 0, -40)).toEqual({ ...bell, db: 12 });
     expect(bandDrag(bell, eqX(2400) - eqX(1200), 0).hz).toBe(2400);
-    // a cut has no gain: up/down leaves it
+    // a cut or notch has no gain: up/down sets its Q (doubles every 40 up), right still Hz
     const cut: EQBand = { type: "low_cut", hz: 80, db: 0, q: 0.707, on: true };
-    expect(bandDrag(cut, 0, -40).db).toBe(0);
+    expect(bandDrag(cut, 0, -40)).toEqual({ ...cut, q: 1.41 });
+    expect(bandDrag({ ...cut, type: "notch", q: 4 }, eqX(160) - eqX(80), 40)).toEqual({
+      ...cut,
+      type: "notch",
+      hz: 160,
+      q: 2,
+    });
+    // ⌥: Q on any band, Hz and dB kept
+    expect(bandDrag(bell, 50, -40, true)).toEqual({ ...bell, q: 2 });
   });
   it("moves on arrows: 0.5 dB, a sixth of an octave; shift 5 dB, an octave; the wheel sets Q", () => {
     expect(bandKey(bell, "ArrowUp", false)).toEqual({ ...bell, db: 0.5 });
@@ -58,6 +66,9 @@ describe("EQ band maths", () => {
     expect(bandText({ ...bell, db: 2 }, 4)).toBe("5 Bell +2.0 dB at 1.2 kHz");
     expect(bandText({ type: "low_cut", hz: 80, db: 0, q: 0.707, on: true }, 3)).toBe(
       "4 Low cut at 80 Hz",
+    );
+    expect(bandText({ type: "low_cut", hz: 80, db: 0, q: 0.707, on: true, slope: 48 }, 3)).toBe(
+      "4 Low cut 48 dB/oct at 80 Hz",
     );
   });
 });
@@ -134,5 +145,46 @@ describe("ParametricEQ", () => {
     ]);
     fireEvent.click(screen.getByRole("button", { name: /Bell ▾/ }));
     expect(f.menu).toHaveBeenCalledWith("chip:master:eq:2");
+  });
+
+  it("a cut's slope chip (12 | 48) after its type; none on other bands", () => {
+    const f = setup();
+    expect(screen.queryByRole("radiogroup", { name: "Slope" })).toBeNull(); // band 2, a bell
+    fireEvent.click(screen.getAllByRole("tab")[3]);
+    const r = screen.getAllByRole("radio");
+    expect(r.map((x) => [x.textContent, x.getAttribute("aria-checked")])).toEqual([
+      ["12", "true"],
+      ["48", "false"],
+    ]);
+    fireEvent.click(r[0]);
+    expect(f.onSet).not.toHaveBeenCalled();
+    fireEvent.click(r[1]);
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 4, band_set: { slope: 48 } },
+    ]);
+  });
+
+  it("a cut's ↕ drag and any band's ⌥ drag set Q with a tag; one edit when let go", () => {
+    Element.prototype.setPointerCapture = vi.fn();
+    const box = { width: 336, height: 140 } as DOMRect;
+    vi.spyOn(SVGElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+    const f = setup();
+    const seven = dots()[6]; // the notch, Q 4
+    fireEvent.pointerDown(seven, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(seven, { clientX: 0, clientY: 40 });
+    expect(screen.getByText("Q 2")).toBeTruthy();
+    fireEvent.pointerUp(seven);
+    expect(screen.queryByText("Q 2")).toBeNull();
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 7, band_set: { hz: 6000, db: 0, q: 2, on: true } },
+    ]);
+    const two = dots()[1]; // a bell, Q 1
+    fireEvent.pointerDown(two, { button: 0, clientX: 0, clientY: 0, pointerId: 1 });
+    fireEvent.pointerMove(two, { clientX: 30, clientY: 40, altKey: true });
+    expect(screen.getByText("⌥ Q 0.50")).toBeTruthy();
+    fireEvent.pointerUp(two);
+    expect(f.onSet).toHaveBeenLastCalledWith([
+      { op: "eq", track: "t1", band: 2, band_set: { hz: 1200, db: 2, q: 0.5, on: true } },
+    ]);
   });
 });

@@ -613,7 +613,10 @@ export interface paths {
          *     video (the offers' rule, contracts/README.md, Music and sound: offers by class): `repaint.source: take <id> is
          *     voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. From 1.162
          *     (contracts/README.md, YuE2 songs): `yue2-cover` with a Source over 6 min is 422 `Source over 6:00`; `yue2-score`
-         *     with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. When no host is eligible (none live with the env and the workflow),
+         *     with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. From 1.170 (contracts/README.md, ACE
+         *     Music songs): `ace-music-retake` with a Source take ACE Music did not make (no Retake state) is 422 `ACE Music
+         *     takes only`; `ace-music-cover` with a Source over 10 min 422 `Source over 10:00`; `ace-music-score` the same 422s
+         *     as `yue2-score`. When no host is eligible (none live with the env and the workflow),
          *     the run is created already `failed` with error `no live host for env <env>` (still 202) and nothing is sent.
          *     From 1.18 a host is eligible only with the run's model variant present at its precision and room for its
          *     planned peak; the other failure texts are in contracts/README.md, Several hosts: eligibility. From 1.35 a
@@ -944,6 +947,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/studio/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disk use (Settings › You › Storage)
+         * @description From 1.167 (plan 78; contracts/README.md, Storage). Everyone: `takes`, read live from the database (ready,
+         *     not deleted): the caller's own under row-level security; for an admin every user's. `deleted` only when soft
+         *     deleted takes wait for the sweep. Admin only (absent for anyone else): `database_bytes`
+         *     (`pg_database_size`) and `hosts`, one per host whose supervising runner (RUNNER_PLUGINS on) published a
+         *     `storage` report on its hosts key, macOS hosts first, then by name. Sizes are bytes (the page shows decimal
+         *     GB). Nothing is measured by this call: an admin asks with `POST /v1/studio/admin/storage/measure` (the page
+         *     does on open when `measured_at` is over an hour old, and on Measure) and reads again as the hosts key changes.
+         */
+        get: operations["studioStorage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/studio/takes": {
         parameters: {
             query?: never;
@@ -1017,6 +1046,8 @@ export interface paths {
          *     references it and has not read it yet may fail (`input image <take_id> is gone`; a video or audio take: `input
          *     take <take_id> is gone`). Never refused for an
          *     element that uses it: the image drops out of that element (contracts/README.md, Elements).
+         *     From 1.168, a slow-mo fill version (`fill_of`): every clip and block that played it goes back to its original
+         *     (`frames` removed, a new revision of each sequence and board) in the same step (contracts/README.md, Slow-mo).
          */
         delete: operations["studioDeleteTake"];
         options?: never;
@@ -1340,14 +1371,18 @@ export interface paths {
         get: operations["studioGetScore"];
         put?: never;
         /**
-         * From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take)
+         * From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take; from 1.170 `ace-music-score` on an ACE Music take, a new take)
          * @description contracts/README.md, YuE2 songs (plan 69). Runs `yue2-score` with the take in Source, `abc`, `plan` and the
          *     take's own style, lyrics, guidance and seed (as `again`), in the take's session, else the caller's newest. Its
          *     take is a version of this one (its stack). The run's first stage checks the ABC and fails with a short reason
          *     (`Bar 12: 5 beats`). 404 the take unknown, another user's, deleted or not ready; 409 `Can't render: no runner
          *     that can render is on; start the Mac's runner and ask again.`, `Can't render: YuE2-3B is not on this Mac;
          *     download it in Models and ask again.`, `open Create once first: Render needs a session`, the open-runs cap;
-         *     422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`.
+         *     422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`. From 1.170 (contracts/README.md,
+         *     ACE Music songs) an ACE Music take (one with a Retake state) runs `ace-music-score` instead: the take's own
+         *     description, lyrics and sampling, `seed` (absent: the take's own), `plan` ignored; its take is a new take beside
+         *     this one (parents the take), not a version; 409 `Can't render: ACE Music is not on this Mac; download it in
+         *     Models and ask again.`.
          */
         post: operations["studioRenderScore"];
         delete?: never;
@@ -1366,7 +1401,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate
+         * Upscale: a video take made bigger (SeedVR2; from 1.171 Real-ESRGAN or PiperSR), its sound copied back (a run whose take is the new one); plan: true for the estimate
          * @description From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
          *     side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
          *     size and model with its time and peak, the tiles as Auto resolves them, the host, its budget, the run it
@@ -1380,9 +1415,66 @@ export interface paths {
          *     s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
          *     memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
          *     From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
+         *     From 1.171 (plan 82) `model` also `anime` (Fast), `general` (Sharp: both the realesrgan pack's
+         *     `realesrgan-upscale`) and `natural` (Natural: the pipersr pack's `pipersr-upscale`, Mac only); the fake
+         *     `echo-upscale` only where none of the model's is published. `Over 20 s` and `Over 2048 a side` are SeedVR2's
+         *     (3b, 7b) only: the others take any length and up to 4096 a side (`Over 4096 a side`); `tiles` is SeedVR2's
+         *     (ignored, `off` in the plan, for the others). 409 `Natural is Mac only` when no live Mac runner can run it.
          */
         post: operations["studioUpscale"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/fill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Slow-mo: a span of a video take rendered to more frames with RIFE or GIMM-VFI (a fill version); plan: true for the estimates
+         * @description From 1.168 (contracts/README.md, Slow-mo; plan 79). The take is the original (a fill version is 422 `Not a
+         *     video`). With `plan: true` → 200 FillPlan (nothing is run): each model's estimate and why it cannot run
+         *     (`Not downloaded`, `Runner off`). Without → 202 Run of the fill workflow (`fill`, the vfi pack's; else the
+         *     fake `echo-fill`) in the sequence's or board's session when one is named, else the take's, else the caller's
+         *     newest; its take is a fill version: `fill_of` the take, `fill` the span, model, frames and fps, video only,
+         *     hidden from the Gallery's grid. An edit that sets a clip's or block's `frames` starts this run itself; this
+         *     route is the Assistant's and the menu's Try again. 404 the take, sequence or board unknown, another user's,
+         *     deleted or not ready; 409 `No slow-mo model: Models`, `Can't fill: no runner that can fill is on; start the
+         *     Mac's runner and ask again.`, `open Create once first: Slow-mo needs a session`; 422 `Not a video`, `Over 20
+         *     s`, `in and out are outside the take`, `Not slower: frames must be more than the span's own`.
+         */
+        post: operations["studioFill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/fills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Slow-mo: Delete unused: every fill version of this original that no clip or block plays
+         * @description From 1.168 (contracts/README.md, Slow-mo: delete). The take is the original; `unused=true` is required (422
+         *     `unused=true only`). Soft-deletes, as a take delete does, each fill version of it that no clip of any of the
+         *     caller's sequences and no block of any board plays; the one in use and the original are always kept.
+         *     Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown, another user's or deleted.
+         */
+        delete: operations["studioDeleteUnusedFills"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2656,6 +2748,11 @@ export interface paths {
          *     with `steer` `waiting` and `cmd.assistant.steer` is written; the turn reads it at its next step (`read`), or,
          *     when the turn ends first, it starts the next turn (`next`, several in order as one). `stop` (same tab) ends
          *     the running turn at its next step: the rest of its calls do not run; idle, it does nothing (202).
+         *
+         *     From 1.169 (contracts/README.md, Assistant: background runs): `continue` with `run_id` is a run card's
+         *     Continue: the chat's ended runs not yet read start a turn (input `run_done`); 409 `the chat is busy` while a
+         *     turn runs, 409 `nothing to continue` when that run has not ended or was read, 404 when the chat does not
+         *     watch it.
          */
         post: operations["studioPostAssistantMessage"];
         delete?: never;
@@ -3095,6 +3192,54 @@ export interface paths {
          */
         put: operations["studioAdminPutHostFolders"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/admin/storage/measure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Measure the disk use of one host, or of every host
+         * @description From 1.167 (contracts/README.md, Storage). Admin only (403). Studio asks each host's supervising runner
+         *     (`req.runner.storage` `{action: measure}`, 5 s); the runner answers at once and measures in the background
+         *     (never in the run loop, symlinks not followed, a time limit), rewriting its hosts key's `storage` as each part
+         *     lands (`measuring` true until the last). `host` absent = every host with a `storage` report. 404 for a host
+         *     with no present hosts key; 503 `<host> is offline` (no runner answered).
+         */
+        post: operations["studioAdminStorageMeasure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/admin/storage/clear-caches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear a host's caches (LoRA copies and download leftovers)
+         * @description From 1.167 (contracts/README.md, Storage). Admin only (403). Studio asks the host's supervising runner
+         *     (`req.runner.storage` `{action: clear}`, 5 s); it deletes, in the background, only what comes back by itself:
+         *     the LoRA copies (RUNNER_CACHE/loras, a LoRA in use by the running run kept) and the download leftovers
+         *     (RUNNER_CACHE/hf-xet). Never model files and never the model hashes. Then it measures again. 404 for a host
+         *     with no present hosts key; 503 `<host> is offline`.
+         */
+        post: operations["studioAdminStorageClearCaches"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3559,6 +3704,11 @@ export interface paths {
          *     sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
          *     From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
          *     MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
+         *     From 1.171 (plan 82; contracts/README.md, Upscale: the Timeline and Export) `upscale.model` is a choice
+         *     (ExportUpscaleModel: `auto` picks per shot) and the clips are those below the OUTPUT size (`settings.size`;
+         *     sequence = the canvas), each upscaled to it; a choice the plan's `upscales` greys is 409 with its reason
+         *     (`Natural is Mac only` for `Mac only`, `No Upscale model: Models`) or 422 (`Shot <n> over 20 s`, `Over 2048 a
+         *     side`). Cancelling the waiting job (POST …/media-jobs/{job_id}/cancel) cancels its upscale runs not yet done.
          *     From 1.140 `settings` (plan and export alike): 422 `Reel 9:16 needs a 9:16 sequence`, `the range must be inside
          *     the sequence, at least one frame`, `host <h> cannot export HEVC` (or `ProRes`); 409 blocked `no live host can
          *     export HEVC` (or `ProRes`) (contracts/README.md, Timeline: export settings).
@@ -5965,12 +6115,17 @@ export interface components {
             note?: string;
         } & components["schemas"]["Run"];
         /**
-         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)
+         * @description from 1.124: SeedVR2 3B (the default, sharpest on drawn art; label Best 3B) or 7B (softer lines, more detail on real footage; Best 7B); from 1.171 (plan 82) `anime` Real-ESRGAN realesr-animevideov3 (label Fast: best on drawn and LTX shots), `general` Real-ESRGAN realesr-general-x4v3 (Sharp: sharpest, can halo), `natural` PiperSR 2x on the Neural Engine (Natural: truest, least flicker; Mac only; Powered by PiperSR from ModelPiper — https://modelpiper.com). The new three take any length and up to 4096 a side; 3b and 7b keep 20 s and 2048
          * @default 3b
          * @enum {string}
          */
-        UpscaleModel: "3b" | "7b";
-        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
+        UpscaleModel: "3b" | "7b" | "anime" | "general" | "natural";
+        /**
+         * @description from 1.171 (plan 82), Export's Upscale choice: `auto` each shot its own pick (README, Upscale: the Timeline and Export: ltx and code takes → anime; else natural where a live Mac runner can run it, else general; never a greyed one), else UpscaleModel (labels Fast, Sharp, Natural, Best 3B, Best 7B). Off is no `upscale`
+         * @enum {string}
+         */
+        ExportUpscaleModel: "auto" | "anime" | "general" | "natural" | "3b" | "7b";
+        /** @description from 1.124: the size, the take's aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8; from 1.171 up to 4096 for anime, general and natural, studio still refusing 3b and 7b over 2048: 422 `Over 2048 a side`); `canvas` (phase 2) the board's canvas as it is, only on a shot's upscale or (phase 3) the take route with `timeline` (the sequence's canvas; without it: 422 `canvas is a board's size`) */
         UpscaleSize: ("canvas" | "720p" | "1080p" | "2x") | {
             width: number;
             height: number;
@@ -5980,7 +6135,7 @@ export interface components {
             size: components["schemas"]["UpscaleSize"];
             model?: components["schemas"]["UpscaleModel"];
             /**
-             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736)
+             * @description auto: on only when the untiled peak does not fit the host's budget (or the size is above the measured 1280×736); SeedVR2's only (from 1.171 ignored for anime, general, natural)
              * @default auto
              * @enum {string}
              */
@@ -6025,7 +6180,11 @@ export interface components {
         MagicDraft: {
             /** @enum {integer} */
             height: 360 | 480 | 576;
-            model: components["schemas"]["UpscaleModel"];
+            /**
+             * @description SeedVR2 only (UpscaleModel's 3b or 7b; from 1.171 the other UpscaleModel values are not drafts' models)
+             * @enum {string}
+             */
+            model: "3b" | "7b";
         };
         /** @description from 1.124, a video block only (another kind: 422 `blocks[<i>]: draft is for video blocks`): `{off: true}` never drafts, a MagicDraft is its own; absent: the board's */
         MagicBlockDraft: {
@@ -6055,7 +6214,7 @@ export interface components {
              * @enum {string}
              */
             tiles: "on" | "off";
-            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size) */
+            /** @description the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size); from 1.171 (idle GPU) anime 5 + frames × in_MP / (0.5 × 19), general 5 + frames × in_MP / (0.5 × 12), natural 5 + frames / 14 up to a 1280×720 take, × in_MP / 0.92 above (in_MP: the take's) */
             seconds: number;
             /** @description the child's planned peak (README Upscale, the memory plan) */
             peak_gb: number;
@@ -6088,7 +6247,7 @@ export interface components {
                 height: number;
                 reason: string | null;
             }[];
-            /** @description 3b then 7b at this size */
+            /** @description 3b then 7b at this size (the Upscale dialog's; from 1.171 still SeedVR2's only, whatever `model` was asked) */
             models: components["schemas"]["UpscaleCost"][];
         };
         /**
@@ -6747,11 +6906,20 @@ export interface components {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
         };
-        /** @description from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed */
+        /** @description from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed. From 1.170 also an ACE Music take's (Score first, a cover, a score render, a Retake), with its MIDI and MusicXML exports */
         TakeScore: {
             url: components["schemas"]["SignedUrl"];
             bytes: number;
             plan: components["schemas"]["ScorePlan"];
+            /** @description from 1.170 (ACE Music takes): the score as a Standard MIDI File (audio/midi) */
+            midi?: components["schemas"]["TakeScoreFile"];
+            /** @description from 1.170 (ACE Music takes): the score as MusicXML 4.0 (application/vnd.recordare.musicxml+xml) */
+            musicxml?: components["schemas"]["TakeScoreFile"];
+        };
+        /** @description from 1.170 (contracts/README.md, ACE Music songs): an export of a take's score, a side file beside it; absent when its score did not convert */
+        TakeScoreFile: {
+            url: components["schemas"]["SignedUrl"];
+            bytes: number;
         };
         /**
          * @description from 1.162: full = melody and chords (voices Vocal and Ins, chords in Ins), melody = the melody only
@@ -6778,6 +6946,8 @@ export interface components {
             abc: string;
             /** @description absent: the take's score's own */
             plan?: components["schemas"]["ScorePlan"];
+            /** @description from 1.170 (ACE Music takes): the render's seed, -1 a new one; absent: the take's own (YuE2 takes always the take's own) */
+            seed?: number;
         };
         /**
          * @description from 1.79 (contracts/README.md, Music and sound): what an audio take or workflow is: music (songs), sound (effects, ambience) or voice (speech); a class on kind audio, never a take kind of its own
@@ -6876,6 +7046,13 @@ export interface components {
             facts_note?: string;
             /** @description from 1.137, a code shot's take only (absent otherwise): Made with's style, writer and tokens; the Code mark */
             code?: components["schemas"]["TakeCode"];
+            /**
+             * Format: uuid
+             * @description from 1.168, a slow-mo fill version only (absent otherwise): its original take (contracts/README.md, Slow-mo); hidden from GET /v1/studio/takes
+             */
+            fill_of?: string;
+            /** @description from 1.168, with fill_of: the span, model, frames and fps it was made for */
+            fill?: components["schemas"]["FillKey"];
         } & (unknown & unknown & unknown & unknown);
         TakeCode: {
             style: components["schemas"]["CodeStyleRef"];
@@ -9392,6 +9569,8 @@ export interface components {
             id: string;
             /** @description from 1.68: the chat's Auto switch (starts off): safe steps run without asking (contracts/README.md, Assistant: Auto mode) */
             auto: boolean;
+            /** @description from 1.169: its runs in the background still going (the header chip "2 running"; contracts/README.md, Assistant: background runs); absent = 0 */
+            running?: number;
             /** @description from 1.127: the chat's last model call: its prompt tokens and the cache hits its reply reported (null: none reported); absent before its first call (contracts/README.md, Assistant: context and cache) */
             usage?: {
                 prompt_tokens: number;
@@ -9435,14 +9614,18 @@ export interface components {
             /** Format: uuid */
             id: string;
             turn: number;
-            /** @enum {string} */
-            kind: "user" | "assistant" | "line" | "card" | "notice";
+            /**
+             * @description run (1.169): a run in the background, then its result card
+             * @enum {string}
+             */
+            kind: "user" | "assistant" | "line" | "card" | "notice" | "run";
             /** Format: date-time */
             at: string;
             /** @description user, assistant, notice: shown as text, never HTML; from 1.63 an assistant text may hold an ```options block and [[take|element|voice|workflow:<id>]] refs, shown as cards and chips (contracts/README.md, Assistant: pick one and refs) */
             text?: string;
             line?: components["schemas"]["AssistantLine"];
             card?: components["schemas"]["AssistantCard"];
+            run?: components["schemas"]["AssistantRunCard"];
             error?: components["schemas"]["AssistantError"];
             /**
              * @description API 1.59, a user entry sent while a turn worked: waiting (shown dimmed, "at the next step"), read (the turn took it), next (the turn ended first: it started the next turn, "sent as the next message"). Absent on other entries
@@ -9453,7 +9636,24 @@ export interface components {
             takes?: string[];
             /** @description API 1.146, a user entry: the files attached to it (AssistantPost.files), in order, without their text; absent when none */
             files?: components["schemas"]["AssistantFileInfo"][];
-        } & (unknown & unknown & unknown);
+        } & (unknown & unknown & unknown & unknown);
+        /** @description from 1.169 (contracts/README.md, Assistant: background runs): a run the chat waits on in the background (running, its live line; the tab reads its progress from GET /v1/studio/runs/{run_id}), then its result card (`at` moves to its end) */
+        AssistantRunCard: {
+            /** Format: uuid */
+            run_id: string;
+            /** @enum {string} */
+            state: "running" | "done" | "failed" | "cancelled";
+            /** @description the await's title (`Shot 2`), else the workflow's */
+            title: string;
+            /** @description done: its takes; empty otherwise */
+            take_ids: string[];
+            /** @description ended: from its start to its end */
+            took_s?: number;
+            /** @description failed: why */
+            error?: string;
+            /** @description ended, not read and no turn started from it (Auto off, or the wait was stopped): the card shows Continue */
+            continue: boolean;
+        };
         AssistantThreadDetail: components["schemas"]["AssistantThread"] & {
             /** @description the newest 200, oldest first */
             entries: components["schemas"]["AssistantEntry"][];
@@ -9506,6 +9706,11 @@ export interface components {
              */
             kind: "continue" | "stop";
             client_id: components["schemas"]["AssistantClientId"];
+            /**
+             * Format: uuid
+             * @description from 1.169, continue only: a run card's Continue (a run_done turn), not Continue here
+             */
+            run_id?: string;
         };
         AssistantAccepted: {
             thread: components["schemas"]["AssistantThread"];
@@ -10039,6 +10244,224 @@ export interface components {
                 state: "asked" | "after_run";
             }[];
         };
+        /**
+         * @description from 1.168: RIFE 4.25 (the default) or GIMM-VFI-R (Best)
+         * @enum {string}
+         */
+        SlowmoModel: "rife" | "gimm";
+        /**
+         * @description from 1.168 (contracts/README.md, Slow-mo): how a slowed video clip's or block's new frames are made: repeat (frames repeated, as before; stored as absent), rife or gimm (a fill version rendered from the original take)
+         * @enum {string}
+         */
+        SlowmoFrames: "repeat" | "rife" | "gimm";
+        /** @description from 1.168: a fill version's key: the source span in..out of its original rendered to exactly `frames` frames at `fps` */
+        FillKey: {
+            model: components["schemas"]["SlowmoModel"];
+            /** @description source seconds */
+            in: number;
+            /** @description source seconds; out − in at most 20 */
+            out: number;
+            frames: number;
+            fps: number;
+        };
+        /** @description from 1.168: POST /v1/studio/takes/{take_id}/fill (contracts/README.md, Slow-mo) */
+        FillRequest: {
+            /** @description required unless plan: true (absent there: every model) */
+            model?: components["schemas"]["SlowmoModel"];
+            in: number;
+            out: number;
+            frames: number;
+            fps: number;
+            /**
+             * @description answer the FillPlan (200) and run nothing
+             * @default false
+             */
+            plan?: boolean;
+            /**
+             * Format: uuid
+             * @description the run goes in this sequence's session (another user's: 404)
+             */
+            timeline_id?: string;
+            /**
+             * Format: uuid
+             * @description the run goes in this board's session (another user's: 404); not with timeline_id
+             */
+            board_id?: string;
+        };
+        /** @description from 1.168: one model's estimate for the span */
+        FillCost: {
+            model: components["schemas"]["SlowmoModel"];
+            /** @description the estimate (contracts/README.md, Slow-mo: estimates; estimates until the Mac is measured) */
+            seconds: number;
+            peak_gb: number;
+            /** @description its weights are on a host */
+            present: boolean;
+            /** @description why it cannot run now, the popup's words: `Not downloaded`, `Runner off`, `NVIDIA only`; null when it can */
+            reason: string | null;
+        };
+        /** @description from 1.168: POST …/takes/{take_id}/fill with plan: true */
+        FillPlan: {
+            frames: number;
+            /** @description rife, then gimm */
+            models: components["schemas"]["FillCost"][];
+        };
+        /** @description from 1.168: DELETE …/takes/{take_id}/fills?unused=true */
+        FillsDeleted: {
+            deleted: number;
+            bytes: number;
+        };
+        /** @description from 1.168: a fill version of a clip's or block's take, or the run making one for it (contracts/README.md, Slow-mo: versions) */
+        SlowmoFill: {
+            /**
+             * Format: uuid
+             * @description the fill version; null while its run is waiting, running or failed
+             */
+            take_id: string | null;
+            /**
+             * Format: uuid
+             * @description the run that made or makes it; null once it is gone
+             */
+            run_id: string | null;
+            model: components["schemas"]["SlowmoModel"];
+            /** @description the rate it was made for: (out − in) ÷ (frames ÷ fps) */
+            rate: number;
+            in: number;
+            out: number;
+            frames: number;
+            fps: number;
+            /** @enum {string} */
+            state: "ready" | "waiting" | "running" | "failed";
+            /** @description running: the run's own progress; null otherwise */
+            progress: number | null;
+            /** @description failed: why, in plain words (`Out of memory`, `Model missing`) */
+            error: string | null;
+            /** @description this clip's or block's own key (its `frames`, span, length and fps): the one it plays, or renders for it */
+            current: boolean;
+            /** @description a ready one some clip or block of the caller plays (Delete unused keeps it) */
+            used: boolean;
+            /** @description a ready one: how many clips and blocks of the caller play it, in any sequence or board (Delete version… names them) */
+            uses: number;
+            /** @description a ready one's size; 0 otherwise */
+            bytes: number;
+        };
+        /** @description from 1.168, by clip or block id: each video clip's or block's fill versions of its take (newest first; listed while it is not slowed too, so Delete unused stays reachable) and its own run; a clip without any is left out */
+        SlowmoFills: {
+            [key: string]: components["schemas"]["SlowmoFill"][];
+        };
+        Storage: {
+            takes: components["schemas"]["StorageTakes"];
+            /** @description admin only: pg_database_size of studio's database */
+            database_bytes?: number;
+            /** @description admin only: one per host with a `storage` report, macOS hosts first, then by name. Takes & media and Database belong to the first (the page shows them in its section) */
+            hosts?: components["schemas"]["HostStorage"][];
+        };
+        /** @description ready, not deleted takes: the caller's; for an admin every user's */
+        StorageTakes: {
+            /** @description takes (thumbnails not counted) */
+            count: number;
+            /** @description every kind, thumbnails included */
+            bytes: number;
+            /** @description always the four, in this order: video, audio (mix renders included), image, thumbnails (posters, thumbs, SVGs and scores stored beside takes: count = the takes that have one) */
+            kinds: {
+                /** @enum {string} */
+                kind: "video" | "audio" | "image" | "thumbnails";
+                count: number;
+                bytes: number;
+            }[];
+            /** @description soft deleted takes the sweep has not removed yet ("Deleted, not yet freed"); absent when none */
+            deleted?: {
+                count: number;
+                bytes: number;
+            };
+        };
+        /** @description a host's `storage` report (registry.schema.json $defs/host `storage`) as studio passes it on, plus `online` and the app's net size. A part not measured yet (`measuring`, a first measure) is absent */
+        HostStorage: {
+            host: string;
+            /** @description its hosts key is fresh (30 s); an offline host shows its last report */
+            online?: boolean;
+            /**
+             * Format: date-time
+             * @description when the last full measure ended; absent before the first
+             */
+            measured_at?: string;
+            measuring: boolean;
+            disks: {
+                /** @description `This Mac` for the system volume on macOS, the drive's name under /Volumes, else the mount point */
+                name: string;
+                /** @description its mount point */
+                root: string;
+                connected: boolean;
+                total_bytes?: number;
+                free_bytes?: number;
+                /** @description helmstudio's bytes on this drive (models, caches, app); absent while measuring */
+                app_bytes?: number;
+            }[];
+            models?: {
+                /** @description every model folder, on every drive (linked ones counted on their drive, once) */
+                bytes: number;
+                /** @description by drive, the models folder's own drive first (`here`) */
+                disks: {
+                    disk: string;
+                    bytes: number;
+                    here: boolean;
+                    /** @description false: unplugged, bytes from the registry's last sizes */
+                    connected: boolean;
+                }[];
+                /** @description each model folder a published model owns, biggest first */
+                items: {
+                    model: string;
+                    variant?: string;
+                    /** @description the model's title, with the variant's when it has several (`MiniMax H3 · int8`) */
+                    title: string;
+                    bytes: number;
+                    disk: string;
+                    here: boolean;
+                    connected: boolean;
+                    /** @description the folder, home written ~ (Show in Finder) */
+                    path?: string;
+                }[];
+                /** @description folders in the models folders no published model owns ("Not helmstudio's"); never deleted from here */
+                other: {
+                    count: number;
+                    bytes: number;
+                    /** @description the models folder that holds them (Show in Finder) */
+                    path?: string;
+                };
+            };
+            /** @description what Clear caches deletes (model hashes not counted) */
+            caches?: {
+                bytes: number;
+                loras: number;
+                downloads: number;
+                path?: string;
+            };
+            /** @description the Mac app's files, when the runner can see them (absent elsewhere) */
+            app?: {
+                /** @description home + bundle + the VM net of takes and the database (first host only): never counted twice */
+                bytes: number;
+                /** @description HELMSTUDIO_HOME (envs, python, logs) */
+                home?: number;
+                /** @description of home: the runner envs */
+                envs?: number;
+                /** @description the VM disk's allocated blocks (not its cap), takes and database included */
+                vm?: number;
+                bundle?: number;
+                path?: string;
+            };
+            /** @description helmstudio on every drive: models + caches + app (+ takes and database on the first host); absent while measuring */
+            bytes?: number;
+        };
+        StorageMeasure: {
+            /** @description absent: every host with a storage report */
+            host?: string;
+        };
+        StorageClear: {
+            host: string;
+        };
+        StorageAsked: {
+            /** @description the hosts asked */
+            hosts: string[];
+        };
         ImportTakeCreate: {
             /**
              * Format: uuid
@@ -10156,6 +10579,8 @@ export interface components {
             speed?: components["schemas"]["ClipSpeed"];
             /** @description from 1.113, a V1 video or image clip (else `fit_clip`): its own fit over the sequence's */
             fit?: components["schemas"]["MagicFit"];
+            /** @description from 1.168, a V1 video clip only (else `frames_clip`): how its new frames are made while it is slowed (`speed: fill`, rate < 1); normalize drops it on a V1 video clip that is not slowed (1× again plays the original) and stores repeat as absent (contracts/README.md, Slow-mo) */
+            frames?: components["schemas"]["SlowmoFrames"];
             /** @description an audio track: where it starts on the sequence (required there); V1: computed, ignored in a write */
             at?: components["schemas"]["TimelineSeconds"];
             /** @default 0 */
@@ -10322,6 +10747,13 @@ export interface components {
              * @description from 1.124 (plan 48 phase 3), a take an upscale workflow made: the take it upscaled (replace takes it on a clip of that take: Use on clip; contracts/README.md Upscale: the Timeline and Export)
              */
             upscale_of?: string;
+            /**
+             * Format: uuid
+             * @description from 1.168, a slow-mo fill version (Take.fill_of): its original
+             */
+            fill_of?: string;
+            /** @description from 1.168, with fill_of (Take.fill) */
+            fill?: components["schemas"]["FillKey"];
         };
         TimelineProblem: {
             /**
@@ -10356,10 +10788,12 @@ export interface components {
             };
             can_undo: boolean;
             can_redo: boolean;
-            /** @description every take the document names that is not offline */
+            /** @description every take the document names that is not offline; from 1.168 also every ready fill version listed in `fills` */
             takes: {
                 [key: string]: components["schemas"]["TimelineTake"];
             };
+            /** @description from 1.168, by V1 clip id (contracts/README.md, Slow-mo: versions) */
+            fills?: components["schemas"]["SlowmoFills"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -10450,6 +10884,8 @@ export interface components {
             speed?: components["schemas"]["ClipSpeed"] | null;
             /** @description from 1.113, a V1 video or image clip: its own fit; null: the sequence's */
             fit?: components["schemas"]["MagicFit"] | null;
+            /** @description from 1.168, a slowed V1 video clip (after this op's speed and hold; else the edit error `frames_clip`): rife or gimm renders a fill version from its take after the edit is stored (contracts/README.md, Slow-mo); repeat or null: frames repeated */
+            frames?: components["schemas"]["SlowmoFrames"] | null;
         } | {
             /** @constant */
             op: "add";
@@ -10732,6 +11168,8 @@ export interface components {
             target: components["schemas"]["TimelineTarget"];
             duration_s: number;
             frames: number;
+            /** @description from 1.168 (contracts/README.md, Slow-mo): each slowed V1 video clip's fill versions and own run, by clip id; the `current` one names the clip's frames model */
+            fills?: components["schemas"]["SlowmoFills"];
             tracks: {
                 name: string;
                 kind: components["schemas"]["TimelineTrackKind"];
@@ -10853,11 +11291,16 @@ export interface components {
             revision?: number;
             /** @description run it on this host (one of its envs with `media`); absent = automatic */
             host?: string;
-            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export) */
+            /** @description from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan's `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence's session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model's. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export). From 1.171 (plan 82) the card's choice: `model` an ExportUpscaleModel (`auto` per shot), each clip upscaled to the OUTPUT size (`settings.size`; sequence = the canvas), the take's aspect kept, snapped to 8; absent = Off: each clip fitted by ffmpeg lanczos, plus unsharp 5:5:0.6 (luma) on a clip scaled up */
             upscale?: {
-                model: components["schemas"]["UpscaleModel"];
+                model: components["schemas"]["ExportUpscaleModel"];
             };
             settings?: components["schemas"]["ExportSettings"];
+            /**
+             * @description from 1.171 (plan 82 section 9), export only (plan: ignored), Save to: absent = gallery (a take, as before); download: no take is kept: the succeeded job hands back `url` (the file, signed) and `take_id` null; its take is made already deleted, so the file is swept after an hour (contracts/README.md, Timeline: Save to)
+             * @enum {string}
+             */
+            save?: "gallery" | "download";
         };
         /** @description from 1.140 (alpha.11 row 10, plan 61; contracts/README.md, Timeline: export settings): the preset's values, then each field given. Absent on the request = the export as before 1.140 (the old bit rate, AAC 192 kb/s, no `output` rules) */
         ExportSettings: {
@@ -11027,15 +11470,25 @@ export interface components {
             env: string | null;
             /** @description true: a hardware encoder (VideoToolbox or, from 1.18, NVENC); false: software (libx264, from 1.140 libx265 and prores_ks); null without a host */
             hardware: boolean | null;
-            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export) */
+            /** @description from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take's size and the upscale's time (`upscale.model`'s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export). From 1.171 (plan 82) smaller than the OUTPUT size (`settings.size`; sequence = the canvas) and every such clip, any length (SeedVR2's 20 s shows as its `upscales` reason) */
             below_canvas?: {
                 clip: components["schemas"]["TimelineClipId"];
                 /** Format: uuid */
                 take_id: string;
                 width: number;
                 height: number;
-                /** @description the upscale's estimate (UpscalePlan.seconds) */
+                /** @description the upscale's estimate (UpscalePlan.seconds); from 1.171 at this item's `model` */
                 seconds: number;
+                /** @description from 1.171: the model this clip runs with: the asked `upscale.model`, Auto's pick for this clip when `auto` or no `upscale` is asked */
+                model: components["schemas"]["UpscaleModel"];
+            }[];
+            /** @description from 1.171 (plan 82, always sent): the Upscale popup's rows, in order auto, anime, general, natural, 3b (Off has none): each with the time it adds (the sum of `below_canvas` clips' estimates at that model; auto: each clip's own pick's) and why it is greyed (null: it can run). Every row 0 s and null when `below_canvas` is empty */
+            upscales?: {
+                /** @enum {string} */
+                model: "auto" | "anime" | "general" | "natural" | "3b";
+                seconds: number;
+                /** @description set: the row is greyed, e.g. `Mac only` (no live Mac runner can run Natural), `Shot 3 over 20 s` (3b: the first below-size clip over 20 s), `Over 2048 a side` (3b, a size past 2048), `No Upscale model: Models` (its weights on no live host); auto is greyed only when every other row is */
+                reason: string | null;
             }[];
         };
         /**
@@ -11064,8 +11517,13 @@ export interface components {
              * @description from 1.149, mix only (absent otherwise): the mix
              */
             mix_id?: string;
-            /** @description from 1.149, a mix's stems once it succeeded (absent otherwise): stems.zip, signed */
+            /** @description from 1.149, a mix's stems once it succeeded (absent otherwise): stems.zip, signed; from 1.171 an export with save `download` once it succeeded: the file, signed (for about an hour) */
             url?: string;
+            /**
+             * @description from 1.171, export only (absent otherwise): its Save to (TimelineExportCreate.save)
+             * @enum {string}
+             */
+            save?: "gallery" | "download";
             /** @description from 1.154, a mix's send or takes once it succeeded (absent otherwise): the stem takes, in track order */
             take_ids?: string[];
             /**
@@ -11090,14 +11548,17 @@ export interface components {
             format?: "mp3" | "wav";
             /** @description from 1.140, export only (absent otherwise): the settings it was sent with; null for an export without them */
             settings?: components["schemas"]["ExportSettingsResolved"] | null;
-            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs */
+            /** @description from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs. From 1.171 (plan 82) Stop (cancelling the job) cancels its runs not yet done in the same transaction; finished ones and their takes stay */
             upscale?: {
-                model: components["schemas"]["UpscaleModel"];
+                /** @description from 1.171 as asked (`auto` included) */
+                model: components["schemas"]["ExportUpscaleModel"];
                 waiting: boolean;
                 runs: {
                     clip: components["schemas"]["TimelineClipId"];
                     /** Format: uuid */
                     run_id: string;
+                    /** @description from 1.171: the model this clip's run uses (Auto's pick for it) */
+                    model: components["schemas"]["UpscaleModel"];
                 }[];
             };
             /**
@@ -11114,7 +11575,7 @@ export interface components {
             } | null;
             /**
              * Format: uuid
-             * @description succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export; a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)
+             * @description succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export (from 1.171 null for save `download`); a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)
              */
             take_id: string | null;
             failure: {
@@ -11527,6 +11988,8 @@ export interface components {
             /** @description from 1.113, a video, voice, music or sound block only (another kind: 422 `blocks[<i>]: speed is for video and sound blocks`): fill = its take retimed to fill the block (rate take ÷ block, held to 0.25-4 with the warning `Shot 2 needs 4.4× to fill; it plays at 4× and stops.`); absent: trim / hold. It wins over an old Slow badge (skipped on Send, a warning) */
             speed?: components["schemas"]["ClipSpeed"];
             draft?: components["schemas"]["MagicBlockDraft"];
+            /** @description from 1.168, a video block only (another kind: 422 `blocks[<i>]: frames is for video blocks`): while it is slowed (`speed: fill`, its shown take shorter than the block, rate < 1) rife or gimm plays a fill version rendered from its shown take; repeat is stored as absent (contracts/README.md, Slow-mo) */
+            frames?: components["schemas"]["SlowmoFrames"];
         };
         /** @description a block on a lane (MagicBlockNew with its id) */
         MagicBlock: WithRequired<components["schemas"]["MagicBlockNew"], "id">;
@@ -11721,6 +12184,8 @@ export interface components {
             };
             /** @description from 1.83: the Make views runs, oldest first (the last 20 of each asset) */
             asset_runs?: components["schemas"]["MagicAssetRun"][];
+            /** @description from 1.168, by video block id (contracts/README.md, Slow-mo: versions); `takes` also holds every ready one */
+            fills?: components["schemas"]["SlowmoFills"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -11850,6 +12315,8 @@ export interface components {
                 speed?: components["schemas"]["ClipSpeed"] | null;
                 /** @description from 1.124, a video block: its own Draft, then upscale (`{off: true}` or a MagicDraft); null: the board's */
                 draft?: components["schemas"]["MagicBlockDraft"] | null;
+                /** @description from 1.168, a video block: rife or gimm renders a fill version of its shown take after the edit is stored, while it is slowed; repeat or null: frames repeated (contracts/README.md, Slow-mo) */
+                frames?: components["schemas"]["SlowmoFrames"] | null;
             };
         } | {
             /** @constant */
@@ -12186,7 +12653,7 @@ export interface components {
             on: boolean;
             bands: components["schemas"]["MixEQBand"][];
         };
-        /** @description from 1.158: one RBJ biquad; cuts and notch ignore db; a shelf at Q 0.707 is the old slope 1 */
+        /** @description from 1.158: one RBJ biquad; cuts and notch ignore db; a shelf at Q 0.707 is the old slope 1; from 1.166 a cut's `slope` */
         MixEQBand: {
             /** @enum {string} */
             type: "bell" | "low_shelf" | "high_shelf" | "low_cut" | "high_cut" | "notch";
@@ -12194,7 +12661,13 @@ export interface components {
             db: number;
             q: number;
             on: boolean;
+            slope?: components["schemas"]["MixEQSlope"];
         };
+        /**
+         * @description from 1.166: a low or high cut's dB/oct (absent: 12; other types ignore it); 48 is four 12 dB biquads in series, the band's Q on the last, the others 0.707
+         * @enum {integer}
+         */
+        MixEQSlope: 12 | 48;
         /** @description new: -18 dB, 3:1, +0 dB */
         MixCompressor: {
             on: boolean;
@@ -12573,6 +13046,7 @@ export interface components {
                 db?: number;
                 q?: number;
                 on?: boolean;
+                slope?: components["schemas"]["MixEQSlope"];
             };
             reset?: boolean;
         } | {
@@ -12966,6 +13440,13 @@ export interface components {
             height?: number | null;
             /** @description from 1.112, a video: its own frame rate (Take.video.fps); Play and Send retime it to the board's fps, keeping its seconds; null otherwise */
             fps?: number | null;
+            /**
+             * Format: uuid
+             * @description from 1.168, a slow-mo fill version (Take.fill_of): its original
+             */
+            fill_of?: string;
+            /** @description from 1.168, with fill_of (Take.fill) */
+            fill?: components["schemas"]["FillKey"];
         };
         /** @description one run of a block (its run history) */
         MagicBlockRun: {
@@ -13193,6 +13674,13 @@ export interface components {
             greyed: {
                 [key: string]: string;
             };
+            /** @description from 1.167.1 (alpha.16 row 15): its length param in frames, so a client works out the clip a block runs as (the block's seconds × fps on this grid, capped at max: LTX 24, 9, 8, 321, a 13.4 s clip) and where a shot's frame panels land on it (each start × clip ÷ the frame's length when the clip is shorter); absent: its length is in seconds, or none */
+            frames?: {
+                fps: number;
+                min: number;
+                step: number;
+                max: number | null;
+            };
             /** @description the pack's declared GPU seconds per unit (`standard.seconds`) */
             seconds?: number | null;
             advanced: components["schemas"]["MagicParam"][];
@@ -13338,6 +13826,8 @@ export interface components {
             id: components["schemas"]["MagicId"];
             lane: components["schemas"]["MagicId"];
             kind: components["schemas"]["MagicKind"];
+            /** @description from 1.168, a video block: its Slow-mo model (absent: repeat) */
+            frames?: components["schemas"]["SlowmoFrames"];
             name: string;
             at: components["schemas"]["MagicFrames"];
             length: number;
@@ -13435,6 +13925,8 @@ export interface components {
             target: components["schemas"]["MagicTarget"];
             frames: number;
             duration_s: number;
+            /** @description from 1.168 (contracts/README.md, Slow-mo): each slowed video block's fill versions and own run, by block id */
+            fills?: components["schemas"]["SlowmoFills"];
             lanes: {
                 id: components["schemas"]["MagicId"];
                 name: string;
@@ -15261,6 +15753,28 @@ export interface operations {
             503: components["responses"]["Unavailable"];
         };
     };
+    studioStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description storage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Storage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
     studioListTakes: {
         parameters: {
             query?: {
@@ -15863,6 +16377,76 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioFill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FillRequest"];
+            };
+        };
+        responses: {
+            /** @description plan: true: the estimates, nothing run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillPlan"];
+                };
+            };
+            /** @description the fill run, queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Run"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioDeleteUnusedFills: {
+        parameters: {
+            query: {
+                unused: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillsDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
@@ -18230,6 +18814,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HostSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminStorageMeasure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["StorageMeasure"];
+            };
+        };
+        responses: {
+            /** @description asked */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageAsked"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminStorageClearCaches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageClear"];
+            };
+        };
+        responses: {
+            /** @description asked */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageAsked"];
                 };
             };
             401: components["responses"]["Unauthorized"];

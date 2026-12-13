@@ -36,6 +36,8 @@ SHUTDOWN = "the runner shut down during the run"
 STALLED = 70  # exit status after a stall
 SAVING = 2  # seconds an output upload runs before its progress says "saving"
 CONTENT_TYPES = {"wav": "audio/wav"}  # the contract's type (mimetypes says audio/x-wav)
+# API 1.170: a score's exports, by evt.run.output score field: (extension, content type)
+SCORE_FILES = {"midi": ("mid", "audio/midi"), "musicxml": ("musicxml", "application/vnd.recordare.musicxml+xml")}
 
 
 class Consumer:
@@ -145,7 +147,7 @@ class Consumer:
             log.info("run %s: running (seed %s)", run_id, ctx.seed)
 
             async def output(index: int, body: bytes, *, ext: str, poster=None, last=None, thumb=None, svg=None,
-                             score=None, **meta) -> None:  # fmt: skip
+                             score=None, state=None, **meta) -> None:  # fmt: skip
                 key = f"{data['output_prefix']}{index}.{ext}"
 
                 async def upload() -> None:
@@ -159,9 +161,18 @@ class Consumer:
                         await self.store.put(skey, svg, "image/svg+xml")
                         meta.update(format="svg", svg={"key": skey, "bytes": len(svg)})
                     if score is not None:  # API 1.162: <prefix><n>.abc first (README, YuE2 songs)
-                        akey, (abc, plan) = f"{data['output_prefix']}{index}.abc", score
+                        akey, (abc, plan, *files) = f"{data['output_prefix']}{index}.abc", score
                         await self.store.put(akey, abc, "text/plain; charset=utf-8")
                         meta["score"] = {"key": akey, "bytes": len(abc), "plan": plan}
+                        # API 1.170: its MIDI and MusicXML exports (README, ACE Music songs)
+                        for name, file in (files[0] if files else {}).items():
+                            fkey = f"{data['output_prefix']}{index}.{SCORE_FILES[name][0]}"
+                            await self.store.put(fkey, file, SCORE_FILES[name][1])
+                            meta["score"][name] = {"key": fkey, "bytes": len(file)}
+                    if state is not None:  # API 1.170: <prefix><n>.state.zip first (README, ACE Music songs)
+                        skey = f"{data['output_prefix']}{index}.state.zip"
+                        await self.store.put(skey, state, "application/zip")
+                        meta["state"] = {"key": skey, "bytes": len(state)}
                     # a video: its poster and last frame first, <prefix><n>.{poster,last}.png at the video's size
                     for name, png in (("poster", poster), ("last", last)):
                         if png is not None:

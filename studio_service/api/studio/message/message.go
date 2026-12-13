@@ -124,6 +124,8 @@ type Output struct {
 	Svg    *dto.SvgFile `json:"svg"`
 	// API 1.162, kind audio: the ABC score YuE2 planned it from, <output_prefix><index>.abc
 	Score *dto.ScoreFile `json:"score"`
+	// API 1.170, kind audio: an ACE Music song's Retake state, <output_prefix><index>.state.zip
+	State *dto.SideFile `json:"state"`
 }
 
 // Resolved is an output's resolved: "<node>.<param>" → the value the runner chose for "auto" (a predicted length).
@@ -498,6 +500,20 @@ const SubjectPluginKey = "runner.plugins.key."
 // SubjectFoldersCheck is a host's supervising runner's request/reply subject prefix (API 1.78):
 // runner.folders.check.<host> answers what each model folder path is there now.
 const SubjectFoldersCheck = "runner.folders.check."
+
+// SubjectStorage is a host's supervising runner's request/reply subject prefix (API 1.167): runner.storage.<host>
+// measures the host's disk use again, or clears its caches then measures; answered at once, worked in the background.
+const SubjectStorage = "runner.storage."
+
+// StorageRequest is req.runner.storage's request: action measure | clear.
+type StorageRequest struct {
+	Action string `json:"action"`
+}
+
+// StorageReply is its reply.
+type StorageReply struct {
+	Accepted bool `json:"accepted"`
+}
 
 // FoldersCheckRequest is req.runner.folders.check's request.
 type FoldersCheckRequest struct {

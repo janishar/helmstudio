@@ -369,12 +369,26 @@ stages:
     outputs: {video: Video, report: Text}
     reports: [report]
     params:
-      source: {type: media, label: Take, default: null, accepts: [video], max_s: 20, help: "The video take."}
-      width: {type: int, label: Width, default: 1280, min: 16, max: 2048, step: 8}
-      height: {type: int, label: Height, default: 736, min: 16, max: 2048, step: 8}
+      source: {type: media, label: Take, default: null, accepts: [video], help: "The video take."}
+      width: {type: int, label: Width, default: 1280, min: 16, max: 4096, step: 8}
+      height: {type: int, label: Height, default: 736, min: 16, max: 4096, step: 8}
       tiles: {type: enum, label: Tiles, default: "off", enum: ["off", "on"]}
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
     uses: []                      # with peak_gb: published, so studio's Upscale plan uses it (SeedVR2's formula is seedvr2's)
+    peak_gb: "0.01"
+  # Slow-mo (API 1.168, contracts/README.md Slow-mo; workflow echo-fill): the fake fill (fake.py fill)
+  fill:
+    title: Fill frames (fake)
+    help: "Fake fill: a still clip of `<model> <frames> frames` with exactly Frames frames at FPS (rounded), the source's size; Model stands for the real workflow's variant."
+    outputs: {video: Video}
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video], trim: true, max_s: 20, help: "The video take and its span."}
+      frames: {type: int, label: Frames, default: 240, min: 2, max: 9600}
+      fps: {type: float, label: FPS, default: 24, min: 1, max: 120, step: 0.001}
+      model: {type: enum, label: Model, default: rife, enum: [rife, gimm]}
+      fail: {type: bool, label: Fail, default: false, help: "Fail the run (the tests' Fill failed)."}
+      delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
+    uses: []
     peak_gb: "0.01"
   # Image to SVG (API 1.153, contracts/README.md Image to SVG; workflow echo-to-svg): the fake drawing (fake.py to_svg)
   to_svg:

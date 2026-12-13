@@ -29,7 +29,7 @@ var opFields = map[string][2][]string{
 	"remove":       {{"clip", "ripple"}, {"clip"}},
 	"lift":         {{"clip"}, {"clip"}},
 	"replace":      {{"clip", "take_id"}, {"clip", "take_id"}},
-	"set":          {{"clip", "gain_db", "mute", "off", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit"}, {"clip"}},
+	"set":          {{"clip", "gain_db", "mute", "off", "hold", "transition_in", "link", "fade_in", "fade_out", "crossfade", "speed", "fit", "frames"}, {"clip"}},
 	"add":          {{"take_ids", "track", "ids"}, {"take_ids"}},
 	"insert":       {{"at", "hold", "id"}, {"at", "hold"}},
 	"place":        {{"at", "hold", "id", "gap_id"}, {"at", "hold"}},
@@ -171,15 +171,18 @@ func checkOp(op timeline.Op) string {
 			}
 		}
 	}
-	for _, key := range []string{"fit", "speed"} { // 1.113: canvas's fit, set's fit and speed (null removes)
+	for _, key := range []string{"fit", "speed", "frames"} { // 1.113: canvas's fit, set's fit and speed (null removes); 1.168 frames
 		raw, ok := op.Set[key]
 		if !ok || string(raw) == "null" {
 			continue
 		}
 		var v string
 		allowed := timeline.Fits
-		if key == "speed" {
+		switch key {
+		case "speed":
 			allowed = []string{"fill"}
+		case "frames":
+			allowed = []string{"repeat", "rife", "gimm"}
 		}
 		if json.Unmarshal(raw, &v) != nil || !slices.Contains(allowed, v) {
 			return key + " must be one of " + strings.Join(allowed, ", ")
@@ -233,7 +236,7 @@ func checkOp(op timeline.Op) string {
 				if err = json.Unmarshal(raw, &v); err == nil && v != nil && (*v < 0 || *v > 10) {
 					return "crossfade must be seconds from 0 to 10"
 				}
-			case "speed", "fit": // 1.113: checked above
+			case "speed", "fit", "frames": // 1.113, 1.168: checked above
 			case "link":
 				if err = json.Unmarshal(raw, &c.Link); err == nil && !ClipID.MatchString(*c.Link) {
 					return "link must be 1-16 lowercase letters or digits"
@@ -321,17 +324,18 @@ type TimelineAgentClip struct {
 
 // TimelineAgentView is GET /timelines/{id}?view=agent.
 type TimelineAgentView struct {
-	ID        string                 `json:"id"`
-	Name      string                 `json:"name"`
-	Revision  int                    `json:"revision"`
-	Target    timeline.Target        `json:"target"`
-	DurationS float64                `json:"duration_s"`
-	Frames    int                    `json:"frames"`
-	Tracks    []timeline.AgentTrack  `json:"tracks"`
-	Clips     []TimelineAgentClip    `json:"clips"`
-	Links     map[string][]string    `json:"links"`             // 1.50
-	Markers   []timeline.AgentMarker `json:"markers"`           // 1.50
-	Ducking   *timeline.Ducking      `json:"ducking,omitempty"` // 1.106
+	ID        string                  `json:"id"`
+	Name      string                  `json:"name"`
+	Revision  int                     `json:"revision"`
+	Target    timeline.Target         `json:"target"`
+	DurationS float64                 `json:"duration_s"`
+	Frames    int                     `json:"frames"`
+	Tracks    []timeline.AgentTrack   `json:"tracks"`
+	Clips     []TimelineAgentClip     `json:"clips"`
+	Links     map[string][]string     `json:"links"`             // 1.50
+	Markers   []timeline.AgentMarker  `json:"markers"`           // 1.50
+	Ducking   *timeline.Ducking       `json:"ducking,omitempty"` // 1.106
+	Fills     map[string][]SlowmoFill `json:"fills,omitempty"`   // 1.168: Slow-mo
 }
 
 // TimelineFrame is POST /timelines/{id}/frame.

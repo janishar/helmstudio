@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "torch",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner torch 0.3.0",
+  "models": [
+    {
+      "id": "vfi-v1",
+      "family": "vfi",
+      "title": "Slow-mo",
+      "media": [
+        "video"
+      ],
+      "runtimes": [
+        {
+          "runtime": "torch",
+          "env": "torch",
+          "devices": [
+            "mps",
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "rife-4-25",
+          "presence": "present",
+          "bytes": 24649345,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "RIFE 4.25",
+          "dir": "RIFE",
+          "components": [
+            {
+              "component": "rife",
+              "from_variant": "rife-4-25",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 24636301
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 1.92,
+              "components": [
+                {
+                  "component": "rife",
+                  "variant": "rife-4-25",
+                  "precision": "fp16",
+                  "gb": 0.02
+                },
+                {
+                  "component": "gimm",
+                  "variant": "rife-4-25",
+                  "precision": "fp16",
+                  "gb": 0.0
+                },
+                {
+                  "component": "raft",
+                  "variant": "rife-4-25",
+                  "precision": "fp16",
+                  "gb": 0.0
+                }
+              ],
+              "planned_at": {
+                "mp": 0.4147,
+                "frames": 120
+              }
+            }
+          ]
+        },
+        {
+          "id": "gimm-r",
+          "presence": "missing",
+          "bytes": 0,
+          "precisions": [
+            "fp16"
+          ],
+          "title": "GIMM-VFI-R",
+          "dir": "GIMM-VFI",
+          "source": {
+            "repo": "GSean/GIMM-VFI",
+            "revision": "main",
+            "allow_patterns": [
+              "*gimmvfi_r_arb_lpips.pt",
+              "*raft-things.pth"
+            ],
+            "licence": "gimm",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 100416129
+          },
+          "components": [
+            {
+              "component": "gimm",
+              "from_variant": "gimm-r",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 0
+            },
+            {
+              "component": "raft",
+              "from_variant": "gimm-r",
+              "precisions": [
+                "fp16"
+              ],
+              "bytes": 0
+            }
+          ],
+          "memory": [
+            {
+              "precision": "fp16",
+              "peak_gb": 1.99,
+              "components": [
+                {
+                  "component": "rife",
+                  "variant": "gimm-r",
+                  "precision": "fp16",
+                  "gb": 0.0
+                },
+                {
+                  "component": "gimm",
+                  "variant": "gimm-r",
+                  "precision": "fp16",
+                  "gb": 0.07
+                },
+                {
+                  "component": "raft",
+                  "variant": "gimm-r",
+                  "precision": "fp16",
+                  "gb": 0.02
+                }
+              ],
+              "planned_at": {
+                "mp": 0.4147,
+                "frames": 120
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

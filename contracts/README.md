@@ -4,6 +4,12 @@ The single source for everything that crosses a service boundary ([docs/plan/13-
 section 17.8). Change the contract first, then the services. Services never import each other; each generates or
 copies what it needs from here into its `gen/` (`make gen`) and commits it.
 
+API 1.169.0 (alpha.16, merged 2026-12-13) holds 1.167.1 (keyframe `frames`, alpha.11), 1.168.0 (plan 79, feat/slowmo) and
+1.169.0 (plan 80, feat/assistant-bg): the branches were cut before 1.167.1, but a minor bump over a patch needs no new
+number, so the merged contract keeps 1.169.0.
+API 1.170.0 (plan 81, ACE Music Flash, feat/ace-music-flash) was merged on top of it the same day; 1.171.0 is plan 82
+(Export's upscalers, feat/export-upscalers).
+
 | File | What |
 |---|---|
 | `openapi.yaml` | OpenAPI 3.1: the public HTTP API behind Kong — `/v1/studio/*` (studio_service), `/files/*` (files_service), `/auth/*` (auth_service, tag `auth`, `x-status: built`) |
@@ -42,6 +48,7 @@ copies what it needs from here into its `gen/` (`make gen`) and commits it.
 | `messages/req.runner.unload.schema.json` | NATS request/reply studio's dispatcher → a runner (not enveloped): unload the named components now, reply what was freed and what remains (Two envs on one host: the hand-over) |
 | `messages/req.runner.plugins.key.schema.json` | (API 1.73) NATS request/reply studio → a host's supervising runner (not enveloped): a plugin's key from its file in `~/.helm` (Plugins: a key from its host) |
 | `messages/req.runner.folders.check.schema.json` | (API 1.78) NATS request/reply studio → a host's supervising runner (not enveloped): what each model folder path is on that host now (Model folders) |
+| `messages/req.runner.storage.schema.json` | (API 1.167) NATS request/reply studio → a host's supervising runner (not enveloped): measure the host's disk use again, or clear its caches (Storage) |
 | `messages/defs.schema.json` | shared definitions (uuid, object keys, seq, host/env names, the workflow graph, param values: `inputValue` with `imageRef` / `loraRef`, `resolvedValue` with `image` / `lora`) |
 | `registry.schema.json` | KV values: `$defs/nodes`, `$defs/workflows`, `$defs/models` (with a family's `loraBlock`), `$defs/loras`, `$defs/looks`, (API 1.30) `$defs/voices` (bucket `registry`), `$defs/host` (bucket `hosts`), (API 1.16) `$defs/settings` (bucket `host_settings`, key `<host>`: Hosts admin) and `$defs/pin`, (API 1.15) `$defs/custom` (key `pipelines.engine.custom`: the registered custom nodes) |
 | `fixtures/{messages,registry}/` | `<name>.valid[.N].json` must pass, `<name>.invalid[.N].json` must fail (request/reply: `<type>.{request,reply}.…`) |
@@ -1536,10 +1543,11 @@ canvas in the same Run (board docs/mock/Upscale.dc.html frame 4).
 - **Tools**: `upscale`'s `board {board_id, revision, block}` posts the block route (size canvas by default), the
   same card; `edit_board`'s and `try_board_edit`'s canvas op `draft` and block op `draft`. helm mcp the same.
 
-## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; normative)
+## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; from API 1.171 plan 82, owner 2026-12-13 "Approve, build"; normative)
 
-A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale them
-first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
+A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale** card
+(before 1.171 the switch Upscale them first; boards docs/mock/Upscale.dc.html frames 3C and 5E,
+docs/mock/RedesignTimelinePipelinesDeep.dc.html T1c-a to T1c-d).
 
 - **Upscale…** (`clip.upscale`, after Revoice… on a V1 video clip with a take; greyed `Turned off`, `No Upscale
   model: Models`, `At canvas size` when the take is already the canvas's size or bigger on both sides) opens the
@@ -1549,25 +1557,132 @@ first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
   toast `Upscaled · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one
   back), never a silent replace. `replace` takes, besides the slot's `alternatives` and a revoice of the clip's own
   take, an upscale of it: a take whose `upscale_of` fact is the clip's `take_id` (`TimelineTake.upscale_of`: a take
-  made by an upscale workflow, `upscale` or `echo-upscale`, from that take; check_timeline.py `made_from`).
+  made by an upscale workflow, `upscale`, from 1.171 `realesrgan-upscale` and `pipersr-upscale`, or `echo-upscale`, from that take; check_timeline.py `made_from`).
+- **The choices** (from 1.171; `UpscaleModel`, labels in the popup's order): **Auto** (`auto`, export only), **Off**
+  (no `upscale`), **Fast** (`anime`), **Sharp** (`general`), **Natural** (`natural`), **Best** (`3b`; `7b` by the
+  API and tools only). The take route and the `upscale` tool take `anime`, `general` and `natural` too (any length,
+  up to 4096 a side: `Over 4096 a side`; `Over 20 s`, `Over 2048 a side` and `tiles` stay SeedVR2's); the Upscale
+  dialog (Upscale… on a take, a shot, a clip) and Magic's Draft, then upscale keep SeedVR2's 3B and 7B only.
+  - **The realesrgan family** (`fixtures/registry/realesrgan.{nodes,workflows,models}.valid.json`, the torch runner's
+    `packs/realesrgan`, devices mps and cuda): `realesrgan/model` (variants `anime`: realesr-animevideov3, and
+    `general`: realesr-general-x4v3; both in dir `Real-ESRGAN`, each one file fetched by URL from the v0.2.5.0 GitHub
+    release with its SHA-256: registry `source_url`; licence `realesrgan`, BSD-3-Clause, not asked to accept) and
+    `realesrgan/upscale` (`source` media `[video]`, any length; `width`, `height` 16-4096 in steps of 8 → `video`,
+    `report`; phases `load`, `upscale`, `mux`; peak_gb `0.6 + 2.3 × output MP`, measured): the ×4 model frame by frame in
+    batches, then an antialiased bicubic resize to the size. Workflow `realesrgan-upscale`.
+  - **The pipersr family** (`fixtures/registry/pipersr.*.valid.json`, the native runner's `packs/pipersr`, device
+    mps only, so it is published only on a Mac): `pipersr/model` (variant `natural`, dir `PiperSR-2x`, Hub
+    `ModelPiper/PiperSR-2x` at 7bc566a63a11ae63f71b90d57f3c4280802ce444, its video 720p Core ML model only: a frame
+    bigger than 1280×720 goes through it in overlapping tiles of that size; licence `pipersr`, CC BY 4.0, not asked to accept) and `pipersr/upscale` (as realesrgan's; peak_gb 0.5):
+    PiperSR 2× on the Apple Neural Engine (a Swift Core ML caller, `.cpuAndNeuralEngine`), then lanczos to the size.
+    Only its weights are used (its AGPL-3.0 code is not). Credit, wherever Natural is named (its popup row's title,
+    the pack's licence on Models, NOTICE, the docs' credits): **Powered by PiperSR from ModelPiper —
+    https://modelpiper.com**. Workflow `pipersr-upscale`.
+  - The fake `echo/upscale` (`echo-upscale`) stands in for every choice where none of its model's is published
+    (any length, up to 4096 a side). A workflow with a `realesrgan/upscale` or `pipersr/upscale` node is never a
+    "Use in…" offer, as SeedVR2's.
+  - **Estimates** (idle GPU; frames and in_MP the take's): anime `5 + frames × in_MP / (0.5 × 19)` s, general
+    `5 + frames × in_MP / (0.5 × 12)`, natural `5 + frames / 14` up to a 1280×720 take, `× in_MP / 0.92` above;
+    SeedVR2 as in Upscale.
+- **The output size**: the export's `settings.size` fitted to the sequence (`sequence`, and no settings: the
+  canvas). Before 1.171 the canvas.
 - **The export plan's `below_canvas`** (always sent): each V1 clip, on and not offline, whose take is a video smaller
-  than the canvas on a side (not `Already … or bigger` at the canvas) and up to 20 s: `{clip, take_id, width,
-  height, seconds}` (the take's size; `seconds` the upscale's estimate to the canvas with the request's
-  `upscale.model`, else 3B). The plan itself is unchanged: those clips are still fitted when exported as they are.
-- **Upscale them first** (the export request's `upscale {model}`; the dialog's switch, on by default when
-  `below_canvas` is not empty, its time `~16 min` the sum): studio plans each clip's upscale at the canvas (a
-  refusal is 422 `Shot <n>: <why>`, 409 for no runner or no Upscale model), starts one run each in the sequence's
-  session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true, runs: [{clip,
-  run_id}]}` (not sent to a runner; never swept as silent). When the last run succeeds (the projector, in its status
-  transaction) each clip still holding the take it was upscaled from gets its upscale by `replace` in one revision
-  (studio's write, Undo-able: undo goes back before it), then the job is planned and sent at that revision
-  (`waiting: false`). A run that fails or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`);
-  cancelling a waiting job ends it at once (its runs go on and their takes stay). With `below_canvas` empty,
-  `upscale` changes nothing.
+  than the output size on a side, any length (before 1.171: the canvas, up to 20 s): `{clip, take_id, width, height,
+  seconds, model}` (the take's size; `model` the asked `upscale.model`, Auto's pick for this clip when `auto` or no
+  `upscale`; `seconds` its estimate to the output size at that model). Its warning chip: `3 shots below 1920×1080 ›`.
+- **The plan's `upscales`** (from 1.171, always sent): the popup's rows `[{model, seconds, reason}]` in order `auto`,
+  `anime`, `general`, `natural`, `3b` (Off has no row, no time): `seconds` the sum of the `below_canvas` clips'
+  estimates at that model (`auto`: each clip at its own pick); `reason` null when it can run, else the greyed row's
+  words: `Mac only` (natural: no live Mac runner publishes `pipersr-upscale`), `Shot <n> over 20 s` (3b: the first
+  below-size clip over 20 s), `Over 2048 a side` (3b: the output size past 2048), `No Upscale model: Models` (the
+  model's weights are present on no live host). `auto` is greyed only when every other row is. Every row is 0 s and
+  null when `below_canvas` is empty.
+- **Auto's rule**, per clip, from its take's `made_with.workflow_id` family: `ltx` and `code` → `anime`; anything else
+  (minimax-h3, uploads, other video) → `natural` where it can run, else `general`. A greyed choice is never Auto's
+  pick (`anime` greyed: `natural`, else `general`; both greyed with `natural`: `3b` when it can run, else `anime`).
+- **Upscale** (the export request's `upscale {model}`; the card's popup, the last pick remembered, first time Auto):
+  studio plans each clip's upscale at its own model to the output size, the take's aspect kept, snapped to 8 (the
+  export's fit does the rest; a ratio above the model's own scale is one model pass, then a resize). A greyed choice
+  is refused with its reason (409 `Natural is Mac only`, `No Upscale model: Models`; 422 `Shot <n> over 20 s`, `Over
+  2048 a side`); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner). Studio starts one run each
+  in the sequence's session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true,
+  runs: [{clip, run_id, model}]}` (`model` as asked, `auto` included; each run's own `model`; not sent to a runner;
+  never swept as silent). When the last run succeeds (the projector, in its status transaction) each clip still
+  holding the take it was upscaled from gets its upscale by `replace` in one revision (studio's write, Undo-able:
+  undo goes back before it), then the job is planned and sent at that revision (`waiting: false`). A run that fails
+  or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`). With `below_canvas` empty, `upscale`
+  changes nothing.
+- **Stop** (from 1.171): cancelling a waiting job ends it and cancels its upscale runs not yet done (queued or
+  running; the run cancel) in the same transaction; finished runs and their takes stay. Before 1.171 the runs went on.
+- **Off** (no `upscale`), and every export's fit from 1.171: ffmpeg `scale` with `flags=lanczos` (accurate_rnd,
+  bitexact and the colour matrix kept, as bicubic had them), followed by `unsharp=5:5:0.6:5:5:0` only on a clip whose
+  picture is scaled up; before 1.171 `flags=bicubic`. Magic's bake (`FitSteps`) stays bicubic.
 - **Magic's Send, then Export** is that same dialog on the sent sequence.
 - **Tools**: `upscale`'s `timeline {timeline_id}` (size canvas the sequence's; then `edit_timeline`'s `replace
-  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
-  (tools/actions.json, on clip).
+  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp; from 1.171 `auto`, `anime`,
+  `general`, `natural`, `3b`, `7b`; omit = Off). Menu id `clip.upscale` (tools/actions.json, on clip).
+
+## Slow-mo (API 1.168; alpha.16 row 9, plan 79, board docs/mock/SlowmoFill.dc.html; owner 2026-12-13 "Approve, build"; normative)
+
+A slowed video clip's new frames made by a frame-interpolation model instead of repeated: **RIFE** 4.25 (the
+default) or **GIMM-VFI**-R (Best). What a clip plays is a **fill version**: a hidden take rendered from the clip's
+original take. The original always stays the clip's `take_id`; every fill renders from it, so fills never stack.
+
+- **The key** (`frames`, on a V1 video clip and a video block; `SlowmoFrames` `repeat | rife | gimm`, repeat stored
+  as absent). A Timeline clip keeps it only while it is slowed (`speed: fill`, rate (out − in) ÷ hold < 1, compared
+  in frames): normalize drops it on a V1 video clip that is not (a drag back to 1×, `speed: null`, a faster fill: the
+  original plays, nothing deleted) and it is `frames_clip` on any other clip; the `set` op that sets it on a V1 video
+  clip it leaves not slowed is the edit error `frames_clip`. Split, trim, roll, slide and replace carry it as they
+  carry `speed`. A Magic block: on a video block only (else 422 `blocks[<i>]: frames is for video blocks`); it plays a
+  fill only while its fill rate (its shown take's seconds ÷ its own) is below 1; an edit that leaves it at or above 1
+drops it, as the Timeline's normalize does. Send carries it onto the V1 clip.
+- **A fill version** is a take made by a fill workflow (`fill`, the vfi pack's; the fake `echo-fill`): `fill_of` its
+  original (the stage's `source`) and `fill` its key `{model, in, out, frames, fps}`: the source span in..out
+  rendered to exactly `frames` frames at `fps`, video only (no sound: the clip's sound stays the original's, retimed
+  as before). Frame k is at source time `in + k × (out − in) ÷ frames`, made from the two source frames around it at
+  t between (both models take any t). Hidden from `GET /v1/studio/takes` (the Gallery's grid); counted under takes
+  in Storage; listed in the answers below. A workflow with a `vfi/fill` or `echo/fill` node runs only through Slow-mo:
+  never a "Use in…" offer, never listed in `GET /v1/studio/workflows` (as Upscale's).
+- **The clip's key**: Timeline `{frames, in, out, frames: rnd(hold × fps), fps}` (the sequence's fps); Magic `{frames,
+  0, the shown take's duration, the block's length in frames, the board's fps}`. A clip **plays** the newest ready
+  fill version of its take whose key matches its own exactly (model, frames, and in, out and fps within 1 ms);
+  none → repeated frames.
+- **The run** (an ordinary run of the fill workflow, so the queue, progress and Stop are today's): after a sequence
+  or board write is stored (`edits`, the whole document, undo, redo, restore, Send), studio starts one for each clip
+  or block with a model in `frames` whose key has no ready version, no queued or running run and no failed run
+  (Try again is the route below; an `edits` op that names a model in `frames` again also tries a failed key again);
+  in the sequence's or board's session. A span over 20 s or a model that cannot run starts nothing (the clip plays
+  repeated frames). A dry run (`dry_run`) adds a warning per run it would start: `<clip or block id>: slow-mo RIFE
+  renders 240 frames, ~20 s`. **Stop** (`POST /v1/studio/runs/{id}/cancel`, any cancel) of a fill run puts the clips
+  and blocks it rendered for back on Original (`frames` removed, a studio revision), unless a ready version of its
+  key already plays. A fill version is not a source: the route and the runs refuse it (`Not a video`).
+- **Answers**: `Timeline.fills` and `MagicBoard.fills` (SlowmoFills, by clip or block id): for each V1 video clip
+  or video block with a take (slowed or not, so Delete unused stays reachable), every fill version of its take
+  (newest first) with `{take_id, run_id, model, rate, in, out, frames, fps, state (ready | waiting | running |
+  failed), progress, error, current, used, uses, bytes}` and, while slowed, its own run while it waits, runs or
+  failed; `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
+- **The route** `POST /v1/studio/takes/{take_id}/fill` FillRequest `{model, in, out, frames, fps, plan, timeline_id
+  | board_id}`: with `plan: true` → 200 FillPlan `{frames, models: [rife, gimm]}`, each `{model, seconds, peak_gb,
+  present, reason}` (`Not downloaded`, `Runner off` (GIMM-VFI is vendored since the merge into alpha.16, 2026-12-13); null
+  when it can run); without → 202 Run. 404, 409 and 422 as
+  openapi says (`Not a video`, `Over 20 s`, `Not slower: frames must be more than the span's own`).
+- **Estimates** (fitted to plan 79's P0 on the M5 Pro, a 5 s 960×512 span at 0.5× and 0.38×): RIFE `1 + 0.035 × MP ×
+  frames` s, peak `0.5 + 1.3 × MP` GB; GIMM-VFI `10 + 1.6 × MP × frames` s, peak `2 + 14 × MP` GB (MP of the take's
+  own size, frames the version's). The vfi stage's `peak_gb` is GIMM's (it cannot see the variant).
+- **Delete**: a fill version deletes as a take (`DELETE /v1/studio/takes/{take_id}`); in the same transaction every
+  clip and block that played it and has no other ready version of its key goes back to Original (`frames` removed,
+  a studio revision of each sequence and board). Deleting an **original** deletes its fill versions with it.
+  **Delete unused**: `DELETE /v1/studio/takes/{take_id}/fills?unused=true`
+  on the original soft-deletes each of its fill versions no clip or block plays → `{deleted, bytes}`.
+- **Export** reads a ready fill version 1:1 for the clip's picture (no retime, no fps resampling), the sound from the
+  original as before; a clip whose fill is not ready exports repeated frames.
+- **Tools**: `edit_timeline` / `try_timeline_edit` `set {clip, speed: "fill", hold, frames}`; `edit_board` /
+  `try_board_edit` block `set {frames}`; `delete_take {take_id}` on a fill version and `delete_take {take_id:
+  <original>, unused_fills: true}` (Delete unused → `{deleted: n, bytes}`). `show_timeline` and `show_board` list
+  `fills`. helm mcp the same.
+- **Menus** (tools/actions.json ids `clip.slowmo.*`, `block.slowmo.*`): Slow-mo › Original, each version (`RIFE ·
+  0.5×`, ticked when current), Fill again…, Delete version…, Delete unused…; greyed `Not slowed`, `Not a video`,
+  `Over 20 s`.
 
 ## Code shots (API 1.136; plan 59 phase 1, owner 2026-12-06 "plan the feature", board docs/mock/CodeShots.dc.html; normative)
 
@@ -4081,7 +4196,10 @@ never in an image, the object store or the Hugging Face cache. Host property, ma
 
 **model.yaml additions** (runner_service packs; the runner publishes them in `<host>.<env>.models`): top-level
 `media` (`[image]`, `[video, audio]`); per variant `title` and `source {repo, revision, allow_patterns, licence,
-must_accept, gated, bytes?}` (absent: not downloadable); licence texts in the pack's `licences/<id>.md`.
+must_accept, gated, bytes?}` (absent: not downloadable); licence texts in the pack's `licences/<id>.md` From API 1.171
+(plan 82) a `source` may instead be one pinned file by URL, `{url, sha256, bytes, licence}` (registry `source_url`:
+https only, no token, never asked to accept): the download checks free space, streams it into `<dir>/<the URL's last
+segment>`, fails `network` past `bytes` and `hash_mismatch` when its SHA-256 differs; presence checks it as a Hub file's.
 
 **What a runner publishes** (registry.schema.json): the models key gains `licences [{id, title, url?, text}]`, per model
 `media`, `runtimes [{runtime, env}]` (every runtime of the pack), per variant `title`, `dir`, `source`, `components
@@ -4309,7 +4427,10 @@ studio or the web.
   params; the same values and add-ons as `addons`): while that input is wired, or that rows param holds a row, its
   list **replaces** the value's `addons` list (several such names: their lists together). MiniMax H3's generate runs
   Ref2VA with any reference (`refs`, `videos`, `audios`), so `lora: turbo` needs `turbo` (Turbo LoRA) without one and
-  `turbo_ref` (Turbo Ref LoRA) with one. The run check (step 2b) adds, for each node that is not bypassed, the add-ons
+  `turbo_ref` (Turbo Ref LoRA) with one. From 1.166.1 (alpha.16) LTX's `ltx/model` `precision`: `bf16` and `int4`
+  need `bf16_files` (the bf16 transformers and text encoder, which a download no longer fetches: the int8 files load
+  only at int8; `variants` distilled, dev), so the model popup, the Quality and Low memory presets and Magic's
+  Advanced grey them `bf16 files not downloaded` and the run check refuses them, as below. The run check (step 2b) adds, for each node that is not bypassed, the add-ons
   its params' resolved values ask for on the resolved graph (a param left out: its default), checked and worded as the
   node's own `addons` (`generate: Turbo LoRA not downloaded on host gcp`; with a reference `generate: Turbo Ref LoRA
   not downloaded on any live host for env native`); POST /v1/studio/runs/plan answers it as `reason`, Run on (a run set
@@ -4419,6 +4540,34 @@ Owner, 2026-12-09: "do we have the feature where i tun of a model and its option
   `revoked_at`); keys are made only on the server with `auth apikey <client>` (the board's command and "Shown once"),
   so the web calls no create. A revoked key is refused within 60 s (Kong caches a valid verdict that long per
   worker). No personal user keys: helm sends its client key plus the user's token (plan 17.3).
+
+## Storage (API 1.167; alpha.16 row 2, plan 78, board docs/mock/Storage.dc.html; owner 2026-12-13 "approved"; normative)
+
+- **Who measures**: the host's supervising runner (RUNNER_PLUGINS on, one per host) puts `storage` on its hosts key
+  (`$defs/host` `storage`): measured at start and on `req.runner.storage` (`runner.storage.<host>`, `{action: measure |
+  clear}`, answered at once `{accepted: true}`, the work in a background thread, never the run loop). While a measure
+  runs `measuring` is true and only the parts already counted are present (disks first, then caches and app, then
+  models); a measure asked while one runs is folded into it. Every key write (10 s) carries the latest value.
+- **How**: sizes are allocated bytes (`st_blocks × 512`, so the VM disk counts what it holds, not its cap). Folder
+  walks use `lstat` and never follow a symlink; a top-level model folder that is a link (or holds links) is counted
+  on its target's volume, once; a link whose target is missing (a drive unplugged) is `connected: false` with the
+  models key's last `bytes`. A walk stops at a time limit (what it counted so far stands). Disks: each volume holding a
+  models folder, the cache or the app, the system volume first, named `This Mac` on macOS, `/Volumes/<X>` → X.
+- **Models**: each top-level folder of each models folder is matched to a published model (variant) by its files; LoRA
+  folders count as helmstudio's; the rest is `other` ("Not helmstudio's": shown to admins, never deleted from
+  Storage). `~/.cache/huggingface` is not counted (shared with other tools).
+- **Caches**: RUNNER_CACHE without the model hashes: `loras` (the LoRA copies) and `downloads` (hf-xet leftovers).
+  `clear` deletes exactly those (a LoRA the running run holds is kept), never a model file or a hash, then measures.
+- **App** (the Mac app only): `HELMSTUDIO_HOME` (its `envs`), the VM disk (`HELMSTUDIO_VM`) and the bundle
+  (`HELMSTUDIO_APP`), passed by the desktop app to its native runner; absent elsewhere. Takes and the database live in
+  the VM there, so studio shows the VM net of them (`HostStorage.app.bytes`, the first host only).
+- **The read** (`GET /v1/studio/storage`): everyone gets their own takes by kind (row-level security; an admin every
+  user's), with `deleted` only when soft-deleted takes wait for the sweep. Admins also get `database_bytes` and
+  `hosts` (macOS first, then by name; takes and the database belong to the first). Nothing is measured by a read.
+- **The admin's asks**: `POST /v1/studio/admin/storage/measure` (`host` or every host with a report) and
+  `.../clear-caches` (`host`) are 202 once the runner answered (5 s), else 503 `<host> is offline`. The page measures
+  on open when `measured_at` is over an hour old, and on Measure. The Assistant and helm mcp: `storage` (the read) and,
+  for admins, `clear_caches` (a delete card first in the Assistant).
 
 ## Import (API 1.16, M5a; plan 06-platform 9.3; normative)
 
@@ -4851,8 +5000,22 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
 - **The take**: title = `settings.name`, else the sequence's name; the projector takes the key from the result
   (`export.mov` is video/quicktime: the settings' `container`, or ProRes before 1.142). A browser cannot play ProRes: the Gallery shows its poster.
 - **Tools**: `export_timeline` (the Assistant from 1.140, no card: ffmpeg only; and helm mcp) takes `settings`; the
-  Assistant's refuses `upscale` and `out` (helm mcp only).
+  Assistant's refuses `out` (helm mcp only), and before 1.171 `upscale`.
 - Phase 2 (not in 1.140): audio only, saved presets, PCM, MP3, ProRes 4444.
+
+### Timeline: Save to (API 1.171; plan 82 section 9, owner 2026-12-13 "Approve, build", board RedesignTimelinePipelinesDeep #t1c-e; normative)
+
+- **Request**: `TimelineExportCreate.save` `gallery` (absent: a take, as before) or `download` (the file only). The
+  plan ignores it. The job stores it (`MediaJob.save`, exports only).
+- **Download**: the projector makes the take as for Gallery but already deleted (`deleted_at` = now, in the same
+  transaction), so the take sweep removes its objects and row after `Grace` (1 h); no new table or sweep. The job keeps
+  `take_id` null and, once it succeeded, `url`: the file, signed from its stored key, for that hour (then the GET
+  answers without `url`). The Gallery, search and pickers never list it.
+- **The web**: the dialog's foot Seg Gallery · Download (title "Save to"), last pick in the browser, first time
+  Gallery; on success the browser saves `url` (named after the file name field); done "Downloaded", size · mode,
+  Again (the file again while `url` lasts), Close.
+- **Tools**: `export_timeline.save` (tools/catalog.json). helm mcp: `download` needs `out` (refused `download needs out`), it saves the url's file there; the Assistant refuses `download` (`save download is helm mcp only`: no
+  browser to save to).
 
 ### Media jobs (cmd.media.job; the model-job path, for users)
 
@@ -4949,6 +5112,7 @@ Numbers in fixtures compare by value (1 = 1.0).
 | `speed_range` | (1.113) a fill clip's rate outside 0.25-4 (V1 frames, audio samples) |
 | `fit_clip` | (1.113) a `fit` on an audio-track clip or an empty slot |
 | `detach_track` | (1.115) a `detach` op on a clip not on V1 (an edit error, as `lift_track`) |
+| `frames_clip` | (1.168) `frames` (rife or gimm) on a clip that is not a V1 video clip; as the `set` op's edit error, on a V1 video clip that the op leaves not slowed (no `speed: fill` or rate ≥ 1) |
 
 - **Shot numbers** (from 1.29): a V1 clip's `number` (the board's "Shot 4 · birches"). Normalize keeps it as
   written on V1 and drops it on an audio track; studio alone gives numbers, when it stores a revision (every write,
@@ -5026,8 +5190,8 @@ Numbers in fixtures compare by value (1 = 1.0).
   name?, color?}` puts one (a known id is replaced whole), `remove_marker {id}` (`unknown_marker`). An edit that
   leaves one past the end is refused (`marker_past_end`).
 - **Snapping** (`snap_point`): a dragged edge or audio clip start lands on the nearest **cut** (0 and every clip's start
-  and end on every track, the dragged clip's own excluded; a tie: the earlier cut) when it is within 6 screen pixels
-  (`|cut − t| × px_per_s ≤ 6`), else on its frame. Moving a V1 clip reorders by midpoint (`drop_index`: the count of
+  and end on every track, the dragged clip's own excluded; a tie: the earlier cut) when it is within 8 screen pixels
+  (`|cut − t| × px_per_s ≤ 8`; 6 before 1.166.1), else on its frame. Moving a V1 clip reorders by midpoint (`drop_index`: the count of
   other clips whose midpoint is before the dragged one's, in frames). Interaction constants (the old element): trim
   handle 7 px, drag starts after 3 px; keys `[` / `]` trim a frame (shift: reverse), Alt+arrows move, Delete removes,
   Cmd+Z / Shift+Cmd+Z undo / redo, Space plays, arrows step a frame (shift: 1 s). From 1.50 (plan 23): the playhead,
@@ -5684,7 +5848,10 @@ creature, a vehicle, a crowd, a sign, an effect, or your own pictures of a perso
     the frame's words, panel 1's camera and action, then each later panel as timed words (`At 1.5 s, close: the bus
     lights fill the glass.`).
   - **Keyframes**: every Film panel a keyframe row at its start (the 0.1 s grid, at most the clip's last frame), the
-    prompt as First and last frame's. Sheets never reach it.
+    prompt as First and last frame's. Sheets never reach it. From 1.167.1 (alpha.16 rows 14, 15) a clip shorter than
+    the frame (the model's length cap, or its frames grid; Time Fill stretches it) scales every start by clip ÷ frame
+    length, in the rows, the prompt's times and `reads` alike (a 28 s frame of 4 panels on LTX's 13.4 s: 0, 3.3, 6.6,
+    10 s), so none is dropped; `MagicModel.frames` gives clients the grid to show the same times.
   - Its inputs hash includes the frame's words, its assets' first sheet takes and notes, and each panel's length,
     words and take in its set (not the other set's), so a redraw or a retime turns it out of date.
 - **A panel as a frame**: a pick `{block, part: "panel", panel: "p3"}` (refs, `first`, `last`) is that panel's Film
@@ -6236,7 +6403,9 @@ engine, the render (media job `mix`), stems and Send come in later phases.
   document's takes by id (title, signed url, sound class, seconds, a song's sections); `duration_s` its last clip's end.
 - **The document** (`MixDoc`): `tracks[]` in order (at most **16**), each with `clips[]` (a take from `in` to `out`
   seconds playing from `at`, its level and fades), `gain_db`, `pan` (-100 to 100), `mute`, `solo`, a `stem` part and a
-  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (8 bands from 1.158),
+  `colour`, and its effects, each absent (no chip value) or set with `on` (Bypass): `eq` (8 bands from 1.158; from 1.166
+  a cut's `slope` 12 | 48 dB/oct, absent 12, 48 four 12 dB biquads in series with the band's Q on the last, the
+  others 0.707, live and in the render),
   `compressor`, `delay` (`time_ms`, or `note` synced to `bpm`), `limiter`; from 1.158 its `out` (a group; absent: the
   master) and `sends` (by FX bus id; the old `reverb` send); `automation` lanes (points `{t, v}`) `volume`, `pan`,
   `delay`, `send:<fx bus>`; `buses[]` (from 1.158; Mixer: buses); `master` (`gain_db`, `lufs` −14, −16, −9 or null
@@ -6376,7 +6545,8 @@ bus before is FX 1 "Reverb" on every mix.
   over what it has, another type from its defaults), `bus_move {id, by}`, `bus_delete {id}` (a group's tracks and
   groups go to its own out; an FX bus's sends and send lanes go), `route {tracks: [track or group ids], to: group |
   null}` (Group selected: `bus_add` then `route` in one call), `send {from, bus, set: {on, send_db, pre} | null}`,
-  `eq {track: track, group, FX bus or master, set?: {on} | null, band?: 1-8, band_set?, reset?}`; `compressor`,
+  `eq {track: track, group, FX bus or master, set?: {on} | null, band?: 1-8, band_set? (from 1.166 with `slope`),
+  reset?}`; `compressor`,
   `delay`, `limiter` take a group; `automation` a group or FX bus. Summaries: `Snare → Drums`, `Vocals send to Hall
   −18.0 dB pre-fader`, `New FX bus Wide (Chorus)`, `New group Drums`, `Vocals EQ band 5 Bell 350 Hz −3 dB`.
   `MixDiff.buses` by id.
@@ -6594,6 +6764,51 @@ change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by Sh
   (read only); `render_score {take_id, abc, plan?}` → the `Run` (the generate card first; over helm mcp at once,
   `wait_run` waits for its take, as split_stems). `regenerate_part`'s `variant` gains `yue2`. `run_workflow` runs the three
   workflows as any (`use` puts a take in Source).
+
+## ACE Music songs (API 1.170; alpha.16 row 11, plan 81, board docs/mock/AceMusic.dc.html; normative)
+
+ACE Music V1 Flash writes a whole song from a description and lyrics: a plan (tempo, key, metre, length), an ABC
+score when Score first is on, then the music, 48 kHz stereo, up to 10 min (owner, 2026-12-13: "Approve, build"; plan
+81's decisions). The `ace-music` family on the mlx env (a `flash-cuda` variant declared on torch, untested). Four
+workflows (registry, no schema change): `ace-music` (a song; Create's default song model: its standard block carries
+`default`, MiniMax Music 3's no longer does), `ace-music-cover` (`action` Cover), `ace-music-retake` (`action`
+Retake), `ace-music-score` (`action` Edit score, as `yue2-score`).
+
+- **The score** (`Take.score`, as YuE2 songs): a take made with Score first on, every cover, score render and Retake
+  keeps its ABC as `<output_prefix><index>.abc` (`plan` `full`: two voices, chords). From 1.170 the runner also writes
+  its exports when the score converts (the same two-voice dialect YuE2 checks): `<output_prefix><index>.mid` (a
+  Standard MIDI File, type 1, `audio/midi`) and `<output_prefix><index>.musicxml` (MusicXML 4.0 partwise,
+  uncompressed, `application/vnd.recordare.musicxml+xml`; notes and rests, chord symbols stay in the ABC), named in
+  `evt.run.output` `score.midi` and `score.musicxml` `{key, bytes}`. `Take.score.midi` and `.musicxml` are
+  `TakeScoreFile {url, bytes}`, signed; absent when the score did not convert. The sweep deletes them with the take.
+  Downloads read the signed URLs; nothing converts on request.
+- **Retake state** (`evt.run.output` `state {key, bytes}`, kind audio only): every ACE Music take keeps upstream's
+  session state (a zip of `state.npz`: options, token cursor, latents; and `events.jsonl`) as
+  `<output_prefix><index>.state.zip` under `u/<owner_id>/`, beside the WAV, never in a message. Studio keeps it in
+  `takes.state`, never serves it, and the sweep deletes it with the take. A take with a state is an ACE Music take.
+  The runner finds it again from the run's Source alone: the Source's key with `.wav` replaced by `.state.zip`. It
+  rebuilds upstream's raw PCM from the Source's WAV (the take is that PCM at 16 bits, so the kept start repeats the
+  take's samples).
+- **`ace-music-retake`**: `retake.source` an ACE Music take, `retake.keep_s` the seconds kept (0 to the take's length;
+  upstream cuts on its 0.08 s frame, rounded down) or `retake.keep_bars` (> 0: the score's opening bars, whole line
+  groups; a take without a score fails `No score`), a new seed; the take's own description and lyrics. POST …/runs
+  with a Source take that has no Retake state (another model's, an upload) is 422 `ACE Music takes only`.
+  "Use in…" (`GET …/takes/{id}/uses`) offers it only on a take with a Retake state. Its take is a new take beside
+  the source (parents the source), not a version.
+- **`ace-music-cover`**: `transcribe.source` any audio take up to 10 min (POST …/runs: 422 `Source over 10:00`);
+  an ACE Music take's own score and lyrics (empty Lyrics take them), else SheetSage2's score (YuE2's Covers add-on and
+  envs/sheetsage, checked in the run: `Covers not downloaded: Models`). Published on every mlx runner, the Mac app's
+  too, which covers ACE Music takes only (no envs/sheetsage); its transcribe node lists no `addons`.
+  `POST …/takes/{id}/use` into it fills `song.lyrics` with the words the source sang (as `yue2-cover`'s
+  `compose.lyrics`).
+- **`ace-music-score`**: `score.source` the take and `score.abc` its edited ABC (the same 422s as `yue2-score`:
+  `Score empty`, `Score over 64 KB`); its first stage checks the ABC (`Bar 12: 5 beats`) and sings it with the take's
+  own description and lyrics. `POST …/takes/{id}/score` on an ACE Music take (a Retake state) runs it: the take's
+  own description, lyrics, instrumental and sampling, `ScoreRender.seed` (absent: the take's own; -1 a new one;
+  `plan` ignored); its take is a new take beside the source, not a version (YuE2's stays a version). `get_score` and
+  `render_score` read and render ACE Music takes the same way.
+- **Refusal in the run**: description and lyrics together over 4,096 characters fail the run `Description + lyrics
+  over 4,096` (upstream's limit).
 
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 
@@ -6923,6 +7138,31 @@ A per-chat switch: safe steps run without asking, up to the admin's caps; the re
   generation's cancels its runs (a 409, already ended, is fine), waits until each has ended and deletes all their
   takes; a saved item's deletes it. An `asks` action shows
   its card with `asks` as the waiting line. Stop ends the turn as before.
+
+### Assistant: background runs (API 1.169; plan 80, board docs/mock/AssistantBackground.dc.html, owner 2026-12-13: "Approve, build"; normative)
+
+Waiting on a run never holds the chat: the run goes on, the chat is free, its end comes back.
+
+- **Stop is instant.** Stop drops the `await` in flight in the tab: it answers `still_running` at once (the run is not
+  touched), the rest of the batch is `did_not_run`, the turn ends at its next step.
+- **To the background.** The tab's `await` on a run waits at most 20 s; past that, at once with `background` true,
+  on Stop, or when the user sends a message while it waits, it answers `still_running` with `result {run_id,
+  background: true}` (and `progress`, 0..1, when known; `stopped: true` on Stop). Jobs, downloads, exports and media keep the 10 min wait.
+- **The watch.** Studio's `results` for an `await` (`what: run`) answered `still_running` adds the run to the chat's
+  `assistant_runs` (once per run) and an entry of kind `run` (`AssistantRunCard`, state `running`, title the await's
+  `title`, else the workflow's), keyed `run:<run_id>`. `AssistantThread.running` counts them. A stopped turn's
+  watch, or one whose result has `stopped`, is `stopped`.
+- **Its end.** In the transaction that makes the run terminal, the watch and its entry change (state, `take_ids`,
+  `took_s`, `error`; `at` moves to now, so the card shows where it ended), sent on the chat's events. Then: Auto on
+  and not stopped → a `cmd.assistant.turn` with input `run_done` (every ended watch not yet read), at once when the
+  chat is idle, else when its turn ends (steers first); otherwise the card's `continue` is true and POST
+  `…/messages` `{kind: continue, run_id}` starts that turn (409 `the chat is busy`, 409 `nothing to continue`, 404
+  a run the chat does not watch). A turn takes the oldest 16; the rest wait for the next. A `message` input (also one
+  made from steers) carries the ended runs not yet read as `runs`. A watch is read once it went in a turn.
+- **Pipelines.** `run_done` and `runs` reach the model as data lines (`Run <id> (<title>) ended: <status>, takes …`),
+  never as the user's words. A `still_running` result with `background` tells it the run goes on and its end comes
+  back: one line, never await it again in that turn.
+- **helm mcp:** no change (`wait_run` answers `still_running` after its `timeout_s`).
 
 ### Assistant: shot list (API 1.69; alpha.2 items 28 and 29, owner 2026-11-25; Assistant board frame 18, owner approved; normative)
 

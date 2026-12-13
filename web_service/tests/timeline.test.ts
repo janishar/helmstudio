@@ -16,6 +16,9 @@ import frameSpeed from "../../contracts/fixtures/timelines/frame-at.speed.json";
 // 1.115: Detach sound and Turn off
 import editsDetach from "../../contracts/fixtures/timelines/edits.detach.json";
 import frameOff from "../../contracts/fixtures/timelines/frame-at.off.json";
+// 1.168: Slow-mo
+import normalizeFrames from "../../contracts/fixtures/timelines/normalize.frames.json";
+import editsFrames from "../../contracts/fixtures/timelines/edits.frames.json";
 import {
   Grid,
   apply,
@@ -99,6 +102,12 @@ run("normalize, speed (1.113)", normalizeSpeed as unknown as Fx, (c, takes) =>
 );
 run("frame-at, speed (1.113)", frameSpeed as unknown as Fx, (c, takes) =>
   frameAt(c.document as Doc, c.frame as number, takes),
+);
+run("normalize, frames (1.168)", normalizeFrames as unknown as Fx, (c, takes) =>
+  normalize(c.document as Doc, takes, c.previous as Doc | undefined),
+);
+run("edits, frames (1.168)", editsFrames as unknown as Fx, (c, takes) =>
+  apply(c.document as Doc, c.op as Op, takes),
 );
 
 run("edits, detach and off (1.115)", editsDetach as unknown as Fx, (c, takes) =>

@@ -118,7 +118,27 @@ export type Act = {
   regen: (mode: RegenMode, clips: string[], span: { from: number; to: number } | null) => void;
   /** the tracks' zoom: Zoom out, Zoom in, Fit (the Timeline's items) */
   zoom: Item[];
+  /** Snapping (N; alpha.16 row 3): the player bar's magnet, its key and the ruler menu's item */
+  snapping: MenuItem;
 };
+
+/** The Snapping item: the magnet's button, N and the ruler menu share it (the Timeline's ruler.snapping). */
+export const snapItem = (on: boolean, toggle: () => void): MenuItem => ({
+  id: "ruler.snapping",
+  label: "Snapping",
+  keys: "N",
+  checked: on,
+  onPick: toggle,
+});
+
+/** The ruler and an empty lane (board MX11): Snapping, then Zoom in, Zoom out, Fit. */
+export const rulerMenu = (a: Act): Item[] => [
+  a.snapping,
+  "-",
+  ...["zoom.in", "zoom.out", "zoom.fit"].flatMap((id) =>
+    a.zoom.filter((i) => i && i !== "-" && i.id === id),
+  ),
+];
 
 /** The Inspector (right) and the console (bottom), shown or hidden (board MX9, like Timeline's side panel). */
 export type Panels = {
@@ -1058,6 +1078,7 @@ export function mixerMenu(a: Act, on: string): { title: string; items: Item[] } 
   if (on === "master") return { title: "Master", items: masterMenu(a) };
   if (on === "selection") return { title: "Selection", items: selectionMenu(a) };
   if (on === "range") return a.range ? { title: "Range", items: rangeMenu(a) } : null;
+  if (on === "ruler") return { title: "Ruler", items: rulerMenu(a) };
   if (kind === "section") {
     const s = a.doc.sections.find((s) => s.id === x);
     return s ? { title: s.name, items: sectionMenu(a, s) } : null;

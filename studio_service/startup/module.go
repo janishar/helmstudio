@@ -44,6 +44,7 @@ type Module struct {
 	providerKeyWrite studio.ProviderKeyWriteAsk                                 // pipelines.providers.key.write (API 1.52)
 	pluginKey        studio.PluginKeyAsk                                        // runner.plugins.key.<host> (API 1.73)
 	foldersCheck     studio.FoldersCheckAsk                                     // runner.folders.check.<host> (API 1.78)
+	storageAsk       studio.StorageAsk                                          // runner.storage.<host> (API 1.167)
 	judgeTest        studio.JudgeTestAsk                                        // pipelines.judge.test (API 1.28)
 	assistantMemory  studio.AssistantMemoryAsk                                  // pipelines.assistant.memory (API 1.44)
 	assistantCache   studio.AssistantCacheAsk                                   // pipelines.assistant.cache (API 1.66)
@@ -99,6 +100,7 @@ func (m *Module) Controllers() []micro.Controller {
 	service.SetProviderKeyWrite(m.providerKeyWrite)
 	service.SetPluginKey(m.pluginKey)
 	service.SetFoldersCheck(m.foldersCheck)
+	service.SetStorageAsk(m.storageAsk)
 	service.SetJudgeTest(m.judgeTest)
 	service.SetLookup(m.lookup)
 	service.SetModelOps(m.purge, m.putSettings)
@@ -111,6 +113,7 @@ func (m *Module) Controllers() []micro.Controller {
 	galleryService.SetMeasure(func(ctx context.Context, owner string, ids []string) string {
 		return studio.MeasureFacts(ctx, m.db, m.registry, owner, ids)
 	})
+	galleryService.SetDeleted(service.FillDeleted) // API 1.168: a Slow-mo fill version's clips back to their original
 	api := []micro.Controller{
 		studio.NewController(service, m.recheck, m.shutdown),
 		gallery.NewController(galleryService),

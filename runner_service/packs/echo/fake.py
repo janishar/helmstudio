@@ -513,6 +513,20 @@ def upscale(ctx, params: dict, inputs: dict) -> dict:
                       "stream": mp4.stream(w, h, fps)}}  # fmt: skip
 
 
+def fill(ctx, params: dict, inputs: dict) -> dict:
+    """The fake Slow-mo fill (contracts/README.md, Slow-mo): a still clip of `<model> <frames> frames` with exactly
+    `frames` frames at the rate asked (whole), at the source's size when it is on the 16 px grid, else 256x144."""
+    src, frames, fps = params["source"], int(params["frames"]), max(1, round(params["fps"]))
+    _steps(ctx, params)
+    if params["fail"]:
+        raise RunError("Out of memory")
+    w, h = src.get("width") or 256, src.get("height") or 144
+    w, h = (w, h) if w % 16 == 0 and h % 16 == 0 else (256, 144)
+    poster = draw(f"{params['model']} {frames} frames", w, h)
+    return {"video": {"mp4": mp4.mp4(poster, frames, fps), "poster": poster, "last": poster, "frames": frames,
+                      "fps": fps, "has_audio": True, "stream": mp4.stream(w, h, fps)}}  # fmt: skip
+
+
 def to_svg(ctx, params: dict, inputs: dict) -> dict:
     """The fake To SVG (contracts/README.md, Image to SVG): the take's mean colour as a rectangle, a white circle and
     `<w>x<h>` as text, an SVG at the take's size; the report as the real one's."""

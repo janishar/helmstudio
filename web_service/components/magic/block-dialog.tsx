@@ -782,7 +782,7 @@ function Body({
               </div>
               <div className="flex min-h-0 grow flex-col gap-1.5 overflow-y-auto">
                 {tab === "takes" && (
-                  <div className="grid grid-cols-3 gap-2" role="list" aria-label="Takes">
+                  <div className="grid grid-cols-5 gap-2" role="list" aria-label="Takes">
                     {/* a Code shot at its stills has no take running yet (frame 3) */}
                     {(code?.step === "wait" ? [] : running).map((t) => (
                       <div key={t.id} className="nr" role="listitem">
@@ -805,7 +805,7 @@ function Body({
                           role="listitem"
                           aria-label={label}
                           title={label}
-                          className={`tk relative grid aspect-video place-items-center overflow-hidden rounded-field bg-s3 bg-cover bg-center ${picked === id ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
+                          className={`tk relative grid aspect-video place-items-center overflow-hidden rounded-field bg-s3 bg-contain bg-center bg-no-repeat bg-origin-content p-[2px] ${picked === id ? "shadow-[0_0_0_2px_var(--a1)]" : ""}`}
                           style={sound ? undefined : { backgroundImage: t.art }}
                           aria-current={picked === id}
                           onClick={() => setPicked(id)}

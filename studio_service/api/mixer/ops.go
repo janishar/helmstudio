@@ -724,7 +724,10 @@ func opEQ(d *Doc, f fields) string {
 	}
 	b := &e.Bands[*f.Band-1]
 	why = applySet(f.BandSet, map[string]setter{"type": val(&b.Type), "hz": val(&b.Hz), "db": val(&b.DB), "q": val(&b.Q),
-		"on": val(&b.On)})
+		"on": val(&b.On), "slope": val(&b.Slope)})
+	if b.Slope == 12 {
+		b.Slope = 0 // 12 is the default: stored absent
+	}
 	return strings.Replace(why, "set", "band_set", 1)
 }
 

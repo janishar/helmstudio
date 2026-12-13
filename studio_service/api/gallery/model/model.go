@@ -39,6 +39,7 @@ type Take struct {
 	Code        json.RawMessage // API 1.137: a code shot's {style, dim, writer, tokens, run_id} or null (CodeCol)
 	Svg         json.RawMessage // API 1.153: an SVG take's {key, bytes} (its .svg; Key is the PNG poster) or null
 	Score       json.RawMessage // API 1.162: a YuE2 take's {key, bytes, plan} (its .abc) or null
+	Retake      bool            // API 1.170: it keeps a Retake state (takes.state): an ACE Music take
 }
 
 // TakeCols are the columns Take scans, in order, from takes aliased t.
@@ -47,7 +48,7 @@ const TakeCols = `t.id::text, t.kind, t.source, t.title, t.key, t.content_type, 
 	coalesce((SELECT array_agg(p.parent_id::text ORDER BY p.idx) FROM take_parents p
 		JOIN takes pt ON pt.id = p.parent_id AND pt.deleted_at IS NULL WHERE p.take_id = t.id), '{}'),
 	t.batch_id::text, t.video, t.legacy, t.frame_of, t.export, t.audio, t.source_map, t.thumb, t.tool, t.sound,
-	t.stack_id::text, ` + PlaceCol + `, ` + CodeCol + `, t.svg, t.score`
+	t.stack_id::text, ` + PlaceCol + `, ` + CodeCol + `, t.svg, t.score, t.state IS NOT NULL`
 
 // CodeCol is a code shot take's Take.code from takes aliased t (API 1.137): its run's style, dim, writer and tokens
 // (plan 59 phase 6: and its sound, absent when off).

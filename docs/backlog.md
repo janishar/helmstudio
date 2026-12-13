@@ -290,8 +290,13 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   (plan 75 frames 8, 8a, 8b, 8g; 2c redrawn). The artifacts connector in that session could not see them ("not found";
   another account): reconnect it to the owner's account, then publish every docs/design-system and docs/mock file
   changed since then.
+- 2026-12-12: the Design System is synced (version 1797068994-87db: every docs/design-system file changed since alpha.14,
+  CaptionEditor added; owner: "also update the artifact design"). The boards canvas is still behind: it predates the
+  Mixer, Ideogram and Waveform boards (last published 2026-12-01).
 
 ## LTX-2.5 int8 on Hugging Face (owner, 2026-12-11: "move ltx huggingface upload to backlog")
+
+**Done 2026-12-13:** uploaded to Janishar/LTX-2.5-int8 @ c5af43fa (gated auto); the pack downloads it (alpha.16, plan 72 §8).
 
 - Upload our three LTX-2.5 int8 files (plan 72; distilled and dev transformers 24.6 GB each, Gemma text encoder 16 GB,
   on the T9 in ltx-2.5/) to a gated repo (users accept the LTX-2 Community License first), with LICENSE, NOTICE and a
@@ -308,3 +313,34 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - Add with it (owner asked, 2026-12-11): zoom in Create's player and the full-screen media viewer (pinch, cmd-scroll,
   - / +) and follow (while zoomed and playing, the waveform scrolls under a fixed centre playhead); about 6-8 h more,
   board frames first.
+
+## Back up media and the database to another drive (owner, 2026-12-12: "in backlog add option to take backup on media and database to another drive")
+
+- An option (Settings, and the Mac app's menu) to back up the takes' media and the database to a folder the user picks,
+  for example an external drive: a full copy first, then only what changed; a restore from it. On the Mac app both live
+  on the VM's data disk (12 GB today, up to 60 GB). Not planned yet.
+
+## Universal player (owner, 2026-12-13: "do 2 and put 4 in backlog")
+
+- From alpha.16 row 4: Universal player: a take (audio or video) keeps playing when you leave its screen (Create, Gallery, Mixer, Magic, Timeline): a small player bar (title, play/pause, seek, close; a video as a mini picture) stays across screens until stopped or another plays (alpha.15 row 9; owner, 2026-12-10: "add a universal play if i play and move away that should play in background both video and audio")
+
+## Delete, export and import a project (owner, 2026-12-13: "add this feature in backlog")
+
+- Owner's words: "option is to delete sessions create, timeline, magic, mixer basically any creation part which will also
+  remove all the assets from the disk, export option that download a project with structure with assets of that session.
+  import that recreated that as it was. deletion with a confirmation dialog, import option in a session reject if not
+  maching create in timeline lets say and message where to import this".
+- **Delete:** any creation (a Create session, a Timeline sequence, a Magic board, a Mixer mix) deleted together with every
+  take and file it alone uses, so the disk space comes back; a confirmation dialog (what goes, the size, not undoable);
+  takes another creation still uses are kept.
+- **Export:** one download (an archive) of a creation: its structure (the doc, revisions as needed) and every take and
+  file it uses, in a folder layout.
+- **Import:** the archive recreates the creation exactly as it was (takes, refs, settings). Import sits in each kind's
+  own screen; an archive of another kind is refused with where it goes (e.g. a Create session imported in Timeline:
+  "A Create session · import it in Create").
+- Not planned yet: needs a board first (the delete confirm, the export and import entries, the refusal), and links to
+  Storage (plan 78) and the backup item above.
+
+- **Fill loading on every route** (owner, 2026-12-13: "what about showing loadin in next redu?", then "okay leave we wil see it later"): a slow-mo fill started outside the board's own edit (a forced new version, the fill route) showed no "Waiting" on the board's shot; every fill run tied to a clip or block should show its loading state on the board and the timeline.
+
+- **Slow-mo "Delete unused" misses replaced versions** (found 2026-12-13 on the owner's "delete the unused ghosted fills after the redo"): studio counts every fill version with the same model, span and frame count as "used", so an older version replaced by a newer one is never removed by Delete unused (it deleted 0 of 21); only the version a clip plays (the newest ready one) should count.

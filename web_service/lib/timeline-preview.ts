@@ -43,6 +43,10 @@ export class Preview {
   /** API 1.112: how a picture take fills the stage (CSS object-fit), from 1.113 with the clip's own fit; absent:
    * contain, the whole picture */
   fitOf: ((take: string, own?: Fit) => "cover" | "contain") | null = null;
+  /** API 1.168 (Slow-mo): a slowed clip's ready fill version by clip id and the source second it starts at (the
+   * Timeline's: the clip's in; Magic's: 0, a whole take): its picture plays from it at 1×, its sound from the take at
+   * the clip's rate (as Export reads them) */
+  fills: Record<string, { take: string; from: number }> = {};
 
   constructor(
     private stage: HTMLElement,
@@ -57,7 +61,10 @@ export class Preview {
     this.urls = urls;
     this.g = new Grid(doc.target);
     const keep = new Set(doc.tracks.flatMap((t) => t.clips.map((c) => keyOf(c))));
-    for (const [k, e] of this.els) if (!keep.has(k)) this.drop(k, e);
+    // a fill clip's elements are its key + ":fill:<version>" / ":snd": kept too, else every setDoc (each board read,
+    // each re-render while playing) dropped and remade them: the player went black and jumped (owner 2026-12-13)
+    for (const [k, e] of this.els)
+      if (!keep.has(k.replace(/:(fill:[^:]*|snd)$/, ""))) this.drop(k, e);
     if (this.frame > doc.frames) this.frame = doc.frames;
     this.apply(!this.playing);
   }
@@ -164,6 +171,25 @@ export class Preview {
     const keys = new Set<string>();
     for (const [id, w] of want) {
       const { c, ti } = byId.get(id)!;
+      const fill = ti === 0 && c.speed === "fill" ? this.fills[id] : undefined;
+      if (fill) {
+        // 1.168: the fill version's frame for source time t is (t − in) ÷ rate, frame for frame
+        const r = w.rate ?? 1;
+        // keyed by the version too: a newer version gets its own element (the old one goes below)
+        const fk = `${keyOf(c)}:fill:${fill.take}`;
+        const pic = this.ensureOf(fk, fill.take, "video");
+        if (pic) {
+          keys.add(fk);
+          const t = w.t === null ? null : (w.t - fill.from) / r;
+          this.show(pic, { ...w, t, rate: 1, gain: 0 }, parked);
+        }
+        const snd = this.ensureOf(`${keyOf(c)}:snd`, c.take_id!, "audio");
+        if (snd) {
+          keys.add(`${keyOf(c)}:snd`);
+          this.show(snd, w, parked);
+        }
+        continue;
+      }
       const e = this.ensure(c, ti);
       if (!e) continue;
       keys.add(keyOf(c));
@@ -181,6 +207,7 @@ export class Preview {
       keys.add(k);
       this.park(e, c.in ?? 0);
     }
+    // ponytail: a fill clip ahead parks its take, not its fill version; park the version too if the cut lags
     for (const [k, e] of this.els) if (!keys.has(k)) this.drop(k, e);
   }
 
@@ -223,13 +250,16 @@ export class Preview {
 
   /** The element a clip plays in, made when first needed; null for a take this browser cannot play. */
   private ensure(c: Norm["tracks"][number]["clips"][number], ti: number): Entry | null {
-    const k = keyOf(c);
+    const kind = ti > 0 ? "audio" : kindOf(c, this.takes) === "image" ? "image" : "video";
+    return this.ensureOf(keyOf(c), c.take_id!, kind);
+  }
+
+  /** The element `k` plays `take` in as `kind`, made when first needed. */
+  private ensureOf(k: string, take: string, kind: Entry["kind"]): Entry | null {
     const have = this.els.get(k);
     if (have) return have;
-    const take = c.take_id!;
     const url = this.urls[take];
     if (!url || this.unplayable.has(take)) return null;
-    const kind = ti > 0 ? "audio" : kindOf(c, this.takes) === "image" ? "image" : "video";
     const el = document.createElement(kind === "image" ? "img" : kind);
     // black behind its own letterbox: a picture behind the stage (the Magic player's still) showed round a fitted clip
     el.className = "absolute inset-0 size-full bg-black object-contain";

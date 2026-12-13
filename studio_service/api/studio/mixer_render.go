@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,7 @@ import (
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
 
+	"github.com/helmstudio/studio_service/api/gallery"
 	gallerydto "github.com/helmstudio/studio_service/api/gallery/dto"
 	"github.com/helmstudio/studio_service/api/mixer"
 	"github.com/helmstudio/studio_service/api/studio/dto"
@@ -48,7 +50,8 @@ func mixPrefix(job mediaRow) string {
 	return common.OwnerPrefix(job.OwnerID) + "mixes/" + job.ID + "/"
 }
 
-// mediaDTO is a job as answered: a mix's stems with their ZIP signed once made; a send's or takes' stem takes.
+// mediaDTO is a job as answered: a mix's stems with their ZIP signed once made; a send's or takes' stem takes; from
+// API 1.171 a downloaded export's file.
 func (s *Service) mediaDTO(r mediaRow) dto.MediaJob {
 	out := r.dto()
 	if r.Kind == "mix" && r.Status == "succeeded" && (deref(r.Mode) == "send" || deref(r.Mode) == "takes") {
@@ -57,6 +60,14 @@ func (s *Service) mediaDTO(r mediaRow) dto.MediaJob {
 	if r.Kind == "mix" && deref(r.Mode) == "stems" && r.Status == "succeeded" && s.signer != nil {
 		url := s.signer.Sign(mixPrefix(r) + "stems.zip")
 		out.URL = &url
+	}
+	// API 1.171 Save to download: the export's file while its deleted take keeps it (gallery.Grace)
+	if r.Kind == "export" && deref(r.Save) == "download" && r.Status == "succeeded" && r.FinishedAt != nil && s.signer != nil {
+		if until := r.FinishedAt.Add(gallery.Grace); time.Now().Before(until) {
+			file, _, _ := exportFile(r)
+			url := s.signer.SignUntil(exportPrefix(r)+file, until)
+			out.URL = &url
+		}
 	}
 	return out
 }
