@@ -10690,6 +10690,7 @@ components:
           properties:
             model: {$ref: '#/components/schemas/ExportUpscaleModel'}
         settings: {$ref: '#/components/schemas/ExportSettings'}
+        save: {type: string, enum: [gallery, download], description: 'from 1.170 (plan 82 section 9), export only (plan: ignored), Save to: absent = gallery (a take, as before); download: no take is kept: the succeeded job hands back `url` (the file, signed) and `take_id` null; its take is made already deleted, so the file is swept after an hour (contracts/README.md, Timeline: Save to)'}
     ExportSettings:
       type: object
       additionalProperties: false
@@ -10845,7 +10846,8 @@ components:
         timeline_id: {type: [string, 'null'], format: uuid, description: 'export: the sequence; from 1.149 a mix''s send: the sequence it made, once it succeeded'}
         revision: {type: [integer, 'null'], minimum: 1, description: 'export: the revision exported; from 1.149 mix: the mix revision rendered'}
         mix_id: {type: string, format: uuid, description: 'from 1.149, mix only (absent otherwise): the mix'}
-        url: {type: string, description: 'from 1.149, a mix''s stems once it succeeded (absent otherwise): stems.zip, signed'}
+        url: {type: string, description: 'from 1.149, a mix''s stems once it succeeded (absent otherwise): stems.zip, signed; from 1.170 an export with save `download` once it succeeded: the file, signed (for about an hour)'}
+        save: {type: string, enum: [gallery, download], description: 'from 1.170, export only (absent otherwise): its Save to (TimelineExportCreate.save)'}
         take_ids: {type: array, items: {type: string, format: uuid}, description: 'from 1.154, a mix''s send or takes once it succeeded (absent otherwise): the stem takes, in track order'}
         source_take_id: {type: [string, 'null'], format: uuid, description: 'frame: the video take; from 1.79 mux: the audio take; from 1.131 audio: the audio take it converts'}
         video_take_id: {type: [string, 'null'], format: uuid, description: 'from 1.79, mux only (absent otherwise): the video take whose picture it keeps'}
@@ -10877,7 +10879,7 @@ components:
             - {type: object, required: [frames, total], properties: {frames: {type: integer, minimum: 0}, total: {type: integer, minimum: 1}}}
             - {type: 'null'}
           description: 'export: frames written of the sequence''s frames (a succeeded export: all of them); from 1.163 mix: seconds rendered of its passes'' seconds (frames/total is the share done); null before the first progress and for other jobs'
-        take_id: {type: [string, 'null'], format: uuid, description: 'succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export; a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)'}
+        take_id: {type: [string, 'null'], format: uuid, description: 'succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export (from 1.170 null for save `download`); a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)'}
         failure:
           oneOf:
             - {type: object, required: [class, detail], properties: {class: {type: string, enum: [input, invalid, ffmpeg, verify, internal, host_lost], description: 'from 1.18 host_lost: its host stopped responding (contracts/README.md, Several hosts: host loss); export again: another live host is chosen'}, detail: {type: string}}}

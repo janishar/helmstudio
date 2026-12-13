@@ -4932,8 +4932,22 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
 - **The take**: title = `settings.name`, else the sequence's name; the projector takes the key from the result
   (`export.mov` is video/quicktime: the settings' `container`, or ProRes before 1.142). A browser cannot play ProRes: the Gallery shows its poster.
 - **Tools**: `export_timeline` (the Assistant from 1.140, no card: ffmpeg only; and helm mcp) takes `settings`; the
-  Assistant's refuses `upscale` and `out` (helm mcp only).
+  Assistant's refuses `out` (helm mcp only), and before 1.170 `upscale`.
 - Phase 2 (not in 1.140): audio only, saved presets, PCM, MP3, ProRes 4444.
+
+### Timeline: Save to (API 1.170; plan 82 section 9, owner 2026-12-13 "Approve, build", board RedesignTimelinePipelinesDeep #t1c-e; normative)
+
+- **Request**: `TimelineExportCreate.save` `gallery` (absent: a take, as before) or `download` (the file only). The
+  plan ignores it. The job stores it (`MediaJob.save`, exports only).
+- **Download**: the projector makes the take as for Gallery but already deleted (`deleted_at` = now, in the same
+  transaction), so the take sweep removes its objects and row after `Grace` (1 h); no new table or sweep. The job keeps
+  `take_id` null and, once it succeeded, `url`: the file, signed from its stored key, for that hour (then the GET
+  answers without `url`). The Gallery, search and pickers never list it.
+- **The web**: the dialog's foot Seg Gallery · Download (title "Save to"), last pick in the browser, first time
+  Gallery; on success the browser saves `url` (named after the file name field); done "Downloaded", size · mode,
+  Again (the file again while `url` lasts), Close.
+- **Tools**: `export_timeline.save` (tools/catalog.json). helm mcp: `download` needs `out` (refused `download needs out`), it saves the url's file there; the Assistant refuses `download` (`save download is helm mcp only`: no
+  browser to save to).
 
 ### Media jobs (cmd.media.job; the model-job path, for users)
 
