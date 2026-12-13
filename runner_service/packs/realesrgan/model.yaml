@@ -1,0 +1,64 @@
+# Real-ESRGAN (plan 82, API 1.171, contracts/README.md "Upscale: the Timeline and Export"): Export's Fast (anime video
+# model) and Sharp (general model). Our own SRVGGNetCompact in torch.py (BSD-3, licences/srvgg_arch.LICENSE) on the
+# torch env: no package of its own. The stage loads its 2-5 MB weights itself (`uses: []`). Generates exactly the
+# canonical realesrgan fixtures (contracts/fixtures/registry/realesrgan.*.valid.json; tests/test_realesrgan.py).
+id: realesrgan-v1
+family: realesrgan
+title: Real-ESRGAN (Upscale)
+media: [video]
+runtimes:
+  torch: {env: torch, devices: [mps, cuda]}   # MPS measured; CUDA untested (plan 82, backlog)
+licences:
+  realesrgan: {title: "Real-ESRGAN: BSD-3-Clause", url: https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE}
+model:
+  help: "Real-ESRGAN, 4x then scaled to the size. Fast (anime video model): best on drawn and LTX shots. Sharp (general model): sharpest, can halo."
+  variant: {label: Model}
+  precision:
+    label: Precision
+    default: fp16
+    help: "Not a choice."
+variants:
+  # xinntao/Real-ESRGAN release v0.2.5.0 (no official Hub copy): one pinned file each, by URL (API 1.171 source_url)
+  anime:
+    dir: Real-ESRGAN
+    title: Fast
+    source: {url: "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-animevideov3.pth",
+             sha256: b8a8376811077954d82ca3fcf476f1ac3da3e8a68a4f4d71363008000a18b75d, bytes: 2504012,
+             licence: realesrgan}
+    files: {net: realesr-animevideov3.pth}
+  general:
+    dir: Real-ESRGAN
+    title: Sharp
+    source: {url: "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth",
+             sha256: 8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292, bytes: 4885111,
+             licence: realesrgan}
+    files: {net: realesr-general-x4v3.pth}
+# memory plans (core/registry.py): a 5 s 1080p take
+plan_media:
+  video: {width: 1920, height: 1080, frames: 120, fps: 24, duration_s: 5, has_audio: true}
+# presence, bytes and downloads only: the stage loads it (torch.py)
+components:
+  net: {files: realesr-animevideov3.pth, dtype: stored, precision: [fp16]}
+stages:
+  upscale:
+    title: Upscale
+    component: whole model
+    help: "Makes the video bigger frame by frame (Real-ESRGAN 4x, then scaled to the size), its aspect kept; the sound is copied back as it is. Any length."
+    uses: []
+    inputs: {model: Model}
+    outputs: {video: Video, report: Text}
+    reports: [report]
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video], help: "The video take."}
+      width: {type: int, label: Width, default: 1920, min: 16, max: 4096, step: 8,
+              help: "The new width (studio keeps the take's aspect)."}
+      height: {type: int, label: Height, default: 1080, min: 16, max: 4096, step: 8,
+               help: "The new height."}
+    phases: [{id: load, label: Load model}, {id: upscale, label: Upscale}, {id: mux, label: Sound}]
+    # measured (plan 82, MPS driver memory, batches of 8 at 2x): 1.12 GB at 0.49 MP out, 5.06 at 1.97, 8.52 at 3.69
+    peak_gb: "0.6 + 2.3 * width * height / 1e6"
+
+# The assistant's recipes (API 1.71): the Assistant uses the upscale tool, not this workflow
+recipes:
+  - {name: upscale-default, title: Upscale (defaults), workflow: realesrgan-upscale,
+     params: {model.variant: anime}, note: "Fast (anime video model): LTX and drawn shots. Studio sets the size from the take's aspect (the upscale tool)."}

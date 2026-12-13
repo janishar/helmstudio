@@ -1,0 +1,33 @@
+{
+  "id": "realesrgan-upscale",
+  "title": "Upscale",
+  "family": "realesrgan",
+  "env": "torch",
+  "media": "video",
+  "nodes": {
+    "model": {
+      "kind": "realesrgan/model",
+      "params": {
+        "variant": "anime",
+        "precision": "fp16"
+      }
+    },
+    "upscale": {
+      "kind": "realesrgan/upscale",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null,
+        "width": 1920,
+        "height": 1080
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "upscale.video"
+      }
+    }
+  }
+}

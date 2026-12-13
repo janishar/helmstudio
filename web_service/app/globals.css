@@ -5950,15 +5950,7 @@ li:is(:hover, :focus-within) > .tmore,
   white-space: nowrap;
 }
 
-/* API 1.124 (plan 48 phase 2; Upscale frame 4A): the Canvas dialog's Draft, then upscale: its switch row and the time
-   line */
-.upsw {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  font-weight: 500;
-}
+/* API 1.124 (plan 48 phase 2; Upscale frame 4A): the Canvas dialog's Draft, then upscale: the time line */
 .upsave {
   display: flex;
   flex-wrap: wrap;
@@ -6221,9 +6213,6 @@ li:is(:hover, :focus-within) > .tmore,
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
   color: var(--t1);
   text-align: left;
-}
-.xset .sc.wide {
-  grid-column: span 2;
 }
 .xset .sc:hover {
   background: var(--s2);

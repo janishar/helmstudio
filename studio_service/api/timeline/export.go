@@ -444,13 +444,40 @@ func pictureSteps(tg Target, fit, rate string, stream *Stream) []string {
 			rng = "pc"
 		}
 	}
-	flags := fmt.Sprintf("flags=bicubic+accurate_rnd+bitexact:in_color_matrix=%s:in_range=%s:out_color_matrix=bt709:out_range=tv", matrix, rng)
-	return append(FitFilter(fit, tg.Width, tg.Height, flags),
+	// 1.171 (plan 82): lanczos, and a light luma unsharp right after the scale on a picture made bigger
+	flags := fmt.Sprintf("flags=lanczos+accurate_rnd+bitexact:in_color_matrix=%s:in_range=%s:out_color_matrix=bt709:out_range=tv", matrix, rng)
+	steps := FitFilter(fit, tg.Width, tg.Height, flags)
+	if stream != nil && scaledUp(fit, stream.Width, stream.Height, tg.Width, tg.Height) {
+		steps = slices.Insert(steps, 1, Unsharp)
+	}
+	return append(steps,
 		"setsar=1", "fps="+rate, "format=yuv420p",
 		// every chain on one timebase: xfade refuses two sides counting in different units after a concat
 		"settb=AVTB",
 		// the frames carry their colour: videotoolbox writes its own VUI and drops primaries and transfer
 		"setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709")
+}
+
+// Unsharp follows the fit's scale on a clip scaled up (1.171, plan 82): 5×5 luma at 0.6, chroma untouched.
+const Unsharp = "unsharp=5:5:0.6:5:5:0"
+
+// scaledUp reports whether a picture of sw × sh is made bigger fitting w × h by fit (FitFilter's scale); false when
+// its size is unknown.
+func scaledUp(fit string, sw, sh, w, h int) bool {
+	if sw < 1 || sh < 1 {
+		return false
+	}
+	sx, sy := float64(w)/float64(sw), float64(h)/float64(sh)
+	scale := min(sx, sy)
+	switch fit {
+	case "crop":
+		scale = max(sx, sy)
+	case "fit_width":
+		scale = sx
+	case "fit_height":
+		scale = sy
+	}
+	return scale > 1
 }
 
 // FitFilter is ffmpeg's own fit of a picture to w × h (1.113, contracts/README.md "Timeline: canvas, clip fit and

@@ -1543,10 +1543,11 @@ canvas in the same Run (board docs/mock/Upscale.dc.html frame 4).
 - **Tools**: `upscale`'s `board {board_id, revision, block}` posts the block route (size canvas by default), the
   same card; `edit_board`'s and `try_board_edit`'s canvas op `draft` and block op `draft`. helm mcp the same.
 
-## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; normative)
+## Upscale: the Timeline and Export (API 1.124; plan 48 phase 3; from API 1.171 plan 82, owner 2026-12-13 "Approve, build"; normative)
 
-A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale them
-first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
+A V1 clip's take upscaled to the sequence's canvas, put on the clip by Use on clip; and Export's **Upscale** card
+(before 1.171 the switch Upscale them first; boards docs/mock/Upscale.dc.html frames 3C and 5E,
+docs/mock/RedesignTimelinePipelinesDeep.dc.html T1c-a to T1c-d).
 
 - **Upscale…** (`clip.upscale`, after Revoice… on a V1 video clip with a take; greyed `Turned off`, `No Upscale
   model: Models`, `At canvas size` when the take is already the canvas's size or bigger on both sides) opens the
@@ -1556,25 +1557,70 @@ first** (board docs/mock/Upscale.dc.html frames 3C and 5E).
   toast `Upscaled · Shot n` has **Use on clip**: the `replace` op on the clip (in and out kept; Undo puts the old one
   back), never a silent replace. `replace` takes, besides the slot's `alternatives` and a revoice of the clip's own
   take, an upscale of it: a take whose `upscale_of` fact is the clip's `take_id` (`TimelineTake.upscale_of`: a take
-  made by an upscale workflow, `upscale` or `echo-upscale`, from that take; check_timeline.py `made_from`).
+  made by an upscale workflow, `upscale`, from 1.171 `realesrgan-upscale` and `pipersr-upscale`, or `echo-upscale`, from that take; check_timeline.py `made_from`).
+- **The choices** (from 1.171; `UpscaleModel`, labels in the popup's order): **Auto** (`auto`, export only), **Off**
+  (no `upscale`), **Fast** (`anime`), **Sharp** (`general`), **Natural** (`natural`), **Best** (`3b`; `7b` by the
+  API and tools only). The take route and the `upscale` tool take `anime`, `general` and `natural` too (any length,
+  up to 4096 a side: `Over 4096 a side`; `Over 20 s`, `Over 2048 a side` and `tiles` stay SeedVR2's); the Upscale
+  dialog (Upscale… on a take, a shot, a clip) and Magic's Draft, then upscale keep SeedVR2's 3B and 7B only.
+  - **The realesrgan family** (`fixtures/registry/realesrgan.{nodes,workflows,models}.valid.json`, the torch runner's
+    `packs/realesrgan`, devices mps and cuda): `realesrgan/model` (variants `anime`: realesr-animevideov3, and
+    `general`: realesr-general-x4v3; both in dir `Real-ESRGAN`, each one file fetched by URL from the v0.2.5.0 GitHub
+    release with its SHA-256: registry `source_url`; licence `realesrgan`, BSD-3-Clause, not asked to accept) and
+    `realesrgan/upscale` (`source` media `[video]`, any length; `width`, `height` 16-4096 in steps of 8 → `video`,
+    `report`; phases `load`, `upscale`, `mux`; peak_gb `0.6 + 2.3 × output MP`, measured): the ×4 model frame by frame in
+    batches, then an antialiased bicubic resize to the size. Workflow `realesrgan-upscale`.
+  - **The pipersr family** (`fixtures/registry/pipersr.*.valid.json`, the native runner's `packs/pipersr`, device
+    mps only, so it is published only on a Mac): `pipersr/model` (variant `natural`, dir `PiperSR-2x`, Hub
+    `ModelPiper/PiperSR-2x` at 7bc566a63a11ae63f71b90d57f3c4280802ce444, its video 720p Core ML model only: a frame
+    bigger than 1280×720 goes through it in overlapping tiles of that size; licence `pipersr`, CC BY 4.0, not asked to accept) and `pipersr/upscale` (as realesrgan's; peak_gb 0.5):
+    PiperSR 2× on the Apple Neural Engine (a Swift Core ML caller, `.cpuAndNeuralEngine`), then lanczos to the size.
+    Only its weights are used (its AGPL-3.0 code is not). Credit, wherever Natural is named (its popup row's title,
+    the pack's licence on Models, NOTICE, the docs' credits): **Powered by PiperSR from ModelPiper —
+    https://modelpiper.com**. Workflow `pipersr-upscale`.
+  - The fake `echo/upscale` (`echo-upscale`) stands in for every choice where none of its model's is published
+    (any length, up to 4096 a side). A workflow with a `realesrgan/upscale` or `pipersr/upscale` node is never a
+    "Use in…" offer, as SeedVR2's.
+  - **Estimates** (idle GPU; frames and in_MP the take's): anime `5 + frames × in_MP / (0.5 × 19)` s, general
+    `5 + frames × in_MP / (0.5 × 12)`, natural `5 + frames / 14` up to a 1280×720 take, `× in_MP / 0.92` above;
+    SeedVR2 as in Upscale.
+- **The output size**: the export's `settings.size` fitted to the sequence (`sequence`, and no settings: the
+  canvas). Before 1.171 the canvas.
 - **The export plan's `below_canvas`** (always sent): each V1 clip, on and not offline, whose take is a video smaller
-  than the canvas on a side (not `Already … or bigger` at the canvas) and up to 20 s: `{clip, take_id, width,
-  height, seconds}` (the take's size; `seconds` the upscale's estimate to the canvas with the request's
-  `upscale.model`, else 3B). The plan itself is unchanged: those clips are still fitted when exported as they are.
-- **Upscale them first** (the export request's `upscale {model}`; the dialog's switch, on by default when
-  `below_canvas` is not empty, its time `~16 min` the sum): studio plans each clip's upscale at the canvas (a
-  refusal is 422 `Shot <n>: <why>`, 409 for no runner or no Upscale model), starts one run each in the sequence's
-  session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true, runs: [{clip,
-  run_id}]}` (not sent to a runner; never swept as silent). When the last run succeeds (the projector, in its status
-  transaction) each clip still holding the take it was upscaled from gets its upscale by `replace` in one revision
-  (studio's write, Undo-able: undo goes back before it), then the job is planned and sent at that revision
-  (`waiting: false`). A run that fails or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`);
-  cancelling a waiting job ends it at once (its runs go on and their takes stay). With `below_canvas` empty,
-  `upscale` changes nothing.
+  than the output size on a side, any length (before 1.171: the canvas, up to 20 s): `{clip, take_id, width, height,
+  seconds, model}` (the take's size; `model` the asked `upscale.model`, Auto's pick for this clip when `auto` or no
+  `upscale`; `seconds` its estimate to the output size at that model). Its warning chip: `3 shots below 1920×1080 ›`.
+- **The plan's `upscales`** (from 1.171, always sent): the popup's rows `[{model, seconds, reason}]` in order `auto`,
+  `anime`, `general`, `natural`, `3b` (Off has no row, no time): `seconds` the sum of the `below_canvas` clips'
+  estimates at that model (`auto`: each clip at its own pick); `reason` null when it can run, else the greyed row's
+  words: `Mac only` (natural: no live Mac runner publishes `pipersr-upscale`), `Shot <n> over 20 s` (3b: the first
+  below-size clip over 20 s), `Over 2048 a side` (3b: the output size past 2048), `No Upscale model: Models` (the
+  model's weights are present on no live host). `auto` is greyed only when every other row is. Every row is 0 s and
+  null when `below_canvas` is empty.
+- **Auto's rule**, per clip, from its take's `made_with.workflow_id` family: `ltx` and `code` → `anime`; anything else
+  (minimax-h3, uploads, other video) → `natural` where it can run, else `general`. A greyed choice is never Auto's
+  pick (`anime` greyed: `natural`, else `general`; both greyed with `natural`: `3b` when it can run, else `anime`).
+- **Upscale** (the export request's `upscale {model}`; the card's popup, the last pick remembered, first time Auto):
+  studio plans each clip's upscale at its own model to the output size, the take's aspect kept, snapped to 8 (the
+  export's fit does the rest; a ratio above the model's own scale is one model pass, then a resize). A greyed choice
+  is refused with its reason (409 `Natural is Mac only`, `No Upscale model: Models`; 422 `Shot <n> over 20 s`, `Over
+  2048 a side`); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner). Studio starts one run each
+  in the sequence's session and answers 202 the export's MediaJob, `queued`, with `upscale {model, waiting: true,
+  runs: [{clip, run_id, model}]}` (`model` as asked, `auto` included; each run's own `model`; not sent to a runner;
+  never swept as silent). When the last run succeeds (the projector, in its status transaction) each clip still
+  holding the take it was upscaled from gets its upscale by `replace` in one revision (studio's write, Undo-able:
+  undo goes back before it), then the job is planned and sent at that revision (`waiting: false`). A run that fails
+  or is stopped fails the job (`failure.detail` `Upscale of Shot <n>: <why>`). With `below_canvas` empty, `upscale`
+  changes nothing.
+- **Stop** (from 1.171): cancelling a waiting job ends it and cancels its upscale runs not yet done (queued or
+  running; the run cancel) in the same transaction; finished runs and their takes stay. Before 1.171 the runs went on.
+- **Off** (no `upscale`), and every export's fit from 1.171: ffmpeg `scale` with `flags=lanczos` (accurate_rnd,
+  bitexact and the colour matrix kept, as bicubic had them), followed by `unsharp=5:5:0.6:5:5:0` only on a clip whose
+  picture is scaled up; before 1.171 `flags=bicubic`. Magic's bake (`FitSteps`) stays bicubic.
 - **Magic's Send, then Export** is that same dialog on the sent sequence.
 - **Tools**: `upscale`'s `timeline {timeline_id}` (size canvas the sequence's; then `edit_timeline`'s `replace
-  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp). Menu id `clip.upscale`
-  (tools/actions.json, on clip).
+  {clip, take_id}` is Use on clip); `export_timeline`'s `upscale {model}` (helm mcp; from 1.171 `auto`, `anime`,
+  `general`, `natural`, `3b`, `7b`; omit = Off). Menu id `clip.upscale` (tools/actions.json, on clip).
 
 ## Slow-mo (API 1.168; alpha.16 row 9, plan 79, board docs/mock/SlowmoFill.dc.html; owner 2026-12-13 "Approve, build"; normative)
 
@@ -4150,7 +4196,10 @@ never in an image, the object store or the Hugging Face cache. Host property, ma
 
 **model.yaml additions** (runner_service packs; the runner publishes them in `<host>.<env>.models`): top-level
 `media` (`[image]`, `[video, audio]`); per variant `title` and `source {repo, revision, allow_patterns, licence,
-must_accept, gated, bytes?}` (absent: not downloadable); licence texts in the pack's `licences/<id>.md`.
+must_accept, gated, bytes?}` (absent: not downloadable); licence texts in the pack's `licences/<id>.md` From API 1.171
+(plan 82) a `source` may instead be one pinned file by URL, `{url, sha256, bytes, licence}` (registry `source_url`:
+https only, no token, never asked to accept): the download checks free space, streams it into `<dir>/<the URL's last
+segment>`, fails `network` past `bytes` and `hash_mismatch` when its SHA-256 differs; presence checks it as a Hub file's.
 
 **What a runner publishes** (registry.schema.json): the models key gains `licences [{id, title, url?, text}]`, per model
 `media`, `runtimes [{runtime, env}]` (every runtime of the pack), per variant `title`, `dir`, `source`, `components
@@ -4951,8 +5000,22 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
 - **The take**: title = `settings.name`, else the sequence's name; the projector takes the key from the result
   (`export.mov` is video/quicktime: the settings' `container`, or ProRes before 1.142). A browser cannot play ProRes: the Gallery shows its poster.
 - **Tools**: `export_timeline` (the Assistant from 1.140, no card: ffmpeg only; and helm mcp) takes `settings`; the
-  Assistant's refuses `upscale` and `out` (helm mcp only).
+  Assistant's refuses `out` (helm mcp only), and before 1.171 `upscale`.
 - Phase 2 (not in 1.140): audio only, saved presets, PCM, MP3, ProRes 4444.
+
+### Timeline: Save to (API 1.171; plan 82 section 9, owner 2026-12-13 "Approve, build", board RedesignTimelinePipelinesDeep #t1c-e; normative)
+
+- **Request**: `TimelineExportCreate.save` `gallery` (absent: a take, as before) or `download` (the file only). The
+  plan ignores it. The job stores it (`MediaJob.save`, exports only).
+- **Download**: the projector makes the take as for Gallery but already deleted (`deleted_at` = now, in the same
+  transaction), so the take sweep removes its objects and row after `Grace` (1 h); no new table or sweep. The job keeps
+  `take_id` null and, once it succeeded, `url`: the file, signed from its stored key, for that hour (then the GET
+  answers without `url`). The Gallery, search and pickers never list it.
+- **The web**: the dialog's foot Seg Gallery · Download (title "Save to"), last pick in the browser, first time
+  Gallery; on success the browser saves `url` (named after the file name field); done "Downloaded", size · mode,
+  Again (the file again while `url` lasts), Close.
+- **Tools**: `export_timeline.save` (tools/catalog.json). helm mcp: `download` needs `out` (refused `download needs out`), it saves the url's file there; the Assistant refuses `download` (`save download is helm mcp only`: no
+  browser to save to).
 
 ### Media jobs (cmd.media.job; the model-job path, for users)
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.170.0
+  version: 1.171.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -1550,7 +1550,7 @@ paths:
     post:
       tags: [studio]
       operationId: studioUpscale
-      summary: 'Upscale: a video take made bigger with SeedVR2, its sound copied back (a run whose take is the new one); plan: true for the estimate'
+      summary: 'Upscale: a video take made bigger (SeedVR2; from 1.171 Real-ESRGAN or PiperSR), its sound copied back (a run whose take is the new one); plan: true for the estimate'
       description: |
         From 1.124 (contracts/README.md, Upscale): the size from the take's own aspect (`720p`, `1080p`: the short
         side; `2x`; or {width, height}), in multiples of 8. With `plan: true` → 200 UpscalePlan (nothing is run): each
@@ -1565,6 +1565,11 @@ paths:
         s`, `Already <w>×<h> or bigger`, `Over 2048 a side`, `Untiled is measured up to 1280×736: tiles on`, the
         memory refusal `Needs <n> GB · has <m>: a smaller size or another host`.
         From 1.161 409 `<Title> is off` when it names a model the caller turned off (contracts/README.md, Models: off).
+        From 1.171 (plan 82) `model` also `anime` (Fast), `general` (Sharp: both the realesrgan pack's
+        `realesrgan-upscale`) and `natural` (Natural: the pipersr pack's `pipersr-upscale`, Mac only); the fake
+        `echo-upscale` only where none of the model's is published. `Over 20 s` and `Over 2048 a side` are SeedVR2's
+        (3b, 7b) only: the others take any length and up to 4096 a side (`Over 4096 a side`); `tiles` is SeedVR2's
+        (ignored, `off` in the plan, for the others). 409 `Natural is Mac only` when no live Mac runner can run it.
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       requestBody:
         required: true
@@ -3754,6 +3759,11 @@ paths:
         sequence is already running`, or `revision`. 422 `host <h> cannot export` for a named host with no media env.
         From 1.124 (plan 48 phase 3) `upscale` upscales the plan's `below_canvas` clips first (the job waits queued,
         MediaJob.upscale); a clip the upscale refuses is 422 `Shot <n>: <why>` (409 for no runner or no Upscale model).
+        From 1.171 (plan 82; contracts/README.md, Upscale: the Timeline and Export) `upscale.model` is a choice
+        (ExportUpscaleModel: `auto` picks per shot) and the clips are those below the OUTPUT size (`settings.size`;
+        sequence = the canvas), each upscaled to it; a choice the plan's `upscales` greys is 409 with its reason
+        (`Natural is Mac only` for `Mac only`, `No Upscale model: Models`) or 422 (`Shot <n> over 20 s`, `Over 2048 a
+        side`). Cancelling the waiting job (POST …/media-jobs/{job_id}/cancel) cancels its upscale runs not yet done.
         From 1.140 `settings` (plan and export alike): 422 `Reel 9:16 needs a 9:16 sequence`, `the range must be inside
         the sequence, at least one frame`, `host <h> cannot export HEVC` (or `ProRes`); 409 blocked `no live host can
         export HEVC` (or `ProRes`) (contracts/README.md, Timeline: export settings).
@@ -6225,17 +6235,18 @@ components:
         note: {type: string, minLength: 1, description: 'from 1.109, only when the smaller model answers (`omni-listen-3b`): which model and why, in plain words, e.g. `Answered by the smaller listen model (Qwen2.5-Omni-3B): the T9 with Qwen3-Omni is not connected.`; absent otherwise'}
 
     # ---------------------------------------------------------- studio: upscale (API 1.124)
-    UpscaleModel: {type: string, enum: [3b, 7b], default: 3b, description: 'from 1.124: SeedVR2 3B (the default, sharpest on drawn art) or 7B (softer lines, more detail on real footage)'}
+    UpscaleModel: {type: string, enum: [3b, 7b, anime, general, natural], default: 3b, description: 'from 1.124: SeedVR2 3B (the default, sharpest on drawn art; label Best 3B) or 7B (softer lines, more detail on real footage; Best 7B); from 1.171 (plan 82) `anime` Real-ESRGAN realesr-animevideov3 (label Fast: best on drawn and LTX shots), `general` Real-ESRGAN realesr-general-x4v3 (Sharp: sharpest, can halo), `natural` PiperSR 2x on the Neural Engine (Natural: truest, least flicker; Mac only; Powered by PiperSR from ModelPiper — https://modelpiper.com). The new three take any length and up to 4096 a side; 3b and 7b keep 20 s and 2048'}
+    ExportUpscaleModel: {type: string, enum: [auto, anime, general, natural, 3b, 7b], description: 'from 1.171 (plan 82), Export''s Upscale choice: `auto` each shot its own pick (README, Upscale: the Timeline and Export: ltx and code takes → anime; else natural where a live Mac runner can run it, else general; never a greyed one), else UpscaleModel (labels Fast, Sharp, Natural, Best 3B, Best 7B). Off is no `upscale`'}
     UpscaleSize:
-      description: 'from 1.124: the size, the take''s aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8); `canvas` (phase 2) the board''s canvas as it is, only on a shot''s upscale or (phase 3) the take route with `timeline` (the sequence''s canvas; without it: 422 `canvas is a board''s size`)'
+      description: 'from 1.124: the size, the take''s aspect kept and snapped to 8: 720p and 1080p the short side, 2x twice each side, or both sides given (16-2048, multiples of 8; from 1.171 up to 4096 for anime, general and natural, studio still refusing 3b and 7b over 2048: 422 `Over 2048 a side`); `canvas` (phase 2) the board''s canvas as it is, only on a shot''s upscale or (phase 3) the take route with `timeline` (the sequence''s canvas; without it: 422 `canvas is a board''s size`)'
       oneOf:
         - {type: string, enum: [canvas, 720p, 1080p, 2x]}
         - type: object
           additionalProperties: false
           required: [width, height]
           properties:
-            width: {type: integer, minimum: 16, maximum: 2048, multipleOf: 8}
-            height: {type: integer, minimum: 16, maximum: 2048, multipleOf: 8}
+            width: {type: integer, minimum: 16, maximum: 4096, multipleOf: 8}
+            height: {type: integer, minimum: 16, maximum: 4096, multipleOf: 8}
     UpscaleRequest:
       type: object
       additionalProperties: false
@@ -6244,7 +6255,7 @@ components:
       properties:
         size: {$ref: '#/components/schemas/UpscaleSize'}
         model: {$ref: '#/components/schemas/UpscaleModel'}
-        tiles: {type: string, enum: [auto, 'on', 'off'], default: auto, description: 'auto: on only when the untiled peak does not fit the host''s budget (or the size is above the measured 1280×736)'}
+        tiles: {type: string, enum: [auto, 'on', 'off'], default: auto, description: 'auto: on only when the untiled peak does not fit the host''s budget (or the size is above the measured 1280×736); SeedVR2''s only (from 1.171 ignored for anime, general, natural)'}
         plan: {type: boolean, default: false, description: 'answer the UpscalePlan (200) and run nothing'}
         timeline:
           type: object
@@ -6280,7 +6291,7 @@ components:
       description: 'from 1.124: Draft, then upscale (contracts/README.md, Upscale: Magic): a video shot runs at the draft size (the canvas''s shape, its short side `height`, on the model''s grid) and its take is upscaled to the canvas with `model` in the same Run'
       properties:
         height: {type: integer, enum: [360, 480, 576]}
-        model: {$ref: '#/components/schemas/UpscaleModel'}
+        model: {type: string, enum: [3b, 7b], description: 'SeedVR2 only (UpscaleModel''s 3b or 7b; from 1.171 the other UpscaleModel values are not drafts'' models)'}
     MagicBlockDraft:
       description: 'from 1.124, a video block only (another kind: 422 `blocks[<i>]: draft is for video blocks`): `{off: true}` never drafts, a MagicDraft is its own; absent: the board''s'
       oneOf:
@@ -6307,7 +6318,7 @@ components:
         height: {type: integer}
         model: {$ref: '#/components/schemas/UpscaleModel'}
         tiles: {type: string, enum: ['on', 'off'], description: 'as resolved'}
-        seconds: {type: number, minimum: 0, description: 'the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size)'}
+        seconds: {type: number, minimum: 0, description: 'the estimate: 3B 20 + 2.4 × MP × frames, 7B 25 + 2.8 × MP × frames, tiles × 1.3 (MP of the new size); from 1.171 (idle GPU) anime 5 + frames × in_MP / (0.5 × 19), general 5 + frames × in_MP / (0.5 × 12), natural 5 + frames / 14 up to a 1280×720 take, × in_MP / 0.92 above (in_MP: the take''s)'}
         peak_gb: {type: number, minimum: 0, description: 'the child''s planned peak (README Upscale, the memory plan)'}
         budget_gb: {type: [number, 'null'], description: 'the host''s memory budget; null when no host reports one'}
         host: {type: [string, 'null'], description: 'the host it would run on; null = none can'}
@@ -6333,7 +6344,7 @@ components:
               width: {type: integer}
               height: {type: integer}
               reason: {type: [string, 'null']}
-        models: {type: array, minItems: 2, maxItems: 2, items: {$ref: '#/components/schemas/UpscaleCost'}, description: '3b then 7b at this size'}
+        models: {type: array, minItems: 2, maxItems: 2, items: {$ref: '#/components/schemas/UpscaleCost'}, description: '3b then 7b at this size (the Upscale dialog''s; from 1.171 still SeedVR2''s only, whatever `model` was asked)'}
     # ---------------------------------------------------------- studio: revoice (API 1.122)
     RevoiceSeparator: {type: string, enum: [htdemucs], default: htdemucs, description: 'from 1.122: what separates the dialogue from the rest (htdemucs: the vocals stem; Bandit v2 comes in phase 3)'}
     RevoiceConverter: {type: string, enum: [seedvc], default: seedvc, description: 'from 1.122: what changes the voices (Seed-VC v2, timbre only)'}
@@ -10855,10 +10866,11 @@ components:
           type: object
           additionalProperties: false
           required: [model]
-          description: 'from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan''s `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence''s session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model''s. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export)'
+          description: 'from 1.124 (plan 48 phase 3), Upscale them first: export only: each of the plan''s `below_canvas` clips is upscaled to the canvas with `model` (a run each, in the sequence''s session), their takes replaced in one revision (Undo-able) when the last succeeds, then the export starts (the job waits queued: MediaJob.upscale); plan: the `below_canvas` times are this model''s. Absent: they are fitted as before (contracts/README.md, Upscale: the Timeline and Export). From 1.171 (plan 82) the card''s choice: `model` an ExportUpscaleModel (`auto` per shot), each clip upscaled to the OUTPUT size (`settings.size`; sequence = the canvas), the take''s aspect kept, snapped to 8; absent = Off: each clip fitted by ffmpeg lanczos, plus unsharp 5:5:0.6 (luma) on a clip scaled up'
           properties:
-            model: {$ref: '#/components/schemas/UpscaleModel'}
+            model: {$ref: '#/components/schemas/ExportUpscaleModel'}
         settings: {$ref: '#/components/schemas/ExportSettings'}
+        save: {type: string, enum: [gallery, download], description: 'from 1.171 (plan 82 section 9), export only (plan: ignored), Save to: absent = gallery (a take, as before); download: no take is kept: the succeeded job hands back `url` (the file, signed) and `take_id` null; its take is made already deleted, so the file is swept after an hour (contracts/README.md, Timeline: Save to)'}
     ExportSettings:
       type: object
       additionalProperties: false
@@ -10976,16 +10988,30 @@ components:
         below_canvas:
           type: array
           maxItems: 1000
-          description: 'from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take''s size and the upscale''s time (`upscale.model`''s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export)'
+          description: 'from 1.124 (plan 48 phase 3, always sent): the V1 clips (on, not offline) whose video take is smaller than the canvas on a side and could be upscaled to it (up to 20 s), in order, with the take''s size and the upscale''s time (`upscale.model`''s, else 3B; Upscale them first; contracts/README.md, Upscale: the Timeline and Export). From 1.171 (plan 82) smaller than the OUTPUT size (`settings.size`; sequence = the canvas) and every such clip, any length (SeedVR2''s 20 s shows as its `upscales` reason)'
           items:
             type: object
-            required: [clip, take_id, width, height, seconds]
+            required: [clip, take_id, width, height, seconds, model]
             properties:
               clip: {$ref: '#/components/schemas/TimelineClipId'}
               take_id: {type: string, format: uuid}
               width: {type: integer, minimum: 1}
               height: {type: integer, minimum: 1}
-              seconds: {type: number, minimum: 0, description: 'the upscale''s estimate (UpscalePlan.seconds)'}
+              seconds: {type: number, minimum: 0, description: 'the upscale''s estimate (UpscalePlan.seconds); from 1.171 at this item''s `model`'}
+              model: {$ref: '#/components/schemas/UpscaleModel', description: 'from 1.171: the model this clip runs with: the asked `upscale.model`, Auto''s pick for this clip when `auto` or no `upscale` is asked'}
+        upscales:
+          type: array
+          minItems: 5
+          maxItems: 5
+          description: 'from 1.171 (plan 82, always sent): the Upscale popup''s rows, in order auto, anime, general, natural, 3b (Off has none): each with the time it adds (the sum of `below_canvas` clips'' estimates at that model; auto: each clip''s own pick''s) and why it is greyed (null: it can run). Every row 0 s and null when `below_canvas` is empty'
+          items:
+            type: object
+            additionalProperties: false
+            required: [model, seconds, reason]
+            properties:
+              model: {type: string, enum: [auto, anime, general, natural, 3b]}
+              seconds: {type: number, minimum: 0}
+              reason: {type: [string, 'null'], description: 'set: the row is greyed, e.g. `Mac only` (no live Mac runner can run Natural), `Shot 3 over 20 s` (3b: the first below-size clip over 20 s), `Over 2048 a side` (3b, a size past 2048), `No Upscale model: Models` (its weights on no live host); auto is greyed only when every other row is'}
     MediaJobKind: {type: string, enum: [export, frame, mux, bake, audio, mix], description: 'from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send''s baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix''s render (POST /v1/studio/mixer/mixes/{mix_id}/render)'}
     MediaJobStatus: {type: string, enum: [queued, running, succeeded, failed, cancelled]}
     MediaJob:
@@ -11000,7 +11026,8 @@ components:
         timeline_id: {type: [string, 'null'], format: uuid, description: 'export: the sequence; from 1.149 a mix''s send: the sequence it made, once it succeeded'}
         revision: {type: [integer, 'null'], minimum: 1, description: 'export: the revision exported; from 1.149 mix: the mix revision rendered'}
         mix_id: {type: string, format: uuid, description: 'from 1.149, mix only (absent otherwise): the mix'}
-        url: {type: string, description: 'from 1.149, a mix''s stems once it succeeded (absent otherwise): stems.zip, signed'}
+        url: {type: string, description: 'from 1.149, a mix''s stems once it succeeded (absent otherwise): stems.zip, signed; from 1.171 an export with save `download` once it succeeded: the file, signed (for about an hour)'}
+        save: {type: string, enum: [gallery, download], description: 'from 1.171, export only (absent otherwise): its Save to (TimelineExportCreate.save)'}
         take_ids: {type: array, items: {type: string, format: uuid}, description: 'from 1.154, a mix''s send or takes once it succeeded (absent otherwise): the stem takes, in track order'}
         source_take_id: {type: [string, 'null'], format: uuid, description: 'frame: the video take; from 1.79 mux: the audio take; from 1.131 audio: the audio take it converts'}
         video_take_id: {type: [string, 'null'], format: uuid, description: 'from 1.79, mux only (absent otherwise): the video take whose picture it keeps'}
@@ -11012,18 +11039,19 @@ components:
         upscale:
           type: object
           required: [model, runs, waiting]
-          description: 'from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips'' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips'' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs'
+          description: 'from 1.124 (plan 48 phase 3), an export with Upscale them first (absent otherwise): the clips'' upscale runs. While `waiting` the job is queued and not sent: when the last run succeeds studio replaces those clips'' takes (one revision) and sends the export at that revision; one that fails or stops fails the job (failure.detail `Upscale of Shot <n>: <why>`); cancelling the job leaves the runs. From 1.171 (plan 82) Stop (cancelling the job) cancels its runs not yet done in the same transaction; finished ones and their takes stay'
           properties:
-            model: {$ref: '#/components/schemas/UpscaleModel'}
+            model: {$ref: '#/components/schemas/ExportUpscaleModel', description: 'from 1.171 as asked (`auto` included)'}
             waiting: {type: boolean}
             runs:
               type: array
               items:
                 type: object
-                required: [clip, run_id]
+                required: [clip, run_id, model]
                 properties:
                   clip: {$ref: '#/components/schemas/TimelineClipId'}
                   run_id: {type: string, format: uuid}
+                  model: {$ref: '#/components/schemas/UpscaleModel', description: 'from 1.171: the model this clip''s run uses (Auto''s pick for it)'}
         mode: {type: [string, 'null'], enum: [copy, conform, mix, master, stems, send, takes, null], description: 'export: what was planned (copy = picture stream copy); once it ended, what the runner did (copy can fall back to conform); from 1.149 mix: its MixRender mode (takes from 1.154)'}
         reason: {type: [string, 'null'], description: 'export: why the runner fell back to conform (a probe disagreed with the plan); null otherwise'}
         progress:
@@ -11031,7 +11059,7 @@ components:
             - {type: object, required: [frames, total], properties: {frames: {type: integer, minimum: 0}, total: {type: integer, minimum: 1}}}
             - {type: 'null'}
           description: 'export: frames written of the sequence''s frames (a succeeded export: all of them); from 1.163 mix: seconds rendered of its passes'' seconds (frames/total is the share done); null before the first progress and for other jobs'
-        take_id: {type: [string, 'null'], format: uuid, description: 'succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export; a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)'}
+        take_id: {type: [string, 'null'], format: uuid, description: 'succeeded: the take it made (from 1.149 a mix or master: an audio take, source mix, `parents` the takes it read; an export: a video take, source export (from 1.171 null for save `download`); a frame: an image take, source frame; from 1.79 a mux: a video take, source create, `parents` the video and the audio take; from 1.82 a bake: a video take, source bake, `parents` the takes it read)'}
         failure:
           oneOf:
             - {type: object, required: [class, detail], properties: {class: {type: string, enum: [input, invalid, ffmpeg, verify, internal, host_lost], description: 'from 1.18 host_lost: its host stopped responding (contracts/README.md, Several hosts: host loss); export again: another live host is chosen'}, detail: {type: string}}}

@@ -16,7 +16,7 @@ import { Step } from "@/components/gallery/revoice";
 import { api, message, ok, type S } from "@/lib/api";
 import { sleep } from "@/lib/format";
 import { fraction, isActive } from "@/lib/runs";
-import { STEPS, UPSCALE_WORKFLOWS, about, memoryLine, resultLine, stepStates } from "@/lib/upscale";
+import { STEPS, SEEDVR2_WORKFLOWS, about, memoryLine, resultLine, stepStates } from "@/lib/upscale";
 
 type Take = S<"Take">;
 type Run = S<"Run">;
@@ -49,7 +49,7 @@ export function useUpscaleFlows(): string[] | null {
   useEffect(() => {
     let stop = false;
     Promise.all(
-      UPSCALE_WORKFLOWS.map((id) =>
+      SEEDVR2_WORKFLOWS.map((id) =>
         api
           .GET("/v1/studio/workflows/{workflow_id}", { params: { path: { workflow_id: id } } })
           .then(

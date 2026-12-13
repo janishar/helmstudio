@@ -369,9 +369,9 @@ stages:
     outputs: {video: Video, report: Text}
     reports: [report]
     params:
-      source: {type: media, label: Take, default: null, accepts: [video], max_s: 20, help: "The video take."}
-      width: {type: int, label: Width, default: 1280, min: 16, max: 2048, step: 8}
-      height: {type: int, label: Height, default: 736, min: 16, max: 2048, step: 8}
+      source: {type: media, label: Take, default: null, accepts: [video], help: "The video take."}
+      width: {type: int, label: Width, default: 1280, min: 16, max: 4096, step: 8}
+      height: {type: int, label: Height, default: 736, min: 16, max: 4096, step: 8}
       tiles: {type: enum, label: Tiles, default: "off", enum: ["off", "on"]}
       delay_ms: {type: int, label: Delay per step (ms), default: 300, min: 0, max: 10000}
     uses: []                      # with peak_gb: published, so studio's Upscale plan uses it (SeedVR2's formula is seedvr2's)

@@ -108,9 +108,9 @@ var RevoiceWorkflows = []string{"revoice", "revoice-audio", "echo-revoice", "ech
 // stem titled after the take it was split from.
 var SplitWorkflows = []string{"split", "split-6", "echo-split", "echo-split-6"}
 
-// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale), in order of preference: titled
+// UpscaleWorkflows make an upscaled take (API 1.124, contracts/README.md Upscale): titled
 // after the take it upscaled with its new size.
-var UpscaleWorkflows = []string{"upscale", "echo-upscale"}
+var UpscaleWorkflows = []string{"upscale", "realesrgan-upscale", "pipersr-upscale", "echo-upscale"} // API 1.171: Real-ESRGAN, PiperSR
 
 // FillWorkflows make Slow-mo fill versions (API 1.168, contracts/README.md Slow-mo), in order of preference: the vfi
 // pack's, else the fake's.

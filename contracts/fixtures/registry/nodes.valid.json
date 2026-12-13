@@ -370,7 +370,6 @@
           "accepts": [
             "video"
           ],
-          "max_s": 20,
           "help": "The video take."
         },
         {
@@ -379,7 +378,7 @@
           "label": "Width",
           "default": 1280,
           "min": 16,
-          "max": 2048,
+          "max": 4096,
           "step": 8
         },
         {
@@ -388,7 +387,7 @@
           "label": "Height",
           "default": 736,
           "min": 16,
-          "max": 2048,
+          "max": 4096,
           "step": 8
         },
         {

@@ -415,3 +415,29 @@ func TestExportFill(t *testing.T) {
 		t.Fatalf("%v %s", err, probe)
 	}
 }
+
+// 1.171 (plan 82): the fit scales with lanczos (accurate_rnd, bitexact and the colour matrix kept), a light luma
+// unsharp right after the scale only on a picture made bigger by its fit; a bake's FitSteps stays bicubic.
+func TestPictureStepsLanczos(t *testing.T) {
+	tg := Target{Width: 1920, Height: 1080}
+	steps := func(fit string, w, h int) string {
+		return strings.Join(pictureSteps(tg, fit, "24/1", &Stream{Width: w, Height: h, Color: map[string]any{"space": "bt709"}}), ",")
+	}
+	up := steps("contain", 960, 544)
+	if !strings.Contains(up, "flags=lanczos+accurate_rnd+bitexact:in_color_matrix=bt709:in_range=tv:out_color_matrix=bt709") ||
+		!strings.Contains(up, ":out_range=tv,unsharp=5:5:0.6:5:5:0,pad=1920:1080") {
+		t.Fatal(up)
+	}
+	for _, same := range []string{steps("contain", 3840, 2160), steps("contain", 1920, 1080), steps("crop", 1920, 1200),
+		strings.Join(pictureSteps(tg, "contain", "24/1", nil), ",")} {
+		if strings.Contains(same, "unsharp") || !strings.Contains(same, "flags=lanczos") {
+			t.Fatal(same)
+		}
+	}
+	if !strings.Contains(steps("crop", 1920, 1000), "unsharp") || !strings.Contains(steps("fit_width", 960, 1080), "unsharp") {
+		t.Fatal("crop covers, fit_width scales to the width")
+	}
+	if got := strings.Join(FitSteps("crop", 1920, 1080), ","); !strings.Contains(got, "flags=bicubic") || strings.Contains(got, "unsharp") {
+		t.Fatal(got)
+	}
+}

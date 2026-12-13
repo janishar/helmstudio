@@ -7,7 +7,7 @@ Boards first: this doc, its index row, the release row, the board
 [RedesignTimelinePipelinesDeep](../mock/RedesignTimelinePipelinesDeep.dc.html) T1c (`t1c-a` to `t1c-d`) and the design
 system (ExportDialog). No service code until the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval.
+**Status:** Built on feat/export-upscalers (owner, 2026-12-13: "Approve, build" on T1c a-d with open points 1-9 at their defaults, then "Approve, build" on T1c-e, open point 10 at its default). Contract-stack gates pending (see Build notes).
 
 **Verdict.** Export's Upscale them first switch becomes an **Upscale** card with a popup: **Auto**, **Off**, **Fast**,
 **Sharp**, **Natural**, **Best**, each with its added time. Off is today's resize made crisper (lanczos + a light
@@ -189,6 +189,52 @@ prompt):
 | 6 | Combined review and fix, full `make test`, dev user test | 4 h |
 | | **Total** | **29 h** |
 
+## 9. Save to (built, 2026-12-13)
+
+Owner, 2026-12-13: "also export to either save in gallery or just download"; on T1c-e: "Approve, build". Board
+[T1c-e](../mock/RedesignTimelinePipelinesDeep.dc.html) (`t1c-e`), design system ExportDialog "Save to".
+
+**Today** (scout):
+
+- Every export is a Gallery take. The projector's `succeeded` branch calls `storeMediaTake`
+  (`studio_service/api/studio/media_jobs.go:1054`), which inserts a `video` take with `source 'export'` from
+  `u/<owner>/exports/<job>/export.mp4|mov` (`:1147`, insert `:1177`) and sets `media_jobs.take_id` (`:1069`).
+- Nothing downloads by itself. The web's done state (`web_service/components/timeline/dialogs.tsx:1028`) shows
+  "Exported", size and mode, **Show in Gallery** and **Open** (`:1040`-`:1053`); a file is saved from the Gallery's
+  Download (`components/gallery/gallery.tsx:2456`).
+- helm mcp `export_timeline` / `helm timeline export` (`cli/timeline.go:380`) follow the job and, with `out`, also
+  save the file to a local path (`contracts/tools/catalog.json:6308`); the take stays.
+- The Assistant's `export_timeline` (`studio_service/api/studio/assistant_tools.go:750`) refuses `out` and `upscale`;
+  its export is always a take.
+- `MediaJob.url` already exists for a mix's signed `stems.zip` (openapi `MediaJob`, from 1.149): a file a job hands
+  back without a take.
+- A deleted take keeps its object for `Grace` = 1 h, then the take sweep removes object and row
+  (`studio_service/api/gallery/sweep.go`).
+
+**As built** (alpha.16 row 17): contracts (API 1.171, README "Timeline: Save to"), studio (`media_jobs.save`,
+migration 00097; the projector's deleted take; `url` signed until finished + `Grace`, then absent; ListExports and
+GET sign it), web (the foot's Seg, `helm.export.save`, Downloaded with its size from a HEAD of the link), helm mcp
+(`save`, download needs `out`) and `helm timeline export --download` (needs `-o`), the Assistant refuses download.
+Tests: studio TestTimelineExportDownload, web export-upscale (Save to), cli TestMCPExportDownload, contract
+test_export_download.
+
+**Change**:
+
+- Dialog foot: Seg **Gallery · Download** (title "Save to"); last pick remembered (`helm.export.save`), first time
+  Gallery. Gallery = today. Download: when the job succeeds the browser saves the file (the job's `url`, an `<a
+  download>` named after the file name field); done state "Downloaded", "88 MB · re-encode", **Again** and Close.
+- Contracts: `TimelineExportCreate.save` enum `[gallery, download]`, absent = gallery; `MediaJob.save` and, for a
+  succeeded download, `url` (signed, as the stems' zip) with `take_id` null. tools/catalog.json `export_timeline.save`
+  (same enum). In the API 1.171 bundle.
+- Studio: on `save: download` the projector inserts the take already deleted (`deleted_at` = now), so the existing
+  sweep removes the file after 1 h with no new sweep code; the job keeps `url` (signed from the stored key),
+  `take_id` null. Exports list (`ListExports`, show_timeline) shows it with its `url` for that hour.
+- helm mcp: `save: download` with `out` = the local file only, no take; without `out` refused ("download needs out").
+  The Assistant: Gallery only (it has no browser to save to); `save` refused there like `out`.
+- Tests: studio projector (deleted take, url, take_id null), contract test for the `save` field and the catalog, web
+  done state, cli `out` + download. About **4 h** on top of the 29 h (contracts 0.5, studio 1.5, web 1, cli and
+  catalog 0.5, tests in each).
+
 ## Open points (decided by me, 2026-12-13; the owner may change any)
 
 1. **Labels**: Auto, Off, Fast, Sharp, Natural, Best; the model names only in row titles. Alternative: model names as
@@ -208,3 +254,26 @@ prompt):
    short ones, Auto's pick on the rest (mixed look).
 9. **Credit placement**: Natural's row title, Models' licence line, NOTICE, docs credits. Alternative: also a line in
    the dialog when Natural is picked (more words on screen).
+10. **Save to** (T1c-e, approved and built at this default): Seg Gallery · Download in the foot, last pick remembered, first time
+    **Gallery** (today's behaviour, nothing lost by default). Download = the browser saves the file and **no take is
+    kept**: the take is made already deleted, so the existing 1 h sweep removes the file (Again works for that hour;
+    ~4 h, no new table or sweep). Alternatives: (a) a hidden take (a new `takes.hidden` column and every Gallery,
+    search and picker query filters it; ~7 h, files pile up unless swept); (b) Download also keeps the take (just a
+    download after Gallery; ~2 h, but not what "just download" asks).
+
+## Build notes (2026-12-13)
+
+Calls made in the build (the owner's approval covered the open points; these are the builders' own):
+
+- Contracts: `ExportUpscaleModel` [auto, anime, general, natural, 3b, 7b] for export; `UpscaleModel` gains anime, general, natural on the take and board-shot routes; Magic's Draft, then upscale stays 3b/7b. `ExportPlan.upscales` is 5 rows (auto, anime, general, natural, 3b). Auto falls back: anime greyed → natural, else general, else 3b, else anime; Auto is greyed only when every row is.
+- pipersr fetches only the 720p video model; bigger frames are tiled with it (1280×720 tiles, 16 px overlap; joins bit-exact), so the 256 tile model is not used. The Swift caller reads the allowed shapes from the model and compiles it per run (~1 s).
+- Real-ESRGAN peak refit from measurements: `0.6 + 2.3 × output MP` (1080p 5.4 GB). Weights load per run (2-5 MB); MPS cache emptied after each run.
+- Shared model folder: two variants in one folder now own only their own files (deleting Fast no longer deletes Sharp's weights).
+- A clip is below only when its aspect-kept target (following the clip's fit) is bigger than the take.
+- Off: `flags=lanczos+accurate_rnd+bitexact`, `unsharp=5:5:0.6:5:5:0` only when scaled up; bake stays bicubic.
+- Stop: the job ends first, then its queued or running upscale runs are cancelled in the same transaction (one deadlock retry); finished takes stay.
+- Web: the pick is remembered when chosen (`helm.export.upscale`); a greyed remembered pick falls back to Auto, then Off. The job line's "≈ N min" is the current run's remaining time. The job's runs are polled each second while the export waits.
+- Save to: `save` stored in `media_jobs.save` (migration 00097; renumber at merge: 00095 is on alpha.11, 00096 on feat/ace-music-flash). Download: the take is made already deleted, `take_id` null, a signed `url` until finished + 1 h; the dialog's Again greys "Link expired" after. The Assistant refuses download; helm mcp and `helm timeline export --download` need `out`.
+- `make pipersr` added to the root Makefile (`runner-native`) and to the release dmg job with its binary check.
+
+Left open: Fast and Sharp measured only with the GPU busy (an LTX render); idle numbers are the 2026-12-13 test's. NVIDIA untested (backlog, as SeedVR2's). Natural on the native runner queues behind H3 or SeedVR2 runs. The docs site's credits (helmstudio-docs repo) not updated. Upscale on a board shot accepts the new models through the API (the UI sends 3b/7b only).

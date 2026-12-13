@@ -204,9 +204,12 @@ def own_globs(pack, vid: str) -> list[str] | None:
     """The globs of a variant's own files when its folder is another variant's too: its components it does not
     share. None: the whole folder is its own (a folder of its own, or the first variant's)."""
     v, root = pack.spec["variants"][vid], folder(pack, vid)
-    if not v.get("shares") or not any(x != vid and folder(pack, x) == root for x in pack.spec["variants"]):
+    others = [x for x in pack.spec["variants"] if x != vid and folder(pack, x) == root]
+    # the lender of the others' shares owns the folder; plan 82: variants that share nothing (Real-ESRGAN's two
+    # files in one folder) own only their components' files
+    if not others or (not v.get("shares") and any(pack.spec["variants"][x].get("shares") for x in others)):
         return None
-    return [g for c in packs.needed(pack, vid) if c not in v["shares"] for g in globs(pack, c, vid)]
+    return [g for c in packs.needed(pack, vid) if c not in v.get("shares", []) for g in globs(pack, c, vid)]
 
 
 def addon_dir(pack, component: str) -> str:
@@ -287,10 +290,13 @@ def manifest(pack, variant: str, addon: str | None = None) -> tuple[list[dict], 
     else:
         root, rels = folder(pack, variant), variant_files(pack, variant)
     files, mismatch = [], []
+    url = {} if addon else pack.spec["variants"][variant].get("source", {})
     for rel in rels[:MAX_FILES]:
         p, r = root / rel, rel.as_posix()
         st = p.stat()
         rec, fresh = recorded(root, r, st)
+        if not rec and "url" in url and url["url"].rsplit("/", 1)[1] == r:  # plan 82: a URL source's pinned hash
+            rec = url["sha256"]
         sha = rec if fresh else hashes.get(p, st)
         if rec and sha and sha != rec:
             mismatch.append(r)

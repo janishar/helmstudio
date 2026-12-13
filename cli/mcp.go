@@ -982,6 +982,9 @@ func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest
 	if err != nil {
 		return nil, nil, err
 	}
+	if in["save"] == "download" && out == "" { // API 1.171: the file only, so it must land somewhere
+		return nil, nil, errors.New("download needs out")
+	}
 	base := "/timelines/" + in.esc("timeline_id")
 	body := in.pick("host", "upscale", "settings") // API 1.124: Upscale them first; 1.140: the Export dialog's settings
 	plan, err := s.send(ctx, http.MethodPost, base+"/export/plan", body, http.StatusOK)
@@ -996,6 +999,9 @@ func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest
 	}
 	_ = json.Unmarshal(plan, &pl)
 	body["revision"] = pl.Revision
+	if save, ok := in["save"]; ok { // API 1.171: export only (the plan has no save)
+		body["save"] = save
+	}
 	raw, err := s.send(ctx, http.MethodPost, base+"/export", body, http.StatusAccepted)
 	if err != nil {
 		return nil, nil, err
@@ -1019,7 +1025,7 @@ func (s *mcpServer) exportTimeline(ctx context.Context, req *mcp.CallToolRequest
 		}
 		switch j.Status {
 		case "succeeded":
-			saved, err := s.c.saveExport(tool, deref(j.TakeID), out, io.Discard)
+			saved, err := s.c.saveExport(tool, j, out, io.Discard)
 			if err != nil {
 				return nil, nil, err
 			}

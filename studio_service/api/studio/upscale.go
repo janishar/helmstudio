@@ -16,7 +16,6 @@ import (
 
 	"github.com/helmstudio/helmgo/network"
 	"github.com/helmstudio/helmgo/utility"
-	"github.com/helmstudio/studio_service/api/gallery"
 	"github.com/helmstudio/studio_service/api/magic"
 	"github.com/helmstudio/studio_service/api/studio/dto"
 	"github.com/helmstudio/studio_service/api/studio/message"
@@ -40,7 +39,48 @@ const (
 	upscaleTiledSlow = 1.3
 )
 
-var upscaleModels = []string{"3b", "7b"}
+var upscaleModels = []string{"3b", "7b"} // the Upscale dialog's (SeedVR2's): UpscalePlan.models
+
+// API 1.171 (plan 82): Fast (anime) and Sharp (general) are Real-ESRGAN, Natural PiperSR; no length cap, 4096 a side.
+const fastMaxSide = 4096
+
+// upscaleLabels are the models' words on the Assistant's card (API 1.171 labels).
+var upscaleLabels = map[string]string{"3b": "3B", "7b": "7B", "anime": "Fast", "general": "Sharp", "natural": "Natural"}
+
+// seedVR2 reports whether model is SeedVR2's (3b, 7b): 20 s, 2048 a side and tiles are only theirs.
+func seedVR2(model string) bool { return model == "3b" || model == "7b" }
+
+// upscaleWorkflows are model's upscale workflows in order of preference, the fake echo-upscale last.
+func upscaleWorkflows(model string) []string {
+	switch model {
+	case "anime", "general":
+		return []string{"realesrgan-upscale", "echo-upscale"}
+	case "natural":
+		return []string{"pipersr-upscale", "echo-upscale"}
+	}
+	return []string{"upscale", "echo-upscale"}
+}
+
+// upscaleSeconds is model's estimate (s) of a take of in_w × in_h over frames to w × h (README, Upscale: the Timeline
+// and Export; idle GPU): SeedVR2's upscaleCost (tiled above the measured size), Real-ESRGAN at 19 (anime) or 12
+// (general) fps per half MP, PiperSR at 14 fps up to a 1280×720 take, tiled above.
+func upscaleSeconds(model string, inW, inH, w, h, frames int) float64 {
+	inMP, f := float64(inW*inH)/1e6, float64(frames)
+	switch model {
+	case "anime":
+		return math.Round(5 + f*inMP/(0.5*19))
+	case "general":
+		return math.Round(5 + f*inMP/(0.5*12))
+	case "natural":
+		s := f / 14
+		if inW*inH > 1280*720 {
+			s *= inMP / 0.92
+		}
+		return math.Round(5 + s)
+	}
+	_, seconds := upscaleCost(model, float64(w*h)/1e6 > untiledMaxMP, w, h, frames)
+	return seconds
+}
 
 // upscaleTake is what the route reads of the take.
 type upscaleTake struct {
@@ -68,11 +108,11 @@ func readUpscaleTake(ctx context.Context, tx pgx.Tx, ownerID, takeID string) (up
 	return t, err
 }
 
-func upscaleCheck(t upscaleTake) string {
+func upscaleCheck(t upscaleTake, model string) string {
 	switch {
 	case t.Kind != "video" || t.Width == 0 || t.Height == 0:
 		return "Not a video"
-	case t.Seconds > upscaleMaxS:
+	case seedVR2(model) && t.Seconds > upscaleMaxS:
 		return "Over 20 s"
 	}
 	return ""
@@ -94,14 +134,18 @@ func upscaleSize(named string, w, h int) (int, int) {
 	return snap8(float64(w) * scale), snap8(float64(h) * scale)
 }
 
-// sizeReason greys a size: not bigger than the take, or past 2048.
-func sizeReason(w, h int, t upscaleTake) *string {
+// sizeReason greys a size: not bigger than the take, or past model's side (2048 SeedVR2's, else 4096).
+func sizeReason(w, h int, t upscaleTake, model string) *string {
 	var why string
+	side := fastMaxSide
+	if seedVR2(model) {
+		side = upscaleMaxSide
+	}
 	switch {
 	case w <= t.Width && h <= t.Height:
 		why = fmt.Sprintf("Already %d×%d or bigger", t.Width, t.Height)
-	case w > upscaleMaxSide || h > upscaleMaxSide:
-		why = "Over 2048 a side"
+	case w > side || h > side:
+		why = fmt.Sprintf("Over %d a side", side)
 	default:
 		return nil
 	}
@@ -142,6 +186,9 @@ func upscaleTiles(asked string, untiled float64, w, h, budget int) bool {
 // its own pack's peak_gb at the size and tiles, plus 7B's weights (the variant is studio's). No workflow: upscaleCost.
 func (s *Service) upscalePeak(workflow registry.Workflow, node, variant string, tiled bool, w, h, frames int) float64 {
 	peak, _ := upscaleCost(variant, tiled, w, h, frames)
+	if node == "" && !seedVR2(variant) {
+		return 0 // none published: the plan is refused anyway
+	}
 	if node == "" || workflow.Nodes[node].Kind == "seedvr2/upscale" {
 		return peak
 	}
@@ -163,8 +210,11 @@ func upscaleProbe(w registry.Workflow, variant string, width, height int, tiles 
 		switch {
 		case strings.HasSuffix(n.Kind, "/model"):
 			n.Params["variant"] = variant
-		case n.Kind == "seedvr2/upscale" || n.Kind == "echo/upscale":
-			n.Params["width"], n.Params["height"], n.Params["tiles"], node = float64(width), float64(height), tiles, nid
+		case strings.HasSuffix(n.Kind, "/upscale"): // seedvr2, echo, from 1.171 realesrgan and pipersr
+			n.Params["width"], n.Params["height"], node = float64(width), float64(height), nid
+			if _, ok := n.Params["tiles"]; ok { // SeedVR2's and the fake's only
+				n.Params["tiles"] = tiles
+			}
 		}
 		graph[nid] = n
 	}
@@ -172,14 +222,15 @@ func upscaleProbe(w registry.Workflow, variant string, width, height int, tiles 
 	return model.Run{WorkflowID: w.ID, Env: w.Env, Nodes: nodes}, node
 }
 
-// upscalePick is the first published upscale workflow (SeedVR2 over the fake) with a live host holding variant (its node
-// and host), else why in words; the fake echo-upscale only where no real one is published (the test stack).
+// upscalePick is variant's first published upscale workflow (its own pack's over the fake: upscaleWorkflows) with a live
+// host holding variant (its node and host), else why in words; the fake echo-upscale only where no real one is published
+// (the test stack). Natural with no live runner that publishes it is `Natural is Mac only` (API 1.171).
 // It probes at the smallest size, tiled: memory is the plan's own check against that host ("Doesn't fit"), never a
 // reason to fall through to the next workflow (dev's fake echo-upscale was picked when SeedVR2 was too big for the Mac).
 func (s *Service) upscalePick(variant string) (registry.Workflow, string, string, string) {
 	templates, now := s.registry.Workflows(), time.Now()
 	reasons := []string{}
-	for _, id := range gallery.UpscaleWorkflows {
+	for _, id := range upscaleWorkflows(variant) {
 		i := slices.IndexFunc(templates, func(w registry.Workflow) bool { return w.ID == id })
 		if i < 0 {
 			continue
@@ -195,14 +246,21 @@ func (s *Service) upscalePick(variant string) (registry.Workflow, string, string
 		reasons = append(reasons, reason)
 		break // the first one published is the upscaler: never fall through to the fake (dev's echo-upscale) for a real take
 	}
-	switch {
-	case len(reasons) == 0 || strings.HasPrefix(reasons[0], "no live host for env") && !strings.Contains(reasons[0], " has "):
-		return registry.Workflow{}, "", "", "Can't upscale: no runner that can upscale is on; start the Mac's runner and ask again."
+	switch noRunner := len(reasons) == 0 || strings.HasPrefix(reasons[0], "no live host for env") && !strings.Contains(reasons[0], " has "); {
+	case noRunner && variant == "natural":
+		return registry.Workflow{}, "", "", natMacOnly
+	case noRunner:
+		return registry.Workflow{}, "", "", noUpscaler
 	case strings.Contains(reasons[0], " has model "):
 		return registry.Workflow{}, "", "", "No Upscale model: Models"
 	}
 	return registry.Workflow{}, "", "", "Can't upscale now: " + reasons[0] + "."
 }
+
+const (
+	noUpscaler = "Can't upscale: no runner that can upscale is on; start the Mac's runner and ask again."
+	natMacOnly = "Natural is Mac only"
+)
 
 // upscalePlan answers the plan for take t (its reason the words a run would be refused with); canvas is a board's
 // (API 1.124, phase 2: the size `canvas`, listed first), nil elsewhere.
@@ -211,11 +269,11 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t 
 	out := dto.UpscalePlan{Model: variant, Frames: max(t.Frames, 1), Chunks: max(1, int(math.Ceil(float64(t.Frames)/upscaleChunk)))}
 	if canvas != nil {
 		w, h := magic.Snap8(canvas.Width), magic.Snap8(canvas.Height)
-		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: "canvas", Width: w, Height: h, Reason: sizeReason(w, h, t)})
+		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: "canvas", Width: w, Height: h, Reason: sizeReason(w, h, t, variant)})
 	}
 	for _, named := range []string{"720p", "1080p", "2x"} {
 		w, h := upscaleSize(named, t.Width, t.Height)
-		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: named, Width: w, Height: h, Reason: sizeReason(w, h, t)})
+		out.Sizes = append(out.Sizes, dto.UpscaleNamed{Size: named, Width: w, Height: h, Reason: sizeReason(w, h, t, variant)})
 	}
 	if body.Size.Named == "canvas" && canvas != nil {
 		out.Width, out.Height = out.Sizes[0].Width, out.Sizes[0].Height
@@ -233,17 +291,24 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t 
 			out.BudgetGB = &gb
 		}
 	}
-	for _, v := range upscaleModels {
-		untiled := s.upscalePeak(workflow, node, v, false, out.Width, out.Height, out.Frames)
+	for _, v := range upscaleModels { // SeedVR2's, whatever was asked (API 1.171)
+		wf, nd, _, missing := s.upscalePick(v)
+		if seedVR2(variant) {
+			wf, nd = workflow, node
+		}
+		untiled := s.upscalePeak(wf, nd, v, false, out.Width, out.Height, out.Frames)
 		tiled := upscaleTiles(asked, untiled, out.Width, out.Height, budget)
 		_, seconds := upscaleCost(v, tiled, out.Width, out.Height, out.Frames)
-		peak := s.upscalePeak(workflow, node, v, tiled, out.Width, out.Height, out.Frames)
-		_, _, _, missing := s.upscalePick(v)
+		peak := s.upscalePeak(wf, nd, v, tiled, out.Width, out.Height, out.Frames)
 		out.Models = append(out.Models, dto.UpscaleCost{Model: v, Seconds: seconds, PeakGB: peak,
 			Tiles: map[bool]string{true: "on", false: "off"}[tiled], Present: missing == ""})
 		if v == variant {
 			out.PeakGB, out.Seconds, out.Tiles = peak, seconds, map[bool]string{true: "on", false: "off"}[tiled]
 		}
+	}
+	if !seedVR2(variant) { // API 1.171: Fast, Sharp, Natural: untiled, the pack's peak, studio's estimate
+		out.Tiles, out.PeakGB = "off", s.upscalePeak(workflow, node, variant, false, out.Width, out.Height, out.Frames)
+		out.Seconds = upscaleSeconds(variant, t.Width, t.Height, out.Width, out.Height, out.Frames)
 	}
 	limit, err := askAbove(ctx, tx)
 	if err != nil {
@@ -266,9 +331,9 @@ func (s *Service) upscalePlan(ctx context.Context, tx pgx.Tx, ownerID string, t 
 	}
 	reason := why
 	if reason == "" {
-		if r := sizeReason(out.Width, out.Height, t); r != nil {
+		if r := sizeReason(out.Width, out.Height, t, variant); r != nil {
 			reason = *r
-		} else if out.Tiles == "off" && float64(out.Width*out.Height)/1e6 > untiledMaxMP {
+		} else if seedVR2(variant) && out.Tiles == "off" && float64(out.Width*out.Height)/1e6 > untiledMaxMP {
 			reason = "Untiled is measured up to 1280×736: tiles on"
 		} else if budget >= 0 && hundredths(out.PeakGB) > budget {
 			reason = fmt.Sprintf("Needs %.0f GB · has %.0f: a smaller size or another host", math.Ceil(out.PeakGB), float64(budget)/100)
@@ -305,7 +370,7 @@ func (s *Service) Upscale(ctx context.Context, caller common.Caller, takeID stri
 		if err != nil {
 			return err
 		}
-		if why := upscaleCheck(t); why != "" {
+		if why := upscaleCheck(t, cmp.Or(deref(body.Model), "3b")); why != "" {
 			return network.NewUnprocessableError(why, nil)
 		}
 		// API 1.124 (phase 3): a Timeline clip's: canvas is the sequence's, the run in its session
@@ -366,7 +431,11 @@ func planRefused(plan dto.UpscalePlan) error {
 // upscaleInputs are the run's inputs: the stage's source, size and tiles, the model node's variant.
 func upscaleInputs(workflow registry.Workflow, node, takeID string, plan dto.UpscalePlan) map[string]any {
 	inputs := map[string]any{node + ".source": map[string]any{"take_id": takeID}, node + ".width": plan.Width,
-		node + ".height": plan.Height, node + ".tiles": plan.Tiles}
+		node + ".height": plan.Height}
+	n := workflow.Nodes[node]
+	if _, ok := merged(workflow.NodeSchemas[n.Kind], n.Params)["tiles"]; ok { // SeedVR2's and the fake's (API 1.171)
+		inputs[node+".tiles"] = plan.Tiles
+	}
 	if _, ok := workflow.Nodes["model"]; ok {
 		inputs["model.variant"] = plan.Model
 	}
@@ -458,7 +527,7 @@ func (s *Service) upscaleTool(ctx context.Context, caller common.Caller, req *me
 		text := fmt.Sprintf("“%s” to %d×%d", strings.TrimSpace(title), plan.Width, plan.Height) // the card: Upscale <text>?
 		return message.ToolsReply{Preview: map[string]any{
 			"plan":   map[string]any{"limit_minutes": limit, "seconds": plan.Seconds, "ask": true, "ask_text": text},
-			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{strings.ToUpper(plan.Model)},
+			"frames": []any{}, "rest": map[string]any{"blocks": []string{}, "names": []string{upscaleLabels[plan.Model]},
 				"seconds": plan.Seconds, "host": plan.Host, "ask_text": text}}}
 	}
 	_, ids, err := upscale(false)

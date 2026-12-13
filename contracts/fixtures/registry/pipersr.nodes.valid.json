@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "native",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner native 0.3.0",
+  "nodes": [
+    {
+      "kind": "pipersr/model",
+      "title": "PiperSR (Upscale)",
+      "family": "pipersr",
+      "params": [
+        {
+          "name": "variant",
+          "type": "enum",
+          "enum": [
+            "natural"
+          ],
+          "default": "natural",
+          "label": "Model"
+        },
+        {
+          "name": "precision",
+          "type": "enum",
+          "enum": [
+            "fp16"
+          ],
+          "default": "fp16",
+          "label": "Precision",
+          "help": "Not a choice."
+        }
+      ],
+      "inputs": [],
+      "outputs": [
+        {
+          "name": "model",
+          "type": "Model"
+        }
+      ],
+      "help": "PiperSR 2x on the Apple Neural Engine (Mac only): the truest look, least flicker. Powered by PiperSR from ModelPiper — https://modelpiper.com"
+    },
+    {
+      "kind": "pipersr/upscale",
+      "title": "Upscale",
+      "family": "pipersr",
+      "params": [
+        {
+          "name": "source",
+          "type": "media",
+          "label": "Take",
+          "default": null,
+          "accepts": [
+            "video"
+          ],
+          "help": "The video take."
+        },
+        {
+          "name": "width",
+          "type": "int",
+          "label": "Width",
+          "default": 1920,
+          "min": 16,
+          "max": 4096,
+          "step": 8,
+          "help": "The new width (studio keeps the take's aspect)."
+        },
+        {
+          "name": "height",
+          "type": "int",
+          "label": "Height",
+          "default": 1080,
+          "min": 16,
+          "max": 4096,
+          "step": 8,
+          "help": "The new height."
+        }
+      ],
+      "inputs": [
+        {
+          "name": "model",
+          "type": "Model"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "Video"
+        },
+        {
+          "name": "report",
+          "type": "Text"
+        }
+      ],
+      "component": "whole model",
+      "help": "Makes the video bigger frame by frame (PiperSR 2x, then lanczos to the size), its aspect kept; the sound is copied back as it is. Any length.",
+      "phases": [
+        {
+          "id": "load",
+          "label": "Load model"
+        },
+        {
+          "id": "upscale",
+          "label": "Upscale"
+        },
+        {
+          "id": "mux",
+          "label": "Sound"
+        }
+      ],
+      "peak_gb": "0.5"
+    },
+    {
+      "kind": "output",
+      "title": "Output",
+      "family": null,
+      "params": [],
+      "inputs": [
+        {
+          "name": "media",
+          "type": "Media"
+        }
+      ],
+      "outputs": [],
+      "help": "Stores its input as a run output: an image, a video or (from API 1.30) an audio take."
+    }
+  ]
+}

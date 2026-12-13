@@ -398,3 +398,22 @@ def mux(mp4: bytes, wav: bytes) -> bytes:
                  "-c:a", "aac", "-ar", "48000", "-ac", "2", "-shortest", "-movflags", "+faststart",
                  str(tmp / "out.mp4")])  # fmt: skip
         return (tmp / "out.mp4").read_bytes()
+
+
+def raw_decode(src: Path) -> list[str]:
+    """Plan 82 (the upscale packs): ffmpeg argv writing `src`'s frames to stdout as raw RGB24 at its own size (the
+    source's colour matrix and range read from its tags, as swscale does)."""
+    return [FFMPEG or "ffmpeg", "-v", "error", "-nostdin", "-protocol_whitelist", "file", "-i", str(src),
+            "-map", "0:v:0", "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1"]  # fmt: skip
+
+
+def raw_encode(src: Path, size: tuple[int, int], rate: str, out: Path, to: tuple[int, int] | None = None) -> list[str]:
+    """Plan 82: ffmpeg argv reading raw RGB24 frames of `size` on stdin at `rate` (the source's r_frame_rate) into
+    `out`: x264 crf 16, yuv420p (bt601, untagged: what export reads an untagged take as), `src`'s sound copied as it
+    is (none when it has none); `to` lanczos-scales the frames to that size first."""
+    w, h = size
+    scale = ["-vf", f"scale={to[0]}:{to[1]}:flags=lanczos+accurate_rnd"] if to and to != size else []
+    return [FFMPEG or "ffmpeg", "-v", "error", "-nostdin", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+            "-s", f"{w}x{h}", "-r", rate, "-i", "pipe:0", "-protocol_whitelist", "file", "-i", str(src),
+            "-map", "0:v:0", "-map", "1:a:0?", *scale, "-c:v", "libx264", "-preset", "medium", "-crf", "16",
+            "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", str(out)]  # fmt: skip

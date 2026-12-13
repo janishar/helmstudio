@@ -1,8 +1,11 @@
 # ExportDialog
 
-## Upscale card (plan 82; RedesignTimelinePipelinesDeep #t1c-a to #t1c-d; for approval)
+## Upscale card (plan 82; RedesignTimelinePipelinesDeep #t1c-a to #t1c-d; approved 2026-12-13, built)
 
-Replaces the notes' Upscale them first switch. Wins over the lines below once approved.
+Replaces the notes' Upscale them first switch. Wins over the lines below. Built: web_service
+`components/timeline/dialogs.tsx` (ExportBody's Upscale Chip, `up`: opens upward), `lib/upscale.ts`
+(`EXPORT_UPSCALES`, `upscalePick`, `exportProgress`, `approx`); last pick in `helm.export.upscale`, a greyed one falls
+back to Auto. Orb glyph: lucide `maximize-2` (the same two corners).
 
 - **Card**: an eighth settings card, Upscale, so Runs on no longer spans both columns (four rows of two; the dialog's
   height does not change). Orb: the upscale glyph (UpscaleDialog's two corners pulled apart), `--k` mint `#7ee0c8`.
@@ -17,6 +20,17 @@ Replaces the notes' Upscale them first switch. Wins over the lines below once ap
 - **Foot**: `clock` + the export's time with the upscales · host.
 - **Upscaling first** (job state): the bar is the upscales, then the export; the line "Upscaling 2 / 3 · Shot 4"
   then `t2` "· Natural · ≈ 3 min"; Stop (stops the upscales too) and Close.
+
+## Save to (plan 82; RedesignTimelinePipelinesDeep #t1c-e; built, alpha.16 row 17)
+
+- **Foot**: a Seg (`.seg`, 30px) between the time and Cancel: `image` Gallery, `download` Download (13px glyphs);
+  title "Save to". The last pick is remembered (browser, as the preset); the first time Gallery. The dialog's size
+  does not change.
+- **Done, Download**: "Downloaded" (display 18px) over `mono` `t2` "88 MB · re-encode"; foot: ghost `download` Again
+  (the file again while its link lasts) and Close (primary). No Show in Gallery, no Open. Done, Gallery: as today.
+- **Code**: `components/timeline/dialogs.tsx` (ExportBody: `SAVE_KEY` `helm.export.save`, `saveFile`); the Seg's buttons
+  use `aria-pressed` (lucide `Image`, `Download` at 13px); the size is the link's Content-Length (none if it fails); Again
+  is off once the job has no `url`.
 
 ## As built (alpha.12 row 42) — wins over everything below
 

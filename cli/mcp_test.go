@@ -1216,6 +1216,33 @@ func TestMCPExportSettingsAndMovOut(t *testing.T) {
 	}
 }
 
+// API 1.171 Save to: save download needs out, goes on the export only (not the plan) and saves the job's url (no take).
+func TestMCPExportDownload(t *testing.T) {
+	f, cs, _ := mcpSession(t, "")
+	var plan, export map[string]any
+	f.extra["POST /v1/studio/timelines/tl1/export/plan"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&plan)
+		fmt.Fprint(w, `{"revision":3}`)
+	}
+	f.extra["POST /v1/studio/timelines/tl1/export"] = func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&export)
+		w.WriteHeader(http.StatusAccepted)
+		fmt.Fprint(w, `{"id":"j1","status":"succeeded","take_id":null,"save":"download","url":"/files/u/o1/media/j1/export.mov?exp=1&sig=ok"}`)
+	}
+	if res, _ := call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "save": "download"}); !res.IsError ||
+		!strings.Contains(text(res), "download needs out") || plan != nil {
+		t.Fatalf("download without out: %s", text(res))
+	}
+	out := t.TempDir() + "/cut"
+	res, got := call(t, cs, "export_timeline", map[string]any{"timeline_id": "tl1", "save": "download", "out": out})
+	if _, ok := plan["save"]; res.IsError || ok || export["save"] != "download" {
+		t.Fatalf("export %s (sent %v %v)", text(res), plan, export)
+	}
+	if b, err := os.ReadFile(out + ".mov"); err != nil || string(b) != "mov" || got["saved"] != out+".mov" {
+		t.Fatalf("saved %v %q %v", got["saved"], b, err)
+	}
+}
+
 // alpha.12: the board ops are one $def in the catalog; both board edit tools get them inlined, self-contained.
 func TestBoardOpsInlined(t *testing.T) {
 	cat := mcpCatalog()
