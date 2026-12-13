@@ -117,9 +117,9 @@ def test_sglang_gets_the_partitions_file_as_lora_path(tmp_path, monkeypatch):
     native.generate(Ctx(), params, inputs)
     assert got["lora"] is None and got["b"]["num_inference_steps"] == 8
     assert "flow_shift" not in got["b"] and "audio_flow_shift" not in got["b"]  # the model's shifts: none sent
-    # 2026-11-25: SGLang fails at worker start with the Turbo LoRA; the add-ons are Base's (model.yaml variants)
-    with pytest.raises(native.RunError, match="Turbo LoRA does not run on Base fp8"):
-        native.generate(Ctx(), params | {"lora": "turbo"}, inputs)
+    # 2026-12-13: Turbo runs on Base fp8 (a References run on the RTX PRO 6000 VM); model.yaml variants allow it
+    native.generate(Ctx(), params | {"lora": "turbo"}, inputs)
+    assert got["lora"] == (tmp_path / "fl2v.safetensors").resolve()
 
 
 def test_the_peak_gains_4_5_gb_on_turbo():

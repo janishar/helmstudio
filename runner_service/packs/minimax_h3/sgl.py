@@ -150,6 +150,17 @@ def request(prompt: str, seed: int, steps: int, size: dict, frames: int, first, 
     return body
 
 
+PARTS = {"fl2va": "FL2VA", "ref2va": "Ref2VA"}  # --model-variant's folder in the official skeleton
+
+
+def skeleton(node: str, model, partition: str) -> None:
+    """The partition's model_index.json: without it SGLang's worker dies at start ("exited during initialization",
+    2026-12-13, a hand download that left out the skeleton's *.json); the variant's presence counts only weights."""
+    if not (model.folder() / PARTS[partition] / "model_index.json").is_file():
+        raise RunError(f"{node}: {PARTS[partition]}/model_index.json is missing in {model.folder()}: download Base fp8 "
+                       "again from Models")  # fmt: skip
+
+
 def argv(model, partition: str, port: int, tmp: Path, lora: Path | None = None) -> list[str]:
     transformer = model.files(f"transformer_{partition}")[0]
     (te,) = model.files("text_encoder")
@@ -183,8 +194,11 @@ def ready_lora(src: Path) -> Path:
     out = src.parent / models.SGLANG_COPIES / f"{src.stem}-{key}{src.suffix}"
     if out.is_file():
         return out
-    from safetensors import safe_open  # the torch env only (CUDA hosts)
-    from safetensors.torch import load_file, save_file
+    try:  # the torch env's packages (CUDA hosts): a native runner started alone may lack them
+        from safetensors import safe_open
+        from safetensors.torch import load_file, save_file
+    except ImportError as e:
+        raise RunError(f"Turbo on Base fp8 needs {e.name} in the runner's venv: uv sync --extra torch") from None
 
     with safe_open(str(src), "pt") as f:
         meta = f.metadata() or {}
@@ -260,6 +274,7 @@ def generate(ctx, model, body: dict, out: Path, tmp: Path, lora: Path | None = N
         raise RunError(f"{ctx.node}: SGLang is not found at {SGLANG} (set SGLANG_BIN; docs/guides: NVIDIA on Linux)")
     preflight(ctx.node, SGLANG)
     partition = "ref2va" if body["task"] == "ref2va" else "fl2va"
+    skeleton(ctx.node, model, partition)
     ctx.progress(1, 1, "starting sglang", "encode")  # a phase without steps: 1 of 1
     lora = ready_lora(lora) if lora else None
     with child.serve(ctx, argv(model, partition, free_port(), tmp, lora), cwd=tmp, name="sglang",

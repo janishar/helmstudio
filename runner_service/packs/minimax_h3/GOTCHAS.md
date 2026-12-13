@@ -162,6 +162,13 @@ The pack runs the pinned h3 binary (`vendor/h3c`, h3.c 4cafd17, `make h3`) as a 
   alpha.6 row 3 (sgl.preflight) makes the links and refuses a long hostname or a missing gcc. The limit stays in
   alpha.6 (owner, 2026-11-27: rows 1-3 moved to the next release): lifting it waits for the alpha.7 GPU check; if
   Turbo still fails there, the stderr tail shows the cause.
+- **2026-12-13, JarvisLabs RTX PRO 6000 VM (host-native, sglang 0.5.23): Turbo Ref ran clean on Base fp8**
+  (References, 9 pictures, 1344 × 768 × 107, 8 steps: generate 1029 s, about 60 s server start, 50 s encode,
+  ~112 s a step, 20 s decode; GPU peak 63.5 GB), so both Turbo add-ons list `base-fp8` (alpha.17 row 1). Two setup
+  gaps seen on the way, now named by the launcher: a partition folder without `model_index.json` kills SGLang's
+  worker at start ("exited during initialization": `hf download` given several `--include` patterns after one flag
+  treats the rest as file names and fetched none of the `*.json`); a native runner whose venv lacks torch /
+  safetensors fails Turbo's LoRA prep (ModuleNotFoundError).
 - **Preset order by time** (owner 24.12 point 3: swap Turbo and Fast if Fast is quicker): measured 2026-11-22 through
   the pack at 864 × 480 × 124, seed 42, one after the other (the contract suite building on the same Mac, so both
   slower than the spike's 340 s): Fast 344.5 s (peak 19.1 GB), Turbo 420.0 s (peak 24.6 GB, the runner's measure;

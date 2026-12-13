@@ -131,6 +131,9 @@ def fake(tmp_path, monkeypatch):
     monkeypatch.setenv("SGLANG_FAKE_LOG", str(log))
     monkeypatch.setenv("NATS_URL", "nats://runner:secret@nats:4222")
     folder = tmp_path / "MiniMax-H3-FP8"
+    for part in sgl.PARTS.values():
+        (folder / part).mkdir(parents=True)
+        (folder / part / "model_index.json").write_text("{}")
 
     class Model:
         variant = "base-fp8"
@@ -212,7 +215,7 @@ def test_generate_serves_the_partition_and_returns_its_video(fake, monkeypatch):
 
 
 def test_generate_refusals_failures_and_cancel(fake, monkeypatch):
-    ctx, inputs, params, log, _ = fake
+    ctx, inputs, params, log, folder = fake
     with pytest.raises(RunError, match="^generate: the Base fp8 variant makes 107 to 345 frames"):
         native.generate(ctx, params, inputs | {"duration": {"frames": 22, "fps": 24}})
     assert not log.exists()  # refused before the server starts
@@ -229,6 +232,12 @@ def test_generate_refusals_failures_and_cancel(fake, monkeypatch):
     assert child.LIVE["pid"] is None
     with pytest.raises(ProcessLookupError):  # the server's process group was killed
         os.kill(ctx.pid, 0)
+    monkeypatch.delenv("SGLANG_FAKE_MODE")
+    log.unlink()
+    (folder / "FL2VA/model_index.json").unlink()  # 2026-12-13: the worker died at start without it
+    with pytest.raises(RunError, match="^generate: FL2VA/model_index.json is missing in .*: download Base fp8 again"):
+        native.generate(ctx, params, inputs)
+    assert not log.exists()  # refused before the server starts
     monkeypatch.setattr(sgl, "SGLANG", Path("/nonexistent/sglang"))
     with pytest.raises(RunError, match="SGLang is not found"):
         native.generate(ctx, params, inputs)
