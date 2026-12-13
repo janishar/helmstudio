@@ -1,6 +1,7 @@
 """The vfi pack (plan 79, Slow-mo): its registry values equal the canonical fixtures; the frame plan (frame k at
 in + k × span ÷ frames); the frame rate as ffmpeg's fraction; RIFE's IFNet (randomly initialised, tiny) on the CPU;
-load_component from a synthetic flownet.pkl; the fill stage end to end on a synthetic clip; GIMM refused. No weights."""
+load_component from a synthetic flownet.pkl; the fill stage end to end on a synthetic clip; GIMM-VFI-R (randomly
+initialised) and its plain PyTorch splat. No weights."""
 
 import json
 
@@ -101,8 +102,8 @@ def test_load_component_reads_a_ddp_checkpoint_and_refuses_a_wrong_one(tmp_path)
     torch.save({"nope": torch.zeros(1)}, tmp_path / "bad.pkl")
     with pytest.raises(RunError, match="not RIFE 4.25"):
         vfi.load_component("rife", Model(path=tmp_path / "bad.pkl"), Ctx())
-    with pytest.raises(RunError, match="GIMM-VFI is not in this build yet"):
-        vfi.load_component("gimm", Model(), Ctx())
+    with pytest.raises(RunError, match="not GIMM-VFI-R"):
+        vfi.load_component("gimm", Model("gimm-r", tmp_path / "bad.pkl"), Ctx())
 
 
 def test_fill_renders_exactly_frames_at_fps_from_the_span(tmp_path):
@@ -118,10 +119,45 @@ def test_fill_renders_exactly_frames_at_fps_from_the_span(tmp_path):
     assert ctx.seen[-2] == ("fill", 16, 16)
 
 
-def test_fill_refuses_gimm_until_it_is_vendored():
-    with pytest.raises(RunError, match="GIMM-VFI is not in this build yet"):
-        vfi.fill(Ctx(), {"source": {"duration_s": 1}, "frames": 4, "fps": 24, "scale": "auto"},
-                 {"model": Model("gimm-r")})  # fmt: skip
+def test_softsplat_pushes_each_pixel_bilinearly_along_its_flow():
+    from gimm.modules.softsplat import softsplat
+
+    x = torch.zeros(1, 1, 3, 4)
+    x[0, 0, 1, 1] = 1.0
+    flow = torch.zeros(1, 2, 3, 4)
+    flow[0, 0, 1, 1] = 0.5  # half a pixel right: split between (1, 1) and (1, 2)
+    flow[0, 0, 0, 0] = float("nan")  # a non-finite target is dropped, as upstream's kernel
+    out = softsplat(x, flow, None, "sum")
+    assert out[0, 0, 1, 1] == 0.5 and out[0, 0, 1, 2] == 0.5 and out.sum() == 1.0
+    w = torch.ones(1, 1, 3, 4)
+    linear = softsplat(x, flow, w, "linear-zeroeps")[0, 0, 1, 1:3]
+    assert torch.allclose(linear, torch.tensor([1.0, 1 / 3]))  # (1, 2) also keeps its own weight
+
+
+def test_gimm_makes_every_t_of_a_pair_at_the_inputs_size():
+    torch.manual_seed(0)
+    net = vfi.gimm_r().eval()
+    a = np.zeros((40, 56, 3), np.uint8)
+    b = np.full((40, 56, 3), 200, np.uint8)
+    out = vfi.gimm_frames(net, a, b, [0.25, 0.5], 1.0, "cpu")
+    assert [f.shape for f in out] == [(40, 56, 3)] * 2 and out[0].dtype == np.uint8
+
+
+def test_fill_with_gimm_makes_a_pairs_frames_in_one_call(tmp_path, monkeypatch):
+    clip = tmp_path / "in.mp4"
+    media.ffmpeg(["-f", "lavfi", "-i", "testsrc=s=64x48:r=8:d=1", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                  str(clip)])  # fmt: skip
+    calls = []
+
+    def fake(net, a, b, ts, scale, device):
+        calls.append(list(ts))
+        return [a] * len(ts)
+
+    monkeypatch.setattr(vfi, "gimm_frames", fake)
+    src = {"take_id": "t", "kind": "video", "duration_s": 1.0, "in": 0, "out": 1.0, "data": clip.read_bytes()}
+    out = vfi.fill(Ctx(object()), {"source": src, "frames": 24, "fps": 24, "scale": "auto"}, {"model": Model("gimm-r")})
+    assert out["video"]["frames"] == 24
+    assert len(calls) == 7 and all(len(c) == 2 for c in calls)  # 8 source frames at 1/3 rate: 2 new per pair
 
 
 def test_the_fake_fill_makes_exactly_frames_and_fails_on_purpose():

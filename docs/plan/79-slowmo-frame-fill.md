@@ -254,11 +254,16 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 7. **RIFE weights: no `source` yet.** Upstream ships 4.25 on Google Drive only, which the downloader cannot fetch, and
    the owner's HF mirror (open point 2a) is not approved: the variant's folder is `RIFE` (where the 4.25 release folder
    already sits on this Mac) and Models shows it present or not; a download needs point 2.
-8. **GIMM-VFI-R is declared, not vendored.** Its source is not on this machine and fetching it was outside this build's
-   limits (no outside calls): the variant (`GSean/GIMM-VFI` at `main`, to pin at the first download; `licence: gimm`,
-   S-Lab non-commercial, `must_accept`) is on Models, its weights folder `GIMM-VFI`, and a gimm run fails `GIMM-VFI is
-   not in this build yet` (the clip shows Fill failed with that reason). Vendoring it (with the pure PyTorch warp and
-   correlation) is left open.
+8. **GIMM-VFI-R is vendored (2026-12-13, after the merge into alpha.11; owner: "yes, fetch gimm, merge and build
+   mac app").** `runner_service/packs/vfi/vendor/gimm` holds GSeanCDAT/GIMM-VFI's R-variant inference code at commit
+   `dbc56449` (S-Lab License 1.0, non-commercial; VENDORED.md lists every change): cupy's softsplat kernel re-written
+   as a plain PyTorch scatter (forward only), the warp grid on the flow's device, no omegaconf (plain dataclasses), no
+   scipy at import. No new venv: everything it imports is in the torch extra (einops). RAFT's correlation was already
+   plain PyTorch (`alt_cuda_corr` is optional upstream). The checkpoint `gimmvfi_r_arb_lpips.pt` holds RAFT, so
+   `raft-things.pth` stays in the download (upstream's pair) but is not read. One call per source pair makes all its
+   new frames (up to 8), so RAFT's flow is computed once per pair. Studio no longer greys GIMM-VFI "Not in this
+   build"; the contract's reason list drops it (API 1.169.0, description only). Weights in `~/GenAI/models/GIMM-VFI`
+   (already there, 100 MB; no HF cache copy). `source.revision` stays `main` (the fixtures carry it).
 9. **RIFE computes in float32 on Metal, fp16 on NVIDIA**; the model node's precision reads fp16 (not a choice) as the
    core offers no fp32 precision.
 10. **Runs start from studio's write paths**: `EditTimeline`, every `editTimeline` write (the whole document, add clips,

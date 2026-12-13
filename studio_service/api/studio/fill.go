@@ -73,9 +73,6 @@ func (s *Service) fillPick(m string) (registry.Workflow, string, string) {
 		if i < 0 {
 			continue
 		}
-		if _, real := templates[i].Nodes["model"]; real && m == "gimm" { // decision 8: its code is not vendored yet
-			return registry.Workflow{}, "Not in this build", "GIMM-VFI is not in this build yet"
-		}
 		_, _, reason := eligible(s.registry, s.registry.Hosts(), fillProbe(templates[i], m), time.Now())
 		switch {
 		case reason == "":

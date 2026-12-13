@@ -1,7 +1,8 @@
 # Slow-mo (plan 79, API 1.168, contracts/README.md "Slow-mo"): a span of a video take rendered to more frames by a
 # frame-interpolation model, for a slowed clip. In-process on the torch runner (plain PyTorch, no child): RIFE 4.25's
-# IFNet vendored from Practical-RIFE (MIT, vendor/VENDORED.md); GIMM-VFI-R (S-Lab, non-commercial) declared for
-# Models and its download, its code not vendored yet (torch.py refuses it). Both checkpoints are torch.save files, so
+# IFNet vendored from Practical-RIFE (MIT, vendor/VENDORED.md); GIMM-VFI-R (S-Lab, non-commercial) vendored from
+# GSeanCDAT/GIMM-VFI with a plain PyTorch splat (vendor/VENDORED.md); its checkpoint holds RAFT, so raft-things.pth is
+# downloaded with it (upstream's pair) but not read. Both checkpoints are torch.save files, so
 # torch.py loads its components itself (load_component). Generates exactly the canonical vfi fixtures
 # (contracts/fixtures/registry/vfi.*.valid.json; tests/test_vfi.py).
 id: vfi-v1

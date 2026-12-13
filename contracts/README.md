@@ -1615,7 +1615,7 @@ drops it, as the Timeline's normalize does. Send carries it onto the V1 clip.
   failed; `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
 - **The route** `POST /v1/studio/takes/{take_id}/fill` FillRequest `{model, in, out, frames, fps, plan, timeline_id
   | board_id}`: with `plan: true` → 200 FillPlan `{frames, models: [rife, gimm]}`, each `{model, seconds, peak_gb,
-  present, reason}` (`Not downloaded`, `Runner off`, `Not in this build` (GIMM-VFI until its code is vendored); null
+  present, reason}` (`Not downloaded`, `Runner off` (GIMM-VFI is vendored since the merge into alpha.16, 2026-12-13); null
   when it can run); without → 202 Run. 404, 409 and 422 as
   openapi says (`Not a video`, `Over 20 s`, `Not slower: frames must be more than the span's own`).
 - **Estimates** (estimate until plan 79's P0 measures the Mac; fitted to the board's ~20 s and ~3 min for a 5 s

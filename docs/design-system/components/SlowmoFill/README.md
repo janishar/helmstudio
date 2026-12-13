@@ -7,7 +7,7 @@ classes (`upd`, `upm`, `df`, `foot`).
   estimate; GIMM-VFI with a grey BEST tag and its estimate. The picked card has the `a1` ring. Foot: Cancel, Fill
   (`key`). No scroll.
 - **Greyed card**: 45 % opacity, its reason in amber `why`: "Not downloaded · Models" (a link), "Runner off",
-  "NVIDIA only", "Not in this build". The pick falls to the next card that can run, else Repeat frames. When the
+  "NVIDIA only". The pick falls to the next card that can run, else Repeat frames. When the
   span itself cannot fill ("Over 20 s", "Not a video") both model cards show that reason and Repeat frames is picked.
 - **Delete version confirm** (SF6): the shared confirm, "Delete RIFE · 0.5×?", "Used by 2 clips", Cancel, Delete
   in coral; then the toast "Deleted · Shot 2 on Original".

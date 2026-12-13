@@ -15,7 +15,6 @@ show_timeline / show_board list each clip's fills. Use rife unless asked for bes
 ## Weak at
 - Fast motion with large occlusions: ghosting at edges (GIMM-VFI handles it better). [upstream README]
 - Spans over 20 s are refused.
-- GIMM-VFI is not in this build yet (its code is not vendored); its runs fail with that reason.
 
 ## Settings
 - frames: `rife` (default pick) or `gimm` (best, several times slower); `repeat` as before.
