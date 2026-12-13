@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "host": "mac",
+  "env": "mlx",
+  "published_at": "2026-12-13T10:00:00Z",
+  "published_by": "runner mlx 0.3.0",
+  "models": [
+    {
+      "id": "ace-music-v1-flash",
+      "family": "ace-music",
+      "title": "ACE Music V1 Flash",
+      "media": [
+        "audio"
+      ],
+      "runtimes": [
+        {
+          "runtime": "mlx",
+          "env": "mlx"
+        },
+        {
+          "runtime": "torch",
+          "env": "torch",
+          "devices": [
+            "cuda"
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "flash",
+          "presence": "present",
+          "bytes": 13667278800,
+          "precisions": [
+            "bf16"
+          ],
+          "title": "Flash",
+          "dir": "ACE-Music-V1-Flash",
+          "source": {
+            "repo": "ACE-Music/ACE-Music-V1-Flash",
+            "revision": "24af681c6be59f85cca8213a898de2e0b854ea04",
+            "allow_patterns": [
+              "config.json",
+              "LICENSE",
+              "LICENSE-APACHE-2.0.txt",
+              "README.md",
+              "lm/*",
+              "drafter/*",
+              "dit/*",
+              "decoder/*"
+            ],
+            "licence": "ace-music-flash",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 13667278800
+          },
+          "devices": [
+            "mps"
+          ],
+          "components": [
+            {
+              "component": "lm",
+              "from_variant": "flash",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 3905311456
+            },
+            {
+              "component": "drafter",
+              "from_variant": "flash",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 3112621250
+            },
+            {
+              "component": "dit",
+              "from_variant": "flash",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "bf16",
+              "bytes": 5875962576
+            },
+            {
+              "component": "decoder",
+              "from_variant": "flash",
+              "precisions": [
+                "bf16"
+              ],
+              "stored": "fp32",
+              "bytes": 724341928
+            }
+          ],
+          "files": [
+            {
+              "path": "LICENSE",
+              "bytes": 14145
+            },
+            {
+              "path": "LICENSE-APACHE-2.0.txt",
+              "bytes": 11358
+            },
+            {
+              "path": "README.md",
+              "bytes": 12464
+            },
+            {
+              "path": "config.json",
+              "bytes": 1304
+            },
+            {
+              "path": "decoder/config.json",
+              "bytes": 144
+            },
+            {
+              "path": "decoder/weights.safetensors",
+              "bytes": 724341928,
+              "component": "decoder"
+            },
+            {
+              "path": "dit/config.json",
+              "bytes": 2580
+            },
+            {
+              "path": "dit/tokenizer/merges.txt",
+              "bytes": 3353259
+            },
+            {
+              "path": "dit/tokenizer/tokenizer.json",
+              "bytes": 12807982
+            },
+            {
+              "path": "dit/tokenizer/tokenizer_config.json",
+              "bytes": 16709
+            },
+            {
+              "path": "dit/tokenizer/vocab.json",
+              "bytes": 6722759
+            },
+            {
+              "path": "dit/weights.safetensors",
+              "bytes": 5875962576,
+              "component": "dit"
+            },
+            {
+              "path": "drafter/config.json",
+              "bytes": 1433
+            },
+            {
+              "path": "drafter/model.safetensors",
+              "bytes": 3112621250,
+              "component": "drafter"
+            },
+            {
+              "path": "lm/chat_template.jinja",
+              "bytes": 7755
+            },
+            {
+              "path": "lm/config.json",
+              "bytes": 2671
+            },
+            {
+              "path": "lm/loop/config.json",
+              "bytes": 105
+            },
+            {
+              "path": "lm/loop/weights.safetensors",
+              "bytes": 8397032,
+              "component": "lm"
+            },
+            {
+              "path": "lm/model.safetensors",
+              "bytes": 3896914424,
+              "component": "lm"
+            },
+            {
+              "path": "lm/preprocessor_config.json",
+              "bytes": 390
+            },
+            {
+              "path": "lm/processor_config.json",
+              "bytes": 1192
+            },
+            {
+              "path": "lm/tokenizer.json",
+              "bytes": 26084173
+            },
+            {
+              "path": "lm/tokenizer_config.json",
+              "bytes": 1167
+            }
+          ],
+          "memory": [
+            {
+              "precision": "bf16",
+              "peak_gb": 19.0,
+              "components": [],
+              "planned_at": {
+                "mp": 0.0,
+                "frames": 720
+              }
+            }
+          ]
+        }
+      ],
+      "addons": [
+        {
+          "component": "covers",
+          "title": "Covers",
+          "tag": "SheetSage2",
+          "help": "SheetSage2 with its MERT-v2 encoder: ACE Music Cover writes the source song's melody as a score with it.",
+          "dir": "SheetSage2",
+          "presence": "present",
+          "bytes": 2763744513,
+          "source": {
+            "repo": "m-a-p/SheetSage2",
+            "revision": "fc5537d158e6045d5f45b3410c831fce638ca4c1",
+            "allow_patterns": [
+              "config.json",
+              "processor_config.json",
+              "__init__.py",
+              "*_sheetsage2.py",
+              "*_mert2.py",
+              "model.safetensors",
+              "LICENSE",
+              "THIRD_PARTY_NOTICES.md"
+            ],
+            "licence": "sheetsage2-cc-by-nc",
+            "must_accept": true,
+            "gated": false,
+            "bytes": 2758855805
+          }
+        }
+      ],
+      "sound": "music"
+    }
+  ]
+}

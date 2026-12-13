@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.167.0
+  version: 1.170.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -795,7 +795,10 @@ paths:
         video (the offers' rule, contracts/README.md, Music and sound: offers by class): `repaint.source: take <id> is
         voice; this workflow takes music only` (`a video` for a video's sound); a rows item takes any class. From 1.162
         (contracts/README.md, YuE2 songs): `yue2-cover` with a Source over 6 min is 422 `Source over 6:00`; `yue2-score`
-        with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. When no host is eligible (none live with the env and the workflow),
+        with a blank `score.abc` 422 `Score empty`, over 64 KB `Score over 64 KB`. From 1.170 (contracts/README.md, ACE
+        Music songs): `ace-music-retake` with a Source take ACE Music did not make (no Retake state) is 422 `ACE Music
+        takes only`; `ace-music-cover` with a Source over 10 min 422 `Source over 10:00`; `ace-music-score` the same 422s
+        as `yue2-score`. When no host is eligible (none live with the env and the workflow),
         the run is created already `failed` with error `no live host for env <env>` (still 202) and nothing is sent.
         From 1.18 a host is eligible only with the run's model variant present at its precision and room for its
         planned peak; the other failure texts are in contracts/README.md, Several hosts: eligibility. From 1.35 a
@@ -6857,11 +6860,21 @@ components:
       type: object
       required: [url, bytes, plan]
       additionalProperties: false
-      description: 'from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed'
+      description: 'from 1.162 (contracts/README.md, YuE2 songs): the ABC score YuE2 planned the take from, a side file served as text/plain; GET /v1/studio/takes/{take_id}/score reads it parsed. From 1.170 also an ACE Music take''s (Score first, a cover, a score render, a Retake), with its MIDI and MusicXML exports'
       properties:
         url: {$ref: '#/components/schemas/SignedUrl'}
         bytes: {type: integer, minimum: 1}
         plan: {$ref: '#/components/schemas/ScorePlan'}
+        midi: {$ref: '#/components/schemas/TakeScoreFile', description: 'from 1.170 (ACE Music takes): the score as a Standard MIDI File (audio/midi)'}
+        musicxml: {$ref: '#/components/schemas/TakeScoreFile', description: 'from 1.170 (ACE Music takes): the score as MusicXML 4.0 (application/vnd.recordare.musicxml+xml)'}
+    TakeScoreFile:
+      type: object
+      required: [url, bytes]
+      additionalProperties: false
+      description: 'from 1.170 (contracts/README.md, ACE Music songs): an export of a take''s score, a side file beside it; absent when its score did not convert'
+      properties:
+        url: {$ref: '#/components/schemas/SignedUrl'}
+        bytes: {type: integer, minimum: 1}
     ScorePlan: {type: string, enum: [full, melody], description: 'from 1.162: full = melody and chords (voices Vocal and Ins, chords in Ins), melody = the melody only'}
     Score:
       type: object

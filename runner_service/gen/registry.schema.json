@@ -4637,7 +4637,7 @@
         },
         "default": {
           "type": "boolean",
-          "description": "API 1.85: the kind's default model, first in Magic's picker (MiniMax Music 3, the owner's pick); absent: false. Without one the fastest declared model is first"
+          "description": "API 1.85: the kind's default model, first in Magic's picker (music: ACE Music from API 1.170, plan 81 decision 2; MiniMax Music 3 before); absent: false. Without one the fastest declared model is first"
         }
       }
     }

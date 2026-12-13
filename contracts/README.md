@@ -6630,6 +6630,43 @@ change): `yue2` (a song), `yue2-cover` (Source: an audio take, transcribed by Sh
   `wait_run` waits for its take, as split_stems). `regenerate_part`'s `variant` gains `yue2`. `run_workflow` runs the three
   workflows as any (`use` puts a take in Source).
 
+## ACE Music songs (API 1.170; alpha.16 row 11, plan 81, board docs/mock/AceMusic.dc.html; normative)
+
+ACE Music V1 Flash writes a whole song from a description and lyrics: a plan (tempo, key, metre, length), an ABC
+score when Score first is on, then the music, 48 kHz stereo, up to 10 min (owner, 2026-12-13: "Approve, build"; plan
+81's decisions). The `ace-music` family on the mlx env (a `flash-cuda` variant declared on torch, untested). Four
+workflows (registry, no schema change): `ace-music` (a song; Create's default song model: its standard block carries
+`default`, MiniMax Music 3's no longer does), `ace-music-cover` (`action` Cover), `ace-music-retake` (`action`
+Retake), `ace-music-score` (`action` Edit score, as `yue2-score`).
+
+- **The score** (`Take.score`, as YuE2 songs): a take made with Score first on, every cover, score render and Retake
+  keeps its ABC as `<output_prefix><index>.abc` (`plan` `full`: two voices, chords). From 1.170 the runner also writes
+  its exports when the score converts (the same two-voice dialect YuE2 checks): `<output_prefix><index>.mid` (a
+  Standard MIDI File, type 1, `audio/midi`) and `<output_prefix><index>.musicxml` (MusicXML 4.0 partwise,
+  uncompressed, `application/vnd.recordare.musicxml+xml`; notes and rests, chord symbols stay in the ABC), named in
+  `evt.run.output` `score.midi` and `score.musicxml` `{key, bytes}`. `Take.score.midi` and `.musicxml` are
+  `TakeScoreFile {url, bytes}`, signed; absent when the score did not convert. The sweep deletes them with the take.
+  Downloads read the signed URLs; nothing converts on request.
+- **Retake state** (`evt.run.output` `state {key, bytes}`, kind audio only): every ACE Music take keeps upstream's
+  session state (a zip of `state.npz`: options, token cursor, latents; and `events.jsonl`) as
+  `<output_prefix><index>.state.zip` under `u/<owner_id>/`, beside the WAV, never in a message. Studio keeps it in
+  `takes.state`, never serves it, and the sweep deletes it with the take. A take with a state is an ACE Music take.
+  The runner finds it again from the run's Source alone: the Source's key with `.wav` replaced by `.state.zip`. It
+  rebuilds upstream's raw PCM from the Source's WAV (the take is that PCM at 16 bits, so the kept start repeats the
+  take's samples).
+- **`ace-music-retake`**: `retake.source` an ACE Music take, `retake.keep_s` the seconds kept (0 to the take's length;
+  upstream cuts on its 0.08 s frame, rounded down) or `retake.keep_bars` (> 0: the score's opening bars, whole line
+  groups; a take without a score fails `No score`), a new seed; the take's own description and lyrics. POST …/runs
+  with a Source take that has no Retake state (another model's, an upload) is 422 `ACE Music takes only`.
+- **`ace-music-cover`**: `transcribe.source` any audio take up to 10 min (POST …/runs: 422 `Source over 10:00`);
+  an ACE Music take's own score and lyrics (empty Lyrics take them), else SheetSage2's score (YuE2's Covers add-on,
+  the node's `addons`; offered only where envs/sheetsage is set up, as `yue2-cover`).
+- **`ace-music-score`**: `score.source` the take and `score.abc` its edited ABC (the same 422s as `yue2-score`:
+  `Score empty`, `Score over 64 KB`); its first stage checks the ABC (`Bar 12: 5 beats`) and sings it with the take's
+  own description and lyrics.
+- **Refusal in the run**: description and lyrics together over 4,096 characters fail the run `Description + lyrics
+  over 4,096` (upstream's limit).
+
 ## Deleting runs (API 1.43; plan 21 25.3; normative)
 
 - `DELETE /v1/studio/runs/{run_id}` removes a **finished** run (`failed`, `cancelled` or `succeeded`) from its
