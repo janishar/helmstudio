@@ -6,10 +6,9 @@ owner's word (decision 1).
 
 **Verdict.** ACE Music V1 Flash joins as a fourth song pack, `ace_music` (family `ace-music`, model
 `ace-music-v1-flash`, Create name "ACE Music"): text to song (description + lyrics, up to 10 min, 48 kHz stereo) on
-the **MLX runner** on the Mac, with its **ABC score** on the take (YuE2's score editing reused), **Cover** (new style,
-same melody via the score) and **Retake** (keep up to a time, make the rest again). It is the best open model on its
-makers' benchmark and much faster than YuE2 (about 0.3x real time on an M5 Max vs YuE2's 2x). Repaint, Extend and
-Lego on its songs stay ACE-Step's, as for YuE2. About **54 h**.
+the **MLX runner** on the Mac, as Create's song model only (decision 9), its **ABC score** kept on the take. It is the best open model on its
+makers' benchmark and much faster than YuE2 (about 0.3x real time on an M5 Max vs YuE2's 2x). Every other music feature (Mixer
+Regenerate, Cover, score editing) stays as today, on ACE-Step 1.5 and YuE2. About **34 h**.
 
 ## Decided by the owner (2026-12-13)
 
@@ -24,16 +23,22 @@ Lego on its songs stay ACE-Step's, as for YuE2. About **54 h**.
 3. Licence credit: **none in the app** (owner: "no credit when we publish somewhere it will be the responsibility of
    the publisher"). The Models card shows the licence (title and link) before the download, as every pack; no "ACE
    Music" link on the player, About or CLI help.
-4. Retake: **its own item**, "Retake from here" in the clip's right-click menu (owner: "Own menu item").
+4. ~~Retake: its own item~~ (superseded by 9), "Retake from here" in the clip's right-click menu (owner: "Own menu item").
 5. NVIDIA: **declared, untested** (torch, transformers LM backend, no vLLM) (owner: "Declare, untested").
 6. Score first: **on by default** (owner: "On").
 7. Mac app: **ships in it** (the existing mlx env, phase 0) (owner: "Ship in Mac app").
-8. Defaults: **Flash wherever it can do the job** (owner, 2026-12-13: "what ever it can do make it default"): Create's
+8. Defaults: **Flash wherever it can do the job** (outside Create superseded by 9) (owner, 2026-12-13: "what ever it can do make it default"): Create's
    song model, instrumental, Cover of any song (SheetSage2's score; a take's Cover… opens ACE Music Cover, replacing
    plan 69 decision 10's YuE2 Cover, which stays a choice) and Retake on its own songs. ACE-Step 1.5 stays the default
    only where Flash cannot: Repaint, Extend, Lego, and every edit but Cover on YuE2 or uploaded songs. The Assistant
    and helm mcp pick the same defaults (phase 5: `regenerate_part` without a variant, `run_workflow` cover).
 
+9. Scope: **Flash in music creation only** (owner, 2026-12-13: "keep ace 1.5 on other features as in and this new
+   model only in music creation part"). Flash is Create's song model (the default, with instrumental and Score first);
+   every other music feature stays as it is today: the Mixer's Regenerate (New take, Repaint, Extend, Lego) on
+   ACE-Step 1.5 (YuE2's own New take unchanged), a take's Cover… as plan 69 (YuE2 Cover), score editing YuE2's.
+   **Supersedes** decision 4 (no Retake item, no `ace-music-retake`) and decision 8 outside Create (no Flash Cover, no
+   Mixer default changes). Retake and Cover stay in upstream for later; the board drops AM2-AM2d and ContextMenus 36.
 
 ## Corrections from the scout
 
@@ -230,12 +235,11 @@ the `ace-music` extra).
 |---|---|---|
 | 0 | **Spike** (done 2026-12-13, result above; the BF16 set is on the T9, decision 1): scratch copy of `envs/mlx` + upstream `acemusic[mlx]` with `--no-deps`; read pyproject, API.md, COVER.md; find the text encoder; one 30 s and one ~3 min song with `/usr/bin/time -l` (time and peak per stage); a seed run twice (repeats?); MLX version clash check (`mlx>=0.32.4`, mlx-lm, mlx-dspark). Pass: runs in `envs/mlx` with no pin moved; else its own `envs/acemusic` (house rule: shared env first). Numbers written here. | 5 |
 | 1 | **Pack** `runner_service/packs/ace_music`: model.yaml (one variant `flash` on mlx, the BF16 LM; `flash-cuda` declared on torch, untested), stages in upstream's order: **plan** (the LM's plan and optional score; cancel point per token), **music** (music tokens with the drafter), **render** (DiT + decoder, per window); params Description, Lyrics (with section tags), Instrumental, Length (Auto, 30-600 s), BPM, Key, Time, Score first (bool), seed; 4,096-character refusal ("Description + lyrics over 4,096"). The score rides on the Audio value as YuE2's (`score {abc, plan}`). GOTCHAS.md, licence text, goldens (`tests/test_ace_music_golden.py`, MLX, `-m gpu`), registry fixtures `ace-music.{models,nodes,workflows}.valid.json`, `"ace-music."` in `CANONICAL`, palette group. | 16 |
-| 2 | **Cover and Retake** workflows: `ace-music-cover` (a Source song, new description; lyrics from the source if empty; length the source's), `ace-music-retake` (a Source take of this model and a time: the start kept, the rest made again, new seed). Score render: `ace-music-score` (an edited ABC rendered as a version of the take). | 10 |
-| 3 | **Studio and contracts**: `regenModels` and `regenVariants` gain `ace-music` (New take on an ACE Music song reruns it; Repaint, Extend, Lego stay ACE-Step's; "Retake from here" maps to `ace-music-retake` when the range runs to the song's end); GET/POST `/takes/{id}/score` accept ACE Music takes (pickRun by the take's workflow, not only `yue2-score`); a Source over 10 min refused on Cover. openapi: the regenerate `variant` enum + `ace-music`, mode `retake`; score endpoints' text. `make contracts-check`. | 9 |
-| 4 | **Web**: Create shows it from the registry (no code); Create's default song model (decision 2); the Models card licence line; the Mixer's regenerate model picker and the Retake item in the clip's right-click menu (shared menu). Design system and boards updated. | 7 |
-| 5 | **Assistant and helm mcp**: `assistant.md` (below); `models`/`read_model_guide` pick it up from the pack; `regenerate_part` accepts `variant: ace-music` and mode `retake`; `get_score`/`render_score` accept ACE Music takes. | 4 |
-| 6 | **Gates and test**: ace_music/studio/web `make test lint`, the touched contract tests, the full `make test` once; one real user test on dev in the browser pane (a 2-min song with lyrics, then a Retake at 1:00), owner signed in. | 3 |
-| | **Total** | **54** |
+| 2 | **Studio and contracts**: none beyond the registry (Create runs it through the existing runs API; the Mixer and score endpoints unchanged, decision 9). `make contracts-check`. | 1 |
+| 3 | **Web**: Create shows it from the registry; Create's default song model (decision 2: the pack's `standard` block carries `default`, MiniMax's loses it); the Models card licence line. Design system and board AM1, AM3. | 4 |
+| 4 | **Assistant and helm mcp**: `assistant.md` (below); `models`/`read_model_guide` pick it up from the pack; `run_workflow` `ace-music` the default song workflow. | 3 |
+| 5 | **Gates and test**: ace_music/studio/web `make test lint`, the touched contract tests, the full `make test` once; one real user test on dev in the browser pane (a 2-min song with lyrics, then an instrumental), owner signed in. | 3 |
+| | **Total** | **34** |
 
 CUDA: declared like the other packs, untested until an NVIDIA host exists (memory: no NVIDIA host now). vLLM is
 not added to the runner's torch env; the CUDA variant uses upstream's transformers LM backend (open point 5).
@@ -244,8 +248,7 @@ not added to the runner's torch env; the CUDA variant uses upstream's transforme
 
 - Registry: the new pack's fixtures; no schema change expected (text, bool, enum, float params; Audio with `score`
   exists since plan 69).
-- openapi: regenerate body `variant` + `ace-music`; `mode` + `retake` (only for ACE Music takes; others 422 "Retake:
-  ACE Music only"); score GET/POST descriptions widened to ACE Music takes. Minor API bump.
+- openapi: none (decision 9).
 - messages: none (runs and takes as today).
 
 ## Assistant and MCP
@@ -258,10 +261,8 @@ not added to the runner's torch env; the CUDA variant uses upstream's transforme
   choruses written out each time, verses numbered, backing vocals in parentheses, vocalisations written out, lines of
   similar length, no emoji or stage directions; tag-only sections for instrumental passages. Tempo, key and metre as
   values (BPM, Key, Time), not words. Length matched to the lyrics (3-min pop: two verses, pre-chorus, two or three
-  choruses, a bridge). Try seeds before rewriting. Cover: describe only the new style, voice and instruments. Retake
-  for a song that goes wrong late.
-- Tools: `run_workflow` (`ace-music`, `ace-music-cover`), `regenerate_part` (`variant: ace-music`, mode `retake`),
-  `get_score` / `render_score` on its takes. Every new arg also in helm mcp.
+  choruses, a bridge). Try seeds before rewriting.
+- Tools: `run_workflow` (`ace-music`, the default for a song). Retake, Cover and score tools unchanged (decision 9).
 
 ## Boards
 
@@ -270,15 +271,9 @@ One board, [AceMusic](../mock/AceMusic.dc.html) (styled: the boards server on 84
   chip (on), Length, BPM · key, Seed in the inspector; fits 1440 × 900, no scroll.
 - **AM1b** Model popup (ACE Music first, Default), **AM1c** BPM · key popup, **AM1d** over the cap ("Description +
   lyrics over 4,096", Generate greyed).
-- **AM2** Mixer · an ACE Music clip's menu with **Retake from here** (meta the playhead time) after Regenerate part ›;
-  its greyed states; Regenerate part › with each mode's model.
-- **AM2b** Retake from here: the Regenerate popover on a Retake tab (playhead to the clip's end, Seed, Takes, estimate).
-- **AM2c** Regenerate model per mode: New take ACE Music; Repaint, New part (Lego), a range ACE-Step.
-- **AM2d** Cover: ACE Music by default on any song, YuE2 and ACE-Step in its model chip; the take menu's models.
 - **AM3** Models card: ACE Music V1 Flash, 13.7 GB, T9, licence title and link, no credit line; the download dialog.
 
-Also ContextMenus frame 36 (Retake from here, the defaults) and docs/design-system (README, ContextMenu,
-MixerRegenerate, ModelPopup, TempoKey, LyricsBox). Owner approves before phase 4.
+Also docs/design-system (README, ModelPopup, TempoKey, LyricsBox). AM2-AM2d and ContextMenus 36 dropped (decision 9). Owner approves before phase 4.
 
 ## Open points for the owner (all answered 2026-12-13: "Decided by the owner" above)
 

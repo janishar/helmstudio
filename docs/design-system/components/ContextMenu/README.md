@@ -118,13 +118,3 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - Slow-mo › (plan 79, board SlowmoFill SF5, SF7; not built; ids `clip.slowmo.*`, `block.slowmo.*`): under Edit in time after Speed, on a slowed video clip or block; radio rows Original then each fill version (model, mono rate), a rule, Fill again…, danger Delete version… and Delete unused… last; failed: Original ✓, Try again. Greyed: "Not slowed", "Not a video", "Over 20 s".
 - Background runs (plan 80, board AssistantBackground BG2-BG7, ContextMenus 35; not built; ids `bgrun.*`): a background run line, its result card and a "2 running" row. Running: Open run, Copy run id, danger Stop run…; done: Open (↵), Show in Gallery, Continue (greyed "Auto goes on" in Auto), Copy run id; failed: Retry, Open run, Copy run id. The Assistant's target `run:<run_id>`.
-
-### ACE Music (alpha.16 row 11, plan 81; ContextMenus frame 36, AceMusic AM2, AM2d; board, not built)
-
-- **Retake from here** (`clip.retake`, lucide `RotateCcw`) in the Mixer clip menu after Regenerate part ›, only on an
-  ACE Music clip; meta the playhead time ("1:04"). Opens the Regenerate popover on its Retake tab. Greyed "Playhead
-  outside the clip" (as Split), "ACE Music is off".
-- Defaults (owner 2026-12-13, "what ever it can do make it default"): Regenerate part › New take on an ACE Music clip
-  and Cover on any song run ACE Music (meta "ACE Music"); Repaint section and New part stay ACE-Step. A take's
-  **Cover…** opens ACE Music Cover on any song (YuE2 Cover a choice in its model chip; replaces the YuE2-first rule
-  above); Repaint… and Extend… stay ACE-Step. Edit score… also on ACE Music takes with a score.

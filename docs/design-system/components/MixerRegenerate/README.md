@@ -66,7 +66,7 @@ part tab; the running lane reads "New part 42%".
 
 ## Menus
 
-Clip: Regenerate part › Repaint section · Cover · New take · New part, Retake from here (ACE Music clips; plan 81), Versions › Original · Take n ✓ · Back to original (only
+Clip: Regenerate part › Repaint section · Cover · New take · New part, Versions › Original · Take n ✓ · Back to original (only
 with versions). Strip: the same on the clip under the playhead. Section chip: Repaint section (flow 5: every stem of a
 song there). Voice or sound track: Regenerate part greyed "Music only"; a clip running greyed "Running".
 
@@ -76,7 +76,7 @@ Every piece uses tokens; the running lane and badges stay white on black stripes
 
 ### Model off (alpha.14 row 5, plan 70; MixerRegenerateBoard RG7)
 
-- Each Regenerate item greys on its own model (alpha.14 row 10), the reason on the right: "ACE-Step is off" (Repaint, New part, a range, Lego, Cover and New take on other songs), "YuE2 is off" (New take on a YuE2 song, YuE2 Cover), "ACE Music is off" (New take on an ACE Music song, ACE Music Cover, Retake). All items off: Regenerate part greyed with the reason, the inspector's button too (reason on hover). Popover: the same on its tabs, Model and Via rows, and the footer reason with the key greyed. Stems off: Add + › Split stems and Via › Song, then split greyed "Stems is off". No fallback to another model.
+- Each Regenerate item greys on its own model (alpha.14 row 10), the reason on the right: "ACE-Step is off" (Repaint, New part, a range, Lego, Cover and New take on other songs), "YuE2 is off" (New take on a YuE2 song, YuE2 Cover). All items off: Regenerate part greyed with the reason, the inspector's button too (reason on hover). Popover: the same on its tabs, Model and Via rows, and the footer reason with the key greyed. Stems off: Add + › Split stems and Via › Song, then split greyed "Stems is off". No fallback to another model.
 
 ## A YuE2 clip (RG8, plan 69, built in phases 6 and 4)
 
@@ -86,14 +86,3 @@ Every piece uses tokens; the running lane and badges stay white on black stripes
   With a range drawn, YuE2 is greyed in Model ▾, "whole song".
 - Repaint and New part stay ACE-Step, as on any song; only YuE2 itself is whole clip only.
 - Inspector, Clip tab: "Made with" row (`mx-iv`, "YuE2 · Plan Full") instead of Range.
-
-## An ACE Music clip (AceMusic AM2-AM2d, plan 81; board, not built)
-
-- Retake tab (after New take, only on ACE Music clips): opened by the clip menu's Retake from here; range from the
-  playhead to the clip's end (`rg-rng` with a left handle only), its times "1:04 – 3:06 · 2:02", chips Seed ▾ ·
-  Takes ▾, the estimate, key "Retake". The start stays bit for bit; the result is a version (Versions ›).
-- New take reruns ACE Music, whole clip; chips ACE Music ▾ · Takes ▾. Model ▾ (whole clip) lists ACE Music first.
-- Cover on any song (owner 2026-12-13): ACE Music by default; Model ▾ lists ACE Music ✓, YuE2, then ACE-Step's;
-  with a range drawn ACE Music and YuE2 are greyed "whole song".
-- Repaint, New part (Lego) and any range stay ACE-Step.
-- Inspector, Clip tab: "Made with" "ACE Music · Score first"; a Retake from here button after Regenerate part ›.
