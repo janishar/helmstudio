@@ -181,6 +181,9 @@ export type Act = {
   madeAt?: (id: string) => MadeAt | undefined;
   /** API 1.124: the running step of a block's Draft, then upscale pair (studio's status) */
   step?: (id: string) => "draft" | "upscale" | undefined;
+  /** API 1.168: a video shot's Slow-mo › (absent: none), each shot's fill versions and own run */
+  slowmo?: (b: Block) => MenuItem | null;
+  fills?: Record<string, S<"SlowmoFill">[]>;
   /** a morph opened (its dialog, API 1.82) */
   openMorph?: (id: string) => void;
   /** why runs can't go yet; estimates hide with it */
@@ -937,6 +940,7 @@ export function blockMenu(a: Act, b: Block): { title: string; items: Item[] } {
         },
         dup,
         ...fitTimeItems(a, [b]),
+        b.kind === "video" && a.slowmo?.(b), // API 1.168
         { id: "block.add_effect", label: "Add effect", icon: Blend, items: effectItems(a, [b.id]) },
         lane?.role !== "shots" && lane && move,
       ],

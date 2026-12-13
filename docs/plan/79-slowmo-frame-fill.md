@@ -272,3 +272,15 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 13. **The agent views carry `fills` beside the clips** (`TimelineAgentView.fills`, `MagicAgentView.fills`) and a Magic
     agent block its `frames`; the Timeline agent clip's own fields are unchanged (its fixtures stay).
 14. **The fill key matches within 20 ms** on in, out and fps (a span snapped to the take's grid is still the same).
+15. **Web triggers ride the edit paths**: the Timeline wraps its commit for the lanes and the inspector (a set hold or
+    a trim that leaves a V1 video clip slower asks first; Speed › Slow or fast to fill stays 1× until the Length is
+    typed, which asks); a plain out-edge drag past the take's end asks on release (Slow-mo trims out to the take's end
+    and slows over the rest; Keep commits the drag as it stopped). Magic wraps the board's edit: any edit that leaves
+    a video shot longer than its take (a fill shot's trim, Time › fill, a plain drag) asks; Black is the edit as it was.
+    The popup's answer is one edit with the length and `frames` (the Timeline's edits hook takes several ops as one
+    revision).
+16. **SF9's dashed outline and grip are not drawn**; Magic's drag tip adds the rate ("Trim end · 5.0 s → 10.0 s ·
+    0.5×"). The popup's head glyph is lucide Clock (the board's clock).
+17. **Live progress** comes from the sequence's session events (fill runs run in it) and the 3 s reload while a fill
+    waits or renders; on a board, a fill run counts as going (the board is read again until it lands; Stop runs stops
+    it too).

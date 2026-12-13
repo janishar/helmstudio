@@ -50,10 +50,14 @@ export type Clip = {
   fit?: Fit;
   /** 1.115: turned off, kept in place (absent = on): black and silence for its length */
   off?: boolean;
+  /** 1.168, a slowed V1 video clip: its new frames made by RIFE or GIMM-VFI (a fill version); absent = repeat */
+  frames?: SlowmoModel | "repeat";
   /** alpha.12 row 18, V1, Magic Play only (never sent, never written by the Timeline editor): its dissolve shown as a
    * wipe, and frames its picture rises from or falls to black */
   play?: PlayLook;
 };
+/** 1.168: a slowed clip's frame-fill model (Slow-mo); repeat is stored as absent. */
+export type SlowmoModel = "rife" | "gimm";
 /** How Magic Play shows a board's fade, wipe and lane fades (studio's Send bakes them). */
 export type PlayLook = { look?: "wipe"; black_in?: number; black_out?: number };
 /** 1.106: Duck music under voice (a sequence without it: off). */
@@ -311,6 +315,11 @@ export function normalize(
         if (video && (kind === "video" || kind === "image")) n.fit = c.fit;
         else add("fit_clip", name, cid);
       }
+      if (c.frames !== undefined && (c.frames as string) !== "repeat") {
+        // 1.168: a slowed V1 video clip's fill; not slowed (1× or faster): dropped, the original plays
+        if (!video || kind !== "video") add("frames_clip", name, cid);
+        else if (slowed(n, g)) n.frames = c.frames;
+      }
       n.gain_db = c.gain_db ?? 0;
       n.mute = c.mute ?? false;
       if (c.off) n.off = true; // 1.115: turned off, kept in place
@@ -476,6 +485,8 @@ export type Op =
       fit?: Fit | null;
       /** 1.115: false or null turns it on */
       off?: boolean | null;
+      /** 1.168: Slow-mo (repeat or null: frames repeated) */
+      frames?: SlowmoModel | "repeat" | null;
     }
   /** 1.115: Detach sound: a V1 clip's own sound as audio-track clip `id`, linked to it */
   | { op: "detach"; clip: string; track?: string; id: string }
@@ -984,13 +995,18 @@ function editOp(doc: Doc, op: Op, takes: Takes): Doc | string {
       "speed",
       "fit",
       "off",
+      "frames",
     ] as const)
-      // link: 1.50; fades and crossfade: 1.106 (0 removes too); speed and fit: 1.113; off: 1.115 (false = on)
+      // link: 1.50; fades and crossfade: 1.106 (0 removes too); speed and fit: 1.113; off: 1.115 (false = on);
+      // frames: 1.168 (repeat or null: absent)
       if (k in op) {
-        if (op[k] === null || (op[k] === 0 && k.includes("fade")) || (k === "off" && !op[k]))
+        const v = (op as Record<string, unknown>)[k];
+        if (v === null || (v === 0 && k.includes("fade")) || (k === "off" && !v) || v === "repeat")
           delete c[k];
-        else (c as Record<string, unknown>)[k] = op[k];
+        else (c as Record<string, unknown>)[k] = v;
       }
+    if (c.frames && "frames" in op && !(onV1 && kind === "video" && slowed(c, g)))
+      return "frames_clip";
   } else if (op.op === "fill") {
     const take = takes[op.take_id];
     const ln = lenOf(c, kind, g);
@@ -1469,6 +1485,10 @@ export type Sound = { clip: string; t: number; gain_db: number; fade: number; ra
 
 /** 1.113: a fill clip's rate, what it plays ÷ its length (null for any other clip). */
 export const rateOf = (c: Clip) => (c.speed === "fill" ? (c.out! - c.in!) / c.hold! : null);
+/** 1.168: a fill clip playing slower than 1×, compared in frames (Slow-mo is for it). */
+export function slowed(c: Clip, g: Grid): boolean {
+  return c.speed === "fill" && c.hold !== undefined && g.f(c.out!) - g.f(c.in!) < g.f(c.hold);
+}
 
 /** The source seconds a V1 video clip starting at frame a plays at frame f: in + (f − a) frames; a fill clip's in +
  * seconds(f − a) × its rate, held at in and out past its ends (a dissolve's handles). */
@@ -1823,6 +1843,7 @@ const WORDS: Record<string, string> = {
   speed_range: "Slow or fast to fill plays 0.25× to 4×: change the length.",
   speed_clip: "A still or an empty slot has no time to fill.",
   fit_clip: "Fit is for a picture on V1.",
+  frames_clip: "Slow-mo fill is for a slowed video clip.",
   marker_past_end: "A marker would be past the end of the picture.",
   too_many_markers: "A sequence has at most 200 markers.",
   // 1.115

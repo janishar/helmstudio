@@ -4,6 +4,7 @@
 // Every edit is a named op (lib/magic.ts).
 import { turnModelOn, useOffWorkflows } from "@/components/models/off";
 import { askName } from "@/components/name-dialog";
+import { useBlockSlowmo } from "@/components/magic/slowmo";
 import { useStoredFlag } from "@/lib/hydrated";
 import { readView, saveView } from "@/lib/magic-view";
 import {
@@ -303,8 +304,23 @@ function Editor({ board }: { board: Board }) {
   // the Assistant's change, drawn on the board until Apply or Discard (plan 39 phase F, frame 8)
   const proposed = useProposal(board);
   const waiting = !!proposed.card;
+  // API 1.168 (Slow-mo): an edit that slows a video shot asks how to fill first; its answer edits without asking
+  const editRef = useRef<(ops: Op[], noAsk?: boolean) => boolean>(() => false);
+  const slow = useBlockSlowmo({
+    doc,
+    takes,
+    fills: board.fills,
+    board: board.id,
+    edit: (ops) => editRef.current(ops, true),
+    reload: board.reload,
+    setError,
+  });
+  const slowRef = useRef(slow);
+  useEffect(() => {
+    slowRef.current = slow;
+  });
   const edit = useCallback(
-    (ops: Op | Op[]) => {
+    (ops: Op | Op[], noAsk?: boolean) => {
       if (waiting) {
         setError("Apply or Discard the Assistant's change first.");
         return false;
@@ -319,6 +335,7 @@ function Editor({ board }: { board: Board }) {
         }
         d = r.doc;
       }
+      if (!noAsk && slowRef.current.guard(list, d)) return true;
       setError("");
       board.edit(list, d);
       setSaid(describe(list[0], doc));
@@ -328,6 +345,9 @@ function Editor({ board }: { board: Board }) {
     },
     [doc, board, waiting],
   );
+  useEffect(() => {
+    editRef.current = edit;
+  });
 
   /** Runs blocks: their standard requests, in studio. */
   const run = useCallback(
@@ -424,6 +444,8 @@ function Editor({ board }: { board: Board }) {
       stop,
       madeAt: (id) => board.madeAt[id],
       step: (id) => board.steps[id],
+      slowmo: (b) => slowRef.current.menuItem(b),
+      fills: board.fills,
       // API 1.138 (plan 60): Code shots
       runs: board.runs,
       rerender: (id) => !!board.rerender[id],
@@ -1432,6 +1454,8 @@ function Editor({ board }: { board: Board }) {
                   onPlace={panel && !phone ? () => setDockPlayer(true) : undefined}
                   doc={doc}
                   takes={takes}
+                  fills={board.fills}
+                  fillUrls={board.fillUrls}
                   frame={frame}
                   onFrame={setFrame}
                   onPlaying={setPlaying}
@@ -1718,6 +1742,8 @@ function Editor({ board }: { board: Board }) {
               onPlace={() => setDockPlayer(false)}
               doc={doc}
               takes={takes}
+              fills={board.fills}
+              fillUrls={board.fillUrls}
               frame={frame}
               onFrame={setFrame}
               onPlaying={setPlaying}
