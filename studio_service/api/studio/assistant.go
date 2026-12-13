@@ -1315,6 +1315,12 @@ func (s *Service) PostAssistant(ctx context.Context, caller common.Caller, id st
 			}
 			for _, r := range body.Results {
 				line := map[string]any{"id": r.ID, "status": resultLine[r.Status], "text": r.Line.Text, "undo": *r.Line.Undo}
+				var moved struct {
+					Background bool `json:"background"`
+				}
+				if r.Status == "still_running" && json.Unmarshal(r.Result, &moved) == nil && moved.Background {
+					line["status"] = "done" // API 1.169: the wait handed to the background did its part
+				}
 				if _, err := putEntry(ctx, tx, t, r.ID, wait.Turn, "line", nil, line, nil, nil); err != nil {
 					return err
 				}

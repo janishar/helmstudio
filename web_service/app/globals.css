@@ -2512,6 +2512,130 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
+  /* plan 80 (AssistantBackground BG1-BG7): a run in the background, its card, "2 running" and its list */
+  .ast .bgl {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 12px 12px 12px 5px;
+    background: var(--s1);
+    font-size: 12px;
+    color: var(--t1b);
+  }
+  .ast .bgl .bgr {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ast .bgl .bar {
+    display: block;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--s4);
+    overflow: hidden;
+  }
+  .ast .bgl .bar i {
+    display: block;
+    height: 3px;
+    background: var(--a2);
+  }
+  .ast .bgl .run {
+    flex: 0 0 auto;
+    animation: ast-spin 1s linear infinite;
+  }
+  .ast .chip.bgc {
+    flex: none;
+    height: 26px;
+    padding: 0 9px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .ast .rc {
+    display: flex;
+    gap: 10px;
+    padding: 10px;
+    border-radius: 16px 16px 16px 6px;
+    background: var(--s1);
+    font-size: 13px;
+  }
+  .ast .rc .th {
+    flex: 0 0 72px;
+    height: 44px;
+    border-radius: 7px;
+    background: var(--s3) center / cover;
+  }
+  .ast .rc .th.bad {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--bad) 16%, var(--s2));
+    color: var(--bad);
+    font-weight: 700;
+  }
+  .ast .rc .rcb {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .ast .rc b {
+    font-weight: 600;
+  }
+  .ast .rc .rcs {
+    color: var(--t2);
+  }
+  .ast .rc.bad .rcs {
+    color: var(--bad);
+  }
+  .ast .rc .rca {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .ast .rc .go,
+  .ast .rc .chip {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+  .ast .rc .chip.ghost {
+    background: none;
+    box-shadow: none;
+    color: var(--t2);
+  }
+  .ast .rchw {
+    position: relative;
+  }
+  .ast .rch {
+    border: 0;
+    cursor: pointer;
+  }
+  .ast .rch .run {
+    animation: ast-spin 1s linear infinite;
+  }
+  .ast .bgpop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 240px;
+    padding: 12px;
+    border-radius: 16px 16px 16px 6px;
+    background: var(--s2);
+    border: 1px solid var(--s5);
+    box-shadow: 0 24px 40px -12px color-mix(in srgb, var(--shd) 85%, transparent);
+  }
+  .ast .bgpop > b {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--t2);
+  }
   .ast .thumbs img {
     width: 100%;
     aspect-ratio: 16 / 10;

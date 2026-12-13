@@ -65,6 +65,11 @@ func TestAssistantBackgroundRuns(t *testing.T) {
 	if c := card(one); c["state"] != "running" || c["title"] != "Shot 2" || c["continue"] != false {
 		t.Fatal(c)
 	}
+	for _, raw := range got["entries"].([]any) { // the wait handed to the background did its part
+		if e := raw.(map[string]any); e["kind"] == "line" && e["line"].(map[string]any)["status"] != "done" {
+			t.Fatal("background line", e)
+		}
+	}
 	finish(one, s1)
 	if got := thread(); got["running"] != float64(0) {
 		t.Fatal("none running", got)

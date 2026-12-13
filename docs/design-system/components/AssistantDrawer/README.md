@@ -69,10 +69,11 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - Page pictures count with images, audio and video: past 8 the PDF's chip goes `bad` with "At most 8 images, audio and video".
 - A blank drawn page is left out. The chip goes `bad`: "Can't read this file" (no page drew), "Can't upload", "Over 100 MB".
 
-### Background runs (plan 80, alpha.16 row 10; board AssistantBackground BG1–BG7; not built)
+### Background runs (plan 80, alpha.16 row 10; board AssistantBackground BG1–BG7; built: `components/assistant/runs.tsx`, CSS `.ast .bgl`, `.rc`, `.rch`, `.bgpop`, `.chip.bgc`)
 
 - Waiting line (`bgl wait`): `s1`, 12 / 5 corners, an `a2` spinner, "Waiting for run · 38% · 0:24", a 26px `ch` chip "Background" (download-arrow icon).
 - Background run line (`bgl`): the same box, "Running · 38% · Shot 2" and its time (mono, `t2`), a 3px bar (`s4`, fill `a2`). The composer is free ("Ask · @ for takes").
-- Header chip (`mc2 rch`): spinner and "2 running"; a click opens its list (`pop`, 240px, `s2`, 1px `s5` ring), one line per run.
-- Result card (`rc`): `s1`, 16 / 6 corners, a 72 × 44 thumbnail (7px corners), title 600, "Done · 2:41" `t2`, Open (and Continue `pk` when Auto is off or it was stopped); failed: a coral "!" tile, "Failed · <reason>" in `bad`, Retry and Open run.
-- Closed or minimized: a toast ("Shot 2 done · Open") and the pill's `new` dot.
+- Header chip (`st rch`; only with 2 or more): spinner and "2 running"; a click opens its list (`pop`, 240px, `s2`, 1px `s5` ring), one line per run.
+- Result card (`rc`): `s1`, 16 / 6 corners, a 72 × 44 thumbnail (7px corners), title 600, "Done · 2:41" `t2`, Open (and Continue, the drawer's `go` at 30px, while the chat is idle and the run not read: Auto off, or it was stopped); a cancelled run reads "Stopped"; failed: a coral "!" tile, "Failed · <reason>" in `bad`, Retry and Open run.
+- Closed or minimized: a kit Toast ("Shot 2 done · Open", tone ok; failed: bad) and the pill's `new` dot ("New answer · Shot 2 done").
+- The wait's own line, once moved, is hidden ("In the background"); after Stop it reads "Stopped" in `t2`.
