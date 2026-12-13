@@ -38,3 +38,9 @@ In a textarea the lines carry no colour: section comments in `a2` and the error 
 - Foot: "≈ m:ss" (2 × the take's length); while the run goes, "Rendering · 40%". A refusal (422 `Score empty`, `Score
   over 64 KB`, `No score`; 409 `Can't render: …`) or the run's check reason shows as `.why` with the triangle in the
   status, Render greyed with it on hover; an edit clears it. The run done, the dialog closes.
+
+## ACE Music (plan 81, AceMusic AM1g; board, not built)
+
+An ACE Music take with a score (Score first on), from Create only. Same dialog; the right column drops Plan (YuE2
+only) and adds Seed. Render makes a **new take** from the edited score (upstream `--score`; the take's description
+and lyrics). Head: a **Download ▾** chip (ABC · MIDI · MusicXML) before ×.
