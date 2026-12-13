@@ -232,9 +232,10 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 
 ## Decided while building (2026-12-13; the owner may change any)
 
-1. **P0 skipped for now** (it needs weights; downloads not yet approved). Estimates and peaks in studio and the pack
-   are **estimates until P0**, fitted to the board's figures (5 s 864×480 at 0.5×: RIFE ~20 s, GIMM ~3 min):
-   RIFE `5 + 0.15 × MP × frames` s, `1.5 + 0.6 × MP` GB; GIMM `10 + 1.7 × MP × frames` s, `3 + 2.5 × MP` GB.
+1. **P0 done 2026-12-13 (below, "P0 on the M5 Pro").** Studio's estimates are fitted to it: RIFE `1 + 0.035 × MP ×
+   frames` s, `0.5 + 1.3 × MP` GB; GIMM `10 + 1.6 × MP × frames` s, `2 + 14 × MP` GB; the stage's `peak_gb` is
+   GIMM's (`2 + 14 * mp`). Before P0 they were the board's guesses (RIFE `5 + 0.15 × MP × frames` s, GIMM
+   `10 + 1.7 × MP × frames` s, peaks `1.5 + 0.6 × MP` and `3 + 2.5 × MP` GB).
 2. **`fills` sit beside the document, not in it**: `Timeline.fills` and `MagicBoard.fills`, maps by clip / block id
    (§3 and §4 said `TimelineClip.fills[]` and `MagicBlock.fills[]`). The clip and block schemas are the stored,
    written shapes (`additionalProperties: false`); answers beside them follow `MagicBoard.status`.
@@ -306,3 +307,28 @@ from P0's measures. `assistant.md` from the official READMEs (the rule for new m
 24. **The vfi stage memory-maps the decoded span** from a raw temp file (a 20 s 4K span is ~15 GB): RAM holds only
     the frames read; peak_gb drops its decoded-frames term. Decode reports 0% (the bar moves only in Fill).
 25. **Not a video** shows greyed on Timeline image and slot clips and Magic image blocks (SF5B).
+
+## P0 on the M5 Pro (2026-12-13)
+
+The pack's own `fill` stage on MPS (torch 2.15, float32), the runner's torch venv, weights from `~/GenAI/models`:
+LTX shot s12 (960×512, 24 fps), source span 2-7 s, Scale auto (full). Script and outputs:
+the session scratchpad `p0_bench.py`, `p0/p0b.json`, `p0/{rife,gimm}_{0.5,0.38}.mp4`.
+
+| Model | 0.5× (240 frames, 120 new) | 0.38× (316 frames, 196 new) | GPU pool peak | Load |
+|---|---|---|---|---|
+| RIFE 4.25 | 3.7 s | 8.4 s | 1.1 GB | 0.1 s |
+| GIMM-VFI-R | 162 s (1.35 s a new frame) | 310 s (1.6 s a new frame) | 8.9 GB | 0.2 s |
+
+- **Clean:** this run (18:38-18:47) had the GPU idle before it (3 %) and the Mac app's MLX runner idle through it
+  (checked every 10 s); git merges ran on the CPU meanwhile. An earlier run (17:35-18:04) **overlapped an LTX render**
+  in the Mac app and also sampled memory every 50 ms: RIFE 4.0 / 11.9 s, GIMM 557 / 776 s, 10 GB; **not used**.
+- **Process RAM** 0.9 GB peak (the span is memory-mapped).
+- **Quality:** each odd frame of the span rebuilt from its neighbours at t = 0.5, PSNR to the real frame over 20
+  pairs: RIFE 41.7 dB, GIMM-VFI 41.8 dB, a plain 50 % blend 42.7 dB. This shot barely moves (a slow walk toward the
+  camera), so the measure does not separate them; frame 151 of both 0.38× outputs side by side: clean, no ghosting or
+  tearing, the two alike. A fast-motion clip is the test still to run for GIMM's edge.
+- **Speed:** GIMM is ~40× RIFE here: RAFT (20 iterations each way) and the full-size synthesis run once per pair; its
+  several new frames of a pair share one RAFT pass (0.38×: 1.6 s a frame vs 1.35 s at one frame a pair).
+- **Memory:** GIMM's pool holds 8.9 GB at 0.49 MP, so a 1080p take (2.1 MP) is estimated near 31 GB at full scale;
+  not measured (the fit is from one size).
+- CUDA is left for an NVIDIA host.

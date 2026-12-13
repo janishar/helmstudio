@@ -1666,9 +1666,9 @@ drops it, as the Timeline's normalize does. Send carries it onto the V1 clip.
   present, reason}` (`Not downloaded`, `Runner off` (GIMM-VFI is vendored since the merge into alpha.16, 2026-12-13); null
   when it can run); without → 202 Run. 404, 409 and 422 as
   openapi says (`Not a video`, `Over 20 s`, `Not slower: frames must be more than the span's own`).
-- **Estimates** (estimate until plan 79's P0 measures the Mac; fitted to the board's ~20 s and ~3 min for a 5 s
-  864×480 shot at 0.5×): RIFE `5 + 0.15 × MP × frames` s, peak `1.5 + 0.6 × MP` GB; GIMM-VFI `10 + 1.7 × MP ×
-  frames` s, peak `3 + 2.5 × MP` GB (MP of the take's own size, frames the version's).
+- **Estimates** (fitted to plan 79's P0 on the M5 Pro, a 5 s 960×512 span at 0.5× and 0.38×): RIFE `1 + 0.035 × MP ×
+  frames` s, peak `0.5 + 1.3 × MP` GB; GIMM-VFI `10 + 1.6 × MP × frames` s, peak `2 + 14 × MP` GB (MP of the take's
+  own size, frames the version's). The vfi stage's `peak_gb` is GIMM's (it cannot see the variant).
 - **Delete**: a fill version deletes as a take (`DELETE /v1/studio/takes/{take_id}`); in the same transaction every
   clip and block that played it and has no other ready version of its key goes back to Original (`frames` removed,
   a studio revision of each sequence and board). Deleting an **original** deletes its fill versions with it.

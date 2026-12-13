@@ -20,6 +20,7 @@ show_timeline / show_board list each clip's fills. Use rife unless asked for bes
 - frames: `rife` (default pick) or `gimm` (best, several times slower); `repeat` as before.
 
 ## Speed and memory
-- Estimates until the Mac is measured: RIFE about 20 s, GIMM-VFI about 3 min for a 5 s 864×480 shot at 0.5×.
+- Measured on an M5 Pro (5 s at 960×512): RIFE 4 s at 0.5×, 8 s at 0.38×, 1 GB; GIMM-VFI 2.7 min at 0.5×, 5.2 min at
+  0.38×, 9 GB.
 
 Sources: https://github.com/hzwer/Practical-RIFE (README: models, inference_video.py), https://github.com/GSeanCDAT/GIMM-VFI (README).

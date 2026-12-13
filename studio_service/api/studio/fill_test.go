@@ -76,3 +76,19 @@ func TestFillKeys(t *testing.T) {
 		}
 	}
 }
+
+// TestFillCost (plan 79 P0): each model's estimate at the measured size (960×512, 5 s span) is near what the M5 Pro
+// took (within 40 %, or 3 s for RIFE's few seconds), and GIMM-VFI's memory is the measured ~9 GB.
+func TestFillCost(t *testing.T) {
+	near := func(got, want float64) bool { return got > want*0.6 && got < want*1.4 || got > want-3 && got < want+3 }
+	for _, c := range []struct {
+		m        string
+		frames   int
+		secs, gb float64
+	}{{"rife", 240, 3.7, 1.1}, {"rife", 316, 8.4, 1.1}, {"gimm", 240, 162, 8.9}, {"gimm", 316, 310, 8.9}} {
+		s, gb := fillCost(c.m, 960, 512, c.frames)
+		if !near(s, c.secs) || gb < c.gb-0.3 || gb > c.gb+0.6 {
+			t.Fatal(c.m, c.frames, s, gb)
+		}
+	}
+}

@@ -37,14 +37,16 @@ const fillMaxS = 20.0
 
 var fillModels = []string{"rife", "gimm"}
 
-// fillCost is a model's estimate (seconds, GB) for frames new frames at w×h. Estimate until plan 79's P0 measures the
-// Mac, fitted to the board's ~20 s and ~3 min for a 5 s 864×480 shot at 0.5× (README, Slow-mo: estimates).
+// fillCost is a model's estimate (seconds, GB) for a fill of frames frames at w×h, fitted to plan 79's P0 on the M5 Pro
+// (MPS, idle GPU; a 5 s 960×512 span, 0.49 MP): RIFE 3.7 s at 0.5× (240 frames) and 8.4 s at 0.38× (316), 1.1 GB;
+// GIMM-VFI 162 s and 310 s, 8.9 GB (README, Slow-mo: estimates). ponytail: memory from one size; refit when a 1080p
+// fill is measured.
 func fillCost(m string, w, h, frames int) (float64, float64) {
 	mp := float64(w*h) / 1e6
 	if m == "gimm" {
-		return math.Round(10 + 1.7*mp*float64(frames)), math.Round((3+2.5*mp)*10) / 10
+		return math.Round(10 + 1.6*mp*float64(frames)), math.Round((2+14*mp)*10) / 10
 	}
-	return math.Round(5 + 0.15*mp*float64(frames)), math.Round((1.5+0.6*mp)*10) / 10
+	return math.Round(1 + 0.035*mp*float64(frames)), math.Round((0.5+1.3*mp)*10) / 10
 }
 
 // fillProbe is the run of workflow w for model m (eligibility: the model's variant on a live host).
