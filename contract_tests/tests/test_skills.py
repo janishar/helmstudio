@@ -158,6 +158,17 @@ def test_magic_director_is_built_in_and_always_on(admin, api):
     assert "# Magic director" in ok(api.get(f"{SKILLS}/magic-director"))["text"]
 
 
+
+def test_music_video_is_built_in_and_on_by_default(admin, api):
+    # owner, 2026-12-13: "yes make it on by default"; unlike magic-director an admin may turn it off
+    p = plugin(admin, "music-video")
+    assert (p["origin"], p["status"]) == ("built_in", "on"), p
+    assert "music-video" in [s["name"] for s in ok(api.get(SKILLS))["skills"]]
+    try:
+        assert ok(admin.put(f"{PLUGINS}/music-video", json={"enabled": False}))["status"] == "off"
+    finally:
+        ok(admin.put(f"{PLUGINS}/music-video", json={"enabled": True}))
+
 def test_the_assistant_reads_the_magic_director_on_magic_once(api, assistant):  # noqa: F811
     # API 1.96: on the Magic screen the guide is read before the first model call, once per chat; not elsewhere
     fake(
