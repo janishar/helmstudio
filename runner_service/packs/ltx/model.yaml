@@ -364,10 +364,11 @@ stages:
     params:
       audio: {type: bool, label: Audio, default: true,
               help: "Off: an MP4 without a sound track. The picture is the same: the model always generates both."}
-    # the full-resolution 128-channel stages dominate (bf16 128 x frames x H x W is 7.8 GB at 704x448x97); the vendored
-    # temporal tiling looks only at block 3 (8 GB budget) and does not start below about 2 MP x 321 frames, so the
-    # decode grows linearly past that: measured 10.6 / 23.4 / 10.6 (audio decode 4.4 / 5.1 before it)
-    peak_gb: "7.7 + 25.2 * mp * frames / 49"
+    # the full-resolution 128-channel stages dominate (bf16 128 x frames x H x W is 7.8 GB at 704x448x97): measured
+    # 10.6 / 23.4 untiled (audio decode 4.4 / 5.1 before it). The vendored decode tiles in time (then space) once its
+    # estimate passes LTX2_VAE_DECODE_BUDGET_GB, which mlx.py sets to 24: measured 2026-12-13 at 960x512x321 tiled,
+    # 17.8-28.9 GB (40 s), so the linear term is capped at 24
+    peak_gb: "7.7 + min(25.2 * mp * frames / 49, 24)"
   # --- M7 pack 1: retake, extend and audio to video (docs/reference-notes/ltx.md 12; contracts README, Media inputs).
   # The dev transformer with guidance: 4 sequential passes per step (cond, negative prompt, STG, modality), so memory is
   # one pass's; time grows with the WHOLE clip's tokens. Measured: GOTCHAS.md, M7 pack 1.

@@ -127,9 +127,9 @@ Retake / Extend / Audio to video and Detail lines on 0.32.2:
 - NAG adds about 10 %; float16 compute 10-20 % faster.
 - Encode (Gemma load) about 9 s; it is cached, so a re-roll with the same prompt skips it.
 
-Memory grows mostly in the decode: about 7.7 + 25.2 x MP x frames / 49 GB above the ~21 GB that stays loaded (the
-plan's formula; measured 10.6 GB at 448x256x49 and 23.4 at 704x448x97). At 1344 x 768 x 97 that formula gives about
-59 GB above the resident: likely too much for a 64 GB Mac; admission refuses what does not fit. [pack]
+Memory grows mostly in the decode: about 7.7 + 25.2 x MP x frames / 49 GB above the ~21 GB that stays loaded, capped
+at 7.7 + 24 because longer or larger clips decode in tiles (measured 10.6 GB at 448x256x49, 23.4 at 704x448x97, and
+960x512x321 tiled in about 40 s). A full 13.4 s clip at 960x512 fits a 64 GB Mac. [pack]
 NVIDIA (distilled-fp8, dev-int8): times and peaks not known yet. [pack]
 
 ## Pitfalls

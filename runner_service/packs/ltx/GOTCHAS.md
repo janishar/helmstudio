@@ -122,12 +122,12 @@ From the old studio's code and the scout's note (docs/reference-notes/ltx.md, se
 - ffmpeg (system binary, checked when the pack loads): H.264 High yuv420p CRF 18 + AAC-LC from a temp WAV, then a
   `-c copy -movflags +faststart` remux (container only) so `moov` comes first for Range playback; the poster is frame
   0 read back from the MP4. ffmpeg's stderr never goes to a pipe the runner does not drain (#92).
-- The conv VAE tiles in time once its block-3 activation passes `LTX2_VAE_DECODE_BUDGET_GB` (8): tiling changes
-  pixels; the goldens never tile. That estimate misses the real peak: the full-resolution 128-channel stages hold
-  about 0.76 GB per megapixel-frame (23.4 GB above the resident at 704x448x97, where block 3 is 0.26 GB), and block 3
-  passes 8 GB only beyond 1920x1088x321, so in practice the decode never tiles and its memory grows linearly; the
-  decode peak_gb says so and admission refuses what does not fit (a tiling estimate on the real peak would change
-  pixels at those sizes: not done).
+- The conv VAE decode tiles in time, then in space, once its own estimate (about 750 bytes per output pixel-frame)
+  passes `LTX2_VAE_DECODE_BUDGET_GB`, which mlx.py sets to 24 (the vendored default, half of RAM, would differ per
+  Mac). Clips up to about 704x448x97 stay untiled, so the goldens never tile; tiling changes pixels slightly (a random
+  latent at 704x448x97, 48-frame tiles: 40.7 dB PSNR, worst frame 34.8). Measured 2026-12-13: 960x512x321 tiled peaks
+  17.8-28.9 GB in about 40 s; the decode peak_gb caps its linear term at 24 to match. Before this, peak_gb assumed no
+  tiling and admission refused a 13 s 960x512 clip that fits.
 
 ## Measured (64 GB M-series, macOS 27.2, mlx 0.32.4, int8, warm page cache; `tests/test_ltx_golden.py`)
 
