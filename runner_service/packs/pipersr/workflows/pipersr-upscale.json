@@ -1,0 +1,33 @@
+{
+  "id": "pipersr-upscale",
+  "title": "Upscale",
+  "family": "pipersr",
+  "env": "native",
+  "media": "video",
+  "nodes": {
+    "model": {
+      "kind": "pipersr/model",
+      "params": {
+        "variant": "natural",
+        "precision": "fp16"
+      }
+    },
+    "upscale": {
+      "kind": "pipersr/upscale",
+      "in": {
+        "model": "model.model"
+      },
+      "params": {
+        "source": null,
+        "width": 1920,
+        "height": 1080
+      }
+    },
+    "output": {
+      "kind": "output",
+      "in": {
+        "media": "upscale.video"
+      }
+    }
+  }
+}

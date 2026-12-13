@@ -2005,7 +2005,7 @@
                         },
                         "source": {
                           "$ref": "#/$defs/source",
-                          "description": "from API 1.16: where a download fetches the variant's own files (model.yaml `variants.<id>.source`): huggingface_hub.snapshot_download(repo_id=repo, revision=revision, allow_patterns=allow_patterns, local_dir=<models root>/<dir>). Absent: the variant cannot be downloaded (put its files there by hand); from API 1.33 a variant may also fetch from `sources` into the same folder: `bytes` then counts them too, and `gated` is true when any of them is"
+                          "description": "from API 1.16: where a download fetches the variant's own files (model.yaml `variants.<id>.source`): huggingface_hub.snapshot_download(repo_id=repo, revision=revision, allow_patterns=allow_patterns, local_dir=<models root>/<dir>). From API 1.170 (plan 82) or one pinned file by URL (`source_url`: Real-ESRGAN's release assets). Absent: the variant cannot be downloaded (put its files there by hand); from API 1.33 a variant may also fetch from `sources` into the same folder: `bytes` then counts them too, and `gated` is true when any of them is"
                         },
                         "components": {
                           "type": "array",
@@ -4210,6 +4210,50 @@
       ]
     },
     "source": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/source_hub"
+        },
+        {
+          "$ref": "#/$defs/source_url"
+        }
+      ],
+      "description": "from API 1.170 (plan 82) one of two forms: the Hub's (`source_hub`) or one pinned file by URL (`source_url`)"
+    },
+    "source_url": {
+      "type": "object",
+      "required": [
+        "url",
+        "sha256",
+        "bytes",
+        "licence"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "type": "string",
+          "pattern": "^https://[^\\s]+/[^/\\s]+$",
+          "maxLength": 400,
+          "description": "an https link to one file (a GitHub release asset); saved as its last path segment in `dir`"
+        },
+        "sha256": {
+          "$ref": "messages/defs.schema.json#/$defs/sha256",
+          "description": "the file's SHA-256: the download fails `hash_mismatch` when it differs, and presence checks it as a Hub file's recorded hash"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the file's size (the plan's total_bytes; a stream past it fails `network`)"
+        },
+        "licence": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "an id of the key's `licences`"
+        }
+      },
+      "description": "from API 1.170 (plan 82): one file fetched over https (no Hub, no token, never must_accept), its free-space check and SHA-256 checked before it lands in <models root>/<dir>"
+    },
+    "source_hub": {
       "type": "object",
       "required": [
         "repo",

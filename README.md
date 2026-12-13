@@ -341,5 +341,8 @@ Issues and pull requests are welcome. The working rules are in [CLAUDE.md](CLAUD
 
 ## Licence
 
-Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Bundled third-party code keeps its own MIT or Apache-2.0
-licence. Model weights are not in this repository and keep their own licences.
+Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Bundled third-party code keeps its own MIT, Apache-2.0 or
+BSD-3-Clause licence. Model weights are not in this repository and keep their own licences.
+
+Export's upscalers: Fast and Sharp are [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause); Natural is
+Powered by PiperSR from ModelPiper — https://modelpiper.com (weights CC BY 4.0).

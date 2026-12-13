@@ -1,0 +1,62 @@
+# PiperSR (plan 82, API 1.170, contracts/README.md "Upscale: the Timeline and Export"): Export's Natural. PiperSR's 2x
+# video model on the Apple Neural Engine through our own Swift caller (pipersr.swift, `make pipersr` → build/pipersr;
+# none of PiperSR's AGPL code), between ffmpeg's decode and encode. The runner loads nothing (`uses: []`). Mac only
+# (devices [mps]). Generates exactly the canonical pipersr fixtures (contracts/fixtures/registry/pipersr.*.valid.json;
+# tests/test_pipersr.py).
+id: pipersr-2x
+family: pipersr
+title: PiperSR (Upscale)
+media: [video]
+runtimes:
+  native: {env: native, devices: [mps]}
+licences:
+  pipersr: {title: "PiperSR weights: CC BY 4.0", url: https://huggingface.co/ModelPiper/PiperSR-2x}
+model:
+  help: "PiperSR 2x on the Apple Neural Engine (Mac only): the truest look, least flicker. Powered by PiperSR from ModelPiper — https://modelpiper.com"
+  variant: {label: Model}
+  precision:
+    label: Precision
+    default: fp16
+    help: "Not a choice."
+variants:
+  # the Hub's main on 2026-12-13; only the video model (frames bigger than 1280x720 go in its own tiles)
+  natural:
+    dir: PiperSR-2x
+    title: Natural
+    source: {repo: ModelPiper/PiperSR-2x, revision: 7bc566a63a11ae63f71b90d57f3c4280802ce444,
+             allow_patterns: ["PiperSR_2x_video_720p.mlpackage/*"], licence: pipersr, must_accept: false,
+             gated: false, bytes: 928133}
+# memory plans (core/registry.py): a 5 s 1080p take
+plan_media:
+  video: {width: 1920, height: 1080, frames: 120, fps: 24, duration_s: 5, has_audio: true}
+# presence, bytes and downloads only: the Swift caller loads it
+components:
+  video:
+    files: [PiperSR_2x_video_720p.mlpackage/Manifest.json, PiperSR_2x_video_720p.mlpackage/Data/com.apple.CoreML/model.mlmodel,
+            PiperSR_2x_video_720p.mlpackage/Data/com.apple.CoreML/weights/weight.bin]
+    dtype: stored
+    precision: [fp16]
+stages:
+  upscale:
+    title: Upscale
+    component: whole model
+    help: "Makes the video bigger frame by frame (PiperSR 2x, then lanczos to the size), its aspect kept; the sound is copied back as it is. Any length."
+    uses: []
+    inputs: {model: Model}
+    outputs: {video: Video, report: Text}
+    reports: [report]
+    params:
+      source: {type: media, label: Take, default: null, accepts: [video], help: "The video take."}
+      width: {type: int, label: Width, default: 1920, min: 16, max: 4096, step: 8,
+              help: "The new width (studio keeps the take's aspect)."}
+      height: {type: int, label: Height, default: 1080, min: 16, max: 4096, step: 8,
+               help: "The new height."}
+    phases: [{id: load, label: Load model}, {id: upscale, label: Upscale}, {id: mux, label: Sound}]
+    # the caller's own footprint (ANE): about 0.35-0.5 GB measured at 960x544 (plan 82); ffmpeg's beside it is not
+    # on the GPU
+    peak_gb: "0.5"
+
+# The assistant's recipes (API 1.71): the Assistant uses the upscale tool, not this workflow
+recipes:
+  - {name: upscale-default, title: Upscale (defaults), workflow: pipersr-upscale,
+     params: {model.variant: natural}, note: "Natural (PiperSR, Mac only): real footage. Studio sets the size from the take's aspect (the upscale tool)."}

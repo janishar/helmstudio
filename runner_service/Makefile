@@ -1,4 +1,4 @@
-.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 ltx-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage
+.PHONY: dev test test-torch test-code lint gen image image-cuda h3 h3-int8 ltx-int8 zonos3 zonos3-cuda zonos3-get revoice seedvr2 code-render sheetsage pipersr
 # uv 0.13.8 is required (pyproject [tool.uv] required-version); `uvx --from uv==0.13.8 uv` stands in for an older uv
 UV ?= $(shell uv --version 2>/dev/null | grep -q '^uv 0.13.8' && echo uv || echo 'uvx --from uv==0.13.8 uv')
 
@@ -70,6 +70,12 @@ LTX_INT8 := transformer:diffusion_models/ltx-2.5-22b-distilled-transformer trans
 ltx-int8:
 	for x in $(LTX_INT8); do c=$${x%%:*}; f="$(LTX_DIR)/$${x#*:}"; [ -e "$$f-int8.safetensors" ] || \
 		$(UV) run --project envs/mlx python tools/mlx_int8_export.py ltx $$c "$$f-bf16.safetensors" "$$f-int8.safetensors" || exit 1; done
+
+# the env native's pipersr (packs/pipersr, plan 82): our Swift Core ML caller of PiperSR's 2x video model on the Neural
+# Engine, Apple's swiftc, about 2 s. Out: packs/pipersr/build/pipersr. macOS only.
+pipersr:
+	mkdir -p packs/pipersr/build
+	swiftc -O packs/pipersr/pipersr.swift -o packs/pipersr/build/pipersr
 
 # the env native's zonos3-server (packs/zonos3): the pinned ZONOS3 ggml server in vendor/zonos3 (VERSION), CMake +
 # Apple clang + cargo (the textnorm library), static, Metal library embedded, offline (no crates.io, no git fetch);

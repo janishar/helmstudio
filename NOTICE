@@ -6,7 +6,9 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 This product bundles third-party code under its own licences (MIT and Apache-2.0); each keeps its LICENSE file next to
 the code: runner_service/packs/ltx/vendor, runner_service/vendor/h3c, runner_service/vendor/zonos3 (with ggml, lmdb,
 json-schema-validator and zyphra-textnorm), runner_service/packs/mmaudio/vendor (MMAudio, MIT, Copyright (c) 2024 Sony
-Research Inc., with BigVGAN v2 and Synchformer, both MIT; see its VENDORED.md).
+Research Inc., with BigVGAN v2 and Synchformer, both MIT; see its VENDORED.md). runner_service/packs/realesrgan/torch.py's
+SRVGGNetCompact is written from Real-ESRGAN's srvgg_arch.py (BSD-3-Clause, Copyright (c) 2021 Xintao Wang; its
+notice in runner_service/packs/realesrgan/licences/srvgg_arch.LICENSE).
 Code shots: the style packs in plugins/code-styles bundle SIL Open Font License 1.1 fonts, unmodified (each style's
 fonts/OFL.txt names them and their authors): Inter, Yuji Boku, Cormorant Garamond, Cinzel Decorative, Libre Caslon Text,
 Fredoka, Nunito, Barlow Condensed, Amarante, EB Garamond, Alfa Slab One, Castoro, Antonio, Courier Prime, Josefin Sans,
@@ -17,5 +19,7 @@ core bundled into one module, with its LICENSE.
 Model weights are not part of this repository and keep their own licences, shown and accepted before a download
 (runner_service/packs/<pack>/licences/): ACE-Step 1.5 MIT; MiniMax Music 3 Community License; Stable Audio 3 Stability
 AI Community License (with Gemma's terms); MMAudio CC BY-NC 4.0, DFN5B Apple's research licence, BigVGAN MIT; Qwen3-Omni and Qwen3-ASR
-Apache-2.0; Qwen2.5-Omni-3B the Qwen Research License (non-commercial); and each other pack's model as its licences
-folder says.
+Apache-2.0; Qwen2.5-Omni-3B the Qwen Research License (non-commercial); Real-ESRGAN's realesr-animevideov3 and
+realesr-general-x4v3 BSD-3-Clause; PiperSR 2x CC BY 4.0: Powered by PiperSR from ModelPiper — https://modelpiper.com
+(PiperSR's own code, AGPL-3.0, is not used: runner_service/packs/pipersr/pipersr.swift is our own caller); and each
+other pack's model as its licences folder says.
