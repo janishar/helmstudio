@@ -197,7 +197,7 @@ func (s *mcpServer) waitMix(ctx context.Context, raw json.RawMessage, out string
 			}
 			return map[string]any{"job": raw, "saved": out}, err
 		case j.Status == "succeeded" && j.TakeID != nil:
-			saved, err := s.c.saveExport(tool, *j.TakeID, out, io.Discard)
+			saved, err := s.c.saveExport(tool, mediaJob{TakeID: j.TakeID}, out, io.Discard)
 			return map[string]any{"job": raw, "saved": saved}, err
 		case j.Status == "succeeded", j.Status == "failed", j.Status == "cancelled":
 			return map[string]any{"job": raw}, nil

@@ -4172,12 +4172,12 @@
    }
   },
   "upscale": {
-   "description": "Make a video take bigger with SeedVR2, its sound copied back: a new take. A small draft that looks right: upscale it, never rerun at full size. Board shot: board; sequence clip: timeline, then edit_timeline replace (size canvas). 3B unless asked; plan: true first. Past your limit the card asks.",
+   "description": "Make a video take bigger, its sound copied back: a new take. A small draft that looks right: upscale it, never rerun at full size. Board shot: board; sequence clip: timeline, then edit_timeline replace (size canvas). 3B unless asked; plan: true first. Past your limit the card asks.",
    "surfaces": [
     "assistant",
     "mcp"
    ],
-   "mcp_description": "Make a video take bigger with SeedVR2, its sound copied back (Upscale); board: a shot's take as its board run; timeline: a sequence clip's (then edit_timeline replace); size canvas there; plan: true answers the estimate; else the run (wait_run).",
+   "mcp_description": "Make a video take bigger, its sound copied back (Upscale: SeedVR2 3b/7b, or Fast, Sharp, Natural); board: a shot's take as its board run; timeline: a sequence clip's (then edit_timeline replace); size canvas there; plan: true answers the estimate; else the run (wait_run).",
    "served_by": "studio",
    "read_only": false,
    "roles": [],
@@ -4197,10 +4197,10 @@
      "take_id": {
       "type": "string",
       "format": "uuid",
-      "description": "a video take, up to 20 s"
+      "description": "a video take, up to 20 s for 3b and 7b (any length for anime, general, natural)"
      },
      "size": {
-      "description": "canvas (a shot's: the board's canvas, the default with board), 720p or 1080p (the short side), 2x, or {width, height} (multiples of 8, at most 2048); the take's aspect is kept",
+      "description": "canvas (a shot's: the board's canvas, the default with board), 720p or 1080p (the short side), 2x, or {width, height} (multiples of 8, at most 2048 for 3b and 7b, 4096 for the others); the take's aspect is kept",
       "oneOf": [
        {
         "type": "string",
@@ -4222,13 +4222,13 @@
          "width": {
           "type": "integer",
           "minimum": 16,
-          "maximum": 2048,
+          "maximum": 4096,
           "multipleOf": 8
          },
          "height": {
           "type": "integer",
           "minimum": 16,
-          "maximum": 2048,
+          "maximum": 4096,
           "multipleOf": 8
          }
         }
@@ -4239,9 +4239,12 @@
       "type": "string",
       "enum": [
        "3b",
-       "7b"
+       "7b",
+       "anime",
+       "general",
+       "natural"
       ],
-      "description": "3b (default, sharpest on drawn art) or 7b (softer lines, more detail on real footage)"
+      "description": "3b (default, Best 3B: sharpest on drawn art) or 7b (Best 7B: more detail on real footage), both SeedVR2, slow, up to 20 s; anime (Fast: Real-ESRGAN, LTX and drawn shots), general (Sharp: Real-ESRGAN, sharpest, can halo), natural (Natural: PiperSR, truest, Mac only): minutes not tens of minutes, no 20 s cap"
      },
      "tiles": {
       "type": "string",
@@ -4250,7 +4253,7 @@
        "on",
        "off"
       ],
-      "description": "auto (default): on only when the untiled peak does not fit"
+      "description": "auto (default): on only when the untiled peak does not fit (3b and 7b only)"
      },
      "plan": {
       "type": "boolean",
@@ -6291,11 +6294,15 @@
       "required": [
        "model"
       ],
-      "description": "from 1.124, Upscale them first: the plan's below_canvas clips upscaled to the canvas with model (3b or 7b), their takes replaced in one revision, then the export (the job waits queued meanwhile) (helm mcp only)",
+      "description": "Upscale the plan's below_canvas clips (below the output size) to the output size first, their takes replaced in one revision, then the export (the job waits queued meanwhile). model: auto (each shot its pick: Fast on LTX and Code shots, else Natural on a Mac, else Sharp), anime (Fast), general (Sharp), natural (Natural, Mac only), 3b or 7b (Best, slow, shots up to 20 s, 2048 a side). Omit = Off (a crisper resize). plan.upscales gives each choice's time or why it can't",
       "properties": {
        "model": {
         "type": "string",
         "enum": [
+         "auto",
+         "anime",
+         "general",
+         "natural",
          "3b",
          "7b"
         ]
@@ -6304,6 +6311,14 @@
      },
      "plan_only": {
       "type": "boolean"
+     },
+     "save": {
+      "type": "string",
+      "enum": [
+       "gallery",
+       "download"
+      ],
+      "description": "from 1.170, Save to: gallery (absent) keeps a take; download: the file only, no take kept (the job's url, about an hour). helm mcp only, with out (the file saved there); the Assistant takes gallery only"
      },
      "out": {
       "type": "string",
@@ -6330,7 +6345,7 @@
      }
     }
    },
-   "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel for 9:16, prores_master: ProRes .mov) and fields to change (container: mp4 or mov). plan_only: only the plan. upscale: below_canvas shots first. out: wait up to 10 min and save the file there."
+   "mcp_description": "Export a sequence as a video take. settings: a preset (match, youtube_1080p, youtube_4k, reel, prores_master) and fields to change. plan_only: only the plan. upscale: below-size shots first (omit = Off). out: wait up to 10 min, save the file there. save download (with out): no take."
   },
   "try_timeline_edit": {
    "description": "Try edits on a sequence without saving: the result it would have (diff, warnings, the new timeline) or the op that fails and why. Then apply the same ops with edit_timeline.",
