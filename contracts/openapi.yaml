@@ -1519,7 +1519,7 @@ paths:
     post:
       tags: [studio]
       operationId: studioRenderScore
-      summary: 'From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take)'
+      summary: 'From 1.162: render an edited score as a new take (a run of `yue2-score`, a version of the take; from 1.170 `ace-music-score` on an ACE Music take, a new take)'
       description: |
         contracts/README.md, YuE2 songs (plan 69). Runs `yue2-score` with the take in Source, `abc`, `plan` and the
         take's own style, lyrics, guidance and seed (as `again`), in the take's session, else the caller's newest. Its
@@ -1527,7 +1527,11 @@ paths:
         (`Bar 12: 5 beats`). 404 the take unknown, another user's, deleted or not ready; 409 `Can't render: no runner
         that can render is on; start the Mac's runner and ask again.`, `Can't render: YuE2-3B is not on this Mac;
         download it in Models and ask again.`, `open Create once first: Render needs a session`, the open-runs cap;
-        422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`.
+        422 `No score` (a take without `score`), `Score empty`, `Score over 64 KB`. From 1.170 (contracts/README.md,
+        ACE Music songs) an ACE Music take (one with a Retake state) runs `ace-music-score` instead: the take's own
+        description, lyrics and sampling, `seed` (absent: the take's own), `plan` ignored; its take is a new take beside
+        this one (parents the take), not a version; 409 `Can't render: ACE Music is not on this Mac; download it in
+        Models and ask again.`.
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       requestBody:
         required: true
@@ -6904,6 +6908,7 @@ components:
       properties:
         abc: {type: string, maxLength: 65536, description: 'the edited ABC; blank: 422 `Score empty`; over 64 KB (UTF-8 bytes): 422 `Score over 64 KB`'}
         plan: {$ref: '#/components/schemas/ScorePlan', description: 'absent: the take''s score''s own'}
+        seed: {type: integer, minimum: -1, maximum: 4294967295, description: 'from 1.170 (ACE Music takes): the render''s seed, -1 a new one; absent: the take''s own (YuE2 takes always the take''s own)'}
     SoundClass:
       type: string
       enum: [music, sound, voice]
