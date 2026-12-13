@@ -195,3 +195,5 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the
 - ExportDialog: an Upscale card (Auto, Off, Fast, Sharp, Natural, Best, each with its time; Natural "Mac only" off a
   Mac) replaces the Upscale them first switch; the upscaling-first job line names the shot and the method.
   RedesignTimelinePipelinesDeep T1c. See ExportDialog.
+- ExportDialog: Save to, a Gallery · Download Seg in the foot; Download's done state "Downloaded" with Again and
+  Close (T1c-e).

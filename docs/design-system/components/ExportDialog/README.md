@@ -18,6 +18,14 @@ Replaces the notes' Upscale them first switch. Wins over the lines below once ap
 - **Upscaling first** (job state): the bar is the upscales, then the export; the line "Upscaling 2 / 3 · Shot 4"
   then `t2` "· Natural · ≈ 3 min"; Stop (stops the upscales too) and Close.
 
+## Save to (plan 82; RedesignTimelinePipelinesDeep #t1c-e; for approval)
+
+- **Foot**: a Seg (`.seg`, 30px) between the time and Cancel: `image` Gallery, `download` Download (13px glyphs);
+  title "Save to". The last pick is remembered (browser, as the preset); the first time Gallery. The dialog's size
+  does not change.
+- **Done, Download**: "Downloaded" (display 18px) over `mono` `t2` "88 MB · re-encode"; foot: ghost `download` Again
+  (the file again while its link lasts) and Close (primary). No Show in Gallery, no Open. Done, Gallery: as today.
+
 ## As built (alpha.12 row 42) — wins over everything below
 
 docs/mock/RedesignTimelinePipelinesDeep.dc.html #t1b-a (owner, 2026-12-08: "this dialog looks very basic", "Option
