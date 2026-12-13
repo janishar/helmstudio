@@ -1,5 +1,23 @@
 # ExportDialog
 
+## Upscale card (plan 82; RedesignTimelinePipelinesDeep #t1c-a to #t1c-d; for approval)
+
+Replaces the notes' Upscale them first switch. Wins over the lines below once approved.
+
+- **Card**: an eighth settings card, Upscale, so Runs on no longer spans both columns (four rows of two; the dialog's
+  height does not change). Orb: the upscale glyph (UpscaleDialog's two corners pulled apart), `--k` mint `#7ee0c8`.
+  Value: the pick and the count, "Auto · 3 shots"; off (0.5, "—", title "All shots at size") when no V1 shot is
+  below the output size.
+- **Popup** (ChipPopup rows, 250 wide, opens upward from the card): Auto, Off, a rule, Fast, Sharp, Natural, Best;
+  each with its added time in `mono` `t2` at the right (Off none). A row that can't run is 0.45 with its reason in
+  place of the time: Natural "Mac only", Best "Shot 3 over 20 s". Each row's title names the model (Real-ESRGAN
+  anime, Real-ESRGAN general, PiperSR, SeedVR2 3B); Natural's adds "Powered by PiperSR from ModelPiper".
+- **Notes**: the below-size warning chip reads "3 shots below 1920×1080 ›" (the output size), its CountPopup as
+  before; no switch.
+- **Foot**: `clock` + the export's time with the upscales · host.
+- **Upscaling first** (job state): the bar is the upscales, then the export; the line "Upscaling 2 / 3 · Shot 4"
+  then `t2` "· Natural · ≈ 3 min"; Stop (stops the upscales too) and Close.
+
 ## As built (alpha.12 row 42) — wins over everything below
 
 docs/mock/RedesignTimelinePipelinesDeep.dc.html #t1b-a (owner, 2026-12-08: "this dialog looks very basic", "Option

@@ -189,3 +189,9 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the
 - New pages: Crumbs, StateDot, RowsBar, RowList, InspectorRow, ShortcutsSheet, NoticeBar, SettingsNav, SubmitEgress, MagicHeader, PipelineGraph, JudgeReview, Execution, ModelsPage, DesktopScreens.
 - Shared patterns: every list row and tile has a 28px ⋯ (`.mo`) that opens the same shared menu as its right-click; Delete is Delete with a 10 s Undo toast (no confirm) for takes, looks, elements, LoRAs and voices; a failed read is one line with Retry ("Didn't load", "Memory didn't load", "Graph didn't load"); loading is the `sk` shimmer, never "Loading…"; confirms sit in the Modal foot with a danger key.
 - Settings is one page at `/settings` with SettingsNav; Hub and System are gone.
+
+## Plan 82 (for approval)
+
+- ExportDialog: an Upscale card (Auto, Off, Fast, Sharp, Natural, Best, each with its time; Natural "Mac only" off a
+  Mac) replaces the Upscale them first switch; the upscaling-first job line names the shot and the method.
+  RedesignTimelinePipelinesDeep T1c. See ExportDialog.
