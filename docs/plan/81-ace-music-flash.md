@@ -82,11 +82,119 @@ models). The NVIDIA variant fetches `lm/` (BF16) or `lm-int8/` instead of `lm-ml
 (never the whole 26.7 GB repo), `licence: ace-music-flash`, `must_accept: true` (the licence is shown before the
 download: acceptance is by use), `gated: false`.
 
+### Phase 0 result (2026-12-13)
+
+**Env: shared.** ACE Music V1 Flash runs in the runner's mlx env as it is (Python 3.14.10, mlx 0.32.4, transformers
+5.23.0, numpy 2.5.4, safetensors 0.8.0, scipy 1.18.1): **no shims, no patches, no pin moved**; no `envs/acemusic`.
+Scratch venv: the runner's `envs/mlx` lock (`uv sync --frozen --extra llm`), plus upstream `acemusic` 0.1.2
+(repo `d51f48d9be1702b4ce6c01e91276eb4918281b09`, 2026-12-13) with `--no-deps`. Weights: the BF16 set on the T9
+(`24af681c`), loaded by path with `HF_HUB_OFFLINE=1`. ~1.5 h.
+
+Upstream's own pins and what we have:
+
+| Upstream (pyproject, `mlx` extra) | Runner mlx env | Result |
+|---|---|---|
+| mlx >=0.32.5 | 0.32.4 | runs; every song below is on 0.32.4 |
+| mlx-lm >=0.32.2 | not in the env | new: mlx-lm 0.32.2 |
+| mlx-dspark ==0.21.3 (needs mlx-vlm >=0.8.1) | mlx-vlm 0.7.12 (llm extra) | runs on 0.7.12 (it imports `mlx_vlm.models.rope_utils`, present) |
+| transformers >=5.20, numpy >=2.3, safetensors >=0.8, scipy >=1.18 | 5.23.0, 2.5.4, 0.8.0, 1.18.1 | fine |
+| Python >=3.12 | 3.14.10 | fine |
+
+- **New dependencies:** mlx-lm 0.32.2, mlx-dspark 0.21.3, loguru 0.8.0, py3langid 0.3.0, soundfile 0.14.0,
+  tinytag 2.3.x (cover upload tags only), protobuf (mlx-lm metadata; not imported on this path). mlx-vlm and
+  sentencepiece come from the existing `llm` extra; mlx-dspark imports mlx-vlm at load, so the pack needs it too.
+- **How the pack installs it** (call): an `ace-music` extra in `envs/mlx`: `acemusic @ git+https://github.com/ACE-Music/ACE-Music-V1-Flash@d51f48d9be1702b4ce6c01e91276eb4918281b09`,
+  `mlx-lm==0.32.2`, `mlx-dspark==0.21.3`, `mlx-vlm>=0.7.12`, `scipy`, `soundfile`, `loguru`, `py3langid>=0.3,<0.4`,
+  `tinytag`, plus `[[tool.uv.dependency-metadata]] name = "mlx-dspark"`, `version = "0.21.3"`,
+  `requires-dist = ["mlx", "mlx-lm", "mlx-vlm", "numpy", "huggingface-hub"]` (drops its `mlx-vlm>=0.8.1`). Tried
+  in a scratch project: `uv lock` resolves with mlx 0.32.4, transformers 5.23.0 and mlx-vlm 0.7.12 unchanged.
+  Without the override the lock moves mlx-vlm 0.7.12 → 0.8.4 (the llm pack's pin). acemusic's own deps carry no mlx
+  pin (only its `mlx` extra does, which we do not request). Repo 16 MB, no weights; it also holds a Rust CLI we
+  do not need (the Python package runs alone).
+
+How it runs (read from the code and docs):
+- Entry: `python -m acemusic.generate --models DIR --bits 16 --caption … --lyrics … --duration S --seed N --abc
+  --out DIR` (`--abc` = score first; `--score FILE.abc` = cover from a score; `--whole-song` = render once at the
+  end instead of streaming windows). It starts **two worker processes** (LM + drafter; DiT + decoder) and talks to
+  them over pipes; each run writes a session folder: `music.wav` (24-bit, loudness gain applied), `audio.f32` (the
+  raw stereo PCM), `events.jsonl` (plan, ABC, first_pcm, timings), `state.npz`, `logs/`.
+- **BF16 LM: `--bits 16`.** The MLX default is `--bits 4`: with no `lm-mlx-4bit/` folder it quantizes the BF16 LM as
+  it loads, and the same `ACEMUSIC_WEIGHT_BITS` also quantizes the DiT's text encoders. 16 keeps both in BF16
+  (log: `weight_precision: 'BF16'`).
+- **Text encoder: inside `dit/`.** `dit/weights.safetensors` holds `prompt_encoder.*` and `lyrics_encoder.*` towers
+  (config `text_tower`) beside the DiT; the tokenizer is `dit/tokenizer/`, loaded `local_files_only=True`. Nothing
+  is fetched at run time on the MLX path (no hub calls; ran fully offline).
+- **Score first / ABC:** `--abc` makes the LM write plan → ABC score (two voices, Vocal + Ins, chords) → music tokens.
+  The ABC is the `abc` event in `events.jsonl` and `state["abc"]`. `--score` skips writing it (`abc: given`).
+- **Cover from Python:** `generate` with `score=` an ABC (ours, or SheetSage2's transcription for an outside song;
+  plan 69's `envs/sheetsage` already runs it). Tempo, key and metre come from the score.
+- **Retake from Python:** `Session.restore(root, id).fork(root, seed, seconds)` → new session, then
+  `Pipeline(worker_commands(args), logs).run(branch)` (no CLI flag for it in `generate`; the Rust `acemusic retake`
+  does the same). `fork_score(root, seed, abc_prefix)` re-takes from a bar of the score instead.
+
+Runs (M5 Pro 64 GB, idle: memory free 89-90 %, load average ~2; caption "upbeat indie pop, bright female vocal,
+jangly electric guitars, driving drums, warm analog production", seed 7, BF16, `--abc` except where noted;
+`/usr/bin/time -l`; memory = sum of the processes' footprint sampled every 2 s with `top`):
+
+| Run | Wall | Audio | First audio | Peak (sum) |
+|---|---|---|---|---|
+| a. 30 s, cold (first read from the T9) | 31.8 s | 29.2 s | 28.7 s | 18.1 GB |
+| b. 30 s again, warm | 19.1 s | 29.2 s | 15.9 s | 17.5 GB |
+| c. ~3 min, 1,193-char lyric (2 verses, pre x2, chorus x3, bridge) | **90.5 s** (RTF **0.50**; 0.47 without load) | 179.9 s | **27.1 s** | **18.7 GB** |
+| d1. 30 s instrumental (empty lyrics, no `--abc`) | 15.0 s | 30.0 s | 11.8 s | 17.1 GB |
+| d2. Cover: (a)'s score, "acoustic folk, soft male vocal" | 14.8 s | 29.2 s | 11.7 s | 17.1 GB |
+| d3. Retake of (a) at 15 s, seed 43 | 10.0 s | 29.0 s | — | 17.5 GB |
+
+Stages of (c):
+
+| Stage | Time |
+|---|---|
+| Worker start + load (warm: LM 1.2 s, drafter 0.15, DiT 0.4, decoder 0.1; cold from the T9: LM 4.2, drafter 3.5, decoder 1.5) | 2.8 s |
+| Plan (165 tokens) → 136 bpm, D major, 4/4, 180 s | 1.4 s |
+| ABC score (2,139 tokens, 176 tok/s) | 12.2 s |
+| Music tokens (4,498, 70.6 tok/s; 130 tok/s when nothing else runs, as in the 30 s songs) | 63.7 s |
+| DiT per 768-frame window (15 steps, ab3), 9 windows, overlapping the music tokens | 4.5 s each |
+| Decoder per window | 1.9 s each |
+| After the last music token (last window) | 3.8 s |
+
+The DiT and decoder stream windows while the LM still writes music tokens; they share the GPU, so music tokens
+halve in speed. Upstream says 16-bit RTF 0.33 on an M5 Max; 0.50 on the M5 Pro fits.
+
+Outputs: all 48 kHz stereo, no NaN, no clipped samples, peaks −1.1 to −3.8 dBFS, RMS −18.4 to −19.1 dBFS.
+- **Seed repeats:** (a) and (b) identical: same plan, ABC, 730 music tokens, sha256 of the PCM (`7d2e0057…`) and of
+  `audio.f32` (`6ecad733…`).
+- Retake: `audio.f32` bit-identical to (a) up to 14.96 s (the cut rounds down to an even music-token frame), new
+  music after.
+- Cover follows the score: plan took the score's tempo and key (135 bpm, D major).
+
+Gotchas found:
+- `--bits` defaults to 4 on MLX and silently quantizes the BF16 LM and the DiT text encoders: the pack always passes
+  `--bits 16` (or sets `ACEMUSIC_WEIGHT_BITS=16` when driving the workers itself).
+- Two child processes: `/usr/bin/time`'s own peak (7.4 GB max RSS) is only one worker; the real peak is the sum
+  (~18.7 GB). Each MLX worker caps its buffer cache at 2 GiB (`mx.set_cache_limit`), so long songs do not grow it.
+- Length is the model's: 30 s asked → 29.2 s (it stops music tokens at its own end); 180 → 179.9.
+- `music.wav` is loudness-gained 24-bit (`write_wav` returns the gain); `audio.f32` is the raw PCM. Use `audio.f32`
+  for goldens and hashes.
+- The audio worker is started as `env MLX_CONV_WINOGRAD=0 python -m acemusic.backend.mlx.worker` (upstream sets it;
+  keep it).
+- Settings live in `~/.config/acemusic` and `~/.local/share/acemusic` (XDG): the stage sets `XDG_CONFIG_HOME` /
+  `XDG_DATA_HOME` to the run's scratch so nothing is written in the user's home. Always pass `--models` (the default
+  is the saved setting or `models/` in a checkout).
+- transformers prints "PyTorch was not found…" on import: harmless (tokenizers only).
+- `uv` in the env's pyproject wants 0.13.8; the scratch used 0.13.10 with that line removed (no effect on the lock).
+
+**model.yaml `peak_gb`:** measured 18.7 GB total for a 3-min song (17-18 GB for 30 s), against 13.7 GB of weights:
+`peak_gb: "19"` (total), i.e. ~5 GB above the weights. A 10-min song not measured; the 2 GiB cache caps keep it near.
+
+Files (scratch, `/private/tmp/claude-501/s/121086985763/scratchpad/phase0/`): `src/` (clone), `shared/` (env),
+`out/{a,b,c,inst,cover,retake}/<session>/music.wav`, `run.sh`, `retake.py`, `check.py`, `locktest/` (the lock with
+the `ace-music` extra).
+
 ## Phases
 
 | # | Phase | Hours |
 |---|---|---|
-| 0 | **Spike** (the BF16 set is on the T9, decision 1): scratch copy of `envs/mlx` + upstream `acemusic[mlx]` with `--no-deps`; read pyproject, API.md, COVER.md; find the text encoder; one 30 s and one ~3 min song with `/usr/bin/time -l` (time and peak per stage); a seed run twice (repeats?); MLX version clash check (`mlx>=0.32.4`, mlx-lm, mlx-dspark). Pass: runs in `envs/mlx` with no pin moved; else its own `envs/acemusic` (house rule: shared env first). Numbers written here. | 5 |
+| 0 | **Spike** (done 2026-12-13, result above; the BF16 set is on the T9, decision 1): scratch copy of `envs/mlx` + upstream `acemusic[mlx]` with `--no-deps`; read pyproject, API.md, COVER.md; find the text encoder; one 30 s and one ~3 min song with `/usr/bin/time -l` (time and peak per stage); a seed run twice (repeats?); MLX version clash check (`mlx>=0.32.4`, mlx-lm, mlx-dspark). Pass: runs in `envs/mlx` with no pin moved; else its own `envs/acemusic` (house rule: shared env first). Numbers written here. | 5 |
 | 1 | **Pack** `runner_service/packs/ace_music`: model.yaml (one variant `flash` on mlx, the BF16 LM; `flash-cuda` declared on torch, untested), stages in upstream's order: **plan** (the LM's plan and optional score; cancel point per token), **music** (music tokens with the drafter), **render** (DiT + decoder, per window); params Description, Lyrics (with section tags), Instrumental, Length (Auto, 30-600 s), BPM, Key, Time, Score first (bool), seed; 4,096-character refusal ("Description + lyrics over 4,096"). The score rides on the Audio value as YuE2's (`score {abc, plan}`). GOTCHAS.md, licence text, goldens (`tests/test_ace_music_golden.py`, MLX, `-m gpu`), registry fixtures `ace-music.{models,nodes,workflows}.valid.json`, `"ace-music."` in `CANONICAL`, palette group. | 16 |
 | 2 | **Cover and Retake** workflows: `ace-music-cover` (a Source song, new description; lyrics from the source if empty; length the source's), `ace-music-retake` (a Source take of this model and a time: the start kept, the rest made again, new seed). Score render: `ace-music-score` (an edited ABC rendered as a version of the take). | 10 |
 | 3 | **Studio and contracts**: `regenModels` and `regenVariants` gain `ace-music` (New take on an ACE Music song reruns it; Repaint, Extend, Lego stay ACE-Step's; "Retake from here" maps to `ace-music-retake` when the range runs to the song's end); GET/POST `/takes/{id}/score` accept ACE Music takes (pickRun by the take's workflow, not only `yue2-score`); a Source over 10 min refused on Cover. openapi: the regenerate `variant` enum + `ace-music`, mode `retake`; score endpoints' text. `make contracts-check`. | 9 |
