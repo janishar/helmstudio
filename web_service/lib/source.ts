@@ -472,6 +472,20 @@ export const isAceMusic = (t: {
 export const macCoverWhy = (t?: Pick<S<"Take">, "made_with" | "score"> | null) =>
   !desktop() || !t ? "" : !isAceMusic(t) ? "ACE Music songs only" : !t.score ? "No score" : "";
 
+/** Whether a live host has ACE Music's Covers add-on (SheetSage2), which an outside song's Cover needs (plan 81). */
+export const coversHere = (list?: S<"ModelList"> | null) => {
+  const live = new Set(list?.hosts.filter((h) => h.live).map((h) => h.host));
+  return !!list?.models.some(
+    (m) =>
+      m.family === "ace-music" &&
+      m.addons?.some(
+        (a) =>
+          a.component === "covers" &&
+          a.hosts.some((h) => h.state === "present" && live.has(h.host)),
+      ),
+  );
+};
+
 /** The offer for each action among a take's offers (by `action`): the take's own family's first, then YuE2's (a take
  * with no Cover of its own gets YuE2 Cover: plan 69 decision 10), else the first. ACE Music Cover is never a take's
  * Cover… (plan 81 decision 9: picked in the model popup), but in the Mac app on an ACE Music take with a score

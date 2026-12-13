@@ -107,12 +107,12 @@ Phases 4-5 (studio leftovers, web, Assistant and helm mcp), same branch, API sti
     stage lists no add-on, so the Mac app covers ACE Music takes from their own score; an outside song needs SheetSage2
     and envs/sheetsage, still dev only (plan 69 decision 11): the run fails `Covers not downloaded: Models` / `Covers
     are not set up` there, and the Mac app greys outside sources "ACE Music songs only". A take's Cover… in the Mac app
-    opens ACE Music Cover on an ACE Music take with a score; elsewhere Cover… keeps YuE2 Cover (decision 9). Trade-off: on
-    dev without the Covers add-on an outside song is no longer greyed before Generate; the run says why.
+    opens ACE Music Cover on an ACE Music take with a score; elsewhere Cover… keeps YuE2 Cover (decision 9). ~~Trade-off: on dev without the Covers add-on an outside song is no longer
+    greyed before Generate~~ (review, 23).
 18. **Create**: ACE Music first and "Default" in the model popup, then ACE Music Cover and Retake; YuE2 Cover after
     YuE2. Model title "ACE Music", variants "V1 Flash" / "V1 Flash (NVIDIA)". One Description + Lyrics counter (lyrics not
     counted with Instrumental on), Generate greyed "Description + lyrics over 4,096". Advanced › Sampling: one tile
-    (Auto / Custom), Score greyed "Score first off". Seed in the inspector's Shape section (no composer tile; Cover and
+    (Auto / Custom), Score greyed "Score first off". Seed in the inspector's ~~Shape~~ Song section (review, 23) (no composer tile; Cover and
     Retake keep theirs).
 19. **Retake** in Create: a Keep up to chip (Time | Bars; Bars greyed "No score"), the take's waveform with a draggable
     cut on the stage, greyed "ACE Music takes only" on another model's take.
@@ -120,10 +120,23 @@ Phases 4-5 (studio leftovers, web, Assistant and helm mcp), same branch, API sti
     exports only when present), Render "new take". Create's take menu adds Retake… and Edit score… on ACE Music takes
     only (`scoreItem(t, true)` from Create); the stage strip gets Edit score on one with a score. Gallery, Magic,
     Timeline and Mixer unchanged.
-21. **Models card**: a model whose variants name one licence shows its title on the card line (every pack).
+21. **Models card**: ~~a model whose variants name one licence shows its title on the card line (every pack)~~ ACE
+    Music's card only (review, 23).
 22. **Assistant and helm mcp**: `run_workflow` already reaches the four workflows; `get_take` already carries
     `score.midi` / `.musicxml`; `render_score` takes `seed`; helm mcp's instructions and the Assistant's knowledge name
     ACE Music the default song model with Cover, Retake (`keep_s` / `keep_bars`) and score edits.
+
+Review (2026-12-13), one fix commit:
+
+23. **Calls**: (a) on dev, ACE Music Cover of an outside song (not an ACE Music take with a score) greys Generate
+    "Covers not downloaded" when no live host has the Covers add-on (AM1e, as 8f); envs/sheetsage missing still fails in
+    the run. (b) the card's licence title on ACE Music only; other cards as before. (c) the inspector section is "Song"
+    for ACE Music: the title is the ace-music workflow's own studio block (not shared code), so only it changes; other
+    song models keep theirs. (d) Retake by bars reads "Bar 36 · 1:04" on the Keep up to chip: the bar's end from the
+    score's M: and Q: (lib/score barEnd; the score read once Bars is on). (e) "Default" in the model popup on Music only
+    (it had reached Sound's Stable Audio 3 row). (f) the 4,096 count reads lyrics by code point, as the runner. (g) the 6
+    runner mlx-env failures (palette omni/listen, 4 test_plugin_runs, 1 test_unlimited_svg) fail the same on 6ac1a3c9:
+    not this branch.
 
 ## Corrections from the scout
 

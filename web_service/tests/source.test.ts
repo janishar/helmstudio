@@ -24,6 +24,7 @@ import {
 import {
   actionOffers,
   isAceMusic,
+  coversHere,
   macCoverWhy,
   actionSlot,
   audioMap,
@@ -415,6 +416,22 @@ describe("music and sound takes (plan 38, docs/mock/CreateMusicSound.dc.html)", 
     } finally {
       delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
     }
+  });
+  it("ACE Music Cover of an outside song on dev needs the Covers add-on on a live host (AM1e, as 8f)", () => {
+    const list = (state: string, live = true) =>
+      ({
+        hosts: [{ host: "mac", live }],
+        models: [
+          {
+            family: "ace-music",
+            addons: [{ component: "covers", hosts: [{ host: "mac", state }] }],
+          },
+        ],
+      }) as unknown as S<"ModelList">;
+    expect(coversHere(list("present"))).toBe(true);
+    expect(coversHere(list("absent"))).toBe(false);
+    expect(coversHere(list("present", false))).toBe(false);
+    expect(coversHere(null)).toBe(false);
   });
   it("reads a Repaint range as the board does and keeps its edges in the song, to the ms", () => {
     expect(rangeText(48, 65)).toBe("0:48 – 1:05 · 17 s");

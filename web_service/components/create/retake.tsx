@@ -1,9 +1,10 @@
 "use client";
 // Plan 81 (docs/mock/AceMusic.dc.html AM1f): ACE Music Retake. Keep up to (Time | Bars) as a chip with its popup, and
 // the take's waveform on the stage with the cut to drag: Kept before it, New after it.
-import { useState } from "react";
-import type { S } from "@/lib/api";
+import { useEffect, useState } from "react";
+import { api, ok, type S } from "@/lib/api";
 import { clock, safeUrl } from "@/lib/format";
+import { barEnd } from "@/lib/score";
 import type { Raw } from "@/lib/workflow";
 import { Range } from "@/components/range";
 import { Bars } from "@/components/create/audio";
@@ -13,10 +14,13 @@ type Take = S<"Take">;
 const KEEP = "retake.keep_s";
 const BARS = "retake.keep_bars";
 
-/** The cut as the chip and the stage read it: "Bar 36" by bars, else "1:04". */
-const keepText = (raws: Record<string, Raw>) => {
+/** The cut as the chip reads it: "Bar 36 · 1:04" by bars (its time from the score, when read), else "1:04". */
+const keepText = (raws: Record<string, Raw>, abc?: string | null) => {
   const bars = Number(raws[BARS] ?? 0);
-  return bars > 0 ? `Bar ${bars}` : clock(Number(raws[KEEP] ?? 0));
+  const at = bars > 0 && abc ? barEnd(abc, bars) : null;
+  return bars > 0
+    ? [`Bar ${bars}`, at != null && clock(at)].filter(Boolean).join(" · ")
+    : clock(Number(raws[KEEP] ?? 0));
 };
 
 /** Keep up to: Time (0 to the take's length) or Bars (the score's opening bars; greyed "No score" without one). */
@@ -32,11 +36,22 @@ export function KeepChip({
   const [open, setOpen] = useState<string | null>(null);
   const bars = Number(raws[BARS] ?? 0);
   const d = take?.audio?.duration_s ?? 600;
+  // the score's ABC, once Bars is on: the bar's time beside it (AM1f "Bar 36 · 1:04")
+  const [abc, setAbc] = useState<string | null>(null);
+  const scored = !!take?.score && bars > 0 ? take.id : "";
+  useEffect(() => {
+    if (!scored) return;
+    let alive = true;
+    ok(api.GET("/v1/studio/takes/{take_id}/score", { params: { path: { take_id: scored } } }))
+      .then((s) => alive && setAbc(s.abc))
+      .catch(() => {});
+    return () => void (alive = false);
+  }, [scored]);
   return (
     <ChipPop
       id="keep-up-to"
       label="Keep up to"
-      text={`Keep up to ${keepText(raws)}`}
+      text={`Keep up to ${keepText(raws, scored ? abc : null)}`}
       open={open === "keep-up-to"}
       setOpen={setOpen}
       width="w-72"

@@ -5,7 +5,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { S } from "@/lib/api";
-import { checkReason, sectionsOf, tempoOf, withTempo } from "@/lib/score";
+import { barEnd, checkReason, sectionsOf, tempoOf, withTempo } from "@/lib/score";
 import { openTakeDialog, scoreItem, TakeDialogs } from "@/components/take/dialogs";
 import { answer, audio } from "./helpers";
 
@@ -79,6 +79,10 @@ describe("score text", () => {
     expect(tempoOf(ABC)).toBe(92);
     expect(tempoOf("Q:120\nQ:1/4=60")).toBe(120);
     expect(tempoOf("X:1\nK:C")).toBeNull();
+    // plan 81 (AceMusic AM1f): "Bar 36 · 1:04" at 4/4, Q:1/4=136; 6/8 with a dotted-quarter beat; no tempo
+    expect(Math.round(barEnd("M:4/4\nQ:1/4=136\nK:D", 36)!)).toBe(64);
+    expect(barEnd("M:6/8\nQ:3/8=60\nK:C", 4)).toBe(8);
+    expect(barEnd("M:4/4\nK:C", 4)).toBeNull();
     expect(tempoOf("Q:1/4=500")).toBeNull();
     expect(withTempo(ABC, 100).split("\n")[4]).toBe("Q:1/4=100");
     expect(withTempo("Q:92", 80)).toBe("Q:80");

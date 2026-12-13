@@ -94,6 +94,7 @@ import {
   ACE_MUSIC_RETAKE,
   actionOffers,
   isAceMusic,
+  coversHere,
   macCoverWhy,
   mediaItem,
   offerLabel,
@@ -1339,7 +1340,8 @@ export function Create({
           f.param.type === "media" && f.param.accepts?.includes("video") && isRefRaw(raws[f.key]),
       )
     );
-  // plan 81 (AceMusic AM1d, AM1f, AM1e): ACE Music's own holds on Generate, each its reason: Description and Lyrics
+  // plan 81 (AceMusic AM1d, AM1f, AM1e): ACE Music's own holds on Generate (an outside song's Cover needs SheetSage2,
+  // the Covers add-on: greyed before Generate where no live host has it, as 8f), each its reason: Description and Lyrics
   // over 4,096 together, a Retake of another model's take or by Bars without a score, a Mac app Cover of an outside song
   const aceMusic = workflow?.family === "ace-music";
   const aceSource = aceMusic ? fields.find((f) => f.param.type === "media") : undefined;
@@ -1351,7 +1353,9 @@ export function Create({
   const aceBars = workflow?.id === ACE_MUSIC_RETAKE && Number(raws["retake.keep_bars"] ?? 0) > 0;
   const aceWhy = !aceMusic
     ? ""
-    : (lyricsAll && fields.includes(lyricsAll) ? String(raws[lyricsAll.key] ?? "").length : 0) +
+    : (lyricsAll && fields.includes(lyricsAll)
+          ? [...String(raws[lyricsAll.key] ?? "")].length
+          : 0) +
           [...(texts[0] ?? "")].length >
         ACE_MUSIC_CAP
       ? "Description + lyrics over 4,096"
@@ -1360,7 +1364,10 @@ export function Create({
         : aceBars && aceTake && !aceTake.score
           ? "No score"
           : workflow?.id === ACE_MUSIC_COVER
-            ? macCoverWhy(aceTake)
+            ? macCoverWhy(aceTake) ||
+              (aceTake && !(isAceMusic(aceTake) && aceTake.score) && !coversHere(modelList)
+                ? "Covers not downloaded"
+                : "")
             : "";
   const handles = [...new Set(texts.flatMap(mentioned))];
   const formInputs = buildInputs(fields, raws).inputs;
@@ -1495,7 +1502,7 @@ export function Create({
                 key: `${w.id} ${v ?? ""}`,
                 title: modelName(w, v),
                 sub: [
-                  w.family === FIRST[kind]
+                  kind === "music" && w.family === FIRST.music
                     ? "Default"
                     : (v ? m?.variants.find((x) => x.id === v) : m?.variants[0])?.help,
                   !here && "Not downloaded",
