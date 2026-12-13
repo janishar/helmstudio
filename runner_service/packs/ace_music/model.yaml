@@ -8,7 +8,7 @@
 # fixtures (contracts/fixtures/registry/ace-music.*.valid.json; tests/test_ace_music.py).
 id: ace-music-v1-flash
 family: ace-music
-title: ACE Music V1 Flash
+title: ACE Music
 media: [audio]
 sound: music
 runtimes:
@@ -28,7 +28,7 @@ variants:
   # decoder/); never the quantized LM folders. Bytes: the files of this set at this revision (13.7 GB)
   flash:
     dir: ACE-Music-V1-Flash
-    title: Flash
+    title: V1 Flash
     devices: [mps]
     source: {repo: ACE-Music/ACE-Music-V1-Flash, revision: 24af681c6be59f85cca8213a898de2e0b854ea04,
              allow_patterns: [config.json, LICENSE, LICENSE-APACHE-2.0.txt, README.md, "lm/*", "drafter/*", "dit/*",
@@ -36,7 +36,7 @@ variants:
              licence: ace-music-flash, must_accept: true, gated: false, bytes: 13667278800}
   flash-cuda:
     dir: ACE-Music-V1-Flash
-    title: Flash (NVIDIA)
+    title: V1 Flash (NVIDIA)
     devices: [cuda]
     source: {repo: ACE-Music/ACE-Music-V1-Flash, revision: 24af681c6be59f85cca8213a898de2e0b854ea04,
              allow_patterns: [config.json, LICENSE, LICENSE-APACHE-2.0.txt, README.md, "lm/*", "drafter/*", "dit/*",

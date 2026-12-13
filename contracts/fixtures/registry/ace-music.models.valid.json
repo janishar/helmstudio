@@ -8,7 +8,7 @@
     {
       "id": "ace-music-v1-flash",
       "family": "ace-music",
-      "title": "ACE Music V1 Flash",
+      "title": "ACE Music",
       "media": [
         "audio"
       ],
@@ -33,7 +33,7 @@
           "precisions": [
             "bf16"
           ],
-          "title": "Flash",
+          "title": "V1 Flash",
           "dir": "ACE-Music-V1-Flash",
           "source": {
             "repo": "ACE-Music/ACE-Music-V1-Flash",

@@ -67,7 +67,10 @@ describe("Create on ACE Music (AceMusic AM1)", () => {
       <Create initial={{ sessions: [], workflows: ws, sessionId: "s1", runs: [], takes: [] }} />,
     );
     const composer = await screen.findByRole("form", { name: "Composer" });
-    const chip = await within(composer).findByRole("button", { name: /ACE Music/ });
+    const chip = await within(composer).findByRole("button", { name: "ACE Music" });
+    // the Seed in the inspector's Shape only, never a composer tile (AM1)
+    expect(within(composer).queryByText("Seed")).toBeNull();
+    expect(screen.getByRole("region", { name: "Shape" }).textContent).toContain("Seed");
     fireEvent.click(chip);
     const rows = within(await waitFor(() => popOf("Model"))).getAllByRole("menuitemradio", {
       hidden: true,

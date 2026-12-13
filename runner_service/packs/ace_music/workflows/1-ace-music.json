@@ -62,8 +62,7 @@
       "song.seconds",
       "song.bpm",
       "song.key",
-      "song.time",
-      "seed.seed"
+      "song.time"
     ],
     "groups": [
       {
@@ -76,6 +75,12 @@
       }
     ],
     "inspector": [
+      {
+        "title": "Shape",
+        "items": [
+          "seed.seed"
+        ]
+      },
       {
         "title": "Advanced",
         "items": [

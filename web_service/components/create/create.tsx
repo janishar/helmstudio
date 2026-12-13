@@ -1576,7 +1576,8 @@ export function Create({
     clone: cloneWf && tries(cloneWf),
   };
   const paramCards = musical
-    ? seedField && fields.includes(seedField)
+    ? // plan 81 (AceMusic AM1): ACE Music's song keeps its Seed in the inspector (its Cover and Retake: a tile)
+      seedField && fields.includes(seedField) && !(aceMusic && !quickAll.includes(seedField))
       ? [seedField]
       : []
     : audio
