@@ -40,7 +40,7 @@ func TestFillKeys(t *testing.T) {
 	set := fillSet{takes: map[string][]fillTake{"o": {{id: "new", key: gallerydto.FillKey{Model: "gimm", In: 1, Out: 3, Frames: 96, FPS: 24}},
 		{id: "old", key: gallerydto.FillKey{Model: "rife", In: 1, Out: 3.001, Frames: 96, FPS: 24}, bytes: 10}}},
 		runs: map[string][]fillRun{"o": {{id: "r", status: "running", key: wants[0].key, progress: new(0.42)}}}}
-	fills, ids := fillsOf(set, wants, map[string][]gallerydto.FillKey{"o": {wants[0].key, wants[0].key}})
+	fills, ids := fillsOf(set, wants, map[string]int{"old": 2})
 	a := fills["a"]
 	if len(a) != 2 || *a[0].TakeID != "new" || a[0].Current || !a[1].Current || !a[1].Used || a[1].Uses != 2 || a[0].Used ||
 		len(ids) != 2 || len(fills["c"]) != 2 || fills["c"][1].Current || len(fills["b"]) != 2 || fills["b"][1].Current {
@@ -74,6 +74,27 @@ func TestFillKeys(t *testing.T) {
 		if got := fillCheck(tk, k); got != want && !(want == "Over 20 s" && got == want) {
 			t.Fatal(want, got)
 		}
+	}
+}
+
+// TestFillPlayed (alpha.18 row 7): only the version a clip or block plays (the newest ready of its key) is used; older
+// versions of the same key are not; another sequence's or a board's key keeps its own; the original is never a version.
+func TestFillPlayed(t *testing.T) {
+	k := gallerydto.FillKey{Model: "rife", In: 1, Out: 3, Frames: 96, FPS: 24}
+	other := gallerydto.FillKey{Model: "gimm", In: 0, Out: 2, Frames: 96, FPS: 24}
+	set := fillSet{takes: map[string][]fillTake{"o": {{id: "v3", key: k}, {id: "b1", key: other}, {id: "v2", key: k},
+		{id: "v1", key: k}}}, runs: map[string][]fillRun{"o": {{id: "r", status: "failed", key: k}}}}
+	clip := fillWant{id: "a", orig: "o", key: k}
+	if got := set.played([]fillWant{clip, {id: "x", orig: "o"}}); len(got) != 1 || got["v3"] != 1 {
+		t.Fatal(got) // v1, v2 replaced; a failed newer run leaves v3 playing; an unslowed clip plays no version
+	}
+	got := set.played([]fillWant{clip, clip, {id: "s", orig: "o", key: other}})
+	if len(got) != 2 || got["v3"] != 2 || got["b1"] != 1 || got["o"] != 0 {
+		t.Fatal(got)
+	}
+	fills, _ := fillsOf(set, []fillWant{clip}, got)
+	if a := fills["a"]; len(a) != 4 || !a[0].Used || !a[0].Current || !a[1].Used || a[2].Used || a[3].Used {
+		t.Fatal(a)
 	}
 }
 
