@@ -7,7 +7,7 @@ Owner, 2026-12-13: "curious how man i manually add host?", "yes add it to backlo
 (a second Apple Silicon Mac is a host too; direct links over Tailscale or the LAN). Board first: this doc, the release row, the board [Hosts](../mock/Hosts.dc.html) frames A1 to A10 and the
 design system. No service code until the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval.
+**Status:** Approved (owner, 2026-12-15: "build it", all 12 open points at their defaults; fix the A2 popup overlap in the build). Building on feat/hosts-add-machine.
 
 **Verdict.** Settings › Studio › Hosts gets **Add a machine**: type a name, the app makes the machine's NATS login and storage
 key, and shows one command to paste on the machine: an NVIDIA PC (Linux or Windows WSL2) or another Apple Silicon Mac. The command holds a **one-time join token**, never a key: the
