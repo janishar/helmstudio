@@ -4,7 +4,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Model packs
 
-- **YuE2-3B** (m-a-p/YuE2-3B, Sep 2026; asked 2026-12-09 for songs over 5 min): tops its makers' own song bench
+- **Done (checked 2026-12-15): the yue2 pack (plan 69, alpha.14 row 6; length cap plan 75); ACE Music is now the default song model (plan 81).** **YuE2-3B** (m-a-p/YuE2-3B, Sep 2026; asked 2026-12-09 for songs over 5 min): tops its makers' own song bench
   (6.73 vs MiniMax Music 3 6.28, ACE-Step 1.5 6.01) but more lyric errors (8.4 % vs 6.3 % / 7.5 %), documented only
   to about 5 min with no extension, no voice reference, a 24 GB NVIDIA GPU; Mac (MPS) "acceptance still pending".
   Weights CC BY-NC 4.0 (creators may sell outputs). Revisit when its Mac path is accepted or an NVIDIA host exists
@@ -148,7 +148,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   and the MCP `timeline_frame` answer a video clip's nearest stored frame (its poster or last frame), not the frame at
   that time. Exact: the media job `frame` with `at` widened to `first | last | index`, the runner's media worker
   (ffmpeg, no GPU), idempotent per (take, index), its image a frame take; about 5 h (plan 24 §28.5).
-- **Enter a remote provider's API key in Admin › Model providers** (owner, 2026-11-21: "add to the todo"). Today the
+- **Done (checked 2026-12-15): Settings › Providers has Save key, Replace key and Remove key (alpha.12 row 29).** **Enter a remote provider's API key in Admin › Model providers** (owner, 2026-11-21: "add to the todo"). Today the
   form takes only a key file name, and the admin puts the key in `deploy/secrets/providers/` and restarts pipelines.
   Proposed: a write-only API key field (after saving it shows only "key set" and the last 4 characters, never the
   key, not even to an admin; a Replace key button), the key stored encrypted in the pipelines database under a master
@@ -206,12 +206,16 @@ using magic"); contracts/README.md "Skills". Variant per stage is written as the
 
 ## Multi-arch images (noted 2026-11-25)
 
+**Done (checked 2026-12-15): the release workflow builds every image for amd64 and arm64 (dc20b878).**
+
 The published images (ghcr.io/janishar/helmstudio-*) are linux/arm64 only (.tools/push-images): right for the Mac app's
 VM and Apple Silicon. x86 (amd64) Linux servers, most NVIDIA machines, build from source with `make up` today. Before a
 Linux-focused release: build both platforms into one multi-arch image per service (buildx `--platform
 linux/arm64,linux/amd64`), including the media-tools image, and test a clean amd64 install.
 
 ## alpha.3: the subscription bridge in the Mac app (owner, 2026-11-25)
+
+**Done (checked 2026-12-15): plugins/claude-code-bridge, shipped since alpha.3.**
 
 Owner: ship the Claude Code bridge in the public app ("its not signed app plus enthusiatic project with local use
 only"; "we are using their built in claude code"), in 0.1.0-alpha.3. Stay inside Anthropic's "Can customers offer
