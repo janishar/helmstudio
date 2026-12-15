@@ -328,3 +328,32 @@ For the next builders:
 - Label shown in place of the id: Hosts cards and menus, Models (Host select, host chips), a take's Host row (Gallery
   panel, What went in), through `useHostLabel` on the shared hosts poll (no extra reads). Left open: estimate and plan
   lines (Magic, Timeline, Upscale "· <host>") still show the id.
+
+**Steps 3-4, stack, studio, runner, join-host, tools (2026-12-15).** Decisions:
+- **Secrets.** `nats_callout_seed` + `nats_callout_issuer` are made without Go (OpenSSL Ed25519, nkey encoded in awk;
+  checked against Go nkeys), else by `nk` in nats-box (Docker); neither = an empty seed and app hosts stay off (503).
+  macOS's LibreSSL has no Ed25519: the Mac app runs make-secrets with its VM's Docker. The callout's issuer, its and
+  hostkick's passwords and the `authorization.auth_callout` block live in the included `nats_gpu_hosts.conf` (they
+  differ per stack); `auth_users` is every `{user: …}` of nats.conf, so a static user added later is never left out.
+  `tls_ca_key` is kept; `stack_tls_cert` is the full chain (an old one gets the CA appended); cert names are only added.
+- **The CA pin.** join.py opens a TLS probe without verification, takes the chain's cert whose sha256 is the token's
+  fingerprint, and only then connects verified with it and sends the token. Hence the chain in `stack_tls_cert`.
+- **Redeem** is one UPDATE on the host's unused, unexpired token that also requires the token's machine kind (a wrong
+  kind answers `machine` and keeps the token). Credentials are made after the token is marked used; any failure
+  removes the IAM user and answers `internal`. SeaweedFS keys outside `[A-Za-z0-9]` are remade (join.py writes them
+  into URLs and env files). argon2id m=19 MiB, t=2, p=1. Throttle: 10 failed logins a minute per user name, 300 overall.
+- **Add** also refuses a name whose IAM user `runner-<name>` exists. Remove drops the host's keys from studio's view at
+  once (studio's NATS user cannot write KV hosts; they age out in 30 s); a config host, `mac` or `fake` is 409.
+- **Test stack.** `STUDIO_HOSTS_FAKE=on` (test-admin.yml) gives app hosts env `fake` too (req.hosts.join `nats.fake`),
+  so contract_tests/tests/test_hosts_join.py runs echo on a fake runner joined as an app host.
+- **Runner.** `NATS_INBOX_PREFIX` → `<prefix>.<user>`; exits 78 after 10 auth refusals in a row (a removed host stops;
+  `.tools/runner` passes 78 on instead of restarting). App hosts never run make-secrets and get no plugins.
+- **Link.** `make up STACK_LINK=<addr>` adds link.yml + tls.yml; empty = off. Kong's `nats-link` route is always in
+  kong.yml (inert without a stream listener). The Mac app's stack runs in a VM that forwards to 127.0.0.1 only: there
+  link.yml binds `STACK_LINK_BIND=127.0.0.1` and the app forwards `<addr>:4443` and `:8334` itself (desktop/src/forward.ts,
+  bound to that address only; an address not on this Mac is refused). Applying a link uses the app's full restart.
+  Release stack: `HELMSTUDIO_LINK` (default 127.0.0.1).
+- `manage_hosts.ssh.port` lost its `default: 22`: the MCP SDK filled in an `ssh` object without `target`.
+
+Left open: tunnel joins on a dev stack need `STACK_TLS=on` (as GPU hosts did); IPv6 link addresses not supported;
+SeaweedFS logs a harmless "no signing key for STS"; the Mac app forwarder was not run against a real VM.
