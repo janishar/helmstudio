@@ -124,7 +124,7 @@ type Filter struct {
 	Stack                            bool     // API 1.126: one item per stack, its cover
 	StackID                          string   // API 1.126: only this stack's members
 	Place                            string   // API 1.126: only this place's takes (a session, a board or a batch)
-	Group                            string   // API 1.139: name = one item per name stack, its cover; "" groups nothing
+	Group                            string   // API 1.139: name = one item per name stack, its cover; (1.172) session = by session; "" groups nothing
 	NameKey                          string   // API 1.139: only the takes whose title stacks on this name's key (a name stack's members)
 	After                            *cursor
 	Limit                            int
@@ -134,17 +134,20 @@ type Filter struct {
 // the format of before 1.44); Starred and Name are the sort keys of starred and name. Stack (API 1.126): a page of
 // stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys. Group (API 1.139): a
 // page of name stacks, whose Name and Kind are the last one's (its key and kind; no ID) and CreatedAt and Starred
-// its sort keys.
+// its sort keys. Group session (API 1.172): a page of takes by session, its last take's keys plus its session's
+// (Session, "" for none, and GroupAt, the session's newest matching take).
 type cursor struct {
-	CreatedAt time.Time `json:"at"`
-	ID        string    `json:"id,omitempty"`
-	Order     string    `json:"order"`
-	Starred   bool      `json:"starred,omitempty"`
-	Name      string    `json:"name,omitempty"`
-	Stack     bool      `json:"stack,omitempty"`
-	Group     string    `json:"group,omitempty"`
-	Kind      string    `json:"kind,omitempty"`
-	Length    float64   `json:"len,omitempty"` // order longest (API 1.144): the last row's lengthSQL
+	CreatedAt time.Time  `json:"at"`
+	ID        string     `json:"id,omitempty"`
+	Order     string     `json:"order"`
+	Starred   bool       `json:"starred,omitempty"`
+	Name      string     `json:"name,omitempty"`
+	Stack     bool       `json:"stack,omitempty"`
+	Group     string     `json:"group,omitempty"`
+	Kind      string     `json:"kind,omitempty"`
+	Length    float64    `json:"len,omitempty"`     // order longest (API 1.144): the last row's lengthSQL
+	Session   string     `json:"session,omitempty"` // group session (API 1.172)
+	GroupAt   *time.Time `json:"gat,omitempty"`     // group session (API 1.172)
 }
 
 // lengthSQL is a take's length in seconds for order longest (API 1.144; plan 62 P3): its video's or audio's
@@ -185,6 +188,8 @@ func decodeCursor(text string) (*cursor, bool) {
 			ok = ok && utility.IsUUID(c.ID)
 		case "name":
 			ok = ok && !c.Stack && c.ID == "" && slices.Contains([]string{"image", "video", "audio"}, c.Kind)
+		case "session":
+			ok = ok && !c.Stack && utility.IsUUID(c.ID) && c.GroupAt != nil && (c.Session == "" || utility.IsUUID(c.Session))
 		default:
 			ok = false
 		}
@@ -277,10 +282,10 @@ func ParseFilter(query url.Values, sessionParam bool) (Filter, string) {
 		}
 	}
 	if text := query.Get("group"); sessionParam && text != "" { // API 1.139
-		if text != "none" && text != "name" {
-			return filter, "group must be none or name"
+		if text != "none" && text != "name" && text != "session" { // session: API 1.172
+			return filter, "group must be none, name or session"
 		}
-		if text == "name" {
+		if text != "none" {
 			filter.Group = text
 		}
 		if filter.Group != "" && filter.Stack {
@@ -378,36 +383,16 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 	if filter.Group == "name" {
 		return s.names(ctx, caller, filter, conds, args)
 	}
-	order := `t.created_at DESC, t.id DESC`
-	if after := filter.After; after != nil {
-		switch filter.Order {
-		case "oldest":
-			where(`(t.created_at, t.id) > ($?, $?::uuid)`, after.CreatedAt, after.ID)
-		case "starred":
-			where(`(t.starred::int, t.created_at, t.id) < ($?::int, $?, $?::uuid)`, map[bool]int{true: 1}[after.Starred],
-				after.CreatedAt, after.ID)
-		case "name":
-			where(`(lower(t.title) > lower($?) OR (lower(t.title) = lower($?) AND (t.created_at, t.id) < ($?, $?::uuid)))`, after.Name,
-				after.Name, after.CreatedAt, after.ID)
-		case "longest":
-			where(`(`+lengthSQL+`, t.created_at, t.id) < ($?::float8, $?, $?::uuid)`, after.Length, after.CreatedAt, after.ID)
-		default:
-			where(`(t.created_at, t.id) < ($?, $?::uuid)`, after.CreatedAt, after.ID)
-		}
+	if filter.Group == "session" {
+		return s.sessions(ctx, caller, filter, conds, args)
 	}
-	switch filter.Order {
-	case "oldest":
-		order = `t.created_at, t.id`
-	case "starred":
-		order = `t.starred DESC, ` + order
-	case "name":
-		order = `lower(t.title), ` + order
-	case "longest":
-		order = lengthSQL + ` DESC, ` + order
+	if filter.After != nil {
+		cond, values := takeAfter(filter.Order, filter.After)
+		where(cond, values...)
 	}
 	args = append(args, filter.Limit+1)
 	query := `SELECT ` + model.TakeCols + ` FROM takes t WHERE ` + strings.Join(conds, " AND ") +
-		` ORDER BY ` + order + ` LIMIT $` + strconv.Itoa(len(args))
+		` ORDER BY ` + takeOrder(filter.Order) + ` LIMIT $` + strconv.Itoa(len(args))
 
 	out := dto.TakePage{Takes: []dto.Take{}}
 	err := s.tx(ctx, caller, func(tx pgx.Tx) error {
@@ -425,6 +410,40 @@ func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter)
 		return err
 	})
 	return out, err
+}
+
+// takeAfter is the condition, with its $? values, for the takes aliased t after the cursor's take in order.
+func takeAfter(order string, after *cursor) (string, []any) {
+	switch order {
+	case "oldest":
+		return `(t.created_at, t.id) > ($?, $?::uuid)`, []any{after.CreatedAt, after.ID}
+	case "starred":
+		return `(t.starred::int, t.created_at, t.id) < ($?::int, $?, $?::uuid)`,
+			[]any{map[bool]int{true: 1}[after.Starred], after.CreatedAt, after.ID}
+	case "name":
+		return `(lower(t.title) > lower($?) OR (lower(t.title) = lower($?) AND (t.created_at, t.id) < ($?, $?::uuid)))`,
+			[]any{after.Name, after.Name, after.CreatedAt, after.ID}
+	case "longest":
+		return `(` + lengthSQL + `, t.created_at, t.id) < ($?::float8, $?, $?::uuid)`, []any{after.Length, after.CreatedAt, after.ID}
+	default:
+		return `(t.created_at, t.id) < ($?, $?::uuid)`, []any{after.CreatedAt, after.ID}
+	}
+}
+
+// takeOrder is the ORDER BY of takes aliased t in order.
+func takeOrder(order string) string {
+	newest := `t.created_at DESC, t.id DESC`
+	switch order {
+	case "oldest":
+		return `t.created_at, t.id`
+	case "starred":
+		return `t.starred DESC, ` + newest
+	case "name":
+		return `lower(t.title), ` + newest
+	case "longest":
+		return lengthSQL + ` DESC, ` + newest
+	}
+	return newest
 }
 
 // stacks is List with stack=true (API 1.126; contracts/README.md, Stacks): the takes matching conds grouped by

@@ -393,8 +393,18 @@ func (b *TakeUse) Validate() string {
 
 // TakePage is a page of takes, newest first.
 type TakePage struct {
-	Takes      []Take  `json:"takes"`
-	NextCursor *string `json:"next_cursor"`
+	Takes      []Take      `json:"takes"`
+	NextCursor *string     `json:"next_cursor"`
+	Groups     []TakeGroup `json:"groups,omitempty"` // API 1.172: only with group=session
+}
+
+// TakeGroup is a session in a page of GET /takes?group=session (API 1.172; contracts/README.md, Session groups): nil
+// SessionID is the takes with no session.
+type TakeGroup struct {
+	SessionID *string    `json:"session_id"`
+	Title     string     `json:"title"`
+	Place     *TakePlace `json:"place"`
+	Count     int        `json:"count"`
 }
 
 // TakeReuse is the settings that made a take, as a RunRequest.
