@@ -20,7 +20,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 - **LTX studio features not built now** (owner, 2026-11-22; plan 19 §23.11): Deblur and Refine details
   (control-video IC-LoRAs; Deblur already on the Mac), SDR to HDR (HLG master, EXR, preview; needs an API version),
   the diffusion decode for Detail, spatial upscalings 2, temporal upscalings (48 fps) and distilled extend's anchors.
-- **MiniMax H3 options not picked** (owner, 2026-11-22, from the h3c-studio parity audit; the picked ones are being
+- **Moved to alpha.18 row 9 (2026-12-15).** **MiniMax H3 options not picked** (owner, 2026-11-22, from the h3c-studio parity audit; the picked ones are being
   designed): live preview while rendering (h3 `--show --preview-mode estimate`, all-frames preview, saved previews to
   scrub; Mac only, about 2-4 days); keeping H3 loaded between runs (h3 REPL or a warm SGLang; against today's unload
   rule); more aspects (4:3, 3:4, 2:3, 21:9), Match input and the first-frame aspect warning (every family); memory
@@ -106,11 +106,11 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   white background rectangle when cleaning an SVG (the cat sat in a white box on Vector's paper); the take's read-only
   SVG code view with Copy and an SVG download (Download gives the PNG today); Vector's "Writing 0.0 s" step time.
 
-- **Mixer, beyond plans 64-68** (owner, 2026-12-09: "add to backlog"): record from a mic (a take from the browser's
+- **Moved to alpha.18 row 10 (2026-12-15).** **Mixer, beyond plans 64-68** (owner, 2026-12-09: "add to backlog"): record from a mic (a take from the browser's
   input), MIDI and virtual instruments, time-stretch and pitch-shift a clip on its own, sidechain (the kick ducks the
   bass), third-party effect plugins.
 
-- **Flat option for every theme** (owner, 2026-12-08: "can we do this way have a flat option that modifies all existing
+- **Moved to alpha.18 row 11 (2026-12-15).** **Flat option for every theme** (owner, 2026-12-08: "can we do this way have a flat option that modifies all existing
   ones?", then "add in backlog"): Settings › Appearance gets Flat | Depth; Flat turns off gradients, shine, glows and
   shadows on any of the 7 themes (surfaces and 1 px lines only), no new themes. Board: docs/mock/ThemeOptions.dc.html
   frame G (frames A-F, six flat dark and white themes, were the options before this). About a day: the hard-coded
@@ -133,7 +133,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   what "similar" means (same subject, or same shot), groups beside stacks or replacing them, the place in view or the
   whole Gallery, and Omni 30B or 3B.
 
-- **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
+- **Moved to alpha.18 row 13 (2026-12-15).** **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
   step, with sound and a scrubber, as the TextToVideo board draws. Needs the runner to send preview clips (contract and
   runner change) and costs a little GPU time per step.
 
@@ -281,7 +281,7 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   once and the transformer stays loaded. About 24 h. Gain mostly MiniMax H3 Image (~42 s a picture, ~30 %); LTX small;
   H3 video nothing after int8 (plan 71). Pick up with plan 74's defaults.
 
-## Sync the claude.ai artifacts (owner, 2026-12-11: "add a backlog to upadte the artifact")
+## Sync the claude.ai artifacts · **moved to alpha.18 row 14** (2026-12-15) (owner, 2026-12-11: "add a backlog to upadte the artifact")
 
 - The repo copies are the source now (CLAUDE.md "Design system"); the claude.ai Design System
   (https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) and the boards canvas
@@ -304,7 +304,7 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   the full licence (it is in Lightricks/LTX-2.5's model card, no LICENSE file). Alternative noted: ask dgrauet for public
   access to dgrauet/ltx-2.5-mlx-q8 (same author as our MLX code; its layout needs a loader path).
 
-## Waveform look: Wave (Audacity-style) and Bars (owner, 2026-12-11: "okay move this to backlog")
+## Waveform look: Wave (Audacity-style) and Bars · **moved to alpha.18 row 12** (2026-12-15) (owner, 2026-12-11: "okay move this to backlog")
 
 - Planned in [plan 76](plan/76-waveform-look.md) with board docs/mock/WaveformLook.dc.html (W1-W5; was alpha.15 row 4):
   a per-device setting, Wave the default (owner: "current and audacity version only, audacity default"): signed min to
@@ -341,10 +341,10 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - Not planned yet: needs a board first (the delete confirm, the export and import entries, the refusal), and links to
   Storage (plan 78) and the backup item above.
 
-- **Fill loading on every route** (owner, 2026-12-13: "what about showing loadin in next redu?", then "okay leave we wil see it later"): a slow-mo fill started outside the board's own edit (a forced new version, the fill route) showed no "Waiting" on the board's shot; every fill run tied to a clip or block should show its loading state on the board and the timeline.
+- **Moved to alpha.18 row 8 (2026-12-15).** **Fill loading on every route** (owner, 2026-12-13: "what about showing loadin in next redu?", then "okay leave we wil see it later"): a slow-mo fill started outside the board's own edit (a forced new version, the fill route) showed no "Waiting" on the board's shot; every fill run tied to a clip or block should show its loading state on the board and the timeline.
 
-- **Slow-mo "Delete unused" misses replaced versions** (found 2026-12-13 on the owner's "delete the unused ghosted fills after the redo"): studio counts every fill version with the same model, span and frame count as "used", so an older version replaced by a newer one is never removed by Delete unused (it deleted 0 of 21); only the version a clip plays (the newest ready one) should count.
+- **Moved to alpha.18 row 7 (2026-12-15).** **Slow-mo "Delete unused" misses replaced versions** (found 2026-12-13 on the owner's "delete the unused ghosted fills after the redo"): studio counts every fill version with the same model, span and frame count as "used", so an older version replaced by a newer one is never removed by Delete unused (it deleted 0 of 21); only the version a clip plays (the newest ready one) should count.
 
-- **Add a machine from Settings › Hosts** (owner, 2026-12-13: "curious how man i manually add host?", then "yes add it to backlog"): today a remote GPU host needs the developer steps in deploy/gpu-host/README.md (make gpu-host-secrets, runner setup, an SSH tunnel), and its name comes from old credentials (the JarvisLabs VM showed as "gcp"). An "Add a machine" button: name it, the app makes its NATS user and storage login, then shows one command to paste on the GPU machine (driver check, runner as a host process, models, the tunnel or a direct TLS link); remove and rename a host there too.
+- **Moved to alpha.18 row 6 (2026-12-15).** **Add a machine from Settings › Hosts** (owner, 2026-12-13: "curious how man i manually add host?", then "yes add it to backlog"): today a remote GPU host needs the developer steps in deploy/gpu-host/README.md (make gpu-host-secrets, runner setup, an SSH tunnel), and its name comes from old credentials (the JarvisLabs VM showed as "gcp"). An "Add a machine" button: name it, the app makes its NATS user and storage login, then shows one command to paste on the GPU machine (driver check, runner as a host process, models, the tunnel or a direct TLS link); remove and rename a host there too.
 
 - **Done 2026-12-13 (alpha.17 row 4).** **Studio unloads the warm SGLang model before each run** (found 2026-12-13 on the JarvisLabs H3 fp8 batch; owner: "one put in backlog"): studio's pre-run memory check counts the already-loaded component the run is about to use (minimax-h3 base-fp8 transformer_ref2va) as extra, asks the runner to unload it, and the run reloads it (~44 s plus start-up, about 1 min of each ~17 min shot). Count a resident component the run needs as in place, not on top.
