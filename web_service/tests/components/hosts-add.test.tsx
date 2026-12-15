@@ -30,6 +30,7 @@ afterEach(() => {
   act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   delete (globalThis as { helmDesktop?: unknown }).helmDesktop;
 });
 
@@ -81,6 +82,8 @@ function stack(list: Partial<S<"HostList">>) {
 
 describe("Add a machine", () => {
   it("asks the name, SSH for a tunnel, greys Direct without a link, says Name taken", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); // the fixture command expires 2026-12-15 16:00Z
+    vi.setSystemTime(NOW);
     const calls = stack({ machines: [], link: null });
     render(<HostsAdmin />);
     expect(await screen.findByRole("button", { name: "Link: off" })).toBeTruthy();
