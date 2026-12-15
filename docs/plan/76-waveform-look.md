@@ -10,8 +10,9 @@ service code.
 
 **Status:** alpha.18 row 10 (owner, 2026-12-15: "move 1, 2, 3, 13, 14, 18, 19, 20, 22, 36  to alpha.18"); with zoom
 and follow (§6, owner 2026-12-11); board W1-W7 approved (owner, 2026-12-16: "Approve, build it", all defaults as
-written). **Built** on `feat/waveform-look` (W2-W6, W8-W10, web_service only); W7's contract run and real user test
-and the merge are next. Decisions and gaps: "Left open" at the end.
+written). **Built** on `feat/waveform-look` (W2-W6, W8-W10, web_service only; review fixes in): web make test lint
+2449 passed, 1 failed (hosts-add, row 6, failing before this build), lint 0 errors; contracts-check clean; no contract
+test touches the changed texts. Next: the real user test on dev and the merge. Decisions and gaps: "Left open" at the end.
 The Frequency (RGB band) look and its tokens `wave-low`, `wave-mid`, `wave-high` are dropped.
 
 **Verdict.** One setting, Settings › Appearance › **Waveform**, two values: **Wave** (Audacity's look, the default) and
@@ -239,14 +240,22 @@ Decisions taken in the build (owner: "decide yourself"):
 - **Canvas tones.** The canvas gets its two tones from the token's hex (`waveTones`: 60% with black, 70% with white),
   the SVGs use `color-mix` as the board does.
 - **Mixer pill.** A column a pixel, at most 4,000 columns a pill (a long clip at a deep zoom gets wider columns).
-- **Magic blocks.** The real waveform starts at the lanes' time under the wave (the orb covers the take's first 40 px);
-  the fixed shape stays while loading, without a take, and past 8,000 px (a canvas's width limit at 2× density). A
+- **Magic blocks.** The real waveform starts at the lanes' time under the wave (the orb covers the take's first 40 px),
+  drawn only over the lanes' virtual window (the screen and one each side, as the Timeline); a sound block with speed
+  "fill" draws at its play rate (`rateOf`, held to 0.25-4). The fixed shape stays while loading and without a take. A
   dialogue shows its first line's take; a looped block shows the take once, then a flat line. The board redraw is
   MagicBoard.dc.html's 21 audio blocks in Wave; Magic.dc.html, AudioFades, MagicReferences and SoundAndDisable keep
   their old bars (they show the same blocks; redraw when those boards are next touched).
+- **Canvas drawing** is two fillRect passes a waveform (no path strings); the SVGs (cards, Repaint, Mixer) use
+  `wavePaths`, the pill's memoised on its peaks, look, in point, width and zoom.
+- **Player zoom anchor**: the scroll the zoom keeps still is read from the scroller (kept in a ref as seen or set), not
+  React state, so a fast pinch or a zoom out does not drift.
 - **Zoomed Bars** are positioned 3 px bars every 5 px on the waveform's own grid, so they do not shimmer while panning.
 
 Left open:
+
+- The player's wheel zoom also fires on ⌥ + wheel (the shared `useWheelZoom`, as the Timeline and the Mixer); kept.
+- A variation card in Wave shows an empty `s1` box while its take loads (Bars shows flat bars); cosmetic, kept.
 
 - W7: the contract tests that touch changed texts (the caller runs them) and the real user test on dev.
 - A pinch "within half a pixel" is tested on `zoomAbout` (unit), not through the DOM (jsdom has no scroll).

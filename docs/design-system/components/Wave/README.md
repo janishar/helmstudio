@@ -11,6 +11,6 @@ The consumer provides only the box size. No waveform data is drawn.
 
 The mark stays the same in both waveform looks (plan 76, Wave and Bars): it is not the take's audio.
 
-Magic's Sound, Music and Voice blocks no longer use this mark for their take (plan 76 W5, built): they draw the take's real waveform (the Timeline's canvas `Waveform` in the kind's colour, on the lanes' time), this mark only while it loads, without a take, or past 8,000px.
+Magic's Sound, Music and Voice blocks no longer use this mark for their take (plan 76 W5, built): they draw the take's real waveform (the Timeline's canvas `Waveform` in the kind's colour, on the lanes' time), this mark only while it loads or without a take; drawn over the lanes' window only, at a fill block's rate.
 
 Zoom and follow in the stage player (plan 76 §6, WaveformLook W6, W7; built: ⌘ / Ctrl + wheel or a pinch about the pointer, − / + / Fit and ⌘= / ⌘− / ⇧Z about the playhead (while the player has focus; the viewer always), steps ×1.25 up to one 8 ms bucket a column; a click on the waveform seeks; zoomed Bars are 3px every 5px): zoomed, a canvas of the visible span only, sections stretched with it; playing, the playhead stays centred and the waveform scrolls under it; the scrubber shows the visible span as an `a2` band at 18% behind its thumb; the zoom is TimelineTools' `tl-zf`.
