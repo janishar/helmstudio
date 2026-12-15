@@ -3097,7 +3097,7 @@
         "type": "integer",
         "minimum": 1,
         "maximum": 65535,
-        "default": 22
+        "description": "default 22"
        }
       },
       "description": "add with link tunnel: where the stack's machine reaches it by SSH"
