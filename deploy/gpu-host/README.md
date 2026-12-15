@@ -1,5 +1,43 @@
 # A remote GPU host
 
+# Add a machine
+
+Settings › Studio › Hosts › **Add a machine** (admin). Pick the name, **Machine** (NVIDIA: Linux or WSL2; Mac:
+Apple Silicon) and **Link**. Copy the command and paste it on that machine:
+
+```sh
+# NVIDIA (Linux, WSL2)
+git clone -b <ref> https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_… [--stack <addr>]
+# Mac
+xcode-select -p >/dev/null || xcode-select --install; git clone -b <ref> https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_… [--stack <addr>]
+```
+
+The token in it is single use and ends in 1 h (Copy command makes a new one). It holds no key. The host turns to
+Connected when its first runner reports.
+
+**Link.**
+- **Tunnel** (a cloud VM): also run the dialog's second line on the stack's machine:
+  `.tools/gpu-host-tunnel start <user>@<addr> <port>`.
+- **Direct** (a Mac or PC on the tailnet or the LAN): the machine dials the stack's link address, `--stack <addr>`.
+  Set the address once. Mac app: Settings › Studio › Link (restarts the stack). Compose stack:
+  `make up STACK_LINK=<addr>`. A tailnet or `.local` name is better than a LAN IP that can change. The stack then
+  listens on that address only (never `0.0.0.0`): 4443 (NATS over TLS, via Kong) and 8334 (storage https). The Mac
+  app's stack runs in a VM: the address must reach those two ports on the Mac. Trust is the pinned CA and a login
+  per host; add Tailscale ACLs to narrow it.
+
+**What join-host checks** before it connects (it prints the fix for each, never runs sudo): NVIDIA: `nvidia-smi`,
+`uv`, `ffmpeg`, `git`, `make`. Mac: Command Line Tools, `uv`, `ffmpeg`, `cmake`, macOS 15 or later. It then pins the
+stack's CA by the token's fingerprint (a wrong stack stops there), redeems the token, writes `deploy/secrets/` (0600),
+asks for the models folder (default `~/helmstudio-models`) and starts the runners as host processes (NVIDIA: torch,
+and native with SGLang; Mac: mlx, torch and native on Metal).
+
+**Remove.** Host card › Remove: its logins and S3 key stop at once and its runner exits. Stop the runners on the
+machine and delete its `deploy/secrets/` there. Hosts from `make gpu-host-secrets` are not listed for Remove.
+
+The manual steps for a host made with `make gpu-host-secrets` follow.
+
+---
+
 A Linux machine with one NVIDIA GPU that joins a running helmstudio stack as one more host (`gcp` in the M6 test
 rig). It runs only `runner_service` as a container (env `torch`: Qwen Image, its LoRAs and the ask stage, on CUDA
 device 0). The runner talks only to the stack's NATS and object store, both over TLS, with its own NATS user

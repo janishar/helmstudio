@@ -49,6 +49,24 @@ The start screen shows for about **1 minute** (VM, services, runners), then the 
 Remote models are on in the app: Admin › Model providers offers DeepSeek, OpenAI, Anthropic and the rest. Paste the
 key in the provider form (or put the key file in `~/Library/Application Support/helmstudio/stack/deploy/secrets/providers/`).
 
+## A second Mac as a host
+
+Another Apple Silicon Mac can add its GPU to this stack. Settings › Studio › Hosts › **Add a machine**, Machine: Mac,
+copy the command and paste it in Terminal on the other Mac:
+
+```sh
+xcode-select -p >/dev/null || xcode-select --install; git clone -b <ref> https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_… --stack <addr>
+```
+
+It runs the runners as host processes on Metal (no VM, no CUDA). Needs macOS 15, `uv`, `ffmpeg`, `cmake`.
+
+## Link
+
+The address other machines dial: Settings › Studio › Hosts › **Link**, a LAN IP, or a tailnet or `.local` name (better:
+a LAN IP can change). Saving restarts the stack (running jobs stop). The stack then also listens on that address,
+only there, on 4443 (NATS over TLS) and 8334 (storage https); its certificate gets the address. Off removes both.
+Never `0.0.0.0`.
+
 ## The menu bar
 
 The helmstudio icon in the menu bar is tinted by macOS like every other icon there (white on a dark menu bar, in light mode too); the dot beside it: green Ready, yellow Starting…, red Something is down. Its menu:
