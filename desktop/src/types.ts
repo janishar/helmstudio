@@ -50,6 +50,7 @@ export interface Settings {
   version?: string;
   modelsDir?: string;
   ports?: Record<string, number>;
+  link?: string; // plan 83: the direct link address (validLink); none = off
   vm?: Partial<Vm>;
   diskWarnedAt?: number;
   bounds?: { x: number; y: number; width: number; height: number };

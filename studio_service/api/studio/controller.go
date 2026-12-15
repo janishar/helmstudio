@@ -147,6 +147,10 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/admin/model-jobs", c.listModelJobsHandler)
 	group.GET("/admin/model-jobs/:job_id", c.getModelJobHandler)
 	group.POST("/admin/model-jobs/:job_id/cancel", c.cancelModelJobHandler)
+	group.POST("/admin/hosts", c.addHostHandler)                   // API 1.173
+	group.POST("/admin/hosts/:host/command", c.hostCommandHandler) // API 1.173
+	group.PATCH("/admin/hosts/:host", c.labelHostHandler)          // API 1.173
+	group.DELETE("/admin/hosts/:host", c.removeHostHandler)        // API 1.173
 	group.POST("/admin/hosts/:host/unload", c.adminUnloadHandler)
 	group.PUT("/admin/hosts/:host/settings", c.putHostSettingsHandler)
 	group.PUT("/admin/hosts/:host/pins", c.putHostPinsHandler)
@@ -1490,4 +1494,45 @@ func (c *controller) putHostPinsHandler(ctx *gin.Context) {
 		out, err = c.service.PutHostPins(ctx.Request.Context(), caller, ctx.Param("host"), body)
 	}
 	reply(ctx, http.StatusOK, out, err)
+}
+
+// addHostHandler: POST /admin/hosts (API 1.173) — 201.
+func (c *controller) addHostHandler(ctx *gin.Context) {
+	caller, body, err := adminBody[dto.HostAdd](ctx)
+	var out dto.HostCommand
+	if err == nil {
+		out, err = c.service.AddHost(ctx.Request.Context(), caller, body)
+	}
+	reply(ctx, http.StatusCreated, out, err)
+}
+
+// hostCommandHandler: POST /admin/hosts/{host}/command (API 1.173) — 201; the body is optional.
+func (c *controller) hostCommandHandler(ctx *gin.Context) {
+	caller := common.MustCaller(ctx)
+	body, err := &dto.HostCommandPost{}, error(nil)
+	if !caller.IsAdmin() {
+		err = errAdmin
+	} else if ctx.Request.ContentLength != 0 {
+		body, err = strictBody[dto.HostCommandPost](ctx, false)
+	}
+	var out dto.HostCommand
+	if err == nil {
+		out, err = c.service.HostCommand(ctx.Request.Context(), caller, ctx.Param("host"), body)
+	}
+	reply(ctx, http.StatusCreated, out, err)
+}
+
+// labelHostHandler: PATCH /admin/hosts/{host} (API 1.173).
+func (c *controller) labelHostHandler(ctx *gin.Context) {
+	caller, body, err := adminBody[dto.HostLabelPut](ctx)
+	var out dto.HostLabel
+	if err == nil {
+		out, err = c.service.LabelHost(ctx.Request.Context(), caller, ctx.Param("host"), body)
+	}
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// removeHostHandler: DELETE /admin/hosts/{host} (API 1.173) — 204.
+func (c *controller) removeHostHandler(ctx *gin.Context) {
+	noContent(ctx, c.service.RemoveHost(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("host")))
 }

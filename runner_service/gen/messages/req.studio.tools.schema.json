@@ -175,6 +175,7 @@
       "model_sources",
       "model_jobs",
       "clear_caches",
+      "manage_hosts",
       "use_skill",
       "read_skill_file",
       "read_model_guide",
@@ -580,6 +581,22 @@
       "properties": {
        "args": {
         "$ref": "../tools/catalog.json#/tools/clear_caches/input"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "tool": {
+        "const": "manage_hosts"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "args": {
+        "$ref": "../tools/catalog.json#/tools/manage_hosts/input"
        }
       }
      }
@@ -1604,6 +1621,7 @@
       "model_sources",
       "model_jobs",
       "clear_caches",
+      "manage_hosts",
       "use_skill",
       "read_skill_file",
       "read_model_guide",
@@ -2068,6 +2086,25 @@
       "properties": {
        "result": {
         "$ref": "../tools/catalog.json#/tools/clear_caches/output"
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "required": [
+       "tool"
+      ],
+      "properties": {
+       "tool": {
+        "const": "manage_hosts"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "result": {
+        "$ref": "../tools/catalog.json#/tools/manage_hosts/output"
        }
       }
      }

@@ -5,6 +5,7 @@
 // first when the plan says so (the ask rule). Then the steps from the run's phases, the bar and Stop; queued, what it
 // waits for; failed, why (Run tiled when it ran untiled). The result: a wipe to drag over the take and the new one,
 // four crops, the size line; Again, Show, Keep.
+import { useHostLabel } from "@/components/create/memory-chip";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Square } from "lucide-react";
@@ -108,6 +109,7 @@ export function UpscaleDialog({
   onMade: (made: Take) => void;
   onShow?: (made: Take) => void;
 }) {
+  const hostLabel = useHostLabel();
   const [size, setSize] = useState<Size>(at ? "canvas" : "1080p");
   const [model, setModel] = useState<Model>("3b");
   const [tiles, setTiles] = useState<Tiles>("auto");
@@ -256,7 +258,7 @@ export function UpscaleDialog({
         }
       : stage.at === "running"
         ? {
-            status: stage.error ? "" : (stage.run.host ?? ""),
+            status: stage.error || !stage.run.host ? "" : hostLabel(stage.run.host),
             cancel: "Close",
             actions: stage.error ? (
               plan?.tiles === "off" && (

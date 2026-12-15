@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://helmstudio.local/contracts/messages/req.hosts.join.schema.json",
+  "title": "NATS request/reply hosts.join.<host> (a joining machine → studio)",
+  "description": "From API 1.173 (plan 83; contracts/README.md, App-added hosts). Core NATS request/reply on subject `hosts.join.<host>` (queue group `studio`), bare JSON, over TLS only (the tunnel's or the link's). The caller is the callout-only user `join_<host>` whose password is the join token: the callout lets it in only while the token is unused and unexpired, and only to publish this subject. Studio marks the token used (atomically, before minting: a second redeem gets nothing), makes the host's NATS passwords (one per env of its machine kind) and its S3 user and key (an existing one is rotated: the old ones stop working) and replies to the caller's inbox. The reply carries secrets: core request/reply only, never on a stream, never logged, never in an event, error or HTTP response. Studio answers within 10 s.",
+  "$defs": {
+    "request": {
+      "type": "object",
+      "required": ["machine"],
+      "additionalProperties": false,
+      "properties": {
+        "machine": {"enum": ["nvidia", "mac"], "description": "what join-host found; must be the kind the token was made for (else refused)"},
+        "hostname": {"type": "string", "maxLength": 64, "pattern": "^[A-Za-z0-9._-]*$", "description": "the machine's own name, for the admin (never an id)"}
+      }
+    },
+    "reply": {"oneOf": [{"$ref": "#/$defs/ok"}, {"$ref": "#/$defs/error"}]},
+    "ok": {
+      "type": "object",
+      "required": ["host", "nats", "s3", "tls_ca", "inbox_prefix"],
+      "additionalProperties": false,
+      "properties": {
+        "host": {"type": "string", "pattern": "^[a-z][a-z0-9]{1,15}$"},
+        "nats": {
+          "type": "object",
+          "minProperties": 2,
+          "additionalProperties": false,
+          "description": "the password of user runner_<host>_<env>, per env of the machine kind (nvidia: torch, native; mac: mlx, torch, native; plus fake on a test stack with STUDIO_HOSTS_FAKE=on)",
+          "properties": {
+            "torch": {"$ref": "#/$defs/secret"},
+            "native": {"$ref": "#/$defs/secret"},
+            "mlx": {"$ref": "#/$defs/secret"},
+            "fake": {"$ref": "#/$defs/secret", "description": "test stacks only (studio STUDIO_HOSTS_FAKE=on, helmstudio-test): the fake runner's env"}
+          }
+        },
+        "s3": {
+          "type": "object",
+          "required": ["key", "secret"],
+          "additionalProperties": false,
+          "properties": {
+            "key": {"type": "string", "pattern": "^[A-Za-z0-9]{16,128}$"},
+            "secret": {"$ref": "#/$defs/secret"}
+          }
+        },
+        "tls_ca": {"type": "string", "pattern": "^-----BEGIN CERTIFICATE-----", "maxLength": 8192, "description": "the stack's CA (PEM): the machine checks it against the token's fingerprint, then verifies NATS and S3 with it"},
+        "inbox_prefix": {"type": "string", "pattern": "^_INBOX_H$", "description": "app-added hosts use _INBOX_H.<user> (the shared HOSTS account imports their push deliveries by it)"}
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": ["error", "code"],
+      "additionalProperties": false,
+      "properties": {
+        "error": {"type": "string", "minLength": 1, "maxLength": 300},
+        "code": {"enum": ["refused", "machine", "internal"], "description": "refused: the token was used, expired or the host removed meanwhile; machine: the machine kind is not the token's; internal: minting failed (nothing half made stays; ask for a new command)"}
+      }
+    },
+    "secret": {"type": "string", "minLength": 32, "maxLength": 128, "pattern": "^[A-Za-z0-9_-]+$"}
+  }
+}

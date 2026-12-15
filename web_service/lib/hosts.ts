@@ -90,6 +90,9 @@ export type HostCard = {
   entries: HostEntry[];
   /** the newest key's refresh */
   heartbeat: string;
+  /** API 1.173: the admin's label (null = show `host`) and where the host was made (app = Remove works) */
+  label: string | null;
+  added: "app" | "config";
 };
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
@@ -133,6 +136,8 @@ export function hostCards(hosts: Host[]): HostCard[] {
       run: busy ? { ...busy.admin!.run!, env: busy.env } : null,
       entries,
       heartbeat: envs.map((e) => e.updated_at).reduce((a, b) => (a > b ? a : b)),
+      label: all.find((e) => e.label)?.label ?? null,
+      added: all.some((e) => e.added === "app") ? "app" : "config",
     };
   });
 }
@@ -228,4 +233,44 @@ export function duration(ms: number): string {
   if (s < 3600) return `${Math.floor(s / 60)} min`;
   if (s < 86400) return `${Math.floor(s / 3600)} h`;
   return `${Math.floor(s / 86400)} d`;
+}
+
+// ---- Add a machine (plan 83; docs/mock/Hosts.dc.html A1-A10)
+
+type Machine = S<"HostMachine">;
+
+/** A host's name as shown: its label, else its id. */
+export const hostTitle = (h: { host: string; label?: string | null }) => h.label || h.host;
+
+/** The Name field's error: "" when it can be added. `taken` = every host id the stack knows. */
+export function nameError(name: string, taken: readonly string[]): string {
+  if (!name) return "";
+  if (!/^[a-z][a-z0-9]{1,15}$/.test(name)) return "a–z, 0–9 · 2–16";
+  return taken.includes(name) || name === "mac" || name === "fake" ? "Name taken" : "";
+}
+
+/** Whole minutes until `iso` (0 when past). */
+export const minutesLeft = (iso: string | null | undefined, now: number) =>
+  iso ? Math.max(0, Math.ceil((Date.parse(iso) - now) / 60_000)) : 0;
+
+export type JoinState = "waiting" | "joining" | "connected" | "expired";
+
+/** Where an added machine is: Connected once a hosts key of it is live; Expired also when its clock ran out. */
+export function joinState(m: Machine | undefined, hosts: S<"Host">[], now: number): JoinState {
+  if (hosts.some((h) => h.host === m?.host && h.state !== "offline")) return "connected";
+  if (!m || m.join === null) return "connected";
+  if (
+    m.join === "expired" ||
+    (m.join === "waiting" && m.expires_at && minutesLeft(m.expires_at, now) === 0)
+  )
+    return "expired";
+  return m.join;
+}
+
+/** Connected's GPU line: "NVIDIA RTX PRO 6000 · 96 GB", "Apple M4 Max · 128 GB". */
+export function gpuLine(hosts: S<"Host">[], host: string): string {
+  const d = hosts.find((h) => h.host === host && h.device)?.device;
+  if (d) return `${d.name} · ${d.memory_total_gb} GB`;
+  const m = hosts.find((h) => h.host === host && h.machine)?.machine;
+  return m ? deviceLine({ machine: m, device: undefined }) : "";
 }

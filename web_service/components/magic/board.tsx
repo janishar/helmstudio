@@ -2,6 +2,7 @@
 // The Magic page (plan 39 phase B, MagicBoard frames 1, 2, 4, 5, 10, 11): the board name and its tools, the Assets
 // row, the lanes, the floating player and the side panel. Boards live in studio (phase C, components/magic/use-board.ts).
 // Every edit is a named op (lib/magic.ts).
+import { useHostLabel } from "@/components/create/memory-chip";
 import { turnModelOn, useOffWorkflows } from "@/components/models/off";
 import { askName } from "@/components/name-dialog";
 import { useBlockSlowmo } from "@/components/magic/slowmo";
@@ -2392,6 +2393,7 @@ function BlockPanel({
   est?: Estimate;
   docked?: boolean;
 }) {
+  const hostLabel = useHostLabel();
   const fps = d.target.fps;
   const take = shown(b, takes);
   const lane = d.lanes.find((l) => l.id === b.lane);
@@ -2690,7 +2692,7 @@ function BlockPanel({
         <span className="est" title="From your own recent runs of this model">
           <Clock3 size={13} aria-hidden />
           <b>{est.seconds == null ? "Time unknown" : estText(est.seconds)}</b>
-          {est.host && ` · ${est.host}`}
+          {est.host && ` · ${hostLabel(est.host)}`}
         </span>
       )}
     </>

@@ -985,6 +985,65 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   firewalled to its GPU hosts. A runner with `NATS_CA_FILE` set refuses a `NATS_URL` that is not `tls://`, and with
   `S3_CA_FILE` set an `S3_ENDPOINT` that is not `https://` (it exits at start: never a plain fallback).
 
+### App-added hosts (API 1.173; plan 83, board docs/mock/Hosts.dc.html A1-A10; owner 2026-12-15: "build it"; normative)
+
+Settings › Studio › Hosts › **Add a machine** (admins only) makes a host without make-secrets, a NATS restart or a
+SeaweedFS restart. The hosts above (make-secrets: `gcp`, `fakeb`, the release stack's `gpu`) stay **config hosts**
+(`added: config`); hosts made from the app are **app hosts** (`added: app`). Names and subjects are exactly those
+above; only where the credentials live differs.
+
+- **Names.** `^[a-z][a-z0-9]{1,15}$`, not `mac` or `fake`, not an existing host (409). The name is the id for good;
+  Rename sets a **label** (studio's, any host, ≤ 40 characters), shown in the name's place everywhere.
+- **Machine kinds.** `nvidia` (Linux or Windows WSL2: envs `torch`, `native`; `make runners-nvidia`, host processes,
+  no CUDA image) and `mac` (Apple Silicon: envs `mlx`, `torch`, `native`; the Mac app's runners on Metal; env `code`
+  stays on the stack's Mac).
+- **Join token.** `hj_<32 random bytes, base64url>.<host>.<sha256 of the stack CA, hex>`, single use, 1 h; studio keeps
+  only its sha256, `expires_at` and `used_at`. Redeeming is one atomic `UPDATE … WHERE used_at IS NULL AND expires_at
+  > now()`: a second use, an expired token or a removed host is refused and nothing is minted. A new command (POST
+  …/command) voids the unused one; redeeming for a host that already joined rotates its credentials. The token is in
+  the command and the `manage_hosts` tool's `add` reply (short-lived, single use); no key ever is.
+- **The join.** On the machine, `.tools/join-host hj_…` connects TLS first (the tunnel's `127.0.0.1:4222`, or
+  `--stack <link>:4443`) as user `join_<host>` with the token as password, pins the CA by the token's fingerprint,
+  and requests `hosts.join.<host>` (`messages/req.hosts.join.schema.json`): the reply (to its own inbox, over TLS)
+  holds its NATS passwords, S3 key and `tls_ca`, written to its `deploy/secrets/` (0600). It then starts its runners.
+- **NATS: the auth callout.** nats.conf's `authorization.auth_callout` (issuer: the public key of
+  `nats_callout_seed`, an account nkey from make-secrets; `account: HELM`) sends every login that is not a static user
+  to studio's callout user (`$SYS.REQ.USER.AUTH`, nothing else). Every static user (HELM's, each `HOST_<H>`'s,
+  `callout`, `hostkick`) is listed in `auth_users` and never reaches the callout. Studio approves `runner_<h>_<e>`
+  (password checked against its argon2id hash) and `join_<h>` (an unused, unexpired token; JWT expiry 2 min) into
+  the one shared account **`HOSTS`** (`max_connections: 64`), signing a user JWT with exactly the permissions above
+  for its host and env, except the inbox: **app hosts use `_INBOX_H.<user>`** (subscribe `_INBOX_H.<user>.>`; the
+  runner's `NATS_INBOX_PREFIX`), and the limits `subs: 100`, `payload: 1 MB` as user limits; `join_<h>` may only
+  publish `hosts.join.<h>` (subscribe `_INBOX_join_<h>.>`). HELM exports to `HOSTS` once, by wildcard (the JetStream
+  API, ack, flow-control and direct-get subjects, `evt.run.>`, `evt.model.>`, `evt.media.>`, `dlq.cmd.>`,
+  `$KV.registry.>`, `$KV.hosts.>`, `hosts.join.*`; streams `_INBOX_H.>` and the `MAX_DELIVERIES` advisories), each
+  user's permissions narrowing them to its own host; HELM imports `runner.unload.>` from `HOSTS` (the local runners'
+  unload subjects still answer). Unknown users, wrong passwords and removed hosts are refused; a join token takes one
+  login (a second is refused; a new command or Remove closes the old one's), and only a token so claimed is redeemed;
+  a runner's login lasts 15 minutes, then it logs in again. No per-name throttle (anyone could lock a host out):
+  password checks wait in a bounded pool. The callout down = no new app-host
+  logins; static users and connected hosts are not affected.
+- **Remove** (admins; app hosts only, a config host is 409 `Remove in make-secrets`): deletes the host's S3 keys and
+  user, its row and token (the callout refuses it from then on), and kicks its connections through the system
+  account user `hostkick` (publish only `$SYS.REQ.SERVER.PING.CONNZ` and `$SYS.REQ.SERVER.*.KICK`). A run it held is
+  retried once elsewhere or fails, as for a lost host.
+- **Object store.** studio, with the stack's admin key, calls SeaweedFS's IAM API on the S3 port: `CreateUser
+  runner-<h>`, `CreateAccessKey`, `PutUserPolicy` (inline: the policy `runner` above; IAM cannot attach a
+  `-s3.config` policy); Remove and rotate delete every key (`ListAccessKeys`, `DeleteAccessKey`) then the user. The
+  identities live in the filer, apply at once and survive restarts, beside the `-s3.config` ones. SeaweedFS runs with
+  `-s3.iam.readOnly=false` (else IAM writes are refused) and `-s3.iam.selfServiceRequiresGrant=true` (else any key may
+  make more keys for itself and outlive Remove).
+- **Tools.** `manage_hosts` (admin; assistant and helm mcp; card `delete`, destructive): `action` add | rename |
+  remove with `name`, `label`, `machine`, `link`, `ssh`, the routes above; `hosts` stays the read-only list for
+  everyone (a tool with admin routes must be admin-only).
+- **Direct link** (plan 83, 1b). One link address per stack (a tailnet name or IP, a LAN IP or `.local` name;
+  `HostList.link`), set by the Mac app or `make up STACK_LINK=<addr>`. The stack then listens there only, never on
+  `0.0.0.0`: Kong's stream listener `<addr>:4443 ssl` (route `protocols: [tls]` matched by destination port: a client
+  dialing an IP sends no SNI) ends TLS and forwards to `nats:4222`; SeaweedFS's TLS-only `8334` on `<addr>:8334`
+  (never 8333). The server cert carries the address as a SAN; make-secrets keeps the CA key (`tls_ca_key`, 0600) so a
+  new address re-issues only the server cert. Runners connect `tls_handshake_first` and verify `tls_ca`; NATS's
+  `handshake_first` delay makes a link connect take about 1 s.
+
 ## Takes, the gallery and uploads (plan 9.1, 17.2)
 
 - **Every run output is a take.** The projector, applying `evt.run.output`, inserts the take in the same transaction

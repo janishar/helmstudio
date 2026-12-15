@@ -353,7 +353,7 @@ describe("Hub and System", () => {
     await waitFor(() => expect(puts).toEqual([{ disabled: true }]));
   });
 
-  it("a host: Settings…, Unload all…, Evict all…; a resident component: Pin, Unload… with their cards", async () => {
+  it("a host: Settings…, Rename…, Unload all…, Evict all…, Remove…; a resident component: Pin, Unload…", async () => {
     answer("GET", {
       "/v1/studio/hosts": () => ({ data: hostList }),
       "/v1/studio/queue": () => ({ data: { runs: [] } }),
@@ -365,7 +365,9 @@ describe("Hub and System", () => {
       r.getAttribute("aria-label")!.startsWith("mac"),
     )!;
     rightClick(section);
-    expect(labels()).toEqual(["Settings…", "Unload all…", "Evict all…"]);
+    // plan 83 A6B: a config host (make-secrets, the stack's own): no Copy command, Remove greyed
+    expect(labels()).toEqual(["Settings…", "Rename…", "Unload all…", "Evict all…", "Remove…"]);
+    expect(why(item("Remove…"))).toBe("Set in make-secrets");
     pick("Evict all…");
     expect(await screen.findByRole("dialog", { name: "Evict all on mac?" })).toBeTruthy();
     // a resident component's own ⋯ (M13)

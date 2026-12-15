@@ -1040,6 +1040,25 @@ async def test_clear_caches_asks_its_delete_card(pool, fake):
     assert step["lines"][0]["text"] == "Clearing caches on mac" and c.tools.asked[-1]["confirmed"] is True
 
 
+async def test_manage_hosts_asks_only_on_remove(pool, fake):
+    """API 1.173 (plan 83): manage_hosts is a Create card tool: add and rename answer at once (no preview), Remove's
+    preview is the delete card and its Yes asks again confirmed."""
+    c = Chat(pool, fake)
+    c.roles, c.tool_names = ["admin", "user"], [*TOOLS, "manage_hosts"]
+    c.tools.results["manage_hosts"] = {"host": {"host": "gpu2"}, "command": ".tools/join-host hj_x"}
+    c.script(calls(("manage_hosts", {"action": "add", "name": "gpu2", "machine": "nvidia", "link": "tunnel"})),
+             {"content": "Added."})  # fmt: skip
+    step = await c.say("add a machine gpu2")
+    assert not step["cards"] and step["lines"][0]["text"] == "Machine added · command ready"
+    c.tools.previews["manage_hosts"] = {"title": "Remove gpu2?", "rows": [{"label": "Machine", "value": "gpu2"}]}
+    c.tools.results["manage_hosts"] = {"removed": "gpu2"}
+    c.script(calls(("manage_hosts", {"action": "remove", "name": "gpu2"})), {"content": "Removed."})
+    card = (await c.say("remove gpu2"))["cards"][0]
+    assert card["kind"] == "delete" and card["title"] == "Remove gpu2?" and card["tags"] == ["can't be undone"]
+    step = await c.answer(card["id"])
+    assert step["lines"][0]["text"] == "Removed gpu2" and c.tools.asked[-1]["confirmed"] is True
+
+
 # --- memory
 
 

@@ -7165,3 +7165,123 @@ li:is(:hover, :focus-within) > .tmore,
 .seg :is(button, a)[aria-disabled="true"]:hover {
   color: var(--t2);
 }
+
+/* plan 83 (docs/mock/Hosts.dc.html A2-A10): Add a machine's foot chips (name over value) and their popups, which open
+   under the foot so they never cover a field; the command block (`cmd`), the join status line (`js`); the Link popup */
+.hadd .cp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--s4);
+  text-align: left;
+}
+.hadd .cp .cl {
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 500;
+  color: var(--t2);
+}
+.hadd .cp b {
+  font: 400 12px/16px var(--font-mono);
+  color: var(--t1);
+}
+.hadd .cp[aria-expanded="true"] {
+  background: var(--s5);
+  box-shadow: inset 0 0 0 1px var(--a2);
+}
+.hadd .cpop,
+.hlink.cpop {
+  padding: 6px;
+  border-radius: 16px 16px 16px 6px;
+  font-size: 13px;
+  color: var(--t1);
+}
+.hlink.cpop {
+  padding: 14px;
+  gap: 10px;
+}
+.hadd .cpop:popover-open,
+.hlink.cpop:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.hlink.cpop:popover-open {
+  gap: 10px;
+}
+.hopt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--t1);
+  text-align: left;
+}
+.hopt:hover:not([aria-disabled="true"]),
+.hopt[aria-pressed="true"] {
+  background: var(--s4);
+}
+.hopt[aria-disabled="true"] {
+  color: var(--t2);
+  cursor: default;
+}
+.hcmd {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 12px;
+  border-radius: 10px;
+  background: var(--in);
+  box-shadow: inset 0 2px 3px color-mix(in srgb, var(--shd) 45%, transparent);
+}
+.hcmd code {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 12px/18px var(--font-mono);
+  color: var(--t1);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}
+.hcmd .chip {
+  flex: 0 0 auto;
+}
+.hcmd.off code {
+  color: var(--t2);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.hjs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--s1);
+  font-size: 13px;
+}
+.hjs b {
+  font-weight: 600;
+}
+.hjs.expired {
+  color: var(--bad);
+}
+.hck {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--a1);
+  color: var(--on1);
+}

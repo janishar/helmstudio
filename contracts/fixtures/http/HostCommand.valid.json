@@ -1,0 +1,19 @@
+{
+ "host": {
+  "host": "lab",
+  "label": "Lab box",
+  "machine": "nvidia",
+  "link": "tunnel",
+  "ssh": {
+   "target": "ali@203.0.113.7",
+   "port": 22
+  },
+  "join": "waiting",
+  "expires_at": "2026-12-15T16:00:00Z",
+  "joined_at": null,
+  "created_at": "2026-12-15T15:00:00Z"
+ },
+ "command": "git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_Q2xrYk9mZ3RhUnZ1aXhQb2tmNnlB.lab.9f3c",
+ "stack_command": ".tools/gpu-host-tunnel start ali@203.0.113.7 22",
+ "expires_at": "2026-12-15T16:00:00Z"
+}

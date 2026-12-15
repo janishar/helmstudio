@@ -341,6 +341,9 @@ type Host struct {
 	// API 1.18: the runner's device, and on cuda the host-RAM limit (API only, not on the board)
 	Device  *registry.Device `json:"device,omitempty"`
 	HostRAM *registry.Memory `json:"host_ram,omitempty"`
+	// API 1.173: the admin's label (null = show host) and how the host was added (app | config)
+	Label *string `json:"label"`
+	Added string  `json:"added"`
 }
 
 // HostMemory is a host's shared budget and what all its envs hold, as admission counts them; kind (API 1.18) says what
@@ -354,6 +357,10 @@ type HostMemory struct {
 // HostList is every runner, by key.
 type HostList struct {
 	Hosts []Host `json:"hosts"`
+	// API 1.173, admins only (absent for others): the app-added hosts, and the stack's link address (JSON null when
+	// none is set)
+	Machines *[]HostMachine  `json:"machines,omitempty"`
+	Link     json.RawMessage `json:"link,omitempty"`
 }
 
 // Queue is the caller's queued and running runs, and per host how many runs of others wait.

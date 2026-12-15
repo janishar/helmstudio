@@ -13,7 +13,7 @@
 set -eu
 s=/stack/deploy/secrets
 h=${HELMSTUDIO_GPU_HOST:-gpu}
-GPU_HOSTS=$h sh /stack/.tools/make-secrets
+GPU_HOSTS=$h sh /stack/.tools/make-secrets   # STACK_LINK (HELMSTUDIO_LINK): the cert names it; it and STACK_LINK_BIND are checked
 cd "$s"
 
 if ! [ -s admin_email ]; then
@@ -37,7 +37,9 @@ put auth auth_database_url nats_auth_url jwt_private_key web_api_key helm_api_ke
 chown 10001 run/auth/admin_password && chmod 600 run/auth/admin_password   # auth runs as uid 10001
 put admin auth_database_url admin_email admin_password
 chown 10001 run/admin/admin_password && chmod 600 run/admin/admin_password
-put studio studio_database_url nats_studio_url file_url_secret s3_access_key_id s3_secret_access_key
+put studio studio_database_url nats_studio_url file_url_secret s3_access_key_id s3_secret_access_key \
+  nats_callout_url nats_callout_seed nats_hostkick_url tls_ca config_hosts   # plan 83: Add a machine
+put kong stack_tls_cert stack_tls_key   # the link's TLS stream
 put files file_url_secret s3_access_key_id s3_secret_access_key
 put web web_api_key
 put pipelines pipelines_database_url nats_pipelines_url
@@ -45,11 +47,11 @@ mkdir -p run/pipelines/providers   # the mount point of providers/ (writable, ui
 put nats nats_admin_password nats_auth_password nats_studio_password nats_runner_password \
   nats_runner_mac_torch_password nats_runner_mac_mlx_password nats_runner_mac_native_password \
   nats_runner_mac_code_password nats_pipelines_password nats_code_password \
-  nats_gpu_hosts.conf=nats_gpu_hosts
+  nats_gpu_hosts.conf=nats_gpu_hosts stack_tls_cert stack_tls_key
 put code nats_code_url s3_code_access_key_id s3_code_secret_access_key
 put nats-setup nats_admin_url
 put postgres postgres_password auth_db_password studio_db_password pipelines_db_password
-put seaweedfs s3_access_key_id s3_secret_access_key s3_config.json=s3_config
+put seaweedfs s3_access_key_id s3_secret_access_key s3_config.json=s3_config stack_tls_cert stack_tls_key
 
 mkdir -p /config/nats /config/postgres /config/tools /config/plugins
 for f in /stack/deploy/nats/*; do cat "$f" >"/config/nats/${f##*/}"; done

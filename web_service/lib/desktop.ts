@@ -16,6 +16,8 @@ export type Desktop = {
   showLog?: () => void;
   /** the studio's theme, so the app's own windows follow it (plan 62 HubSystem S12; components/kit.tsx DesktopTheme) */
   setTheme?: (theme: string) => void;
+  /** plan 83 A10: set the stack's link address (null = off); the app re-issues the cert and restarts Kong and storage */
+  setLink?: (address: string | null) => Promise<void>;
 };
 
 export const desktop = () => (globalThis as { helmDesktop?: Desktop }).helmDesktop;

@@ -3025,6 +3025,113 @@
     ]
    }
   },
+  "manage_hosts": {
+   "description": "Admin: add a machine (answers its one-time join command, shown once; no key), rename a host (its label), or remove an app-added machine (revokes its logins at once, after the user's Yes on the card). hosts lists them.",
+   "mcp_description": "Admin: add a machine (answers its one-time join command, shown once; no key), rename a host (its label), or remove an app-added machine (revokes its logins at once; the client asks first). hosts lists them.",
+   "surfaces": [
+    "assistant",
+    "mcp"
+   ],
+   "served_by": "studio",
+   "read_only": false,
+   "roles": [
+    "admin"
+   ],
+   "card": "delete",
+   "routes": [
+    "POST /v1/studio/admin/hosts",
+    "PATCH /v1/studio/admin/hosts/{host}",
+    "DELETE /v1/studio/admin/hosts/{host}"
+   ],
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "enum": [
+       "add",
+       "rename",
+       "remove"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,15}$",
+      "description": "add: the new machine's id (2-16 lower-case letters and digits, fixed for good; not mac or fake); rename, remove: the host"
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "add, rename: the name shown for it; null clears it"
+     },
+     "machine": {
+      "enum": [
+       "nvidia",
+       "mac"
+      ],
+      "description": "add: nvidia (Linux or Windows WSL2) or mac (Apple Silicon)"
+     },
+     "link": {
+      "enum": [
+       "tunnel",
+       "direct"
+      ],
+      "description": "add: tunnel (the stack opens an SSH tunnel to it; needs ssh) or direct (it dials the stack's link address on the tailnet or LAN; needs a link set)"
+     },
+     "ssh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "target"
+      ],
+      "properties": {
+       "target": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._-]+@[A-Za-z0-9.:_-]+$",
+        "description": "user@address"
+       },
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "description": "default 22"
+       }
+      },
+      "description": "add with link tunnel: where the stack's machine reaches it by SSH"
+     }
+    },
+    "required": [
+     "action",
+     "name"
+    ]
+   },
+   "output": {
+    "oneOf": [
+     {
+      "$ref": "../openapi.yaml#/components/schemas/HostCommand"
+     },
+     {
+      "$ref": "../openapi.yaml#/components/schemas/HostLabel"
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "removed": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "removed"
+      ]
+     }
+    ]
+   },
+   "destructive": true
+  },
   "storage": {
    "description": "Disk use: your takes by kind (count, size); for an admin also every host's disks, models (biggest first, the drive each is on), caches, the app, the database, and when they were last measured (Settings › Storage measures).",
    "surfaces": [

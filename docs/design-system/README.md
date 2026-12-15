@@ -199,3 +199,11 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the
   RedesignTimelinePipelinesDeep T1c. See ExportDialog.
 - ExportDialog: Save to, a Gallery · Download Seg in the foot; Download's done state "Downloaded" with Again and
   Close (T1c-e); with an Upscale, "Upscales cleared after download" under the Seg (T1c-f).
+
+## Plan 83 as built
+
+- **Add a machine** (alpha.18 row 6; docs/mock/Hosts.dc.html A1–A10, ContextMenus frame 38; built in
+  `web_service/components/admin/host-add.tsx` and `hosts.tsx`): Modal (the Add a machine dialog, its command block
+  `hcmd` and join status line `hjs`; Rename host; Remove confirm), ChipPopup (the dialog's Link and Machine chips,
+  popups under the foot; the header's Link popup), PageHeader (Hosts: Link chip and Add a machine), ContextMenu (host
+  cards), Panel (a host card's label with its id; a waiting machine's card).

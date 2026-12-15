@@ -17,3 +17,6 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 - `PageHeader({title, context, tabs, search, children})` in `kit.tsx`: 60px (`h-header`), the title in `text-display`, then the context chip, the tabs, search, a grow, the actions.
 - On Gallery, one line (short search, Kind with Audio ▾, Filter, View ▾ holding Group and Sort with Longest, Upload, Select, the count), Models (Models · LoRAs, search, Host chip, Downloads N while downloads run, Folders N ⌄), each Settings section, Create (session ▾ | kind seg with kind dots ▸ workflow ▾ … Studio | Graph, memory), Magic and the Timeline (their own compact headers).
 - Pipeline pages use Crumbs in its place.
+
+- Hosts (plan 83, built): Running N, Queued N and ⓘ as the context; at the right the Link chip (ChipPopup) and the 40px
+  key "Add a machine".

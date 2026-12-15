@@ -1,0 +1,83 @@
+#!/bin/sh
+# .tools/join-host hj_… [--stack <addr>] [--models <dir>]: joins this machine to a helmstudio stack as a host (plan 83,
+# Settings › Studio › Hosts › Add a machine, which shows this command with its one-time token). Run in a fresh clone.
+# - Detects the machine: Linux or WSL2 with an NVIDIA card (nvidia-smi) = nvidia; an Apple Silicon Mac = mac.
+# - Checks the tools it needs and prints the line that installs each missing one (it never runs sudo).
+# - Trades the token for this host's credentials (runner_service/join.py: pins the stack's CA, then NATS over TLS),
+#   written to deploy/secrets/ (0600). Without --stack it joins through the SSH tunnel the stack's machine opens
+#   (.tools/gpu-host-tunnel); --stack <addr> joins the stack's link address (tailnet or LAN) directly.
+# - Asks for the models folder (default ~/helmstudio-models; --models, or the default when not interactive).
+# - Starts the runners: nvidia `make runners-nvidia GPU_HOST=<h>`, mac `make runners HOST=<h>`.
+set -eu
+cd "$(dirname "$0")/.."
+die() { echo "join-host: $*" >&2; exit 1; }
+usage() { echo "usage: .tools/join-host hj_… [--stack <addr>] [--models <dir>]" >&2; exit 2; }
+token= stack= models=
+while [ $# -gt 0 ]; do
+  case $1 in
+    --stack) [ $# -ge 2 ] || usage; stack=$2; shift 2;;
+    --models) [ $# -ge 2 ] || usage; models=$2; shift 2;;
+    hj_*) token=$1; shift;;
+    *) usage;;
+  esac
+done
+[ -n "$token" ] || usage
+host=$(printf %s "$token" | sed -n 's/^hj_[A-Za-z0-9_-]*\.\([a-z][a-z0-9]*\)\.[0-9a-f]*$/\1/p')
+[ -n "$host" ] || die "not a join token: copy the whole command again"
+
+case "$(uname -s)/$(uname -m)" in
+  Darwin/arm64) machine=mac;;
+  Linux/*) machine=nvidia;;
+  *) die "this machine is neither an Apple Silicon Mac nor Linux (or WSL2) with an NVIDIA card";;
+esac
+missing=0
+need() { # command, the line that installs it
+  command -v "$1" >/dev/null 2>&1 && return 0
+  echo "missing $1: $2"; missing=1
+}
+if [ $machine = mac ]; then
+  v=$(sw_vers -productVersion); [ "${v%%.*}" -ge 15 ] || { echo "macOS 15 or later needed (this Mac has $v)"; missing=1; }
+  if ! xcode-select -p >/dev/null 2>&1 || ! command -v swiftc >/dev/null 2>&1; then
+    echo "missing the Command Line Tools (clang, swiftc): xcode-select --install"; missing=1
+  fi
+  if ! command -v brew >/dev/null 2>&1; then
+    for t in uv ffmpeg cmake; do command -v $t >/dev/null 2>&1 && continue
+      echo 'missing Homebrew: /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"'
+      missing=1; break; done
+  fi
+  need uv "brew install uv"; need ffmpeg "brew install ffmpeg"; need cmake "brew install cmake"
+  need git "xcode-select --install"; need make "xcode-select --install"
+else
+  if ! command -v nvidia-smi >/dev/null 2>&1 || ! nvidia-smi -L >/dev/null 2>&1; then
+    echo "missing a working nvidia-smi: install the NVIDIA driver (on WSL2: the Windows driver only); docs/guides/nvidia-linux.md"
+    missing=1
+  fi
+  need uv "curl -LsSf https://astral.sh/uv/0.13.8/install.sh | sh  (then open a new shell)"
+  need ffmpeg "sudo apt install ffmpeg"; need git "sudo apt install git"; need make "sudo apt install make"
+fi
+[ $missing = 0 ] || die "install what is missing above, then run the same command again (the token lasts 1 h)"
+
+# runner_service pins uv 0.13.8 (as the Makefile's UV)
+if uv --version 2>/dev/null | grep -q '^uv 0.13.8'; then UV=uv; else UV="uvx --from uv==0.13.8 uv"; fi
+echo "joining as host $host ($machine)${stack:+ at $stack}…"
+hint=" (through the tunnel: is .tools/gpu-host-tunnel running on the stack's machine?)"
+(cd runner_service && $UV run --quiet python join.py "$token" --machine $machine ${stack:+--stack "$stack"}) ||
+  die "not joined$(if [ -n "$stack" ]; then echo " at $stack"; else echo "$hint"; fi)"
+
+if [ -z "$models" ]; then
+  models="$HOME/helmstudio-models"
+  if [ -t 0 ]; then
+    printf 'Models folder [%s]: ' "$models"; read -r m || m=
+    [ -z "$m" ] || models=$m
+  fi
+fi
+case $models in "~"|"~/"*) models="$HOME${models#\~}";; esac
+mkdir -p "$models" || die "cannot make the models folder $models"
+models=$(cd "$models" && pwd)
+env_file=deploy/secrets/host_$host.env
+{ grep -v '^HELMSTUDIO_MODELS=' "$env_file" || :; echo "HELMSTUDIO_MODELS=$models"; } >"$env_file.new"
+cat "$env_file.new" >"$env_file" && rm -f "$env_file.new"
+echo "models folder: $models"
+
+if [ $machine = mac ]; then make runners HOST="$host"; else make runners-nvidia GPU_HOST="$host"; fi
+echo "done: host $host is starting its runners (Settings › Studio › Hosts shows Connected); pick models in Models"

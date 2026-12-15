@@ -236,7 +236,8 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   const secrets = async (c: Ctx) => {
     fs.cpSync(path.join(p.res, 'stack'), p.stack, { recursive: true });
     await c.run('/bin/sh', [path.join(p.stack, '.tools', 'make-secrets')], {
-      env: { ...e.base, NATS_HOST_PORT: `${cfg.natsPort}`, HELM_SECRETS: cfg.composeEnv.HELM_SECRETS },
+      // e.docker: the VM's Docker, for nk in nats-box (the callout's nkey: macOS's LibreSSL has no Ed25519)
+      env: { ...e.docker, NATS_HOST_PORT: `${cfg.natsPort}`, HELM_SECRETS: cfg.composeEnv.HELM_SECRETS, STACK_LINK: cfg.composeEnv.STACK_LINK ?? '' }, // the link: the server cert's SAN
     });
   };
 
@@ -562,6 +563,20 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
     return null;
   };
 
+  // Plan 83: the direct link (an address, or null = off): checked, kept in settings.link and applied to the config (the
+  // compose files, STACK_LINK for make-secrets, the cert and studio); a restart makes the stack use it
+  const setLink = (link: unknown): string | null => {
+    const a = link == null ? null : rules.validLink(link);
+    if (link != null && !a) return 'Not an address: a LAN IP or a tailnet or .local name.';
+    if (a) settings.link = a;
+    else delete settings.link;
+    settings.save();
+    rules.applyLink(shipped, a);
+    rules.applyLink(cfg, a); // a copy in the developer path (imagesCfg)
+    e = envs(p, cfg);
+    return null;
+  };
+
   // 2a's VM row
   const vmUp = () => exec(p.colima, ['status', '--profile', cfg.profile], { env: e.vm }).then(() => true, () => false);
 
@@ -575,7 +590,7 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   // 2b's Restart runner for one that didn't start: its venv set up again first
   const setupVenv = (name: string, run: Exec) => syncVenv(cfg.venvs.find((v) => v.name === name)!, run);
 
-  return { first, every, update, restart, resize, vmState, saveVm, stopAll, vmUp, setupVenv, freeDisk: () => freeDisk([p.home, settings.modelsDir || cfg.defaultModelsDir]) };
+  return { first, every, update, restart, resize, vmState, saveVm, setLink, stopAll, vmUp, setupVenv, freeDisk: () => freeDisk([p.home, settings.modelsDir || cfg.defaultModelsDir]) };
 }
 
 // Activity Monitor names a process after its binary, and the venv's python is a symlink to uv's python3.14: so the

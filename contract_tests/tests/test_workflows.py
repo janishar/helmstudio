@@ -77,5 +77,7 @@ def test_fake_host_is_live(api):
         "machine",
         "device",  # API 1.18
         "host_ram",
+        "label",  # API 1.173: its label and how it was added
+        "added",
     }
     assert all(set(h) <= allowed for h in hosts)
