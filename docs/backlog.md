@@ -60,7 +60,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
 
 ## Checks and hardening
 
-- **Playwright e2e** (`make e2e` on the test stack; Chromium is installed): moved from alpha.13 row 5, the real user test
+- **Moved to alpha.18 row 13 (2026-12-15).** **Playwright e2e** (`make e2e` on the test stack; Chromium is installed): moved from alpha.13 row 5, the real user test
   covers it for now (owner, 2026-12-09: "can we reduce the full check we are doing the real user test").
 
 - **Robust check pass: done 2026-11-19** (after M7). Security review across M7, 79 take-isolation contract tests,
