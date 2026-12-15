@@ -12,7 +12,6 @@ import (
 	"log"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,7 +24,7 @@ import (
 
 // The NATS auth callout of app-added hosts (plan 83; contracts/README.md "App-added hosts"): every login that is not a
 // static user of nats.conf comes to $SYS.REQ.USER.AUTH. runner_<h>_<e> is approved by its password's argon2id hash,
-// join_<h> by its host's unused, unexpired join token; both into the shared account HOSTS, with exactly the
+// join_<h> by its host's unused, unexpired, unclaimed join token (once); both into the shared account HOSTS, with exactly the
 // permissions make-secrets' user_block gives a host's user (the inbox under _INBOX_H). Anything else is refused.
 // Passwords are never logged.
 
@@ -83,92 +82,61 @@ func tokenHash(token string) string {
 // OWASP's minimum keeps a login cheap.
 const argonTime, argonMemory, argonThreads = 2, 19 * 1024, 1
 
-// hashPassword is the argon2id PHC string of password.
-func hashPassword(password string) string {
-	salt := make([]byte, 16)
-	_, _ = rand.Read(salt)
-	sum := argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, 32)
-	b64 := base64.RawStdEncoding.EncodeToString
-	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads,
-		b64(salt), b64(sum))
+// argonSlots bounds concurrent argon2 work (19 MiB and a core each): a flood of logins with a host's name and a wrong
+// password waits here rather than refusing anyone (a correct password is always checked).
+var argonSlots = make(chan struct{}, 4)
+
+// argonKey is argon2id's key, in one of argonSlots (ctx ends the wait).
+func argonKey(ctx context.Context, password string, salt []byte, t, m uint32, p uint8, n uint32) ([]byte, error) {
+	select {
+	case argonSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	defer func() { <-argonSlots }()
+	return argon2.IDKey([]byte(password), salt, t, m, p, n), nil
 }
 
-// checkPassword says whether password matches the PHC string.
-func checkPassword(password, phc string) bool {
+// hashPassword is the argon2id PHC string of password.
+func hashPassword(ctx context.Context, password string) (string, error) {
+	salt := make([]byte, 16)
+	_, _ = rand.Read(salt)
+	sum, err := argonKey(ctx, password, salt, argonTime, argonMemory, argonThreads, 32)
+	if err != nil {
+		return "", err
+	}
+	b64 := base64.RawStdEncoding.EncodeToString
+	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s", argon2.Version, argonMemory, argonTime, argonThreads,
+		b64(salt), b64(sum)), nil
+}
+
+// checkPassword says whether password matches the PHC string (an error: ctx ended waiting for a slot).
+func checkPassword(ctx context.Context, password, phc string) (bool, error) {
 	parts := strings.Split(phc, "$") // "", argon2id, v=19, m=…,t=…,p=…, salt, hash
 	if len(parts) != 6 || parts[1] != "argon2id" {
-		return false
+		return false, nil
 	}
 	var m, t uint32
 	var p uint8
 	if _, err := fmt.Sscanf(parts[3], "m=%d,t=%d,p=%d", &m, &t, &p); err != nil {
-		return false
+		return false, nil
 	}
 	salt, err1 := base64.RawStdEncoding.DecodeString(parts[4])
 	want, err2 := base64.RawStdEncoding.DecodeString(parts[5])
 	if err1 != nil || err2 != nil || len(want) == 0 {
-		return false
+		return false, nil
 	}
-	got := argon2.IDKey([]byte(password), salt, t, m, p, uint32(len(want)))
-	return subtle.ConstantTimeCompare(got, want) == 1
-}
-
-// throttle counts failed logins in the last minute: 10 per user name (direct-link clients all come through Kong's
-// address, so not per source) and a global cap.
-type throttle struct {
-	mu     sync.Mutex
-	failed map[string][]time.Time
-	all    []time.Time
-}
-
-const throttlePerUser, throttleAll = 10, 300
-
-// prune keeps the last minute of ts.
-func prune(ts []time.Time, now time.Time) []time.Time {
-	i := 0
-	for i < len(ts) && now.Sub(ts[i]) >= time.Minute {
-		i++
-	}
-	return ts[i:]
-}
-
-// blocked says whether user may not try now.
-func (t *throttle) blocked(user string, now time.Time) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.all = prune(t.all, now)
-	return len(t.all) >= throttleAll || len(prune(t.failed[user], now)) >= throttlePerUser
-}
-
-// fail records a failed login of user.
-func (t *throttle) fail(user string, now time.Time) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.failed == nil || len(t.failed) > 10000 { // ponytail: a flood of names resets the per-user counts; the global cap stays
-		t.failed = map[string][]time.Time{}
-	}
-	t.failed[user] = append(prune(t.failed[user], now), now)
-	t.all = append(prune(t.all, now), now)
+	got, err := argonKey(ctx, password, salt, t, m, p, uint32(len(want)))
+	return err == nil && subtle.ConstantTimeCompare(got, want) == 1, err
 }
 
 var errRefused = errors.New("not authorized")
 
-// authorize answers one login: the user JWT's claims for an app host's user, else errRefused (or a database error).
-func (s *Service) authorize(ctx context.Context, nkey, user, password string) (*jwt.UserClaims, error) {
-	a := s.appHosts
-	now := time.Now()
-	if a.throttle.blocked(user, now) {
-		return nil, errRefused
-	}
-	claims, err := s.lookupLogin(ctx, nkey, user, password)
-	if errors.Is(err, errRefused) {
-		a.throttle.fail(user, now)
-	}
-	return claims, err
-}
+const runnerJWTLife = 15 * time.Minute
 
-// lookupLogin checks user and password against the hosts tables.
-func (s *Service) lookupLogin(ctx context.Context, nkey, user, password string) (*jwt.UserClaims, error) {
+// authorize answers one login against the hosts tables: the user JWT's claims for an app host's user, else errRefused
+// (or another error: the database, ctx).
+func (s *Service) authorize(ctx context.Context, nkey, user, password string) (*jwt.UserClaims, error) {
 	uc := jwt.NewUserClaims(nkey) // the subject is the connection's nkey
 	uc.Audience, uc.Name = "HOSTS", user
 	uc.Limits.Subs, uc.Limits.Payload = 100, 1<<20
@@ -187,19 +155,30 @@ func (s *Service) lookupLogin(ctx context.Context, nkey, user, password string) 
 			return nil, errRefused
 		case err != nil:
 			return nil, err
-		case !slices.Contains(hostEnvs(machine, s.appHosts.Fake), env) || !checkPassword(password, hash):
+		case !slices.Contains(hostEnvs(machine, s.appHosts.Fake), env):
 			return nil, errRefused
 		}
+		if ok, err := checkPassword(ctx, password, hash); err != nil || !ok {
+			return nil, cmpErr(err, errRefused)
+		}
 		uc.Permissions = runnerPermissions(host, env)
+		// a short life: the server drops the connection when it ends and the client logs in again through the callout,
+		// so a removed host whose kick failed is out within 15 minutes
+		uc.Expires = time.Now().Add(runnerJWTLife).Unix()
 		return uc, nil
 	}
 	if host, ok := strings.CutPrefix(user, "join_"); ok {
-		var found bool
+		// one login per token: the login claims it (a second one, or a reconnect, is refused), and only a claimed
+		// token is redeemed (Join); a new command or Remove kicks join_<host>, so no older session can read the reply
+		var claimed bool
 		err := common.System(ctx, s.db, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM host_joins WHERE host = $1 AND token_hash = $2
-				AND used_at IS NULL AND expires_at > clock_timestamp())`, host, tokenHash(password)).Scan(&found)
+			tag, err := tx.Exec(ctx, `UPDATE host_joins SET claimed_at = clock_timestamp() WHERE host = $1
+				AND token_hash = $2 AND claimed_at IS NULL AND used_at IS NULL AND expires_at > clock_timestamp()`,
+				host, tokenHash(password))
+			claimed = err == nil && tag.RowsAffected() == 1
+			return err
 		})
-		if err != nil || !found {
+		if err != nil || !claimed {
 			return nil, cmpErr(err, errRefused)
 		}
 		uc.Permissions.Pub.Allow.Add("hosts.join." + host)

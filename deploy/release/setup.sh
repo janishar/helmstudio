@@ -13,7 +13,7 @@
 set -eu
 s=/stack/deploy/secrets
 h=${HELMSTUDIO_GPU_HOST:-gpu}
-GPU_HOSTS=$h sh /stack/.tools/make-secrets   # STACK_LINK (compose: HELMSTUDIO_LINK) joins the cert's names
+GPU_HOSTS=$h sh /stack/.tools/make-secrets   # STACK_LINK (HELMSTUDIO_LINK): the cert names it; it and STACK_LINK_BIND are checked
 cd "$s"
 
 if ! [ -s admin_email ]; then

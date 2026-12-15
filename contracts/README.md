@@ -1018,8 +1018,10 @@ above; only where the credentials live differs.
   API, ack, flow-control and direct-get subjects, `evt.run.>`, `evt.model.>`, `evt.media.>`, `dlq.cmd.>`,
   `$KV.registry.>`, `$KV.hosts.>`, `hosts.join.*`; streams `_INBOX_H.>` and the `MAX_DELIVERIES` advisories), each
   user's permissions narrowing them to its own host; HELM imports `runner.unload.>` from `HOSTS` (the local runners'
-  unload subjects still answer). Unknown users, wrong passwords and removed hosts are refused; failed logins are
-  throttled per user name (direct-link clients all come through Kong's address). The callout down = no new app-host
+  unload subjects still answer). Unknown users, wrong passwords and removed hosts are refused; a join token takes one
+  login (a second is refused; a new command or Remove closes the old one's), and only a token so claimed is redeemed;
+  a runner's login lasts 15 minutes, then it logs in again. No per-name throttle (anyone could lock a host out):
+  password checks wait in a bounded pool. The callout down = no new app-host
   logins; static users and connected hosts are not affected.
 - **Remove** (admins; app hosts only, a config host is 409 `Remove in make-secrets`): deletes the host's S3 keys and
   user, its row and token (the callout refuses it from then on), and kicks its connections through the system

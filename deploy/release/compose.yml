@@ -21,7 +21,9 @@
 # too, for host runners; HELMSTUDIO_GPU_HOST, gpu, their host name), PUBLIC_BASE_URL (the address people
 # open, e.g. behind a TLS proxy; then also WEB_COOKIE_SECURE=true), REMOTE_MODELS=on (remote model providers),
 # HELMSTUDIO_LINK (a tailnet or LAN address of this machine: machines added in Settings › Studio › Hosts join there,
-# TLS only, on 4443 (NATS) and 8334 (S3 https); unset, both stay on 127.0.0.1).
+# TLS only, on 4443 (NATS) and 8334 (S3 https); unset, both stay on 127.0.0.1; an IPv4 or a name, never 0.0.0.0 or
+# IPv6). Compose publishes on an IP only: with a name (a tailnet or .local one) also set HELMSTUDIO_LINK_BIND to its
+# IPv4 (`tailscale ip -4`, or the LAN address).
 #
 # How it runs without the source: the `secrets` step (the helmstudio-setup image) makes the stack's secrets once into
 # the volume `keys` with the same .tools/make-secrets as a source install (never overwriting one), gives each service
@@ -45,7 +47,8 @@ services:
       HELMSTUDIO_ADMIN_EMAIL: ${HELMSTUDIO_ADMIN_EMAIL:-}
       HELMSTUDIO_ADMIN_PASSWORD: ${HELMSTUDIO_ADMIN_PASSWORD:-}
       HELMSTUDIO_GPU_HOST: ${HELMSTUDIO_GPU_HOST:-gpu}  # the NVIDIA host runners' name (its NATS users, S3 identity)
-      STACK_LINK: ${HELMSTUDIO_LINK:-}                # the link address, in the stack cert's names
+      STACK_LINK: ${HELMSTUDIO_LINK:-}                # the link address, in the stack cert's names (checked)
+      STACK_LINK_BIND: ${HELMSTUDIO_LINK_BIND:-}      # its IPv4, when the link is a name (checked)
     volumes: [keys:/stack/deploy/secrets, config:/config]
     logging: *log
 
@@ -83,7 +86,7 @@ services:
     networks: {default: {ipv4_address: "${HELM_NET:-172.30.97}.10"}}
     ports:
       - "127.0.0.1:${HELMSTUDIO_PORT:-8300}:8000"   # the app; NATS and S3 also, on loopback, for host runners
-      - "${HELMSTUDIO_LINK:-127.0.0.1}:4443:4443"   # the link's NATS (TLS only), on the link address alone
+      - "${HELMSTUDIO_LINK_BIND:-${HELMSTUDIO_LINK:-127.0.0.1}}:4443:4443"   # the link's NATS (TLS only), on the link address alone
     healthcheck: {test: [CMD, kong, health], interval: 5s, timeout: 5s, retries: 20}
     depends_on:
       auth: {condition: service_healthy}
@@ -351,7 +354,7 @@ services:
     ports:
       - "127.0.0.1:${S3_HOST_PORT:-8433}:8333"          # the S3 API, for the host runners
       - "127.0.0.1:${S3_TLS_HOST_PORT:-8443}:8334"      # https, for the GPU host tunnel
-      - "${HELMSTUDIO_LINK:-127.0.0.1}:8334:8334"       # https on the link address
+      - "${HELMSTUDIO_LINK_BIND:-${HELMSTUDIO_LINK:-127.0.0.1}}:8334:8334"   # https on the link address
     healthcheck: {test: [CMD, wget, -qO-, http://localhost:8333/healthz], interval: 3s, timeout: 3s, retries: 30}
     depends_on:
       secrets: {condition: service_completed_successfully}

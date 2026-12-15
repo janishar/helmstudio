@@ -359,10 +359,33 @@ func TestAppHostLifecycle(t *testing.T) {
 	if _, _, err := h.login("someone", "x"); err == nil {
 		t.Fatal("unknown user")
 	}
-	// the wrong machine kind does not use the token
+	// one login per token: a second one is refused while the first is open; a new command kicks the first
+	first, firstKicked, err := h.login("join_lab", token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := h.login("join_lab", token); err == nil {
+		t.Fatal("a second login with one token")
+	}
+	cmd = h.call(admin, "POST", add+"/lab/command", nil, 201)
+	select {
+	case <-firstKicked:
+	case <-time.After(3 * time.Second):
+		t.Fatal("an older command's session stays connected")
+	}
+	first.Close()
+	if _, err := h.join("lab", token, "nvidia"); err == nil {
+		t.Fatal("the older token")
+	}
+	token = tokenOf(t, cmd["command"])
+	// the wrong machine kind does not redeem the token, but used its one login: a new command
 	if got, err := h.join("lab", token, "mac"); err != nil || got["code"] != "machine" {
 		t.Fatal(got, err)
 	}
+	if _, err := h.join("lab", token, "nvidia"); err == nil {
+		t.Fatal("the token's second login")
+	}
+	token = tokenOf(t, h.call(admin, "POST", add+"/lab/command", nil, 201)["command"])
 	got, err := h.join("lab", token, "nvidia")
 	if err != nil || got["host"] != "lab" || got["inbox_prefix"] != "_INBOX_H" || got["tls_ca"] != h.apps.CA {
 		t.Fatal(got, err)
@@ -489,6 +512,11 @@ func TestJoinTokenSingleUse(t *testing.T) {
 		!strings.HasSuffix(cmd["command"].(string), " --stack studio.local") || cmd["stack_command"] != nil {
 		t.Fatal(cmd)
 	}
+	// an unclaimed token (no join login) is never redeemed
+	if got, _ := json.Marshal(h.service.Join(context.Background(), "m2", []byte(`{"machine": "mac"}`))); !strings.Contains(string(got), `"refused"`) {
+		t.Fatal(string(got))
+	}
+	h.exec(`UPDATE host_joins SET claimed_at = now() WHERE host = 'm2'`)
 	var wg sync.WaitGroup
 	replies := make([]any, 2)
 	for i := range replies {

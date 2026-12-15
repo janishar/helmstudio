@@ -84,20 +84,24 @@ def residency_for(packs) -> tuple[Residency | None, str, object]:
 
 
 class AuthFailures:
-    """Plan 83: a removed host's runner is refused at every reconnect (its login is gone); after `limit` refusals in a
-    row it exits with EX_CONFIG (78), which .tools/runner passes on instead of restarting. A connect resets the run."""
+    """Plan 83: a removed host's runner is refused at every reconnect (its login is gone); once refusals have lasted
+    `window` seconds with no connect in between it exits with EX_CONFIG (78), which .tools/runner passes on instead of
+    restarting. Time, not a count: a flood of failed logins by others (the callout limits its argon2 work) or a stack
+    restart must not stop a good runner. A connect starts over."""
 
-    def __init__(self, limit: int = 10):
-        self.limit, self.count = limit, 0
+    def __init__(self, window: float = 600, clock=time.monotonic):
+        self.window, self.clock, self.since = window, clock, None
 
     def failed(self, e: Exception) -> bool:
-        """Counts an auth refusal; True when the runner should stop."""
+        """Notes an auth refusal; True when the runner should stop."""
         if isinstance(e, AuthorizationError) or "authorization violation" in str(e).lower():
-            self.count += 1
-        return self.count >= self.limit
+            if self.since is None:
+                self.since = self.clock()
+            return self.clock() - self.since >= self.window
+        return False
 
     def connected(self) -> None:
-        self.count = 0
+        self.since = None
 
 
 def tls_context() -> ssl.SSLContext | None:
@@ -197,7 +201,7 @@ async def main() -> None:
             raise e
         log.warning("NATS: %s", e)
         if auth.failed(e):
-            log.error("NATS refused this runner's login %d times in a row: stopping (host removed?)", auth.limit)
+            log.error("NATS refused this runner's login for %d s: stopping (host removed?)", auth.window)
             logging.shutdown()
             os._exit(78)
 

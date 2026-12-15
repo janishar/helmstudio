@@ -9,7 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -40,7 +42,6 @@ type AppHosts struct {
 	Kick   func(ctx context.Context, users []string) error // closes users' live connections (NatsKick)
 
 	fingerprint string
-	throttle    throttle
 }
 
 // SetAppHosts turns app-added hosts on; the CA must be a PEM certificate.
@@ -55,6 +56,37 @@ func (s *Service) SetAppHosts(a *AppHosts) error {
 	s.appHosts = a
 	return nil
 }
+
+// ValidLink is STUDIO_STACK_LINK as kept (trimmed, lower-cased), ok false when it is not a link address: a LAN or
+// tailnet IPv4 (not 0.x, multicast or broadcast) or a host name; never a wildcard, IPv6 or odd text (it goes into the
+// join command). As make-secrets and the Mac app's rules.validLink.
+func ValidLink(v string) (string, bool) {
+	a := strings.ToLower(strings.TrimSpace(v))
+	if m := ipv4Pattern.FindStringSubmatch(a); m != nil {
+		for i, o := range m[1:] {
+			n, _ := strconv.Atoi(o)
+			if n > 255 || (i == 0 && (n == 0 || n >= 224)) {
+				return "", false
+			}
+		}
+		return a, true
+	}
+	if len(a) > 253 || !namePattern.MatchString(a) {
+		return "", false
+	}
+	last := a[strings.LastIndex(a, ".")+1:]
+	return a, strings.ContainsAny(last, "abcdefghijklmnopqrstuvwxyz") // digits only is a bad IP
+}
+
+var (
+	ipv4Pattern    = regexp.MustCompile(`^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$`)
+	namePattern    = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$`)
+	joinRefPattern = regexp.MustCompile(`^[A-Za-z0-9._/][A-Za-z0-9._/-]{0,63}$`)
+)
+
+// ValidJoinRef says whether STUDIO_JOIN_REF can go into the join command (git clone -b <ref>): 1-64 of
+// A-Za-z0-9._/-, not starting with -.
+func ValidJoinRef(v string) bool { return joinRefPattern.MatchString(v) }
 
 const joinTTL = time.Hour
 
@@ -127,14 +159,15 @@ func (s *Service) newToken(host string) string {
 	return "hj_" + newSecret() + "." + host + "." + s.appHosts.fingerprint
 }
 
-// issue writes host's new join token (voiding any unused one) and answers the command. tx is System, host's row locked.
+// issue writes host's new join token (voiding any unused one) and answers the command. tx is System, host's row locked;
+// after the commit the caller kicks join_<host> (kickJoin), so a session of an older token cannot read the new reply.
 func (s *Service) issue(ctx context.Context, tx pgx.Tx, row appRow) (dto.HostCommand, error) {
 	token := s.newToken(row.Host)
 	var expires time.Time
 	if err := tx.QueryRow(ctx, `INSERT INTO host_joins (host, token_hash, machine, expires_at)
 		VALUES ($1, $2, $3, clock_timestamp() + $4 * interval '1 second') ON CONFLICT (host) DO UPDATE SET
-		token_hash = excluded.token_hash, machine = excluded.machine, expires_at = excluded.expires_at, used_at = NULL
-		RETURNING expires_at`, row.Host, tokenHash(token), *row.Machine, joinTTL.Seconds()).Scan(&expires); err != nil {
+		token_hash = excluded.token_hash, machine = excluded.machine, expires_at = excluded.expires_at, used_at = NULL,
+		claimed_at = NULL RETURNING expires_at`, row.Host, tokenHash(token), *row.Machine, joinTTL.Seconds()).Scan(&expires); err != nil {
 		return dto.HostCommand{}, err
 	}
 	row.ExpiresAt, row.UsedAt = &expires, nil
@@ -189,6 +222,7 @@ func (s *Service) AddHost(ctx context.Context, caller common.Caller, body *dto.H
 	})
 	if err == nil {
 		log.Printf("hosts: %s added %s (%s, %s)", caller.ID, body.Name, body.Machine, body.Link)
+		s.kickJoin(body.Name) // a removed same-named host's session, should its kick have failed
 	}
 	return out, err
 }
@@ -246,6 +280,9 @@ func (s *Service) HostCommand(ctx context.Context, caller common.Caller, host st
 		out, err = s.issue(ctx, tx, row)
 		return err
 	})
+	if err == nil {
+		s.kickJoin(host)
+	}
 	return out, err
 }
 
@@ -272,7 +309,8 @@ func (s *Service) LabelHost(ctx context.Context, caller common.Caller, host stri
 }
 
 // RemoveHost answers DELETE /admin/hosts/{host}: its S3 identity first (a failure keeps everything), then its rows
-// and settings, then its live connections kicked (its keys go offline after 30 s).
+// and settings, then its live connections kicked (its keys go offline after 30 s). A failed kick still answers 204
+// (logged): its logins are gone, so its runners are out at their JWT's end (15 min) or their next reconnect.
 func (s *Service) RemoveHost(ctx context.Context, caller common.Caller, host string) error {
 	if !caller.IsAdmin() {
 		return errAdmin
@@ -312,8 +350,7 @@ func (s *Service) RemoveHost(ctx context.Context, caller common.Caller, host str
 	return nil
 }
 
-// kick closes host's runner connections, and its join user's with join (logged on failure: the callout refuses
-// their reconnects).
+// kick closes host's runner connections, and its join user's with join (the callout refuses their reconnects).
 func (s *Service) kick(host, machine string, join bool) {
 	var users []string
 	if join {
@@ -322,11 +359,28 @@ func (s *Service) kick(host, machine string, join bool) {
 	for _, e := range hostEnvs(machine, s.appHosts.Fake) {
 		users = append(users, "runner_"+host+"_"+e)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := s.appHosts.Kick(ctx, users); err != nil {
-		log.Printf("hosts: kick %s: %v", host, err)
+	s.kickUsers(host, users)
+}
+
+// kickJoin closes join_<host>'s connections: a new command voids the sessions of the older one.
+func (s *Service) kickJoin(host string) { s.kickUsers(host, []string{"join_" + host}) }
+
+// kickUsers kicks users, 3 tries; a failure is only logged (the answer stands): the callout refuses their reconnects,
+// a runner's JWT ends within 15 minutes (runnerJWTLife) and a join session's within 2.
+func (s *Service) kickUsers(host string, users []string) {
+	var err error
+	for try := range 3 {
+		if try > 0 {
+			time.Sleep(time.Duration(try) * 200 * time.Millisecond)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		err = s.appHosts.Kick(ctx, users)
+		cancel()
+		if err == nil {
+			return
+		}
 	}
+	log.Printf("hosts: kick %s: %v", host, err)
 }
 
 // hostRows are every hosts row (labels of all hosts, the app hosts' machines). tx is System.
@@ -373,7 +427,8 @@ func hostnameOK(h string) bool {
 	return len(h) <= 64 && strings.Trim(h, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-") == ""
 }
 
-// Join redeems host's token once (atomically, before anything is made) and mints the host's credentials: a NATS
+// Join redeems host's token once (claimed by the one join_<host> login the callout let in: the only session that can
+// send hosts.join.<host>) (atomically, before anything is made) and mints the host's credentials: a NATS
 // password per env of its machine and its S3 key (an existing host's are rotated, its connections kicked). A failure
 // after the redeem leaves no new credential (the machine asks for a new command).
 func (s *Service) Join(ctx context.Context, host string, data []byte) any {
@@ -384,7 +439,7 @@ func (s *Service) Join(ctx context.Context, host string, data []byte) any {
 	var redeemed bool
 	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE host_joins SET used_at = clock_timestamp() WHERE host = $1 AND machine = $2
-			AND used_at IS NULL AND expires_at > clock_timestamp()`, host, req.Machine)
+			AND claimed_at IS NOT NULL AND used_at IS NULL AND expires_at > clock_timestamp()`, host, req.Machine)
 		redeemed = err == nil && tag.RowsAffected() == 1
 		return err
 	})
@@ -395,8 +450,8 @@ func (s *Service) Join(ctx context.Context, host string, data []byte) any {
 	if !redeemed {
 		var other bool
 		_ = common.System(ctx, s.db, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM host_joins WHERE host = $1 AND used_at IS NULL
-				AND expires_at > clock_timestamp())`, host).Scan(&other)
+			return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM host_joins WHERE host = $1 AND claimed_at IS NOT NULL
+				AND used_at IS NULL AND expires_at > clock_timestamp())`, host).Scan(&other)
 		})
 		if other {
 			return joinError{"this command is for another machine kind", "machine"}
@@ -408,7 +463,12 @@ func (s *Service) Join(ctx context.Context, host string, data []byte) any {
 	passwords, hashes := map[string]string{}, map[string]string{}
 	for _, e := range envs {
 		passwords[e] = newSecret()
-		hashes[e] = hashPassword(passwords[e])
+		h, err := hashPassword(ctx, passwords[e])
+		if err != nil {
+			log.Printf("hosts: join %s: %v", host, err)
+			return failed
+		}
+		hashes[e] = h
 	}
 	key, secret, err := s.appHosts.IAM.Rotate(ctx, host)
 	if err != nil {

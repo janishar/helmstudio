@@ -110,8 +110,8 @@ A link address is a Tailscale name or IP (`studio.tail1234.ts.net`, `100.101.5.7
 - **S3 on its https port.** SeaweedFS's 8334 is TLS-only already; published on `<addr>:8334`, never 8333.
 - **Bound to that address only**, never `0.0.0.0`; nothing else changes (web 8300, Postgres, NATS 4322 stay on
   127.0.0.1). On a LAN address anyone on that network can reach the two ports, so: only TLS, only per-host logins
-  (the callout), join users limited to `hosts.join.<h>`, 256-bit single-use tokens, and failed logins from one
-  source throttled by the callout (10 a minute). On a tailnet, the owner's Tailscale ACLs narrow it further.
+  (the callout), join users limited to `hosts.join.<h>`, 256-bit single-use tokens (one login each), and the callout's
+  argon2 work bounded (4 at a time; logins wait, none is refused for load). On a tailnet, the owner's Tailscale ACLs narrow it further.
 - **The cert names the address.** The stack's server cert gets the address as a SAN. Today the CA's key is thrown
   away, so a new name means a new CA and every host's `tls_ca` goes stale; from now `make-secrets` keeps the CA key
   (`tls_ca_key`, 0600, never leaves `deploy/secrets/`) and re-issues only the server cert, so joined hosts keep
@@ -255,10 +255,16 @@ Gotchas for the builders:
   `_INBOX_H.<user>.>`; the join user `_INBOX_<join_user>.>` (replies only, no import).
 - Callout reply: `AuthorizationResponseClaims(subject = request UserNkey, aud = request Server.ID)` with the user JWT
   `UserClaims(subject = UserNkey, aud = "HOSTS", name = user)`, both signed by the callout account key; limits
-  `Subs 100, Payload 1 MiB`; `Resp {MaxMsgs: 1, Expires: 1m}`. The join user's JWT gets `Expires` (2 min). No xkey
+  `Subs 100, Payload 1 MiB`; `Resp {MaxMsgs: 1, Expires: 1m}`. The join user's JWT gets `Expires` (2 min), a runner's 15 min (it logs in
+  again through the callout; a removed host whose kick failed is out by then). No xkey
   (requests travel on the compose network only); a refusal is a response with `Error` set.
-- Through Kong every direct-link client has Kong's address, so the callout throttles failed logins **per user name**
-  (and globally), not per source IP.
+- Through Kong every direct-link client has Kong's address, so no per-source limit: the callout always checks a
+  password, its argon2 work in a global semaphore of 4 (review fix 2026-12-15: a per-name throttle let anyone lock a
+  host out by failing its logins).
+- **One login per token** (review fix): the `join_<h>` login claims the token (`host_joins.claimed_at`, set
+  atomically by the callout); a second login with it is refused, and the join redeems only a claimed token. A new
+  command and Remove kick `join_<h>`, so no older session can read the reply in `_INBOX_join_<h>.>`. A wrong machine
+  kind uses the token's login: copy a new command.
 - Kong stream: route `protocols: [tls]`, matched by `destinations: [{port: 4443}]` (a client dialing an IP sends no
   SNI, so `snis` cannot match), the cert from `KONG_SSL_CERT`/`KONG_SSL_CERT_KEY`, `KONG_STREAM_LISTEN=<addr>:4443
   ssl`. NATS's `handshake_first: "1s"` makes link connects take ~1.07 s (Kong's upstream leg is plain). Python 3.14
@@ -342,18 +348,22 @@ For the next builders:
 - **Redeem** is one UPDATE on the host's unused, unexpired token that also requires the token's machine kind (a wrong
   kind answers `machine` and keeps the token). Credentials are made after the token is marked used; any failure
   removes the IAM user and answers `internal`. SeaweedFS keys outside `[A-Za-z0-9]` are remade (join.py writes them
-  into URLs and env files). argon2id m=19 MiB, t=2, p=1. Throttle: 10 failed logins a minute per user name, 300 overall.
+  into URLs and env files). argon2id m=19 MiB, t=2, p=1, at most 4 at once (no throttle).
 - **Add** also refuses a name whose IAM user `runner-<name>` exists. Remove drops the host's keys from studio's view at
   once (studio's NATS user cannot write KV hosts; they age out in 30 s); a config host, `mac` or `fake` is 409.
 - **Test stack.** `STUDIO_HOSTS_FAKE=on` (test-admin.yml) gives app hosts env `fake` too (req.hosts.join `nats.fake`),
   so contract_tests/tests/test_hosts_join.py runs echo on a fake runner joined as an app host.
-- **Runner.** `NATS_INBOX_PREFIX` → `<prefix>.<user>`; exits 78 after 10 auth refusals in a row (a removed host stops;
+- **Runner.** `NATS_INBOX_PREFIX` → `<prefix>.<user>`; exits 78 once auth refusals have lasted 10 minutes with no connect (a removed host stops;
   `.tools/runner` passes 78 on instead of restarting). App hosts never run make-secrets and get no plugins.
 - **Link.** `make up STACK_LINK=<addr>` adds link.yml + tls.yml; empty = off. Kong's `nats-link` route is always in
   kong.yml (inert without a stream listener). The Mac app's stack runs in a VM that forwards to 127.0.0.1 only: there
   link.yml binds `STACK_LINK_BIND=127.0.0.1` and the app forwards `<addr>:4443` and `:8334` itself (desktop/src/forward.ts,
   bound to that address only; an address not on this Mac is refused). Applying a link uses the app's full restart.
-  Release stack: `HELMSTUDIO_LINK` (default 127.0.0.1).
+  Release stack: `HELMSTUDIO_LINK` (default 127.0.0.1). Compose publishes on an IP only: the Makefile resolves a
+  name to its one non-loopback IPv4 (`STACK_LINK_BIND`, unless set; else it stops with a reason); the release stack
+  takes `HELMSTUDIO_LINK_BIND` beside a name. make-secrets refuses wildcards, IPv6 and odd text in both; studio
+  checks `STUDIO_STACK_LINK` and `STUDIO_JOIN_REF` at start (invalid: app hosts off, logged). Remove retries its kick
+  3 times and answers 204 even when it fails (logged).
 - `manage_hosts.ssh.port` lost its `default: 22`: the MCP SDK filled in an `ssh` object without `target`.
 
 Left open: tunnel joins on a dev stack need `STACK_TLS=on` (as GPU hosts did); IPv6 link addresses not supported;

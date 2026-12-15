@@ -1,6 +1,7 @@
 package studio
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -56,39 +57,62 @@ func TestHostEnvs(t *testing.T) {
 }
 
 func TestPasswordHash(t *testing.T) {
+	ctx := context.Background()
 	pw := newSecret()
 	if len(pw) != 43 || strings.ContainsAny(pw, "+/=") {
 		t.Fatal(pw)
 	}
-	h := hashPassword(pw)
+	h, _ := hashPassword(ctx, pw)
 	if !strings.HasPrefix(h, "$argon2id$v=19$m=19456,t=2,p=1$") || strings.Contains(h, pw) {
 		t.Fatal(h)
 	}
-	if !checkPassword(pw, h) || checkPassword(pw+"x", h) || checkPassword(pw, "garbage") || hashPassword(pw) == h {
+	check := func(pw, phc string) bool { ok, _ := checkPassword(ctx, pw, phc); return ok }
+	h2, _ := hashPassword(ctx, pw)
+	if !check(pw, h) || check(pw+"x", h) || check(pw, "garbage") || h2 == h {
 		t.Fatal("check")
+	}
+	// all slots busy: a check waits, and ends with its ctx (never a refusal of a right password)
+	for range cap(argonSlots) {
+		argonSlots <- struct{}{}
+	}
+	short, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer cancel()
+	if ok, err := checkPassword(short, pw, h); ok || err == nil {
+		t.Fatal("waits for a slot", ok, err)
+	}
+	go func() { time.Sleep(50 * time.Millisecond); <-argonSlots }()
+	if ok, err := checkPassword(ctx, pw, h); !ok || err != nil {
+		t.Fatal("a freed slot", ok, err)
+	}
+	for range cap(argonSlots) - 1 {
+		<-argonSlots
 	}
 }
 
-func TestThrottle(t *testing.T) {
-	var th throttle
-	now := time.Now()
-	for range throttlePerUser {
-		if th.blocked("runner_lab_torch", now) {
-			t.Fatal("early")
+func TestValidLinkAndRef(t *testing.T) {
+	for _, ok := range []string{"192.168.1.20", "100.64.3.9", "10.0.0.2", "studio-mac.local", "Mac.tail1234.ts.net", "mac"} {
+		if _, valid := ValidLink(ok); !valid {
+			t.Fatal(ok)
 		}
-		th.fail("runner_lab_torch", now)
 	}
-	if !th.blocked("runner_lab_torch", now) || th.blocked("runner_x_torch", now) {
-		t.Fatal("per user")
+	if a, _ := ValidLink(" Mac.Local "); a != "mac.local" {
+		t.Fatal(a)
 	}
-	if th.blocked("runner_lab_torch", now.Add(time.Minute)) {
-		t.Fatal("a minute later")
+	for _, bad := range []string{"", " ", "0.0.0.0", "0.1.2.3", "255.255.255.255", "224.0.0.1", "256.1.1.1", "1.2.3",
+		"1.2.3.4.5", "::", "::1", "fe80::1", "*", "a b", "a/b", "mac:4443", "x;rm", "-a.local", "a..local", "1.2.3.4.5.6"} {
+		if _, valid := ValidLink(bad); valid {
+			t.Fatal(bad)
+		}
 	}
-	for i := range throttleAll {
-		th.fail("u"+string(rune('a'+i%26)), now)
+	for _, ok := range []string{"main", "v0.1.0-alpha.18", "feat/hosts-add_x", strings.Repeat("a", 64)} {
+		if !ValidJoinRef(ok) {
+			t.Fatal(ok)
+		}
 	}
-	if !th.blocked("anyone", now) {
-		t.Fatal("global cap")
+	for _, bad := range []string{"", "-b", "--upload-pack=x", "a b", "a;b", "a$b", strings.Repeat("a", 65), "main\n"} {
+		if ValidJoinRef(bad) {
+			t.Fatal(bad)
+		}
 	}
 }
 

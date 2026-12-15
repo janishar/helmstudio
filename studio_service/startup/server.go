@@ -336,6 +336,14 @@ func appHosts(env config.Env, service *studio.Service, main *nats.Conn) (func(),
 		log.Printf("app hosts off: make secrets adds their keys")
 		return nil, nil
 	}
+	link, ok := studio.ValidLink(env.StackLink)
+	if env.StackLink == "" {
+		link, ok = "", true
+	}
+	if !ok || !studio.ValidJoinRef(env.JoinRef) {
+		log.Printf("app hosts off: STUDIO_STACK_LINK must be an IPv4 or a host name and STUDIO_JOIN_REF a git ref")
+		return nil, nil
+	}
 	issuer, err := nkeys.FromSeed([]byte(env.NatsCalloutSeed))
 	if err != nil {
 		return nil, fmt.Errorf("nats_callout_seed: %w", err)
@@ -351,7 +359,7 @@ func appHosts(env config.Env, service *studio.Service, main *nats.Conn) (func(),
 		return nil, fmt.Errorf("hostkick user: %w", err)
 	}
 	closeAll := func() { callout.Close(); kick.Close() }
-	err = service.SetAppHosts(&studio.AppHosts{Issuer: issuer, CA: env.TLSCA, Link: env.StackLink, Ref: env.JoinRef,
+	err = service.SetAppHosts(&studio.AppHosts{Issuer: issuer, CA: env.TLSCA, Link: link, Ref: env.JoinRef,
 		Fake: env.HostsFake, Kick: studio.NatsKick(kick), IAM: &studio.IAM{Endpoint: env.S3Endpoint, Region: env.S3Region,
 			Key: env.S3AccessKey, Secret: env.S3SecretKey, Bucket: env.S3Bucket}})
 	if err == nil {

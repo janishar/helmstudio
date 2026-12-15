@@ -28,7 +28,8 @@ CREATE TABLE host_joins (                                    -- an app host's cu
     token_hash text NOT NULL UNIQUE,                         -- sha256 hex of the token; the token is never kept
     machine    text NOT NULL,
     expires_at timestamptz NOT NULL,
-    used_at    timestamptz
+    claimed_at timestamptz,                                  -- its one join login (the callout); a second is refused
+    used_at    timestamptz                                   -- redeemed (only a claimed token is)
 );
 
 -- +goose Down

@@ -8,7 +8,14 @@ STACK_TLS ?= $(shell sed -n 's/^STACK_TLS=//p' deploy/.env 2>/dev/null)
 # STACK_LINK=<addr> (here or in deploy/.env; plan 83, the direct link): a tailnet or LAN address the stack also listens
 # on, TLS only: deploy/compose/link.yml (and tls.yml); make-secrets puts it in the cert's names
 STACK_LINK ?= $(shell sed -n 's/^STACK_LINK=//p' deploy/.env 2>/dev/null)
-DEV  := STACK_LINK=$(STACK_LINK) docker compose -f deploy/docker-compose.yml -f deploy/compose/fake.yml -f deploy/compose/dev-remote.yml $(if $(or $(filter on,$(STACK_TLS)),$(STACK_LINK)),-f deploy/compose/tls.yml) $(if $(STACK_LINK),-f deploy/compose/link.yml)
+# Compose publishes the link's ports on an IP only: a name is resolved here to its IPv4 (STACK_LINK_BIND, unless set).
+# It must resolve to exactly one non-loopback IPv4 (a .local name of this Mac may also give 127.0.0.1 and a VM
+# bridge's), else make stops with a reason: set STACK_LINK_BIND to the address the other machines reach
+LINK_BIND = $(or $(STACK_LINK_BIND),$(shell python3 -c 'import socket as s, sys; a = list(dict.fromkeys(i[4][0] for i in \
+  s.getaddrinfo(sys.argv[1], None, s.AF_INET) if not i[4][0].startswith("127."))); sys.exit(len(a) != 1 or print(a[0]))' \
+  '$(STACK_LINK)' 2>/dev/null),$(error STACK_LINK=$(STACK_LINK) does not resolve to one non-loopback IPv4 here: set \
+  STACK_LINK_BIND=<its IPv4>))
+DEV  = STACK_LINK=$(STACK_LINK) $(if $(STACK_LINK),STACK_LINK_BIND=$(LINK_BIND)) docker compose -f deploy/docker-compose.yml -f deploy/compose/fake.yml -f deploy/compose/dev-remote.yml $(if $(or $(filter on,$(STACK_TLS)),$(STACK_LINK)),-f deploy/compose/tls.yml) $(if $(STACK_LINK),-f deploy/compose/link.yml)
 # the test stack turns remote models on: its pipelines trusts only the fake OpenAI server's certificate (fake.yml);
 # TLS is always on in it (tls.yml): the fake runner joins over tls:// and https://
 TEST := STACK_LINK= KONG_HTTP_PORT=8390 POSTGRES_HOST_PORT=5464 NATS_HOST_PORT=4323 S3_HOST_PORT=8434 S3_TLS_HOST_PORT=8444 \

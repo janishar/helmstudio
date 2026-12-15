@@ -203,17 +203,25 @@ def test_main_never_prints_secrets(monkeypatch, tmp_path, certs, tls_server, cap
     assert "refused: token used" in capsys.readouterr().err
 
 
-def test_runner_stops_after_ten_auth_refusals_in_a_row():
-    """A removed host's runner: refused at every reconnect, it stops (exit 78) instead of retrying forever."""
+def test_runner_stops_after_ten_minutes_of_auth_refusals():
+    """A removed host's runner: refused at every reconnect for 10 minutes with no connect, it stops (exit 78) instead
+    of retrying forever; many refusals in a short time do not stop it."""
     from nats.errors import AuthorizationError
 
     import main
 
-    a = main.AuthFailures()
-    assert not any(a.failed(AuthorizationError()) for _ in range(9))
-    a.connected()  # a connect in between starts the count again
-    assert not any(a.failed(Exception("nats: 'Authorization Violation'")) for _ in range(9))
+    now = [0.0]
+    a = main.AuthFailures(clock=lambda: now[0])
+    assert not any(a.failed(AuthorizationError()) for _ in range(1000))  # a burst: not yet
+    now[0] = 599
+    assert not a.failed(Exception("nats: 'Authorization Violation'"))
+    a.connected()  # a connect in between starts over
+    now[0] = 700
+    assert not a.failed(AuthorizationError())
+    now[0] = 1299
     assert not a.failed(TimeoutError())  # other errors do not count
+    assert not a.failed(AuthorizationError())
+    now[0] = 1300
     assert a.failed(AuthorizationError())
 
 
