@@ -4,6 +4,7 @@
 # - 4443: Kong's TLS stream (kong.yml, nats-link) to NATS's client port; NATS's own port, which also takes plain
 #   clients, stays on 127.0.0.1. Runners connect TLS first and verify the stack's CA.
 # - 8334: SeaweedFS's https S3 port (compose/tls.yml); 8333 (http) stays on 127.0.0.1.
+# The Mac app runs the stack in a VM where the address does not exist: it sets STACK_LINK_BIND=127.0.0.1 and forwards.
 # Logins are per host (the auth callout); the cert names the address (make-secrets: STACK_LINK in its SANs).
 services:
   kong:
@@ -11,11 +12,11 @@ services:
       KONG_STREAM_LISTEN: "0.0.0.0:4443 ssl"
       KONG_SSL_CERT: /run/secrets/stack_tls_cert
       KONG_SSL_CERT_KEY: /run/secrets/stack_tls_key
-    ports: ["${STACK_LINK:?STACK_LINK: the link address}:4443:4443"]
+    ports: ["${STACK_LINK_BIND:-${STACK_LINK:?STACK_LINK: the link address}}:4443:4443"]
     secrets: [stack_tls_cert, stack_tls_key]
 
   seaweedfs:
-    ports: ["${STACK_LINK:?STACK_LINK: the link address}:8334:8334"]
+    ports: ["${STACK_LINK_BIND:-${STACK_LINK:?STACK_LINK: the link address}}:8334:8334"]
 
 secrets:
   stack_tls_cert: {file: "${HELM_SECRETS:-secrets}/stack_tls_cert"}

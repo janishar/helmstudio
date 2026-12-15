@@ -123,8 +123,9 @@ function applyLink(cfg: Cfg, link: string | null | undefined) {
   cfg.composeFiles = cfg.composeFiles.filter((f) => f !== LINK_FILE);
   if (a) {
     cfg.composeEnv.STACK_LINK = a;
+    cfg.composeEnv.STACK_LINK_BIND = '127.0.0.1'; // in the VM the address does not exist: main.ts forwards it (forward.ts)
     cfg.composeFiles.push(LINK_FILE);
-  } else delete cfg.composeEnv.STACK_LINK;
+  } else (delete cfg.composeEnv.STACK_LINK, delete cfg.composeEnv.STACK_LINK_BIND);
   return cfg;
 }
 

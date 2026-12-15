@@ -14,6 +14,7 @@ import * as updates from './update';
 import { spellingOf, isWord } from './spelling';
 import { localPath, tilde } from './folders';
 import * as rules from './rules';
+import { forward, listenAddress, LINK_PORTS, type Forwarder } from './forward';
 import * as cc from './claude';
 import shipped from '../stack.json';
 import type { Cfg, Cmd, Exec, Issue, PageSnap, PipeOpts, RunnerIssue, RunOpts, Snap, Snapshot, TitledError, Upd } from './types';
@@ -498,6 +499,7 @@ async function startUp(again?: 'restart' | 'resize') {
     }
     phase = 'ready';
     stackUp = true;
+    startForward();
     outage.record(true, Date.now());
     checkDisk();
     const visible = setupWin?.isVisible();
@@ -693,9 +695,26 @@ async function askQuit(via: 'menu' | 'cmdq') {
   quitEntirely();
 }
 
+// Plan 83: the link address's ports forwarded to the VM's (Lima's) 127.0.0.1 ones; closed, then opened again for the
+// current link (none: off). A listen error is logged; an address that is not this Mac's is returned
+let linkFwd: Forwarder | null = null;
+async function startForward(): Promise<string | null> {
+  linkFwd?.close();
+  linkFwd = null;
+  if (!settings.link) return null;
+  try {
+    linkFwd = await forward(await listenAddress(settings.link), LINK_PORTS, logError);
+  } catch (err) {
+    logError(err);
+    return (err as Error).message;
+  }
+  return null;
+}
+
 // then: what runs after the stack stopped, before the app exits (the update's swap)
 async function quitEntirely(then = () => {}) {
   if (phase === 'stopping') return;
+  linkFwd?.close();
   updAbort?.abort();
   phase = 'stopping';
   quitting = true;
@@ -885,6 +904,10 @@ ipcMain.handle('studio-set-link', async (e, link: unknown) => {
   if (!isStudio(e)) return { error: 'Not from the studio.' };
   const error = stack.setLink(link);
   if (error) return { error };
+  if (phase === 'ready') {
+    const err = await startForward();
+    if (err) return { error: err };
+  }
   if (phase !== 'ready') return { later: true };
   const { response } = await dialog.showMessageBox(studioWin!, {
     message: 'Restart the stack now?',
