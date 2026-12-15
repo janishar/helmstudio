@@ -197,4 +197,4 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the
   Mac) replaces the Upscale them first switch; the upscaling-first job line names the shot and the method.
   RedesignTimelinePipelinesDeep T1c. See ExportDialog.
 - ExportDialog: Save to, a Gallery · Download Seg in the foot; Download's done state "Downloaded" with Again and
-  Close (T1c-e).
+  Close (T1c-e); with an Upscale, "Upscales cleared after download" under the Seg (T1c-f).

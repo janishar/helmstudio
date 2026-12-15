@@ -285,6 +285,16 @@ describe("Export: Save to (T1c-e)", () => {
     open([], { below: false });
     await waitFor(() => expect(save("Download").getAttribute("aria-pressed")).toBe("true"));
   });
+  it("T1c-f: Download + an Upscale says its upscales are cleared; Gallery or Off says nothing", async () => {
+    const line = () => screen.queryByText("Upscales cleared after download");
+    open();
+    await screen.findByText("2 shots below 256×128");
+    expect(line()).toBeNull(); // Gallery
+    fireEvent.click(save("Download"));
+    expect(line()).toBeTruthy();
+    fireEvent.click(row("Off"));
+    expect(line()).toBeNull();
+  });
   it("done, Download: the browser saves the url as the file name; Downloaded, size · mode, Again, Close", async () => {
     const clicks: string[] = [];
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (

@@ -3,6 +3,13 @@ package tests
 import (
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/helmstudio/helmgo/micro"
+
+	"github.com/helmstudio/studio_service/api/studio"
+	"github.com/helmstudio/studio_service/common"
 )
 
 // Upscale in the Timeline and Export (API 1.124, contracts/README.md "Upscale: the Timeline and Export"; plan 48 phase
@@ -38,17 +45,7 @@ func TestTimelineUpscale(t *testing.T) {
 	if run["session_id"] != tl["session_id"] || run["inputs"].(map[string]any)["upscale.width"] != 512.0 {
 		t.Fatal(run["session_id"], tl["session_id"], run["inputs"])
 	}
-	succeed := func(runID string) string {
-		e.t.Helper()
-		e.relay()
-		r := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)
-		out := videoOutput(userA, runID)
-		out["width"], out["height"] = 512, 256
-		e.emit(userA, r["session_id"].(string), runID, "status", 1, map[string]any{"status": "running", "host": "fake"})
-		e.emit(userA, r["session_id"].(string), runID, "output", 2, out)
-		e.emit(userA, r["session_id"].(string), runID, "status", 3, map[string]any{"status": "succeeded", "host": "fake"})
-		return e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)["outputs"].([]any)[0].(map[string]any)["take_id"].(string)
-	}
+	succeed := func(runID string) string { return upscaled(e, runID) }
 	made := succeed(run["id"].(string))
 
 	// Use on clip: replace takes an upscale of the clip's own take, never another clip's
@@ -155,6 +152,93 @@ func TestTimelineUpscale(t *testing.T) {
 	// a choice outside the five is refused
 	rev := e.call(userA, "GET", base, nil, 200)["revision"]
 	e.call(userA, "POST", base+"/export", map[string]any{"revision": rev, "upscale": map[string]any{"model": "4x"}}, 422)
+}
+
+// upscaled succeeds userA's upscale run with a 512×256 video take, its id.
+func upscaled(e *env, runID string) string {
+	e.t.Helper()
+	e.relay()
+	r := e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)
+	out := videoOutput(userA, runID)
+	out["width"], out["height"] = 512, 256
+	e.emit(userA, r["session_id"].(string), runID, "status", 1, map[string]any{"status": "running", "host": "fake"})
+	e.emit(userA, r["session_id"].(string), runID, "output", 2, out)
+	e.emit(userA, r["session_id"].(string), runID, "status", 3, map[string]any{"status": "succeeded", "host": "fake"})
+	return e.call(userA, "GET", "/v1/studio/runs/"+runID, nil, 200)["outputs"].([]any)[0].(map[string]any)["take_id"].(string)
+}
+
+// Save to download with Upscale (alpha.18 row 3): once the file is stored the clips go back to their original takes
+// and the upscale takes the export made are deleted (swept after Grace), except one another sequence holds; Gallery
+// keeps them on the clips.
+func TestTimelineExportDownloadUpscales(t *testing.T) {
+	e := setup(t)
+	group := &micro.NatsJetStreamGroup{}
+	studio.NewProjector(e.pool).MountMedia(group)
+	e.mediaHost(0)
+	video, other := e.clipTake(userA, 5, true, nil), e.clipTake(userA, 5, true, nil) // 256×128
+	e.exec(`UPDATE takes SET bytes = 5 WHERE kind = 'video'`)
+	tl := e.call(userA, "POST", "/v1/studio/timelines", map[string]any{"take_ids": []string{video, other}}, 201)
+	base := "/v1/studio/timelines/" + tl["id"].(string)
+	e.call(userA, "POST", base+"/edits", map[string]any{"base_revision": 1, "ops": []any{
+		map[string]any{"op": "canvas", "width": 512, "height": 256}}}, 200)
+	takes := func() []any {
+		var out []any
+		for _, c := range v1(e.call(userA, "GET", base, nil, 200)) {
+			out = append(out, c.(map[string]any)["take_id"])
+		}
+		return out
+	}
+	deleted := func(id string) bool {
+		e.t.Helper()
+		var gone bool
+		if err := common.System(t.Context(), e.pool, func(tx pgx.Tx) error {
+			return tx.QueryRow(t.Context(), `SELECT deleted_at IS NOT NULL FROM takes WHERE id = $1`, id).Scan(&gone)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return gone
+	}
+	export := func(save string, another bool) []string {
+		e.t.Helper()
+		rev := e.call(userA, "GET", base, nil, 200)["revision"]
+		job := e.call(userA, "POST", base+"/export", map[string]any{"revision": rev, "save": save,
+			"upscale": map[string]any{"model": "3b"}}, 202)
+		var made []string
+		for _, r := range job["upscale"].(map[string]any)["runs"].([]any) {
+			made = append(made, upscaled(e, r.(map[string]any)["run_id"].(string)))
+		}
+		if another { // the second's upscale on another sequence too
+			e.call(userA, "POST", "/v1/studio/timelines", map[string]any{"take_ids": []string{made[1]}}, 201)
+		}
+		e.relay()
+		jobID := job["id"].(string)
+		prefix := "u/" + userA + "/exports/" + jobID + "/"
+		frame := func(name string) map[string]any {
+			return map[string]any{"key": prefix + name, "width": 512, "height": 256, "bytes": 9}
+		}
+		e.media(group, userA, jobID, "status", 1, map[string]any{"status": "succeeded", "encoder": "libx264", "result": map[string]any{
+			"key": prefix + "export.mp4", "width": 512, "height": 256, "bytes": 9000, "mode": "encode",
+			"video": map[string]any{"duration_s": 5, "fps": 24, "frames": 120, "has_audio": true,
+				"poster": frame("export.poster.png"), "last": frame("export.last.png")}}})
+		if got := e.call(userA, "GET", "/v1/studio/media-jobs/"+jobID, nil, 200); got["status"] != "succeeded" {
+			t.Fatal(got)
+		}
+		return made
+	}
+
+	made := export("download", true)
+	if got := takes(); got[0] != video || got[1] != other {
+		t.Fatal("not restored", got, made)
+	}
+	if !deleted(made[0]) || deleted(made[1]) || deleted(video) || deleted(other) {
+		t.Fatal("only the unused upscale goes", made)
+	}
+	e.call(userA, "GET", "/v1/studio/takes/"+made[0], nil, 404)
+
+	made = export("gallery", false)
+	if got := takes(); got[0] != made[0] || got[1] != made[1] || deleted(made[0]) || deleted(made[1]) {
+		t.Fatal("gallery keeps its upscales", got, made)
+	}
 }
 
 // export2 exports base's current revision with Upscale at model.

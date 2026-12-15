@@ -1529,27 +1529,33 @@ function ExportBody({
           )}
         </span>,
         <>
-          <span className="seg" role="group" aria-label="Save to" title="Save to">
-            {(
-              [
-                ["gallery", "Gallery", ImageIcon],
-                ["download", "Download", Download],
-              ] as const
-            ).map(([v, label, Icon]) => (
-              <button
-                key={v}
-                type="button"
-                className="gap-1.5"
-                aria-pressed={save === v}
-                onClick={() => {
-                  stored.set(SAVE_KEY, v);
-                  setSave(v);
-                }}
-              >
-                <Icon size={13} aria-hidden />
-                {label}
-              </button>
-            ))}
+          {/* alpha.18 row 3 (T1c-f): Download + an Upscale clears its upscales once the file is saved */}
+          <span className="flex flex-col items-center gap-1">
+            <span className="seg" role="group" aria-label="Save to" title="Save to">
+              {(
+                [
+                  ["gallery", "Gallery", ImageIcon],
+                  ["download", "Download", Download],
+                ] as const
+              ).map(([v, label, Icon]) => (
+                <button
+                  key={v}
+                  type="button"
+                  className="gap-1.5"
+                  aria-pressed={save === v}
+                  onClick={() => {
+                    stored.set(SAVE_KEY, v);
+                    setSave(v);
+                  }}
+                >
+                  <Icon size={13} aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </span>
+            {save === "download" && upRow && (
+              <span className="font-mono text-[11px] text-t2">Upscales cleared after download</span>
+            )}
           </span>
           <button type="button" className="ghost h-key" onClick={onClose}>
             Cancel

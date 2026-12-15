@@ -476,3 +476,67 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 	command.host, command.env = j.Host, j.Env
 	return enqueueMedia(ctx, tx, job.ID, job.OwnerID, command)
 }
+
+// clearUpscales undoes a Save to download export's Upscale them first once its file is stored (the projector, in the
+// transaction that makes the export take already deleted; alpha.18 row 3): each clip still on the take its run made
+// goes back to the take it was upscaled from (studio's write: undo skips it; the lengths match, so in and out stay),
+// then each made take no live sequence or board of the owner holds is soft-deleted as a take delete does, so the take
+// sweep removes it after Grace with the export's own. Only this job's runs' takes are touched, never their originals.
+func clearUpscales(ctx context.Context, tx pgx.Tx, job mediaRow) error {
+	var u exportUpscale
+	if len(job.Upscale) == 0 || json.Unmarshal(job.Upscale, &u) != nil {
+		return nil
+	}
+	made := map[string]string{} // run id → the take it made
+	for _, r := range u.Runs {
+		var id string
+		err := tx.QueryRow(ctx, `SELECT take_id::text FROM run_outputs WHERE run_id = $1 AND take_id IS NOT NULL
+			ORDER BY idx LIMIT 1`, r.RunID).Scan(&id)
+		if errors.Is(err, pgx.ErrNoRows) { // deleted meanwhile
+			continue
+		} else if err != nil {
+			return err
+		}
+		made[r.RunID] = id
+	}
+	if len(made) == 0 {
+		return nil
+	}
+	row, err := readTimeline(ctx, tx, deref(job.TimelineID), true)
+	if err != nil && !errors.Is(err, errNotFound) {
+		return err
+	}
+	if doc := row.doc(); err == nil && len(doc.Tracks) > 0 {
+		changed := false
+		for i := range doc.Tracks[0].Clips {
+			c := &doc.Tracks[0].Clips[i]
+			for _, r := range u.Runs {
+				if m := made[r.RunID]; c.ID == r.Clip && m != "" && c.Take() == m { // its replace listed m as a pick too
+					c.TakeID, changed = new(r.TakeID), true
+					c.Alternatives = slices.DeleteFunc(slices.Clone(c.Alternatives), func(a string) bool { return a == m })
+				}
+			}
+		}
+		if changed {
+			if err := storeStudio(ctx, tx, &row, doc, "replace"); err != nil {
+				return err
+			}
+		}
+	}
+	for _, id := range made {
+		tag, err := tx.Exec(ctx, `UPDATE takes SET deleted_at = clock_timestamp() WHERE id = $1 AND owner_id = $2
+			AND deleted_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM timelines WHERE owner_id = $2 AND deleted_at IS NULL AND strpos(doc::text, $1::text) > 0)
+			AND NOT EXISTS (SELECT 1 FROM magic_boards WHERE owner_id = $2 AND deleted_at IS NULL AND strpos(doc::text, $1::text) > 0)`,
+			id, job.OwnerID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() > 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM run_outputs WHERE take_id = $1`, id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

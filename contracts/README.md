@@ -5015,6 +5015,10 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   transaction), so the take sweep removes its objects and row after `Grace` (1 h); no new table or sweep. The job keeps
   `take_id` null and, once it succeeded, `url`: the file, signed from its stored key, for that hour (then the GET
   answers without `url`). The Gallery, search and pickers never list it.
+- **Download with Upscale** (alpha.18 row 3): in that same transaction each V1 clip still on the take its
+  Upscale-them-first run made goes back to the take it was upscaled from (dropped from its picks; studio's write, Undo
+  skips it), and each such made take no live sequence or board holds is deleted as a take delete does (swept after
+  `Grace` with the export's). Only this job's runs' takes; never an original. Gallery keeps them on the clips.
 - **The web**: the dialog's foot Seg Gallery · Download (title "Save to"), last pick in the browser, first time
   Gallery; on success the browser saves `url` (named after the file name field); done "Downloaded", size · mode,
   Again (the file again while `url` lasts), Close.
