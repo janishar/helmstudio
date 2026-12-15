@@ -24,11 +24,12 @@
           "type": "object",
           "minProperties": 2,
           "additionalProperties": false,
-          "description": "the password of user runner_<host>_<env>, per env of the machine kind (nvidia: torch, native; mac: mlx, torch, native)",
+          "description": "the password of user runner_<host>_<env>, per env of the machine kind (nvidia: torch, native; mac: mlx, torch, native; plus fake on a test stack with STUDIO_HOSTS_FAKE=on)",
           "properties": {
             "torch": {"$ref": "#/$defs/secret"},
             "native": {"$ref": "#/$defs/secret"},
-            "mlx": {"$ref": "#/$defs/secret"}
+            "mlx": {"$ref": "#/$defs/secret"},
+            "fake": {"$ref": "#/$defs/secret", "description": "test stacks only (studio STUDIO_HOSTS_FAKE=on, helmstudio-test): the fake runner's env"}
           }
         },
         "s3": {
