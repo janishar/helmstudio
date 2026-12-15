@@ -5,16 +5,19 @@
 
 # STACK_TLS=on (here or in deploy/.env) adds deploy/compose/tls.yml to the dev stack: TLS for NATS and S3 (GPU hosts)
 STACK_TLS ?= $(shell sed -n 's/^STACK_TLS=//p' deploy/.env 2>/dev/null)
-DEV  := docker compose -f deploy/docker-compose.yml -f deploy/compose/fake.yml -f deploy/compose/dev-remote.yml $(if $(filter on,$(STACK_TLS)),-f deploy/compose/tls.yml)
+# STACK_LINK=<addr> (here or in deploy/.env; plan 83, the direct link): a tailnet or LAN address the stack also listens
+# on, TLS only: deploy/compose/link.yml (and tls.yml); make-secrets puts it in the cert's names
+STACK_LINK ?= $(shell sed -n 's/^STACK_LINK=//p' deploy/.env 2>/dev/null)
+DEV  := STACK_LINK=$(STACK_LINK) docker compose -f deploy/docker-compose.yml -f deploy/compose/fake.yml -f deploy/compose/dev-remote.yml $(if $(or $(filter on,$(STACK_TLS)),$(STACK_LINK)),-f deploy/compose/tls.yml) $(if $(STACK_LINK),-f deploy/compose/link.yml)
 # the test stack turns remote models on: its pipelines trusts only the fake OpenAI server's certificate (fake.yml);
 # TLS is always on in it (tls.yml): the fake runner joins over tls:// and https://
-TEST := KONG_HTTP_PORT=8390 POSTGRES_HOST_PORT=5464 NATS_HOST_PORT=4323 S3_HOST_PORT=8434 S3_TLS_HOST_PORT=8444 \
+TEST := STACK_LINK= KONG_HTTP_PORT=8390 POSTGRES_HOST_PORT=5464 NATS_HOST_PORT=4323 S3_HOST_PORT=8434 S3_TLS_HOST_PORT=8444 \
         HELM_NET=172.30.98 IMAGE_TAG=gate REMOTE_MODELS=on \
         docker compose -p helmstudio-test -f deploy/docker-compose.yml -f deploy/compose/fake.yml -f deploy/compose/tls.yml -f deploy/compose/test-admin.yml
 # Production on this Mac (docs/plan/26-production.md): project helmstudio-prod, the base file and prod.yml only (no
 # fakes), its own ports, network, volumes, image tag and secrets folder (deploy/secrets-prod); the admin from
 # auth_service/.env as on the dev stack
-PROD_ENV := HELM_SECRETS=secrets-prod KONG_HTTP_PORT=8400 POSTGRES_HOST_PORT=5465 NATS_HOST_PORT=4324 S3_HOST_PORT=8435 \
+PROD_ENV := STACK_LINK= HELM_SECRETS=secrets-prod KONG_HTTP_PORT=8400 POSTGRES_HOST_PORT=5465 NATS_HOST_PORT=4324 S3_HOST_PORT=8435 \
         S3_TLS_HOST_PORT=8445 HELM_NET=172.30.99 IMAGE_TAG=prod SERVER_HOSTS=
 PROD := $(PROD_ENV) docker compose -p helmstudio-prod -f deploy/docker-compose.yml -f deploy/compose/prod.yml
 # the test admin set by deploy/compose/test-admin.yml (test stack only)
@@ -25,7 +28,7 @@ TEST_ADMIN := ADMIN_EMAIL=admin@helm.test ADMIN_PASSWORD="$${HELM_TEST_ADMIN_PAS
         gpu-host-secrets gpu-host-reload gpu-host-tunnel gpu-host-tunnel-stop
 
 secrets:          ## deploy/secrets/ (git-ignored); never overwrites
-	.tools/make-secrets
+	STACK_LINK=$(STACK_LINK) .tools/make-secrets
 
 envs:             ## every missing .env / .test.env from its example
 	.tools/copy-envs
@@ -131,7 +134,14 @@ HEALTH_PORT_code := 8094
 # API 1.67: the native runner starts the plugins that start themselves (the repo's plugins/, then ~/.helm/plugins)
 PLUGINS_native := RUNNER_PLUGINS=on RUNNER_PLUGINS_DIRS=$(CURDIR)/plugins:$${HELM_HOME:-$$HOME/.helm}/plugins
 
-runners: runner-torch runner-mlx runner-native runner-code  ## the native runners in the background (needs make up, or make prod with STACK=prod); make runners-stop stops them
+# HOST=<h> (plan 83): an app-added Mac host (Settings › Studio › Hosts, Add a machine; .tools/join-host wrote its
+# credentials): envs torch, mlx and native (no code: Code shots stay on the stack's Mac), over TLS to the stack (the
+# tunnel or the link) with the stack's CA, its NATS users runner_<h>_<e>, its S3 key and deploy/secrets/host_<h>.env
+# (S3_ENDPOINT, NATS_INBOX_PREFIX, HELMSTUDIO_MODELS). Default mac: this Mac, as before.
+HOST ?= mac
+APP_HOST := $(filter-out mac,$(HOST))
+HOST_ENV := $(SECRETS)/host_$(HOST).env
+runners: runner-torch runner-mlx runner-native $(if $(APP_HOST),,runner-code)  ## the native runners in the background (needs make up, or make prod with STACK=prod; HOST=<h>: an app-added Mac); make runners-stop stops them
 
 # the native env runs the vendored h3 (runner_service/vendor/h3c, pinned h3.c) and zonos3-server
 # (runner_service/vendor/zonos3): make rebuilds them only when a source changed
@@ -146,15 +156,21 @@ zonos3:           ## build the vendored zonos3-server (cmake, offline; under 2 m
 pipersr:          ## build the pipersr Core ML caller (swiftc; Natural upscale, plan 82)
 	$(MAKE) -C runner_service pipersr
 
-runner-torch runner-mlx runner-native runner-code: runner-%: $(if $(filter prod,$(STACK)),prod-secrets,secrets)  ## one native runner (env torch, mlx, native or code) in the background
-	@env RUNNER_HOST=mac RUNNER_ENV=$* HEALTH_PORT=$(HEALTH_PORT_$*) NATS_URL_FILE=$(SECRETS)/nats_runner_mac_$*_url \
-	  S3_ENDPOINT=http://127.0.0.1:$(RUNNER_S3) S3_BUCKET=$${S3_BUCKET:-helmstudio} \
-	  S3_ACCESS_KEY_ID_FILE=$(SECRETS)/s3_access_key_id S3_SECRET_ACCESS_KEY_FILE=$(SECRETS)/s3_secret_access_key \
-	  HELMSTUDIO_MODELS=$${HELMSTUDIO_MODELS:-$$HOME/GenAI/models} CONTRACTS_DIR=$(CURDIR)/contracts $(PLUGINS_$*) \
-	  .tools/runner $* runner-mac-$* $(UV) $(UV_RUN_$*) python main.py
+runner-torch runner-mlx runner-native runner-code: runner-%: $(if $(APP_HOST),,$(if $(filter prod,$(STACK)),prod-secrets,secrets))  ## one native runner (env torch, mlx, native or code) in the background
+	@$(if $(APP_HOST),[ -f $(HOST_ENV) ] || { echo "no credentials for host $(HOST): .tools/join-host <token>"; exit 2; }; \
+	  set -a && . $(HOST_ENV) && set +a &&) \
+	env RUNNER_HOST=$(HOST) RUNNER_ENV=$* HEALTH_PORT=$(HEALTH_PORT_$*) NATS_URL_FILE=$(SECRETS)/nats_runner_$(HOST)_$*_url \
+	  $(if $(APP_HOST),S3_ENDPOINT=$$S3_ENDPOINT NATS_CA_FILE=$(SECRETS)/tls_ca S3_CA_FILE=$(SECRETS)/tls_ca \
+	  NATS_INBOX_PREFIX=$$NATS_INBOX_PREFIX S3_ACCESS_KEY_ID_FILE=$(SECRETS)/s3_runner_$(HOST)_access_key_id \
+	  S3_SECRET_ACCESS_KEY_FILE=$(SECRETS)/s3_runner_$(HOST)_secret_access_key, \
+	  S3_ENDPOINT=http://127.0.0.1:$(RUNNER_S3) \
+	  S3_ACCESS_KEY_ID_FILE=$(SECRETS)/s3_access_key_id S3_SECRET_ACCESS_KEY_FILE=$(SECRETS)/s3_secret_access_key) \
+	  S3_BUCKET=$${S3_BUCKET:-helmstudio} \
+	  HELMSTUDIO_MODELS=$${HELMSTUDIO_MODELS:-$$HOME/GenAI/models} CONTRACTS_DIR=$(CURDIR)/contracts \
+	  $(if $(APP_HOST),,$(PLUGINS_$*)) .tools/runner $* runner-$(HOST)-$* $(UV) $(UV_RUN_$*) python main.py
 
 runners-stop:     ## stops the native runners (each by its pid file; only a process make started)
-	@for env in torch mlx native code; do f=$(RUN_DIR)/runner-mac-$$env.pid; pid=$$(cat $$f 2>/dev/null) || continue; \
+	@for env in torch mlx native code; do f=$(RUN_DIR)/runner-$(HOST)-$$env.pid; pid=$$(cat $$f 2>/dev/null) || continue; \
 	if ps -p $$pid -o command= | grep -q 'uv run'; then kill $$pid && echo "stopped runner $$env ($$pid)"; \
 	else echo "runner $$env ($$pid) is not running"; fi; rm -f $$f; done
 	@# API 1.67: plugin groups a killed runner left (pid = group), only while the process's cwd is that plugin's folder
@@ -172,6 +188,8 @@ runners-stop:     ## stops the native runners (each by its pid file; only a proc
 # (default: the first of GPU_HOSTS, else the one GPU host deploy/secrets has, else the short hostname) with the NATS user and S3 identity that
 # make up GPU_HOSTS=<h> made, over plain nats:// and http:// on 127.0.0.1 (this machine's stack: no tunnel, no TLS).
 # Logs and pid files as the Mac's: runner_service/.run/runner-<h>-<env>.{pid,log}; make runners-nvidia-stop.
+# An app-added host (plan 83: deploy/secrets/host_<h>.env from .tools/join-host) uses its own URL files instead: TLS
+# through the tunnel or the link, the stack's CA (tls_ca), its inbox prefix and S3 endpoint from that file.
 GPU_HOST ?= $(or $(firstword $(GPU_HOSTS)),$(if $(filter release,$(STACK)),$(or $(HELMSTUDIO_GPU_HOST),gpu)),$(shell ls $(SECRETS) 2>/dev/null | sed -n 's/^nats_runner_\([a-z0-9]*\)_torch_password$$/\1/p' | grep -vx mac | head -1),$(shell hostname -s | tr A-Z a-z | tr -cd a-z0-9))
 SGLANG_HOME ?= $(HOME)/sglang
 SGLANG_BIN ?= $(if $(wildcard $(SGLANG_HOME)/bin/sglang),$(SGLANG_HOME)/bin/sglang)
@@ -188,23 +206,28 @@ sglang:           ## SGLang for MiniMax H3 Base fp8 on an NVIDIA Linux host, in 
 	@echo "SGLang is in $(SGLANG_HOME); make runners-nvidia finds it there"
 
 runners-nvidia:   ## the NVIDIA host runners in the background (needs make up GPU_HOSTS=<h>, or STACK=release); GPU_HOST=<h>, SGLANG_BIN, HELMSTUDIO_MODELS
-	@h=$(GPU_HOST); $(if $(filter release,$(STACK)),mkdir -p $(SECRETS) && chmod 700 $(SECRETS) && \
+	@h=$(GPU_HOST); app=$$([ -f $(SECRETS)/host_$${h}.env ] && echo 1); \
+	[ -n "$$app" ] || { :; $(if $(filter release,$(STACK)),mkdir -p $(SECRETS) && chmod 700 $(SECRETS) && \
 	docker run --rm -v $${HELMSTUDIO_PROJECT:-helmstudio}_keys:/k:ro -v $(SECRETS):/o --entrypoint sh nats:2.15.3-alpine3.22 \
-	  -c "cp /k/nats_runner_$${h}_*_password /k/s3_runner_$${h}_* /o/ && chown $$(id -u):$$(id -g) /o/* && chmod 600 /o/*" || exit 2;) [ -f $(SECRETS)/nats_runner_$${h}_torch_password ] || { echo "no credentials for host $$h: make up GPU_HOSTS=$$h"; exit 2; }; \
+	  -c "cp /k/nats_runner_$${h}_*_password /k/s3_runner_$${h}_* /o/ && chown $$(id -u):$$(id -g) /o/* && chmod 600 /o/*" || exit 2;) }; [ -f $(SECRETS)/nats_runner_$${h}_torch_password ] || { echo "no credentials for host $$h: make up GPU_HOSTS=$$h"; exit 2; }; \
 	z=runner_service/vendor/zonos3/build/zonos3-server; [ "$$(uname -s)" != Linux ] || [ -x $$z ] || \
 	  $(MAKE) --no-print-directory -C runner_service zonos3-get || true; \
 	envs=torch; if [ -n "$(SGLANG_FOUND)" ] || [ -x $$z ]; then envs="torch native"; fi; \
 	for e in $$envs; do \
+	if [ -n "$$app" ]; then url=$(SECRETS)/nats_runner_$${h}_$${e}_url; s3=; \
+	else url=$(SECRETS)/nats_runner_$${h}_$${e}_local_url; s3=http://127.0.0.1:$${S3_HOST_PORT:-8433}; \
 	(umask 077; printf 'nats://runner_%s_%s:%s@127.0.0.1:%s' $$h $$e "$$(cat $(SECRETS)/nats_runner_$${h}_$${e}_password)" \
-	  "$${NATS_HOST_PORT:-4322}" > $(SECRETS)/nats_runner_$${h}_$${e}_local_url); \
+	  "$${NATS_HOST_PORT:-4322}" > $$url); fi; \
 	port=$$([ $$e = torch ] && echo $(HEALTH_PORT_torch) || echo $(HEALTH_PORT_native)); \
 	uvrun=$$([ $$e = torch ] && echo '$(UV_RUN_torch)' || echo '$(UV_RUN_native)'); \
-	env RUNNER_HOST=$$h RUNNER_ENV=$$e HEALTH_PORT=$$port NATS_URL_FILE=$(SECRETS)/nats_runner_$${h}_$${e}_local_url \
-	  S3_ENDPOINT=http://127.0.0.1:$${S3_HOST_PORT:-8433} S3_BUCKET=$${S3_BUCKET:-helmstudio} \
+	( [ -z "$$app" ] || { set -a && . $(SECRETS)/host_$${h}.env && set +a && \
+	  export NATS_CA_FILE=$(SECRETS)/tls_ca S3_CA_FILE=$(SECRETS)/tls_ca; }; \
+	env RUNNER_HOST=$$h RUNNER_ENV=$$e HEALTH_PORT=$$port NATS_URL_FILE=$$url \
+	  S3_ENDPOINT=$${s3:-$$S3_ENDPOINT} S3_BUCKET=$${S3_BUCKET:-helmstudio} \
 	  S3_ACCESS_KEY_ID_FILE=$(SECRETS)/s3_runner_$${h}_access_key_id \
 	  S3_SECRET_ACCESS_KEY_FILE=$(SECRETS)/s3_runner_$${h}_secret_access_key HF_HUB_DISABLE_XET=1 \
 	  HELMSTUDIO_MODELS=$${HELMSTUDIO_MODELS:-$$HOME/GenAI/models} CONTRACTS_DIR=$(CURDIR)/contracts \
-	  $(if $(SGLANG_BIN),SGLANG_BIN=$(SGLANG_BIN)) .tools/runner $$e runner-$$h-$$e $(UV) $$uvrun python main.py; done
+	  $(if $(SGLANG_BIN),SGLANG_BIN=$(SGLANG_BIN)) .tools/runner $$e runner-$$h-$$e $(UV) $$uvrun python main.py ); done
 
 runners-nvidia-stop: ## stops the NVIDIA host runners (by their pid files)
 	@for f in $(RUN_DIR)/runner-$(GPU_HOST)-*.pid; do [ -f "$$f" ] || continue; pid=$$(cat $$f); \
