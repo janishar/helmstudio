@@ -57,6 +57,8 @@ export function ChipPop({
   width = 280,
   chip,
   below,
+  area,
+  className = "",
   children,
 }: {
   label: string;
@@ -67,6 +69,10 @@ export function ChipPop({
   chip?: { className: string; body: ReactNode };
   /** opens under the chip (the top bar), not above it (the foot) */
   below?: boolean;
+  /** the popup's position-area in place of `below`'s ("bottom span-left": a chip at the page's right edge) */
+  area?: string;
+  /** more classes on the popup */
+  className?: string;
   children: ReactNode;
 }) {
   const id = "cp" + useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -95,13 +101,13 @@ export function ChipPop({
         popover="auto"
         role="dialog"
         aria-label={label}
-        className="pop cpop"
+        className={`pop cpop ${className}`}
         onToggle={(e) => setOpen((e as unknown as { newState: string }).newState === "open")}
         style={
           {
             positionAnchor: `--${id}`,
-            positionArea: below ? "bottom span-right" : "top span-right",
-            [below ? "marginTop" : "marginBottom"]: 6,
+            positionArea: area ?? (below ? "bottom span-right" : "top span-right"),
+            [below || area?.startsWith("bottom") ? "marginTop" : "marginBottom"]: 6,
             width,
           } as React.CSSProperties
         }

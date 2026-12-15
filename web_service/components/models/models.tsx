@@ -24,6 +24,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useHostLabel } from "@/components/create/memory-chip";
 import { FoldersChip, reveal, revealOff } from "@/components/models/folders";
 import { LorasTab } from "@/components/models/loras";
 import { readOff } from "@/components/models/off";
@@ -108,6 +109,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
   const admin = !!useUser()?.roles.includes("admin");
   const { list, jobs, error, reload } = useModels(admin);
   const [host, setHost] = useState("");
+  const hostLabel = useHostLabel();
   const [sel, setSel] = useState<{ model: string; variant: string } | null>(null);
   // the assistant's openRow: the row's target host, and the row as the panel shows it
   const [aim, setAim] = useState("");
@@ -379,7 +381,7 @@ export function ModelsScreen({ tab, model: target }: { tab: "models" | "loras"; 
           <option value="">All hosts</option>
           {list?.hosts.map((h) => (
             <option key={h.host} value={h.host}>
-              {h.host}
+              {hostLabel(h.host)}
               {h.live ? "" : " (offline)"}
             </option>
           ))}
@@ -866,6 +868,7 @@ function DiskTag({ name }: { name: string }) {
 }
 
 function HostChip({ list, h, label }: { list: List | null; h: VariantHost; label: string }) {
+  const name = useHostLabel()(h.host);
   const chip =
     "inline-flex min-w-0 items-center gap-1.5 rounded-full bg-s1 px-2.5 py-1 text-[12px]";
   if (h.state === "downloading") {
@@ -874,7 +877,7 @@ function HostChip({ list, h, label }: { list: List | null; h: VariantHost; label
       <span className={`${chip} flex-col items-stretch gap-1 rounded-[14px] py-1.5`}>
         <span className="flex items-center gap-1.5">
           <Dot state="downloading" />
-          {h.host}
+          {name}
           <span className="mono ml-auto pl-2 text-[12px]">{p == null ? "queued" : `${p}%`}</span>
         </span>
         <span
@@ -902,7 +905,7 @@ function HostChip({ list, h, label }: { list: List | null; h: VariantHost; label
         }
       >
         <Dot state="unplugged" />
-        {h.host}
+        {name}
         {note && ` · ${note}`}
       </span>
     );
@@ -912,7 +915,7 @@ function HostChip({ list, h, label }: { list: List | null; h: VariantHost; label
       title={stateText(h) + (h.mismatch?.length ? `: ${h.mismatch.join(", ")}` : "")}
     >
       <Dot state={h.state} />
-      {h.host}
+      {name}
       {h.state === "partial" || h.state === "mismatch" ? (
         <span className="mono text-[11px]">{h.state === "partial" ? "partial" : "mismatch"}</span>
       ) : null}

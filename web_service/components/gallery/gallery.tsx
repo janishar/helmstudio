@@ -2,6 +2,7 @@
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
 // ANDs them), pages load as the grid scrolls, images (and wav, mp3, m4a or flac audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
+import { useHostLabel } from "@/components/create/memory-chip";
 import { stored, useHydrated, useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -2541,6 +2542,7 @@ export function TakePanel({
   const m = t.made_with;
   const loras = useLoras();
   const looks = useLooks();
+  const hostLabel = useHostLabel();
   const size = sizeSeed(t);
   // "Used in" is only on the take itself (GET /takes/{id}), not in lists
   const [children, setChildren] = useState<{ id: string; list: S<"TakeRef">[] } | null>(null);
@@ -2735,7 +2737,7 @@ export function TakePanel({
           )}
           {m && <Row label="Template" value={templateLine(m)} />}
           {t.code && codeRows(t).map(([k, v]) => <Row key={k} label={k} value={v} />)}
-          {m?.host && <Row label="Host" value={m.host} />}
+          {m?.host && <Row label="Host" value={hostLabel(m.host)} />}
           {!!m?.looks?.length && (
             <Row
               label="Looks"

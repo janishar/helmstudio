@@ -151,6 +151,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 .am .nw{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:14px;padding:0 5px;border-radius:5px;border:1px dashed var(--a2);color:var(--a2);flex:0 0 auto}
 .am .row2{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
 .am .sc{margin:0;display:flex;flex-direction:column;gap:8px}
+.am .sc:has(.cpop){padding-bottom:96px}
 .am .sc figcaption{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
 .am .grow{flex:1 1 auto}
 /* page header and buttons (Button: key sm 40, chip sm 28, ghost, danger) */
@@ -211,7 +212,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 .am .cp small{font-size:10px;line-height:12px;font-weight:500;color:var(--t2)}
 .am .cp b{font:400 12px/16px 'JetBrains Mono',monospace;color:var(--t1)}
 .am .cp[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)}
-.am .cpop{position:absolute;left:20px;bottom:60px;z-index:5;box-sizing:border-box;width:180px;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:1px;font-size:13px}
+.am .cpop{position:absolute;left:20px;top:calc(100% + 6px);z-index:5;box-sizing:border-box;width:180px;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:1px;font-size:13px}
 .am .op{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:9px}
 .am .op.on{background:var(--s4);font-weight:600}
 .am .op .tick{width:14px;color:var(--a1);font-weight:700;text-align:center}
@@ -486,7 +487,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 
 <!-- A2 -->
 <section class="frame" aria-label="Name"><h2 class="fh"><span class="fn">A2</span>Name</h2>
-<p class="note"><span class="nwt">NEW</span> Name is the id: lower-case, fixed. Foot chips: Link (Tunnel asks SSH and port; Direct uses the stack's link) and Machine.</p>
+<p class="note"><span class="nwt">NEW</span> Name is the id: lower-case, fixed. Foot chips: Link (Tunnel asks SSH and port; Direct uses the stack's link) and Machine; their popups open under the foot, never over a field.</p>
 <div class="row2">
 <figure class="sc"><figcaption>A2A · TUNNEL · NVIDIA</figcaption>
 <div class="dlg" role="dialog" aria-label="Add a machine">
@@ -572,7 +573,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="row2">
 <figure class="sc"><figcaption>A6A · ADDED IN THE APP</figcaption>
 <div class="cm" role="menu" aria-label="Lab box"><span class="hd">Lab box · lab</span>
-<button type="button" class="mi" role="menuitem"><span class="lb">Settings…</span></button>
+<button type="button" class="mi" role="menuitem" aria-disabled="true"><span class="lb">Settings…</span><span class="why">Offline</span></button>
 <button type="button" class="mi" role="menuitem"><span class="lb">Rename…<i class="nw">new</i></span></button>
 <button type="button" class="mi on" role="menuitem"><span class="lb">Copy command<i class="nw">new</i></span></button>
 <span class="sep" role="separator"></span>

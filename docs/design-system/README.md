@@ -200,23 +200,10 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the
 - ExportDialog: Save to, a Gallery · Download Seg in the foot; Download's done state "Downloaded" with Again and
   Close (T1c-e); with an Upscale, "Upscales cleared after download" under the Seg (T1c-f).
 
-## Plan 83 (for approval)
+## Plan 83 as built
 
-- Add a machine (docs/mock/Hosts.dc.html A1–A10): Hosts' PageHeader gets the 40px key "Add a machine"; a host card
-  shows its label with the id beside it (mono 12 `t2`), and an added host's Waiting tag (`warn` dot) with "Expires in
-  N min" and Copy command. See Modal, ContextMenu.
-- **Command block** (`cmd`): a label line (12 `t2`, an OS `tag` beside it), then the command in mono 12/18 `t1`, wrapping
-  anywhere, selectable, on `in` with an inset shadow, `radius-field`, 10px padding; Copy (`chip sm`) at its top right.
-  Expired: the text `t2`, struck through, no Copy.
-- **Join status line** (`js`): 40px, `s1`, 12px radius, 13px: a spinner (14px ring, `a1` arc) and "Waiting for the
-  machine…" or "Joining…"; Connected: an 18px `a1` check disc, **Connected**, the GPU in mono; Expired in `bad` with a
-  clock glyph, the foot's key "New command".
-- Host card menu adds Rename… (label only; id read-only beside it), Copy command (added hosts), Remove… (danger;
-  greyed "Set in make-secrets" on a config host); Remove's confirm "Remove lab?" with one line and a danger Remove.
-- The Add a machine foot holds two setting chips (ChipPopup `cp`): **Link** (Tunnel · Direct; Direct shows the stack's
-  link address under it in mono `t2`, greyed with "No link set" when there is none) and **Machine** (NVIDIA ·
-  Linux/WSL2 · Mac). The command's tag follows the Machine: "Linux · WSL2" or "Mac".
-- **Link chip** in the Hosts header (`chip sm`, "Link: off" or "Link: <address>") opens a popup (`pop`, 340px):
-  Address field ("tailnet name or LAN IP"), the two ports as mono `t2` lines ("4443 NATS · TLS", "8334 Storage ·
-  TLS"), then Turn off (ghost) and Save (key). Mac app: a `warn` line "Restarts Kong and storage" above the keys.
-  Compose stack: no Save; the command block `make up STACK_LINK=<addr>` with Copy.
+- **Add a machine** (alpha.18 row 6; docs/mock/Hosts.dc.html A1–A10, ContextMenus frame 38; built in
+  `web_service/components/admin/host-add.tsx` and `hosts.tsx`): Modal (the Add a machine dialog, its command block
+  `hcmd` and join status line `hjs`; Rename host; Remove confirm), ChipPopup (the dialog's Link and Machine chips,
+  popups under the foot; the header's Link popup), PageHeader (Hosts: Link chip and Add a machine), ContextMenu (host
+  cards), Panel (a host card's label with its id; a waiting machine's card).

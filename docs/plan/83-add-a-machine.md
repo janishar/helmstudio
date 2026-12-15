@@ -312,3 +312,19 @@ For the next builders:
   with no handler ("no handler for catalog tool manage_hosts"), so the cli builder runs `make -C cli gen` together
   with the `manage_hosts` handler (and adds it to mcp_test.go's destructive list).
 - web: `HostList.machines` drives the Waiting / Joining / Expired cards; `label` replaces the name where shown.
+
+**Step 5, web (2026-12-15).** Built in `web_service/components/admin/host-add.tsx` and `hosts.tsx`. Decisions:
+- The dialog's states follow the Hosts screen's own 3 s poll (`HostList.machines` and the hosts keys); there is no
+  hosts SSE. Connected = a live hosts key of the host; Expired also when the command's clock runs out client-side.
+- A2 overlap fixed: the Link and Machine popups open under the foot, outside the dialog, never over a field (board A2
+  redrawn the same way).
+- Mac app vs compose: the signal is `window.helmDesktop` (lib/desktop.ts). The Link popup saves through a new
+  `helmDesktop.setLink(address | null)`; **the desktop builder adds it to studio-preload** (writes the stack's env,
+  re-issues the cert, restarts Kong and storage). Without it the popup shows `make up STACK_LINK=<addr>`; Turn off
+  there clears the field (`make up STACK_LINK=`: empty = off, for the deploy builder to honour).
+- Copy command mints a new command (`POST …/{host}/command` with the host's link and ssh), copies it and opens step 2.
+- A machine still waiting has its own card; its menu greys Settings…, Unload all…, Evict all… "Offline" (board A6A
+  and ContextMenus frame 38 match). Rename is the A7 dialog (blank label = none).
+- Label shown in place of the id: Hosts cards and menus, Models (Host select, host chips), a take's Host row (Gallery
+  panel, What went in), through `useHostLabel` on the shared hosts poll (no extra reads). Left open: estimate and plan
+  lines (Magic, Timeline, Upscale "· <host>") still show the id.

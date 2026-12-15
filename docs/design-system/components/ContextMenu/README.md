@@ -126,3 +126,10 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   (`take.retake`, lucide `RotateCcw`; Create's ACE Music Retake with the take) and **Edit score…** (`take.edit_score`,
   ScoreEditor; greyed "No score" when Score first was off). Absent on other models' takes. Cover…, Repaint…, Extend…
   unchanged; Gallery, Magic, Timeline and the Mixer unchanged.
+
+### Hosts (alpha.18 row 6, plan 83; ContextMenus frame 38, Hosts A6; built)
+
+- A host card (right-click or ⋯), header "label · id": Settings…, **Rename…** (`host.rename`, lucide `Pencil`),
+  **Copy command** (`host.command`, lucide `Copy`; added hosts only: a new one-time command, copied and opened in step
+  2), then Unload all…, Evict all…, **Remove…** (`host.remove`, lucide `Trash2`, danger; greyed "Set in make-secrets"
+  on a config host). A machine still waiting: Settings…, Unload all…, Evict all… greyed "Offline".
