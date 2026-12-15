@@ -324,7 +324,8 @@ services:
     restart: unless-stopped
     logging: *log
     mem_limit: 1g
-    entrypoint: [sh, -c, 'export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/s3_access_key_id)" AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/s3_secret_access_key)"; exec weed -logtostderr=true server -dir=/data -volume.max=0 -master.volumeSizeLimitMB=1024 -s3 -s3.port=8333 -s3.config=/run/secrets/s3_config -ip=seaweedfs -ip.bind=0.0.0.0']
+    environment: {GOMEMLIMIT: 400MiB}                 # with -s3.concurrentUploadLimitMB: a multi-GB save stays near 400 MiB (deploy/docker-compose.yml)
+    entrypoint: [sh, -c, 'export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/s3_access_key_id)" AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/s3_secret_access_key)"; exec weed -logtostderr=true server -dir=/data -volume.max=0 -master.volumeSizeLimitMB=1024 -s3 -s3.port=8333 -s3.concurrentUploadLimitMB=128 -s3.config=/run/secrets/s3_config -ip=seaweedfs -ip.bind=0.0.0.0']
     volumes:
       - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/seaweedfs}}
       - seaweeddata:/data

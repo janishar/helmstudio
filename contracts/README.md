@@ -5036,7 +5036,8 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
 - **The runner** consumes durable `media-<host>-<env>` in a worker apart from runs and model jobs (one at a time), sends
   `+WIP` every 10 s, publishes `evt.media.status` running (with `encoder`), `evt.media.progress` (`frame=N` of
   `-progress pipe:1`; at most every 2 s and only when the count moved, or an input finished downloading: a stalled
-  job goes silent and studio fails it), then one terminal status, waits for its ack, then acks. A command naming a
+  job goes silent and studio fails it; alpha.18: one more with `frames` = `total` when ffmpeg ends, so the web reads
+  `Saving` while the file is stored), then one terminal status, waits for its ack, then acks. A command naming a
   key or `output_prefix` outside `u/<owner_id>/` or with a `..` segment is dead-lettered (`objectKey`, the claim-check
   rule). It downloads each input once into a 0700 temp dir (from 1.32 an input may be kind `audio`: an audio take on an audio track, a WAV (from 1.38 also an mp3 or an m4a) with a sound and no picture, else `input`; its sound is mixed as a video's is) (an export of empty slots only has none; at most 8 GB each and 32 GiB
   in all, never past the disk's free space less 2 GiB: else `input`; a cancel is checked between and during
@@ -5045,7 +5046,9 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   substitutes the placeholders, checks the argument allowlist (`invalid`), runs ffmpeg in its own process group (output
   capped by `-fs` 32 GiB; a deadline of 600 s + 1 s per frame, at most 6 hours: `ffmpeg`, `timed out`), then verifies the output (size, fps
   and sample rate equal the target; duration within one frame of `frames`: else `verify`), writes the poster (frame at
-  a tenth of the length) and the last frame, uploads them under `output_prefix` (the MP4 streamed from disk), removes the temp dir (on success,
+  a tenth of the length) and the last frame, uploads them under `output_prefix` (the MP4 streamed from disk; alpha.18:
+  a transient storage error starts the file again, for ~2 min of waits plus each re-upload's time, then `internal`
+  `could not save the file`), removes the temp dir (on success,
   failure and cancel). Cancel: KV `cancels` key `<job_id>` (checked before start and every 2 s): SIGTERM to the group,
   10 s, SIGKILL; `cancelled`. A redelivery starts over. Studio: a job whose env's hosts key is gone or older than 60 s is
   cancelled by studio (from 1.18 failed `host_lost` instead: Several hosts, host loss) (on a cancel, a delete of its sequence or the sweep) with its command purged (the subject

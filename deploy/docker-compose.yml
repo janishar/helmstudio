@@ -154,7 +154,11 @@ services:
     # exported, as before) and runner-<h> per remote GPU host, Read and Write on the bucket only; a new host's identity
     # needs a seaweedfs restart (make gpu-host-reload). S3_TLS_ARGS (compose/tls.yml) adds https on 8334; 8333 stays http.
     # -volume.max=0 and -master.volumeSizeLimitMB=1024 are upstream's entrypoint defaults: without them it idles at ~210 MB.
-    entrypoint: [sh, -c, 'export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/s3_access_key_id)" AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/s3_secret_access_key)"; exec weed -logtostderr=true server -dir=/data -volume.max=0 -master.volumeSizeLimitMB=1024 -s3 -s3.port=8333 -s3.config=/run/secrets/s3_config $${S3_TLS_ARGS:-} -ip=seaweedfs -ip.bind=0.0.0.0']
+    # alpha.18 row 4: a multi-GB multipart upload (10 parts of 64 MiB at once) grew its Go heap to the 1 GB cap of prod
+    # and the Mac app (1020 MiB measured on 4.5 GB; a restart mid-save); -s3.concurrentUploadLimitMB=128 queues parts
+    # past 128 MB in flight and GOMEMLIMIT makes the GC hold the heap near 400 MiB: the same upload peaks at ~380 MiB.
+    environment: {GOMEMLIMIT: 400MiB}
+    entrypoint: [sh, -c, 'export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/s3_access_key_id)" AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/s3_secret_access_key)"; exec weed -logtostderr=true server -dir=/data -volume.max=0 -master.volumeSizeLimitMB=1024 -s3 -s3.port=8333 -s3.concurrentUploadLimitMB=128 -s3.config=/run/secrets/s3_config $${S3_TLS_ARGS:-} -ip=seaweedfs -ip.bind=0.0.0.0']
     secrets: [s3_access_key_id, s3_secret_access_key, s3_config]
     ports:
       - "127.0.0.1:${S3_HOST_PORT:-8433}:8333"        # the S3 API, for native runners (make runners)

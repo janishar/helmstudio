@@ -15,6 +15,7 @@ import {
   upscaleSeconds,
   clipUpscaleOff,
   belowCanvas,
+  exportProgress,
 } from "@/lib/upscale";
 import { inputsOf, statusOf, type Block, type Doc, type TakeInfo } from "@/lib/magic";
 import { chainText } from "@/components/magic/block-dialog";
@@ -190,5 +191,21 @@ describe("Timeline and Export (phase 3)", () => {
       text: "3 shots below 1920×1080",
       numbers: [2, 4, 5],
     });
+  });
+});
+
+describe("exportProgress", () => {
+  const line = (status: string, frames: number) =>
+    exportProgress(
+      { status, progress: { frames, total: 100 } } as never,
+      [],
+      () => 0,
+      () => 1,
+      100,
+    ).line;
+  it("reads Saving once every frame is written (alpha.18 row 4)", () => {
+    expect(line("running", 99)).toBe("Frame 99 / 100");
+    expect(line("running", 100)).toBe("Saving");
+    expect(line("succeeded", 100)).toBe("Frame 100 / 100");
   });
 });

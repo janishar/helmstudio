@@ -225,8 +225,14 @@ export function exportProgress(
   const exTotal = pr?.total ?? exportFrames;
   const exDone = waiting ? 0 : (pr?.frames ?? 0);
   const pct = (100 * (upDone + exDone)) / Math.max(1, upTotal + exTotal);
+  // alpha.18 row 4: every frame written (the runner says so as ffmpeg ends) → the file is being stored
+  const saving = pr && job.status === "running" && pr.frames >= pr.total;
   if (!waiting || !up.length)
-    return { pct, line: pr ? `Frame ${pr.frames} / ${pr.total}` : job.status, tail: "" };
+    return {
+      pct,
+      line: saving ? "Saving" : pr ? `Frame ${pr.frames} / ${pr.total}` : job.status,
+      tail: "",
+    };
   const f = at.findIndex((r) => r?.status !== "succeeded");
   const k = f < 0 ? up.length - 1 : f;
   const eta = at[k]?.progress?.eta_s;
