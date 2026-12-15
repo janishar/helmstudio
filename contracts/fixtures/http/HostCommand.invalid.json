@@ -1,0 +1,19 @@
+{
+ "host": {
+  "host": "lab",
+  "label": "Lab box",
+  "machine": "nvidia",
+  "link": "tunnel",
+  "ssh": {
+   "target": "ali@203.0.113.7",
+   "port": 22
+  },
+  "join": "connected",
+  "expires_at": "2026-12-15T16:00:00Z",
+  "joined_at": null,
+  "created_at": "2026-12-15T15:00:00Z"
+ },
+ "command": "x",
+ "stack_command": null,
+ "expires_at": "2026-12-15T16:00:00Z"
+}

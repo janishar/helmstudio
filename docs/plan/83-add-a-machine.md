@@ -136,7 +136,7 @@ A link address is a Tailscale name or IP (`studio.tail1234.ts.net`, `100.101.5.7
   stack settings, a compose stack through `STACK_LINK`.
 - NATS: request `hosts.join.<h>` (callout-only user `join_<h>`), reply `{nats: {<env>: password, …}, s3: {key,
   secret}, tls_ca}` (envs torch and native for NVIDIA; mlx, torch and native for a Mac) (no other subject carries a secret; the reply goes to the caller's inbox over TLS).
-- Tool catalog: `hosts` gains `action: add | rename | remove` (+ `name`, `label`, `machine`, `link`, `ssh`); `add` returns
+- Tool catalog (built as a new admin tool `manage_hosts`, Build notes): `hosts` gains `action: add | rename | remove` (+ `name`, `label`, `machine`, `link`, `ssh`); `add` returns
   the command (one-time token, no key), remove asks for confirmation as other deletes do.
 
 ## 3. Rules
@@ -208,7 +208,7 @@ dialog states, Machine and Link chips, menu, rename, remove confirm, the Link po
 **Step 1, proofs (2026-12-15).** Both done on throwaway containers (`hostsproof`: nats:2.15.3-alpine3.22, the repo's
 kong and seaweedfs 4.53 images, ports on 127.0.0.1, removed after), not on helmstudio-test. No fallback needed.
 
-NATS auth callout in config mode: **works, no restart or reload.** 33 checks passed:
+NATS auth callout in config mode: **works, no restart or reload.** 38 checks passed:
 - Static users (HELM's admin, studio, a mac runner; HOST_FAKEB's `runner_fakeb_fake`) listed in `auth_users` connect
   as before and the callout is never asked; a static user with a wrong password is refused by the server itself.
 - A user unknown to the config (`runner_lab_torch`) is approved live into `HOSTS`; wrong password, unknown user and
@@ -266,7 +266,7 @@ Gotchas for the builders:
 - A kicked runner keeps reconnecting (refused each time) until it stops; join-host's runners should exit after a run
   of auth failures.
 
-SeaweedFS 4.53 IAM: **works live beside `-s3.config`, no restart.** 15 checks passed:
+SeaweedFS 4.53 IAM: **works live beside `-s3.config`, no restart.** All checks passed:
 - Needs two flags on `weed server`: **`-s3.iam.readOnly=false`** (default true: every IAM write is refused "IAM write
   operations are disabled") and **`-s3.iam.selfServiceRequiresGrant=true`** (default lets any key create more keys for
   itself: a host could keep a key past Remove).
@@ -279,3 +279,36 @@ SeaweedFS 4.53 IAM: **works live beside `-s3.config`, no restart.** 15 checks pa
 - IAM identities live in the filer and survive a restart.
 - SeaweedFS warns its filer IAM gRPC is unauthenticated: anything on the compose network that reaches the filer's
   gRPC port can make users. True today too; the filer ports are never published. Backlog: `jwt.filer_signing.key`.
+
+**Step 2, contracts (API 1.173.0).** Decisions:
+- **`manage_hosts`, not `hosts` with actions.** contracts-check requires a tool with an admin route to be admin-only,
+  and `hosts` is everyone's read. So `hosts` stays as it was and a new admin tool `manage_hosts` (assistant and mcp,
+  card `delete`, destructive) takes `action` add | rename | remove with `name`, `label`, `machine`, `link`, `ssh`;
+  output HostCommand | HostLabel | `{removed}`. Offered to admins only (fixtures/tools/offered.json).
+- **Pending hosts are in `HostList.machines`** (admins only), not in `hosts`: a host waiting for its machine has no
+  hosts key, so no `Host` entry. Each `Host` entry gains `label` and `added` (app | config); `HostList` gains
+  `machines` and `link` (both admins only). `join` (waiting | joining | expired | null = joined) lives on the machine
+  record.
+- Routes: `POST /v1/studio/admin/hosts` (HostAdd → 201 HostCommand), `PATCH /v1/studio/admin/hosts/{host}`
+  (HostLabelPut → HostLabel), `DELETE` (204; 409 for a config host), `POST …/{host}/command` (optional
+  HostCommandPost: link, ssh → 201 HostCommand). New path parameter `HostId` (a pending host has no hosts key).
+  `ssh` is `{target: "user@addr", port}`.
+- Message `req.hosts.join` (`hosts.join.<host>`, queue group studio): request `{machine, hostname?}`; reply ok
+  `{host, nats: {<env>: password}, s3: {key, secret}, tls_ca, inbox_prefix: "_INBOX_H"}` or `{error, code: refused |
+  machine | internal}`. The token format is `hj_<rand>.<host>.<ca sha256 hex>`.
+- contracts/README.md: new subsection "App-added hosts" under A remote GPU host. `make gen` regenerated studio,
+  pipelines, runner, cli and web; web's `api.ts` with the main checkout's openapi-typescript 7.13.0 (same version as
+  the lockfile; this worktree has no node_modules).
+
+For the next builders:
+- studio: the callout (Go, jwt/v2 + nkeys; nkeys is already indirect, jwt/v2 v2.8.3 is new), `hosts.join.*` answerer
+  (queue group studio), the IAM client (SigV4 service `iam`, the S3 endpoint, form `Action=…&Version=2010-05-08`),
+  the kick user, routes, `manage_hosts` in the assistant (createCards) and the hosts list's new fields. Studio's NATS
+  user needs `hosts.join.*` subscribe.
+- make-secrets/nats.conf: the config shape above; `auth_users` must hold every static user; SeaweedFS flags
+  `-s3.iam.readOnly=false -s3.iam.selfServiceRequiresGrant=true` in deploy/docker-compose.yml (and the Mac app's).
+- runner: `NATS_INBOX_PREFIX` (default `_INBOX_<user>`, app hosts `_INBOX_H.<user>`).
+- cli (helm mcp): **cli/gen/catalog.json is not regenerated yet**: helm mcp panics at start on a catalog tool
+  with no handler ("no handler for catalog tool manage_hosts"), so the cli builder runs `make -C cli gen` together
+  with the `manage_hosts` handler (and adds it to mcp_test.go's destructive list).
+- web: `HostList.machines` drives the Waiting / Joining / Expired cards; `label` replaces the name where shown.

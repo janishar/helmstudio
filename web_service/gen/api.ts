@@ -936,7 +936,9 @@ export interface paths {
          *     `cached_gb` and each resident component's `pinned_why`; for an admin (and only then) every entry adds
          *     `admin` (the host's settings, the env's policy in effect, the current run, idle since, unload pending, the
          *     Hub token's presence), and a baked entry shows another user's LoRA with its `lora_id` and `strength` (`name`
-         *     still null) so it can be named for Unload and Pin (contracts/README.md, Hosts admin).
+         *     still null) so it can be named for Unload and Pin (contracts/README.md, Hosts admin). From 1.173 (plan 83)
+         *     every entry adds `label` and `added`; for an admin the list adds `machines` (the app-added hosts, joined or
+         *     not, with their join state) and `link` (the stack's link address).
          */
         get: operations["studioListHosts"];
         put?: never;
@@ -3085,6 +3087,89 @@ export interface paths {
          *     be cancelled`, `job already ended`. Answers the job as it is now.
          */
         post: operations["studioAdminCancelModelJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/admin/hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a machine (an app-added host) and make its one-time join command
+         * @description From 1.173 (plan 83; contracts/README.md, App-added hosts). Admin only (403). Makes the host row (`added`
+         *     app, `join` waiting) and a join token (`hj_…`, single use, 1 h; only its hash is kept) and answers the
+         *     command to paste on the machine, once: the token is in `command`, never a key. `machine` picks the command
+         *     (nvidia: Linux or WSL2, envs torch and native; mac: Apple Silicon, envs mlx, torch and native). `link`
+         *     tunnel adds `stack_command` (the SSH tunnel line to run on the stack's machine, from `ssh`); direct puts the
+         *     stack's link address in the command (`--stack <link>`). No NATS user or S3 key exists until the machine
+         *     redeems the token (`req.hosts.join`). 409 `<name> is taken` (a host with a hosts key, a config host or an
+         *     app-added one). 422 `name must be 2-16 lower-case letters and digits, starting with a letter`, `<name> is
+         *     reserved` (`mac`, `fake`), `ssh is needed for a tunnel`, `no link address is set` (direct without one).
+         */
+        post: operations["studioAdminAddHost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/admin/hosts/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an app-added host, revoking its NATS login and storage key at once
+         * @description From 1.173 (plan 83). Admin only (403). Deletes the host's S3 user and every key of it, then its row and any
+         *     join token (the callout refuses its logins from then on), kicks its live NATS connections and drops its hosts
+         *     keys (they would go offline after 30 s anyway). A run the host held is retried once on another host or
+         *     fails, as for a lost host. Its label, settings and pins go with it. 404 for an unknown host; 409 `Remove in
+         *     make-secrets` for a config host (and the stack's own `mac`, `fake`).
+         */
+        delete: operations["studioAdminRemoveHost"];
+        options?: never;
+        head?: never;
+        /**
+         * Set a host's label (Rename)
+         * @description From 1.173 (plan 83). Admin only (403). The label is what every screen shows for the host (Hosts, Models,
+         *     run details); the name stays its id. Any host: app-added, config (make-secrets) or the stack's own; the label
+         *     is studio's. `label` null or blank clears it (the name shows). 404 for a host that has neither a hosts key
+         *     nor a row. 422 `label must be at most 40 characters`.
+         */
+        patch: operations["studioAdminLabelHost"];
+        trace?: never;
+    };
+    "/v1/studio/admin/hosts/{host}/command": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A new join command for an app-added host (Copy command)
+         * @description From 1.173 (plan 83). Admin only (403). A new token (1 h, single use) replaces any unused one, which stops
+         *     working at once. For a host that already joined, redeeming it rotates the host's credentials (a reinstalled
+         *     machine): its old NATS passwords and S3 key stop working. The body may change `link` and `ssh` (absent = as
+         *     before); `machine` and the name stay. Same answer as Add. 404 unknown host; 409 `Remove in make-secrets` for
+         *     a config host; 422 as for Add.
+         */
+        post: operations["studioAdminHostCommand"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6852,6 +6937,13 @@ export interface components {
                 gpu_limit_gb?: number | null;
             };
             admin?: components["schemas"]["HostAdmin"];
+            /** @description from 1.173: the admin's label for the host (the same on every entry of it), shown in its place everywhere; null = show `host` */
+            label?: string | null;
+            /**
+             * @description from 1.173: app = added from Settings › Hosts (Remove works); config = the stack's own or a make-secrets host. Absent from older studios = config
+             * @enum {string}
+             */
+            added?: "app" | "config";
         };
         /** @description from 1.16, admins only: what the Hosts screen needs beyond the redacted view */
         HostAdmin: {
@@ -6894,6 +6986,87 @@ export interface components {
         };
         HostList: {
             hosts: components["schemas"]["Host"][];
+            /** @description from 1.173, admins only (absent for others): every app-added host, oldest first, joined or not (a host waiting for its machine has no entry in `hosts`) */
+            machines?: components["schemas"]["HostMachine"][];
+            /** @description from 1.173, admins only: the stack's link address for direct joins (a tailnet name or IP, a LAN IP or .local name); null = not set (Direct is off). Set by the Mac app's stack settings or `make up STACK_LINK=<addr>` */
+            link?: string | null;
+        };
+        /**
+         * @description from 1.173: nvidia = Linux or Windows WSL2 with an NVIDIA GPU (envs torch, native); mac = Apple Silicon (envs mlx, torch, native)
+         * @enum {string}
+         */
+        HostMachineKind: "nvidia" | "mac";
+        /**
+         * @description from 1.173: tunnel = the stack opens an SSH tunnel to the machine (`stack_command`); direct = the machine dials the stack's link address
+         * @enum {string}
+         */
+        HostLinkKind: "tunnel" | "direct";
+        /** @description from 1.173: where the stack's machine reaches the new machine by SSH (key auth), for the tunnel line */
+        HostSsh: {
+            /** @example ali@203.0.113.7 */
+            target: string;
+            /** @default 22 */
+            port: number;
+        };
+        HostAdd: {
+            /** @description the host's id, fixed for good (subjects, durables, keys); not `mac` or `fake` */
+            name: string;
+            /** @description shown in its place; null or absent = the name */
+            label?: string | null;
+            machine: components["schemas"]["HostMachineKind"];
+            link: components["schemas"]["HostLinkKind"];
+            ssh?: components["schemas"]["HostSsh"];
+        };
+        HostCommandPost: {
+            link?: components["schemas"]["HostLinkKind"];
+            ssh?: components["schemas"]["HostSsh"];
+        };
+        /** @description from 1.173: shown once; `command` holds the one-time join token, never a key */
+        HostCommand: {
+            host: components["schemas"]["HostMachine"];
+            /** @description the line to paste on the machine: clone at the release tag, then `.tools/join-host hj_…` (`--stack <link>` for direct); a Mac's starts with the Command Line Tools check */
+            command: string;
+            /** @description tunnel only: the line to run on the stack's machine, `.tools/gpu-host-tunnel start <target> <port>`; null for direct */
+            stack_command: string | null;
+            /**
+             * Format: date-time
+             * @description the token's end (1 h)
+             */
+            expires_at: string;
+        };
+        /**
+         * @description from 1.173: waiting = a token not used yet; joining = the token was used, no runner of the host has reported yet; expired = the token ran out unused (Copy command makes a new one); null = joined (a runner reported)
+         * @enum {string|null}
+         */
+        HostJoin: "waiting" | "joining" | "expired" | null;
+        /** @description from 1.173: an app-added host */
+        HostMachine: {
+            host: string;
+            label: string | null;
+            machine: components["schemas"]["HostMachineKind"];
+            link: components["schemas"]["HostLinkKind"];
+            ssh?: components["schemas"]["HostSsh"] | null;
+            join: components["schemas"]["HostJoin"];
+            /**
+             * Format: date-time
+             * @description the current token's end; null when none is pending
+             */
+            expires_at: string | null;
+            /**
+             * Format: date-time
+             * @description when the machine last redeemed a token
+             */
+            joined_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        HostLabelPut: {
+            /** @description null or blank = no label */
+            label: string | null;
+        };
+        HostLabel: {
+            host: string;
+            label: string | null;
         };
         /** @enum {string} */
         TakeKind: "image" | "video" | "audio";
@@ -14340,6 +14513,8 @@ export interface components {
         ModelJobId: string;
         /** @description a host name of the KV hosts (`mac`; unknown or malformed = 404) */
         HostName: string;
+        /** @description from 1.173: a host name, of the KV hosts or of an app-added host not joined yet (`lab`; unknown or malformed = 404) */
+        HostId: string;
         /** @description library item UUID (malformed = 404) */
         LibraryItemId: string;
         /** @description a starter look's or (1.30) voice's family (the part of its id before `/`; malformed = 404) */
@@ -18709,6 +18884,126 @@ export interface operations {
             403: components["responses"]["AdminRequired"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminAddHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostAdd"];
+            };
+        };
+        responses: {
+            /** @description the host and its command (shown once) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostCommand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminRemoveHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.173: a host name, of the KV hosts or of an app-added host not joined yet (`lab`; unknown or malformed = 404) */
+                host: components["parameters"]["HostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminLabelHost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.173: a host name, of the KV hosts or of an app-added host not joined yet (`lab`; unknown or malformed = 404) */
+                host: components["parameters"]["HostId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HostLabelPut"];
+            };
+        };
+        responses: {
+            /** @description the host's label */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostLabel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioAdminHostCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.173: a host name, of the KV hosts or of an app-added host not joined yet (`lab`; unknown or malformed = 404) */
+                host: components["parameters"]["HostId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["HostCommandPost"];
+            };
+        };
+        responses: {
+            /** @description the new command (shown once) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HostCommand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["AdminRequired"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             503: components["responses"]["Unavailable"];
         };
     };

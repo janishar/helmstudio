@@ -1,0 +1,20 @@
+{
+ "hosts": [],
+ "machines": [
+  {
+   "host": "lab",
+   "label": "Lab box",
+   "machine": "nvidia",
+   "link": "tunnel",
+   "ssh": {
+    "target": "ali@203.0.113.7",
+    "port": 22
+   },
+   "join": "waiting",
+   "expires_at": "2026-12-15T16:00:00Z",
+   "joined_at": null,
+   "created_at": "2026-12-15T15:00:00Z"
+  }
+ ],
+ "link": "studio.tail1234.ts.net"
+}

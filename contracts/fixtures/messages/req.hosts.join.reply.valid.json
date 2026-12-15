@@ -1,0 +1,1 @@
+{"host": "lab", "nats": {"torch": "tttttttttttttttttttttttttttttttttttttttttttttttt", "native": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}, "s3": {"key": "AKIAEXAMPLE0000001", "secret": "ssssssssssssssssssssssssssssssssssssssss"}, "tls_ca": "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n", "inbox_prefix": "_INBOX_H"}
