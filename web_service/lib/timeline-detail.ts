@@ -1,6 +1,6 @@
 // The lanes' detail, made in the browser (plan 23 §27.4, §27.8; owner point 8): filmstrip tiles (a take's frame at a
 // tile's source time: a hidden <video> seeks, a canvas keeps the frame) and waveform peaks (decodeAudioData into a
-// mono 8 kHz OfflineAudioContext, reduced to a max-|x| pyramid, ×2 per level). At most 2 decoders of each kind run,
+// mono 8 kHz OfflineAudioContext, reduced to a min, max and sum-of-squares pyramid, ×2 per level). At most 2 decoders of each kind run,
 // on idle time; frames are an LRU of 300 tiles per take and frame bucket, peaks are kept per take, a take over 20 min
 // is skipped (the stripe stays). Only what a drawn strip still wants is decoded: a strip that scrolls away or
 // unmounts drops its wants. Listeners hear every new tile or peaks (and a theme change) and redraw.
@@ -9,7 +9,7 @@ import { safeUrl } from "@/lib/format";
 
 const MAX_TILES = 300;
 const DECODERS = 2;
-const PEAK_RATE = 8000;
+export const PEAK_RATE = 8000;
 const PEAK_BUCKET = 64; // samples per level-0 bucket (8 ms)
 const MAX_PEAK_S = 20 * 60;
 const PEAK_TRIES = 3;
@@ -34,13 +34,18 @@ export function followDetail(l: Listener): () => void {
   listeners.add(l);
   if (!themeWatch && typeof MutationObserver !== "undefined") {
     themeWatch = new MutationObserver(changed);
-    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    themeWatch.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
   }
   return () => void listeners.delete(l);
 }
 
 const idle = (f: () => void) =>
-  typeof requestIdleCallback !== "undefined" ? requestIdleCallback(f, { timeout: 200 }) : setTimeout(f, 0);
+  typeof requestIdleCallback !== "undefined"
+    ? requestIdleCallback(f, { timeout: 200 })
+    : setTimeout(f, 0);
 
 // ------------------------------------------------------------------ frames
 type Tile = HTMLCanvasElement;
@@ -176,8 +181,10 @@ export function poster(url: string): HTMLImageElement | undefined {
 }
 
 // ------------------------------------------------------------------ peaks
-/** A take's peaks: level 0 holds max |x| per 64 samples at 8 kHz, each next level the max of two. */
-export type Peaks = Float32Array[];
+/** A take's peaks (plan 76): per level, each bucket's signed min, max and sum of x² over the channels; level 0 is 64
+ * samples at 8 kHz, each next level two of the one before. `len` samples a channel, `ch` channels. */
+export type Level = { min: Float32Array; max: Float32Array; sq: Float32Array };
+export type Peaks = { levels: Level[]; len: number; ch: number };
 const peaks = new Map<string, Peaks | "loading" | "none">();
 const tries = new Map<string, number>();
 let decoding = 0;
@@ -234,37 +241,127 @@ async function decode(url: string): Promise<Peaks> {
   return pyramid(Array.from({ length: buf.numberOfChannels }, (_, i) => buf.getChannelData(i)));
 }
 
-/** The pyramid of max |x| over the channels' samples (8 kHz). */
+/** The pyramid of signed min, max and sum of x² over the channels' samples (8 kHz). */
 export function pyramid(channels: Float32Array[]): Peaks {
-  const n = channels[0]?.length ?? 0;
-  const l0 = new Float32Array(Math.ceil(n / PEAK_BUCKET));
+  const len = channels[0]?.length ?? 0;
+  const k = Math.ceil(len / PEAK_BUCKET);
+  const l0 = {
+    min: new Float32Array(k).fill(Infinity),
+    max: new Float32Array(k).fill(-Infinity),
+    sq: new Float32Array(k),
+  };
   for (const ch of channels)
-    for (let i = 0; i < n; i++) {
-      const v = Math.abs(ch[i]);
+    for (let i = 0; i < len; i++) {
+      const v = ch[i];
       const b = (i / PEAK_BUCKET) | 0;
-      if (v > l0[b]) l0[b] = v;
+      if (v < l0.min[b]) l0.min[b] = v;
+      if (v > l0.max[b]) l0.max[b] = v;
+      l0.sq[b] += v * v;
     }
-  const out: Peaks = [l0];
-  while (out[out.length - 1].length > 1) {
-    const p = out[out.length - 1];
-    const q = new Float32Array(Math.ceil(p.length / 2));
-    for (let i = 0; i < q.length; i++) q[i] = Math.max(p[2 * i], p[2 * i + 1] ?? 0);
-    out.push(q);
+  const levels: Level[] = [l0];
+  while (levels[levels.length - 1].max.length > 1) {
+    const p = levels[levels.length - 1];
+    const n = Math.ceil(p.max.length / 2);
+    const q = { min: new Float32Array(n), max: new Float32Array(n), sq: new Float32Array(n) };
+    for (let i = 0; i < n; i++) {
+      const j = Math.min(2 * i + 1, p.max.length - 1);
+      q.min[i] = Math.min(p.min[2 * i], p.min[j]);
+      q.max[i] = Math.max(p.max[2 * i], p.max[j]);
+      q.sq[i] = p.sq[2 * i] + (j > 2 * i ? p.sq[j] : 0);
+    }
+    levels.push(q);
   }
-  return out;
+  return { levels, len, ch: channels.length };
 }
 
-/** The loudest |x| over [a, b) seconds, from the coarsest level with at least 4 buckets in the span (the edges
- * reach past it by under a quarter). */
-export function peakAt(p: Peaks, a: number, b: number): number {
+/** [min, max, rms] over [a, b) seconds, from the coarsest level with at least 4 buckets in the span (the edges reach
+ * past it by under a quarter); [0, 0, 0] past the end. */
+export function waveAt(p: Peaks, a: number, b: number): [number, number, number] {
   const span = (b - a) * PEAK_RATE;
   let l = 0;
-  while (l + 1 < p.length && PEAK_BUCKET * 2 ** (l + 1) * 4 <= span) l++;
+  while (l + 1 < p.levels.length && PEAK_BUCKET * 2 ** (l + 1) * 4 <= span) l++;
   const size = PEAK_BUCKET * 2 ** l;
-  const lv = p[l];
+  const lv = p.levels[l];
   const i0 = Math.max(0, Math.floor((a * PEAK_RATE) / size));
-  const i1 = Math.min(lv.length, Math.max(i0 + 1, Math.ceil((b * PEAK_RATE) / size)));
-  let m = 0;
-  for (let i = i0; i < i1; i++) if (lv[i] > m) m = lv[i];
-  return m;
+  const i1 = Math.min(lv.max.length, Math.max(i0 + 1, Math.ceil((b * PEAK_RATE) / size)));
+  if (i0 >= i1) return [0, 0, 0];
+  let lo = Infinity;
+  let hi = -Infinity;
+  let sq = 0;
+  for (let i = i0; i < i1; i++) {
+    if (lv.min[i] < lo) lo = lv.min[i];
+    if (lv.max[i] > hi) hi = lv.max[i];
+    sq += lv.sq[i];
+  }
+  const n = p.ch * (Math.min(p.len, i1 * size) - i0 * size);
+  return [lo, hi, n > 0 ? Math.sqrt(sq / n) : 0];
+}
+
+/** The loudest |x| over [a, b) seconds (Bars), from `waveAt`. */
+export function peakAt(p: Peaks, a: number, b: number): number {
+  const [lo, hi] = waveAt(p, a, b);
+  return Math.max(0, -lo, hi);
+}
+
+/** Level 0 as max |x| per bucket (Create's 100 bars). */
+export const absPeaks = (p: Peaks) =>
+  p.levels[0].max.map((hi, i) => Math.max(hi, -p.levels[0].min[i]));
+
+// ------------------------------------------------------------------ the Wave look (plan 76)
+export type Col = [min: number, max: number, rms: number];
+
+/** The Wave's two shapes as SVG path data (an SVG's `d`, or a canvas's Path2D): per column at `x0 + i × w`, min..max
+ * (the peak tone) and −RMS..+RMS inside it (the RMS tone); amplitude × `gain` px about the middle of `h`; a column
+ * at least 1 px tall (silence: a line). */
+export function wavePaths(cols: Col[], h: number, gain: number, x0 = 0, w = 1): [string, string] {
+  const mid = h / 2;
+  const y = (v: number) => mid - Math.max(-1, Math.min(1, v)) * gain;
+  let peak = "";
+  let rms = "";
+  const rect = (x: number, a: number, b: number) =>
+    `M${+x.toFixed(2)} ${+a.toFixed(2)}h${+w.toFixed(2)}V${+b.toFixed(2)}h${-w.toFixed(2)}Z`;
+  cols.forEach(([lo, hi, r], i) => {
+    const x = x0 + i * w;
+    // at least 1 px tall (silence: a line on zero)
+    const c = (y(hi) + y(lo)) / 2;
+    const top = Math.min(y(hi), c - 0.5);
+    const bot = Math.max(y(lo), c + 0.5);
+    peak += rect(x, top, bot);
+    const rt = Math.max(top, y(Math.min(r, hi)));
+    const rb = Math.min(bot, y(Math.max(-r, lo)));
+    if (rb > rt) rms += rect(x, rt, rb);
+  });
+  return [peak, rms];
+}
+
+/** The Wave's peak and RMS tones from a `#rrggbb` colour: 60% of it with black, 70% with white (the design system's
+ * `color-mix`, for a canvas); another colour form is kept as it is. */
+export function waveTones(c: string): [string, string] {
+  const m = /^#([0-9a-f]{6})$/i.exec(c);
+  if (!m) return [c, c];
+  const n = parseInt(m[1], 16);
+  const ch = [n >> 16, (n >> 8) & 255, n & 255];
+  const mix = (k: number, to: number) =>
+    `rgb(${ch.map((v) => Math.round(v * k + to * (1 - k))).join(" ")})`;
+  return [mix(0.6, 0), mix(0.7, 255)];
+}
+
+/** A canvas's Wave: `cols` from x 0 (CSS px, `w` a column) in the tones of `color`, at `alpha`. */
+export function drawWave(
+  x: CanvasRenderingContext2D,
+  cols: Col[],
+  h: number,
+  gain: number,
+  color: string,
+  w: number,
+  x0 = 0,
+  alpha = 1,
+) {
+  const [peak, rms] = wavePaths(cols, h, gain, x0, w);
+  const [pt, rt] = waveTones(color);
+  x.globalAlpha = alpha;
+  x.fillStyle = pt;
+  x.fill(new Path2D(peak));
+  x.fillStyle = rt;
+  x.fill(new Path2D(rms));
 }

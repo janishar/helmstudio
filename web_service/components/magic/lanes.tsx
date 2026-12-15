@@ -13,6 +13,7 @@ import { RevoiceIcon } from "@/components/gallery/revoice";
 import { UpscaleIcon } from "@/components/gallery/upscale";
 import { sectionColor } from "@/components/create/audio";
 import { JOIN_ICON, KIND_NAME, Wave } from "@/components/magic/icons";
+import { Waveform } from "@/components/timeline/detail";
 import { blockOff, hasSound, isMuted, isOff, laneOff, soundText } from "@/lib/magic-off";
 import { MorphBlocks } from "@/components/magic/send";
 import {
@@ -57,7 +58,8 @@ import {
   type SnapKind,
   type Takes,
 } from "@/lib/magic";
-import { wheelZoom, zoomAbout } from "@/lib/timeline-tools";
+import { zoomAbout } from "@/lib/timeline-tools";
+import { useWheelZoom } from "@/components/timeline/tools";
 import { blockFades, soundJoin, voiceSpans } from "@/lib/magic-play";
 import { modelOf } from "@/lib/magic-standard";
 import { DuckShades, FadeCurve, FadeHandles, XfadeBadge, sText, spansIn } from "@/components/fades";
@@ -317,34 +319,10 @@ export function Lanes({
     z.current.anchor = null;
     el.scrollLeft = zoomAbout(el.scrollLeft, x, was, pps, head);
   }, [pps, head, frame, fps]);
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const wheel = (e: WheelEvent) => {
-      if (!e.ctrlKey && !e.metaKey) return;
-      e.preventDefault();
-      z.current.anchor = e.clientX - el.getBoundingClientRect().left;
-      z.current.onZoom(z.current.pps * wheelZoom(e.deltaY, e.deltaMode));
-    };
-    let scale = 1;
-    const gesture = (e: Event) => {
-      const g = e as Event & { scale: number; clientX: number };
-      e.preventDefault();
-      if (e.type !== "gesturestart") {
-        z.current.anchor = g.clientX - el.getBoundingClientRect().left;
-        z.current.onZoom((z.current.pps * g.scale) / scale);
-      }
-      scale = e.type === "gesturestart" ? 1 : g.scale;
-    };
-    el.addEventListener("wheel", wheel, { passive: false });
-    el.addEventListener("gesturestart", gesture);
-    el.addEventListener("gesturechange", gesture);
-    return () => {
-      el.removeEventListener("wheel", wheel);
-      el.removeEventListener("gesturestart", gesture);
-      el.removeEventListener("gesturechange", gesture);
-    };
-  }, []);
+  useWheelZoom(scroller, (k, x) => {
+    z.current.anchor = x;
+    z.current.onZoom(z.current.pps * k);
+  });
 
   /** the frame under a client x on a lane's track */
   const frameAt = (clientX: number) => {
@@ -937,12 +915,37 @@ function BlockView({
   // API 1.115 (SoundAndDisable frames 1 and 3): the shot's own sound strip; off in place
   const strip = hasSound(b, takes);
   const off = isOff(d, b);
-  const audioRow = (orb: React.ReactNode, color: string) => (
-    <div className="arow">
-      {orb}
-      <Wave color={color} width={width - 40} height={b.kind === "music" ? 20 : 16} />
-    </div>
-  );
+  // plan 76 W5: the take's real waveform (Wave or Bars) on the lanes' time (the orb covers its first 40 px); the
+  // fixed shape while it loads, with no take, or past a canvas's width
+  const audioRow = (orb: React.ReactNode, color: string) => {
+    const h = b.kind === "music" ? 20 : 16;
+    const w = width - 40;
+    const fixed = <Wave color={color} width={w} height={h} />;
+    return (
+      <div className="arow">
+        {orb}
+        {take?.kind === "audio" && take.url && w > 0 && w <= 8000 ? (
+          <span className="relative block min-w-0 flex-1 overflow-hidden" style={{ height: h }}>
+            <Waveform
+              take={take.id}
+              url={safeUrl(take.url)}
+              duration={take.duration ?? 0}
+              x0={0}
+              w={w}
+              h={h}
+              src={40 / pps}
+              pps={pps}
+              win={[0, w]}
+              color={color.slice(4, -1)}
+              fallback={fixed}
+            />
+          </span>
+        ) : (
+          fixed
+        )}
+      </div>
+    );
+  };
   return (
     <>
       <div

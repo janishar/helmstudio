@@ -53,3 +53,23 @@ export function useStoredFlag(key: string, on = true) {
   };
   return [set ?? saved, save, setOnly as (on: boolean) => void] as const;
 }
+
+/** The waveform look (plan 76), kept on this device: Wave (Audacity's, the default) or Bars (`hs-wave` "bars"). */
+export type WaveLook = "wave" | "bars";
+const WAVE_KEY = "hs-wave";
+const waveSubs = new Set<() => void>();
+const onWave = (f: () => void) => {
+  waveSubs.add(f);
+  window.addEventListener("storage", f);
+  return () => {
+    waveSubs.delete(f);
+    window.removeEventListener("storage", f);
+  };
+};
+export const waveLook = (): WaveLook => (stored.get(WAVE_KEY) === "bars" ? "bars" : "wave");
+/** Every mounted waveform hears it at once. */
+export function setWaveLook(look: WaveLook) {
+  stored.set(WAVE_KEY, look);
+  for (const f of [...waveSubs]) f();
+}
+export const useWaveLook = () => useSyncExternalStore(onWave, waveLook, () => "wave" as WaveLook);
