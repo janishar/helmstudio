@@ -7406,7 +7406,7 @@ components:
       properties:
         takes: {type: array, items: {$ref: '#/components/schemas/Take'}}
         next_cursor: {type: [string, 'null'], description: 'pass as `cursor` for the next page; null on the last page'}
-        groups: {type: array, items: {$ref: '#/components/schemas/TakeGroup'}, description: 'from 1.172, only with `group=session`: the sessions of this page''s takes, in the page''s order (contracts/README.md, Session groups)'}
+        groups: {type: array, items: {$ref: '#/components/schemas/TakeGroup'}, description: 'from 1.172, on every `group=session` page (empty when it has no takes), absent otherwise: the sessions of this page''s takes, in the page''s order (contracts/README.md, Session groups)'}
     TakeGroup:
       type: object
       description: 'From 1.172 (contracts/README.md, Session groups): a session in a page of GET /v1/studio/takes?group=session.'

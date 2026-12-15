@@ -393,9 +393,9 @@ func (b *TakeUse) Validate() string {
 
 // TakePage is a page of takes, newest first.
 type TakePage struct {
-	Takes      []Take      `json:"takes"`
-	NextCursor *string     `json:"next_cursor"`
-	Groups     []TakeGroup `json:"groups,omitempty"` // API 1.172: only with group=session
+	Takes      []Take       `json:"takes"`
+	NextCursor *string      `json:"next_cursor"`
+	Groups     *[]TakeGroup `json:"groups,omitempty"` // API 1.172: on every group=session page (maybe []), else absent
 }
 
 // TakeGroup is a session in a page of GET /takes?group=session (API 1.172; contracts/README.md, Session groups): nil

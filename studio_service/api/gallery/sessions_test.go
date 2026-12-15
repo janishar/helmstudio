@@ -16,12 +16,12 @@ import (
 // group=session: parsed, never with stack; its cursors carry their session.
 func TestParseGroupSession(t *testing.T) {
 	at := time.Date(2026, 12, 15, 10, 0, 0, 123456000, time.UTC)
-	c := cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session", Session: userA, GroupAt: &at}.encode()
+	c := cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session", Session: userA, GroupAt: &at, AsOf: &at}.encode()
 	if filter, detail := ParseFilter(url.Values{"group": {"session"}, "cursor": {c}}, true); detail != "" ||
 		filter.Group != "session" || filter.After.Session != userA || !filter.After.GroupAt.Equal(at) {
 		t.Fatal(filter, detail)
 	}
-	none := cursor{CreatedAt: at, ID: userB, Order: "oldest", Group: "session", GroupAt: &at}.encode()
+	none := cursor{CreatedAt: at, ID: userB, Order: "oldest", Group: "session", GroupAt: &at, AsOf: &at}.encode()
 	if _, detail := ParseFilter(url.Values{"group": {"session"}, "order": {"oldest"}, "cursor": {none}}, true); detail != "" {
 		t.Fatal(detail)
 	}
@@ -32,10 +32,11 @@ func TestParseGroupSession(t *testing.T) {
 		t.Fatal(detail)
 	}
 	for _, bad := range []string{
-		cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session"}.encode(),                             // no GroupAt
-		cursor{CreatedAt: at, Order: "newest", Group: "session", GroupAt: &at}.encode(),                          // no take
-		cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session", Session: "x", GroupAt: &at}.encode(), // bad session
-		cursor{CreatedAt: at, ID: userB, Order: "newest"}.encode(),                                               // another group's
+		cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session"}.encode(),                                        // no GroupAt
+		cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session", GroupAt: &at}.encode(),                          // no AsOf
+		cursor{CreatedAt: at, Order: "newest", Group: "session", GroupAt: &at, AsOf: &at}.encode(),                          // no take
+		cursor{CreatedAt: at, ID: userB, Order: "newest", Group: "session", Session: "x", GroupAt: &at, AsOf: &at}.encode(), // bad session
+		cursor{CreatedAt: at, ID: userB, Order: "newest"}.encode(),                                                          // another group's
 	} {
 		if _, detail := ParseFilter(url.Values{"group": {"session"}, "cursor": {bad}}, true); detail == "" {
 			t.Errorf("%s accepted", bad)
@@ -92,8 +93,8 @@ func TestSessionGroups(t *testing.T) {
 		{SessionID: &boardSession, Title: "I Learned to Fly", Place: &dto.TakePlace{Kind: "magic", ID: board, Title: "I Learned to Fly"}, Count: 2},
 		{Count: 2},
 	}
-	if fmt.Sprintf("%+v", groupsOf(page.Groups)) != fmt.Sprintf("%+v", groupsOf(want)) {
-		t.Fatalf("groups %+v, want %+v", groupsOf(page.Groups), groupsOf(want))
+	if fmt.Sprintf("%+v", groupsOf((*page.Groups))) != fmt.Sprintf("%+v", groupsOf(want)) {
+		t.Fatalf("groups %+v, want %+v", groupsOf((*page.Groups)), groupsOf(want))
 	}
 	// sessions stay newest first; the order sorts inside
 	for order, want := range map[string][]string{"oldest": {n1, n3, n2, b1, b2, u2, u1}, "starred": {n3, n2, n1, b2, b1, u2, u1},
@@ -104,9 +105,9 @@ func TestSessionGroups(t *testing.T) {
 	}
 	// filters apply first: a session with no match has no group; counts are the matches
 	starred := true
-	if page := list(Filter{Starred: &starred}); join(ids(page)) != join([]string{n3, u2}) || len(page.Groups) != 2 ||
-		page.Groups[0].Count != 1 || page.Groups[1].SessionID != nil {
-		t.Fatal("starred", ids(page), groupsOf(page.Groups))
+	if page := list(Filter{Starred: &starred}); join(ids(page)) != join([]string{n3, u2}) || len((*page.Groups)) != 2 ||
+		(*page.Groups)[0].Count != 1 || (*page.Groups)[1].SessionID != nil {
+		t.Fatal("starred", ids(page), groupsOf((*page.Groups)))
 	}
 	// every order pages without gaps across sessions and into no session; each page's groups carry full counts
 	for _, order := range takeOrders {
@@ -116,7 +117,7 @@ func TestSessionGroups(t *testing.T) {
 			for {
 				page := list(filter)
 				paged = append(paged, ids(page)...)
-				for _, g := range page.Groups {
+				for _, g := range *page.Groups {
 					if g.SessionID != nil && *g.SessionID == narration && g.Count != 3 {
 						t.Fatalf("%s/%d: a page's count %d", order, limit, g.Count)
 					}
@@ -137,18 +138,18 @@ func TestSessionGroups(t *testing.T) {
 	}
 	// owner scoping: B sees only B's; a take of A's in B's session shows without B's title or place
 	if page, _ := f.service.List(ctx, callerB, Filter{Limit: 60, Group: "session"}); join(ids(page)) != bTake ||
-		len(page.Groups) != 1 || page.Groups[0].Title != "B's session" {
-		t.Fatal("B", ids(page), groupsOf(page.Groups))
+		len((*page.Groups)) != 1 || (*page.Groups)[0].Title != "B's session" {
+		t.Fatal("B", ids(page), groupsOf((*page.Groups)))
 	}
 	stray := insert(userA, other, "stray", 40, false)
-	if page := list(Filter{}); page.Takes[0].ID != stray || page.Groups[0].Title != "" || page.Groups[0].Place != nil ||
+	if page := list(Filter{}); page.Takes[0].ID != stray || (*page.Groups)[0].Title != "" || (*page.Groups)[0].Place != nil ||
 		strings.Contains(join(ids(page)), bTake) {
-		t.Fatal("another user's session", ids(page), groupsOf(page.Groups))
+		t.Fatal("another user's session", ids(page), groupsOf((*page.Groups)))
 	}
 	// a deleted session's takes join no session
 	f.system(`DELETE FROM sessions WHERE id = $1`, narration)
-	if page := list(Filter{}); len(page.Groups) != 3 || page.Groups[2].SessionID != nil || page.Groups[2].Count != 5 {
-		t.Fatal("deleted session", groupsOf(page.Groups))
+	if page := list(Filter{}); len((*page.Groups)) != 3 || (*page.Groups)[2].SessionID != nil || (*page.Groups)[2].Count != 5 {
+		t.Fatal("deleted session", groupsOf((*page.Groups)))
 	}
 }
 
@@ -163,4 +164,54 @@ func groupsOf(groups []dto.TakeGroup) []string {
 		out = append(out, fmt.Sprintf("%s|%s|%s|%d", groupKey(g), g.Title, place, g.Count))
 	}
 	return out
+}
+
+// Takes made while paging (review, alpha.18 row 1): one in the cursor's session and one in an older session not yet
+// loaded; every take there before the first page is listed once, none skipped, and no session jumps the cursor.
+func TestSessionGroupsWhilePaging(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	a, b, c := utility.NewID(), utility.NewID(), utility.NewID()
+	f.system(`INSERT INTO sessions (id, owner_id, title) VALUES ($1, $4, 'a'), ($2, $4, 'b'), ($3, $4, 'c')`, a, b, c, userA)
+	insert := func(session string, at time.Time) string {
+		id := utility.NewID()
+		f.system(`INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, ready, created_at, session_id)
+			VALUES ($1, $2, 'image', 'import', 'x', $3, 'image/png', 1, true, $4, $5)`, id, userA, "u/"+userA+"/"+id, at, session)
+		return id
+	}
+	var before []string
+	for i, session := range []string{a, a, a, b, b, c, c} { // a newest, then b, then c
+		before = append(before, insert(session, now.Add(-time.Duration(i+1)*time.Hour)))
+	}
+	for _, order := range takeOrders {
+		filter := Filter{Limit: 2, Order: order, Group: "session"}
+		seen := map[string]int{}
+		for page := 0; ; page++ {
+			got, err := f.service.List(ctx, callerA, filter)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, take := range got.Takes {
+				seen[take.ID]++
+			}
+			if page == 0 { // the cursor sits in a; a and c each get a new take
+				insert(a, time.Now().UTC().Add(time.Minute))
+				insert(c, time.Now().UTC().Add(time.Minute))
+			}
+			if got.NextCursor == nil {
+				break
+			}
+			var detail string
+			query := url.Values{"group": {"session"}, "order": {order}, "limit": {"2"}, "cursor": {*got.NextCursor}}
+			if filter, detail = ParseFilter(query, true); detail != "" {
+				t.Fatal(detail)
+			}
+		}
+		for _, id := range before {
+			if seen[id] != 1 {
+				t.Fatalf("%s: take %s listed %d times", order, id, seen[id])
+			}
+		}
+	}
 }

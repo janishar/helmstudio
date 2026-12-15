@@ -135,7 +135,7 @@ type Filter struct {
 // stacks, whose ID is the last stack_id and CreatedAt, Starred and Name that stack's sort keys. Group (API 1.139): a
 // page of name stacks, whose Name and Kind are the last one's (its key and kind; no ID) and CreatedAt and Starred
 // its sort keys. Group session (API 1.172): a page of takes by session, its last take's keys plus its session's
-// (Session, "" for none, and GroupAt, the session's newest matching take).
+// (Session, "" for none, and GroupAt, the session's rank: its newest matching take by AsOf, the first page's time).
 type cursor struct {
 	CreatedAt time.Time  `json:"at"`
 	ID        string     `json:"id,omitempty"`
@@ -147,7 +147,8 @@ type cursor struct {
 	Kind      string     `json:"kind,omitempty"`
 	Length    float64    `json:"len,omitempty"`     // order longest (API 1.144): the last row's lengthSQL
 	Session   string     `json:"session,omitempty"` // group session (API 1.172)
-	GroupAt   *time.Time `json:"gat,omitempty"`     // group session (API 1.172)
+	GroupAt   *time.Time `json:"gat,omitempty"`     // group session (API 1.172): its session's rank
+	AsOf      *time.Time `json:"asof,omitempty"`    // group session (API 1.172): the first page's time, for the ranks
 }
 
 // lengthSQL is a take's length in seconds for order longest (API 1.144; plan 62 P3): its video's or audio's
@@ -189,7 +190,7 @@ func decodeCursor(text string) (*cursor, bool) {
 		case "name":
 			ok = ok && !c.Stack && c.ID == "" && slices.Contains([]string{"image", "video", "audio"}, c.Kind)
 		case "session":
-			ok = ok && !c.Stack && utility.IsUUID(c.ID) && c.GroupAt != nil && (c.Session == "" || utility.IsUUID(c.Session))
+			ok = ok && !c.Stack && utility.IsUUID(c.ID) && c.GroupAt != nil && c.AsOf != nil && (c.Session == "" || utility.IsUUID(c.Session))
 		default:
 			ok = false
 		}

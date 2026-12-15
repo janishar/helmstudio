@@ -16,7 +16,7 @@ const push = vi.fn();
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/gallery",
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(location.search),
 }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
@@ -42,6 +42,7 @@ beforeEach(() => {
   push.mockClear();
 });
 afterEach(() => {
+  history.replaceState(null, "", "/gallery");
   act(closeMenu);
   cleanup();
   vi.restoreAllMocks();
@@ -76,7 +77,7 @@ const groups: Group[] = [
 
 /** Serves the list (group=session: the page with its groups; session_id: that session's), PATCH and DELETE of a
  * session; returns every list query and what was sent. */
-function serve() {
+function serve(more: { takes: Take[]; groups: Group[] } = { takes: [], groups: [] }) {
   const queries: Record<string, unknown>[] = [];
   const sent: { method: string; id: string; body?: unknown }[] = [];
   answer("GET", {
@@ -85,7 +86,13 @@ function serve() {
       queries.push(q);
       if (q.session_id) return { data: { takes: [n1, n2], next_cursor: null } };
       return q.group === "session"
-        ? { data: { takes: [n1, n2, f1, u1], next_cursor: null, groups } }
+        ? {
+            data: {
+              takes: [n1, n2, f1, ...more.takes, u1],
+              next_cursor: null,
+              groups: [...groups.slice(0, 2), ...more.groups, groups[2]],
+            },
+          }
         : { data: { takes: [u1, n1, f1, n2], next_cursor: null } };
     },
     "/v1/studio/takes/{take_id}": () => ({ data: { ...n1, children: [] } }),
@@ -198,7 +205,8 @@ describe("Group by session (API 1.172)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /Open board/ }));
     expect(push).toHaveBeenCalledWith(`/magic?b=${board}`);
     act(closeMenu);
-    expect(await menuOf(/No session/)).toEqual(["Collapse", "Collapse all", "Select all 9"]);
+    // No session can't be asked for alone: its loaded takes (1 of 9) are what Select all picks
+    expect(await menuOf(/No session/)).toEqual(["Collapse", "Collapse all", "Select all 1"]);
     fireEvent.click(screen.getByRole("menuitem", { name: /Collapse all/ }));
     await waitFor(() =>
       expect(screen.queryAllByRole("button", { expanded: true })).toHaveLength(0),
@@ -241,12 +249,58 @@ describe("Group by session (API 1.172)", () => {
     expect(queries.at(-1)).not.toHaveProperty("group");
   });
 
-  it("?group=session opens it grouped and remembers it", async () => {
+  it("?group=session opens it grouped, again after another pick (each navigate)", async () => {
     const { queries } = serve();
-    render(<Gallery group="session" />);
+    history.replaceState(null, "", "/gallery?group=session");
+    const { rerender } = render(<Gallery group="session" />);
     await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "session" }));
     expect(localStorage.getItem(SESSIONS_KEY)).toBe("1");
     expect(await screen.findByRole("button", { name: /No session/ })).toBeTruthy();
+    // None takes ?group out of the URL; the Assistant's next navigate puts it back and Session again
+    fireEvent.click(screen.getByRole("button", { name: /^View/ }));
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "None", hidden: true }));
+    await waitFor(() => expect(queries.at(-1)).not.toHaveProperty("group"));
+    expect(location.search).toBe("");
+    rerender(<Gallery group="session" />);
+    history.pushState(null, "", "/gallery?group=session");
+    rerender(<Gallery group="session" />);
+    await waitFor(() => expect(queries.at(-1)).toMatchObject({ group: "session" }));
+  });
+
+  it("Select all N says what it picks: a session's up to 200", async () => {
+    serve({
+      takes: [take({ title: "Big", session_id: board })],
+      groups: [{ session_id: board, title: "Big", place: null, count: 250 }],
+    });
+    localStorage.setItem(SESSIONS_KEY, "1");
+    render(<Gallery />);
+    await screen.findByRole("button", { name: /^Big\s*250$/ });
+    expect(await menuOf(/^Big\s*250$/)).toContain("Select all 200");
+  });
+
+  it("Collapse all also collapses sessions read later, until an Expand", async () => {
+    serve();
+    localStorage.setItem(SESSIONS_KEY, "1");
+    const { unmount } = render(<Gallery />);
+    await screen.findByRole("button", { name: /Making-of narration/ });
+    await menuOf(/Making-of narration/);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Collapse all/ }));
+    unmount();
+    // a session not read before comes collapsed
+    serve({
+      takes: [take({ title: "Later", session_id: board })],
+      groups: [{ session_id: board, title: "Later", place: null, count: 1 }],
+    });
+    render(<Gallery />);
+    const later = await screen.findByRole("button", { name: /^Later\s*1$/ });
+    expect(later.getAttribute("aria-expanded")).toBe("false");
+    // an Expand ends it: the others stay collapsed, the opened one only opens
+    fireEvent.click(later);
+    expect(later.getAttribute("aria-expanded")).toBe("true");
+    expect(
+      screen.getByRole("button", { name: /Making-of narration/ }).getAttribute("aria-expanded"),
+    ).toBe("false");
+    expect(JSON.parse(localStorage.getItem(COLLAPSED_KEY)!)).not.toContain("*");
   });
 });
 

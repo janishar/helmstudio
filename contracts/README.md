@@ -1135,8 +1135,10 @@ The Gallery's View ▾ › Group has a fourth choice, **Session**: a heading per
   their newest matching take, newest first (whatever `order` is), then the session id; the takes with **no session**
   (uploads, imports, exports, frames, a deleted session's) last. Inside a session `order` sorts the takes as it does
   the plain list. The filters, `q` and `kind` apply to the takes first; a session with no match is not listed. A
-  cursor belongs to its order and to `group=session` (as `group=name`'s). Sent instead of `stack`, never with it.
-- **`groups`**: each page carries `[{session_id, title, place, count}]`, one per session with a take on that page, in
+  cursor belongs to its order and to `group=session` (as `group=name`'s). A session ranks by its newest matching take
+  made by the first page's time (kept in the cursor; a session with only newer takes by its newest), so a take made
+  while paging never moves a session across the cursor and no take is skipped. Sent instead of `stack`, never with it.
+- **`groups`**: each `group=session` page (and only it) carries `[{session_id, title, place, count}]`, one per session with a take on that page, in
   the page's order. `title` the Magic board's name, else the session's; `place` the Create project or the Magic board
   (as `Take.place`; null for a deleted board's session); `count` the session's matching takes on every page. The
   takes with no session are one group: `session_id` null, `title` "", `place` null. Owner scoping as everywhere: only

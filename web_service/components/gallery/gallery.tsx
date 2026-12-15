@@ -4,7 +4,7 @@
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
 import { stored, useHydrated, useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -751,23 +751,34 @@ export function Gallery({
         group: urlGroup ?? PAGE_GROUP,
       },
     );
-  // ?group=session (the Assistant's navigate) picks Session, as the View ▾ choice does
+  // ?group=session (the Assistant's navigate) picks Session, as the View ▾ choice does: again on each navigation to it
+  // (a pick of another choice takes it out of the URL)
+  const asked = useSearchParams()?.get("group");
   useEffect(() => {
-    if (urlGroup !== "session") return;
+    if (asked !== "session") return;
     setBySession(true);
     setByName(false);
     setStacked(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per URL; the setters are new each render
-  }, [urlGroup]);
-  // the collapsed sessions (GallerySessions frame 2), by session id, on this device (the server reads none; sections
-  // are drawn only once Session, off on the server, is read)
-  const [shut, setShut] = useState<string[]>(() => stored.json<string[]>(COLLAPSED_KEY) ?? []);
+  }, [asked]);
+  // the collapsed sessions (GallerySessions frame 2), by session id, on this device; "*": Collapse all, so sessions
+  // read later come collapsed too, until an Expand (the server reads none; sections are drawn only once Session, off
+  // on the server, is read)
+  const [shutIds, setShutIds] = useState<string[]>(() => {
+    const ids = stored.json<unknown>(COLLAPSED_KEY);
+    return Array.isArray(ids) ? ids.filter((k): k is string => typeof k === "string") : [];
+  });
+  const keep = (now: string[]) => {
+    stored.set(COLLAPSED_KEY, now.length ? JSON.stringify(now) : null);
+    setShutIds(now);
+  };
+  const shut = shutIds.includes("*")
+    ? [...new Set([...shutIds, ...groups.map(groupKey)])]
+    : shutIds;
   const collapse = (keys: string[], on: boolean) =>
-    setShut((old) => {
-      const now = on ? [...new Set([...old, ...keys])] : old.filter((k) => !keys.includes(k));
-      stored.set(COLLAPSED_KEY, now.length ? JSON.stringify(now) : null);
-      return now;
-    });
+    keep(
+      on ? [...new Set([...shut, ...keys])] : shut.filter((k) => k !== "*" && !keys.includes(k)),
+    );
   // Delete with Undo (Cards 2.11, RedesignCreate S8; no restore API): the takes hide at once, the DELETE goes when
   // the toast ends or the Gallery is left; `hidden` holds them until it answered (a failed one shows again)
   const [hidden, setHidden] = useState<string[]>([]);
@@ -1654,7 +1665,7 @@ export function Gallery({
     const create = g.place?.kind === "create" && !!g.session_id;
     const loaded = (visible ?? []).filter((t) => (t.session_id ?? "none") === key);
     openMenu(e, {
-      title: g.session_id ? g.title : "No session",
+      title: g.session_id ? g.title || "Untitled" : "No session",
       items: [
         g.place && {
           id: "session.open",
@@ -1677,12 +1688,12 @@ export function Gallery({
         {
           id: "session.collapse_all",
           label: "Collapse all",
-          onPick: () => collapse(groups.map(groupKey), true),
+          onPick: () => collapse(["*", ...groups.map(groupKey)], true),
         },
         {
           id: "session.select_all",
-          label: `Select all ${g.count}`,
-          // ponytail: No session can't be asked for alone, so its loaded takes only; a session's up to 200
+          // the number it picks: a session's up to 200; No session can't be asked for alone, so its loaded takes
+          label: `Select all ${g.session_id ? Math.min(g.count, 200) : loaded.length}`,
           onPick: () =>
             void act(async () => {
               const ids = g.session_id
@@ -2378,6 +2389,16 @@ export function Gallery({
                     : g,
                 ),
               );
+              // the loaded takes' place says the new name too
+              setTakes(
+                (list) =>
+                  list &&
+                  list.map((t) =>
+                    t.session_id === id && t.place?.id === id
+                      ? { ...t, place: { ...t.place, title: s.title } }
+                      : t,
+                  ),
+              );
               setSessionAsk(null);
             }}
           />
@@ -2386,7 +2407,7 @@ export function Gallery({
       <Modal
         open={sessionAsk?.ask === "delete"}
         onClose={() => setSessionAsk(null)}
-        title={`Delete ${sessionAsk?.g.title ?? ""}?`}
+        title={`Delete ${sessionAsk?.g.title || "Untitled"}?`}
         foot={{
           actions: (
             <button
