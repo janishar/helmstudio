@@ -26,6 +26,8 @@ back to Auto. Orb glyph: lucide `maximize-2` (the same two corners).
 - **Foot**: a Seg (`.seg`, 30px) between the time and Cancel: `image` Gallery, `download` Download (13px glyphs);
   title "Save to". The last pick is remembered (browser, as the preset); the first time Gallery. The dialog's size
   does not change.
+- **Download + an Upscale** (#t1c-f, alpha.18 row 3): the Seg and, under it, `mono` 11px `t2` "Upscales cleared after
+  download", stacked in a centred column. None for Gallery or Upscale Off.
 - **Done, Download**: "Downloaded" (display 18px) over `mono` `t2` "88 MB · re-encode"; foot: ghost `download` Again
   (the file again while its link lasts) and Close (primary). No Show in Gallery, no Open. Done, Gallery: as today.
 - **Code**: `components/timeline/dialogs.tsx` (ExportBody: `SAVE_KEY` `helm.export.save`, `saveFile`); the Seg's buttons

@@ -6337,7 +6337,7 @@
        "gallery",
        "download"
       ],
-      "description": "from 1.171, Save to: gallery (absent) keeps a take; download: the file only, no take kept (the job's url, about an hour). helm mcp only, with out (the file saved there); the Assistant takes gallery only"
+      "description": "from 1.171, Save to: gallery (absent) keeps a take; download: the file only, no take kept (the job's url, about an hour; its upscales deleted, the clips back on their takes). helm mcp only, with out (the file saved there); the Assistant takes gallery only"
      },
      "out": {
       "type": "string",

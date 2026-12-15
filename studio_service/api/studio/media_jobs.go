@@ -1205,7 +1205,10 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	_, err := tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx)
 		SELECT $1, parent::uuid, $2, idx - 1 FROM jsonb_array_elements_text(coalesce($3::jsonb, '[]')) WITH ORDINALITY AS u(parent, idx)
 		ON CONFLICT DO NOTHING`, id, job.OwnerID, string(job.Parents))
-	if download {
+	if download { // alpha.18 row 3: its upscales go too
+		if err == nil {
+			err = clearUpscales(ctx, tx, job)
+		}
 		return "", "", err
 	}
 	return id, "", err
