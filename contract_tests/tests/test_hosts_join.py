@@ -115,7 +115,7 @@ def test_non_admin_refused(api):
 
 
 def test_names_and_config_hosts(admin):
-    for bad in ("mac", "fake", "fakeb", "Bad", "x"):
+    for bad in ("mac", "fake", "fakeb", "gcp", "Bad", "x"):  # gcp, fakeb: config hosts
         r = admin.post(f"{ADMIN}/hosts", json={"name": bad, "machine": "nvidia", "link": "tunnel"})
         assert r.status_code in (409, 422, 400), (bad, r.text)
     r = admin.delete(f"{ADMIN}/hosts/fake")  # a config host (the stack's own)
@@ -154,9 +154,15 @@ def test_expired_token_refused(admin, secrets_dir):
         cmd2 = ok(admin.post(f"{ADMIN}/hosts/{name}/command", json=body), 201)
         assert token_of(cmd2["command"]) != token_of(cmd["command"])
         assert machine(admin, name)["join"] == "waiting"
-        # not the token's machine kind: refused, nothing written (and its one login is spent)
+        # not the token's machine kind: refused, nothing written
         assert redeem(token_of(cmd2["command"]), secrets_dir, machine="mac").returncode != 0
         assert not os.path.exists(f"{secrets_dir}/s3_runner_{name}_access_key_id")
+        # ... and the command is not spent: the right machine joins with it
+        wait_for(  # studio frees the claim after it kicked the refused session (about 1 s)
+            lambda: redeem(token_of(cmd2["command"]), secrets_dir).returncode == 0,
+            timeout=30, interval=1, what="the right machine joins with the same command",
+        )  # fmt: skip
+        assert os.path.exists(f"{secrets_dir}/s3_runner_{name}_access_key_id")
     finally:
         remove(admin, name)
 
