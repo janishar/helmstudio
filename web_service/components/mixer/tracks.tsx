@@ -3,7 +3,7 @@
 // MixerPlayhead): the ruler, the section pills, a lane per track with its stem-coloured clips drawn from the take's
 // real peaks, the automation lane under an open track, and the playhead. The playhead's place is one CSS variable
 // (`--ph`, px) the page's frame loop sets, so playing redraws nothing.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Repeat } from "lucide-react";
 import { MagnetIcon, useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -485,18 +485,21 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
   const look = useWaveLook();
   // Wave (plan 76): a column a pixel (at most 4,000 a pill), white tones (peak 50%, RMS 92%)
   const cw = Math.max(1, w / 4000);
-  const wave =
-    peaks && look === "wave"
-      ? wavePaths(
-          Array.from({ length: Math.ceil(w / cw) }, (_, i) =>
-            waveAt(peaks, inAt + (i * cw) / pps, inAt + ((i + 1) * cw) / pps),
-          ),
-          PILL_H,
-          (PILL_H - 4) / 2,
-          0,
-          cw,
-        )
-      : null;
+  const wave = useMemo(
+    () =>
+      peaks && look === "wave"
+        ? wavePaths(
+            Array.from({ length: Math.ceil(w / cw) }, (_, i) =>
+              waveAt(peaks, inAt + (i * cw) / pps, inAt + ((i + 1) * cw) / pps),
+            ),
+            PILL_H,
+            (PILL_H - 4) / 2,
+            0,
+            cw,
+          )
+        : null,
+    [peaks, look, inAt, w, pps, cw],
+  );
   const bars: string[] = [];
   if (peaks && !wave)
     for (let x = 1.5; x < w; x += 3.5) {

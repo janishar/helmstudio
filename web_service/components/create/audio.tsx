@@ -164,7 +164,7 @@ export function WavePlayer({
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [view, setView] = useState(0);
-  // the zoom and the px in view it keeps still (null: the middle)
+  // the zoom and the px in view it keeps still (null: the playhead)
   const [{ zoom, at: zoomAt }, setZoom] = useState<{ zoom: number; at: number | null }>({
     zoom: 1,
     at: null,
@@ -173,6 +173,9 @@ export function WavePlayer({
   const [focused, setFocused] = useState(false);
   const follow = useRef(true);
   const setTo = useRef(0);
+  // the scroll as last seen or set (a zoom out's shrink clamps scrollLeft before the zoom's effect reads it; state lags
+  // a fast pinch)
+  const scrolled = useRef(0);
   const zoomed = zoom > 1;
   const full = view * zoom;
   const at = len > 0 ? Math.min(1, pos / len) : 0;
@@ -185,7 +188,7 @@ export function WavePlayer({
   const zoomTo = (z: number, x?: number) =>
     setZoom({
       zoom: Math.min(playerZoomMax(len, view), Math.max(1, z)),
-      at: x ?? timeX(pos, len, full) - sl,
+      at: x ?? null,
     });
   const lineAt = (t: number) => cues?.find((c) => c.start_s <= t && t < c.end_s);
   /** the colour at `t`: its line's speaker or the rule colour in a dialogue, else the accent (Wave) */
@@ -233,9 +236,15 @@ export function WavePlayer({
     seen.current = zoom;
     if (!el || was === zoom || !(len > 0) || !(view > 0)) return;
     follow.current = true;
-    el.scrollLeft = zoomAbout(sl, zoomAt ?? view / 2, (view * was) / len, (view * zoom) / len, 0);
-    setTo.current = el.scrollLeft;
-  }, [zoom, zoomAt, view, len, sl]);
+    el.scrollLeft = zoomAbout(
+      scrolled.current,
+      zoomAt ?? timeX(pos, len, view * was) - scrolled.current,
+      (view * was) / len,
+      (view * zoom) / len,
+      0,
+    );
+    setTo.current = scrolled.current = el.scrollLeft;
+  }, [zoom, zoomAt, view, len, pos]);
   // follow: zoomed and playing, the playhead each frame, kept in the middle (stopped at the ends)
   useEffect(() => {
     if (!playing || !zoomed) return;
@@ -247,7 +256,7 @@ export function WavePlayer({
         setPos(a.currentTime);
         if (follow.current) {
           el.scrollLeft = followScroll(a.currentTime, len, view, zoom);
-          setTo.current = el.scrollLeft;
+          setTo.current = scrolled.current = el.scrollLeft;
         }
       }
       id = requestAnimationFrame(tick);
@@ -387,6 +396,7 @@ export function WavePlayer({
           onScroll={(e) => {
             const x = e.currentTarget.scrollLeft;
             if (Math.abs(x - setTo.current) > 1) follow.current = false;
+            scrolled.current = x;
             setSl(x);
           }}
           onClick={(e) => {

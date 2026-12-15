@@ -42,6 +42,7 @@ import {
   dbText,
   canvasText,
   madeAtBadge,
+  playRate,
   rateOf,
   sectionsOf,
   panelTake,
@@ -58,7 +59,7 @@ import {
   type SnapKind,
   type Takes,
 } from "@/lib/magic";
-import { zoomAbout } from "@/lib/timeline-tools";
+import { virtualWindow, zoomAbout } from "@/lib/timeline-tools";
 import { useWheelZoom } from "@/components/timeline/tools";
 import { blockFades, soundJoin, voiceSpans } from "@/lib/magic-play";
 import { modelOf } from "@/lib/magic-standard";
@@ -271,6 +272,8 @@ export function Lanes({
   // the playhead held by its line: the pointer's y down the line (its readout's place), null when not held
   const [phY, setPhY] = useState<number | null>(null);
   const [view, setView] = useState(0);
+  // the virtual window (track px) the audio blocks draw their waveforms in (not laid out yet: none drawn)
+  const [win, setWin] = useState<[number, number]>([-Infinity, Infinity]);
 
   // the board drawn while dragging: the op applied (a refused op keeps the last one that worked)
   const draft = pv ? apply(doc, pv.op) : null;
@@ -288,6 +291,7 @@ export function Lanes({
     if (!el) return;
     const ro = new ResizeObserver(() => {
       setView(el.clientWidth);
+      setWin(virtualWindow(el.scrollLeft, el.clientWidth - head));
       onView(el.clientWidth - head);
     });
     ro.observe(el);
@@ -448,6 +452,8 @@ export function Lanes({
       onScroll={(e) => {
         e.currentTarget.style.setProperty("--sl", `${e.currentTarget.scrollLeft}px`);
         if (restored.current) onLeft(Math.round(e.currentTarget.scrollLeft));
+        const w = virtualWindow(e.currentTarget.scrollLeft, view - head);
+        if (w[0] !== win[0] || w[1] !== win[1]) setWin(w);
       }}
       style={{ "--lh": `${head}px` } as React.CSSProperties}
     >
@@ -566,6 +572,7 @@ export function Lanes({
                       onMarkMenu={onProposalMenu}
                       onDown={down}
                       duck={b.kind === "music" ? duck : null}
+                      win={win}
                     />
                   ))}
                   {/* API 1.106: a blend's tail, the outgoing take running on under the next block's head */}
@@ -776,7 +783,10 @@ function BlockView({
   onMarkMenu,
   onDown,
   duck,
+  win,
 }: {
+  /** the lanes' virtual window (track px): an audio block draws its waveform only there */
+  win: [number, number];
   /** API 1.106, a music block: Duck music's amount and voice spans (s), null when off */
   duck?: { db: number; spans: [number, number][] } | null;
   d: Doc;
@@ -915,27 +925,29 @@ function BlockView({
   // API 1.115 (SoundAndDisable frames 1 and 3): the shot's own sound strip; off in place
   const strip = hasSound(b, takes);
   const off = isOff(d, b);
-  // plan 76 W5: the take's real waveform (Wave or Bars) on the lanes' time (the orb covers its first 40 px); the
-  // fixed shape while it loads, with no take, or past a canvas's width
+  // plan 76 W5: the take's real waveform (Wave or Bars) on the lanes' time (the orb covers its first 40 px), at a fill
+  // block's rate, drawn over the lanes' window only; the fixed shape while it loads or with no take
   const audioRow = (orb: React.ReactNode, color: string) => {
     const h = b.kind === "music" ? 20 : 16;
     const w = width - 40;
     const fixed = <Wave color={color} width={w} height={h} />;
+    const rate = rateOf(b, take, fps);
+    const wpps = pps / (rate ? playRate(rate) : 1);
     return (
       <div className="arow">
         {orb}
-        {take?.kind === "audio" && take.url && w > 0 && w <= 8000 ? (
+        {take?.kind === "audio" && take.url && w > 0 ? (
           <span className="relative block min-w-0 flex-1 overflow-hidden" style={{ height: h }}>
             <Waveform
               take={take.id}
               url={safeUrl(take.url)}
               duration={take.duration ?? 0}
-              x0={0}
+              x0={b.at * pf + 42}
               w={w}
               h={h}
-              src={40 / pps}
-              pps={pps}
-              win={[0, w]}
+              src={40 / wpps}
+              pps={wpps}
+              win={win}
               color={color.slice(4, -1)}
               fallback={fixed}
             />

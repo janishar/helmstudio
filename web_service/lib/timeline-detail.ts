@@ -310,25 +310,27 @@ export const absPeaks = (p: Peaks) =>
 // ------------------------------------------------------------------ the Wave look (plan 76)
 export type Col = [min: number, max: number, rms: number];
 
-/** The Wave's two shapes as SVG path data (an SVG's `d`, or a canvas's Path2D): per column at `x0 + i × w`, min..max
- * (the peak tone) and −RMS..+RMS inside it (the RMS tone); amplitude × `gain` px about the middle of `h`; a column
- * at least 1 px tall (silence: a line). */
-export function wavePaths(cols: Col[], h: number, gain: number, x0 = 0, w = 1): [string, string] {
-  const mid = h / 2;
+/** A Wave column's two spans in px: min..max, at least 1 px tall (silence: a line), and −RMS..+RMS inside it
+ * (empty when rb ≤ rt); amplitude × `gain` px about `mid`. */
+function waveSpans([lo, hi, r]: Col, mid: number, gain: number) {
   const y = (v: number) => mid - Math.max(-1, Math.min(1, v)) * gain;
+  const c = (y(hi) + y(lo)) / 2;
+  const top = Math.min(y(hi), c - 0.5);
+  const bot = Math.max(y(lo), c + 0.5);
+  return [top, bot, Math.max(top, y(Math.min(r, hi))), Math.min(bot, y(Math.max(-r, lo)))];
+}
+
+/** The Wave's two shapes as SVG path data: per column at `x0 + i × w`, min..max (the peak tone) and −RMS..+RMS inside
+ * it (the RMS tone); amplitude × `gain` px about the middle of `h`. */
+export function wavePaths(cols: Col[], h: number, gain: number, x0 = 0, w = 1): [string, string] {
   let peak = "";
   let rms = "";
   const rect = (x: number, a: number, b: number) =>
     `M${+x.toFixed(2)} ${+a.toFixed(2)}h${+w.toFixed(2)}V${+b.toFixed(2)}h${-w.toFixed(2)}Z`;
-  cols.forEach(([lo, hi, r], i) => {
+  cols.forEach((col, i) => {
     const x = x0 + i * w;
-    // at least 1 px tall (silence: a line on zero)
-    const c = (y(hi) + y(lo)) / 2;
-    const top = Math.min(y(hi), c - 0.5);
-    const bot = Math.max(y(lo), c + 0.5);
+    const [top, bot, rt, rb] = waveSpans(col, h / 2, gain);
     peak += rect(x, top, bot);
-    const rt = Math.max(top, y(Math.min(r, hi)));
-    const rb = Math.min(bot, y(Math.max(-r, lo)));
     if (rb > rt) rms += rect(x, rt, rb);
   });
   return [peak, rms];
@@ -346,7 +348,8 @@ export function waveTones(c: string): [string, string] {
   return [mix(0.6, 0), mix(0.7, 255)];
 }
 
-/** A canvas's Wave: `cols` from x 0 (CSS px, `w` a column) in the tones of `color`, at `alpha`. */
+/** A canvas's Wave: `cols` from `x0` (CSS px, `w` a column) in the tones of `color`, at `alpha`: two fillRect
+ * passes. */
 export function drawWave(
   x: CanvasRenderingContext2D,
   cols: Col[],
@@ -357,11 +360,13 @@ export function drawWave(
   x0 = 0,
   alpha = 1,
 ) {
-  const [peak, rms] = wavePaths(cols, h, gain, x0, w);
+  const spans = cols.map((col) => waveSpans(col, h / 2, gain));
   const [pt, rt] = waveTones(color);
   x.globalAlpha = alpha;
   x.fillStyle = pt;
-  x.fill(new Path2D(peak));
+  spans.forEach(([top, bot], i) => x.fillRect(x0 + i * w, top, w, bot - top));
   x.fillStyle = rt;
-  x.fill(new Path2D(rms));
+  spans.forEach(([, , a, b], i) => {
+    if (b > a) x.fillRect(x0 + i * w, a, w, b - a);
+  });
 }
