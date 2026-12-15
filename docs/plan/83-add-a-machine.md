@@ -202,3 +202,80 @@ dialog states, Machine and Link chips, menu, rename, remove confirm, the Link po
     every joined host must join again after a link change).
 11. **Ports** of the direct link: 4443 (NATS over TLS, through Kong) and 8334 (S3 https). Default those.
 12. **Code shots on a second Mac:** not offered (env code stays on the stack's Mac). Default no.
+
+## Build notes
+
+**Step 1, proofs (2026-12-15).** Both done on throwaway containers (`hostsproof`: nats:2.15.3-alpine3.22, the repo's
+kong and seaweedfs 4.53 images, ports on 127.0.0.1, removed after), not on helmstudio-test. No fallback needed.
+
+NATS auth callout in config mode: **works, no restart or reload.** 33 checks passed:
+- Static users (HELM's admin, studio, a mac runner; HOST_FAKEB's `runner_fakeb_fake`) listed in `auth_users` connect
+  as before and the callout is never asked; a static user with a wrong password is refused by the server itself.
+- A user unknown to the config (`runner_lab_torch`) is approved live into `HOSTS`; wrong password, unknown user and
+  no credentials are refused. Its per-user permissions hold (gcp's events, consumer and unload refused); its CMD pull
+  consumer (filtered CREATE), fetch and ack, and a KV watch on `cancels` all work through HELM's wildcard exports;
+  the 101st subscription is refused (user limit 100).
+- `join_lab` with the token may only request `hosts.join.lab` (studio in HELM answers); a second use is refused.
+- Kick: a SYS user allowed only `$SYS.REQ.SERVER.PING.CONNZ` and `$SYS.REQ.SERVER.*.KICK` finds the connection by
+  `{"user": "runner_lab_torch"}` and kicks it by `cid`; after the host row is gone its reconnect is refused; any other
+  `$SYS` request is refused.
+- TLS first through Kong: nats-py (`tls_handshake_first`, the stack CA) connects through a Kong stream listener
+  `4443 ssl` to plain `nats:4222`, publishes, and is refused with a wrong password; a plain client on that port and a
+  client without the stack CA are refused.
+
+Config shape (to generate in make-secrets):
+```
+system_account: SYS
+accounts {
+  HELM { ... users as now, plus
+    {user: callout, password: $NATS_CALLOUT_PASSWORD, permissions: {publish: [], subscribe: ["$SYS.REQ.USER.AUTH"], allow_responses: true}}
+    exports (once, accounts: [HOSTS]): services "$JS.API.INFO", "$JS.API.STREAM.INFO.>", "$JS.API.CONSUMER.CREATE.>",
+      "$JS.API.CONSUMER.INFO.>", "$JS.API.CONSUMER.DELETE.>", "$JS.API.CONSUMER.MSG.NEXT.>" (response: stream),
+      "$JS.API.DIRECT.GET.>", "$JS.FC.>", "$JS.ACK.>", "evt.run.>", "evt.model.>", "evt.media.>", "dlq.cmd.>",
+      "$KV.registry.>", "$KV.hosts.>", "hosts.join.*"; streams "_INBOX_H.>",
+      "$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.CMD.*"
+    imports: {service: {account: HOSTS, subject: "runner.unload.>"}}   # local mac/fake unload subscribers still answer
+  }
+  HOSTS { limits: {max_connections: 64}  exports: [{service: "runner.unload.>", accounts: [HELM]}]
+          imports: the same list from HELM }   # no users: all come from the callout
+  SYS { users: [{user: hostkick, password: $NATS_HOSTKICK_PASSWORD, permissions: {publish: ["$SYS.REQ.SERVER.PING.CONNZ",
+        "$SYS.REQ.SERVER.*.KICK"], subscribe: ["_INBOX_hostkick.>"]}}] }
+}
+authorization { auth_callout { issuer: <public key of nats_callout_seed (an account nkey, "A...")>, account: HELM,
+  auth_users: [every static user: HELM's, each HOST_<H>'s runner_<h>_<e>, callout, hostkick] } }
+```
+Overlapping exports (`evt.run.>` to HOSTS and `evt.run.gcp.>` to HOST_GCP) are accepted.
+
+Gotchas for the builders:
+- **Every static user must be in `auth_users`**, or it goes to the callout and is refused. make-secrets writes the
+  list from the same users it writes.
+- **App hosts' inbox prefix is `_INBOX_H.<user>`** (not `_INBOX_<user>`): the KV watch's push deliveries land in
+  HELM and reach HOSTS only through one stream import, which needs a token boundary (`_INBOX_H.>`). The runner takes
+  it from a new `NATS_INBOX_PREFIX` (join-host writes it); the static hosts keep `_INBOX_<user>`. Subscribe permission
+  `_INBOX_H.<user>.>`; the join user `_INBOX_<join_user>.>` (replies only, no import).
+- Callout reply: `AuthorizationResponseClaims(subject = request UserNkey, aud = request Server.ID)` with the user JWT
+  `UserClaims(subject = UserNkey, aud = "HOSTS", name = user)`, both signed by the callout account key; limits
+  `Subs 100, Payload 1 MiB`; `Resp {MaxMsgs: 1, Expires: 1m}`. The join user's JWT gets `Expires` (2 min). No xkey
+  (requests travel on the compose network only); a refusal is a response with `Error` set.
+- Through Kong every direct-link client has Kong's address, so the callout throttles failed logins **per user name**
+  (and globally), not per source IP.
+- Kong stream: route `protocols: [tls]`, matched by `destinations: [{port: 4443}]` (a client dialing an IP sends no
+  SNI, so `snis` cannot match), the cert from `KONG_SSL_CERT`/`KONG_SSL_CERT_KEY`, `KONG_STREAM_LISTEN=<addr>:4443
+  ssl`. NATS's `handshake_first: "1s"` makes link connects take ~1.07 s (Kong's upstream leg is plain). Python 3.14
+  verifies strictly: the server cert needs the AKI, as make-secrets' recipe has.
+- A kicked runner keeps reconnecting (refused each time) until it stops; join-host's runners should exit after a run
+  of auth failures.
+
+SeaweedFS 4.53 IAM: **works live beside `-s3.config`, no restart.** 15 checks passed:
+- Needs two flags on `weed server`: **`-s3.iam.readOnly=false`** (default true: every IAM write is refused "IAM write
+  operations are disabled") and **`-s3.iam.selfServiceRequiresGrant=true`** (default lets any key create more keys for
+  itself: a host could keep a key past Remove).
+- With the admin key: `CreateUser runner-<h>`, `CreateAccessKey`, `PutUserPolicy` (inline, the runner policy JSON).
+  The key works at once (get under `u/`, put under `u/*/runs/*`; put elsewhere, delete, list and IAM calls denied);
+  static identities (admin, runner-fakeb) keep working throughout. `AttachUserPolicy` with the static `runner` policy
+  fails (NoSuchEntity: `-s3.config` policies are not visible to IAM), so the policy goes inline.
+- Remove: `ListAccessKeys` + `DeleteAccessKey` each (denied at once, InvalidAccessKeyId), then `DeleteUser`
+  (DeleteConflict while keys remain; the inline policy goes with the user). Rotate the same way: delete all keys, make one.
+- IAM identities live in the filer and survive a restart.
+- SeaweedFS warns its filer IAM gRPC is unauthenticated: anything on the compose network that reaches the filer's
+  gRPC port can make users. True today too; the filer ports are never published. Backlog: `jwt.filer_signing.key`.
