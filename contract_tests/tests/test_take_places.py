@@ -78,3 +78,37 @@ def test_places(api, made):
 def test_isolation(api_b, made):
     assert ok(api_b.get(f"{STUDIO}/takes/places", params={"q": TOKEN}))["places"] == []
     assert ok(api_b.get(f"{STUDIO}/takes", params={"place": made["session"]["id"]}))["takes"] == []
+
+
+def test_group_session(api, api_b, made):
+    """API 1.172 (contracts/README.md, Session groups): group=session lists takes by session with the page's groups,
+    pages with a cursor of its own, and never shows another user's."""
+    sid, session = made["session"]["id"], made["session"]
+    params = {"group": "session", "place": sid}
+    page = ok(api.get(f"{STUDIO}/takes", params=params))
+    assert [t["id"] for t in page["takes"]] == [t["id"] for t in reversed(made["takes"])]
+    place = {"kind": "create", "id": sid, "title": session["title"]}
+    assert page["groups"] == [
+        {"session_id": sid, "title": session["title"], "place": place, "count": 2}
+    ]
+    first = ok(api.get(f"{STUDIO}/takes", params=params | {"limit": 1}))
+    second = ok(
+        api.get(f"{STUDIO}/takes", params=params | {"limit": 1, "cursor": first["next_cursor"]})
+    )
+    assert [t["id"] for t in first["takes"] + second["takes"]] == [t["id"] for t in page["takes"]]
+    assert second["groups"][0]["count"] == 2
+    uploads = ok(api.get(f"{STUDIO}/takes", params={"group": "session", "source": "upload"}))
+    assert [g["session_id"] for g in uploads["groups"]] == [None]
+    assert uploads["groups"][0]["place"] is None and uploads["groups"][0]["count"] >= 1
+    for bad in (
+        {"group": "session", "stack": "true"},
+        # a plain list's cursor (this module made three takes)
+        {
+            "group": "session",
+            "cursor": ok(api.get(f"{STUDIO}/takes", params={"limit": 1}))["next_cursor"],
+        },
+    ):
+        r = api.get(f"{STUDIO}/takes", params=bad)
+        assert r.status_code == 422, f"{bad}: {r.status_code} {r.text}"
+    other = ok(api_b.get(f"{STUDIO}/takes", params=params))
+    assert other["takes"] == [] and other["groups"] == []

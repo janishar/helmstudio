@@ -224,6 +224,15 @@ func TestMCPSearchTakesByClass(t *testing.T) {
 	if res, _ := call(t, cs, "search_takes", map[string]any{"place": place}); res.IsError || got != place {
 		t.Fatalf("search_takes %s, place %q", text(res), got)
 	}
+	// API 1.172: group session is sent as is; the answer's groups come back
+	f.extra["GET /v1/studio/takes"] = func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query().Get("group")
+		fmt.Fprint(w, `{"takes":[],"next_cursor":null,"groups":[{"session_id":null,"title":"","place":null,"count":2}]}`)
+	}
+	if res, _ := call(t, cs, "search_takes", map[string]any{"group": "session"}); res.IsError || got != "session" ||
+		!strings.Contains(text(res), `"groups"`) {
+		t.Fatalf("search_takes %s, group %q", text(res), got)
+	}
 	line := take{ID: "t1", Kind: "audio", Source: "create", Sound: "music", CreatedAt: "now", Title: "a song"}.line()
 	if !strings.Contains(line, " music create ") {
 		t.Fatal(line)
