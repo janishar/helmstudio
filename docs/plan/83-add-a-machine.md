@@ -3,17 +3,18 @@
 [← Plan index](../README.md)
 
 Owner, 2026-12-13: "curious how man i manually add host?", "yes add it to backlog"; 2026-12-15: moved to alpha.18
-(row 6). Board first: this doc, the release row, the board [Hosts](../mock/Hosts.dc.html) frames A1 to A9 and the
+(row 6); 2026-12-15, on the board: "yes i would add another macbook as host may be over tailnet or local network"
+(a second Apple Silicon Mac is a host too; direct links over Tailscale or the LAN). Board first: this doc, the release row, the board [Hosts](../mock/Hosts.dc.html) frames A1 to A10 and the
 design system. No service code until the owner approves the frames.
 
 **Status:** Board drawn, awaiting approval.
 
 **Verdict.** Settings › Studio › Hosts gets **Add a machine**: type a name, the app makes the machine's NATS login and storage
-key, and shows one command to paste on the GPU machine. The command holds a **one-time join token**, never a key: the
-machine trades it, once, within 1 h, for its credentials, then starts its runners as host processes (`make
-runners-nvidia`, no CUDA image). The dialog waits and turns to Connected when the host's first runner reports. Each
+key, and shows one command to paste on the machine: an NVIDIA PC (Linux or Windows WSL2) or another Apple Silicon Mac. The command holds a **one-time join token**, never a key: the
+machine trades it, once, within 1 h, for its credentials, then starts its runners as host processes (NVIDIA: `make
+runners-nvidia`, no CUDA image; Mac: the Mac app's runners on Metal, no container). The dialog waits and turns to Connected when the host's first runner reports. Each
 host row gets a menu: Rename, Copy command, Remove… (Remove revokes its NATS login and storage key at once). Ships as
-the `hosts` tool's `add`, `rename`, `remove` (Assistant and helm mcp). About **20 h**.
+the `hosts` tool's `add`, `rename`, `remove` (Assistant and helm mcp). About **26 h**.
 
 ## Corrections from the scout
 
@@ -65,29 +66,64 @@ use, an expired token or a removed host gets `401`-like refusal from the callout
 reinstalled machine): the old NATS password and S3 key stop working. The machine pins the CA by the fingerprint on
 its first TLS connect and saves `tls_ca` from the reply.
 
-**The command.** One line, Linux or Windows WSL2 (Ubuntu), same text:
+**The command.** The dialog's **Machine** chip picks NVIDIA (Linux · WSL2) or Mac; the token says which, so the
+credentials cover exactly that machine's envs. One line each:
 
 ```
-git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_…
+NVIDIA:  git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_…
+Mac:     xcode-select -p >/dev/null || xcode-select --install; git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_…
 ```
 
 `.tools/join-host` (new, POSIX sh; the redeem step is a small script run by `uv` in runner_service's env, which the
-machine needs anyway and which already has the NATS client): checks `nvidia-smi`, `uv`, `ffmpeg`, `git`, `make` (prints the fix for each missing one, the
-nvidia-linux guide's lines); connects, redeems, writes `deploy/secrets/` (0600); asks for the models folder (default
-`~/helmstudio-models`); starts `GPU_HOST=<h> make runners-nvidia` (torch, and native when SGLang is found). Models are
-then picked in the app (Models, Download for this host), as now. With `--stack <addr>` it joins a direct address
-instead of the tunnel's `127.0.0.1`.
+machine needs anyway and which already has the NATS client) checks what the machine needs and prints the fix for each
+missing one (it never runs sudo), connects, redeems, writes `deploy/secrets/` (0600), asks for the models folder
+(default `~/helmstudio-models`), then starts the runners. Models are then picked in the app (Models, Download for this
+host), as now. With `--stack <addr>` it joins a direct address instead of the tunnel's `127.0.0.1`.
 
-**Tunnel or direct.** The dialog's Link chip: **Tunnel** (default) also shows the line to run on the stack's
-machine, `.tools/gpu-host-tunnel start <user>@<addr> <port>`, with the two fields typed in the dialog; **Direct**
-takes an address the machine reaches (LAN, Tailscale) and puts `--stack` in the command.
+- **NVIDIA** (Linux, WSL2): needs `nvidia-smi`, `uv`, `ffmpeg`, `git`, `make` (the nvidia-linux guide's lines);
+  starts `GPU_HOST=<h> make runners-nvidia`: env torch, and native when SGLang is found.
+- **Mac** (Apple Silicon, macOS 15 or later): needs the Command Line Tools (clang, swiftc), `uv`, `ffmpeg`, `cmake`
+  (Homebrew lines); starts `make runners HOST=<h>`: envs mlx, torch (MPS) and native, the same runners, extras, h3,
+  zonos3 and pipersr builds the Mac app and `make runners` use today. The Makefile's runner targets take `HOST`
+  (default `mac`, so nothing changes for the stack's own Mac) and read `nats_runner_<h>_<e>_url` and the host's S3
+  key; the code env (Code shots) stays on the stack's Mac. Its memory budget is the runners' own report, as `mac`'s.
+  A Mac can never be named `mac` (that is the stack's own).
+
+**Tunnel or direct.** The dialog's **Link** chip:
+- **Tunnel** (default for a cloud VM): also shows the line to run on the stack's machine,
+  `.tools/gpu-host-tunnel start <user>@<addr> <port>`, with the two fields typed in the dialog.
+- **Direct** (a Mac or PC on the tailnet or the LAN): the machine dials the stack's **link address**, put in the
+  command as `--stack <addr>`. Off until an admin sets one (section 1b); the chip then shows it.
 
 **Connected.** The dialog subscribes to the hosts list it already shows (SSE `hosts`); states: Waiting (token not
 used), Joining (token used, no runner yet), Connected (a hosts key `<h>.*` live), Expired (1 h, unused: New command).
 
+## 1b. Direct link: what the stack exposes, and how it stays safe
+
+A link address is a Tailscale name or IP (`studio.tail1234.ts.net`, `100.101.5.7`) or a LAN one (`192.168.1.20`,
+`studio.local`). Setting it (Hosts header, chip **Link**: A10) makes the stack listen there, and only there:
+
+- **NATS through a TLS-only port.** NATS's own client port also takes plain clients (the stack's services are plain
+  on the compose network), so it is never published beyond 127.0.0.1. Kong (already in the stack) gets one stream
+  listener `<addr>:4443 ssl` that ends TLS and forwards to `nats:4222`; runners connect TLS first
+  (`tls_handshake_first`) and verify the stack's CA. Kong's HTTP ports stay on 127.0.0.1.
+- **S3 on its https port.** SeaweedFS's 8334 is TLS-only already; published on `<addr>:8334`, never 8333.
+- **Bound to that address only**, never `0.0.0.0`; nothing else changes (web 8300, Postgres, NATS 4322 stay on
+  127.0.0.1). On a LAN address anyone on that network can reach the two ports, so: only TLS, only per-host logins
+  (the callout), join users limited to `hosts.join.<h>`, 256-bit single-use tokens, and failed logins from one
+  source throttled by the callout (10 a minute). On a tailnet, the owner's Tailscale ACLs narrow it further.
+- **The cert names the address.** The stack's server cert gets the address as a SAN. Today the CA's key is thrown
+  away, so a new name means a new CA and every host's `tls_ca` goes stale; from now `make-secrets` keeps the CA key
+  (`tls_ca_key`, 0600, never leaves `deploy/secrets/`) and re-issues only the server cert, so joined hosts keep
+  working. An address that changes (a DHCP LAN IP) breaks direct hosts until it is set again: a tailnet name or a
+  `.local` name is the better pick.
+- **Who applies it.** The Mac app sets it from the chip (it writes the stack's env, re-issues the cert, restarts Kong
+  and SeaweedFS, with a warning as for any restart). On a dev or compose stack the chip shows the line to run:
+  `make up STACK_LINK=<addr>` (compose file `deploy/compose/link.yml`). Off removes both listeners.
+
 ## 2. Contracts (API 1.173.0)
 
-- `POST /v1/studio/admin/hosts` `{name, label?, link: tunnel|direct, address?}` → 201 `{host, command,
+- `POST /v1/studio/admin/hosts` `{name, label?, machine: nvidia|mac, link: tunnel|direct, ssh?}` → 201 `{host, command,
   stack_command?, expires_at}` (name: `^[a-z][a-z0-9]{1,15}$`, not `mac`, `fake`, nor an existing host: 409).
 - `POST /v1/studio/admin/hosts/{host}/command` → 201 the same (a new token; the old unused one is void).
 - `PATCH /v1/studio/admin/hosts/{host}` `{label}` → 200 (any host, static ones too: the label is studio's).
@@ -96,9 +132,11 @@ used), Joining (token used, no runner yet), Connected (a hosts key `<h>.*` live)
   "Remove in make-secrets".
 - `GET /v1/studio/hosts` gains `label`, `added` (`app` | `config`), `join` (`waiting` | `joining` | `expired` |
   null).
-- NATS: request `hosts.join.<h>` (callout-only user `join_<h>`), reply `{nats: {torch, native}, s3: {key, secret},
-  tls_ca}` (no other subject carries a secret; the reply goes to the caller's inbox over TLS).
-- Tool catalog: `hosts` gains `action: add | rename | remove` (+ `name`, `label`, `link`, `address`); `add` returns
+- `GET /v1/studio/hosts` also gains the stack's `link` (address or null); the Mac app sets it through its own
+  stack settings, a compose stack through `STACK_LINK`.
+- NATS: request `hosts.join.<h>` (callout-only user `join_<h>`), reply `{nats: {<env>: password, …}, s3: {key,
+  secret}, tls_ca}` (envs torch and native for NVIDIA; mlx, torch and native for a Mac) (no other subject carries a secret; the reply goes to the caller's inbox over TLS).
+- Tool catalog: `hosts` gains `action: add | rename | remove` (+ `name`, `label`, `machine`, `link`, `ssh`); `add` returns
   the command (one-time token, no key), remove asks for confirmation as other deletes do.
 
 ## 3. Rules
@@ -115,9 +153,9 @@ used), Joining (token used, no runner yet), Connected (a hosts key `<h>.*` live)
 ## 4. Left manual
 
 - The tunnel's own line runs on the stack's machine (the app shows it; it does not run SSH).
-- Direct links need the stack's TLS-only NATS and S3 ports reachable at that address (README, A real deployment);
-  the app does not publish ports (everything stays on 127.0.0.1).
-- The NVIDIA driver itself (join-host checks it and prints the guide's line; it never runs sudo).
+- Joining the tailnet or LAN itself, and Tailscale ACLs; on a compose stack, `make up STACK_LINK=<addr>`.
+- The NVIDIA driver, Homebrew and the Command Line Tools (join-host checks them and prints the lines; it never
+  runs sudo).
 - Hosts made by make-secrets (`gcp`, `fakeb`, the release stack's `gpu`) stay config hosts: Rename works, Remove says
   where to remove them.
 
@@ -128,7 +166,9 @@ used token, expired token refused; permissions equal `user_block`'s for a sample
 concurrent redeems, rotate on re-join, remove deletes the S3 user and kicks. Contract tests (helmstudio-test):
 add → redeem over NATS (a fake runner `runner-c` joins with the command's token and runs echo) → Connected → remove →
 the runner's next request fails and its S3 put is denied; a second redeem of the same token refused; an expired token
-(clock override) refused; a non-admin gets 403/404. web: dialog states, menu, rename, remove confirm.
+(clock override) refused; a non-admin gets 403/404. A direct join through Kong's TLS stream (`tls_handshake_first`) with a cert for the link address; the
+plain NATS port refused from the link address. Makefile: `make runners HOST=lab` reads lab's files (dry run). web:
+dialog states, Machine and Link chips, menu, rename, remove confirm, the Link popup.
 
 ## 6. Phases
 
@@ -136,7 +176,8 @@ the runner's next request fails and its S3 put is denied; a second redeem of the
 2. Contracts, `make gen`, `make contracts-check`.
 3. studio: migration (hosts, host_joins), callout, IAM client, routes, tool; make-secrets: callout seed, `HOSTS`
    account, `auth_users`.
-4. join-host; nvidia-linux guide and deploy/gpu-host README: the new first section.
+4. join-host (NVIDIA and Mac), the Makefile's `HOST`, the link (Kong stream, compose `link.yml`, CA key,
+   the Mac app's setting); nvidia-linux and mac-app guides and deploy/gpu-host README: the new first section.
 5. web: button, dialog, row menu, rename, remove; design system; ContextMenus frame.
 6. Review (security), fixes, gates, full `make test`.
 
@@ -146,10 +187,18 @@ the runner's next request fails and its S3 put is denied; a second redeem of the
 2. **Link choices:** Tunnel and Direct both in the dialog. Default both, Tunnel selected.
 3. **The command fetches the repo from GitHub** at the release tag (a clone; models come later from the app).
    Default yes; a Mac app stack offers the same command.
-4. **A second Mac as a host** (MLX runners on another Mac): not in this row. Default: NVIDIA Linux and WSL2 only.
+4. **A second Mac as a host:** in this row (owner, 2026-12-15). Its runners come from the clone, built as `make
+   runners` builds them (needs the Command Line Tools and Homebrew's uv, ffmpeg, cmake). Default the clone; a
+   "Join a stack" mode of the Mac app itself (no clone, nothing to install) goes to the backlog.
 5. **Shared `HOSTS` account** for app-added hosts instead of an account per host: per-host connection caps become one
    cap for all app hosts (64); per-user subscription and payload limits stay. Default shared account.
 6. **Static hosts** (`gcp`, `fakeb`, release `gpu`) stay as they are; no migration into the app. Default keep.
 7. **Remove kicks at once** with a narrow system-account user for studio. Default yes (else up to the next reconnect).
 8. **Label vs name:** the name is the id (fixed); Rename edits the label shown everywhere (Hosts, Models, run
    details). Default yes.
+9. **Link address scope:** one address per stack (a tailnet name, or one LAN address); both at once later. Default
+   one.
+10. **Keep the CA key** in `deploy/secrets/` so a new link address re-issues only the server cert. Default yes (else
+    every joined host must join again after a link change).
+11. **Ports** of the direct link: 4443 (NATS over TLS, through Kong) and 8334 (S3 https). Default those.
+12. **Code shots on a second Mac:** not offered (env code stays on the stack's Mac). Default no.

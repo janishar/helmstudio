@@ -172,6 +172,23 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 .am .mo{flex:0 0 auto;width:28px;height:28px;border-radius:9px;border:0;background:transparent;color:var(--t2);padding:0;font-size:16px;line-height:1}
 .am .mo[aria-expanded="true"]{background:var(--s4);color:var(--t1)}
 .am .hh .tag{flex:0 0 auto;white-space:nowrap}
+.am .hn h2{white-space:normal;overflow:visible;text-overflow:clip}
+.am .hn>span:first-child{flex-wrap:wrap;row-gap:0}
+.am .cpop.mach{left:128px;width:220px}
+.am .op{white-space:nowrap}
+.am .hh .tag.run{flex-direction:row;padding:2px 8px;border-radius:999px;gap:6px}
+.am .op[aria-disabled="true"]{color:var(--t2)}
+.am .op[aria-disabled="true"] .ol{opacity:.55}
+.am .op .ol{flex:1 1 auto}
+.am .op .why{font-size:11px;color:var(--t2);white-space:nowrap}
+.am .op.sub{height:auto;padding:0 8px 6px 30px;font:12px/16px 'JetBrains Mono',monospace;color:var(--t2)}
+.am .cpop.wide{width:250px}
+.am .lkw{position:relative}
+.am .lkpop{position:relative;width:340px;box-sizing:border-box;margin-top:8px;padding:14px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:10px;font-size:13px}
+.am .lkpop .pl{display:flex;align-items:center;gap:8px;font:12px/16px 'JetBrains Mono',monospace;color:var(--t2)}
+.am .lkpop .warn{font-size:12px;color:var(--warn)}
+.am .lkpop .acts{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.am .chip.sm[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--ln)}
 .am .tag.wait .dot{background:var(--warn);box-shadow:none}
 .am .ln2{display:flex;align-items:center;gap:10px;font-size:13px}
 .am .hc.sel{outline:2px solid var(--a1);outline-offset:3px}
@@ -443,7 +460,7 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <section class="frame" aria-label="Hosts"><h2 class="fh"><span class="fn">A1</span>Hosts</h2>
 <p class="note"><span class="nwt">NEW</span> Add a machine, top right. A card shows its label, the id small beside it. An added machine waits until its first runner reports.</p>
 <div class="hc" style="background:var(--p0);border-radius:34px 34px 34px 14px;padding:4px 20px 20px">
-<div class="phd"><h1>Hosts</h1><span class="chip sm">Running 1</span><span class="chip sm">Queued 0</span><button class="i" aria-label="More information">i</button><span class="grow"></span><button class="key">Add a machine</button></div>
+<div class="phd"><h1>Hosts</h1><span class="chip sm">Running 1</span><span class="chip sm">Queued 0</span><button class="i" aria-label="More information">i</button><span class="grow"></span><button class="chip sm" aria-haspopup="dialog">Link: studio.tail1234.ts.net</button><button class="key">Add a machine</button></div>
 <div class="hcs">
 <section class="hc" aria-label="JarvisLabs gcp">
 <div class="hh"><span aria-hidden="true" class="hico" style="background:linear-gradient(155deg,#7af5d6,#12967f)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"></rect><rect x="3" y="14" width="18" height="6" rx="1.5"></rect><path d="M7 7h.01M7 17h.01"></path></svg></span>
@@ -469,32 +486,35 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 
 <!-- A2 -->
 <section class="frame" aria-label="Name"><h2 class="fh"><span class="fn">A2</span>Name</h2>
-<p class="note"><span class="nwt">NEW</span> Name is the id: lower-case, fixed. Link chip in the foot: Tunnel (default) asks SSH and port, Direct an address.</p>
+<p class="note"><span class="nwt">NEW</span> Name is the id: lower-case, fixed. Foot chips: Link (Tunnel asks SSH and port; Direct uses the stack's link) and Machine.</p>
 <div class="row2">
-<figure class="sc"><figcaption>A2A · TUNNEL</figcaption>
+<figure class="sc"><figcaption>A2A · TUNNEL · NVIDIA</figcaption>
 <div class="dlg" role="dialog" aria-label="Add a machine">
 <div class="dh"><h2>Add a machine</h2><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="fl"><label for="am-n1">Name</label><input id="am-n1" class="in m" value="lab"></div>
 <div class="fl"><label for="am-l1">Label</label><input id="am-l1" class="in" value="Lab box" placeholder="Optional"></div>
 <div class="two"><div class="fl"><label for="am-s1">SSH</label><input id="am-s1" class="in m" value="ali@203.0.113.7"></div><div class="fl"><label for="am-p1">Port</label><input id="am-p1" class="in m" value="22"></div></div>
-<div class="ft"><button class="cp" aria-haspopup="dialog" aria-expanded="false"><small>Link</small><b>Tunnel</b></button><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Make command</button></div>
+<div class="ft"><div class="cpop mach" role="dialog" aria-label="Machine"><span class="op on"><span class="tick">✓</span>NVIDIA · Linux/WSL2</span><span class="op"><span class="tick"></span>Mac</span></div><button class="cp" aria-haspopup="dialog" aria-expanded="false"><small>Link</small><b>Tunnel</b></button><button class="cp" aria-haspopup="dialog" aria-expanded="true"><small>Machine</small><b>NVIDIA</b></button><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Make command</button></div>
 </div></figure>
-<figure class="sc"><figcaption>A2B · DIRECT · NAME TAKEN</figcaption>
+<figure class="sc"><figcaption>A2B · DIRECT · MAC · NAME TAKEN</figcaption>
 <div class="dlg" role="dialog" aria-label="Add a machine">
 <div class="dh"><h2>Add a machine</h2><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="fl"><label for="am-n2">Name</label><input id="am-n2" class="in m err" value="gcp" aria-invalid="true" aria-describedby="am-e2"><span id="am-e2" class="er">Name taken</span></div>
 <div class="fl"><label for="am-l2">Label</label><input id="am-l2" class="in" value="" placeholder="Optional"></div>
-<div class="fl"><label for="am-a2">Address</label><input id="am-a2" class="in m" value="100.64.0.7"></div>
-<div class="ft"><div class="cpop" role="dialog" aria-label="Link"><span class="op"><span class="tick"></span>Tunnel</span><span class="op on"><span class="tick">✓</span>Direct</span></div><button class="cp" aria-haspopup="dialog" aria-expanded="true"><small>Link</small><b>Direct</b></button><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Make command</button></div>
+<div style="height:38px"></div>
+<div class="ft"><div class="cpop wide" role="dialog" aria-label="Link"><span class="op"><span class="tick"></span>Tunnel</span><span class="op on"><span class="tick">✓</span>Direct</span><span class="op sub">studio.tail1234.ts.net</span></div><button class="cp" aria-haspopup="dialog" aria-expanded="true"><small>Link</small><b>Direct</b></button><button class="cp" aria-haspopup="dialog" aria-expanded="false"><small>Machine</small><b>Mac</b></button><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Make command</button></div>
 </div></figure>
+<figure class="sc"><figcaption>A2C · NO LINK SET</figcaption>
+<div class="cm" role="dialog" aria-label="Link" style="width:250px"><span class="op on"><span class="tick">✓</span><span class="ol">Tunnel</span></span><span class="op" aria-disabled="true"><span class="tick"></span><span class="ol">Direct</span><span class="why">No link set</span></span></div>
+</figure>
 </div>
 </section>
 
 <!-- A3 -->
 <section class="frame" aria-label="Command"><h2 class="fh"><span class="fn">A3</span>Command</h2>
-<p class="note"><span class="nwt">NEW</span> Step 2. One command for Linux and WSL2. Tunnel adds the line for this machine. Shown once; Copy command makes a new one.</p>
+<p class="note"><span class="nwt">NEW</span> Step 2. One command per machine: NVIDIA (Linux, WSL2) or Mac. Tunnel adds the line for this machine. Shown once; Copy command makes a new one.</p>
 <div class="row2">
-<figure class="sc"><figcaption>A3A · TUNNEL</figcaption>
+<figure class="sc"><figcaption>A3A · NVIDIA · TUNNEL</figcaption>
 <div class="dlg" role="dialog" aria-label="Add a machine">
 <div class="dh"><h2>Add a machine</h2><span class="id">lab</span><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
 <div class="fl"><span class="cmdh">On lab<span class="tag">Linux · WSL2</span></span><div class="cmd"><code>git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host hj_Q2xrYk9mZ3RhUnZ1aXhQb2tmNnlB.lab.9f3c…e71a</code><button class="chip sm">Copy</button></div></div>
@@ -502,10 +522,17 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <div class="js" role="status"><span class="spin" aria-hidden="true"></span>Waiting for the machine…</div>
 <div class="ft"><span class="st">Expires in 59 min</span><span class="grow"></span><button class="key">Done</button></div>
 </div></figure>
-<figure class="sc"><figcaption>A3B · DIRECT</figcaption>
+<figure class="sc"><figcaption>A3B · NVIDIA · DIRECT</figcaption>
 <div class="dlg" role="dialog" aria-label="Add a machine">
 <div class="dh"><h2>Add a machine</h2><span class="id">lab</span><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-<div class="fl"><span class="cmdh">On lab<span class="tag">Linux · WSL2</span></span><div class="cmd"><code>git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host --stack 100.64.0.7 hj_Q2xrYk9mZ3RhUnZ1aXhQb2tmNnlB.lab.9f3c…e71a</code><button class="chip sm">Copy</button></div></div>
+<div class="fl"><span class="cmdh">On lab<span class="tag">Linux · WSL2</span></span><div class="cmd"><code>git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host hj_Q2xrYk9mZ3RhUnZ1aXhQb2tmNnlB.lab.9f3c…e71a --stack studio.tail1234.ts.net</code><button class="chip sm">Copy</button></div></div>
+<div class="js" role="status"><span class="spin" aria-hidden="true"></span>Waiting for the machine…</div>
+<div class="ft"><span class="st">Expires in 59 min</span><span class="grow"></span><button class="key">Done</button></div>
+</div></figure>
+<figure class="sc"><figcaption>A3C · MAC · DIRECT</figcaption>
+<div class="dlg" role="dialog" aria-label="Add a machine">
+<div class="dh"><h2>Add a machine</h2><span class="id">mbp</span><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="fl"><span class="cmdh">On mbp<span class="tag">Mac</span></span><div class="cmd"><code>xcode-select -p &gt;/dev/null || xcode-select --install; git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host hj_Vm9yNkt3bEp0c1JmUWl6YTh1Z0Nn.mbp.9f3c…e71a --stack studio.tail1234.ts.net</code><button class="chip sm">Copy</button></div></div>
 <div class="js" role="status"><span class="spin" aria-hidden="true"></span>Waiting for the machine…</div>
 <div class="ft"><span class="st">Expires in 59 min</span><span class="grow"></span><button class="key">Done</button></div>
 </div></figure>
@@ -517,10 +544,13 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <p class="note"><span class="nwt">NEW</span> The status line only; the commands above it stay. Joining: token used. Connected: its first runner reported.</p>
 <div class="row2">
 <figure class="sc"><figcaption>A4A · JOINING</figcaption>
-<div class="dlg" style="padding-top:14px"><div class="js" role="status"><span class="spin" aria-hidden="true"></span>Joining…</div>
+<div class="dlg" style="padding-top:14px;width:420px"><div class="js" role="status"><span class="spin" aria-hidden="true"></span>Joining…</div>
 <div class="ft"><span class="grow"></span><button class="key">Done</button></div></div></figure>
 <figure class="sc"><figcaption>A4B · CONNECTED</figcaption>
-<div class="dlg" style="padding-top:14px"><div class="js ok" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b>Connected</b><span class="mono">NVIDIA RTX PRO 6000 · 96 GB</span></div>
+<div class="dlg" style="padding-top:14px;width:420px"><div class="js ok" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b>Connected</b><span class="mono">NVIDIA RTX PRO 6000 · 96 GB</span></div>
+<div class="ft"><span class="grow"></span><button class="key">Done</button></div></div></figure>
+<figure class="sc"><figcaption>A4C · CONNECTED · MAC</figcaption>
+<div class="dlg" style="padding-top:14px;width:420px"><div class="js ok" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b>Connected</b><span class="mono">Apple M4 Max · 128 GB</span></div>
 <div class="ft"><span class="grow"></span><button class="key">Done</button></div></div></figure>
 </div>
 </section>
@@ -582,6 +612,28 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 </div>
 </section>
 
+<!-- A10 -->
+<section class="frame" aria-label="Link"><h2 class="fh"><span class="fn">A10</span>Link</h2>
+<p class="note"><span class="nwt">NEW</span> Hosts header chip. The address a Direct machine dials (tailnet or LAN); only these two TLS ports open there.</p>
+<div class="row2">
+<figure class="sc"><figcaption>A10A · OFF</figcaption><button class="chip sm">Link: off</button></figure>
+<figure class="sc"><figcaption>A10B · MAC APP</figcaption><div class="lkw"><button class="chip sm" aria-expanded="true">Link: off</button>
+<div class="lkpop" role="dialog" aria-label="Link">
+<div class="fl"><label for="am-lk1">Address</label><input id="am-lk1" class="in m" value="studio.tail1234.ts.net" placeholder="tailnet name or LAN IP"></div>
+<span class="pl">4443 NATS · TLS</span><span class="pl">8334 Storage · TLS</span>
+<span class="warn">Restarts Kong and storage</span>
+<div class="acts"><button class="ghost" style="height:36px">Turn off</button><button class="key" style="height:36px">Save</button></div>
+</div></div></figure>
+<figure class="sc"><figcaption>A10C · COMPOSE STACK</figcaption><div class="lkw"><button class="chip sm" aria-expanded="true">Link: studio.tail1234.ts.net</button>
+<div class="lkpop" role="dialog" aria-label="Link">
+<div class="fl"><label for="am-lk2">Address</label><input id="am-lk2" class="in m" value="studio.tail1234.ts.net" placeholder="tailnet name or LAN IP"></div>
+<span class="pl">4443 NATS · TLS</span><span class="pl">8334 Storage · TLS</span>
+<div class="cmd"><code>make up STACK_LINK=studio.tail1234.ts.net</code><button class="chip sm">Copy</button></div>
+<div class="acts"><button class="ghost" style="height:36px">Turn off</button></div>
+</div></div></figure>
+</div>
+</section>
+
 <!-- A9 -->
 <section class="frame" aria-label="Plan points"><h2 class="fh"><span class="fn">A9</span>Plan points</h2>
 <p class="note">Plan 83's open points, each with its default.</p>
@@ -589,17 +641,21 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 <li><b>Token life:</b> single use, expires in 1 h. Default 1 h.</li>
 <li><b>Link:</b> Tunnel and Direct both in the dialog. Default both, Tunnel picked.</li>
 <li><b>The command clones the repo</b> from GitHub at the release tag; models come later from the app. Default yes; the Mac app's stack shows the same command.</li>
-<li><b>A second Mac as a host</b> (MLX): not in this row. Default NVIDIA Linux and WSL2 only.</li>
+<li><b>A second Mac as a host:</b> in this row. Runners from the clone (Command Line Tools, Homebrew uv, ffmpeg, cmake). Default the clone; a "Join a stack" Mac app mode goes to the backlog.</li>
 <li><b>One shared <span class="mono">HOSTS</span> account</b> for app hosts: one connection cap for all of them (64); per-user limits stay. Default shared.</li>
 <li><b>make-secrets hosts</b> (<span class="mono">gcp</span>, <span class="mono">fakeb</span>, release <span class="mono">gpu</span>) stay as they are, no migration. Default keep.</li>
 <li><b>Remove cuts off at once</b> (a narrow system-account user for studio). Default yes; else at the next reconnect.</li>
 <li><b>Label vs name:</b> the name is the id and never changes; Rename edits the label shown everywhere. Default yes.</li>
+<li><b>Link address:</b> one per stack (a tailnet name or one LAN address). Default one.</li>
+<li><b>Keep the CA key</b> so a new link address re-issues only the server cert. Default yes; else every host joins again.</li>
+<li><b>Ports:</b> 4443 (NATS · TLS, through Kong) and 8334 (S3 https). Default those.</li>
+<li><b>Code shots on a second Mac:</b> not offered; env code stays on the stack's Mac. Default no.</li>
 </ol>
 </section>
 </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":4200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":5200}}'>
 class Component extends DCLogic {
 state = { theme: null };
 renderVals() {
