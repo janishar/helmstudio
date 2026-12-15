@@ -236,7 +236,8 @@ function stackSteps({ p, cfg: shipped, settings, runners, host = { cores: os.cpu
   const secrets = async (c: Ctx) => {
     fs.cpSync(path.join(p.res, 'stack'), p.stack, { recursive: true });
     await c.run('/bin/sh', [path.join(p.stack, '.tools', 'make-secrets')], {
-      env: { ...e.base, NATS_HOST_PORT: `${cfg.natsPort}`, HELM_SECRETS: cfg.composeEnv.HELM_SECRETS, STACK_LINK: cfg.composeEnv.STACK_LINK ?? '' }, // the link: the server cert's SAN
+      // e.docker: the VM's Docker, for nk in nats-box (the callout's nkey: macOS's LibreSSL has no Ed25519)
+      env: { ...e.docker, NATS_HOST_PORT: `${cfg.natsPort}`, HELM_SECRETS: cfg.composeEnv.HELM_SECRETS, STACK_LINK: cfg.composeEnv.STACK_LINK ?? '' }, // the link: the server cert's SAN
     });
   };
 
