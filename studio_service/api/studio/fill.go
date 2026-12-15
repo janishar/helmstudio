@@ -637,10 +637,7 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 		return err
 	}
 	if !slices.Contains(gallery.FillWorkflows, wid) {
-		_, err := tx.Exec(ctx, `WITH gone AS (UPDATE takes SET deleted_at = clock_timestamp() WHERE deleted_at IS NULL
-			AND made_with->>'workflow_id' = ANY($1) AND made_with->'inputs'->'fill.source'->>'take_id' = $2 RETURNING id)
-			DELETE FROM run_outputs WHERE take_id IN (SELECT id FROM gone)`, gallery.FillWorkflows, takeID)
-		return err
+		return deleteFillsOf(ctx, tx, takeID)
 	}
 	var made gallerydto.MadeWith
 	_ = json.Unmarshal(raw, &made)
@@ -653,6 +650,14 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 		return err
 	}
 	return fillReset(ctx, tx, ownerID, orig, key, "slow-mo deleted")
+}
+
+// deleteFillsOf soft-deletes every fill version of the original takeID (and their run output rows).
+func deleteFillsOf(ctx context.Context, tx pgx.Tx, takeID string) error {
+	_, err := tx.Exec(ctx, `WITH gone AS (UPDATE takes SET deleted_at = clock_timestamp() WHERE deleted_at IS NULL
+		AND made_with->>'workflow_id' = ANY($1) AND made_with->'inputs'->'fill.source'->>'take_id' = $2 RETURNING id)
+		DELETE FROM run_outputs WHERE take_id IN (SELECT id FROM gone)`, gallery.FillWorkflows, takeID)
+	return err
 }
 
 // fillCancelled is cancelRun's hook: a fill run stopped puts the clips and blocks it rendered for back on their

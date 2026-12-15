@@ -38,11 +38,20 @@ type exportUpscale struct {
 }
 
 type exportUpscaled struct {
-	Clip   string `json:"clip"`
-	RunID  string `json:"run_id"`
-	Model  string `json:"model"`   // API 1.171: this clip's (Auto's pick)
-	TakeID string `json:"take_id"` // the take it upscales
-	Shot   string `json:"shot"`    // "Shot 2", for the failure's words
+	Clip   string   `json:"clip"`
+	RunID  string   `json:"run_id"`
+	Model  string   `json:"model"`         // API 1.171: this clip's (Auto's pick)
+	TakeID string   `json:"take_id"`       // the take it upscales
+	Shot   string   `json:"shot"`          // "Shot 2", for the failure's words
+	Was    *clipWas `json:"was,omitempty"` // the clip before its replace (alpha.18 row 3: a download puts it back)
+}
+
+// clipWas is a clip's length fields before the export's replace recomputed them.
+type clipWas struct {
+	In    *float64 `json:"in,omitempty"`
+	Out   *float64 `json:"out,omitempty"`
+	Hold  *float64 `json:"hold,omitempty"`
+	Speed string   `json:"speed,omitempty"`
 }
 
 // shotNames are V1's clips' "Shot n" (their number, else their place).
@@ -425,7 +434,7 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 	doc := row.doc()
 	var ops []timeline.Op
 	ids := docTakeIDs(doc)
-	for _, r := range u.Runs {
+	for i, r := range u.Runs {
 		var made string
 		err := tx.QueryRow(ctx, `SELECT take_id::text FROM run_outputs WHERE run_id = $1 AND take_id IS NOT NULL
 			ORDER BY idx LIMIT 1`, r.RunID).Scan(&made)
@@ -437,6 +446,7 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 		for _, c := range doc.Tracks[0].Clips {
 			if c.ID == r.Clip && c.Take() == r.TakeID {
 				ops, ids = append(ops, timeline.Op{Op: "replace", Clip: r.Clip, TakeID: made}), append(ids, made)
+				u.Runs[i].Was = &clipWas{In: c.In, Out: c.Out, Hold: c.Hold, Speed: c.Speed}
 			}
 		}
 	}
@@ -479,9 +489,10 @@ func (s *Service) sendWaiting(ctx context.Context, tx pgx.Tx, job mediaRow, u ex
 
 // clearUpscales undoes a Save to download export's Upscale them first once its file is stored (the projector, in the
 // transaction that makes the export take already deleted; alpha.18 row 3): each clip still on the take its run made
-// goes back to the take it was upscaled from (studio's write: undo skips it; the lengths match, so in and out stay),
-// then each made take no live sequence or board of the owner holds is soft-deleted as a take delete does, so the take
-// sweep removes it after Grace with the export's own. Only this job's runs' takes are touched, never their originals.
+// goes back to the take it was upscaled from, its in, out, hold and speed as before the replace (studio's write: undo
+// skips it), then each made take no live sequence or board of the owner holds is soft-deleted as a take delete does
+// (its Slow-mo versions too), so the take sweep removes it after Grace with the export's own. Only this job's runs'
+// takes are touched, never their originals.
 func clearUpscales(ctx context.Context, tx pgx.Tx, job mediaRow) error {
 	var u exportUpscale
 	if len(job.Upscale) == 0 || json.Unmarshal(job.Upscale, &u) != nil {
@@ -513,6 +524,9 @@ func clearUpscales(ctx context.Context, tx pgx.Tx, job mediaRow) error {
 			for _, r := range u.Runs {
 				if m := made[r.RunID]; c.ID == r.Clip && m != "" && c.Take() == m { // its replace listed m as a pick too
 					c.TakeID, changed = new(r.TakeID), true
+					if w := r.Was; w != nil { // as before the replace (it recomputed them from the upscale's length)
+						c.In, c.Out, c.Hold, c.Speed = w.In, w.Out, w.Hold, w.Speed
+					}
 					c.Alternatives = slices.DeleteFunc(slices.Clone(c.Alternatives), func(a string) bool { return a == m })
 				}
 			}
@@ -534,6 +548,9 @@ func clearUpscales(ctx context.Context, tx pgx.Tx, job mediaRow) error {
 		}
 		if tag.RowsAffected() > 0 {
 			if _, err := tx.Exec(ctx, `DELETE FROM run_outputs WHERE take_id = $1`, id); err != nil {
+				return err
+			}
+			if err := deleteFillsOf(ctx, tx, id); err != nil { // its Slow-mo versions go with it, as FillDeleted's
 				return err
 			}
 		}

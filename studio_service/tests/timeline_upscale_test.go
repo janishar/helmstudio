@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -198,7 +199,7 @@ func TestTimelineExportDownloadUpscales(t *testing.T) {
 		}
 		return gone
 	}
-	export := func(save string, another bool) []string {
+	export := func(save string, meanwhile func(made []string)) []string {
 		e.t.Helper()
 		rev := e.call(userA, "GET", base, nil, 200)["revision"]
 		job := e.call(userA, "POST", base+"/export", map[string]any{"revision": rev, "save": save,
@@ -207,8 +208,8 @@ func TestTimelineExportDownloadUpscales(t *testing.T) {
 		for _, r := range job["upscale"].(map[string]any)["runs"].([]any) {
 			made = append(made, upscaled(e, r.(map[string]any)["run_id"].(string)))
 		}
-		if another { // the second's upscale on another sequence too
-			e.call(userA, "POST", "/v1/studio/timelines", map[string]any{"take_ids": []string{made[1]}}, 201)
+		if meanwhile != nil {
+			meanwhile(made)
 		}
 		e.relay()
 		jobID := job["id"].(string)
@@ -226,16 +227,45 @@ func TestTimelineExportDownloadUpscales(t *testing.T) {
 		return made
 	}
 
-	made := export("download", true)
+	lengths := func() []any { // each stored clip's in, out, hold, speed (absent: nil)
+		e.t.Helper()
+		var doc struct {
+			Tracks []struct {
+				Clips []map[string]any `json:"clips"`
+			} `json:"tracks"`
+		}
+		if err := common.System(t.Context(), e.pool, func(tx pgx.Tx) error {
+			return tx.QueryRow(t.Context(), `SELECT doc FROM timelines WHERE id = $1`, tl["id"]).Scan(&doc)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		var out []any
+		for _, m := range doc.Tracks[0].Clips {
+			out = append(out, []any{m["in"], m["out"], m["hold"], m["speed"]})
+		}
+		return out
+	}
+	// the fake's upscale is 49 frames, so the replace trims the 5 s clips to it; the clear puts 0..5 back
+	before := fmt.Sprint(lengths())
+	var fill string
+	made := export("download", func(made []string) {
+		// the second's upscale on another sequence too; a Slow-mo version of the first's
+		e.call(userA, "POST", "/v1/studio/timelines", map[string]any{"take_ids": []string{made[1]}}, 201)
+		fill = e.clipTake(userA, 5, true, map[string]any{"workflow_id": "echo-fill",
+			"inputs": map[string]any{"fill.source": map[string]any{"take_id": made[0]}}})
+	})
 	if got := takes(); got[0] != video || got[1] != other {
 		t.Fatal("not restored", got, made)
 	}
-	if !deleted(made[0]) || deleted(made[1]) || deleted(video) || deleted(other) {
-		t.Fatal("only the unused upscale goes", made)
+	if got := fmt.Sprint(lengths()); got != before {
+		t.Fatal("lengths not as before", got, before)
+	}
+	if !deleted(made[0]) || !deleted(fill) || deleted(made[1]) || deleted(video) || deleted(other) {
+		t.Fatal("only the unused upscale (and its Slow-mo version) goes", made)
 	}
 	e.call(userA, "GET", "/v1/studio/takes/"+made[0], nil, 404)
 
-	made = export("gallery", false)
+	made = export("gallery", nil)
 	if got := takes(); got[0] != made[0] || got[1] != made[1] || deleted(made[0]) || deleted(made[1]) {
 		t.Fatal("gallery keeps its upscales", got, made)
 	}
