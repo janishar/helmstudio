@@ -137,6 +137,7 @@ services:
       NATS_CALLOUT_SEED_FILE: /run/secrets/nats_callout_seed
       NATS_HOSTKICK_URL_FILE: /run/secrets/nats_hostkick_url
       STUDIO_TLS_CA_FILE: /run/secrets/tls_ca
+      STUDIO_CONFIG_HOSTS_FILE: /run/secrets/config_hosts
       STUDIO_STACK_LINK: ${HELMSTUDIO_LINK:-}
       STUDIO_JOIN_REF: v${HELMSTUDIO_VERSION:-0.1.0-alpha.4}
     volumes:

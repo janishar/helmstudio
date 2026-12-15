@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -40,6 +41,9 @@ type AppHosts struct {
 	Fake   bool          // STUDIO_HOSTS_FAKE: every app host also gets env fake (the contract tests)
 	IAM    *IAM
 	Kick   func(ctx context.Context, users []string) error // closes users' live connections (NatsKick)
+	// ConfigHosts is the file of make-secrets' host names, one a line (STUDIO_CONFIG_HOSTS_FILE: config_hosts): their
+	// NATS users are static, so their names are never an app host's. Read at every use; "" or unreadable = none.
+	ConfigHosts string
 
 	fingerprint string
 }
@@ -135,9 +139,33 @@ func (s *Service) reported(host string, since *time.Time) bool {
 	})
 }
 
-// hostKnown says whether host has a hosts key (fresh or not).
-func (s *Service) hostKnown(host string) bool {
-	return slices.ContainsFunc(s.registry.Hosts(), func(v registry.Host) bool { return v.Host == host })
+// configHost says whether host is the stack's own (mac, fake) or a make-secrets host (config_hosts).
+func (s *Service) configHost(host string) bool {
+	if host == "mac" || host == "fake" {
+		return true
+	}
+	if s.appHosts == nil || s.appHosts.ConfigHosts == "" {
+		return false
+	}
+	raw, err := os.ReadFile(s.appHosts.ConfigHosts)
+	if err != nil {
+		log.Printf("hosts: config hosts: %v", err)
+		return false
+	}
+	return slices.Contains(strings.Fields(string(raw)), host)
+}
+
+// hostKnown says whether host has a hosts key (fresh or not) written after its last Remove (removed_hosts: a removed
+// app host's keys stay in the KV up to its 1 h age, and come back into the registry when studio restarts). tx is System.
+func (s *Service) hostKnown(ctx context.Context, tx pgx.Tx, host string) (bool, error) {
+	var removed *time.Time
+	err := tx.QueryRow(ctx, `SELECT removed_at FROM removed_hosts WHERE host = $1`, host).Scan(&removed)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	return slices.ContainsFunc(s.registry.Hosts(), func(v registry.Host) bool {
+		return v.Host == host && (removed == nil || v.UpdatedAt.After(*removed))
+	}), nil
 }
 
 // joinCommand is the line to paste on the machine, and the tunnel's line for the stack's machine.
@@ -196,7 +224,7 @@ func (s *Service) AddHost(ctx context.Context, caller common.Caller, body *dto.H
 		return dto.HostCommand{}, err
 	}
 	taken := network.NewConflictError(body.Name+" is taken", nil)
-	if s.hostKnown(body.Name) {
+	if s.configHost(body.Name) {
 		return dto.HostCommand{}, taken
 	}
 	// a make-secrets host's static storage identity (when IAM lists it) is never taken over
@@ -208,6 +236,11 @@ func (s *Service) AddHost(ctx context.Context, caller common.Caller, body *dto.H
 	}
 	var out dto.HostCommand
 	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
+		if known, err := s.hostKnown(ctx, tx, body.Name); err != nil {
+			return err
+		} else if known {
+			return taken
+		}
 		row, err := one[appRow](ctx, tx, `WITH h AS (INSERT INTO hosts (host, label, added, machine, link, ssh, created_by)
 			VALUES ($1, $2, 'app', $3, $4, $5, $6) ON CONFLICT (host) DO NOTHING RETURNING *)
 			SELECT h.host, h.label, h.added, h.machine, h.link, h.ssh, h.joined_at, h.created_at, NULL::timestamptz,
@@ -238,10 +271,17 @@ func sshOf(link string, ssh *dto.HostSSH) *dto.HostSSH {
 // appHost locks host's app row; another known host is 409 (make-secrets', the stack's own), else 404.
 func (s *Service) appHost(ctx context.Context, tx pgx.Tx, host string) (appRow, error) {
 	row, err := one[appRow](ctx, tx, `SELECT `+appRowCols+appRowFrom+` WHERE h.host = $1 FOR UPDATE OF h`, host)
-	switch {
-	case err == nil && row.Added == "app":
+	if err == nil && row.Added == "app" {
 		return row, nil
-	case err == nil || s.hostKnown(host) || host == "mac" || host == "fake":
+	}
+	if !errors.Is(err, errNotFound) && err != nil {
+		return row, err
+	}
+	known, kerr := s.hostKnown(ctx, tx, host)
+	if kerr != nil {
+		return row, kerr
+	}
+	if err == nil || known || s.configHost(host) {
 		return row, network.NewConflictError("Remove in make-secrets", nil)
 	}
 	return row, err
@@ -295,11 +335,11 @@ func (s *Service) LabelHost(ctx context.Context, caller common.Caller, host stri
 	out := dto.HostLabel{Host: host, Label: label}
 	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE hosts SET label = $2 WHERE host = $1`, host, label)
-		switch {
-		case err != nil || tag.RowsAffected() == 1:
+		if err != nil || tag.RowsAffected() == 1 {
 			return err
-		case !s.hostKnown(host):
-			return errNotFound
+		}
+		if known, err := s.hostKnown(ctx, tx, host); err != nil || !(known || s.configHost(host)) {
+			return cmpErr(err, errNotFound)
 		}
 		_, err = tx.Exec(ctx, `INSERT INTO hosts (host, label, added) VALUES ($1, $2, 'config')
 			ON CONFLICT (host) DO UPDATE SET label = excluded.label`, host, label)
@@ -332,6 +372,14 @@ func (s *Service) RemoveHost(ctx context.Context, caller common.Caller, host str
 		if _, err := tx.Exec(ctx, `DELETE FROM hosts WHERE host = $1`, host); err != nil {
 			return err
 		}
+		// its keys still in the KV (up to their 1 h age) no longer make the name known; markers past 2 h go
+		if _, err := tx.Exec(ctx, `DELETE FROM removed_hosts WHERE removed_at < clock_timestamp() - interval '2 hours'`); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO removed_hosts (host) VALUES ($1)
+			ON CONFLICT (host) DO UPDATE SET removed_at = excluded.removed_at`, host); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `DELETE FROM host_settings WHERE host = $1`, host)
 		return err
 	})
@@ -340,8 +388,8 @@ func (s *Service) RemoveHost(ctx context.Context, caller common.Caller, host str
 	}
 	log.Printf("hosts: %s removed %s", caller.ID, host)
 	s.kick(host, machine, true)
-	// ponytail: its keys leave studio's view now (studio may not write KV hosts); the KV keeps them up to its 1 h age,
-	// so a restart meanwhile shows them offline again
+	// its keys leave studio's view now (studio may not write KV hosts); after a restart within their 1 h age they show
+	// offline in the list, but removed_hosts keeps the name free (hostKnown)
 	for _, v := range s.registry.Hosts() {
 		if v.Host == host {
 			_ = s.registry.SetHost(v.Host+"."+v.Env, nil)
@@ -400,6 +448,8 @@ type joinRequest struct {
 type joinError struct {
 	Error string `json:"error"`
 	Code  string `json:"code"`
+
+	claimed *time.Time // refused before the redeem: after the reply the session is kicked and this claim freed
 }
 
 // joinOK is req.hosts.join's reply: secrets, sent to the caller's inbox only, never logged.
@@ -411,13 +461,35 @@ type joinOK struct {
 	InboxPrefix string            `json:"inbox_prefix"`
 }
 
+// releaseJoin frees host's token's claim made at claimed after a refusal before the redeem (a wrong machine kind or
+// request): the right machine can log in with the same command (a newer token's claim is left alone).
+func (s *Service) releaseJoin(host string, claimed time.Time) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE host_joins SET claimed_at = NULL WHERE host = $1 AND claimed_at = $2
+			AND used_at IS NULL`, host, claimed)
+		return err
+	})
+	if err != nil {
+		log.Printf("hosts: join %s: release: %v", host, err)
+	}
+}
+
 // ServeJoins answers hosts.join.* on nc (studio's own connection, queue group studio).
 func (s *Service) ServeJoins(nc *nats.Conn) error {
 	_, err := nc.QueueSubscribe("hosts.join.*", "studio", func(m *nats.Msg) {
 		ctx, cancel := context.WithTimeout(context.Background(), 9*time.Second)
 		defer cancel()
-		raw, _ := json.Marshal(s.Join(ctx, strings.TrimPrefix(m.Subject, "hosts.join."), m.Data))
+		host := strings.TrimPrefix(m.Subject, "hosts.join.")
+		reply := s.Join(ctx, host, m.Data)
+		raw, _ := json.Marshal(reply)
 		_ = m.Respond(raw)
+		if e, ok := reply.(joinError); ok && e.claimed != nil {
+			_ = nc.Flush()   // the reply first
+			s.kickJoin(host) // then the session, so only a new login can claim the token again
+			s.releaseJoin(host, *e.claimed)
+		}
 	})
 	return err
 }
@@ -432,33 +504,40 @@ func hostnameOK(h string) bool {
 // password per env of its machine and its S3 key (an existing host's are rotated, its connections kicked). A failure
 // after the redeem leaves no new credential (the machine asks for a new command).
 func (s *Service) Join(ctx context.Context, host string, data []byte) any {
+	// the claim of host's live, unused token (nil: none), freed on a refusal before the redeem
+	claim := func() *time.Time {
+		var at *time.Time
+		_ = common.System(ctx, s.db, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `SELECT claimed_at FROM host_joins WHERE host = $1 AND used_at IS NULL
+				AND expires_at > clock_timestamp()`, host).Scan(&at)
+		})
+		return at
+	}
 	var req joinRequest
 	if err := json.Unmarshal(data, &req); err != nil || !hostnameOK(req.Hostname) {
-		return joinError{"the request is not req.hosts.join's", "refused"}
+		return joinError{"the request is not req.hosts.join's", "refused", claim()}
 	}
-	var redeemed bool
+	var rejoin bool // the host joined before: a rotate
 	err := common.System(ctx, s.db, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `UPDATE host_joins SET used_at = clock_timestamp() WHERE host = $1 AND machine = $2
-			AND claimed_at IS NOT NULL AND used_at IS NULL AND expires_at > clock_timestamp()`, host, req.Machine)
-		redeemed = err == nil && tag.RowsAffected() == 1
-		return err
+		return tx.QueryRow(ctx, `UPDATE host_joins j SET used_at = clock_timestamp() FROM hosts h WHERE j.host = $1
+			AND h.host = j.host AND j.machine = $2 AND j.claimed_at IS NOT NULL AND j.used_at IS NULL
+			AND j.expires_at > clock_timestamp() RETURNING h.joined_at IS NOT NULL`, host, req.Machine).Scan(&rejoin)
 	})
+	redeemed := err == nil
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = nil
+	}
 	if err != nil {
 		log.Printf("hosts: join %s: %v", host, err)
-		return joinError{"try again", "internal"}
+		return joinError{"try again", "internal", nil}
 	}
 	if !redeemed {
-		var other bool
-		_ = common.System(ctx, s.db, func(tx pgx.Tx) error {
-			return tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM host_joins WHERE host = $1 AND claimed_at IS NOT NULL
-				AND used_at IS NULL AND expires_at > clock_timestamp())`, host).Scan(&other)
-		})
-		if other {
-			return joinError{"this command is for another machine kind", "machine"}
+		if at := claim(); at != nil {
+			return joinError{"this command is for another machine kind", "machine", at}
 		}
-		return joinError{"this command was used, expired or its host removed", "refused"}
+		return joinError{"this command was used, expired or its host removed", "refused", nil}
 	}
-	failed := joinError{"the stack could not make this machine's keys; copy a new command", "internal"}
+	failed := joinError{"the stack could not make this machine's keys; copy a new command", "internal", nil}
 	envs := hostEnvs(req.Machine, s.appHosts.Fake)
 	passwords, hashes := map[string]string{}, map[string]string{}
 	for _, e := range envs {
@@ -470,10 +549,22 @@ func (s *Service) Join(ctx context.Context, host string, data []byte) any {
 		}
 		hashes[e] = h
 	}
-	key, secret, err := s.appHosts.IAM.Rotate(ctx, host)
+	// a re-join's failure keeps the host working: its old key and NATS logins stay; a first join's leaves no identity
+	undo := func(key string) {
+		var err error
+		if rejoin && key != "" {
+			err = s.appHosts.IAM.DropKeys(ctx, host, []string{key})
+		} else if !rejoin {
+			err = s.appHosts.IAM.Remove(ctx, host)
+		}
+		if err != nil {
+			log.Printf("hosts: join %s: undo: %v", host, err)
+		}
+	}
+	key, secret, old, err := s.appHosts.IAM.Rotate(ctx, host)
 	if err != nil {
 		log.Printf("hosts: join %s: %v", host, err)
-		_ = s.appHosts.IAM.Remove(ctx, host)
+		undo("")
 		return failed
 	}
 	err = common.System(ctx, s.db, func(tx pgx.Tx) error {
@@ -491,13 +582,19 @@ func (s *Service) Join(ctx context.Context, host string, data []byte) any {
 		}
 		return nil
 	})
-	if err != nil {
-		_ = s.appHosts.IAM.Remove(ctx, host)
-		if errors.Is(err, pgx.ErrNoRows) { // removed meanwhile
-			return joinError{"this host was removed", "refused"}
+	if errors.Is(err, pgx.ErrNoRows) { // removed meanwhile: its identity goes (Rotate may have made it again)
+		if err := s.appHosts.IAM.Remove(ctx, host); err != nil {
+			log.Printf("hosts: join %s: removed meanwhile: %v", host, err)
 		}
+		return joinError{"this host was removed", "refused", nil}
+	}
+	if err != nil {
 		log.Printf("hosts: join %s: %v", host, err)
+		undo(key)
 		return failed
+	}
+	if err := s.appHosts.IAM.DropKeys(ctx, host, old); err != nil {
+		log.Printf("hosts: join %s: old keys: %v", host, err) // ponytail: they work until the next join or Remove
 	}
 	s.kick(host, req.Machine, false) // a rotate: the old logins' connections (their reconnects are refused)
 	log.Printf("hosts: %s joined (%s)", host, req.Machine)

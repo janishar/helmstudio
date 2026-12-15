@@ -33,6 +33,9 @@ func (s *Service) manageHostsTool(ctx context.Context, caller common.Caller, req
 	if refused := checkArgs(req.Tool, top); refused != nil {
 		return *refused
 	}
+	if !dto.AppHostName.MatchString(a.Name) { // it goes into the URL path
+		return toolErr("invalid", "args: name must be 2-16 lower-case letters and digits, starting with a letter")
+	}
 	call := s.magicCaller(ctx, caller)
 	path := "/v1/studio/admin/hosts/" + a.Name
 	switch a.Action {

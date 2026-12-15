@@ -113,17 +113,22 @@ func TestIAMRotateRemove(t *testing.T) {
 	defer srv.Close()
 	c := &studio.IAM{Endpoint: srv.URL, Region: "us-east-1", Key: "admin", Secret: "adminsecret", Bucket: "helmstudio"}
 	ctx := context.Background()
-	k1, s1, err := c.Rotate(ctx, "lab")
-	if err != nil || k1 == "" || s1 == "" || !slices.Equal(fake.Users["runner-lab"], []string{k1}) {
+	k1, s1, old, err := c.Rotate(ctx, "lab")
+	if err != nil || k1 == "" || s1 == "" || old != nil || !slices.Equal(fake.Users["runner-lab"], []string{k1}) {
 		t.Fatal(k1, err, fake.Users)
 	}
-	if p := fake.Policies["runner-lab"]; !strings.Contains(p, `"arn:aws:s3:::helmstudio/u/*/runs/*"`) || strings.Contains(p, "DeleteObject") {
+	if p := fake.Policies["runner-lab"]; !strings.Contains(p, `"arn:aws:s3:::helmstudio/u/*/runs/*"`) || strings.Contains(p, "DeleteObject") ||
+		!strings.Contains(p, `{"Action":["s3:ListBucketMultipartUploads"],"Effect":"Allow","Resource":["arn:aws:s3:::helmstudio"]}`) {
 		t.Fatal(p)
 	}
 	fake.Slashes = 2 // a secret outside the join reply's pattern is made again
-	k2, s2, err := c.Rotate(ctx, "lab")
-	if err != nil || k2 == k1 || strings.Contains(s2, "/") || !slices.Equal(fake.Users["runner-lab"], []string{k2}) {
-		t.Fatal("rotate:", err, fake.Users)
+	k2, s2, old, err := c.Rotate(ctx, "lab")
+	if err != nil || k2 == k1 || strings.Contains(s2, "/") || !slices.Equal(old, []string{k1}) ||
+		!slices.Equal(fake.Users["runner-lab"], []string{k1, k2}) {
+		t.Fatal("rotate:", err, old, fake.Users)
+	}
+	if err := c.DropKeys(ctx, "lab", old); err != nil || !slices.Equal(fake.Users["runner-lab"], []string{k2}) {
+		t.Fatal("the old keys go:", err, fake.Users)
 	}
 	if exists, err := c.Exists(ctx, "lab"); !exists || err != nil {
 		t.Fatal(exists, err)
@@ -135,7 +140,7 @@ func TestIAMRotateRemove(t *testing.T) {
 		t.Fatal("removing a gone user is done:", err)
 	}
 	fake.FailOn = "CreateAccessKey"
-	if _, _, err := c.Rotate(ctx, "lab"); err == nil || !strings.Contains(err.Error(), "InternalError") {
+	if _, _, _, err := c.Rotate(ctx, "lab"); err == nil || !strings.Contains(err.Error(), "InternalError") {
 		t.Fatal(err)
 	}
 }
@@ -231,7 +236,11 @@ func setupHosts(t *testing.T) *hostsEnv {
 		return nc
 	}
 	kick := connect("hostkick", "kickpw", nats.CustomInboxPrefix("_INBOX_hostkick"))
-	h.apps = &studio.AppHosts{Issuer: issuer, CA: testCA(t), Ref: "main", Kick: studio.NatsKick(kick),
+	configHosts := filepath.Join(t.TempDir(), "config_hosts") // make-secrets': a host whose keys expired, fakeb
+	if err := os.WriteFile(configHosts, []byte("gpu\nfakeb\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h.apps = &studio.AppHosts{Issuer: issuer, CA: testCA(t), Ref: "main", Kick: studio.NatsKick(kick), ConfigHosts: configHosts,
 		IAM: &studio.IAM{Endpoint: iamSrv.URL, Region: "us-east-1", Key: "admin", Secret: "adminsecret", Bucket: "helmstudio"}}
 	if err := e.service.SetAppHosts(h.apps); err != nil {
 		t.Fatal(err)
@@ -330,6 +339,14 @@ func TestAppHostLifecycle(t *testing.T) {
 		"ssh": map[string]any{"target": "a@b"}}, 409); got["detail"] != "gcp is taken" {
 		t.Fatal(got)
 	}
+	// a make-secrets host without keys (config_hosts): its static logins are never an app host's
+	if got := h.call(admin, "POST", add, map[string]any{"name": "gpu", "machine": "nvidia", "link": "tunnel",
+		"ssh": map[string]any{"target": "a@b"}}, 409); got["detail"] != "gpu is taken" {
+		t.Fatal(got)
+	}
+	h.call(admin, "DELETE", add+"/gpu", nil, 409)
+	h.call(admin, "POST", add+"/gpu/command", nil, 409)
+	h.call(admin, "PATCH", add+"/gpu", map[string]any{"label": "GPU"}, 200)
 
 	cmd := h.call(admin, "POST", add, lab, 201)
 	token := tokenOf(t, cmd["command"])
@@ -378,14 +395,17 @@ func TestAppHostLifecycle(t *testing.T) {
 		t.Fatal("the older token")
 	}
 	token = tokenOf(t, cmd["command"])
-	// the wrong machine kind does not redeem the token, but used its one login: a new command
+	// the wrong machine kind does not redeem the token, and frees its login (after the session's kick): the right
+	// machine joins with the same command
 	if got, err := h.join("lab", token, "mac"); err != nil || got["code"] != "machine" {
 		t.Fatal(got, err)
 	}
-	if _, err := h.join("lab", token, "nvidia"); err == nil {
-		t.Fatal("the token's second login")
+	for end := time.Now().Add(5 * time.Second); h.count(`SELECT count(*) FROM host_joins WHERE host = 'lab' AND claimed_at IS NULL`) == 0; {
+		if time.Now().After(end) {
+			t.Fatal("the claim is not freed")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	token = tokenOf(t, h.call(admin, "POST", add+"/lab/command", nil, 201)["command"])
 	got, err := h.join("lab", token, "nvidia")
 	if err != nil || got["host"] != "lab" || got["inbox_prefix"] != "_INBOX_H" || got["tls_ca"] != h.apps.CA {
 		t.Fatal(got, err)
@@ -474,6 +494,23 @@ func TestAppHostLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// a re-join whose new key fails keeps the host working: its key and logins stay
+	cmd = h.call(admin, "POST", add+"/lab/command", nil, 201)
+	keys := h.iam.Users["runner-lab"]
+	h.iam.FailOn = "CreateAccessKey"
+	if got, err := h.join("lab", tokenOf(t, cmd["command"]), "nvidia"); err != nil || got["code"] != "internal" {
+		t.Fatal(got, err)
+	}
+	h.iam.FailOn = ""
+	if !slices.Equal(h.iam.Users["runner-lab"], keys) {
+		t.Fatal(keys, h.iam.Users)
+	}
+	nc, _, err := h.login("runner_lab_torch", creds["torch"].(string))
+	if err != nil {
+		t.Fatal("the old login after a failed re-join:", err)
+	}
+	nc.Close()
+
 	// expired: an unused token after its hour is refused and shows as expired
 	cmd = h.call(admin, "POST", add+"/lab/command", nil, 201)
 	h.exec(`UPDATE host_joins SET expires_at = now() - interval '1 second' WHERE host = 'lab'`)
@@ -501,6 +538,14 @@ func TestAppHostLifecycle(t *testing.T) {
 		t.Fatal(n)
 	}
 	h.call(admin, "POST", add+"/lab/command", nil, 404)
+
+	// a restart within the hour brings its keys back from the KV: the name stays free (removed_hosts)
+	if err := h.registry.SetHost("lab.torch", value); err != nil {
+		t.Fatal(err)
+	}
+	h.call(admin, "PATCH", add+"/lab", map[string]any{"label": "x"}, 404)
+	h.call(admin, "DELETE", add+"/lab", nil, 404)
+	h.call(admin, "POST", add, lab, 201)
 }
 
 // Two machines redeeming one token at once: exactly one gets credentials.
@@ -582,6 +627,9 @@ func TestManageHostsTool(t *testing.T) {
 		var out map[string]any
 		_ = json.Unmarshal(raw, &out)
 		return out
+	}
+	if r := ask(admin, false, "", map[string]any{"action": "rename", "name": "../x", "label": "x"}); r.Code != "invalid" {
+		t.Fatal(r)
 	}
 	if r := ask(userA, false, "", map[string]any{"action": "rename", "name": "fake", "label": "x"}); r.Code != "forbidden" {
 		t.Fatal(r)

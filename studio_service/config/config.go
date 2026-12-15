@@ -45,6 +45,8 @@ type Env struct {
 	// App-added hosts (API 1.173, plan 83): the callout user's URL and the callout account's seed, the hostkick user's
 	// URL, the stack CA (PEM), all from *_FILE secrets; any missing = app hosts off. StackLink is the link address
 	// (Direct), JoinRef the git ref the join command clones, HostsFake adds env fake (helmstudio-test only).
+	// ConfigHostsFile is make-secrets' config_hosts (STUDIO_CONFIG_HOSTS_FILE: its path, read at every use).
+	ConfigHostsFile string
 	NatsCalloutURL  string
 	NatsCalloutSeed string
 	NatsHostkickURL string
@@ -99,6 +101,7 @@ func Load() (Env, error) {
 		StackLink:       strings.TrimSpace(os.Getenv("STUDIO_STACK_LINK")),
 		JoinRef:         helmgoconfig.Get("STUDIO_JOIN_REF", "main"),
 		HostsFake:       SwitchOn(os.Getenv("STUDIO_HOSTS_FAKE")),
+		ConfigHostsFile: os.Getenv("STUDIO_CONFIG_HOSTS_FILE"),
 	}
 	var err error
 	if e.FileURLTTL, err = time.ParseDuration(helmgoconfig.Get("FILE_URL_TTL", "1h")); err != nil {

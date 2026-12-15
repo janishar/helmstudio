@@ -38,7 +38,7 @@ chown 10001 run/auth/admin_password && chmod 600 run/auth/admin_password   # aut
 put admin auth_database_url admin_email admin_password
 chown 10001 run/admin/admin_password && chmod 600 run/admin/admin_password
 put studio studio_database_url nats_studio_url file_url_secret s3_access_key_id s3_secret_access_key \
-  nats_callout_url nats_callout_seed nats_hostkick_url tls_ca   # plan 83: Add a machine
+  nats_callout_url nats_callout_seed nats_hostkick_url tls_ca config_hosts   # plan 83: Add a machine
 put kong stack_tls_cert stack_tls_key   # the link's TLS stream
 put files file_url_secret s3_access_key_id s3_secret_access_key
 put web web_api_key

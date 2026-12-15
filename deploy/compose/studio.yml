@@ -24,10 +24,11 @@ services:
       NATS_CALLOUT_SEED_FILE: /run/secrets/nats_callout_seed
       NATS_HOSTKICK_URL_FILE: /run/secrets/nats_hostkick_url
       STUDIO_TLS_CA_FILE: /run/secrets/tls_ca
+      STUDIO_CONFIG_HOSTS_FILE: /run/secrets/config_hosts   # make-secrets' host names: never an app host's
       STUDIO_STACK_LINK: ${STACK_LINK:-}
       STUDIO_JOIN_REF: ${HELMSTUDIO_JOIN_REF:-main}
     secrets: [studio_database_url, nats_studio_url, file_url_secret, s3_access_key_id, s3_secret_access_key,
-              nats_callout_url, nats_callout_seed, nats_hostkick_url, tls_ca]
+              nats_callout_url, nats_callout_seed, nats_hostkick_url, tls_ca, config_hosts]
     # API 1.61: plugins/*/plugin.json are read from here (read-only; studio never runs a plugin)
     # API 1.64: yours, ~/.helm/plugins (HELM_HOME overrides ~/.helm): folders and .zip files, read-only
     volumes: [../plugins:/plugins:ro, "${HELM_HOME:-~/.helm}/plugins:/helm-plugins:ro"]

@@ -360,7 +360,7 @@ func appHosts(env config.Env, service *studio.Service, main *nats.Conn) (func(),
 	}
 	closeAll := func() { callout.Close(); kick.Close() }
 	err = service.SetAppHosts(&studio.AppHosts{Issuer: issuer, CA: env.TLSCA, Link: link, Ref: env.JoinRef,
-		Fake: env.HostsFake, Kick: studio.NatsKick(kick), IAM: &studio.IAM{Endpoint: env.S3Endpoint, Region: env.S3Region,
+		Fake: env.HostsFake, ConfigHosts: env.ConfigHostsFile, Kick: studio.NatsKick(kick), IAM: &studio.IAM{Endpoint: env.S3Endpoint, Region: env.S3Region,
 			Key: env.S3AccessKey, Secret: env.S3SecretKey, Bucket: env.S3Bucket}})
 	if err == nil {
 		err = service.ServeCallout(callout)

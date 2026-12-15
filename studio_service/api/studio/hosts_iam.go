@@ -87,19 +87,30 @@ func (c *IAM) Exists(ctx context.Context, host string) (bool, error) {
 	return slices.Contains(r.Users, iamUser(host)), err
 }
 
-// dropKeys deletes every key of user.
-func (c *IAM) dropKeys(ctx context.Context, user string) error {
+// keyIDs are user's key ids.
+func (c *IAM) keyIDs(ctx context.Context, user string) ([]string, error) {
 	r, err := c.call(ctx, "ListAccessKeys", map[string]string{"UserName": user})
-	for _, k := range r.Keys {
-		if err == nil {
-			_, err = c.call(ctx, "DeleteAccessKey", map[string]string{"UserName": user, "AccessKeyId": k})
+	return r.Keys, err
+}
+
+// deleteKeys deletes keys of user.
+func (c *IAM) deleteKeys(ctx context.Context, user string, keys []string) error {
+	for _, k := range keys {
+		if _, err := c.call(ctx, "DeleteAccessKey", map[string]string{"UserName": user, "AccessKeyId": k}); err != nil {
+			return err
 		}
 	}
-	return err
+	return nil
+}
+
+// DropKeys deletes keys of runner-<host> (a rotate's older keys, once the join is saved; or its new one when not).
+func (c *IAM) DropKeys(ctx context.Context, host string, keys []string) error {
+	return c.deleteKeys(ctx, iamUser(host), keys)
 }
 
 // policy is make-secrets' runner policy for the bucket: get under u/ and the packs' looks and voices, put only
-// where a runner writes; never delete or list.
+// where a runner writes, list the bucket's unfinished multipart uploads (a retried upload aborts its own leftover
+// parts); never delete or list objects.
 func (c *IAM) policy() string {
 	a := "arn:aws:s3:::" + c.Bucket
 	doc := map[string]any{"Version": "2012-10-17", "Statement": []any{
@@ -108,20 +119,22 @@ func (c *IAM) policy() string {
 		map[string]any{"Effect": "Allow", "Action": []string{"s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"},
 			"Resource": []string{a + "/u/*/runs/*", a + "/u/*/exports/*", a + "/u/*/frames/*", a + "/u/*/llm/thumbs/*",
 				a + "/u/*/thumbs/*", a + "/packs/*/looks/*", a + "/packs/*/voices/*"}},
+		map[string]any{"Effect": "Allow", "Action": []string{"s3:ListBucketMultipartUploads"}, "Resource": []string{a}},
 	}}
 	raw, _ := json.Marshal(doc)
 	return string(raw)
 }
 
-// Rotate makes runner-<host> (when missing) with the runner policy and one new key, every older key deleted first.
-func (c *IAM) Rotate(ctx context.Context, host string) (key, secret string, err error) {
+// Rotate makes runner-<host> (when missing) with the runner policy and one new key; its older keys stay (old) until
+// the caller drops them (DropKeys), so a failed re-join keeps the host working.
+func (c *IAM) Rotate(ctx context.Context, host string) (key, secret string, old []string, err error) {
 	user := iamUser(host)
 	exists, err := c.Exists(ctx, host)
 	if err == nil && !exists {
 		_, err = c.call(ctx, "CreateUser", map[string]string{"UserName": user})
 	}
 	if err == nil && exists {
-		err = c.dropKeys(ctx, user)
+		old, err = c.keyIDs(ctx, user)
 	}
 	if err == nil {
 		_, err = c.call(ctx, "PutUserPolicy", map[string]string{"UserName": user, "PolicyName": "runner", "PolicyDocument": c.policy()})
@@ -130,14 +143,14 @@ func (c *IAM) Rotate(ctx context.Context, host string) (key, secret string, err 
 	// deleted and made again
 	for range 20 {
 		if err != nil {
-			return "", "", err
+			return "", "", nil, err
 		}
 		var r iamReply
 		if r, err = c.call(ctx, "CreateAccessKey", map[string]string{"UserName": user}); err != nil {
 			continue
 		}
 		if keyPattern.MatchString(r.Key.ID) && secretPattern.MatchString(r.Key.Secret) {
-			return r.Key.ID, r.Key.Secret, nil
+			return r.Key.ID, r.Key.Secret, old, nil
 		}
 		if r.Key.ID == "" {
 			err = fmt.Errorf("iam CreateAccessKey: no key in the answer")
@@ -145,7 +158,7 @@ func (c *IAM) Rotate(ctx context.Context, host string) (key, secret string, err 
 			_, err = c.call(ctx, "DeleteAccessKey", map[string]string{"UserName": user, "AccessKeyId": r.Key.ID})
 		}
 	}
-	return "", "", cmpErr(err, fmt.Errorf("iam CreateAccessKey: no key fits the join reply's pattern"))
+	return "", "", nil, cmpErr(err, fmt.Errorf("iam CreateAccessKey: no key fits the join reply's pattern"))
 }
 
 var (
@@ -160,7 +173,11 @@ func (c *IAM) Remove(ctx context.Context, host string) error {
 	if err != nil || !exists {
 		return err
 	}
-	if err := c.dropKeys(ctx, user); err != nil {
+	keys, err := c.keyIDs(ctx, user)
+	if err == nil {
+		err = c.deleteKeys(ctx, user, keys)
+	}
+	if err != nil {
 		return err
 	}
 	_, _ = c.call(ctx, "DeleteUserPolicy", map[string]string{"UserName": user, "PolicyName": "runner"}) // DeleteUser takes it too
