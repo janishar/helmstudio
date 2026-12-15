@@ -24,11 +24,13 @@ import contextlib
 import importlib
 import json
 import logging
+import os
 import signal
 import ssl
 import time
 
 import nats
+from nats.errors import AuthorizationError
 from nats.js.errors import KeyNotFoundError
 
 import config
@@ -79,6 +81,23 @@ def residency_for(packs) -> tuple[Residency | None, str, object]:
     )
     res.total_gb = total
     return res, dev, loader
+
+
+class AuthFailures:
+    """Plan 83: a removed host's runner is refused at every reconnect (its login is gone); after `limit` refusals in a
+    row it exits with EX_CONFIG (78), which .tools/runner passes on instead of restarting. A connect resets the run."""
+
+    def __init__(self, limit: int = 10):
+        self.limit, self.count = limit, 0
+
+    def failed(self, e: Exception) -> bool:
+        """Counts an auth refusal; True when the runner should stop."""
+        if isinstance(e, AuthorizationError) or "authorization violation" in str(e).lower():
+            self.count += 1
+        return self.count >= self.limit
+
+    def connected(self) -> None:
+        self.count = 0
 
 
 def tls_context() -> ssl.SSLContext | None:
@@ -168,6 +187,7 @@ async def main() -> None:
     await looks.put_thumbs(packs, store)
     await voices.put_previews(packs, store)
     connected = False
+    auth = AuthFailures()
 
     async def nats_error(e: Exception) -> None:
         """A TLS failure before the first connect stops the start: a cert that does not verify, or (M6) a server
@@ -176,6 +196,13 @@ async def main() -> None:
         if not connected and isinstance(e, ssl.SSLError):
             raise e
         log.warning("NATS: %s", e)
+        if auth.failed(e):
+            log.error("NATS refused this runner's login %d times in a row: stopping (host removed?)", auth.limit)
+            logging.shutdown()
+            os._exit(78)
+
+    async def nats_reconnected() -> None:
+        auth.connected()
 
     nc = await nats.connect(
         NATS_URL,
@@ -187,6 +214,7 @@ async def main() -> None:
         # nats-py would send the password in clear on a tls:// URL
         tls_handshake_first=NATS_URL.startswith("tls://"),
         error_cb=nats_error,
+        reconnected_cb=nats_reconnected,
     )
     connected = True
     js = nc.jetstream()
