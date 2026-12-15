@@ -136,6 +136,97 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 .hr-d{position:relative;flex:0 0 auto}
 .rail.hr .logo-dot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px var(--s1);pointer-events:none}
 </style>
+<style>
+/* plan 83 · Add a machine (frames A1-A9) */
+.am{flex:1 1 100%;box-sizing:border-box;display:flex;flex-direction:column;gap:56px;padding:40px 32px 72px;border-top:1px dashed var(--ln)}
+.am .top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.am .top h1{margin:0;white-space:nowrap;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:26px;font-weight:700}
+.am .top select{height:32px;padding:0 8px;border-radius:9px;border:0;background:var(--s4);color:var(--t1);font:inherit;font-size:12px}
+.am .q{color:var(--t1)}
+.am .frame{gap:12px}
+.am .frame>.note{max-width:1180px;font-size:13px;line-height:19px}
+.am .fh{margin:0;display:flex;align-items:center;gap:10px;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:20px;font-weight:700}
+.am .fn{display:inline-grid;place-items:center;min-width:32px;height:28px;padding:0 4px;box-sizing:border-box;border-radius:9px 9px 9px 4px;background:var(--s4);font-size:13px}
+.am .nwt{font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 8px;border-radius:6px;background:var(--a1);color:var(--on1)}
+.am .nw{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:10px;line-height:14px;padding:0 5px;border-radius:5px;border:1px dashed var(--a2);color:var(--a2);flex:0 0 auto}
+.am .row2{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.am .sc{margin:0;display:flex;flex-direction:column;gap:8px}
+.am .sc figcaption{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--t2)}
+.am .grow{flex:1 1 auto}
+/* page header and buttons (Button: key sm 40, chip sm 28, ghost, danger) */
+.am .phd{display:flex;align-items:center;gap:10px;height:60px}
+.am .phd h1{margin:0 6px 0 0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:22px;line-height:28px;font-weight:700}
+.am .chip{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -2px 0 color-mix(in srgb,var(--shd) 30%,transparent)}
+.am .chip.sm{height:28px;padding:0 10px;font-size:12px}
+.am .key{display:inline-flex;align-items:center;justify-content:center;gap:6px;width:auto;height:40px;margin:0;padding:0 18px;border-radius:12px 12px 12px 5px;border:0;background:var(--a1);color:var(--on1);background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -4px 0 color-mix(in srgb,var(--shd) 25%,transparent),0 10px 20px -8px color-mix(in srgb,var(--shd) 75%,transparent);font-family:'Bricolage Grotesque',Inter,sans-serif;font-weight:700;font-size:14px;letter-spacing:.04em;white-space:nowrap}
+.am .ghost{height:40px;padding:0 14px;border-radius:999px;border:0;background:transparent;color:var(--t2);font-size:13px;font-weight:500}
+.am .danger{height:40px;padding:0 18px;border-radius:999px;border:0;background:color-mix(in srgb,var(--bad) 12%,var(--s3));color:var(--bad);font-size:13px;font-weight:600}
+/* host card, compact (the built card's head and memory line; the rest as today) */
+.am .hcs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}
+.am .hc{min-width:0;box-sizing:border-box;padding:16px;border-radius:28px 28px 28px 12px;background:var(--s1);display:flex;flex-direction:column;gap:14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 28px 48px -18px color-mix(in srgb,var(--shd) 85%,transparent)}
+.am .hh{display:flex;align-items:center;gap:12px}
+.am .hn{min-width:0;flex:1 1 auto;display:flex;flex-direction:column;gap:2px}
+.am .hn>span:first-child{display:flex;align-items:baseline;gap:8px;min-width:0}
+.am .hn h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;line-height:24px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.am .id{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2)}
+.am .mo{flex:0 0 auto;width:28px;height:28px;border-radius:9px;border:0;background:transparent;color:var(--t2);padding:0;font-size:16px;line-height:1}
+.am .mo[aria-expanded="true"]{background:var(--s4);color:var(--t1)}
+.am .hh .tag{flex:0 0 auto;white-space:nowrap}
+.am .tag.wait .dot{background:var(--warn);box-shadow:none}
+.am .ln2{display:flex;align-items:center;gap:10px;font-size:13px}
+.am .hc.sel{outline:2px solid var(--a1);outline-offset:3px}
+/* dialog (Modal: title 16/24, × 28, foot with an s5 line, ghost + 40px key) */
+.am .dlg{box-sizing:border-box;width:520px;padding:18px 20px 0;border-radius:18px 18px 18px 8px;background:var(--s2);border:1px solid var(--s5);display:flex;flex-direction:column;gap:14px;box-shadow:0 30px 60px -16px color-mix(in srgb,var(--shd) 85%,transparent)}
+.am .dh{display:flex;align-items:center;gap:10px;min-height:28px}
+.am .dh h2{margin:0;font-family:'Bricolage Grotesque',Inter,sans-serif;font-size:16px;line-height:24px;font-weight:700}
+.am .xb{margin-left:auto;width:28px;height:28px;border-radius:9px;border:0;background:transparent;color:var(--t2);padding:0;display:grid;place-items:center}
+.am .fl{display:flex;flex-direction:column;gap:6px;min-width:0}
+.am .fl>label,.am .fl>.lb{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:8px}
+.am .in.mono,.am .in.m{font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--t1)}
+.am .in.err{box-shadow:inset 0 0 0 1.5px var(--bad)}
+.am .in[readonly]{background:var(--s3);color:var(--t2)}
+.am .er{font-size:12px;line-height:16px;color:var(--bad)}
+.am .two{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px}
+.am .ft{position:relative;display:flex;align-items:center;gap:8px;margin:2px -20px 0;padding:12px 20px 14px;border-top:1px solid var(--s5)}
+.am .ft .st{font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--t2)}
+/* setting chip with its popup (ChipPopup cp, pop cpop) */
+.am .cp{display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;height:36px;padding:0 12px;border-radius:10px;border:0;background:var(--s4);text-align:left}
+.am .cp small{font-size:10px;line-height:12px;font-weight:500;color:var(--t2)}
+.am .cp b{font:400 12px/16px 'JetBrains Mono',monospace;color:var(--t1)}
+.am .cp[aria-expanded="true"]{background:var(--s5);box-shadow:inset 0 0 0 1px var(--a2)}
+.am .cpop{position:absolute;left:20px;bottom:60px;z-index:5;box-sizing:border-box;width:180px;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent);display:flex;flex-direction:column;gap:1px;font-size:13px}
+.am .op{display:flex;align-items:center;gap:8px;height:30px;padding:0 8px;border-radius:9px}
+.am .op.on{background:var(--s4);font-weight:600}
+.am .op .tick{width:14px;color:var(--a1);font-weight:700;text-align:center}
+/* command block (new): mono, wraps, Copy at its right */
+.am .cmdh{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--t2)}
+.am .cmd{display:flex;align-items:flex-start;gap:10px;padding:10px 10px 10px 12px;border-radius:10px;background:var(--in);box-shadow:inset 0 2px 3px color-mix(in srgb,var(--shd) 45%,transparent)}
+.am .cmd code{flex:1 1 auto;min-width:0;font:12px/18px 'JetBrains Mono',monospace;color:var(--t1);white-space:pre-wrap;word-break:break-all;user-select:all}
+.am .cmd .chip{flex:0 0 auto}
+.am .cmd.off code{color:var(--t2);text-decoration:line-through;opacity:.6}
+/* join status line (new) */
+.am .js{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 12px;border-radius:12px;background:var(--s1);font-size:13px}
+.am .js.ok b{font-weight:600}
+.am .js.bad{color:var(--bad)}
+.am .spin{flex:0 0 auto;width:14px;height:14px;box-sizing:border-box;border-radius:50%;border:2px solid var(--s5);border-top-color:var(--a1);animation:amspin .9s linear infinite}
+@keyframes amspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.am .spin{animation-duration:.01ms;animation-iteration-count:1}}
+.am .ck{flex:0 0 auto;width:18px;height:18px;border-radius:50%;background:var(--a1);color:var(--on1);display:grid;place-items:center}
+/* shared right-click menu (ContextMenu) */
+.am .cm{position:relative;z-index:20;width:250px;box-sizing:border-box;padding:6px;border-radius:16px 16px 16px 6px;background:var(--s2);border:1px solid var(--s5);box-shadow:0 24px 40px -12px color-mix(in srgb,var(--shd) 85%,transparent),0 6px 14px -6px color-mix(in srgb,var(--shd) 70%,transparent);display:flex;flex-direction:column;gap:1px;text-align:left}
+.am .cm .hd{padding:5px 10px 4px;font-size:12px;font-weight:600;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.am .cm .sep{display:block;height:1px;margin:4px 6px;background:var(--s5)}
+.am .cm .mi{display:flex;align-items:center;justify-content:flex-start;gap:9px;height:30px;padding:0 8px 0 9px;border:0;border-radius:9px;background:transparent;font-size:13px;line-height:16px;color:var(--t1);text-align:left;white-space:nowrap;cursor:default}
+.am .cm .mi .lb{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:6px}
+.am .cm .mi.on{background:var(--s4)}
+.am .cm .mi.danger{color:var(--bad)}
+.am .cm .mi[aria-disabled="true"]{color:var(--t2)}
+.am .cm .mi[aria-disabled="true"] .lb{opacity:.55}
+.am .cm .why{font-size:11px;color:var(--t2);white-space:nowrap}
+.am .nl{margin:0;padding-left:22px;max-width:1180px;font-size:13px;line-height:20px;color:var(--t2)}
+.am .nl li{margin:3px 0}
+.am .nl b{color:var(--t1);font-weight:600}
+</style>
 </helmet>
 <div data-theme="{{theme}}" style="display: flex; flex-wrap: wrap; min-height: 960px; background: var(--g); color: var(--t1); font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px"><!-- redesign-62 --><section aria-label="Redesign" style="flex:1 1 100%;box-sizing:border-box;margin:20px 32px 0;padding:14px 20px;border-radius:22px 22px 22px 10px;background:var(--s1);box-shadow:inset 0 0 0 1.5px var(--a1);font:13px/18px Inter,system-ui,sans-serif;color:var(--t1)"><b style="font:700 16px/24px 'Bricolage Grotesque',Inter,sans-serif">Redesign · approved 2026-12-08</b> <span style="color:var(--t2)">· plan 62 · these After frames win where a frame below differs</span><ul style="margin:6px 0 0;padding-left:18px"><li style="margin:2px 0"><a href="RedesignHubSystem.dc.html" style="color:var(--a2)">HubSystem</a> S8 hosts without a side panel</li><li style="margin:2px 0"><a href="RedesignModelsSystem.dc.html" style="color:var(--a2)">ModelsSystem</a> M13 hosts · M14 host settings dialog, resident list</li><li style="margin:2px 0"><a href="RedesignTokens.dc.html" style="color:var(--a2)">Tokens</a> 5.1–5.3 type roles, radii, sizes, state and kind colours (applied here)</li></ul></section>
 
@@ -344,9 +435,171 @@ main button,aside button{box-shadow:inset 0 1px 0 rgba(255,255,255,.1),inset 0 -
 
 </div>
 </div>
+<!-- plan 83 · Add a machine (A1-A9) -->
+<section class="am" aria-label="Add a machine frames">
+<div class="top"><h1>Hosts: add a machine</h1><span class="note">alpha.18 row 6 · plan 83 · <span class="q">"curious how man i manually add host?"</span></span><select aria-label="Theme" onchange="{{setTheme}}"><option>forest</option><option>ocean</option><option>aubergine</option><option>espresso</option><option>oxblood</option><option>indigo</option><option>parchment</option></select></div>
+
+<!-- A1 -->
+<section class="frame" aria-label="Hosts"><h2 class="fh"><span class="fn">A1</span>Hosts</h2>
+<p class="note"><span class="nwt">NEW</span> Add a machine, top right. A card shows its label, the id small beside it. An added machine waits until its first runner reports.</p>
+<div class="hc" style="background:var(--p0);border-radius:34px 34px 34px 14px;padding:4px 20px 20px">
+<div class="phd"><h1>Hosts</h1><span class="chip sm">Running 1</span><span class="chip sm">Queued 0</span><button class="i" aria-label="More information">i</button><span class="grow"></span><button class="key">Add a machine</button></div>
+<div class="hcs">
+<section class="hc" aria-label="JarvisLabs gcp">
+<div class="hh"><span aria-hidden="true" class="hico" style="background:linear-gradient(155deg,#7af5d6,#12967f)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"></rect><rect x="3" y="14" width="18" height="6" rx="1.5"></rect><path d="M7 7h.01M7 17h.01"></path></svg></span>
+<div class="hn"><span><h2>JarvisLabs</h2><span class="id">gcp</span></span><span class="mono">Linux · CUDA · native</span></div>
+<span class="tag run"><span class="dot"></span>Running</span><button class="mo" aria-label="More for gcp">⋯</button></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div class="row"><span>Memory</span><span>41.0 of 94 GB</span></div><div class="bar" role="meter" aria-label="Memory used"><span style="width:44%;background:var(--a1)"></span></div></div>
+</section>
+<section class="hc" aria-label="mac">
+<div class="hh"><span aria-hidden="true" class="hico" style="background:linear-gradient(155deg,#c9ced9,#5b6478)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M8 20h8M12 16v4"></path></svg></span>
+<div class="hn"><span><h2>mac</h2></span><span class="mono">Apple Silicon · Metal · native</span></div>
+<span class="tag"><span class="dot" style="background:var(--t2);box-shadow:none"></span>Idle</span><button class="mo" aria-label="More for mac">⋯</button></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div class="row"><span>Memory</span><span>12.4 of 52 GB</span></div><div class="bar" role="meter" aria-label="Memory used"><span style="width:24%;background:var(--a1)"></span></div></div>
+</section>
+<section class="hc" aria-label="Lab box lab, waiting">
+<div class="hh"><span aria-hidden="true" class="hico" style="background:linear-gradient(155deg,#7af5d6,#12967f);filter:saturate(.4)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="1.5"></rect><rect x="3" y="14" width="18" height="6" rx="1.5"></rect><path d="M7 7h.01M7 17h.01"></path></svg></span>
+<div class="hn"><span><h2>Lab box</h2><span class="id">lab</span></span><span class="mono">Tunnel</span></div>
+<span class="tag wait"><span class="dot"></span>Waiting</span><button class="mo" aria-label="More for lab">⋯</button></div>
+<div class="ln2"><span class="mono">Expires in 52 min</span><span class="grow"></span><button class="chip sm">Copy command</button></div>
+</section>
+</div>
+</div>
+</section>
+
+<!-- A2 -->
+<section class="frame" aria-label="Name"><h2 class="fh"><span class="fn">A2</span>Name</h2>
+<p class="note"><span class="nwt">NEW</span> Name is the id: lower-case, fixed. Link chip in the foot: Tunnel (default) asks SSH and port, Direct an address.</p>
+<div class="row2">
+<figure class="sc"><figcaption>A2A · TUNNEL</figcaption>
+<div class="dlg" role="dialog" aria-label="Add a machine">
+<div class="dh"><h2>Add a machine</h2><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="fl"><label for="am-n1">Name</label><input id="am-n1" class="in m" value="lab"></div>
+<div class="fl"><label for="am-l1">Label</label><input id="am-l1" class="in" value="Lab box" placeholder="Optional"></div>
+<div class="two"><div class="fl"><label for="am-s1">SSH</label><input id="am-s1" class="in m" value="ali@203.0.113.7"></div><div class="fl"><label for="am-p1">Port</label><input id="am-p1" class="in m" value="22"></div></div>
+<div class="ft"><button class="cp" aria-haspopup="dialog" aria-expanded="false"><small>Link</small><b>Tunnel</b></button><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Make command</button></div>
+</div></figure>
+<figure class="sc"><figcaption>A2B · DIRECT · NAME TAKEN</figcaption>
+<div class="dlg" role="dialog" aria-label="Add a machine">
+<div class="dh"><h2>Add a machine</h2><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="fl"><label for="am-n2">Name</label><input id="am-n2" class="in m err" value="gcp" aria-invalid="true" aria-describedby="am-e2"><span id="am-e2" class="er">Name taken</span></div>
+<div class="fl"><label for="am-l2">Label</label><input id="am-l2" class="in" value="" placeholder="Optional"></div>
+<div class="fl"><label for="am-a2">Address</label><input id="am-a2" class="in m" value="100.64.0.7"></div>
+<div class="ft"><div class="cpop" role="dialog" aria-label="Link"><span class="op"><span class="tick"></span>Tunnel</span><span class="op on"><span class="tick">✓</span>Direct</span></div><button class="cp" aria-haspopup="dialog" aria-expanded="true"><small>Link</small><b>Direct</b></button><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Make command</button></div>
+</div></figure>
+</div>
+</section>
+
+<!-- A3 -->
+<section class="frame" aria-label="Command"><h2 class="fh"><span class="fn">A3</span>Command</h2>
+<p class="note"><span class="nwt">NEW</span> Step 2. One command for Linux and WSL2. Tunnel adds the line for this machine. Shown once; Copy command makes a new one.</p>
+<div class="row2">
+<figure class="sc"><figcaption>A3A · TUNNEL</figcaption>
+<div class="dlg" role="dialog" aria-label="Add a machine">
+<div class="dh"><h2>Add a machine</h2><span class="id">lab</span><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="fl"><span class="cmdh">On lab<span class="tag">Linux · WSL2</span></span><div class="cmd"><code>git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host hj_Q2xrYk9mZ3RhUnZ1aXhQb2tmNnlB.lab.9f3c…e71a</code><button class="chip sm">Copy</button></div></div>
+<div class="fl"><span class="cmdh">On this machine</span><div class="cmd"><code>.tools/gpu-host-tunnel start ali@203.0.113.7 22</code><button class="chip sm">Copy</button></div></div>
+<div class="js" role="status"><span class="spin" aria-hidden="true"></span>Waiting for the machine…</div>
+<div class="ft"><span class="st">Expires in 59 min</span><span class="grow"></span><button class="key">Done</button></div>
+</div></figure>
+<figure class="sc"><figcaption>A3B · DIRECT</figcaption>
+<div class="dlg" role="dialog" aria-label="Add a machine">
+<div class="dh"><h2>Add a machine</h2><span class="id">lab</span><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="fl"><span class="cmdh">On lab<span class="tag">Linux · WSL2</span></span><div class="cmd"><code>git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host --stack 100.64.0.7 hj_Q2xrYk9mZ3RhUnZ1aXhQb2tmNnlB.lab.9f3c…e71a</code><button class="chip sm">Copy</button></div></div>
+<div class="js" role="status"><span class="spin" aria-hidden="true"></span>Waiting for the machine…</div>
+<div class="ft"><span class="st">Expires in 59 min</span><span class="grow"></span><button class="key">Done</button></div>
+</div></figure>
+</div>
+</section>
+
+<!-- A4 -->
+<section class="frame" aria-label="Joining, Connected"><h2 class="fh"><span class="fn">A4</span>Joining → Connected</h2>
+<p class="note"><span class="nwt">NEW</span> The status line only; the commands above it stay. Joining: token used. Connected: its first runner reported.</p>
+<div class="row2">
+<figure class="sc"><figcaption>A4A · JOINING</figcaption>
+<div class="dlg" style="padding-top:14px"><div class="js" role="status"><span class="spin" aria-hidden="true"></span>Joining…</div>
+<div class="ft"><span class="grow"></span><button class="key">Done</button></div></div></figure>
+<figure class="sc"><figcaption>A4B · CONNECTED</figcaption>
+<div class="dlg" style="padding-top:14px"><div class="js ok" role="status"><span class="ck" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span><b>Connected</b><span class="mono">NVIDIA RTX PRO 6000 · 96 GB</span></div>
+<div class="ft"><span class="grow"></span><button class="key">Done</button></div></div></figure>
+</div>
+</section>
+
+<!-- A5 -->
+<section class="frame" aria-label="Expired"><h2 class="fh"><span class="fn">A5</span>Expired</h2>
+<p class="note"><span class="nwt">NEW</span> 1 h unused. New command makes a new token; the old one is void.</p>
+<div class="dlg" role="dialog" aria-label="Add a machine">
+<div class="dh"><h2>Add a machine</h2><span class="id">lab</span><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="fl"><span class="cmdh">On lab<span class="tag">Linux · WSL2</span></span><div class="cmd off"><code>git clone -b v0.1.0-alpha.18 https://github.com/janishar/helmstudio &amp;&amp; cd helmstudio &amp;&amp; .tools/join-host hj_Q2xr…e71a</code></div></div>
+<div class="js bad" role="status"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Command expired</div>
+<div class="ft"><span class="grow"></span><button class="ghost">Close</button><button class="key">New command</button></div>
+</div>
+</section>
+
+<!-- A6 -->
+<section class="frame" aria-label="Row menu"><h2 class="fh"><span class="fn">A6</span>Row menu</h2>
+<p class="note"><span class="nwt">NEW</span> Right-click or ⋯ on a card. Shared menu; today's rows stay. A make-secrets host: no Copy command, Remove greyed.</p>
+<div class="row2">
+<figure class="sc"><figcaption>A6A · ADDED IN THE APP</figcaption>
+<div class="cm" role="menu" aria-label="Lab box"><span class="hd">Lab box · lab</span>
+<button type="button" class="mi" role="menuitem"><span class="lb">Settings…</span></button>
+<button type="button" class="mi" role="menuitem"><span class="lb">Rename…<i class="nw">new</i></span></button>
+<button type="button" class="mi on" role="menuitem"><span class="lb">Copy command<i class="nw">new</i></span></button>
+<span class="sep" role="separator"></span>
+<button type="button" class="mi danger" role="menuitem" aria-disabled="true"><span class="lb">Unload all…</span><span class="why">Offline</span></button>
+<button type="button" class="mi danger" role="menuitem" aria-disabled="true"><span class="lb">Evict all…</span><span class="why">Offline</span></button>
+<button type="button" class="mi danger" role="menuitem"><span class="lb">Remove…<i class="nw">new</i></span></button>
+</div></figure>
+<figure class="sc"><figcaption>A6B · SET IN MAKE-SECRETS</figcaption>
+<div class="cm" role="menu" aria-label="JarvisLabs" style="width:280px"><span class="hd">JarvisLabs · gcp</span>
+<button type="button" class="mi" role="menuitem"><span class="lb">Settings…</span></button>
+<button type="button" class="mi" role="menuitem"><span class="lb">Rename…<i class="nw">new</i></span></button>
+<span class="sep" role="separator"></span>
+<button type="button" class="mi danger" role="menuitem"><span class="lb">Unload all…</span></button>
+<button type="button" class="mi danger" role="menuitem"><span class="lb">Evict all…</span></button>
+<button type="button" class="mi danger" role="menuitem" aria-disabled="true"><span class="lb">Remove…<i class="nw">new</i></span><span class="why">Set in make-secrets</span></button>
+</div></figure>
+</div>
+</section>
+
+<!-- A7 -->
+<section class="frame" aria-label="Rename"><h2 class="fh"><span class="fn">A7</span>Rename</h2>
+<p class="note"><span class="nwt">NEW</span> The label only; shown in Hosts, Models and run details. The id stays.</p>
+<div class="dlg" role="dialog" aria-label="Rename host" style="width:400px">
+<div class="dh"><h2>Rename host</h2><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="two" style="grid-template-columns:96px minmax(0,1fr)"><div class="fl"><label for="am-ri">Id</label><input id="am-ri" class="in m" value="gcp" readonly></div><div class="fl"><label for="am-rl">Label</label><input id="am-rl" class="in" value="JarvisLabs"></div></div>
+<div class="ft"><span class="grow"></span><button class="ghost">Cancel</button><button class="key">Save</button></div>
+</div>
+</section>
+
+<!-- A8 -->
+<section class="frame" aria-label="Remove confirm"><h2 class="fh"><span class="fn">A8</span>Remove confirm</h2>
+<p class="note"><span class="nwt">NEW</span> Immediate: its runners are cut off; a run it held is retried once elsewhere.</p>
+<div class="dlg" role="alertdialog" aria-label="Remove lab?" style="width:420px">
+<div class="dh"><h2>Remove lab?</h2><button class="xb" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<p style="margin:0;font-size:13px">Its login and storage key stop now.</p>
+<div class="ft"><span class="grow"></span><button class="ghost">Cancel</button><button class="danger">Remove</button></div>
+</div>
+</section>
+
+<!-- A9 -->
+<section class="frame" aria-label="Plan points"><h2 class="fh"><span class="fn">A9</span>Plan points</h2>
+<p class="note">Plan 83's open points, each with its default.</p>
+<ol class="nl">
+<li><b>Token life:</b> single use, expires in 1 h. Default 1 h.</li>
+<li><b>Link:</b> Tunnel and Direct both in the dialog. Default both, Tunnel picked.</li>
+<li><b>The command clones the repo</b> from GitHub at the release tag; models come later from the app. Default yes; the Mac app's stack shows the same command.</li>
+<li><b>A second Mac as a host</b> (MLX): not in this row. Default NVIDIA Linux and WSL2 only.</li>
+<li><b>One shared <span class="mono">HOSTS</span> account</b> for app hosts: one connection cap for all of them (64); per-user limits stay. Default shared.</li>
+<li><b>make-secrets hosts</b> (<span class="mono">gcp</span>, <span class="mono">fakeb</span>, release <span class="mono">gpu</span>) stay as they are, no migration. Default keep.</li>
+<li><b>Remove cuts off at once</b> (a narrow system-account user for studio). Default yes; else at the next reconnect.</li>
+<li><b>Label vs name:</b> the name is the id and never changes; Rename edits the label shown everywhere. Default yes.</li>
+</ol>
+</section>
+</section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":960}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"forest","options":["forest","ocean","aubergine","espresso","oxblood","indigo","parchment"]},"$preview":{"width":1440,"height":4200}}'>
 class Component extends DCLogic {
 state = { theme: null };
 renderVals() {

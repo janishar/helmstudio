@@ -199,3 +199,17 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). Each component page touched by the
   RedesignTimelinePipelinesDeep T1c. See ExportDialog.
 - ExportDialog: Save to, a Gallery · Download Seg in the foot; Download's done state "Downloaded" with Again and
   Close (T1c-e); with an Upscale, "Upscales cleared after download" under the Seg (T1c-f).
+
+## Plan 83 (for approval)
+
+- Add a machine (docs/mock/Hosts.dc.html A1–A8): Hosts' PageHeader gets the 40px key "Add a machine"; a host card
+  shows its label with the id beside it (mono 12 `t2`), and an added host's Waiting tag (`warn` dot) with "Expires in
+  N min" and Copy command. See Modal, ContextMenu.
+- **Command block** (`cmd`): a label line (12 `t2`, an OS `tag` beside it), then the command in mono 12/18 `t1`, wrapping
+  anywhere, selectable, on `in` with an inset shadow, `radius-field`, 10px padding; Copy (`chip sm`) at its top right.
+  Expired: the text `t2`, struck through, no Copy.
+- **Join status line** (`js`): 40px, `s1`, 12px radius, 13px: a spinner (14px ring, `a1` arc) and "Waiting for the
+  machine…" or "Joining…"; Connected: an 18px `a1` check disc, **Connected**, the GPU in mono; Expired in `bad` with a
+  clock glyph, the foot's key "New command".
+- Host card menu adds Rename… (label only; id read-only beside it), Copy command (added hosts), Remove… (danger;
+  greyed "Set in make-secrets" on a config host); Remove's confirm "Remove lab?" with one line and a danger Remove.
