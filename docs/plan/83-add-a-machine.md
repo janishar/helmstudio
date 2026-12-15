@@ -326,8 +326,9 @@ For the next builders:
 - A machine still waiting has its own card; its menu greys Settings…, Unload all…, Evict all… "Offline" (board A6A
   and ContextMenus frame 38 match). Rename is the A7 dialog (blank label = none).
 - Label shown in place of the id: Hosts cards and menus, Models (Host select, host chips), a take's Host row (Gallery
-  panel, What went in), through `useHostLabel` on the shared hosts poll (no extra reads). Left open: estimate and plan
-  lines (Magic, Timeline, Upscale "· <host>") still show the id.
+  panel, What went in), and the estimate and plan lines (Magic's block estimate, Send and Morph, the Timeline
+  export's Runs on, Upscale's and Revoice's running line), through `useHostLabel` on the shared hosts poll (no extra
+  reads).
 
 **Steps 3-4, stack, studio, runner, join-host, tools (2026-12-15).** Decisions:
 - **Secrets.** `nats_callout_seed` + `nats_callout_issuer` are made without Go (OpenSSL Ed25519, nkey encoded in awk;

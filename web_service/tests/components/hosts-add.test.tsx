@@ -272,3 +272,27 @@ describe("the Link popup", () => {
     await waitFor(() => expect(setLink).toHaveBeenLastCalledWith(null));
   });
 });
+
+describe("the label in estimate lines", () => {
+  it("a Magic estimate names the host by its label, on the shared hosts poll", async () => {
+    vi.doMock("@/components/magic/magic.css", () => ({}));
+    const { EstimateLine } = await import("@/components/magic/request");
+    const { useHosts } = await import("@/components/create/memory-chip");
+    const { emptyDoc } = await import("@/lib/magic-fixture");
+    stack({ hosts: [...mac, labLive] });
+    const Poll = () => (useHosts(), null);
+    render(
+      <>
+        <Poll />
+        <EstimateLine
+          est={{ seconds: 60, host: "lab", source: "yours" }}
+          block={{ kind: "image", length: null, request: {} } as never}
+          doc={emptyDoc()}
+        />
+      </>,
+    );
+    await waitFor(() =>
+      expect(document.querySelector(".est")!.textContent).toContain(" · Lab box"),
+    );
+  });
+});
