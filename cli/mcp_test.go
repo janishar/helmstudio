@@ -125,7 +125,7 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 			t.Errorf("%s: annotations %+v, catalog read_only %v destructive %v", name, a, ct.ReadOnly, ct.Destructive)
 		}
 	}
-	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora", "clear_caches"} {
+	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora", "clear_caches", "manage_hosts"} {
 		if a := got[name].Annotations; a.ReadOnlyHint || !*a.DestructiveHint {
 			t.Errorf("%s: not destructive: %+v", name, a)
 		}

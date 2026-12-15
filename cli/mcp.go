@@ -448,6 +448,7 @@ func (s *mcpServer) handlers() map[string]toolFunc {
 	}
 	maps.Copy(h, s.magicHandlers())
 	maps.Copy(h, s.mixerHandlers()) // API 1.148
+	maps.Copy(h, s.hostsHandlers()) // API 1.173
 	maps.Copy(h, s.createHandlers())
 	return h
 }
