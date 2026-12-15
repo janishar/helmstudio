@@ -40,6 +40,8 @@ REDACTED = {
     "machine",
     "device",  # API 1.18: the device and, cuda only, host RAM
     "host_ram",
+    "label",  # API 1.173: the host's label and how it was added
+    "added",
 }
 
 
