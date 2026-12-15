@@ -110,7 +110,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   input), MIDI and virtual instruments, time-stretch and pitch-shift a clip on its own, sidechain (the kick ducks the
   bass), third-party effect plugins.
 
-- **Moved to alpha.18 row 11 (2026-12-15).** **Flat option for every theme** (owner, 2026-12-08: "can we do this way have a flat option that modifies all existing
+- **Flat option for every theme** (moved to alpha.18 and back, owner 2026-12-15: "move 11 back to backlog") (owner, 2026-12-08: "can we do this way have a flat option that modifies all existing
   ones?", then "add in backlog"): Settings › Appearance gets Flat | Depth; Flat turns off gradients, shine, glows and
   shadows on any of the 7 themes (surfaces and 1 px lines only), no new themes. Board: docs/mock/ThemeOptions.dc.html
   frame G (frames A-F, six flat dark and white themes, were the options before this). About a day: the hard-coded
@@ -133,7 +133,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   what "similar" means (same subject, or same shot), groups beside stacks or replacing them, the place in view or the
   whole Gallery, and Omni 30B or 3B.
 
-- **Moved to alpha.18 row 13 (2026-12-15).** **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
+- **Moved to alpha.18 row 12 (2026-12-15).** **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
   step, with sound and a scrubber, as the TextToVideo board draws. Needs the runner to send preview clips (contract and
   runner change) and costs a little GPU time per step.
 
@@ -281,7 +281,7 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   once and the transformer stays loaded. About 24 h. Gain mostly MiniMax H3 Image (~42 s a picture, ~30 %); LTX small;
   H3 video nothing after int8 (plan 71). Pick up with plan 74's defaults.
 
-## Sync the claude.ai artifacts · **moved to alpha.18 row 14** (2026-12-15) (owner, 2026-12-11: "add a backlog to upadte the artifact")
+## Sync the claude.ai artifacts · **moved to alpha.18 row 13** (2026-12-15) (owner, 2026-12-11: "add a backlog to upadte the artifact")
 
 - The repo copies are the source now (CLAUDE.md "Design system"); the claude.ai Design System
   (https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) and the boards canvas
@@ -304,7 +304,7 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   the full licence (it is in Lightricks/LTX-2.5's model card, no LICENSE file). Alternative noted: ask dgrauet for public
   access to dgrauet/ltx-2.5-mlx-q8 (same author as our MLX code; its layout needs a loader path).
 
-## Waveform look: Wave (Audacity-style) and Bars · **moved to alpha.18 row 12** (2026-12-15) (owner, 2026-12-11: "okay move this to backlog")
+## Waveform look: Wave (Audacity-style) and Bars · **moved to alpha.18 row 11** (2026-12-15) (owner, 2026-12-11: "okay move this to backlog")
 
 - Planned in [plan 76](plan/76-waveform-look.md) with board docs/mock/WaveformLook.dc.html (W1-W5; was alpha.15 row 4):
   a per-device setting, Wave the default (owner: "current and audacity version only, audacity default"): signed min to
