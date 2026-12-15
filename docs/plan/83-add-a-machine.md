@@ -367,4 +367,15 @@ For the next builders:
 - `manage_hosts.ssh.port` lost its `default: 22`: the MCP SDK filled in an `ssh` object without `target`.
 
 Left open: tunnel joins on a dev stack need `STACK_TLS=on` (as GPU hosts did); IPv6 link addresses not supported;
-SeaweedFS logs a harmless "no signing key for STS"; the Mac app forwarder was not run against a real VM.
+SeaweedFS logs a harmless "no signing key for STS"; the Mac app forwarder was not run against a real VM; after a
+studio restart within the hour a removed host may still list as offline until its hosts key ages out (the name is
+free: `removed_hosts`). Backlog: the runner permissions on KV `cancels` and `host_settings` consumers
+(`$JS.API.CONSUMER.CREATE.KV_cancels.>`, `…INFO/DELETE.KV_host_settings.>`) are wider than one host's own keys, in
+make-secrets' `user_block` and so in the callout's copy (pre-existing; review 2026-12-15, not changed here).
+
+**Review 2 fixes (2026-12-15).** Make-secrets writes `config_hosts` (studio `STUDIO_CONFIG_HOSTS_FILE`): those names
+are never taken by Add (409) and Command/Remove refuse them; a join refused for its machine kind or hostname frees its
+token's claim (the right machine can still use the command); a failed re-join keeps the old S3 key and NATS
+passwords (Rotate makes the new key first, drops the old ones after the save); `removed_hosts` (migration 00100)
+keeps a removed name free across a restart; `manage_hosts` checks the name before the path; the runner policy gains
+`s3:ListBucketMultipartUploads` on the bucket (storage.py leftovers()).
