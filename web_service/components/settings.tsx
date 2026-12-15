@@ -11,6 +11,8 @@ import { ErrorNote, Modal, PageHeader } from "@/components/kit";
 import { useUser } from "@/components/shell";
 import type { S } from "@/lib/api";
 import { THEMES } from "@/lib/themes";
+import { setWaveLook, useWaveLook, type WaveLook } from "@/lib/hydrated";
+import { wavePaths, type Col } from "@/lib/timeline-detail";
 
 type MemoryItem = S<"AssistantMemoryItem">;
 
@@ -95,7 +97,7 @@ export function AccountSection() {
   );
 }
 
-/** Appearance: the themes, applied at once on this device. */
+/** Appearance: the themes and the waveform look, applied at once on this device. */
 export function AppearanceSection() {
   return (
     <div className="flex flex-col gap-4">
@@ -185,7 +187,83 @@ function Appearance() {
           })}
         </div>
       </fieldset>
+      <WaveCards />
     </section>
+  );
+}
+
+/** A sample sound for the Waveform cards (220 columns; 40 bars). */
+const SAMPLE: Col[] = Array.from({ length: 220 }, (_, i) => {
+  const e = 0.25 + 0.6 * Math.abs(Math.sin(i / 23)) * (0.65 + 0.35 * Math.sin(i / 5.3));
+  return [-e * (0.8 + 0.2 * Math.cos(i / 3.1)), e, e * 0.55];
+});
+const SAMPLE_WAVE = wavePaths(SAMPLE, 100, 48);
+const SAMPLE_BARS = Array.from({ length: 40 }, (_, i) => Math.round(SAMPLE[i * 5 + 2][1] * 94));
+
+/** Waveform (plan 76, WaveformLook W1): Wave (the default) or Bars, each card painted in its look; applies at once
+ * on this device. */
+function WaveCards() {
+  const look = useWaveLook();
+  const looks: [WaveLook, string][] = [
+    ["wave", "Wave"],
+    ["bars", "Bars"],
+  ];
+  return (
+    <fieldset className="m-0 min-w-0 border-0 p-0">
+      <legend className="label pb-2.5">Waveform · this device</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+        {looks.map(([id, name]) => (
+          <label
+            key={id}
+            className="group relative flex cursor-pointer flex-col gap-2 rounded-[16px_16px_16px_6px] bg-s2 px-2 pt-2 pb-2.5 has-checked:shadow-[inset_0_0_0_2px_var(--a1)] has-focus-visible:outline-2 has-focus-visible:outline-offset-3 has-focus-visible:outline-t1"
+          >
+            <input
+              type="radio"
+              name="wave"
+              value={id}
+              checked={look === id}
+              onChange={() => setWaveLook(id)}
+              className="absolute m-0 h-px w-px opacity-0"
+            />
+            <span
+              aria-hidden
+              className="flex aspect-[16/8] overflow-hidden rounded-[10px_10px_10px_4px] bg-ground p-2 shadow-[inset_0_0_0_1px_rgba(255,255,255,.06)] sm:aspect-[16/10]"
+            >
+              {id === "wave" ? (
+                <svg
+                  viewBox="0 0 220 100"
+                  preserveAspectRatio="none"
+                  shapeRendering="crispEdges"
+                  className="block h-full flex-1 rounded-xl bg-s1"
+                >
+                  <path d={SAMPLE_WAVE[0]} fill="color-mix(in srgb, var(--a2) 60%, #000)" />
+                  <path d={SAMPLE_WAVE[1]} fill="color-mix(in srgb, var(--a2) 70%, #fff)" />
+                </svg>
+              ) : (
+                <span className="flex h-full flex-1 items-center gap-[2px] rounded-xl bg-s1 px-[2px]">
+                  {SAMPLE_BARS.map((h, i) => (
+                    <span
+                      key={i}
+                      className="min-w-[2px] flex-1 rounded-[2px] bg-a2"
+                      style={{ height: `${h}%` }}
+                    />
+                  ))}
+                </span>
+              )}
+            </span>
+            <span className="flex items-center gap-1.5 px-0.5 text-[13px] font-medium">
+              {name}
+              <span
+                aria-hidden
+                className="ml-auto hidden size-[18px] place-items-center rounded-full bg-a1 text-on1 group-has-checked:grid"
+              >
+                <Check size={12} strokeWidth={3} />
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

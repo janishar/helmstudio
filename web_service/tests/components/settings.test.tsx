@@ -7,6 +7,7 @@ import { AppShell } from "@/components/shell";
 import { SettingsNav } from "@/components/hub";
 import { AccountSection, AppearanceSection } from "@/components/settings";
 import { settingsHref } from "@/lib/settings-tabs";
+import { useWaveLook } from "@/lib/hydrated";
 import type { S } from "@/lib/api";
 import { answer } from "./helpers";
 
@@ -168,7 +169,9 @@ describe("account", () => {
 describe("appearance", () => {
   it("lists the seven themes as radios and applies one at once", () => {
     render(<AppShell user={admin}>{<AppearanceSection />}</AppShell>);
-    const radios = screen.getAllByRole("radio") as HTMLInputElement[];
+    const radios = within(screen.getByRole("group", { name: "Theme · this device" })).getAllByRole(
+      "radio",
+    ) as HTMLInputElement[];
     expect(radios.map((r) => r.value)).toEqual([
       "forest",
       "ocean",
@@ -181,5 +184,30 @@ describe("appearance", () => {
     expect(radios[0].checked).toBe(true);
     fireEvent.click(screen.getByLabelText(/Deep ocean/));
     expect(theme.set).toHaveBeenCalledWith("ocean");
+  });
+
+  it("Waveform: Wave by default, Bars kept on this device and heard by every waveform (plan 76 W2)", () => {
+    localStorage.removeItem("hs-wave");
+    const Probe = () => <i data-testid="look">{useWaveLook()}</i>;
+    render(
+      <AppShell user={admin}>
+        <AppearanceSection />
+        <Probe />
+      </AppShell>,
+    );
+    const group = screen.getByRole("group", { name: "Waveform · this device" });
+    const radios = within(group).getAllByRole("radio") as HTMLInputElement[];
+    expect(radios.map((r) => [r.value, r.checked])).toEqual([
+      ["wave", true],
+      ["bars", false],
+    ]);
+    expect(screen.getByTestId("look").textContent).toBe("wave");
+    fireEvent.click(within(group).getByLabelText("Bars"));
+    expect(localStorage.getItem("hs-wave")).toBe("bars");
+    expect(screen.getByTestId("look").textContent).toBe("bars");
+    expect((within(group).getByLabelText("Bars") as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(within(group).getByLabelText("Wave"));
+    expect(screen.getByTestId("look").textContent).toBe("wave");
+    localStorage.removeItem("hs-wave");
   });
 });

@@ -3,7 +3,7 @@
 // MixerPlayhead): the ruler, the section pills, a lane per track with its stem-coloured clips drawn from the take's
 // real peaks, the automation lane under an open track, and the playhead. The playhead's place is one CSS variable
 // (`--ph`, px) the page's frame loop sets, so playing redraws nothing.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Repeat } from "lucide-react";
 import { MagnetIcon, useWheelZoom } from "@/components/timeline/tools";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -51,7 +51,8 @@ import {
   type Strip,
   type Track,
 } from "@/lib/mixer";
-import { followDetail, peakAt, peaksOf } from "@/lib/timeline-detail";
+import { followDetail, peakAt, peaksOf, waveAt, wavePaths } from "@/lib/timeline-detail";
+import { useWaveLook } from "@/lib/hydrated";
 import { zoomAbout } from "@/lib/timeline-tools";
 
 export const HEAD = 132;
@@ -481,8 +482,26 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
   const w = Math.max(2, (len - (off ? off.head - off.tail : 0)) * pps);
   const inAt = c.in + (off?.head ?? 0);
   const peaks = take ? peaksOf(c.take_id, take.url, take.duration_s) : null;
+  const look = useWaveLook();
+  // Wave (plan 76): a column a pixel (at most 4,000 a pill), white tones (peak 50%, RMS 92%)
+  const cw = Math.max(1, w / 4000);
+  const wave = useMemo(
+    () =>
+      peaks && look === "wave"
+        ? wavePaths(
+            Array.from({ length: Math.ceil(w / cw) }, (_, i) =>
+              waveAt(peaks, inAt + (i * cw) / pps, inAt + ((i + 1) * cw) / pps),
+            ),
+            PILL_H,
+            (PILL_H - 4) / 2,
+            0,
+            cw,
+          )
+        : null,
+    [peaks, look, inAt, w, pps, cw],
+  );
   const bars: string[] = [];
-  if (peaks)
+  if (peaks && !wave)
     for (let x = 1.5; x < w; x += 3.5) {
       const h = Math.max(1, peakAt(peaks, inAt + x / pps, inAt + (x + 3.5) / pps) * (PILL_H - 4));
       bars.push(
@@ -655,17 +674,32 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
           openMenu(e, { title: name, items: a.menu(a.sel.length > 1 && sel ? "selection" : c.id) });
         }}
       >
-        {d && (
+        {wave ? (
           <>
-            <svg width={w} height={PILL_H} aria-hidden>
-              <path d={d} stroke="rgba(255,255,255,.42)" strokeWidth={2} strokeLinecap="round" />
+            <svg width={w} height={PILL_H} aria-hidden opacity={0.55} shapeRendering="crispEdges">
+              <path d={wave[0]} fill="rgba(255,255,255,.5)" />
+              <path d={wave[1]} fill="rgba(255,255,255,.92)" />
             </svg>
             <span className="lit" aria-hidden>
-              <svg width={w} height={PILL_H}>
-                <path d={d} stroke="rgba(255,255,255,.8)" strokeWidth={2} strokeLinecap="round" />
+              <svg width={w} height={PILL_H} shapeRendering="crispEdges">
+                <path d={wave[0]} fill="rgba(255,255,255,.5)" />
+                <path d={wave[1]} fill="rgba(255,255,255,.92)" />
               </svg>
             </span>
           </>
+        ) : (
+          d && (
+            <>
+              <svg width={w} height={PILL_H} aria-hidden>
+                <path d={d} stroke="rgba(255,255,255,.42)" strokeWidth={2} strokeLinecap="round" />
+              </svg>
+              <span className="lit" aria-hidden>
+                <svg width={w} height={PILL_H}>
+                  <path d={d} stroke="rgba(255,255,255,.8)" strokeWidth={2} strokeLinecap="round" />
+                </svg>
+              </span>
+            </>
+          )
         )}
         {c.fade_in ? <span className="mx-fi in" style={{ width: c.fade_in * pps }} /> : null}
         {c.fade_out ? <span className="mx-fi out" style={{ width: c.fade_out * pps }} /> : null}
@@ -872,6 +906,24 @@ export function MiniWave({
 }) {
   const p = peaksOf(take, url, seconds);
   const n = 72;
+  const look = useWaveLook();
+  if (p && look === "wave") {
+    // Wave (plan 76): n × 4 columns in a1's tones, as tall as the span's loudest
+    const N = n * 4;
+    const cols = Array.from({ length: N }, (_, i) =>
+      waveAt(p, from + ((to - from) * i) / N, from + ((to - from) * (i + 1)) / N),
+    );
+    const top = Math.max(0.01, ...cols.map(([lo, hi]) => Math.max(-lo, hi)));
+    const [peak, rms] = wavePaths(cols, 48, 22 / top);
+    return (
+      <div className="mx-wv" aria-hidden>
+        <svg viewBox={`0 0 ${N} 48`} preserveAspectRatio="none" shapeRendering="crispEdges">
+          <path d={peak} fill="color-mix(in srgb, var(--a1) 60%, #000)" />
+          <path d={rms} fill="color-mix(in srgb, var(--a1) 70%, #fff)" />
+        </svg>
+      </div>
+    );
+  }
   const hs = p
     ? Array.from({ length: n }, (_, i) =>
         peakAt(p, from + ((to - from) * i) / n, from + ((to - from) * (i + 1)) / n),

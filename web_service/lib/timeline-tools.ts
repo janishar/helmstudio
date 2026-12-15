@@ -411,6 +411,17 @@ export function wheelZoom(deltaY: number, deltaMode = 0): number {
   return px < 0 ? 1.25 : 0.8;
 }
 
+/** The stage player's zoom (plan 76 §6): ×1 (fit) up to one 8 ms bucket a column of `width` px, at least ×1. */
+export const playerZoomMax = (len: number, width: number) =>
+  width > 0 && len > 0 ? Math.max(1, len / (0.008 * width)) : 1;
+
+/** The player's time-to-x map: `t` of a `len` s take at px on a waveform `full` px wide (the view × the zoom). */
+export const timeX = (t: number, len: number, full: number) => (len > 0 ? (t / len) * full : 0);
+
+/** The scrollLeft that keeps `t` at the middle of a `width` px view at `zoom`, stopped at both ends (§6 Follow). */
+export const followScroll = (t: number, len: number, width: number, zoom: number) =>
+  Math.max(0, Math.min(width * zoom - width, timeX(t, len, width * zoom) - width / 2));
+
 /** Ruler ticks (§27.4; the board's rulers): the first step with room, frames (≥ 40 px: a frame number fits) then
  * 1 s … 10 min (≥ 70 px: the board's 2 s ruler sits at 79 px, its fit ruler steps 30 s at 73 px). */
 const FRAME_STEPS = [1, 2, 5, 10];

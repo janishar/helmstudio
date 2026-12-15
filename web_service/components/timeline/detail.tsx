@@ -6,13 +6,25 @@
 import { useEffect, useRef, useState } from "react";
 import { Grid } from "@/lib/timeline";
 import { bucketFrame, rulerTicks, tileWidth } from "@/lib/timeline-tools";
-import { followDetail, peakAt, peaksOf, poster, tile, unwant, want } from "@/lib/timeline-detail";
+import {
+  drawWave,
+  followDetail,
+  peakAt,
+  peaksOf,
+  poster,
+  tile,
+  unwant,
+  waveAt,
+  want,
+  type Col,
+} from "@/lib/timeline-detail";
+import { useWaveLook } from "@/lib/hydrated";
 
 type Win = [number, number];
 const laidOut = (w: Win) => Number.isFinite(w[0]);
 
 /** A canvas `w` × `h` CSS px, sharp on this screen; its 2d context (null: none, e.g. a test's DOM). */
-function paint(c: HTMLCanvasElement, w: number, h: number) {
+export function paint(c: HTMLCanvasElement, w: number, h: number) {
   const r = window.devicePixelRatio || 1;
   c.width = Math.max(1, Math.round(w * r));
   c.height = Math.round(h * r);
@@ -22,7 +34,8 @@ function paint(c: HTMLCanvasElement, w: number, h: number) {
   x?.setTransform(r, 0, 0, r, 0, 0);
   return x;
 }
-const css = (el: Element, name: string) => getComputedStyle(el).getPropertyValue(name).trim();
+export const css = (el: Element, name: string) =>
+  getComputedStyle(el).getPropertyValue(name).trim();
 
 /** The ruler (the board's 22 px `.ru`): a tick per step with its label, 4 minors between seconds' steps. */
 export function RulerCanvas({
@@ -170,8 +183,9 @@ function cover(
   x.drawImage(im, (iw - sw) / 2, (ih - sh) / 2, sw, sh, dx, dy, dw, dh);
 }
 
-/** An audio clip's waveform (the board's `.wv`: a 2 px bar every 4 px, the loudest |x| under it, centred), more
- * columns of sound as it zooms; until the peaks come (or never: too long, undecodable) `fallback` shows. */
+/** An audio clip's waveform, more columns of sound as it zooms: Wave (plan 76: a column a device pixel, min..max and
+ * RMS) or Bars (the board's `.wv`: a 2 px bar every 4 px, the loudest |x| under it, centred), in `color` (a token, `t2`
+ * on the Timeline) at 70%; until the peaks come (or never: too long, undecodable) `fallback` shows. */
 export function Waveform(p: {
   take: string;
   url?: string;
@@ -184,9 +198,12 @@ export function Waveform(p: {
   pps: number;
   win: Win;
   fallback?: React.ReactNode;
+  /** the colour's token (Magic's blocks: their kind's) */
+  color?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { take, url, duration, x0, w, h, src, pps, win } = p;
+  const { take, url, duration, x0, w, h, src, pps, win, color = "--t2" } = p;
+  const look = useWaveLook();
   const [left, width] = part(x0, w, win);
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -198,7 +215,16 @@ export function Waveform(p: {
       if (!pk || !c) return;
       const x = paint(c, width, h);
       if (!x) return;
-      x.strokeStyle = css(c, "--t2");
+      if (look === "wave") {
+        const r = window.devicePixelRatio || 1;
+        const cols: Col[] = Array.from({ length: Math.ceil(width * r) }, (_, i) => {
+          const a = src + (left + i / r) / pps;
+          return waveAt(pk, Math.max(0, a), a + 1 / (r * pps));
+        });
+        drawWave(x, cols, h, (h - 6) / 2, css(c, color), 1 / r, 0, 0.7);
+        return;
+      }
+      x.strokeStyle = css(c, color);
       x.globalAlpha = 0.7;
       x.lineWidth = 2;
       x.lineCap = "round";
@@ -214,7 +240,7 @@ export function Waveform(p: {
     };
     draw();
     return followDetail(draw);
-  }, [take, url, duration, x0, left, width, h, src, pps, win, ready]);
+  }, [take, url, duration, x0, left, width, h, src, pps, win, ready, look, color]);
   if (!laidOut(win) || width <= 0) return <>{p.fallback}</>;
   return (
     <>
