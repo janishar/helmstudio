@@ -25,8 +25,9 @@ export type Filter = {
   order?: "newest" | "oldest" | "starred" | "name" | "longest";
   /** API 1.126: one item per stack (the Stack toggle) */
   stack?: boolean;
-  /** API 1.139: one item per name group (the Names switch); sent instead of `stack` */
-  group?: "none" | "name";
+  /** API 1.139: one item per name group (the Names switch); (1.172) session: the takes by session, with `groups`. Sent
+   * instead of `stack` */
+  group?: "none" | "name" | "session";
   /** API 1.126: an opened stack, its members */
   stack_id?: string;
   /** API 1.139: an opened name stack, its members (the takes whose title stacks on this key) */
@@ -37,6 +38,10 @@ export type Filter = {
 export const STACK_KEY = "helm.gallery.stack";
 /** The Stack names switch's key (API 1.139: on by default, its off remembered per viewer; owner, 2026-12-06). */
 export const NAMES_KEY = "helm.gallery.names";
+/** View ▾ › Group: Session's key (API 1.172: off by default, remembered per viewer). */
+export const SESSIONS_KEY = "helm.gallery.sessions";
+/** The collapsed session headings, by session id ("none": No session), on this device (API 1.172). */
+export const COLLAPSED_KEY = "helm.gallery.collapsed";
 
 /** The list query for a filter, a search text and a page cursor: only what is set (a blank search is none). */
 export function takeQuery(f: Filter, q: string, cursor?: string | null) {
@@ -85,6 +90,35 @@ export const fits = (t: Take, f: Filter) =>
 export function appendPage(list: Take[], page: Take[]): Take[] {
   const ids = new Set(list.map((t) => t.id));
   return [...list, ...page.filter((t) => !ids.has(t.id))];
+}
+
+type Group = S<"TakeGroup">;
+/** A group's key: its session id, "none" for the takes with no session (API 1.172). */
+export const groupKey = (g: { session_id?: string | null }) => g.session_id ?? "none";
+
+/** A page's groups into the ones read before (API 1.172): a group read again takes its new count and title. */
+export function mergeGroups(old: Group[], page: Group[] = []): Group[] {
+  const by = new Map(old.map((g) => [groupKey(g), g]));
+  for (const g of page) by.set(groupKey(g), g);
+  return [...by.values()];
+}
+
+/** The takes by session (API 1.172), as the server orders them: a section per session in the order its first take
+ * comes (a new take on top brings its session up), No session last; a group not read yet counts 0. */
+export function sessionSections(takes: Take[], groups: Group[]) {
+  const by = new Map(groups.map((g) => [groupKey(g), g]));
+  const out = new Map<string, { key: string; group: Group; takes: Take[] }>();
+  for (const t of takes) {
+    const key = t.session_id ?? "none";
+    let s = out.get(key);
+    if (!s) {
+      const group = by.get(key) ?? { session_id: t.session_id ?? null, title: "", place: null, count: 0 };
+      out.set(key, (s = { key, group, takes: [] }));
+    }
+    s.takes.push(t);
+  }
+  const list = [...out.values()];
+  return [...list.filter((s) => s.key !== "none"), ...list.filter((s) => s.key === "none")];
 }
 
 /** A stack's tile when it stands for more than one take (API 1.126). */

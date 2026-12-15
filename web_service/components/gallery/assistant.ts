@@ -63,6 +63,9 @@ export type GalleryCtx = {
   /** API 1.139: the Stack names switch */
   byName?: boolean;
   setByName?: (on: boolean) => void;
+  /** API 1.172: View ▾ › Group: Session (wins over the others) */
+  bySession?: boolean;
+  setBySession?: (on: boolean) => void;
   batchTitle?: string;
   /** API 1.126: a place's title by its id */
   placeTitle?: (id: string) => string;
@@ -147,7 +150,7 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
       search: c.q,
       filters: { ...c.filter, order: undefined },
       stack: !!c.stacked,
-      group: c.byName ? "name" : "none",
+      group: c.bySession ? "session" : c.byName ? "name" : "none",
       sort: c.filter.order ?? "newest",
       selecting: c.selecting,
       selection: [...c.picked],
@@ -175,8 +178,8 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
       filter: ({ kind, source, starred, batch_id, stack, stack_id, place, group }) => {
         if (source !== undefined && !(String(source) in SOURCE))
           return failed(`Filter · source must be one of ${Object.keys(SOURCE).join(", ")}`);
-        if (group !== undefined && group !== "none" && group !== "name")
-          return failed("Filter · group must be none or name");
+        if (group !== undefined && group !== "none" && group !== "name" && group !== "session")
+          return failed("Filter · group must be none, name or session");
         const f: Filter = {
           ...(kind ? { kind: kind as Filter["kind"] } : {}),
           ...(source ? { source: source as Filter["source"] } : {}),
@@ -191,18 +194,32 @@ export function galleryTools(c: GalleryCtx): ScreenSpec {
         const on = stack === undefined ? wasStacked : !!stack;
         const wasNamed = !!c.byName;
         const named = group === undefined ? wasNamed : group === "name";
+        const wasSessions = !!c.bySession;
+        const sessions = group === undefined ? wasSessions : group === "session";
         c.setFilter(f);
         if (on !== wasStacked) c.setStacked?.(on);
         if (named !== wasNamed) c.setByName?.(named);
+        if (sessions !== wasSessions) c.setBySession?.(sessions);
         const w = [
           ...filterWords(f, c.batchTitle, c.placeTitle),
           ...(on !== wasStacked ? [on ? "Stacks on" : "Stacks off"] : []),
           ...(named !== wasNamed ? [named ? "Names on" : "Names off"] : []),
+          ...(sessions !== wasSessions ? [sessions ? "By session" : "Sessions off"] : []),
         ];
         return done(w.length ? `Filtered: ${w.join(" · ")}` : "Showing every take", {
           undo: {
-            undo: () => (c.setFilter(prev), c.setStacked?.(wasStacked), c.setByName?.(wasNamed)),
-            redo: () => (c.setFilter(f), c.setStacked?.(on), c.setByName?.(named)),
+            undo: () => (
+              c.setFilter(prev),
+              c.setStacked?.(wasStacked),
+              c.setByName?.(wasNamed),
+              c.setBySession?.(wasSessions)
+            ),
+            redo: () => (
+              c.setFilter(f),
+              c.setStacked?.(on),
+              c.setByName?.(named),
+              c.setBySession?.(sessions)
+            ),
           },
         });
       },
