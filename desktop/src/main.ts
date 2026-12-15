@@ -30,6 +30,7 @@ let fakeFail: string | null | undefined = process.env.HELMSTUDIO_FAKE_FAIL; // f
 const p = layout(home, res);
 const settings = loadSettings(p);
 rules.applyPorts(cfg, settings.ports); // 2c: the ports picked when another app held one
+rules.applyLink(cfg, settings.link); // plan 83: the direct link, if set
 const logFile = path.join(p.logs, 'app.log');
 const studioOrigin = () => new URL(cfg.studioUrl).origin;
 
@@ -877,6 +878,24 @@ ipcMain.handle('studio-choose-folder', async (e, current: unknown) => {
     buttonLabel: 'Choose',
   });
   return r.canceled ? null : tilde(r.filePaths[0], home);
+});
+// Plan 83: the Link chip's address (or null = off), from the studio page only: kept, then the stack restarts to use it
+// (the cert gets the address, Kong and storage listen on it, studio reports it); Later keeps it for the next start
+ipcMain.handle('studio-set-link', async (e, link: unknown) => {
+  if (!isStudio(e)) return { error: 'Not from the studio.' };
+  const error = stack.setLink(link);
+  if (error) return { error };
+  if (phase !== 'ready') return { later: true };
+  const { response } = await dialog.showMessageBox(studioWin!, {
+    message: 'Restart the stack now?',
+    detail: 'Running jobs stop.',
+    buttons: ['Restart now', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response !== 0) return { later: true };
+  restartWith('restart');
+  return { restart: true };
 });
 // ponytail: any existing local path the page names is shown; the host's folder list lives in studio, not here
 ipcMain.handle('studio-reveal', (e, p: unknown) => {

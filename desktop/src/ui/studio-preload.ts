@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('helmDesktop', {
   localHost: 'mac',
   chooseFolder: (current?: string | null) => ipcRenderer.invoke('studio-choose-folder', current == null ? undefined : String(current)),
   reveal: (p: string) => ipcRenderer.invoke('studio-reveal', String(p)),
+  // plan 83: the direct link (a LAN IP or a tailnet or .local name; null = off) -> {error?, later?, restart?}
+  setLink: (addr: string | null) => ipcRenderer.invoke('studio-set-link', addr == null ? null : String(addr)),
   // the studio's theme, so this app's own windows follow it (plan 62 HubSystem S12)
   setTheme: (theme: string) => ipcRenderer.send('studio-theme', String(theme)),
 });
