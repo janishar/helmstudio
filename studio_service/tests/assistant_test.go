@@ -731,6 +731,12 @@ func TestAssistantTools(t *testing.T) {
 	if got := result(ask(userA, id, "15", "search_takes", map[string]any{"name_key": "nothing like it"})); len(got["takes"].([]any)) != 0 {
 		t.Fatal(got)
 	}
+	// API 1.172: group=session lists the takes by session, with the page's groups
+	bySession := result(ask(userA, id, "16", "search_takes", map[string]any{"group": "session"}))
+	if groups, _ := bySession["groups"].([]any); len(bySession["takes"].([]any)) != 1 || len(groups) != 1 ||
+		groups[0].(map[string]any)["count"] != float64(1) {
+		t.Fatal(bySession)
+	}
 	if reply := ask(userA, id, "13", "search_takes", map[string]any{"group": "x"}); reply.Code == "" {
 		t.Fatal(reply) // the API refuses it (422), surfaced as a refused tool call
 	}

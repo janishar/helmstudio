@@ -279,6 +279,7 @@ describe("menu and press in the Gallery", () => {
           !/\*/.test(k) &&
           !k.startsWith("stack.") && // a stack's and a version's: gallery-stacks.test.tsx
           !k.startsWith("place.") && // a place's (in Filter): gallery-filters.test.tsx
+          !k.startsWith("session.") && // a session heading's: gallery-sessions.test.tsx
           ![
             "take.make_cover",
             "take.show_in_stack",

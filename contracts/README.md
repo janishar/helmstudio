@@ -1127,6 +1127,34 @@ A second, separate grouping: takes whose **names** are nearly the same show as o
 - **The Assistant and helm mcp**: `search_takes` takes `group` (`name`) and `name_key` (one name stack's members);
   the Gallery's `filter` action takes `group`.
 
+## Session groups (API 1.172; alpha.18 row 1, board docs/mock/GallerySessions.dc.html; owner 2026-12-14: "new feature in next alpha gallery group by the session"; normative)
+
+The Gallery's View ▾ › Group has a fourth choice, **Session**: a heading per session, its takes under it.
+
+- **`GET /v1/studio/takes?group=session`** lists every matching take (no stacks), ordered by its session: sessions by
+  their newest matching take, newest first (whatever `order` is), then the session id; the takes with **no session**
+  (uploads, imports, exports, frames, a deleted session's) last. Inside a session `order` sorts the takes as it does
+  the plain list. The filters, `q` and `kind` apply to the takes first; a session with no match is not listed. A
+  cursor belongs to its order and to `group=session` (as `group=name`'s). A session ranks by its newest matching take
+  made by the first page's time (kept in the cursor; a session with only newer takes by its newest), so a take made
+  while paging never moves a session across the cursor and no take is skipped. Sent instead of `stack`, never with it.
+- **`groups`**: each `group=session` page (and only it) carries `[{session_id, title, place, count}]`, one per session with a take on that page, in
+  the page's order. `title` the Magic board's name, else the session's; `place` the Create project or the Magic board
+  (as `Take.place`; null for a deleted board's session); `count` the session's matching takes on every page. The
+  takes with no session are one group: `session_id` null, `title` "", `place` null. Owner scoping as everywhere: only
+  the caller's takes and sessions.
+- **The Gallery**: Session is one choice with None, Similar and Name (stacks off while it is on), remembered per
+  viewer. A heading where the session changes: a caret, the title, the place pill (Create or Magic), the count; it
+  sticks under the header. A click on it collapses or expands it; the collapsed sessions are kept per viewer on the
+  device, by session id; a collapsed session's takes are not drawn, paging goes on past them. Its right-click menu
+  (ContextMenus frame 37): Open project or Open board (`session.open`), Rename… (Create only, `session.rename`: PATCH
+  /v1/studio/sessions/{session_id}), Collapse or Expand (`session.collapse`), Collapse all (`session.collapse_all`),
+  Select all N (`session.select_all`), then Delete session… (Create only, danger, a confirm; `session.delete`: DELETE
+  /v1/studio/sessions/{session_id}; its takes stay, under No session). No session: Expand or Collapse, Collapse all,
+  Select all N. `/gallery?group=session` opens it grouped.
+- **The Assistant and helm mcp**: `search_takes` takes `group: session` and its answer carries `groups`; the Gallery's
+  `filter` action takes `group: session`; `navigate` takes `/gallery` with `group: session`.
+
 ## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
 
 Where a take was made, so every take says it (the Gallery's second line, place · time).
