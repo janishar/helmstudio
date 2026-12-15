@@ -153,7 +153,7 @@
         "maximum": 500
        },
        "query": {
-        "description": "The target's URL params, each only on its route: / s (a session id), reuse (a take id), use (a take id) with w (a workflow id), the two always together; /gallery batch; /timeline t; /pipelines/{id} view studio; a row attempt; /models tab loras; /settings tab account, appearance, memory, assistant, pipelines, providers, plugins, users, hosts or keys (all but the first three are admins'); /admin tab hosts, keys or providers. To pick a workflow on Create, go to / and call switchTo there. /magic b (a board id).",
+        "description": "The target's URL params, each only on its route: / s (a session id), reuse (a take id), use (a take id) with w (a workflow id), the two always together; /gallery batch; /timeline t; /pipelines/{id} view studio; a row attempt; /models tab loras; /settings tab account, appearance, memory, assistant, pipelines, providers, plugins, users, hosts or keys (all but the first three are admins'); /admin tab hosts, keys or providers. To pick a workflow on Create, go to / and call switchTo there. /magic b (a board id); /mixer m (a mix id, from list_mixes).",
         "type": "object",
         "additionalProperties": {
          "type": "string",
@@ -170,7 +170,8 @@
           "view",
           "attempt",
           "tab",
-          "b"
+          "b",
+          "m"
          ]
         }
        }
@@ -418,12 +419,18 @@
      }
     },
     "newSession": {
-     "description": "Start a new session.",
+     "description": "Start a new session and open it (title: its name, a few words). Call it first, before change, when the user starts a new piece unrelated to the open session (a new song, film or idea), so its takes and settings do not land in that session; stay in the open session to iterate on what it holds.",
      "effect": "line",
      "input": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {}
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       }
+      }
      }
     },
     "renameWorkflow": {

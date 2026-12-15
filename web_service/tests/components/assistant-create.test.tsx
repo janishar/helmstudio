@@ -104,6 +104,7 @@ function start({
   const queued: Record<string, unknown>[] = [];
   const patches: unknown[] = [];
   const posts: string[] = [];
+  const sessionBodies: unknown[] = [];
   answer("GET", {
     "/v1/studio/sessions/{session_id}/runs": () => ({ data: { runs } }),
     "/v1/studio/sessions/{session_id}/takes": () => ({ data: { takes } }),
@@ -127,8 +128,9 @@ function start({
     "/v1/studio/takes/{take_id}/reuse": () => ({
       data: { workflow_id: workflow.id, inputs: { "prompt.text": "reused words" }, looks: [] },
     }),
-    "/v1/studio/sessions": () => {
+    "/v1/studio/sessions": ({ body }) => {
       posts.push("session");
+      sessionBodies.push(body);
       return { status: 201, data: { id: "s2", title: "Untitled", created_at: "", updated_at: "" } };
     },
     "/v1/studio/runs/{run_id}/cancel": () => {
@@ -191,7 +193,7 @@ function start({
         .then((r) => r.out),
     )) as Outcome | Asked;
   const composer = () => screen.getByRole("form", { name: "Composer" });
-  return { reg, call, queued, patches, posts, composer };
+  return { reg, call, queued, patches, posts, sessionBodies, composer };
 }
 const out = (o: Outcome | Asked) => {
   if (asked(o)) throw new Error("a card");
@@ -523,7 +525,7 @@ describe("Create's actions", () => {
       outputs: [],
       host: "mac",
     } as unknown as S<"Run">;
-    const { call, patches, posts } = start({ takes: [t], runs: [running] });
+    const { call, patches, posts, sessionBodies } = start({ takes: [t], runs: [running] });
     expect(out(await call("seeds", { n: 5 }))).toMatchObject({ status: "failed" });
     const sel = await call("select", { take_id: t.id });
     expect(out(sel)).toMatchObject({ text: "Selected Shot 2" });
@@ -537,6 +539,9 @@ describe("Create's actions", () => {
       text: "Opened Studio view",
     });
     expect(out(await call("newSession"))).toMatchObject({ result: { session_id: "s2" } });
+    // owner 2026-12-15: a new piece gets its own named session (the Assistant's title is kept, not renamed)
+    await call("newSession", { title: "Jungle song for kids" });
+    expect(sessionBodies.at(-1)).toEqual({ title: "Jungle song for kids" });
     expect(out(await call("renameWorkflow", { title: "Mine" }))).toMatchObject({
       status: "failed",
     });

@@ -1597,10 +1597,13 @@ export function Create({
         ].filter((f) => f !== seedField)
       : [];
 
-  async function newSession(title?: string) {
-    // Generate's slice of the prompt is not the user's title: the namer may replace it (API 1.43 from_prompt)
+  async function newSession(title?: string, fromPrompt = true) {
+    // Generate's slice of the prompt is not the user's title: the namer may replace it (API 1.43 from_prompt);
+    // the Assistant's newSession title is a chosen name, kept
     const s = await ok(
-      api.POST("/v1/studio/sessions", { body: title ? { title, from_prompt: true } : {} }),
+      api.POST("/v1/studio/sessions", {
+        body: title ? (fromPrompt ? { title, from_prompt: true } : { title }) : {},
+      }),
     );
     setSessions((list) => [s, ...(list ?? [])]);
     open(s.id, true);
@@ -2837,7 +2840,7 @@ export function Create({
     hosts,
     view,
     setView,
-    newSession: () => newSession(),
+    newSession: (title) => newSession(title, false),
     session,
     takes,
     shownTake,

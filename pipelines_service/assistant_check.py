@@ -55,6 +55,26 @@ def allowed_handles(s: dict) -> set[str]:
     return out
 
 
+_WRAPS = ("arguments", "args", "input", "parameters")
+
+
+def _unwrapped(args, schema: dict):
+    """A call's input the model wrapped once in {"arguments": {...}} (or args, input, parameters; an object or its JSON
+    text) when the tool has no such field: the inner object (owner 2026-12-14: 7 of 9 "Broken answer" ends were
+    this). Anything else as given."""
+    if not isinstance(args, dict) or len(args) != 1:
+        return args
+    ((k, v),) = args.items()
+    if k not in _WRAPS or k in (schema.get("properties") or {}):
+        return args
+    if isinstance(v, str):
+        try:
+            v = json.loads(v)
+        except ValueError:
+            return args
+    return v if isinstance(v, dict) else args
+
+
 def check(got: dict, off: dict, s: dict) -> tuple[list | None, str | None]:
     """The answer's calls, each offered and matching its input schema, actions with allowed @handles only; else
     why the answer is invalid (nothing of it runs)."""
@@ -69,6 +89,7 @@ def check(got: dict, off: dict, s: dict) -> tuple[list | None, str | None]:
             args = json.loads(c["arguments"] or "{}")
         except ValueError:
             return None, f"{c['name']}: the arguments are not JSON"
+        args = _unwrapped(args, o["spec"]["input"])
         try:
             errs = [e.message for e in _validator(json.dumps(o["spec"]["input"])).iter_errors(args)]
         except Exception:  # noqa: BLE001 - a broken schema must not end the turn's handling (NAK, redelivery)
