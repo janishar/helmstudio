@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"github.com/nats-io/nkeys"
 
 	"github.com/helmstudio/helmgo/micro"
 	"github.com/helmstudio/helmgo/network"
@@ -245,6 +246,11 @@ func Run() error {
 	if err := router.LoadControllers(module.Controllers()...); err != nil {
 		return err
 	}
+	if closeHosts, err := appHosts(env, module.settings, natsConn); err != nil {
+		log.Printf("app hosts off: %v", err) // Add a machine answers 503; static hosts are not affected
+	} else if closeHosts != nil {
+		defer closeHosts()
+	}
 	if added, err := module.settings.ScanPlugins(ctx); err != nil { // API 1.61: plugins/ on start (new ones stay off)
 		log.Printf("plugins: scan failed: %v", err)
 	} else if len(added) > 0 {
@@ -321,4 +327,42 @@ func Run() error {
 	// ponytail: no time limit; a worker stuck in a call that ignores ctx holds the exit until Docker's kill
 	workers.Wait()
 	return err
+}
+
+// appHosts turns on app-added hosts (API 1.173, plan 83) when their secrets are set: the auth callout on its own NATS
+// user, the hostkick user for Remove, and hosts.join.* on studio's connection. nil, nil = off (no secrets).
+func appHosts(env config.Env, service *studio.Service, main *nats.Conn) (func(), error) {
+	if !env.AppHostsOn() {
+		log.Printf("app hosts off: make secrets adds their keys")
+		return nil, nil
+	}
+	issuer, err := nkeys.FromSeed([]byte(env.NatsCalloutSeed))
+	if err != nil {
+		return nil, fmt.Errorf("nats_callout_seed: %w", err)
+	}
+	callout, err := nats.Connect(env.NatsCalloutURL, nats.Name("studio_callout"), nats.MaxReconnects(-1))
+	if err != nil {
+		return nil, fmt.Errorf("callout user: %w", err)
+	}
+	kick, err := nats.Connect(env.NatsHostkickURL, nats.Name("studio_hostkick"), nats.MaxReconnects(-1),
+		nats.CustomInboxPrefix("_INBOX_hostkick"))
+	if err != nil {
+		callout.Close()
+		return nil, fmt.Errorf("hostkick user: %w", err)
+	}
+	closeAll := func() { callout.Close(); kick.Close() }
+	err = service.SetAppHosts(&studio.AppHosts{Issuer: issuer, CA: env.TLSCA, Link: env.StackLink, Ref: env.JoinRef,
+		Fake: env.HostsFake, Kick: studio.NatsKick(kick), IAM: &studio.IAM{Endpoint: env.S3Endpoint, Region: env.S3Region,
+			Key: env.S3AccessKey, Secret: env.S3SecretKey, Bucket: env.S3Bucket}})
+	if err == nil {
+		err = service.ServeCallout(callout)
+	}
+	if err == nil {
+		err = service.ServeJoins(main)
+	}
+	if err != nil {
+		closeAll()
+		return nil, err
+	}
+	return closeAll, nil
 }

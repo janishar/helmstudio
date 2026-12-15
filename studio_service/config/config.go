@@ -42,8 +42,23 @@ type Env struct {
 	MediaToolsURL string
 	// UserPluginDir is ~/.helm/plugins as mounted read-only (API 1.64; STUDIO_USER_PLUGINS_DIR; "" = none)
 	UserPluginDir string
+	// App-added hosts (API 1.173, plan 83): the callout user's URL and the callout account's seed, the hostkick user's
+	// URL, the stack CA (PEM), all from *_FILE secrets; any missing = app hosts off. StackLink is the link address
+	// (Direct), JoinRef the git ref the join command clones, HostsFake adds env fake (helmstudio-test only).
+	NatsCalloutURL  string
+	NatsCalloutSeed string
+	NatsHostkickURL string
+	TLSCA           string
+	StackLink       string
+	JoinRef         string
+	HostsFake       bool
 	// CodeChunksTTL is how long a failed or cancelled code shot keeps its chunks (CODE_CHUNKS_DAYS, default 3)
 	CodeChunksTTL time.Duration
+}
+
+// AppHostsOn says whether every secret app-added hosts need is set.
+func (e Env) AppHostsOn() bool {
+	return e.NatsCalloutURL != "" && e.NatsCalloutSeed != "" && e.NatsHostkickURL != "" && e.TLSCA != ""
 }
 
 // Load resolves *_FILE secrets, then reads every variable with its default. It fails when DATABASE_URL is missing,
@@ -76,6 +91,14 @@ func Load() (Env, error) {
 		PluginDirs:    strings.Split(helmgoconfig.Get("STUDIO_PLUGINS_DIRS", "/plugins"), ":"),
 		UserPluginDir: helmgoconfig.Get("STUDIO_USER_PLUGINS_DIR", "/helm-plugins"),
 		MediaToolsURL: helmgoconfig.Get("STUDIO_MEDIA_TOOLS_URL", "http://media-tools:8422"),
+
+		NatsCalloutURL:  os.Getenv("NATS_CALLOUT_URL"),
+		NatsCalloutSeed: os.Getenv("NATS_CALLOUT_SEED"),
+		NatsHostkickURL: os.Getenv("NATS_HOSTKICK_URL"),
+		TLSCA:           os.Getenv("STUDIO_TLS_CA"),
+		StackLink:       strings.TrimSpace(os.Getenv("STUDIO_STACK_LINK")),
+		JoinRef:         helmgoconfig.Get("STUDIO_JOIN_REF", "main"),
+		HostsFake:       SwitchOn(os.Getenv("STUDIO_HOSTS_FAKE")),
 	}
 	var err error
 	if e.FileURLTTL, err = time.ParseDuration(helmgoconfig.Get("FILE_URL_TTL", "1h")); err != nil {

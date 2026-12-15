@@ -5,6 +5,7 @@ package studio
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -57,6 +58,7 @@ type Service struct {
 	foldersCheck     FoldersCheckAsk     // runner.folders.check.<host> (API 1.78); nil answers 503
 	storageAsk       StorageAsk          // runner.storage.<host> (API 1.167); nil answers 503
 	judgeTest        JudgeTestAsk        // pipelines.judge.test (API 1.28); nil answers 503
+	appHosts         *AppHosts           // API 1.173: app-added hosts; nil = off (503)
 	remoteOn         bool                // the deployment's remote switch (STUDIO_REMOTE_MODELS, off by default; API 1.15)
 	// the dispatcher whose skip counts positions use; nil: none
 	dispatcher *Dispatcher
@@ -285,13 +287,30 @@ func (s *Service) Hosts(ctx context.Context, caller common.Caller) (dto.HostList
 		}
 	}
 	var admin map[string]*dto.HostAdmin
-	if caller.IsAdmin() {
-		err := common.System(ctx, s.db, func(tx pgx.Tx) (err error) {
+	var rows []appRow // API 1.173: labels and app-added hosts
+	err := common.System(ctx, s.db, func(tx pgx.Tx) (err error) {
+		if rows, err = hostRows(ctx, tx); err == nil && caller.IsAdmin() {
 			admin, err = s.hostsAdmin(ctx, tx, hosts, now)
-			return err
-		})
-		if err != nil {
-			return out, err
+		}
+		return err
+	})
+	if err != nil {
+		return out, err
+	}
+	rowOf := map[string]appRow{}
+	for _, r := range rows {
+		rowOf[r.Host] = r
+	}
+	if caller.IsAdmin() {
+		machines := []dto.HostMachine{}
+		for _, r := range rows {
+			if r.Added == "app" {
+				machines = append(machines, r.machineDTO(s.reported(r.Host, r.JoinedAt), now))
+			}
+		}
+		out.Machines, out.Link = &machines, json.RawMessage("null")
+		if s.appHosts != nil && s.appHosts.Link != "" {
+			out.Link, _ = json.Marshal(s.appHosts.Link)
 		}
 	}
 	for _, host := range hosts {
@@ -323,7 +342,11 @@ func (s *Service) Hosts(ctx context.Context, caller common.Caller) (dto.HostList
 		}
 		entry := dto.Host{Host: host.Host, Env: host.Env, State: state, UpdatedAt: host.UpdatedAt,
 			Memory: host.Memory, HostMemory: shared[host.Host], Resident: resident, Machine: host.Machine,
-			Admin: admin[host.Host+"."+host.Env], Device: host.Device, HostRAM: host.HostRAM}
+			Admin: admin[host.Host+"."+host.Env], Device: host.Device, HostRAM: host.HostRAM,
+			Label: rowOf[host.Host].Label, Added: "config"}
+		if rowOf[host.Host].Added == "app" {
+			entry.Added = "app"
+		}
 		if host.Memory != nil {
 			cached := math.Round(float64(max(0, hundredths(host.Memory.UsedGB)-declared))/10) / 10
 			entry.CachedGB = &cached
