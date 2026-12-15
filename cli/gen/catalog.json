@@ -3047,7 +3047,7 @@
    }
   },
   "search_takes": {
-   "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places); group=name lists name stacks, name_key one's members.",
+   "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places); group=name lists name stacks, name_key one's members; group=session lists takes by session, with groups.",
    "surfaces": [
     "assistant",
     "mcp"
@@ -3102,9 +3102,10 @@
      "group": {
       "enum": [
        "none",
-       "name"
+       "name",
+       "session"
       ],
-      "description": "name (API 1.139) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); none (default) groups nothing"
+      "description": "name (API 1.139) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); session (API 1.172) = takes ordered by session, newest session first, no session last, with groups [{session_id, title, place, count}] (contracts/README.md, Session groups); none (default) groups nothing"
      },
      "name_key": {
       "type": "string",

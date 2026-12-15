@@ -995,7 +995,8 @@ export interface paths {
          *     `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
          *     `source=magic` (contracts/README.md, Places). From 1.139 `group=name` lists one item per name group — takes
          *     whose titles match once their version or take marker is removed, and `name_key` lists one name group's members
-         *     exactly (contracts/README.md, Name stacks).
+         *     exactly (contracts/README.md, Name stacks). From 1.172 `group=session` lists the takes by session, with the
+         *     page's `groups` (contracts/README.md, Session groups).
          */
         get: operations["studioListTakes"];
         put?: never;
@@ -7467,6 +7468,22 @@ export interface components {
             takes: components["schemas"]["Take"][];
             /** @description pass as `cursor` for the next page; null on the last page */
             next_cursor: string | null;
+            /** @description from 1.172, only with `group=session`: the sessions of this page's takes, in the page's order (contracts/README.md, Session groups) */
+            groups?: components["schemas"]["TakeGroup"][];
+        };
+        /** @description From 1.172 (contracts/README.md, Session groups): a session in a page of GET /v1/studio/takes?group=session. */
+        TakeGroup: {
+            /**
+             * Format: uuid
+             * @description null: the takes with no session (uploads, imports, exports, frames, a deleted session's), always last
+             */
+            session_id: string | null;
+            /** @description its Magic board's name, else the session's title; "" with no session */
+            title: string;
+            /** @description a Create project or a Magic board (not a deleted board's); null with no session */
+            place: components["schemas"]["TakePlace"] | null;
+            /** @description its takes that match the list's filters, on every page */
+            count: number;
         };
         TakePatch: {
             /** @description trimmed; blank = 422 */
@@ -15798,8 +15815,8 @@ export interface operations {
                 order?: "newest" | "oldest" | "starred" | "name" | "longest";
                 /** @description from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks) */
                 stack?: boolean;
-                /** @description from 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks) */
-                group?: "none" | "name";
+                /** @description from 1.172: `session` = every take, ordered by its session (sessions newest first by their newest matching take, takes with no session last), then `order` inside; the page carries `groups` (contracts/README.md, Session groups). From 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks) */
+                group?: "none" | "name" | "session";
                 /** @description from 1.139: only the takes whose title stacks on this name — one name stack's members, listed exactly, no near matches (the value is a member's `stack.name`; the rule normalises both sides); sent when a name stack is opened, with its `kind` (contracts/README.md, Name stacks) */
                 name_key?: string;
                 /** @description from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user's matches nothing */
