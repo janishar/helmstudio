@@ -9,7 +9,9 @@ only (boards first): this doc, its index row, the release row, the board Wavefor
 service code.
 
 **Status:** alpha.18 row 10 (owner, 2026-12-15: "move 1, 2, 3, 13, 14, 18, 19, 20, 22, 36  to alpha.18"); with zoom
-and follow (§6, owner 2026-12-11); board W1-W7 drawn, not approved; no code.
+and follow (§6, owner 2026-12-11); board W1-W7 approved (owner, 2026-12-16: "Approve, build it", all defaults as
+written). **Built** on `feat/waveform-look` (W2-W6, W8-W10, web_service only); W7's contract run and real user test
+and the merge are next. Decisions and gaps: "Left open" at the end.
 The Frequency (RGB band) look and its tokens `wave-low`, `wave-mid`, `wave-high` are dropped.
 
 **Verdict.** One setting, Settings › Appearance › **Waveform**, two values: **Wave** (Audacity's look, the default) and
@@ -221,3 +223,32 @@ TimelineTools README names the player as a user of `tl-zf`.
 W1 3 + W2 1.5 + W3 3 + W4 4.5 + W5 2.5 + W6 0.5 + W7 1.5 = 16.5 h, plus zoom and follow W8 3 + W9 1.5 + W10 1.5 +
 W11 1.5 = 7.5 h: **24 h**. W7's real user test adds one case: zoom a song in Create and the viewer, play, watch it
 follow.
+
+## Left open (build, 2026-12-16)
+
+Decisions taken in the build (owner: "decide yourself"):
+
+- **Hook place.** `useWheelZoom` already lived in `components/timeline/tools.tsx` (the Timeline and the Mixer); Magic's
+  lanes and the player now call that one, not a new copy in `lib/timeline-tools.ts`. Magic's lanes now also zoom on
+  ⌥ + wheel, as the Timeline and the Mixer do.
+- **Zoom group.** The player reuses `ZoomGroup` and `zoomItems` (Zoom out ⌘−, Zoom in ⌘=, Fit ⇧Z); `ZoomGroup` draws
+  Fit only when its items have it. The value is `×1.3`, `×1.6` under ×2, then whole (`×2` … `×19`). The keys are bound
+  while focus is in the player (the player takes focus on a click) and always in the viewer (`zoomKeys`).
+- **Scale.** Wave scales as each place's Bars do: Create's player, the cards and Repaint, and the Mixer's Inspector to
+  the take's (span's) loudest; the Timeline, Magic and the Mixer's pills linear to full scale.
+- **Canvas tones.** The canvas gets its two tones from the token's hex (`waveTones`: 60% with black, 70% with white),
+  the SVGs use `color-mix` as the board does.
+- **Mixer pill.** A column a pixel, at most 4,000 columns a pill (a long clip at a deep zoom gets wider columns).
+- **Magic blocks.** The real waveform starts at the lanes' time under the wave (the orb covers the take's first 40 px);
+  the fixed shape stays while loading, without a take, and past 8,000 px (a canvas's width limit at 2× density). A
+  dialogue shows its first line's take; a looped block shows the take once, then a flat line. The board redraw is
+  MagicBoard.dc.html's 21 audio blocks in Wave; Magic.dc.html, AudioFades, MagicReferences and SoundAndDisable keep
+  their old bars (they show the same blocks; redraw when those boards are next touched).
+- **Zoomed Bars** are positioned 3 px bars every 5 px on the waveform's own grid, so they do not shimmer while panning.
+
+Left open:
+
+- W7: the contract tests that touch changed texts (the caller runs them) and the real user test on dev.
+- A pinch "within half a pixel" is tested on `zoomAbout` (unit), not through the DOM (jsdom has no scroll).
+- `tests/components/hosts-add.test.tsx` fails on this branch before and after this build (row 6's Add a machine, not
+  this plan).
