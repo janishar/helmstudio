@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError, message, ok, okOr, type S } from "@/lib/api";
 import { followSession } from "@/lib/runs";
+import { useFillWatch } from "@/lib/slowmo";
 import { isOutage, onBack, OUTAGE_TEXT, whenUp } from "@/lib/health";
 import { firstHint } from "@/components/create/sessions";
 import {
@@ -295,6 +296,11 @@ export function useApiBoard():
   useEffect(() => {
     naming.current = untitled;
   }, [untitled]);
+  // alpha.18 row 8: a fill of a slowed shot's take started from another session (a sequence's, the fill route's)
+  useFillWatch(
+    (wire?.doc.blocks ?? []).flatMap((b) => (b.kind === "video" && b.frames ? b.takes : [])),
+    refresh,
+  );
   // the board's runs move through its session's events (status, progress, outputs): read it again on them
   const session = wire?.session_id ?? null;
   useEffect(() => {

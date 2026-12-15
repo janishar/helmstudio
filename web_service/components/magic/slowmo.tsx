@@ -126,6 +126,8 @@ export function useBlockSlowmo({
     const list = fills[b.id] ?? [];
     const own = list.find((f) => f.current);
     const ready = list.filter((f) => f.state === "ready");
+    // the ready one that plays (still while a new one renders over it: alpha.18 row 8)
+    const playing = list.find((f) => f.current && f.state === "ready");
     const fps = doc.target.fps;
     const slow = b.speed === "fill" && !!t?.duration && t.duration / (b.length / fps) < 1;
     const why = !t?.id
@@ -140,7 +142,7 @@ export function useBlockSlowmo({
       {
         id: "block.slowmo.original",
         label: "Original",
-        checked: !own || own.state !== "ready",
+        checked: !playing,
         onPick: () => b.frames && edit([{ op: "block", id: b.id, set: { frames: null } }]),
       },
       ...ready.map((f): Item => ({
@@ -181,19 +183,19 @@ export function useBlockSlowmo({
               off: why,
               onPick: () => take && askAgain(b, take, t!.duration!),
             },
-      own?.state === "ready" && {
+      playing && {
         id: "block.slowmo.delete",
         label: "Delete version…",
         danger: true,
         onPick: () => {
-          const used = own.uses; // every sequence and board, counted by studio
+          const used = playing.uses; // every sequence and board, counted by studio
           setConfirm({
-            title: `Delete ${versionName(own)}?`,
+            title: `Delete ${versionName(playing)}?`,
             line: `Used by ${used} shot${used === 1 ? "" : "s"}`,
             go: () =>
               ok(
                 api.DELETE("/v1/studio/takes/{take_id}", {
-                  params: { path: { take_id: own.take_id! } },
+                  params: { path: { take_id: playing.take_id! } },
                 }),
               ).then(() => setToast(`Deleted · ${b.name.split(" · ")[0]} on Original`)),
           });
