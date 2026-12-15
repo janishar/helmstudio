@@ -416,7 +416,10 @@ func (set fillSet) played(wants []fillWant) map[string]int {
 }
 
 // fillsOf answers each want's fill versions (every ready version of its original, newest first) and its own run
-// while it waits, runs or failed; with the ready versions' ids.
+// while it waits, runs or failed; with the ready versions' ids. An open run of its key is listed (first, current) even
+// over a ready version of that key (a new version forced by the fill route or a run), so the shot and the clip show
+// it loading whatever started it; the ready one stays current too (it plays until the new one lands). A failed run
+// shows only when no ready version of its key exists.
 func fillsOf(set fillSet, wants []fillWant, used map[string]int) (map[string][]dto.SlowmoFill, []string) {
 	out, ids := map[string][]dto.SlowmoFill{}, []string{}
 	for _, w := range wants {
@@ -439,7 +442,9 @@ func fillsOf(set fillSet, wants []fillWant, used map[string]int) (map[string][]d
 				ids = append(ids, t.id)
 			}
 		}
-		if r := set.run(w.orig, w.key); w.key.Model != "" && current == nil && r != nil {
+		r := set.run(w.orig, w.key)
+		landed := r != nil && slices.ContainsFunc(set.takes[w.orig], func(t fillTake) bool { return t.runID == r.id })
+		if w.key.Model != "" && r != nil && !landed && (current == nil || r.status != "failed") { // landed: its take is listed
 			f := slowmoFill(r.key)
 			f.RunID, f.State, f.Progress, f.Error, f.Current = &r.id, map[string]string{"queued": "waiting"}[r.status], r.progress, r.err, true
 			if f.State == "" {

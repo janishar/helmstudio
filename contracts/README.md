@@ -1663,7 +1663,8 @@ drops it, as the Timeline's normalize does. Send carries it onto the V1 clip.
   or video block with a take (slowed or not, so Delete unused stays reachable), every fill version of its take
   (newest first) with `{take_id, run_id, model, rate, in, out, frames, fps, state (ready | waiting | running |
   failed), progress, error, current, used, uses, bytes}` and, while slowed, its own run while it waits, runs or
-  failed; `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
+  failed (first; a waiting or running one even over a ready version of its key, whatever started it: both are current, the
+  ready one plays until the new one lands; a failed one only when no ready version of its key exists); `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
 - **The route** `POST /v1/studio/takes/{take_id}/fill` FillRequest `{model, in, out, frames, fps, plan, timeline_id
   | board_id}`: with `plan: true` → 200 FillPlan `{frames, models: [rife, gimm]}`, each `{model, seconds, peak_gb,
   present, reason}` (`Not downloaded`, `Runner off` (GIMM-VFI is vendored since the merge into alpha.16, 2026-12-13); null

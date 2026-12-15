@@ -72,7 +72,7 @@ import { ActionsNote, ClipActions } from "@/components/timeline/actions";
 import { timelineTools } from "@/components/timeline/assistant";
 import { useTimelineEdits } from "@/components/timeline/use-timeline-edits";
 import { playingFills, useSlowmo } from "@/components/timeline/slowmo";
-import { filling } from "@/lib/slowmo";
+import { filling, useFillWatch } from "@/lib/slowmo";
 import { until, useScreenTools } from "@/components/assistant/tools";
 import { useLibraryDialog } from "@/components/assistant/library";
 import { markRange, rangeInTake, removeTrack } from "@/lib/source";
@@ -379,6 +379,11 @@ export function TimelineEditor({ id }: { id?: string }) {
   });
   // API 1.168 (Slow-mo): an edit that slows a V1 video clip asks how to fill first
   const slow = useSlowmo({ tl, base, facts, commit, reload, setError });
+  // alpha.18 row 8: a fill of a slowed clip's take started from another session (a board's, the fill route's)
+  useFillWatch(
+    (tl?.tracks[0]?.clips ?? []).flatMap((c) => (c.frames && c.take_id ? [c.take_id] : [])),
+    reload,
+  );
   const commitSlow = (op: Op) => {
     if (!slow.guard(op)) commit(op);
   };

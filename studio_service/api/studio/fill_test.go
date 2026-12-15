@@ -41,11 +41,20 @@ func TestFillKeys(t *testing.T) {
 		{id: "old", key: gallerydto.FillKey{Model: "rife", In: 1, Out: 3.001, Frames: 96, FPS: 24}, bytes: 10}}},
 		runs: map[string][]fillRun{"o": {{id: "r", status: "running", key: wants[0].key, progress: new(0.42)}}}}
 	fills, ids := fillsOf(set, wants, map[string]int{"old": 2})
-	a := fills["a"]
+	a := fills["a"] // its running run first (alpha.18 row 8: loading over the ready rife one, which still plays)
+	if len(a) != 3 || a[0].State != "running" || !a[0].Current || a[0].TakeID != nil {
+		t.Fatal(a)
+	}
+	a = a[1:]
 	if len(a) != 2 || *a[0].TakeID != "new" || a[0].Current || !a[1].Current || !a[1].Used || a[1].Uses != 2 || a[0].Used ||
 		len(ids) != 2 || len(fills["c"]) != 2 || fills["c"][1].Current || len(fills["b"]) != 2 || fills["b"][1].Current {
 		t.Fatal(fills)
 	}
+	set.takes["o"][1].runID = "r" // its run's take already recorded while the run still reads running: listed once
+	if fills, _ = fillsOf(set, wants, nil); len(fills["a"]) != 2 || fills["a"][0].TakeID == nil {
+		t.Fatal(fills["a"])
+	}
+	set.takes["o"][1].runID = ""
 	set.takes["o"] = set.takes["o"][:1] // the rife one gone: the clip shows its run
 	fills, _ = fillsOf(set, wants, nil)
 	if a := fills["a"]; a[0].State != "running" || *a[0].Progress != 0.42 || !a[0].Current || a[0].TakeID != nil {

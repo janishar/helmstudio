@@ -171,7 +171,9 @@ export function useSlowmo({
     const plays = (c.out ?? 0) - (c.in ?? 0);
     const why = !slowed(c, g) ? "Not slowed" : plays > FILL_MAX_S ? "Over 20 s" : undefined;
     const ready = fills.filter((f) => f.state === "ready");
-    const onOriginal = !own || own.state !== "ready";
+    // the ready one that plays (still while a new one renders over it: alpha.18 row 8)
+    const playing = fills.find((f) => f.current && f.state === "ready");
+    const onOriginal = !playing;
     const same = (f: Fill) =>
       Math.abs(f.in - (c.in ?? 0)) < 0.02 && Math.abs(f.out - (c.out ?? 0)) < 0.02;
     const take = c.take_id;
@@ -218,19 +220,19 @@ export function useSlowmo({
               off: why,
               onPick: () => ask(c, c.hold!),
             },
-      own?.state === "ready" && {
+      playing && {
         id: "clip.slowmo.delete",
         label: "Delete version…",
         danger: true,
         onPick: () => {
-          const used = own.uses; // every sequence and board, counted by studio
+          const used = playing.uses; // every sequence and board, counted by studio
           setConfirm({
-            title: `Delete ${versionName(own)}?`,
+            title: `Delete ${versionName(playing)}?`,
             line: `Used by ${used} clip${used === 1 ? "" : "s"}`,
             go: () =>
               ok(
                 api.DELETE("/v1/studio/takes/{take_id}", {
-                  params: { path: { take_id: own.take_id! } },
+                  params: { path: { take_id: playing.take_id! } },
                 }),
               ).then(() => setToast(`Deleted · ${shotName(c, tl.takes[take]?.title)} on Original`)),
           });
