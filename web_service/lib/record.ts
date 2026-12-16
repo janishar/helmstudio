@@ -136,7 +136,15 @@ export function troubleOf(e: unknown, mac: boolean): MicTrouble {
 
 /** The capture processor: posts each 2048 frames' channels and the context time of their first frame. */
 const CAPTURE = `class Capture extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = null; this.n = 0; this.t = 0; }
+  constructor() {
+    super(); this.buf = null; this.n = 0; this.t = 0;
+    // Stop: the partial chunk (under 2048 frames) too, then a reply, so the take ends where Stop was pressed
+    this.port.onmessage = () => {
+      const part = this.buf && this.n > 0 ? this.buf.map((b) => b.slice(0, this.n)) : null;
+      this.port.postMessage({ t: this.t, chs: part, flush: true });
+      this.buf = null; this.n = 0;
+    };
+  }
   process(inputs) {
     const ch = inputs[0];
     if (!ch || !ch.length) return true;
@@ -147,7 +155,7 @@ const CAPTURE = `class Capture extends AudioWorkletProcessor {
     this.n += len;
     if (this.n >= 2048) {
       this.port.postMessage({ t: this.t, chs: this.buf }, this.buf.map((b) => b.buffer));
-      this.buf = null;
+      this.buf = null; this.n = 0;
     }
     return true;
   }
@@ -168,7 +176,7 @@ export function addModule(ctx: BaseAudioContext, name: string, source: string): 
   return p;
 }
 
-type Chunk = { t: number; chs: Float32Array[] };
+type Chunk = { t: number; chs: Float32Array[] | null; flush?: boolean };
 /** A peak a chunk (≈ 43 ms at 48 kHz): the meter, and the red clip's live wave. */
 export type Level = { peak: [number, number]; clip: boolean };
 
@@ -198,17 +206,37 @@ export class Capture {
     this.sink = ctx.createGain();
     this.sink.gain.value = 0;
     this.source.connect(this.node).connect(this.sink).connect(ctx.destination);
-    this.node.port.onmessage = (e: MessageEvent<Chunk>) => {
-      const c = e.data;
-      if (c.t + 0.1 >= this.keepFrom) this.chunks.push(c);
+    this.node.port.onmessage = (e: MessageEvent<Chunk>) => this.onChunk(e.data);
+  }
+
+  private flushed: (() => void) | null = null;
+  /** A chunk from the worklet: kept from keepFrom on; a flush's reply ends flush(). Public for the tests. */
+  onChunk(c: Chunk) {
+    if (c.flush) {
+      this.flushed?.();
+      this.flushed = null;
+    }
+    if (!c.chs) return;
+    {
+      const chs = c.chs;
+      if (c.t + 0.1 >= this.keepFrom) this.chunks.push({ t: c.t, chs });
       let a = 0;
       let b = 0;
-      for (let i = 0; i < c.chs[0].length; i++) {
-        a = Math.max(a, Math.abs(c.chs[0][i]));
-        b = Math.max(b, Math.abs((c.chs[1] ?? c.chs[0])[i]));
+      for (let i = 0; i < chs[0].length; i++) {
+        a = Math.max(a, Math.abs(chs[0][i]));
+        b = Math.max(b, Math.abs((chs[1] ?? chs[0])[i]));
       }
       this.onLevel?.({ peak: [a, b], clip: a >= 0.999 || b >= 0.999 });
-    };
+    }
+  }
+
+  /** Asks the worklet for its partial chunk and waits for it (at most 500 ms: a stopped context never answers). */
+  flush(): Promise<void> {
+    return new Promise((done) => {
+      const t = setTimeout(done, 500);
+      this.flushed = () => (clearTimeout(t), done());
+      this.node.port.postMessage("flush");
+    });
   }
 
   /** Asks for the input (`device` "" the default) and opens it on `ctx`. Throws getUserMedia's error. */
@@ -256,7 +284,7 @@ export class Capture {
     for (const c of this.chunks) {
       const at = Math.round((c.t - from) * rate);
       for (let ch = 0; ch < k; ch++) {
-        const src = c.chs[ch] ?? c.chs[0];
+        const src = c.chs![ch] ?? c.chs![0];
         for (let i = Math.max(0, -at); i < src.length && at + i < n; i++) out[ch][at + i] = src[i];
       }
     }

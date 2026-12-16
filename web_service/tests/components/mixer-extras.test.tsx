@@ -36,6 +36,26 @@ describe("Stretch and pitch (XR6)", () => {
     ]);
   });
 
+  it("a ⌥-dragged ratio is kept exact: Apply after Pitch alone sends no ratio", () => {
+    const onSet = vi.fn();
+    const st = { ratio: 1.237, semitones: 0, formants: false };
+    const r = render(
+      <StretchPopup
+        c={{ ...c, stretch: st }}
+        t={undefined}
+        mix={{ takes }}
+        name="Bass 1"
+        onSet={onSet}
+      />,
+    );
+    expect(r.getByText("124%")).toBeTruthy();
+    fireEvent.keyDown(r.getByRole("slider", { name: "Pitch" }), { key: "ArrowUp", shiftKey: true });
+    fireEvent.click(r.getByRole("button", { name: "Apply" }));
+    expect(onSet).toHaveBeenCalledWith([
+      { op: "clip", id: "c1", set: { stretch: { semitones: 1, formants: false } } },
+    ]);
+  });
+
   it("Reset, then Apply takes it off (null); a vocals stem starts with Formants on", () => {
     const onSet = vi.fn();
     const st = { ratio: 1.2, semitones: 2, formants: true };

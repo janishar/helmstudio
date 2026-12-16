@@ -1,7 +1,7 @@
 // Record from a mic (plan 85 §1): the 24-bit WAV, where the take lands (latency, Offset, before 0:00), its title, and
 // the new-track fallback when the span is taken or nothing is armed.
 import { describe, expect, it } from "vitest";
-import { barS, landOps, placeAt, takeTitle, troubleOf, writeWav } from "@/lib/record";
+import { barS, Capture, landOps, placeAt, takeTitle, troubleOf, writeWav } from "@/lib/record";
 import type { MixDoc } from "@/lib/mixer";
 
 const s24 = (v: DataView, o: number) => {
@@ -124,5 +124,29 @@ describe("count-in and states", () => {
     expect(troubleOf({ name: "NotAllowedError" }, false)).toBe("Mic blocked");
     expect(troubleOf({ name: "NotAllowedError" }, true)).toBe("Mic off in System Settings");
     expect(troubleOf({ name: "NotFoundError" }, false)).toBe("No mic");
+  });
+});
+
+describe("Stop flushes the last partial chunk", () => {
+  it("take() after flush() holds the worklet's partial chunk, not zeros", async () => {
+    // a Capture without an AudioContext: its fields as the constructor sets them, a fake worklet port
+    const posted: unknown[] = [];
+    const c = Object.assign(Object.create(Capture.prototype), {
+      chunks: [],
+      keepFrom: 0,
+      flushed: null,
+      onLevel: null,
+      ctx: { sampleRate: 1000 },
+      stream: { getAudioTracks: () => [{ getSettings: () => ({ channelCount: 1 }) }] },
+      node: { port: { postMessage: (m: unknown) => posted.push(m) } },
+    }) as Capture;
+    c.onChunk({ t: 0, chs: [new Float32Array(4).fill(0.5)] }); // a full chunk (4 frames here)
+    const done = c.flush();
+    expect(posted).toEqual(["flush"]);
+    c.onChunk({ t: 0.004, chs: [new Float32Array(2).fill(0.25)], flush: true }); // the worklet's reply
+    await done;
+    expect(Array.from(c.take(0, 0.006))).toEqual([
+      Float32Array.from([0.5, 0.5, 0.5, 0.5, 0.25, 0.25]),
+    ]);
   });
 });

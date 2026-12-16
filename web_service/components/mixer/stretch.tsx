@@ -36,12 +36,16 @@ export function StretchPopup({
   onSet: (ops: Op[]) => void;
 }) {
   const fDefault = formantsDefault(t, mix.takes[c.take_id]);
-  const [pct, setPct] = useState(Math.round((c.stretch?.ratio ?? 1) * 100));
+  // the exact ratio (a ⌥ drag's is not a whole percent): kept and not sent unless Length is touched
+  const exact = c.stretch?.ratio ?? 1;
+  const [pctSet, setPct] = useState<number | null>(null);
+  const shownPct = pctSet ?? Math.round(exact * 100);
   const [st, setSt] = useState(c.stretch?.semitones ?? 0);
   const [formants, setFormants] = useState(c.stretch?.formants ?? fDefault);
   const span = c.out - c.in;
-  const atDefault = pct === 100 && st === 0 && formants === fDefault;
-  const ratio = ratioIn(pct / 100);
+  const atDefault = shownPct === 100 && st === 0 && formants === fDefault;
+  const touched = pctSet !== null;
+  const ratio = touched ? ratioIn(pctSet / 100) : exact;
   const semitones = semisIn(st);
   const none = ratio === 1 && semitones === 0;
   return (
@@ -59,8 +63,8 @@ export function StretchPopup({
       <div className="mx-kr">
         <KnobCell
           label="Length"
-          text={`${pct}%`}
-          value={pct}
+          text={`${shownPct}%`}
+          value={shownPct}
           min={50}
           max={200}
           reset={100}
@@ -103,7 +107,11 @@ export function StretchPopup({
         <button
           type="button"
           className="key"
-          onClick={() => onSet([stretchOp(c.id, none ? null : { ratio, semitones, formants })])}
+          onClick={() =>
+            onSet([
+              stretchOp(c.id, none ? null : { ...(touched && { ratio }), semitones, formants }),
+            ])
+          }
         >
           Apply
         </button>

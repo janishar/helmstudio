@@ -100,8 +100,22 @@ export function useRecorder({
   const toggleArm = (track: string) => arm(armedTrack === track ? null : track);
 
   // the input: opened while a track is armed (the meter, then recording), on the engine's own context
-  const open = useCallback(async (): Promise<Capture | null> => {
-    if (cap.current) return cap.current;
+  // one open at a time: a second caller while getUserMedia is pending gets the same promise; a close (or unmount)
+  // meanwhile bumps gen, so a Capture that resolves after it is closed at once (never a second stream left on)
+  const pending = useRef<Promise<Capture | null> | null>(null);
+  const gen = useRef(0);
+  const open = useCallback((): Promise<Capture | null> => {
+    if (cap.current) return Promise.resolve(cap.current);
+    if (!pending.current) {
+      const g = gen.current;
+      pending.current = openNow(g).finally(() => {
+        if (gen.current === g) pending.current = null;
+      });
+    }
+    return pending.current;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engine, prefs.input]);
+  const openNow = async (g: number): Promise<Capture | null> => {
     const e = engine.current;
     if (!e) return null;
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -118,6 +132,10 @@ export function useRecorder({
     }
     try {
       const c = await Capture.open(e.raw, prefs.input);
+      if (gen.current !== g) {
+        c.close(); // closed while the prompt was up
+        return null;
+      }
       c.onLevel = (l) => {
         levels.current.forEach((f) => f(l));
         if (phaseRef.current.k === "rec") peaks.current.push(Math.max(...l.peak));
@@ -128,11 +146,13 @@ export function useRecorder({
       setDevices(await inputs());
       return c;
     } catch (err) {
-      setTrouble(troubleOf(err, !!mac));
+      if (gen.current === g) setTrouble(troubleOf(err, !!mac));
       return null;
     }
-  }, [engine, prefs.input]);
+  };
   const close = useCallback(() => {
+    gen.current++;
+    pending.current = null;
     engine.current?.monitor(null, null);
     cap.current?.close();
     cap.current = null;
@@ -187,7 +207,8 @@ export function useRecorder({
     [edit],
   );
 
-  const stop = useCallback(() => {
+  const stopping = useRef(false);
+  const stop = useCallback(async () => {
     const p = phaseRef.current;
     const e = engine.current;
     const c = cap.current;
@@ -198,9 +219,11 @@ export function useRecorder({
       setPhase({ k: "idle" });
       return;
     }
-    if (p.k !== "rec" || !e || !c || !mix) return;
+    if (p.k !== "rec" || !e || !c || !mix || stopping.current) return;
     const ctx1 = e.raw.currentTime;
     e.pause();
+    stopping.current = true;
+    await c.flush().finally(() => (stopping.current = false)); // the last partial chunk (up to ~43 ms)
     const chs = c.take(p.ctx0, Math.min(ctx1, p.ctx0 + MAX_REC_S - 0.1));
     const len = chs[0].length / c.rate;
     if (len < 0.05) return setPhase({ k: "idle" });

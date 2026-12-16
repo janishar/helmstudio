@@ -158,5 +158,22 @@ describe("versions and the engine's plan", () => {
       ],
     });
     expect([solo.tracks[1].on, solo.tracks[1].keys]).toEqual([false, true]);
+    // a source behind a muted group keys nothing (as the render's keySounds)
+    const grouped = planOf({
+      ...d,
+      tracks: [d.tracks[0], { ...d.tracks[1], mute: false, out: "g1" }],
+      buses: [
+        {
+          id: "g1",
+          kind: "group",
+          name: "Drums",
+          gain_db: 0,
+          pan: 0,
+          mute: true,
+        } as MixDoc["buses"][number],
+      ],
+    });
+    expect(grouped.tracks[1].keys).toBe(false);
+    expect(grouped.groups[0].keys).toBe(false);
   });
 });

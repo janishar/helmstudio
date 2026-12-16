@@ -513,7 +513,8 @@ export function planOf(d: MixDoc, stretches: StretchState[] = []): GraphPlan {
       .filter(([id, x]) => x.on && fxIds.has(id))
       .map(([bus, x]) => ({ bus, gain: dbToGain(x.send_db), pre: x.pre })),
     lanes: { ...(s.automation ?? {}) },
-    keys: !s.mute && !s.off,
+    // a muted or off source, or one behind a muted or off group, keys nothing (the render's keySounds)
+    keys: busAudible(d, s as Bus),
   });
   const plays = (t: Track) =>
     Object.fromEntries(
