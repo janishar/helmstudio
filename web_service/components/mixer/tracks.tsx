@@ -17,6 +17,10 @@ import {
   busColours,
   busTag,
   clipEnd,
+  clipLen,
+  edgeStretchOps,
+  ratioOf,
+  stretchOf,
   clockTenths,
   colourOf,
   dbText,
@@ -53,6 +57,7 @@ import {
 } from "@/lib/mixer";
 import { followDetail, peakAt, peaksOf, waveAt, wavePaths } from "@/lib/timeline-detail";
 import { useWaveLook } from "@/lib/hydrated";
+import { StretchBadge, StretchMark } from "@/components/mixer/stretch";
 import { zoomAbout } from "@/lib/timeline-tools";
 
 export const HEAD = 132;
@@ -94,6 +99,13 @@ export type TracksAct = {
   /** Mix.regens (RG3): running ones hatched on the lane with their step and ×, failed ones with why */
   regens: Regen[];
   stopRegen: (id: string) => void;
+  /** plan 85 (XR1): the armed track (one), R on a lane head arms or disarms it */
+  armed?: string | null;
+  arm?: (track: string) => void;
+  /** what recording draws on a lane (the count-in beat, the red clip) */
+  recLane?: (track: string) => React.ReactNode;
+  /** a stretch running on a clip: Stop (XR7) */
+  stopStretch?: (clip: string) => void;
 };
 
 /** The snap guide (board MX11b, MX11c): snapped, the line and the green tag; ⌘ held and free, the orange tag. */
@@ -318,6 +330,18 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
         >
           S
         </button>
+        {a.arm && (
+          <button
+            type="button"
+            className={`mx-q r${a.armed === t.id ? " on" : ""}`}
+            aria-pressed={a.armed === t.id}
+            aria-label={`Arm ${t.name} to record`}
+            title="Arm to record (R)"
+            onClick={() => a.arm?.(t.id)}
+          >
+            R
+          </button>
+        )}
       </span>
       <div
         className="mx-lt"
@@ -354,6 +378,19 @@ function TrackLane({ t, i, a }: { t: Track; i: number; a: TracksAct }) {
             </svg>
           ) : null,
         )}
+        {t.clips.map((c) => {
+          const st = stretchOf(a.mix, c);
+          return st ? (
+            <StretchMark
+              key={`st${c.id}`}
+              c={c}
+              s={st}
+              pps={a.pps}
+              stop={() => a.stopStretch?.(c.id)}
+            />
+          ) : null;
+        })}
+        {a.recLane?.(t.id)}
         <RangeMark t={t} a={a} />
         {a.regens.map((g) => (
           <RegenMark key={g.id} g={g} t={t} a={a} />
@@ -474,13 +511,19 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
     dy: number;
     head: number;
     tail: number;
+    /** ⌥ on an edge: the new length (mix seconds), stretched (XR6) */
+    len?: number;
   } | null>(null);
   const sel = a.sel.includes(c.id);
   const pps = a.pps;
-  const len = c.out - c.in;
-  const left = (c.at + (off ? off.dx + off.head : 0)) * pps;
-  const w = Math.max(2, (len - (off ? off.head - off.tail : 0)) * pps);
-  const inAt = c.in + (off?.head ?? 0);
+  // API 1.174: the clip's length on the mix is its span × its stretch; the wave reads the take's seconds
+  const r = ratioOf(c);
+  const len = clipLen(c);
+  const stretching = off?.len !== undefined;
+  const left = (c.at + (off && !stretching ? off.dx + off.head : 0)) * pps;
+  const w = Math.max(2, (len - (off && !stretching ? off.head - off.tail : 0)) * pps);
+  const inAt = c.in + (off && !stretching ? off.head / r : 0);
+  const spp = 1 / (pps * r); // the take's seconds a pixel
   const peaks = take ? peaksOf(c.take_id, take.url, take.duration_s) : null;
   const look = useWaveLook();
   // Wave (plan 76): a column a pixel (at most 4,000 a pill), white tones (peak 50%, RMS 92%)
@@ -490,7 +533,7 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
       peaks && look === "wave"
         ? wavePaths(
             Array.from({ length: Math.ceil(w / cw) }, (_, i) =>
-              waveAt(peaks, inAt + (i * cw) / pps, inAt + ((i + 1) * cw) / pps),
+              waveAt(peaks, inAt + i * cw * spp, inAt + (i + 1) * cw * spp),
             ),
             PILL_H,
             (PILL_H - 4) / 2,
@@ -498,12 +541,12 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
             cw,
           )
         : null,
-    [peaks, look, inAt, w, pps, cw],
+    [peaks, look, inAt, w, spp, cw],
   );
   const bars: string[] = [];
   if (peaks && !wave)
     for (let x = 1.5; x < w; x += 3.5) {
-      const h = Math.max(1, peakAt(peaks, inAt + x / pps, inAt + (x + 3.5) / pps) * (PILL_H - 4));
+      const h = Math.max(1, peakAt(peaks, inAt + x * spp, inAt + (x + 3.5) * spp) * (PILL_H - 4));
       bars.push(
         `M${x.toFixed(1)} ${(PILL_H / 2 - h / 2).toFixed(1)}V${(PILL_H / 2 + h / 2).toFixed(1)}`,
       );
@@ -571,11 +614,19 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
     const x0 = e.clientX;
     const y0 = e.clientY;
     const maxOut = take?.duration_s ?? c.out;
-    let o = { kind, dx: 0, dy: 0, head: 0, tail: 0 };
+    // ⌥ on an edge stretches (XR6): the length follows, the pitch kept; 50-200 % of its span; snapped as edges are
+    const alt = kind !== "move" && e.altKey;
+    const span = c.out - c.in;
+    let o: NonNullable<typeof off> = { kind, dx: 0, dy: 0, head: 0, tail: 0 };
     const targets = snapTargets(a.doc, a.time(), c.id);
     const mv = (ev: PointerEvent) => {
       const dt = (ev.clientX - x0) / pps;
-      if (kind === "move") {
+      if (alt) {
+        const edge =
+          kind === "tail" ? held(a, clipEnd(c) + dt, ev, targets) : held(a, c.at + dt, ev, targets);
+        const l = kind === "tail" ? edge - c.at : clipEnd(c) - edge;
+        o = { ...o, len: Math.min(span * 2, Math.max(span / 2, l)) };
+      } else if (kind === "move") {
         // its start or its end on the magnet, whichever lands nearer (MX11b)
         const mod = ev.metaKey || ev.ctrlKey;
         const s = magnetSpan(
@@ -591,10 +642,10 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
         o = { ...o, dx, dy: ev.clientY - y0 };
       } else if (kind === "head") {
         const d = held(a, c.at + dt, ev, targets) - c.at;
-        o = { ...o, head: Math.max(-c.in, Math.max(-c.at, Math.min(len - 0.05, d))) };
+        o = { ...o, head: Math.max(-c.in * r, Math.max(-c.at, Math.min(len - 0.05, d))) };
       } else {
         const d = held(a, clipEnd(c) + dt, ev, targets) - clipEnd(c);
-        o = { ...o, tail: Math.min(maxOut - c.out, Math.max(-(len - 0.05), d)) };
+        o = { ...o, tail: Math.min((maxOut - c.out) * r, Math.max(-(len - 0.05), d)) };
       }
       setOff(o);
     };
@@ -602,7 +653,10 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
       el.removeEventListener("pointermove", mv);
       a.guide?.(null);
       setOff(null);
-      if (kind === "move") {
+      if (o.len !== undefined) {
+        if (Math.abs(o.len - len) * pps >= 1)
+          a.onSet(edgeStretchOps(c, kind as "head" | "tail", o.len));
+      } else if (kind === "move") {
         const rows = Math.round(o.dy / LANE_H);
         const ti = a.doc.tracks.findIndex((x) => x.id === t.id);
         const to = a.doc.tracks[Math.max(0, Math.min(a.doc.tracks.length - 1, ti + rows))];
@@ -616,9 +670,9 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
           },
         ]);
       } else if (kind === "head" && o.head)
-        a.onSet([{ op: "clip_trim", id: c.id, in: ms(c.in + o.head) }]);
+        a.onSet([{ op: "clip_trim", id: c.id, in: ms(c.in + o.head / r) }]);
       else if (kind === "tail" && o.tail)
-        a.onSet([{ op: "clip_trim", id: c.id, out: ms(c.out + o.tail) }]);
+        a.onSet([{ op: "clip_trim", id: c.id, out: ms(c.out + o.tail / r) }]);
     };
     el.addEventListener("pointermove", mv);
     el.addEventListener("pointerup", up, { once: true });
@@ -634,8 +688,27 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
           style={{ left: (clipEnd(c) + i * len) * pps, width: len * pps }}
         />
       ))}
+      {/* XR6: ⌥ on an edge, the new extent dashed, the edge's handle and "↔ 120%" */}
+      {off?.len !== undefined &&
+        (() => {
+          const from = off.kind === "tail" ? c.at : clipEnd(c) - off.len;
+          const edge = off.kind === "tail" ? from + off.len : from;
+          return (
+            <>
+              <span
+                className="xr-ghost"
+                aria-hidden
+                style={{ left: from * pps, width: off.len * pps }}
+              />
+              <span className="xr-h" aria-hidden style={{ left: edge * pps - 3 }} />
+              <span className="xr-tip" style={{ left: edge * pps - 30 }}>
+                ↔ {Math.round((off.len / (c.out - c.in)) * 100)}%
+              </span>
+            </>
+          );
+        })()}
       {/* MX11b, MX11c: a dashed ghost of where it was (moved) or of the part trimmed off */}
-      {off && (off.dx || off.head || off.tail) ? (
+      {off && off.len === undefined && (off.dx || off.head || off.tail) ? (
         <span
           className="mx-gh"
           aria-hidden
@@ -708,17 +781,18 @@ function ClipPill({ c, t, a }: { c: Clip; t: Track; a: TracksAct }) {
             {vs.indexOf(c.take_id) + 1}/{vs.length}
           </span>
         )}
+        <StretchBadge c={c} mix={a.mix} left={vs.length > 1} />
         {/* no text over the waveform: the lane head names the track (owner, 2026-12-08) */}
         {sel && (
           <>
             <span
               className="mx-hd l"
-              aria-label="Trim start"
+              aria-label="Trim start (⌥ stretch)"
               onPointerDown={(e) => move(e, "head")}
             />
             <span
               className="mx-hd r"
-              aria-label="Trim end"
+              aria-label="Trim end (⌥ stretch)"
               onPointerDown={(e) => move(e, "tail")}
             />
             <span className="mx-lp" aria-label="Loop" title="Loop" onPointerDown={loopDrag}>

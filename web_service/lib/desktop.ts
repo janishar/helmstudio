@@ -18,6 +18,10 @@ export type Desktop = {
   setTheme?: (theme: string) => void;
   /** plan 83 A10: set the stack's link address (null = off); the app re-issues the cert and restarts Kong and storage */
   setLink?: (address: string | null) => Promise<void>;
+  /** plan 85: macOS's mic access, asked once when not determined (before getUserMedia); and System Settings ›
+   * Privacy › Microphone (the Mixer's "Mic off in System Settings" Open) */
+  micAccess?: () => Promise<"granted" | "denied" | "restricted" | "not-determined" | "unknown">;
+  openMicSettings?: () => void;
 };
 
 export const desktop = () => (globalThis as { helmDesktop?: Desktop }).helmDesktop;

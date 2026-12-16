@@ -55,6 +55,11 @@ import {
   sectionSpans,
   versionWord,
   clipVersions,
+  RESET_STRETCH_FIRST,
+  readyStretches,
+  stretchOf,
+  stretchOp,
+  stretchText,
   type Clip,
   stripOf,
   type Bus,
@@ -78,7 +83,7 @@ export const NOT_YET = "Not ready yet";
 
 /** What the menus act through: the page's own entry points. */
 export type Act = {
-  mix: Pick<Mix, "id" | "name" | "revision" | "takes" | "versions" | "regens">;
+  mix: Pick<Mix, "id" | "name" | "revision" | "takes" | "versions" | "regens" | "stretches">;
   /** plan 70: the Mixer's models the caller turned off (lib/mixer mixerOff): their items greyed with why */
   modelsOff?: MixerOff;
   doc: MixDoc;
@@ -120,6 +125,14 @@ export type Act = {
   zoom: Item[];
   /** Snapping (N; alpha.16 row 3): the player bar's magnet, its key and the ruler menu's item */
   snapping: MenuItem;
+  /** plan 85 (XR6-XR8): opens Stretch and pitch… on a clip; stops a running stretch (its job cancelled, the stretch
+   * off), starts a failed one again, deletes a source's unused versions (asks first) */
+  stretch?: {
+    open: (clip: string) => void;
+    stop: (clip: string) => void;
+    retry: (clip: string) => void;
+    deleteUnused: (take: string) => void;
+  };
 };
 
 /** The Snapping item: the magnet's button, N and the ruler menu share it (the Timeline's ruler.snapping). */
@@ -324,6 +337,7 @@ export function mixMenu(a: Act): Item[] {
  * off greys each mode on its own (modeOff). */
 function regenOff(a: Act, c: Clip | undefined): string | undefined {
   if (!c) return "No clip";
+  if (c.stretch) return RESET_STRETCH_FIRST;
   if (a.mix.takes[c.take_id]?.sound !== "music") return "Music only";
   if (regensOn(a.mix, c.id).some((g) => g.state === "running")) return "Running";
 }
@@ -701,6 +715,39 @@ export function clipMenu(a: Act, clipId: string): Item[] {
         a.edit([{ op: "clip", id: c.id, set: { [`fade_${side}`]: s || null } }]),
     },
   });
+  const show: Item = {
+    id: "clip.show_in_gallery",
+    label: "Show in Gallery",
+    icon: FolderOpen,
+    onPick: () => a.showTake(c.take_id),
+  };
+  // plan 85 (XR11, ContextMenus 39): a stretch running or failed has its own short menu
+  const st = stretchOf(a.mix, c);
+  if (st?.state === "running")
+    return [
+      {
+        id: "clip.stretch.stop",
+        label: "Stop stretch",
+        onPick: () => a.stretch?.stop(c.id),
+      },
+      regenItem(a, "clip", c),
+      show,
+    ];
+  if (st?.state === "failed")
+    return [
+      {
+        id: "clip.stretch.retry",
+        label: "Retry",
+        meta: st.error,
+        onPick: () => a.stretch?.retry(c.id),
+      },
+      {
+        id: "clip.stretch.original",
+        label: "Original",
+        onPick: () => a.edit([stretchOp(c.id, null)]),
+      },
+      show,
+    ];
   return [
     {
       id: "clip.split",
@@ -724,6 +771,12 @@ export function clipMenu(a: Act, clipId: string): Item[] {
         },
       ],
     },
+    {
+      id: "clip.stretch",
+      label: "Stretch and pitch…",
+      onPick: () => a.stretch?.open(c.id),
+    },
+    stretchItem(a, c),
     {
       id: "clip.duplicate",
       label: "Duplicate",
@@ -752,12 +805,7 @@ export function clipMenu(a: Act, clipId: string): Item[] {
     },
     regenItem(a, "clip", c),
     versionsItem(a, c),
-    {
-      id: "clip.show_in_gallery",
-      label: "Show in Gallery",
-      icon: FolderOpen,
-      onPick: () => a.showTake(c.take_id),
-    },
+    show,
     "-",
     {
       id: "clip.delete",
@@ -768,6 +816,51 @@ export function clipMenu(a: Act, clipId: string): Item[] {
       onPick: () => a.edit([{ op: "clip_delete", ids: [c.id] }]),
     },
   ];
+}
+
+/** Stretch › Original · the ready versions made of its take ("120% · +2 st ✓") · Delete unused… (XR11). The rows of
+ * versions share their id (actions.json `clip.stretch.version`): press picks one by its label as `value`. The
+ * submenu shares `clip.stretch` (press finds Stretch and pitch… first). */
+function stretchItem(a: Act, c: Clip): Item {
+  const vs = readyStretches(a.mix, c.take_id);
+  const on = (v: { ratio: number; semitones: number; formants: boolean }) =>
+    !!c.stretch &&
+    Math.abs(c.stretch.ratio - v.ratio) < 5e-4 &&
+    Math.abs(c.stretch.semitones - v.semitones) < 5e-3 &&
+    c.stretch.formants === v.formants;
+  return {
+    id: "clip.stretch",
+    label: "Stretch",
+    items: [
+      {
+        id: "clip.stretch.original",
+        label: "Original",
+        checked: !c.stretch,
+        onPick: c.stretch ? () => a.edit([stretchOp(c.id, null)]) : undefined,
+        off: c.stretch ? undefined : "Original now",
+      },
+      ...vs.map((v): MenuItem => ({
+        id: "clip.stretch.version",
+        label: stretchText(v),
+        checked: on(v),
+        onPick: on(v)
+          ? undefined
+          : () =>
+              a.edit([
+                stretchOp(c.id, { ratio: v.ratio, semitones: v.semitones, formants: v.formants }),
+              ]),
+        off: on(v) ? "Playing" : undefined,
+      })),
+      "-",
+      {
+        id: "clip.stretch.delete_unused",
+        label: "Delete unused…",
+        danger: true,
+        off: vs.length ? undefined : "None made",
+        onPick: () => a.stretch?.deleteUnused(c.take_id),
+      },
+    ],
+  };
 }
 
 /** Versions › Original · Take n ✓ · Back to original (RG4): only when the clip's take has more than itself; a pick
@@ -990,6 +1083,7 @@ export function chipMenu(
         set(p);
       },
     },
+    ...(fx === "compressor" && owner !== "master" ? [keyItem(a, owner), "-" as const] : []),
     {
       id: "chip.reset",
       label: "Reset",
@@ -998,6 +1092,56 @@ export function chipMenu(
     },
   ];
 }
+
+/** Why strip `src` can't key `owner`'s compressor (XR9): itself, or a loop through outputs and keys together (a group
+ * keying a strip inside it, two strips keying each other); studio refuses the same (README, Mixer: sidechain). */
+export function keyOff(d: MixDoc, owner: string, src: string): "Itself" | "Loop" | undefined {
+  if (src === owner) return "Itself";
+  // src's sound reaches owner through outputs or keys: owner keyed by src would close a loop when owner's sound
+  // reaches src the same way
+  const reaches = (from: string, to: string, seen = new Set<string>()): boolean => {
+    if (from === to) return true;
+    if (seen.has(from)) return false;
+    seen.add(from);
+    const s = stripOf(d, from);
+    const next = [
+      ...(s?.out ? [s.out] : []),
+      ...[...d.tracks, ...d.buses].filter((x) => x.compressor?.key === from).map((x) => x.id),
+    ];
+    return next.some((n) => reaches(n, to, seen));
+  };
+  return reaches(owner, src) ? "Loop" : undefined;
+}
+
+/** Key › Itself · tracks · groups (XR9): the strip itself greyed "Itself", a loop "Loop". */
+export function keyItems(a: Act, owner: string): MenuItem[] {
+  const s = stripOf(a.doc, owner);
+  const key = s?.compressor?.key;
+  const set = (k: string | null) =>
+    a.edit([{ op: "compressor", track: owner, set: { key: k } } as Op]);
+  const row = (x: Strip): MenuItem => {
+    const off = keyOff(a.doc, owner, x.id);
+    return {
+      id: `chip.key.${x.id}`,
+      label: x.name,
+      checked: key === x.id,
+      off,
+      onPick: () => set(x.id),
+    };
+  };
+  const groups = a.doc.buses.filter((b) => b.kind === "group");
+  return [
+    { id: "chip.key.self", label: "Itself", checked: !key, onPick: () => set(null) },
+    "-",
+    ...a.doc.tracks.map(row),
+    ...(groups.length ? ["-" as const, ...groups.map(row)] : []),
+  ] as MenuItem[];
+}
+const keyItem = (a: Act, owner: string): MenuItem => ({
+  id: "chip.key.menu",
+  label: "Key",
+  items: keyItems(a, owner),
+});
 
 /** An EQ band's type (BU6's type chip): Bell, Low shelf, High shelf, Low cut, High cut, Notch. */
 export function bandTypeMenu(a: Act, e: EQ | undefined, owner: string, band: number): Item[] {
@@ -1116,6 +1260,15 @@ export function mixerMenu(a: Act, on: string): { title: string; items: Item[] } 
   return null;
 }
 
+const findVersion = (items: Item[], label: string, title: string) => {
+  const sub = findItem(items, "clip.stretch.original", [title]);
+  const parent = items.find((i) => i && i !== "-" && i.id === "clip.stretch" && i.items);
+  const row = (parent as MenuItem | undefined)?.items?.find(
+    (i) => i && i !== "-" && i.id === "clip.stretch.version" && i.label === label,
+  ) as MenuItem | undefined;
+  return row && sub ? { item: row, path: [...sub.path.slice(0, -1), row.label] } : null;
+};
+
 /** Presses an item for the Assistant: the menu built again, the item picked with edits held; then an edit is the
  * mix_edit card (Apply; ⌘Z on the page takes it back), a delete the delete card, anything else done at once. */
 export function mixerPress(a: Act, on: string, id: string, value?: unknown): Outcome | Asked {
@@ -1123,8 +1276,12 @@ export function mixerPress(a: Act, on: string, id: string, value?: unknown): Out
   const wrapped: Act = { ...a, edit: (ops) => void held.push(...ops), remove: () => undefined };
   const m = mixerMenu(wrapped, on);
   if (!m) return failed(`Press · no ${on} on this mix`);
-  const f = findItem(m.items, id, [m.title]);
-  const no = refusal(f, id, value);
+  // the stretch versions share one id: `value` names the row ("120% · +2 st")
+  const f =
+    id === "clip.stretch.version" && typeof value === "string"
+      ? findVersion(m.items, value, m.title)
+      : findItem(m.items, id, [m.title]);
+  const no = refusal(f, id, id === "clip.stretch.version" ? undefined : value);
   if (no) return no;
   const line = f!.path.join(" › ");
   if (id === "mix.delete")

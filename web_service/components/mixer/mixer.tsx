@@ -83,6 +83,11 @@ import {
   versionsOf,
   mixerOff,
   type MixerOff,
+  cancelJob,
+  deleteUnusedStretches,
+  retryStretch,
+  stretchOf,
+  stretchOp,
 } from "@/lib/mixer";
 import { MixEngine, planOf, type Levels } from "@/lib/mixer-engine";
 import {
@@ -129,6 +134,16 @@ import {
   Versions,
 } from "@/components/mixer/dialogs";
 import { addToTimeline } from "@/components/timeline/add";
+import {
+  InputRows,
+  RecLane,
+  RecNote,
+  RecordButton,
+  armItem,
+  useRecorder,
+  type Recorder,
+} from "@/components/mixer/record";
+import { StretchPopup, StretchRows } from "@/components/mixer/stretch";
 import { audioFile } from "@/lib/audio-download";
 import "./mixer.css";
 
@@ -309,7 +324,7 @@ export function MixerPage() {
   return <Mixer key={m.mix?.id ?? "new"} m={m} />;
 }
 
-type Popup = { track: string; fx: Effect | "reference" } | null;
+type Popup = { track: string; fx: Effect | "reference" | "stretch" } | null;
 
 function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const router = useRouter();
@@ -401,14 +416,17 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     };
   }, []);
   useEffect(() => {
-    if (ready) engine.current?.set(planOf(doc));
-  }, [ready, doc]);
+    if (ready) engine.current?.set(planOf(doc, mix?.stretches));
+  }, [ready, doc, mix?.stretches]);
   useEffect(() => {
     if (ready && mix) void engine.current?.load(mix.takes);
   }, [ready, mix]);
   // a regenerate running (RG3): the mix read again every 2 s until it is placed or fails
   // ponytail: polling, the run events' SSE if 2 s feels slow
-  const running = !!mix?.regens?.some((g) => g.state === "running");
+  // plan 85: a stretch version rendering too (its band's % and, once ready, the version to play)
+  const running =
+    !!mix?.regens?.some((g) => g.state === "running") ||
+    !!mix?.stretches?.some((g) => g.state === "running");
   const reloadMix = m.reload;
   useEffect(() => {
     if (!running) return;
@@ -540,6 +558,20 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
     [m],
   );
 
+  // plan 85: record from a mic (XR1-XR5)
+  const rec = useRecorder({
+    mix,
+    doc,
+    engine,
+    edit: (ops) => m.edit(ops).then((s) => (s && setSaid(s), s ?? null)),
+  });
+  const recRef = useRef<Recorder>(rec);
+  useLayoutEffect(() => {
+    recRef.current = rec;
+  });
+  // Delete unused… asks first (XR11)
+  const [unusedOf, setUnusedOf] = useState<string | null>(null);
+
   // the Assistant's changes: read the mix again whenever the chat moves on
   const reg = useRegistry();
   const server = useSyncExternalStore(
@@ -554,6 +586,21 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   useEffect(() => {
     if (server.key) void reload.current?.();
   }, [server.key]);
+  // plan 85 §6: the Assistant's mix_edit card waiting on this mix: its stretches drawn at the clips' new lengths with
+  // their badges, its keys on the strips ("Comp ← Kick"), until it is answered
+  const proposed = useMemo(
+    () =>
+      (
+        (server.cards.find((c) => c.kind === "mix_edit" && c.mix?.mix_id === mixId)?.mix?.ops ??
+          []) as Op[]
+      ).filter(
+        (o) =>
+          (o.op === "clip" && o.set.stretch !== undefined) ||
+          (o.op === "compressor" && !!o.set && "key" in o.set),
+      ),
+    [server.cards, mixId],
+  );
+  const shown = useMemo(() => (proposed.length ? preview(doc, proposed) : doc), [doc, proposed]);
 
   const openLane = useCallback(
     (strip: string, l: Lane | null) =>
@@ -682,6 +729,28 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
               setRange(span && { clips, ...span });
               setAsking({ mode, clips });
             },
+            stretch: {
+              open: (clip) => {
+                setSel([clip]);
+                setTab("clip");
+                setPopup({ track: clip, fx: "stretch" });
+                setPopAt(
+                  document.querySelector(`[data-clip="${clip}"]`)?.getBoundingClientRect() ?? null,
+                );
+              },
+              stop: (clip) => {
+                const c = find(doc, clip).clip;
+                const job = c && stretchOf(mix, c)?.job_id;
+                void (job ? cancelJob(job).catch(() => undefined) : Promise.resolve()).then(() =>
+                  edit([stretchOp(clip, null)]),
+                );
+              },
+              retry: (clip) =>
+                void retryStretch(mix.id, clip)
+                  .then(() => m.reload())
+                  .catch((e) => m.setError(message(e))),
+              deleteUnused: (take) => setUnusedOf(take),
+            },
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -711,7 +780,14 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
   const menu = useCallback((on: string): Item[] => {
     const a = actRef.current;
     if (!a) return [];
-    return mixerMenu({ ...a, playhead: timeNow.current }, on)?.items ?? [];
+    const items = mixerMenu({ ...a, playhead: timeNow.current }, on)?.items ?? [];
+    // plan 85: a track's own menu gains Arm to record (the user's: not in the Assistant's menu)
+    const f = find(a.doc, on);
+    if (f.track && !f.clip) {
+      const i = items.findIndex((x) => x && x !== "-" && x.id === "strip.colour");
+      items.splice(i + 1, 0, armItem(recRef.current, on));
+    }
+    return items;
   }, []);
 
   // ---------------------------------------------------------------- the Assistant (tools/actions.json `mixer`)
@@ -741,6 +817,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           `${l}${t[fx]!.on ? "" : " (bypassed)"} ${chipValue(t, fx)}`.trim(),
         ),
         ...(t.out && { out: t.out }),
+        ...(t.compressor?.key && { key: t.compressor.key }),
         ...(t.sends && Object.keys(t.sends).length > 0 && { sends: t.sends }),
         clips: t.clips.map((c) => {
           const v = mix ? clipVersions(mix, doc, c) : [];
@@ -750,6 +827,10 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             end: clipEnd(c),
             take: mix?.takes[c.take_id]?.title,
             ...(v.length > 1 && { version: `${v.indexOf(c.take_id) + 1}/${v.length}` }),
+            // plan 85: its stretch and how its version goes
+            ...(c.stretch && {
+              stretch: { ...c.stretch, state: mix && stretchOf(mix, c)?.state },
+            }),
           };
         }),
         ...(t.automation && { automation: Object.keys(t.automation) }),
@@ -761,6 +842,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
         gain_db: b.gain_db,
         ...(b.effect && { effect: b.effect }),
         ...(b.out && { out: b.out }),
+        ...(b.compressor?.key && { key: b.compressor.key }),
         ...(b.pan && { pan: b.pan }),
         ...(b.mute && { mute: true }),
         ...(b.solo && { solo: true }),
@@ -853,7 +935,16 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, [contenteditable], dialog")) return;
       const mod = e.metaKey || e.ctrlKey;
-      if (e.key === " ") {
+      const r = recRef.current;
+      // plan 85: R records (and stops); Space stops a recording, Space or Esc cancels a count-in
+      if (!mod && !e.altKey && e.key.toLowerCase() === "r" && mix) {
+        e.preventDefault();
+        void r.record();
+      } else if (r.busy && (e.key === " " || e.key === "Escape")) {
+        e.preventDefault();
+        if (r.phase.k === "rec" && e.key === "Escape") return;
+        r.stop();
+      } else if (e.key === " ") {
         e.preventDefault();
         if (engine.current?.isPlaying) pause();
         else void play();
@@ -915,7 +1006,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
 
   // ---------------------------------------------------------------- pieces
   const stripAct: StripAct = {
-    doc,
+    doc: shown,
     sel,
     popup,
     openPopup: (p, at) => {
@@ -942,7 +1033,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
       mix
         ? {
             mix,
-            doc,
+            doc: shown,
             pps,
             length,
             sel,
@@ -970,12 +1061,27 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
               void stopRegen(mix.id, id)
                 .then(() => m.reload())
                 .catch((e) => m.setError(message(e))),
+            armed: rec.armed,
+            arm: (t) => rec.toggleArm(t),
+            recLane: (track) => (
+              <RecLane
+                rec={recRef.current}
+                track={track}
+                pps={pps}
+                time={() => timeNow.current}
+                bpm={doc.bpm}
+              />
+            ),
+            stopStretch: (clip) => act?.stretch?.stop(clip),
           }
         : null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
+      rec.armed,
+      rec.phase,
+      act,
       mix,
-      doc,
+      shown,
       pps,
       length,
       sel,
@@ -1203,6 +1309,12 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           >
             {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
           </button>
+          {mix && (
+            <RecordButton
+              rec={rec}
+              onMenu={(e) => openMenu(e, { title: "Record", items: rec.menu() })}
+            />
+          )}
           <button
             type="button"
             className="chip h-8 w-8 justify-center rounded-full px-0"
@@ -1211,12 +1323,13 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           >
             <RefreshCw size={14} aria-hidden />
           </button>
-          <span className="mx-tm">
+          <span className={`mx-tm${rec.phase.k === "rec" ? " rec" : ""}`}>
             <span ref={timeText} className="cur">
               0:00
             </span>{" "}
             <span>/ {clock(lengthOf(doc))}</span>
           </span>
+          <RecNote rec={rec} />
           <span className="grow" />
           {!empty && (
             <>
@@ -1249,6 +1362,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
                 .catch((e) => m.setError(message(e)))
             }
             menu={menu}
+            rec={rec}
             trackId={picked.track.id}
             clipId={picked.clip?.id}
             tab={tab}
@@ -1271,7 +1385,22 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
 
       {popup && act && (
         <PopupBox at={popAt} onClose={() => setPopup(null)}>
-          {popup.fx === "reference" ? (
+          {popup.fx === "stretch" ? (
+            (() => {
+              const f = find(doc, popup.track);
+              if (!f.clip || !mix) return null;
+              return (
+                <StretchPopup
+                  key={f.clip.id}
+                  c={f.clip}
+                  t={f.track}
+                  mix={mix}
+                  name={mix.takes[f.clip.take_id]?.title ?? f.track?.name ?? ""}
+                  onSet={(ops) => (setPopup(null), edit(ops))}
+                />
+              );
+            })()
+          ) : popup.fx === "reference" ? (
             <ReferencePopup
               doc={doc}
               title={
@@ -1285,7 +1414,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             />
           ) : (
             (() => {
-              const fx = popup.fx;
+              const fx = popup.fx as Effect;
               if (popup.track === "master")
                 return (
                   <EffectPopup
@@ -1484,6 +1613,30 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
           >
             <p className="m-0 text-meta text-t2">Its takes stay.</p>
           </Modal>
+          <Modal
+            open={!!unusedOf}
+            onClose={() => setUnusedOf(null)}
+            title="Delete unused versions?"
+            foot={{
+              actions: (
+                <button
+                  type="button"
+                  className="key danger"
+                  onClick={() => {
+                    const take = unusedOf!;
+                    setUnusedOf(null);
+                    void deleteUnusedStretches(take)
+                      .then((r) => (setSaid(`Deleted ${r.deleted}`), m.reload()))
+                      .catch((e) => m.setError(message(e)));
+                  }}
+                >
+                  Delete
+                </button>
+              ),
+            }}
+          >
+            <p className="m-0 text-meta text-t2">Keeps Original</p>
+          </Modal>
         </>
       )}
     </LevelsContext>
@@ -1545,6 +1698,7 @@ function Inspector({
   hear,
   stop,
   menu,
+  rec,
   trackId,
   clipId,
   tab,
@@ -1554,6 +1708,7 @@ function Inspector({
   onSet,
 }: {
   a: Act;
+  rec: Recorder;
   /** the playhead now (Regenerate part's menu) */
   now: () => number;
   /** the picked clip's versions (RG4), the one heard, B */
@@ -1647,6 +1802,12 @@ function Inspector({
           <div className="col g8">
             {row("Start", clock(c.at), "Length", clock(clipEnd(c) - c.at))}
             {row("Level", `${dbText(c.gain_db ?? 0)} dB`)}
+            <StretchRows
+              c={c}
+              mix={a.mix}
+              open={() => a.stretch?.open(c.id)}
+              stop={() => a.stretch?.stop(c.id)}
+            />
             {row(
               "Fade in",
               c.fade_in ? `${c.fade_in} s` : "Off",
@@ -1674,7 +1835,18 @@ function Inspector({
             )}
           </div>
         ) : (
-          <StripRows s={t} r={{ doc: a.doc, openPopup, onDrag, onSet, menu }} />
+          <>
+            <StripRows s={t} r={{ doc: a.doc, openPopup, onDrag, onSet, menu }} />
+            {rec.armed === t.id && (
+              <InputRows
+                rec={rec}
+                onInputs={(e) => {
+                  const it = rec.menu()[0];
+                  if (it && it !== "-") openMenu(e, { title: "Input", items: it.items ?? [] });
+                }}
+              />
+            )}
+          </>
         )}
         <span className="grow" />
         <div className="col g8">

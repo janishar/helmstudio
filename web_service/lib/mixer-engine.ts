@@ -5,8 +5,32 @@
 // the ffmpeg filter and arguments the offline render (studio api/mixer/render.go) uses for the same sound
 // (docs/plan/64-mixer-candidate.md "Live engine mapping"; docs/plan/68-mixer-buses.md "Live engine", "Built").
 import { safeUrl } from "@/lib/format";
-import type { Bus, Clip, EQ, EQBand, FxEffect, Lane, MixDoc, Point, Track } from "@/lib/mixer";
-import { audible, busAudible, cascade, clipEnd, isCut, lengthOf, rbj, stepped } from "@/lib/mixer";
+import type {
+  Bus,
+  Clip,
+  EQ,
+  EQBand,
+  FxEffect,
+  Lane,
+  MixDoc,
+  Point,
+  StretchState,
+  Track,
+} from "@/lib/mixer";
+import {
+  audible,
+  busAudible,
+  cascade,
+  clipEnd,
+  isCut,
+  lengthOf,
+  ratioOf,
+  rbj,
+  stepped,
+  stretchOf,
+} from "@/lib/mixer";
+import { KEYED_COMP_SOURCE, type KeyedParams } from "@/lib/keyed-comp";
+import { addModule } from "@/lib/record";
 
 // ------------------------------------------------------------------ the mapping (live ↔ render)
 
@@ -341,7 +365,13 @@ export const loudnessOffset = (target: number | null | undefined, measured: numb
 
 export type Fx =
   | { kind: "eq"; bands: Band[] }
-  | { kind: "compressor"; p: ReturnType<typeof compressorParams> }
+  | {
+      kind: "compressor";
+      p: ReturnType<typeof compressorParams>;
+      /** API 1.174: a sidechain, the strip whose pre-fader tap drives it (the `keyed-comp` worklet, ffmpeg's law) */
+      key?: string;
+      keyed: KeyedParams;
+    }
   | { kind: "delay"; seconds: number; feedback: number; mix: number; pingPong: boolean }
   | { kind: "limiter"; p: ReturnType<typeof limiterParams> };
 /** A send that is on: its FX bus, level (amplitude), pre (after the limiter) or post (after the pan). */
@@ -359,8 +389,11 @@ export type StripPlan = {
   out: string | null;
   sends: SendPlan[];
   lanes: Record<string, Point[]>;
+  /** its pre-fader tap keys others: not muted or off (solo never silences a key) */
+  keys: boolean;
 };
-export type TrackPlan = StripPlan & { clips: Clip[] };
+/** `plays`: a stretched clip's ready version (clip id → take id); a stretched clip without one plays its take at 1×. */
+export type TrackPlan = StripPlan & { clips: Clip[]; plays: Record<string, string> };
 /** An FX bus's effect, live: a reverb (its room's impulse at its size, or a Size lane's lowest and highest: two
  * convolvers), a delay at full wet (a Time lane: a line per time it steps to; a Feedback lane: taps), a chorus. */
 export type FxSpec =
@@ -408,7 +441,17 @@ export type GraphPlan = {
 function chainOf(s: Track | Bus, bpm: number): Fx[] {
   const chain: Fx[] = [];
   if (s.eq?.on) chain.push({ kind: "eq", bands: eqBands(s.eq) });
-  if (s.compressor?.on) chain.push({ kind: "compressor", p: compressorParams(s.compressor) });
+  if (s.compressor?.on)
+    chain.push({
+      kind: "compressor",
+      p: compressorParams(s.compressor),
+      ...(s.compressor.key && { key: s.compressor.key }),
+      keyed: {
+        threshold: dbToGain(s.compressor.threshold_db),
+        ratio: s.compressor.ratio,
+        makeup: dbToGain(s.compressor.makeup_db),
+      },
+    });
   if (s.delay?.on)
     chain.push({
       kind: "delay",
@@ -452,8 +495,9 @@ function fxSpec(e: FxEffect, lanes: Record<string, Point[]>, bpm: number): FxSpe
   };
 }
 
-/** The document as a graph: per track and group its inserts, fader, pan, out and sends; the FX buses; the master. */
-export function planOf(d: MixDoc): GraphPlan {
+/** The document as a graph: per track and group its inserts, fader, pan, out and sends; the FX buses; the master.
+ * `stretches` (Mix.stretches) picks each stretched clip's ready version. */
+export function planOf(d: MixDoc, stretches: StretchState[] = []): GraphPlan {
   const bpm = d.bpm ?? 120;
   const buses = d.buses ?? [];
   const fxIds = new Set(buses.filter((b) => b.kind === "fx").map((b) => b.id));
@@ -469,9 +513,17 @@ export function planOf(d: MixDoc): GraphPlan {
       .filter(([id, x]) => x.on && fxIds.has(id))
       .map(([bus, x]) => ({ bus, gain: dbToGain(x.send_db), pre: x.pre })),
     lanes: { ...(s.automation ?? {}) },
+    keys: !s.mute && !s.off,
   });
+  const plays = (t: Track) =>
+    Object.fromEntries(
+      t.clips.flatMap((c) => {
+        const v = stretchOf({ stretches }, c);
+        return v?.state === "ready" && v.version_id ? [[c.id, v.version_id]] : [];
+      }),
+    );
   return {
-    tracks: d.tracks.map((t) => ({ ...strip(t, audible(d, t)), clips: t.clips })),
+    tracks: d.tracks.map((t) => ({ ...strip(t, audible(d, t)), clips: t.clips, plays: plays(t) })),
     groups: buses.filter((b) => b.kind === "group").map((b) => strip(b, busAudible(d, b))),
     fx: buses
       .filter((b) => b.kind === "fx")
@@ -502,7 +554,9 @@ const chainKinds = (c: Fx[]) =>
       ? `delay${+f.pingPong}`
       : f.kind === "eq"
         ? `eq:${bandKinds(f.bands)}`
-        : f.kind,
+        : f.kind === "compressor" && f.key
+          ? `compressor<${f.key}`
+          : f.kind,
   );
 const stripShape = (s: StripPlan) => [
   s.id,
@@ -531,7 +585,7 @@ export const shapeOf = (p: GraphPlan) =>
  * lines' times (a Time lane's) and the reverb's lane sizes. */
 export const motionOf = (p: GraphPlan) =>
   JSON.stringify([
-    p.tracks.map((t) => [t.clips, t.lanes]),
+    p.tracks.map((t) => [t.clips, t.lanes, t.plays]),
     p.groups.map((g) => g.lanes),
     p.fx.map((f) => [f.lanes]),
     p.master.reference,
@@ -571,6 +625,10 @@ type StripNodes = {
   panner: import("tone").Panner;
   sends: Map<string, Gain>;
   fx: FxNode[];
+  /** the pre-fader tap a keyed compressor reads (0 while muted or off) */
+  keyTap: Gain;
+  /** keyed compressors waiting for their key's tap (wired once every strip is built) */
+  keyIns: { key: string; node: AudioNode }[];
   meter: import("tone").Analyser;
   fft: import("tone").Analyser;
   delayMix: { dry: Gain; wet: Gain } | null;
@@ -662,8 +720,45 @@ export class MixEngine {
 
   private constructor(private T: ToneLib) {}
 
+  /** the `keyed-comp` worklet loaded (a keyed compressor falls back to Web Audio's, unkeyed, without it) */
+  private keyed = false;
+  /** the input heard through a track's strip (Monitor) */
+  private monitorOn: { track: string; node: AudioNode } | null = null;
+
   static async create(): Promise<MixEngine> {
-    return new MixEngine(await import("tone"));
+    const e = new MixEngine(await import("tone"));
+    e.keyed = await addModule(e.raw, "keyed-comp", KEYED_COMP_SOURCE).then(
+      () => true,
+      (err: unknown) => (console.warn("keyed-comp not loaded:", err), false),
+    );
+    return e;
+  }
+
+  /** The AudioContext under Tone (the recorder captures on it: one clock with the players). */
+  get raw(): AudioContext {
+    return this.T.getContext().rawContext as AudioContext;
+  }
+  /** The context time mix time `t` plays at (playing), else null. */
+  ctxAt(t: number): number | null {
+    return this.playing ? this.startedAt + (t - this.from) : null;
+  }
+  /** Hears `node` (the mic) through track `track`'s strip, from its input (null: off). */
+  monitor(track: string | null, node: AudioNode | null) {
+    const was = this.monitorOn;
+    if (was) {
+      try {
+        was.node.disconnect(this.built?.strips.get(was.track)?.input.input as unknown as AudioNode);
+      } catch {
+        /* not wired */
+      }
+    }
+    this.monitorOn = track && node ? { track, node } : null;
+    this.wireMonitor();
+  }
+  private wireMonitor() {
+    const m = this.monitorOn;
+    const to = m && this.built?.strips.get(m.track)?.input;
+    if (m && to) m.node.connect(to.input as unknown as AudioNode);
   }
 
   get isPlaying() {
@@ -721,6 +816,7 @@ export class MixEngine {
       if (!n) continue;
       if (!t.lanes.volume) n.fader.gain.rampTo(t.gain, 0.02);
       n.mute.gain.rampTo(t.on ? 1 : 0, 0.02);
+      n.keyTap.gain.rampTo(t.keys ? 1 : 0, 0.02);
       if (!t.lanes.pan) n.panner.pan.rampTo(t.pan, 0.02);
       for (const s of t.sends)
         if (!t.lanes[`send:${s.bus}`]) n.sends.get(s.bus)?.gain.rampTo(s.gain, 0.02);
@@ -1205,6 +1301,12 @@ export class MixEngine {
     const strips: Built["strips"] = new Map();
     const all = [...plan.tracks, ...plan.groups];
     for (const t of all) strips.set(t.id, this.strip(t, gain, keep, eqChain, echoLine, meters));
+    // a keyed compressor's second input: its key's pre-fader tap (strip order does not matter, as ffmpeg's labels)
+    for (const n of strips.values())
+      for (const k of n.keyIns) {
+        const src = strips.get(k.key);
+        if (src) src.keyTap.connect(k.node, 0, 1);
+      }
     for (const t of all) {
       const n = strips.get(t.id)!;
       n.panner.connect(t.out ? (strips.get(t.out)?.input ?? sum) : sum);
@@ -1232,6 +1334,7 @@ export class MixEngine {
     this.shape = shapeOf(plan);
     this.motion = motionOf(plan);
     this.masterValues();
+    this.wireMonitor();
     if (was != null) this.start(was);
   }
 
@@ -1254,12 +1357,34 @@ export class MixEngine {
     const input = gain();
     let at: Gain = input;
     const fx: FxNode[] = [];
+    const keyIns: StripNodes["keyIns"] = [];
     let delayMix: StripNodes["delayMix"] = null;
     for (const f of t.chain) {
       if (f.kind === "eq") {
         const [o, node] = eqChain(at, f);
         at = o;
         fx.push(node);
+      } else if (f.kind === "compressor" && f.key && this.keyed) {
+        const raw = this.raw;
+        const node = new AudioWorkletNode(raw, "keyed-comp", {
+          numberOfInputs: 2,
+          numberOfOutputs: 1,
+          outputChannelCount: [2],
+        });
+        keep({ dispose: () => ((node.port.onmessage = null), node.disconnect()) });
+        node.port.postMessage(f.keyed);
+        let gr = 0;
+        node.port.onmessage = (e: MessageEvent<number>) => (gr = e.data);
+        const out = gain();
+        at.connect(node, 0, 0);
+        node.connect(out.input as unknown as AudioNode);
+        at = out;
+        keyIns.push({ key: f.key, node });
+        fx.push({
+          f,
+          set: (n) => n.kind === "compressor" && node.port.postMessage(n.keyed),
+          gr: () => gr,
+        });
       } else if (f.kind === "compressor") {
         const c = keep(new T.Compressor(f.p));
         const mk = gain(f.p.makeup);
@@ -1303,6 +1428,9 @@ export class MixEngine {
         });
       }
     }
+    // the key tap: after the inserts, before mute and fader (README, Mixer: sidechain); solo never silences it
+    const keyTap = gain(t.keys ? 1 : 0);
+    at.connect(keyTap);
     // mute before the fader: a pre send is silent with its strip (render: a muted strip plays nothing)
     const mute = gain(t.on ? 1 : 0);
     const fader = gain(t.gain);
@@ -1315,7 +1443,7 @@ export class MixEngine {
       sends.set(s.bus, g);
     }
     const [meter, fft] = meters(panner);
-    return { input, fader, mute, panner, sends, fx, meter, fft, delayMix };
+    return { input, fader, mute, panner, sends, fx, keyTap, keyIns, meter, fft, delayMix };
   }
 
   /** Plays from `at` (absent: where it is). */
@@ -1343,7 +1471,11 @@ export class MixEngine {
       const n = b.strips.get(t.id);
       if (!n) continue;
       for (const [k, c] of t.clips.entries()) {
-        const take = this.previews.get(c.id) ?? c.take_id; // a version heard, not saved (Versions' row)
+        const heard = this.previews.get(c.id); // a version heard, not saved (Versions' row)
+        // API 1.174: a stretched clip plays its ready version from in × ratio; until then its take at 1×, cut at its
+        // span's out and its new end
+        const version = !heard && c.stretch ? t.plays[c.id] : undefined;
+        const take = heard ?? version ?? c.take_id;
         const buf = this.buffers.get(take);
         const [xin, xout] = xfades(t.clips, k);
         const end = clipEnd(c) + xout / 2;
@@ -1356,7 +1488,12 @@ export class MixEngine {
           if (i === 0) g.gain.setValueAtTime(v, now + dt);
           else g.gain.linearRampToValueAtTime(v, now + dt);
         const s = Math.max(c.at - xin / 2, t0);
-        p.start(now + (s - t0), c.in + (s - c.at), end - s);
+        if (version) p.start(now + (s - t0), c.in * ratioOf(c) + (s - c.at), end - s);
+        else if (c.stretch && !heard) {
+          const from = c.in + (s - c.at);
+          const d = Math.min(end - s, c.out + xout / 2 - from);
+          if (d > 0) p.start(now + (s - t0), from, d);
+        } else p.start(now + (s - t0), c.in + (s - c.at), end - s);
         this.players.push({
           stop: () => p.stop(),
           dispose: () => (p.dispose(), g.dispose()),

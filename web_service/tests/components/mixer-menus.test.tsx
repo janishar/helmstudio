@@ -144,7 +144,42 @@ function menus(): Item[][] {
     sendMenu(a, t, a.doc.buses[0]),
     bandTypeMenu(a, t.eq, t.id, 3),
     rulerMenu(a),
+    // plan 85: Key › on a compressor chip; a stretched clip (ready, running, failed)
+    chipMenu(a, t, "compressor", t.id),
+    ...["c1", "c2", "c3"].map((id) => clipMenu(stretched(), id)),
   ];
+}
+
+const V = "33333333-3333-4333-8333-333333333333";
+/** c1 stretched 120 % · +2 st (ready), c2 90 % (running), c3 80 % (failed). */
+function stretched(over: Partial<Act> = {}): Act {
+  const a = actOn(over);
+  const st = (ratio: number, semitones = 0) => ({ ratio, semitones, formants: false });
+  const [c1, c2] = a.doc.tracks[0].clips;
+  return {
+    ...a,
+    mix: {
+      ...a.mix,
+      stretches: [
+        { take_id: T, ...st(1.2, 2), state: "ready", progress: 1, version_id: V },
+        { take_id: T, ...st(0.9), state: "running", progress: 0.42, job_id: V },
+        { take_id: T, ...st(0.8), state: "failed", progress: 0, error: "Runner gone" },
+      ],
+    },
+    doc: {
+      ...a.doc,
+      tracks: [
+        {
+          ...a.doc.tracks[0],
+          clips: [
+            { ...c1, stretch: st(1.2, 2) },
+            { ...c2, stretch: st(0.9) },
+            { id: "c3", take_id: T, at: 20, in: 0, out: 2, stretch: st(0.8) },
+          ],
+        },
+      ],
+    },
+  };
 }
 
 describe("Mixer menus", () => {
@@ -438,5 +473,106 @@ describe("Mixer menus", () => {
     const r = mixerPress(a, "c1", "clip.fade.out", 2) as Asked;
     await r.yes();
     expect(a.edit).toHaveBeenCalledWith([{ op: "clip", id: "c1", set: { fade_out: 2 } }]);
+  });
+});
+
+// plan 85 (XR11, ContextMenus 39): Stretch and pitch…, Stretch ›, Stop stretch, Retry, Key ›; the user's own items
+describe("Mixer menus · mic, stretch, sidechain", () => {
+  const labels = (items: Item[]) => items.map((i) => (i && i !== "-" ? i.label : i));
+  const sub = (items: Item[], id: string) =>
+    (items.find((i) => i && i !== "-" && i.id === id) as MenuItem).items ?? [];
+
+  it("a clip: Stretch and pitch… and Stretch › Original, its versions, Delete unused…", () => {
+    const a = stretched();
+    const items = clipMenu(a, "c1");
+    expect(labels(items).slice(0, 4)).toEqual([
+      "Split at playhead",
+      "Fade",
+      "Stretch and pitch…",
+      "Stretch",
+    ]);
+    const s = items[3] as MenuItem;
+    expect(labels(s.items!)).toEqual(["Original", "120% · +2 st", "-", "Delete unused…"]);
+    expect((s.items![1] as MenuItem).checked).toBe(true);
+    // Original takes the stretch off (one clip op); Regenerate is greyed on a stretched clip
+    (s.items![0] as MenuItem).onPick!();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "clip", id: "c1", set: { stretch: null } }]);
+    expect((items.find((i) => i && i !== "-" && i.id === "clip.regenerate") as MenuItem).off).toBe(
+      "Reset stretch first",
+    );
+  });
+
+  it("running: Stop stretch; failed: Retry (why beside it) and Original", () => {
+    const stop = vi.fn();
+    const retry = vi.fn();
+    const a = stretched({
+      stretch: { open: vi.fn(), stop, retry, deleteUnused: vi.fn() },
+    });
+    const run = clipMenu(a, "c2");
+    expect(labels(run)).toEqual(["Stop stretch", "Regenerate part", "Show in Gallery"]);
+    (run[0] as MenuItem).onPick!();
+    expect(stop).toHaveBeenCalledWith("c2");
+    const bad = clipMenu(a, "c3");
+    expect(labels(bad)).toEqual(["Retry", "Original", "Show in Gallery"]);
+    expect((bad[0] as MenuItem).meta).toBe("Runner gone");
+    (bad[0] as MenuItem).onPick!();
+    expect(retry).toHaveBeenCalledWith("c3");
+  });
+
+  it("press picks a stretch version by its label (the rows share clip.stretch.version)", async () => {
+    const a = stretched();
+    a.doc.tracks[0].clips[0] = { ...a.doc.tracks[0].clips[0], stretch: undefined };
+    const r = mixerPress(a, "c1", "clip.stretch.version", "120% · +2 st") as Asked;
+    expect(r.card.kind).toBe("mix_edit");
+    await r.yes();
+    expect(a.edit).toHaveBeenCalledWith([
+      { op: "clip", id: "c1", set: { stretch: { ratio: 1.2, semitones: 2, formants: false } } },
+    ]);
+  });
+
+  it("Comp chip: Key › Itself ✓, tracks, groups; itself greyed Itself, a loop greyed Loop", () => {
+    const a = actOn();
+    a.doc.tracks.push({
+      id: "t2",
+      name: "Kick",
+      gain_db: 0,
+      pan: 0,
+      mute: false,
+      solo: false,
+      clips: [],
+      out: "b2",
+      compressor: { on: true, threshold_db: -18, ratio: 3, makeup_db: 0, key: "t1" },
+    });
+    const t = a.doc.tracks[0];
+    const items = chipMenu(a, t, "compressor", t.id);
+    expect(labels(items)).toEqual(["Bypass", "Copy", "Paste", "Key", "-", "Reset"]);
+    const key = sub(items, "chip.key.menu");
+    expect(labels(key)).toEqual(["Itself", "-", "Vocals", "Kick", "-", "Drums", "Band"]);
+    const row = (id: string) => key.find((i) => i && i !== "-" && i.id === id) as MenuItem;
+    expect(row("chip.key.self").checked).toBe(true);
+    expect(row("chip.key.t1").off).toBe("Itself");
+    // Vocals keys Kick already: Kick keying Vocals loops, and so do Drums and Band (Kick plays into them)
+    expect(row("chip.key.t2").off).toBe("Loop");
+    expect(row("chip.key.b2").off).toBe("Loop");
+    expect(row("chip.key.b3").off).toBe("Loop");
+    // Kick's own compressor: keyed by its own group Drums loops
+    const k = sub(chipMenu(a, a.doc.tracks[1], "compressor", "t2"), "chip.key.menu");
+    const krow = (id: string) => k.find((i) => i && i !== "-" && i.id === id) as MenuItem;
+    expect(krow("chip.key.b2").off).toBe("Loop");
+    krow("chip.key.self").onPick!();
+    expect(a.edit).toHaveBeenCalledWith([{ op: "compressor", track: "t2", set: { key: null } }]);
+  });
+
+  it("the mic is the user's: no strip.arm or mix.record.* in any mixer menu or actions.json", async () => {
+    const ids = menus()
+      .flatMap(allItems)
+      .map((i) => i.id ?? "");
+    expect(ids.filter((id) => id === "strip.arm" || id.startsWith("mix.record"))).toEqual([]);
+    const { coverage: cov } = await import("./coverage");
+    const c = cov("mixer", [
+      [{ id: "strip.arm", label: "Arm to record" }],
+      [{ id: "mix.record.click", label: "Click" }],
+    ]);
+    expect(c.unlisted).toEqual(["strip.arm", "mix.record.click"]);
   });
 });
