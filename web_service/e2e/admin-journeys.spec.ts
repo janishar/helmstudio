@@ -78,7 +78,8 @@ const shot = (p: Page, name: string) =>
   p.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 
 // ---- what the admin sees
-const panel = () => admin.getByRole("complementary", { name: "Provider" });
+/** The provider editor, a dialog since alpha.12 row 29. */
+const panel = () => admin.getByRole("dialog", { name: "Provider" });
 const field = (label: string | RegExp) => panel().getByLabel(label, { exact: true });
 const row = (name: string) => admin.getByRole("row").filter({ hasText: name });
 /** A provider's row (plan 62 P5 S4: a list, not a table). */
@@ -95,6 +96,7 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
     "aria-current",
     "page",
   );
+  await admin.getByRole("button", { name: "Add provider" }).click();
   await expect(panel().getByRole("heading", { name: "Add provider" })).toBeVisible();
   await field("Preset").selectOption({ label: "DeepSeek" });
   // the preset fills the form
@@ -140,7 +142,7 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
   await shot(admin, "a01-before-save");
   await panel().getByRole("button", { name: "Save", exact: true }).click();
 
-  const r = prow(PROV);
+  const r = prow(TITLE);
   await expect(r).toHaveCount(1);
   await expect(r).toContainText(TITLE);
   await expect(r).toContainText("remote");
@@ -148,13 +150,12 @@ test("a01 add DeepSeek from the preset, with my own model name and less thinking
   await expect(r).toContainText(/\d+ models/);
   await expect(r).toContainText(`key file ${KEYFILE}`);
   await expect(r).not.toContainText("disabled");
-  // the form is clear for the next one
-  await expect(field("Name")).toHaveValue("");
+  await expect(panel()).toBeHidden();
   await shot(admin, "a01-saved");
 });
 
 test("a02 a wrong key gets a plain error, then the right key is saved and the models load", async () => {
-  await prow(PROV).getByRole("button", { name: "Actions for this provider" }).click();
+  await prow(TITLE).getByRole("button", { name: "Actions for this provider" }).click();
   await admin.getByRole("menu", { name: TITLE }).getByRole("menuitem", { name: "Edit…" }).click();
   await expect(panel().getByRole("heading", { name: TITLE })).toBeVisible();
   await expect(field("Name")).toHaveAttribute("readonly", "");
@@ -189,14 +190,16 @@ test("a02 a wrong key gets a plain error, then the right key is saved and the mo
   await expect(panel().getByRole("checkbox", { name: "Use fake-large" })).toBeVisible();
   await shot(admin, "a02-key-found");
   await panel().getByRole("button", { name: "Cancel" }).click();
-  await expect(panel().getByRole("heading", { name: "Add provider" })).toBeVisible();
+  await expect(panel()).toBeHidden();
 });
 
 test("a03 test the provider from the list, switch it off and on", async () => {
-  const r = prow(PROV);
+  const r = prow(TITLE);
   // the row's ⋯ menu (docs/mock/Providers.dc.html "Row menu · 1280 px"): a real menu, keys and all
   const more = r.getByRole("button", { name: "Actions for this provider" });
-  await more.click();
+  // opened from the keyboard, the first item takes focus (a click focuses the list)
+  await more.focus();
+  await admin.keyboard.press("Enter");
   const menu = admin.getByRole("menu", { name: TITLE });
   await expect(menu.getByRole("menuitem", { name: "Test" })).toBeFocused();
   await admin.keyboard.press("ArrowDown");
@@ -280,7 +283,7 @@ test("a05 delete a provider, after changing my mind once", async () => {
   await snav()
     .getByRole("link", { name: /^Providers/ })
     .click();
-  const r = prow(PROV);
+  const r = prow(TITLE);
   const del = async () => {
     await r.getByRole("button", { name: "Actions for this provider" }).click();
     await admin
@@ -348,7 +351,7 @@ test("a06 add a user who signs in and sees only their own work", async ({ browse
   const r = row(person.email);
   await expect(r).toContainText(person.name);
   await expect(r).toContainText("Active");
-  await expect(r).toContainText("user");
+  await expect(r).toContainText("User");
   await shot(admin, "a06-user-added");
 
   personPage = await signedIn(browser, person);
@@ -469,7 +472,7 @@ test("a10 download a model to a host, then delete it again", async () => {
   test.setTimeout(240_000);
   await admin.goto("/models");
   const echo = admin.getByRole("region", { name: "Echo (fake)" });
-  await echo.getByRole("button", { name: "Plus" }).click();
+  await echo.getByRole("button", { name: "Plus", exact: true }).click();
   const side = admin.getByRole("complementary", { name: "Selected model" });
   await expect(side.getByRole("heading", { name: "Echo (fake) · Plus" })).toBeVisible();
   const before = await side.textContent();
