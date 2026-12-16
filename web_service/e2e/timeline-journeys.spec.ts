@@ -85,7 +85,8 @@ const exportKey = () => page.getByRole("button", { name: /^Export/ });
 const grid = () => page.getByRole("list", { name: "Takes" });
 const card = (title: string) =>
   grid().getByRole("button", {
-    name: new RegExp(`(^|\\s)${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `),
+    // its title first (a video's length before it); its session's title follows (alpha.18 row 1)
+    name: new RegExp(`^(starred )?([\\d.:]+ s )?${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `),
   });
 /** A V1 clip's name: "Shot 2 · harbour at dawn, Echo · 2.0 s". */
 const named = (title: string, line = "") => new RegExp(`^(Shot \\d+ · )?${title}, ${line}`);
@@ -101,14 +102,14 @@ const length = async () =>
 test("j01 put my three takes on a timeline from the Gallery, in the order I pick them", async () => {
   await page.goto("/gallery");
   await expect(page.getByRole("heading", { name: "Gallery", level: 1 })).toBeVisible();
-  await page.getByRole("button", { name: "Select several" }).click();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
   for (const t of CLIPS) await card(t).click();
   const sel = page.getByRole("group", { name: "Selection" });
   await expect(sel).toContainText("3 selected");
   await sel.getByRole("button", { name: "Add to timeline" }).click();
   const added = sel.getByRole("status");
-  await expect(added).toContainText(/^Added 3 clips to .+ · Open$/);
-  await added.getByRole("link", { name: "Open" }).click();
+  await expect(added).toContainText(/^Added 3 clips to .+ · Open ›$/);
+  await added.getByRole("link", { name: /^Open/ }).click();
   await expect(page).toHaveURL(/\/timeline\?t=/);
   await expect(v1()).toHaveCount(3);
   for (const [i, t] of CLIPS.entries())
@@ -116,7 +117,8 @@ test("j01 put my three takes on a timeline from the Gallery, in the order I pick
   await expect(header()).toHaveText(/^256×128 · 24 · /);
   // the sequence's render time, its shots' in all (API 1.60; docs/mock/Timeline.dc.html)
   await expect(page.getByRole("complementary").getByText(/^⏱ \d+:\d\d$/)).toBeVisible(); // plan 62 4.6: in the side panel
-  await expect(exportKey()).toHaveAccessibleName(/^Export stream copy$/);
+  // alpha.11 row 29: the Export key has no second line; its plan (copy or re-encode, why) is in its dialog (j10)
+  await expect(exportKey()).toHaveAccessibleName("Export");
   await shot("j01-three-takes");
 });
 
@@ -182,7 +184,6 @@ test("j03 trim five frames off the end of the first clip", async () => {
   await expect(clip(0)).toHaveAccessibleName(named(CLIPS[0], "Echo · 1.8 s"));
   await expect(inspector()).not.toHaveText(out!);
   await expect.poll(length).not.toBe(before);
-  await expect(exportKey()).toHaveAccessibleName(/re-encode · 1 trimmed$/); // not "1 other" (owner, Q11)
   await shot("j03-trimmed");
 });
 
@@ -251,6 +252,8 @@ test("j07 cut with the Blade and ripple-delete the piece", async () => {
 
 test("j08 add a still at the end and a dissolve between two clips", async () => {
   await page.keyboard.press("Escape");
+  // plan 62: with nothing picked the side panel inspects the sequence; the takes are under Add
+  await inspector().getByRole("tab", { name: "Add" }).click();
   await inspector()
     .getByRole("button", { name: `Add take ${STILL}` })
     .click();
@@ -267,7 +270,6 @@ test("j08 add a still at the end and a dissolve between two clips", async () => 
   await clip(2).click({ position: { x: ((await clip(2).boundingBox())?.width ?? 20) - 6, y: 8 } });
   await inspector().getByRole("combobox", { name: "Transition in" }).selectOption("12");
   await expect(clip(2)).toHaveAccessibleName(/dissolve in 12 f/);
-  await expect(exportKey()).toHaveAccessibleName(/re-encode · 1 still, 1 dissolve/);
   await shot("j08-still-and-dissolve");
 });
 
@@ -290,7 +292,7 @@ test("j09 add a voice line on a new audio track", async () => {
   await composer.getByRole("button", { name: /^Voice: / }).click();
   const voices = page.getByRole("dialog", { name: "Voice" });
   await voices.getByRole("button", { name: /^Ada/ }).click();
-  await voices.getByRole("button", { name: "Use Ada" }).click();
+  await voices.getByRole("button", { name: "Use", exact: true }).click();
   await expect(voices).toBeHidden();
   await expect(composer.getByRole("button", { name: /^Voice: / })).toHaveAccessibleName(/Ada/);
   await shot("j09-new-line");
@@ -312,7 +314,7 @@ test("j10a the export plan names my clips the way the timeline does", async () =
   const name = (await clip(2).getAttribute("aria-label"))!; // the clip with the dissolve
   const num = name.match(/^Shot \d+/)![0];
   await exportKey().click();
-  const dlg = page.getByRole("dialog", { name: "Export Harbour cut" });
+  const dlg = page.getByRole("dialog", { name: "Export", exact: true });
   await expect(dlg).toContainText("dissolves in from the shot before");
   await shot("j10a-plan-names");
   await expect(dlg).toContainText(`${num} dissolves in from the shot before`, { timeout: 3000 });
@@ -323,10 +325,10 @@ test("j10 export the sequence", async () => {
   await closeDialogs();
   await page.keyboard.press("Escape");
   await exportKey().click();
-  const dlg = page.getByRole("dialog", { name: "Export Harbour cut" });
+  const dlg = page.getByRole("dialog", { name: "Export", exact: true });
   await expect(dlg).toBeVisible();
   await expect(dlg).toContainText("Re-encode");
-  await expect(dlg).toContainText("Length · size");
+  await expect(dlg).toContainText(/≈ [\d.]+ MB/); // its size
   await expect(dlg).toContainText("Runs on");
   await shot("j10-export-plan");
   await dlg.getByRole("button", { name: "Export", exact: true }).click();
