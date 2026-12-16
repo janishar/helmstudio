@@ -152,6 +152,8 @@ test("row 7: Delete unused deletes the version the new one replaced", async () =
   expect([plays.used, old.used]).toEqual([true, false]);
 
   await timeline.reload();
+  // the clip's Slow-mo state loads after the clip: its menu has no Slow-mo › until then (flaked in the full run)
+  await expect(clip()).toContainText("RIFE");
   await clip().click({ button: "right" });
   await timeline.getByRole("menuitem", { name: /^Slow-mo/ }).click();
   await timeline.getByRole("menuitem", { name: "Delete unused…" }).click();
