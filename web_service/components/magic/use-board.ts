@@ -160,8 +160,9 @@ const toSnapshot = (s: S<"MagicSnapshot">): Snapshot => ({
   at: s.made_at,
   rev: s.revision,
 });
-/** The sample board as studio can keep it: its blocks are drafts (its takes are pictures in this browser). */
-function sampleDoc(): Doc {
+/** The sample board as studio can keep it: its blocks and panels are drafts (its takes are pictures in this browser,
+ * not take ids studio accepts). */
+export function sampleDoc(): Doc {
   const d = sampleBoard().doc;
   return {
     ...d,
@@ -170,7 +171,11 @@ function sampleDoc(): Doc {
       ...b,
       takes: [],
       pinned: undefined,
-      request: { ...b.request, model: undefined },
+      request: {
+        ...b.request,
+        model: undefined,
+        panels: b.request.panels?.map((p) => ({ ...p, takes: {} })),
+      },
     })),
     assets: d.assets.map((a) => ({ ...a, sheet: [] })),
   };

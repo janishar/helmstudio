@@ -1806,7 +1806,8 @@ export function Gallery({
                       value={q}
                       onChange={setQ}
                       busy={!!q.trim() && loading}
-                      className="h-10 w-[min(16vw,200px)]"
+                      // the line's give at narrow widths (1280: the title kept, the search narrower)
+                      className="h-10 w-[min(16vw,200px)] min-w-24 shrink"
                     />
                     <div className="seg" role="group" aria-label="Kind">
                       <button
