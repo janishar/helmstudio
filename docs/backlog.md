@@ -133,7 +133,7 @@ Notes from the owner while using the app. Not scheduled; each is picked up when 
   what "similar" means (same subject, or same shot), groups beside stacks or replacing them, the place in view or the
   whole Gallery, and Omni 30B or 3B.
 
-- **Moved to alpha.18 row 11 (2026-12-15).** **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
+- **Back from alpha.18 row 11 (owner, 2026-12-16: "move this to backlog"); plan 84 and boards (TextToVideo 8-11, BlockDialog 9) drawn, not approved, on branch feat/live-preview-clip (34429996): LTX clips cheap, H3 Mac 3 per run, no sound mid-run, about 29 h.** **Live preview clip while a video runs** (owner, 2026-11-20: backlog): 8 frames from the middle, refreshed each
   step, with sound and a scrubber, as the TextToVideo board draws. Needs the runner to send preview clips (contract and
   runner change) and costs a little GPU time per step.
 
