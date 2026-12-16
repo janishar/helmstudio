@@ -38,10 +38,22 @@ const put = async (p: Page, path: string, data: unknown) => {
   expect(r.ok(), `PUT ${path}: ${r.status()} ${await r.text()}`).toBeTruthy();
   return r.json();
 };
+const SHOT_EDIT = {
+  path: "index.html",
+  edits: [{ find: "</body>", replace: "<!-- the shot -->\n</body>" }],
+};
 /** The writer's next turns, taken only by this shot (its prompt carries TOKEN). */
 const turns = (...tools: string[]) =>
   fake("POST", "/__script", {
-    [MODEL]: tools.map((tool) => ({ tool_calls: [{ tool, args: {} }], when: TOKEN })),
+    // a finish changes the page first: the writer's starter guard fails a shot left as the style's starter
+    // (contract_tests finish())
+    [MODEL]: tools.map((tool) => ({
+      tool_calls: [
+        ...(tool === "finish" ? [{ tool: "edit_file", args: SHOT_EDIT }] : []),
+        { tool, args: {} },
+      ],
+      when: TOKEN,
+    })),
   });
 
 test.beforeAll(async ({ browser }) => {
@@ -179,10 +191,8 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   const dlg = page.getByRole("dialog");
   await expect(dlg.getByLabel("Title")).toHaveValue("North Pier");
   await expect(dlg.getByLabel("Credits 1, name")).toHaveValue("Mara Okafor");
-  await expect(dlg.getByRole("button", { name: "1280 × 720" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  // TakeDialogs G18: Size and fps as chips, each a menu of its picks
+  await expect(dlg.getByRole("button", { name: /^Size 720p/ })).toBeVisible();
   await expect(dlg.getByRole("button", { name: /Re-render/ })).toContainText("0 tokens");
   await dlg.getByLabel("Change").fill("End on a black card");
   const key = dlg.getByRole("button", { name: /^Edit/ });
@@ -197,7 +207,9 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   await tiles.first().click({ button: "right" });
   await page.getByRole("menu").getByRole("menuitem", { name: "Re-render…" }).click();
   await expect(dlg.getByLabel("Change")).toHaveCount(0);
-  await dlg.getByRole("button", { name: "30 fps" }).click();
+  await dlg.getByRole("button", { name: /^fps 24/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^30\b/ }).click();
+  await expect(dlg.getByRole("button", { name: /^fps 30/ })).toBeVisible();
   const again = dlg.getByRole("button", { name: /Re-render/ });
   await expect(again).toContainText("0 tokens");
   await page.screenshot({ path: `${SHOTS}/5b-rerender.png` });
@@ -219,7 +231,9 @@ test("Edit: the take menu, Edit, Re-render, the Gallery, Fix", async () => {
   // a shot out of tokens keeps its page: Fix makes a new shot from it
   await page.goto("/");
   fake("POST", "/__script", {
+    // the page changed first (a page still the starter is never kept, alpha.11 row 40), then the budget spent
     [MODEL]: [
+      { tool_calls: [{ tool: "edit_file", args: SHOT_EDIT }], when: TOKEN },
       { tool_calls: [{ tool: "check", args: {} }], usage: { prompt_tokens: 400000 }, when: TOKEN },
       { tool_calls: [{ tool: "finish", args: {} }], when: TOKEN },
     ],
@@ -251,13 +265,17 @@ test("Style packs: the Plugins rows, menu and aside; five styles in Create", asy
       .getByRole("list", { name: "Plugins" })
       .getByRole("listitem")
       .filter({ has: admin.getByRole("button", { name: title, exact: true }) });
-  await expect(row("Code styles")).toContainText("· 16 styles");
-  await expect(row("Code styles")).toContainText("1.1.0 · helmstudio · Apache-2.0 · built in");
+  // alpha.12 row 31: a row is its title, kind, state and description; the pack's facts are in its aside
+  await expect(row("Code styles")).toContainText("On");
   await expect(row("Fake styles")).toContainText("Off");
   await expect(row("bad-styles")).toContainText("Can't be read");
   await row("Code styles").getByRole("button", { name: "Code styles", exact: true }).click();
   const aside = admin.getByRole("complementary", { name: "Plugin: Code styles" });
-  await expect(aside.getByLabel("Styles").locator("img")).toHaveCount(16);
+  await expect(aside).toContainText("17 styles");
+  await expect(aside).toContainText("Version1.1.0");
+  await expect(aside).toContainText("LicenceApache-2.0");
+  await expect(aside).toContainText("Folderplugins/code-styles");
+  await expect(aside.getByLabel("Styles").locator("img")).toHaveCount(17);
   await expect(aside.getByRole("switch", { name: "Enabled" })).toHaveAttribute(
     "aria-checked",
     "true",
