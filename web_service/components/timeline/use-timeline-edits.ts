@@ -47,6 +47,10 @@ export function useTimelineEdits({
 }) {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const pending = useRef(0);
+  // the draft the last commit made: a second commit in the same event (a key's flush of the pending trim, then its
+  // move) builds on it, not on the render's draft, which still lacks the first (alpha.18 row 13: a move after a trim
+  // showed the clip untrimmed until the saves came back)
+  const made = useRef<Norm | null>(null);
 
   const reload = useCallback(async () => {
     const cur = tlRef.current;
@@ -100,7 +104,7 @@ export function useTimelineEdits({
   /** One edit (one revision, one undo step): an op, or (API 1.168, Slow-mo) several in order. */
   const commit = useCallback(
     (raws: Op | Op[]) => {
-      const b = draft ?? tlRef.current;
+      const b = (pending.current ? made.current : null) ?? draft ?? tlRef.current;
       if (!b) return;
       const ops: Op[] = [];
       let d: Norm = b;
@@ -116,6 +120,7 @@ export function useTimelineEdits({
       setError("");
       setSaid(describe(ops[0], b, facts, (cid) => nameIn(b, cid, tlRef.current?.takes ?? {})));
       setDraft(d);
+      made.current = d;
       pending.current++;
       queue.current = queue.current.then(async () => {
         await save(ops);
