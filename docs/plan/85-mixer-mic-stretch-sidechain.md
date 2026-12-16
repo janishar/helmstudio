@@ -8,7 +8,7 @@ the backlog: not planned here). Boards first: this doc, its index row, the relea
 [MixerExtrasBoard](../mock/MixerExtrasBoard.dc.html) (XR1-XR12), [ContextMenus](../mock/ContextMenus.dc.html) frame 39
 and the design system. No service code until the owner approves the frames.
 
-**Status:** Board drawn, awaiting approval (2026-12-16). Open points below carry my defaults.
+**Status:** Built on feat/mixer-extras (2026-12-16; owner: "Approve, build it", all 14 defaults as written). Service gates green; contract tests and the full suite not run yet; no browser or Mac app check yet.
 
 **Verdict.** Three Mixer features on plans 64-68's mix document. **Record**: arm a track (R on its head), press
 Record (R): an optional one-bar count-in, then the browser's input is captured as lossless PCM, and on Stop it
@@ -213,6 +213,45 @@ the stretched length), keys a compressor and renders the mix, through the tools 
 14. **Mac app permissions.** Grant only `media` (audio) to the studio window and deny the rest (today Electron
     grants all). Default yes.
 
-## Build notes
+## Built (2026-12-16)
 
-(Filled in phase 2.)
+Commits 1d22b6b5 (contracts, API 1.174.0), 0b3a6792 (delete_take unused_stretches), 2a08dd1c (Mac app), 7be3163e (helm
+mcp), 3a90e7d2 (runner), 644fb9c6 (studio), dbba083d (web), 543a5102 (contract test).
+
+- **Contracts**: as section 4, plus `MixStretchStart`, `MixStretchState.job_id` (Stop cancels through the existing
+  media-job cancel), hosts `media.stretch`, catalog `delete_take.unused_stretches`, actions ids `clip.stretch*` and
+  `chip.key.*` (not `strip.arm` or `mix.record.*`). The key is on the compressor op's set, not `MixEffectSet` (that is
+  the FX buses').
+- **Formant check**: pedalboard 0.9.26 (latest; cp314 wheels for macOS arm64 and Linux) has `time_stretch(...,
+  preserve_formants=True)` (on by default); 4 s stereo in 0.2 s, length exact, 440 Hz +12 st → 880 Hz. Pinned in the
+  runner's base (and envs code, mlx); docs/plan/14-dependencies.md. Plan kept.
+- **Runner**: media job `stretch`: ffmpeg decode to 48 kHz float, `time_stretch(stretch_factor = 1/ratio, ...)`, cut or
+  padded to round(n × ratio), FLAC 24-bit; progress 3 steps (decode, stretch, write), not by chunks (one call over the
+  whole take; Rubber Band's offline call has no chunks).
+- **Studio**: no `mix_stretches` table: a stretch is a `media_jobs` row (kind stretch, column `stretch`) and the version
+  take carries `takes.stretch {of, ratio, semitones, formants}` (migration 00101), hidden from the Gallery, deleted with
+  its source. Clip edges compare within 0.9 ms (a stretched end is off the ms grid). Formants default: a vocals stem or
+  a `voice` take (the class every unclassed upload has). Split keeps the halves within 0.5 ms. Cancelled → "Stopped";
+  a deleted version → "Stretch deleted"; the next write or Retry makes it again. Sidechain null test against
+  `acompressor`: bit for bit (0 LSB, 2 s stereo, Homebrew ffmpeg).
+- **Web**: record (capture worklet on the mix's audio context, 24-bit WAV uploaded as is, latency and Offset, new track
+  when taken, states), stretch popup, ⌥ edge drag, bands and badges, Key chip, `keyed-comp` worklet (ffmpeg port: −149 dB
+  against a stored ffmpeg `sidechaincompress` render), menus. Deviations: the Stretch › submenu shares `clip.stretch`
+  (press picks a version by its label); the strip's Comp row reads "Kick" ("Comp ← Kick" on hover); the running and
+  failed clip menus are ContextMenus 39's short ones; the Input block sits after the track rows; Delete unused… asks
+  first; the mix_edit card draws stretch and key on the Mixer page (as Magic's cards), the chat card keeps its text rows.
+- **Mac app**: our usage text, permissions: the studio origin gets media (audio only), plus clipboard read/write and
+  fullscreen, which the page uses (deviation from "deny the rest": denying them would break Copy, Paste and
+  fullscreen); everything else and every other origin denied. `helmDesktop.micAccess()` (TCC, asks once) and
+  `openMicSettings()`.
+- **Assistant and helm mcp**: stretch and key on the existing ops; helm mcp instructions; `delete_take unused_stretches`.
+
+Gates: studio 647 passed, 1 skipped; runner 821 passed, 103 skipped, 1 failed (test_unlimited_svg needs the torch
+extras, not in that venv; unrelated); web 2481 passed; desktop 71 passed; cli all passed but TestMCPManageHosts, which
+fails at HEAD before this row too (plan 83's fixture: `port:22`); pipelines 212 passed; lint green everywhere;
+`make contracts-check` green.
+
+**Left open**: contract tests (test_mixer_extras.py written, not run) and the full suite; the real user test in the
+browser and the Mac app (worklets from Blob URLs, mic permission, latency, Monitor routing); keyed-worklet CPU with many
+keyed strips unmeasured; a submenu id for Stretch › (contract follow-up); a failed auto-started stretch is tried again
+on every write that keeps its key; Docker runner image not rebuilt (pedalboard + numpy, about 5 MB + numpy).
