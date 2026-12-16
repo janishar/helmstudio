@@ -72,3 +72,4 @@ Every surface is a token; the stem colours, S and M colours, effect colours, gla
 - Right-click adds Output › (Master, the groups, New group) and Send to › (each FX bus with its dB, New reverb, delay
   or chorus bus).
 - A group's strip is a BusStrip (group).
+- Sidechain (plan 85, board MixerExtrasBoard XR10; not built): a keyed Comp shows the key ("Kick") as its LED row's value, with a 4px GR bar (`sc-gr`) under it. Arm to record sits on the lane head, not on the strip (MixerExtras).
