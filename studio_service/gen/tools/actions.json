@@ -6371,6 +6371,41 @@
      "on": [
       "ruler"
      ]
+    },
+    "clip.stretch": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.original": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.version": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.delete_unused": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.stop": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.retry": {
+     "on": [
+      "clip"
+     ]
+    },
+    "chip.key.*": {
+     "on": [
+      "chip"
+     ]
     }
    }
   }

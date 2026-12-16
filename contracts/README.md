@@ -6820,6 +6820,45 @@ it"; plan 66's "Decided by the owner").
     seconds heard (the range plus 30 s each side).
   - Fake: echo-repaint stands in (its source the first context take, its span the range).
 
+### Mixer: stretch, sidechain and record (API 1.174; alpha.18 row 9, plan 85, board docs/mock/MixerExtrasBoard.dc.html XR1-XR12, ContextMenus 39; normative)
+
+Owner, 2026-12-16: "Mic, stretch, sidechain"; plan 85 approved "Approve, build it".
+
+- **Stretch** (`MixClip.stretch {ratio, semitones, formants}`): ratio 0.5-2 is the clip's new length ÷ its own (kept
+  to 0.001), semitones −12..12 (0.01), formants Rubber Band's preserve_formants. `in`/`out` stay in the source take's
+  seconds; the clip's end is `at + (out − in) × ratio` (every overlap rule, crossfade and the render read it).
+  `{ratio 1, semitones 0}` or null takes it off. The `clip` op's `set.stretch` keeps fields absent (from ratio 1,
+  semitones 0, formants on for a vocals or backing_vocals stem or a speech take, else off); an end that then overlaps
+  the next clip is 422 `<track> is taken there.`.
+- **Stretch version**: a take with `stretch_of` (the source) and `stretch` (its key), the **whole** source through
+  pedalboard's `time_stretch` (Rubber Band R3, high quality), FLAC 24-bit at 48 kHz, its channels kept; kind audio,
+  hidden from `GET /v1/studio/takes`, deleted with its source. Its job is a media job `stretch` (cmd.media.job, only
+  to an env whose hosts key has `media.stretch`; output `u/<owner>/stretches/<job_id>/stretch.flac`; progress 3 steps:
+  decode, stretch, write), not counted in the open media jobs limit. A write (edits, undo, redo, restore) that leaves
+  a clip with a stretch starts its job after the commit unless one with the same source and key is ready or running
+  (idempotent: another clip with the same key reuses it). With no runner that can stretch the state is failed `No
+  runner can stretch: start the Mac's runner.`; `POST …/mixes/{mix_id}/stretch {clip}` starts it again (202
+  MixStretchState). `Mix.stretches` lists one state per distinct key in clip order; a ready one's `version_id` is in
+  `Mix.takes`. The page and the render play the version from `in × ratio` to `out × ratio` (preview = render).
+  While one is not ready, `render` is 409 `Still stretching <clip>.` (failed: `Stretch failed on <clip>: Retry or reset
+  it.`; `<clip>` is the track's name and the clip's place on it, `Bass 1`). Stop: the media job's cancel, then the
+  clip's `stretch: null`. `DELETE /v1/studio/takes/{take_id}/stretches?unused=true` soft-deletes the versions no clip
+  of any of the caller's mixes plays. try_mix_edit warns `Bass 1 renders a stretch` for a key not ready yet.
+- **Sidechain** (`MixCompressor.key`, a track's or group's id): the key is the source's **pre-fader** tap (after its
+  inserts, where a pre send leaves: before its fader, volume lane and pan). Refused (422): itself (`<strip> can't key
+  itself.`), an unknown id (`No track or group <id>.`), a loop through outputs and keys together (`That makes a loop:
+  <a> keys <b>.`: a group keying a track or group inside it, two strips keying each other). Deleting the source drops
+  the key in the same op (summary `<strip> key off (<source> deleted)`). A muted or off source keys nothing (the
+  compressor then only applies its makeup); solo never silences a key: the render builds the source's chain for its
+  key even when it is not heard. Render: the source's pre tap `asplit` gains one output per strip it keys, and the
+  keyed compressor is `[main][key]sidechaincompress=` with acompressor's options (threshold, ratio, attack 3, release
+  250, makeup, knee 8, link maximum, detection peak). The page runs a keyed compressor as an AudioWorklet porting
+  ffmpeg's compressor law; unkeyed ones stay Web Audio's.
+- **Record** (no contract change): the page captures the input as PCM (an AudioWorklet), writes a 24-bit WAV (mono
+  for a mono input) and uploads it **as is** (`POST /v1/studio/uploads` `audio/wav`, never optimised to m4a), then
+  one `clip_add` at the start time less the reported latency. The Assistant and helm mcp do not record (the mic is the
+  user's): a file made elsewhere goes in with `upload`, then `clip_add`.
+
 ## YuE2 songs (API 1.162; alpha.14 row 6, plan 69, boards docs/mock/CreateMusicSound.dc.html 8e, ContextMenus 32, MixerRegenerateBoard RG8; normative)
 
 YuE2-3B writes a whole song from a style and lyrics, planning melody and chords as an ABC score first (owner,

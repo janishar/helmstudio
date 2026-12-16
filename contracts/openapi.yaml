@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.173.0
+  version: 1.174.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -1213,6 +1213,8 @@ paths:
         element that uses it: the image drops out of that element (contracts/README.md, Elements).
         From 1.168, a slow-mo fill version (`fill_of`): every clip and block that played it goes back to its original
         (`frames` removed, a new revision of each sequence and board) in the same step (contracts/README.md, Slow-mo).
+        From 1.174 a take's Mixer stretch versions (`stretch_of`) go with it; a stretch version deleted alone leaves
+        its clips stretched, without a ready version (Retry makes it again).
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       responses:
         '204': {description: deleted}
@@ -1625,6 +1627,26 @@ paths:
         `unused=true only`). Soft-deletes, as a take delete does, each fill version of it that no clip of any of the
         caller's sequences and no block of any board plays; the one in use and the original are always kept.
         Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown, another user's or deleted.
+      parameters:
+        - {$ref: '#/components/parameters/TakeId'}
+        - {name: unused, in: query, required: true, schema: {type: boolean}}
+      responses:
+        '200': {description: 'what went', content: {application/json: {schema: {$ref: '#/components/schemas/FillsDeleted'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/stretches:
+    delete:
+      tags: [studio]
+      operationId: studioDeleteUnusedStretches
+      summary: 'Mixer stretch: Delete unused: every stretch version of this source that no clip of any mix plays'
+      description: |
+        From 1.174 (contracts/README.md, Mixer: stretch). The take is the source; `unused=true` is required (422
+        `unused=true only`). Soft-deletes each stretch version of it whose key no clip of any of the caller's mixes
+        has; the source always stays. Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown,
+        another user's or deleted.
       parameters:
         - {$ref: '#/components/parameters/TakeId'}
         - {name: unused, in: query, required: true, schema: {type: boolean}}
@@ -4781,13 +4803,36 @@ paths:
         its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
         /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, the
         or the open media jobs limit (from 1.163 the same request while its render is open answers that job, starting none); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
-        more than 8 tracks.
+        more than 8 tracks. From 1.174 409 while a clip's stretch version is not ready (`Still stretching Bass 1.`,
+        `Stretch failed on Bass 1: Retry or reset it.`).
       parameters: [{$ref: '#/components/parameters/MixId'}]
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/MixRender'}}}
       responses:
         '202': {description: the job, content: {application/json: {schema: {$ref: '#/components/schemas/MediaJob'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/mixer/mixes/{mix_id}/stretch:
+    post:
+      tags: [studio]
+      operationId: studioMixStretch
+      summary: 'From 1.174: start (again) a clip''s stretch version: Retry after a failure, the Assistant''s'
+      description: |
+        Contracts/README.md, Mixer: stretch. An edit that sets a clip's `stretch` starts its version itself; this
+        route starts it again (a failed or cancelled one) or answers the one ready or running. 202 the clip's
+        MixStretchState. 404 the mix or the clip unknown, another user's; 409 `No runner can stretch: start the
+        Mac's runner.`; 422 `Not stretched`.
+      parameters: [{$ref: '#/components/parameters/MixId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MixStretchStart'}}}
+      responses:
+        '202': {description: 'its stretch version as it goes', content: {application/json: {schema: {$ref: '#/components/schemas/MixStretchState'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -7207,6 +7252,8 @@ components:
         code: {$ref: '#/components/schemas/TakeCode', description: 'from 1.137, a code shot''s take only (absent otherwise): Made with''s style, writer and tokens; the Code mark'}
         fill_of: {type: string, format: uuid, description: 'from 1.168, a slow-mo fill version only (absent otherwise): its original take (contracts/README.md, Slow-mo); hidden from GET /v1/studio/takes'}
         fill: {$ref: '#/components/schemas/FillKey', description: 'from 1.168, with fill_of: the span, model, frames and fps it was made for'}
+        stretch_of: {type: string, format: uuid, description: 'from 1.174, a Mixer stretch version only (absent otherwise): its source take, the whole of it stretched and pitched (contracts/README.md, Mixer: stretch); hidden from GET /v1/studio/takes'}
+        stretch: {$ref: '#/components/schemas/MixStretch', description: 'from 1.174, with stretch_of: the ratio, semitones and formants it was made with'}
     TakeCode:
       type: object
       required: [style, dim, writer, tokens, run_id]
@@ -10147,7 +10194,7 @@ components:
       type: object
       additionalProperties: false
       required: [deleted, bytes]
-      description: 'from 1.168: DELETE …/takes/{take_id}/fills?unused=true'
+      description: 'from 1.168: DELETE …/takes/{take_id}/fills?unused=true; from 1.174 …/stretches?unused=true'
       properties:
         deleted: {type: integer, minimum: 0}
         bytes: {type: integer, minimum: 0}
@@ -11187,7 +11234,7 @@ components:
               model: {type: string, enum: [auto, anime, general, natural, 3b]}
               seconds: {type: number, minimum: 0}
               reason: {type: [string, 'null'], description: 'set: the row is greyed, e.g. `Mac only` (no live Mac runner can run Natural), `Shot 3 over 20 s` (3b: the first below-size clip over 20 s), `Over 2048 a side` (3b, a size past 2048), `No Upscale model: Models` (its weights on no live host); auto is greyed only when every other row is'}
-    MediaJobKind: {type: string, enum: [export, frame, mux, bake, audio, mix], description: 'from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send''s baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix''s render (POST /v1/studio/mixer/mixes/{mix_id}/render)'}
+    MediaJobKind: {type: string, enum: [export, frame, mux, bake, audio, mix, stretch], description: 'from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send''s baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix''s render (POST /v1/studio/mixer/mixes/{mix_id}/render); from 1.174 stretch: a Mixer clip''s stretch version (contracts/README.md, Mixer: stretch)'}
     MediaJobStatus: {type: string, enum: [queued, running, succeeded, failed, cancelled]}
     MediaJob:
       type: object
@@ -12099,7 +12146,7 @@ components:
       type: object
       required: [id, take_id, at, in, out]
       additionalProperties: false
-      description: 'a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in); `out` within the take'
+      description: 'a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in; from 1.174 at + (out - in) × stretch.ratio); `out` within the take'
       properties:
         id: {$ref: '#/components/schemas/MixId'}
         take_id: {type: string, format: uuid, description: 'your audio take'}
@@ -12110,6 +12157,37 @@ components:
         fade_in: {type: number, minimum: 0, maximum: 10, description: 'seconds; both fades within the clip'}
         fade_out: {type: number, minimum: 0, maximum: 10}
         crossfade: {type: number, exclusiveMinimum: 0, maximum: 1, description: 'from 1.155: an equal-power crossfade of this many seconds into the clip that starts at its end on its track, centred on the cut (each plays d/2 past it); dropped when no clip starts there'}
+        stretch: {$ref: '#/components/schemas/MixStretch', description: 'from 1.174: its own length and pitch (contracts/README.md, Mixer: stretch); `in` and `out` stay in the take''s seconds; absent: none'}
+    MixStretch:
+      type: object
+      required: [ratio, semitones, formants]
+      additionalProperties: false
+      description: 'from 1.174: a clip played through Rubber Band (a stretch version); {ratio 1, semitones 0} is none (dropped)'
+      properties:
+        ratio: {type: number, minimum: 0.5, maximum: 2, description: 'the clip''s new length ÷ its own (1.2: 20 % longer, the pitch kept); kept to 0.001'}
+        semitones: {type: number, minimum: -12, maximum: 12, description: 'the pitch shift, kept to 0.01 (the length kept)'}
+        formants: {type: boolean, description: 'keep the formants (a voice stays natural when pitched)'}
+    MixStretchState:
+      type: object
+      required: [take_id, ratio, semitones, formants, state, progress]
+      additionalProperties: false
+      description: 'from 1.174: one stretch version a clip of the mix wants (by its source take and key), as it goes'
+      properties:
+        take_id: {type: string, format: uuid, description: 'the source take'}
+        ratio: {type: number}
+        semitones: {type: number}
+        formants: {type: boolean}
+        state: {type: string, enum: [running, ready, failed]}
+        progress: {type: number, minimum: 0, maximum: 1}
+        version_id: {type: string, format: uuid, description: 'ready: the version take (in Mix.takes); the page and the render play it from in × ratio to out × ratio'}
+        job_id: {type: string, format: uuid, description: 'running or failed: its media job (POST /v1/studio/media-jobs/{job_id}/cancel stops it)'}
+        error: {type: string, description: 'failed: why'}
+    MixStretchStart:
+      type: object
+      required: [clip]
+      additionalProperties: false
+      properties:
+        clip: {$ref: '#/components/schemas/MixId'}
     MixEQ:
       type: object
       required: ['on', bands]
@@ -12144,6 +12222,7 @@ components:
         threshold_db: {type: number, minimum: -60, maximum: 0}
         ratio: {type: number, minimum: 1, maximum: 20}
         makeup_db: {type: number, minimum: 0, maximum: 24}
+        key: {$ref: '#/components/schemas/MixId', description: 'from 1.174: a sidechain: the track or group whose pre-fader sound drives it (contracts/README.md, Mixer: sidechain); absent: the strip keys itself'}
     MixDelay:
       type: object
       required: ['on', feedback, mix, ping_pong]
@@ -12206,9 +12285,10 @@ components:
         revision: {type: integer, minimum: 1}
         doc: {$ref: '#/components/schemas/MixDoc'}
         duration_s: {type: number, minimum: 0, description: 'its last clip''s end'}
-        takes: {type: object, additionalProperties: {$ref: '#/components/schemas/MixTake'}, description: 'the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions`'}
+        takes: {type: object, additionalProperties: {$ref: '#/components/schemas/MixTake'}, description: 'the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions`; from 1.174 every ready stretch version'}
         versions: {type: object, additionalProperties: {type: array, minItems: 2, items: {type: string, format: uuid}}, description: 'from 1.155: a clip take''s versions, oldest first (its stack''s audio takes of the same stem part and length within 10 ms), only for a take that has more than itself; the `clip` op''s `take_id` picks one'}
         regens: {type: array, items: {$ref: '#/components/schemas/MixRegen'}, description: 'from 1.155: its regenerates running or failed, oldest first (always sent)'}
+        stretches: {type: array, items: {$ref: '#/components/schemas/MixStretchState'}, description: 'from 1.174: one per distinct (take, ratio, semitones, formants) its clips'' stretches want, in clip order (always sent); a ready one''s version is in `takes`'}
         can_undo: {type: boolean}
         can_redo: {type: boolean}
         created_at: {type: string, format: date-time}
@@ -12396,7 +12476,7 @@ components:
         - type: object
           required: [op, id, set]
           additionalProperties: false
-          description: 'a clip''s level and fades (0 or null takes one off); from 1.155 its crossfade and its version (take_id)'
+          description: 'a clip''s level and fades (0 or null takes one off); from 1.155 its crossfade and its version (take_id); from 1.174 its stretch'
           properties:
             op: {const: clip}
             id: {$ref: '#/components/schemas/MixId'}
@@ -12409,6 +12489,16 @@ components:
                 fade_out: {oneOf: [{type: number, minimum: 0, maximum: 10}, {type: 'null'}]}
                 crossfade: {oneOf: [{type: number, minimum: 0, maximum: 1}, {type: 'null'}], description: 'from 1.155: seconds into the clip starting at its end (0 or null takes it off)'}
                 take_id: {type: string, format: uuid, description: 'from 1.155: another of its versions (Mix.versions; else 422 `Not a version of this clip`)'}
+                stretch:
+                  description: 'from 1.174: its length and pitch (fields absent are kept, from ratio 1, semitones 0 and formants on for a vocals stem or a voice take); {ratio 1, semitones 0} or null takes it off; the clip''s end moves, refused when it then overlaps (`<track> is taken there.`); starts its stretch version (Mix.stretches) unless one is ready or running'
+                  oneOf:
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        ratio: {type: number, minimum: 0.5, maximum: 2}
+                        semitones: {type: number, minimum: -12, maximum: 12}
+                        formants: {type: boolean}
+                    - {type: 'null'}
         - {type: object, required: [op, id, at], additionalProperties: false, description: 'a clip in two at mix time `at` (inside it); the second `new_id`', properties: {op: {const: clip_split}, id: {$ref: '#/components/schemas/MixId'}, at: {$ref: '#/components/schemas/MixSeconds'}, new_id: {$ref: '#/components/schemas/MixId'}}}
         - {type: object, required: [op, id], additionalProperties: false, description: 'a copy of a clip right after it on its track; to loop a clip N times, chain N-1 of them, each from the last copy (id the previous new_id)', properties: {op: {const: clip_duplicate}, id: {$ref: '#/components/schemas/MixId'}, new_id: {$ref: '#/components/schemas/MixId'}}}
         - {type: object, required: [op, ids], additionalProperties: false, description: 'clips', properties: {op: {const: clip_delete}, ids: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {$ref: '#/components/schemas/MixId'}}}}
@@ -12438,7 +12528,7 @@ components:
         - type: object
           required: [op, track, set]
           additionalProperties: false
-          description: 'a track''s or (from 1.158) group''s compressor (Gentle, Vocal, Punch are values); null takes it off'
+          description: 'a track''s or (from 1.158) group''s compressor (Gentle, Vocal, Punch are values); null takes it off; from 1.174 its key (a sidechain)'
           properties:
             op: {const: compressor}
             track: {$ref: '#/components/schemas/MixId'}
@@ -12451,6 +12541,7 @@ components:
                     threshold_db: {type: number, minimum: -60, maximum: 0}
                     ratio: {type: number, minimum: 1, maximum: 20}
                     makeup_db: {type: number, minimum: 0, maximum: 24}
+                    key: {oneOf: [{$ref: '#/components/schemas/MixId'}, {type: 'null'}], description: 'from 1.174: the track or group that drives it (null: itself); 422 `<strip> can''t key itself.`, `That makes a loop: <a> keys <b>.`, `No track or group <id>.`'}
                 - {type: 'null'}
         - type: object
           required: [op, track, set]

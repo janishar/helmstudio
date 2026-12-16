@@ -1654,7 +1654,7 @@
        "set"
       ],
       "additionalProperties": false,
-      "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade and its version (take_id)",
+      "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade, its version (take_id) and its stretch",
       "properties": {
        "op": {
         "const": "clip"
@@ -1722,6 +1722,33 @@
           "type": "string",
           "format": "uuid",
           "description": "another of its versions (show_mix versions)"
+         },
+         "stretch": {
+          "description": "its own length and pitch, rendered as a stretch version (show_mix stretches: running, ready, failed): ratio 0.5-2 = new length ÷ its own (the pitch kept), semitones -12..12 (the length kept), formants keeps a voice natural; fields absent are kept; {ratio 1, semitones 0} or null takes it off; the clip's end moves (refused when it then overlaps)",
+          "oneOf": [
+           {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "ratio": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+             },
+             "semitones": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+             },
+             "formants": {
+              "type": "boolean"
+             }
+            }
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         }
        }
@@ -1901,7 +1928,7 @@
        "set"
       ],
       "additionalProperties": false,
-      "description": "compressor: a track's compressor (Gentle, Vocal, Punch are values); null takes it off",
+      "description": "compressor: a track's or group's compressor (Gentle, Vocal, Punch are values); null takes it off; key: a sidechain (the kick ducks the bass)",
       "properties": {
        "op": {
         "const": "compressor"
@@ -1934,6 +1961,18 @@
             "type": "number",
             "minimum": 0,
             "maximum": 24
+           },
+           "key": {
+            "oneOf": [
+             {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,40}$"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "description": "the track or group whose pre-fader sound drives it (null: itself); not itself, no loop"
            }
           }
          },
@@ -10302,7 +10341,7 @@
    }
   },
   "show_mix": {
-   "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects, sends, output and automation, the buses (FX buses and groups), the master, sections, bpm, and its takes (title, seconds); from 1.155 versions (a clip take's versions) and regens (running or failed).",
+   "description": "One mix: revision, length, tracks with clips (a clip's stretch), strips (gain, pan, mute, solo), effects (a compressor's key), sends, output, automation, buses, master, sections, bpm, takes; versions, regens, and stretches (each stretch version running, ready or failed).",
    "surfaces": [
     "assistant",
     "mcp"
