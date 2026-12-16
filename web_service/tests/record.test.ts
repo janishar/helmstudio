@@ -1,6 +1,6 @@
 // Record from a mic (plan 85 §1): the 24-bit WAV, where the take lands (latency, Offset, before 0:00), its title, and
 // the new-track fallback when the span is taken or nothing is armed.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { barS, Capture, landOps, placeAt, takeTitle, troubleOf, writeWav } from "@/lib/record";
 import type { MixDoc } from "@/lib/mixer";
 
@@ -148,5 +148,32 @@ describe("Stop flushes the last partial chunk", () => {
     expect(Array.from(c.take(0, 0.006))).toEqual([
       Float32Array.from([0.5, 0.5, 0.5, 0.5, 0.25, 0.25]),
     ]);
+  });
+});
+
+describe("Capture.open", () => {
+  it("makes its worklet with the engine's factory, never the browser's AudioWorkletNode on Tone's context", async () => {
+    // e2e 2026-12-16: Tone's context is standardized-audio-context's; `new AudioWorkletNode(it, …)` threw and Record
+    // showed "Mic blocked"
+    const node = { connect: vi.fn(() => node), port: {} };
+    const ctx = {
+      state: "running",
+      audioWorklet: { addModule: vi.fn(async () => undefined) },
+      createMediaStreamSource: () => ({ connect: () => node }),
+      createGain: () => ({ gain: {}, connect: vi.fn() }),
+      destination: {},
+    } as unknown as AudioContext;
+    const stream = { getAudioTracks: () => [{ getSettings: () => ({ channelCount: 1 }) }] };
+    Object.defineProperty(globalThis.navigator, "mediaDevices", {
+      value: { getUserMedia: async () => stream },
+      configurable: true,
+    });
+    const worklet = vi.fn(() => node as unknown as AudioWorkletNode);
+    const c = await Capture.open(ctx, worklet);
+    expect(worklet).toHaveBeenCalledWith(
+      "hs-capture",
+      expect.objectContaining({ channelCount: 1 }),
+    );
+    expect(c.stream).toBe(stream);
   });
 });

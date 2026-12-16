@@ -74,3 +74,46 @@ describe("Record's input opens once", () => {
     expect(c.close).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Count-in ends in recording", () => {
+  it("flips to rec at its end though the page re-renders faster than the 50 ms check (e2e 2026-12-16)", async () => {
+    vi.useFakeTimers();
+    localStorage.setItem("hs-mix-arm", JSON.stringify({ m1: "t1" }));
+    const param = {
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+      exponentialRampToValueAtTime: vi.fn(),
+    };
+    const node = () => ({
+      frequency: {},
+      gain: param,
+      connect: (n: unknown) => n,
+      start: vi.fn(),
+      stop: vi.fn(),
+    });
+    const raw = { currentTime: 10, createOscillator: node, createGain: node, destination: {} };
+    const engine = {
+      current: {
+        raw,
+        time: 10,
+        monitor: vi.fn(),
+        play: vi.fn(async () => undefined),
+        ctxAt: () => raw.currentTime + 2, // one bar at 120 bpm counts in first
+      } as never,
+    };
+    const r = renderHook(() => useRecorder({ mix, doc, engine, edit: async () => "" }));
+    await act(async () => void vi.advanceTimersByTime(1)); // the arm effect's open
+    await act(async () => opens[0].resolve({ ...fakeCap(), keep: vi.fn() }));
+    await act(async () => void r.result.current.record());
+    expect(r.result.current.phase.k).toBe("count");
+    // 3 s of 20 ms frames, each re-rendering the page (a new `edit`, so a new `stop`)
+    for (let i = 0; i < 150; i++) {
+      raw.currentTime += 0.02;
+      act(() => {
+        vi.advanceTimersByTime(20);
+        r.rerender();
+      });
+    }
+    expect(r.result.current.phase.k).toBe("rec");
+  });
+});

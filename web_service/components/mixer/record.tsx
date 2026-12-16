@@ -131,7 +131,7 @@ export function useRecorder({
       }
     }
     try {
-      const c = await Capture.open(e.raw, prefs.input);
+      const c = await Capture.open(e.raw, e.worklet, prefs.input);
       if (gen.current !== g) {
         c.close(); // closed while the prompt was up
         return null;
@@ -293,7 +293,12 @@ export function useRecorder({
     setPhase(count > 0 ? { k: "count", start, ctx0, track } : { k: "rec", start, ctx0, track });
   }, [mix, engine, armedTrack, doc, edit, arm, open, prefs, stop]);
 
-  // count-in → recording at its end; recording stops itself at the upload cap
+  // count-in → recording at its end; recording stops itself at the upload cap. `stop` by a ref: it changes on every
+  // page render (a new `edit`), and a render each frame would clear the 50 ms check before it ever ran (e2e 2026-12-16)
+  const stopRef = useRef(stop);
+  useLayoutEffect(() => {
+    stopRef.current = stop;
+  });
   useEffect(() => {
     if (phase.k !== "count" && phase.k !== "rec") return;
     const t = setInterval(() => {
@@ -302,10 +307,10 @@ export function useRecorder({
       if (!e) return;
       const now = e.raw.currentTime;
       if (p.k === "count" && now >= p.ctx0) setPhase({ ...p, k: "rec" });
-      if (p.k === "rec" && now - p.ctx0 >= MAX_REC_S - 0.1) stop();
+      if (p.k === "rec" && now - p.ctx0 >= MAX_REC_S - 0.1) void stopRef.current();
     }, 50);
     return () => clearInterval(t);
-  }, [phase.k, engine, stop]);
+  }, [phase.k, engine]);
 
   // leaving the page asks first while a recording is not saved
   const unsaved = phase.k === "rec" || phase.k === "saving" || phase.k === "failed";

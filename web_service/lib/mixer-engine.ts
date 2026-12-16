@@ -739,6 +739,10 @@ export class MixEngine {
   get raw(): AudioContext {
     return this.T.getContext().rawContext as AudioContext;
   }
+  /** An AudioWorkletNode on `raw`: Tone's context is standardized-audio-context's, which the browser's own
+   * `new AudioWorkletNode` refuses ("parameter 1 is not of type 'BaseAudioContext'"); Tone picks the right class. */
+  worklet = (name: string, options?: AudioWorkletNodeOptions): AudioWorkletNode =>
+    this.T.getContext().createAudioWorkletNode(name, options);
   /** The context time mix time `t` plays at (playing), else null. */
   ctxAt(t: number): number | null {
     return this.playing ? this.startedAt + (t - this.from) : null;
@@ -1366,8 +1370,7 @@ export class MixEngine {
         at = o;
         fx.push(node);
       } else if (f.kind === "compressor" && f.key && this.keyed) {
-        const raw = this.raw;
-        const node = new AudioWorkletNode(raw, "keyed-comp", {
+        const node = this.worklet("keyed-comp", {
           numberOfInputs: 2,
           numberOfOutputs: 1,
           outputChannelCount: [2],
