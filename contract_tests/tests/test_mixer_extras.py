@@ -65,7 +65,7 @@ def test_stretch_key_and_render(mixer, anon, api_b):
     version = ok(mixer.get(f"{STUDIO}/takes/{ready['version_id']}"))
     assert version["stretch_of"] == bass["id"] and version["stretch"]["ratio"] == 1.5
     assert abs(version["audio"]["duration_s"] - 3.0) < 0.01
-    listed = ok(mixer.get(f"{STUDIO}/takes", params={"limit": 100}))["items"]
+    listed = ok(mixer.get(f"{STUDIO}/takes", params={"limit": 100}))["takes"]
     assert ready["version_id"] not in [t["id"] for t in listed]  # hidden from the Gallery
 
     # the Retry route answers the ready one; another user's mix is 404
