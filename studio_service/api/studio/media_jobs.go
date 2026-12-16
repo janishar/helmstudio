@@ -71,11 +71,12 @@ type mediaRow struct {
 	Settings                             json.RawMessage // export (API 1.140): its settings as resolved
 	MixID                                *string         // mix (API 1.149): the mix it renders
 	Save                                 *string         // export (API 1.171): gallery or download; null = gallery
+	Stretch                              json.RawMessage // stretch (API 1.174): its key {ratio, semitones, formants}
 }
 
 const mediaCols = `id::text, owner_id::text, kind, status, host, env, timeline_id::text, timeline_name, revision, parents,
 	source_take_id::text, at, mode, reason, frames, progress, take_id::text, failure, created_at, heard_at, started_at,
-	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings, mix_id::text, save`
+	finished_at, take_ids::text[], video_take_id::text, send_id::text, upscale, format, settings, mix_id::text, save, stretch`
 
 func (r mediaRow) dto() dto.MediaJob {
 	settings := r.Settings
@@ -105,14 +106,15 @@ func (r mediaRow) save() *string {
 
 // mediaCommand is cmd.media.job's data.
 type mediaCommand struct {
-	Kind         string                `json:"kind"`
-	Inputs       []timeline.MediaInput `json:"inputs"`
-	OutputPrefix string                `json:"output_prefix"`
-	Export       *mediaExport          `json:"export,omitempty"`
-	Frame        *mediaFrame           `json:"frame,omitempty"`
-	Bake         *timeline.BakeJob     `json:"bake,omitempty"`  // API 1.82
-	Audio        *mediaAudio           `json:"audio,omitempty"` // API 1.131
-	Mix          *mediaMix             `json:"mix,omitempty"`   // API 1.149
+	Kind         string                 `json:"kind"`
+	Inputs       []timeline.MediaInput  `json:"inputs"`
+	OutputPrefix string                 `json:"output_prefix"`
+	Export       *mediaExport           `json:"export,omitempty"`
+	Frame        *mediaFrame            `json:"frame,omitempty"`
+	Bake         *timeline.BakeJob      `json:"bake,omitempty"`    // API 1.82
+	Audio        *mediaAudio            `json:"audio,omitempty"`   // API 1.131
+	Mix          *mediaMix              `json:"mix,omitempty"`     // API 1.149
+	Stretch      *gallerydto.StretchKey `json:"stretch,omitempty"` // API 1.174
 	host, env    string
 }
 
@@ -219,17 +221,18 @@ func insertMediaJob(ctx context.Context, tx pgx.Tx, j mediaRow, command mediaCom
 	}
 	var open int
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM media_jobs WHERE owner_id = $1 AND status IN ('queued', 'running')
-		AND kind NOT IN ('thumbs', 'facts', 'bake')`, j.OwnerID).Scan(&open); err != nil {
+		AND kind NOT IN ('thumbs', 'facts', 'bake', 'stretch')`, j.OwnerID).Scan(&open); err != nil {
 		return mediaRow{}, err
-	} else if open >= MaxOpenMediaJobs && j.Kind != "thumbs" && j.Kind != "facts" && j.Kind != "bake" { // a send's bakes are its own
+	} else if open >= MaxOpenMediaJobs && !slices.Contains([]string{"thumbs", "facts", "bake", "stretch"}, j.Kind) { // a send's bakes are its own; a mix's stretches (API 1.174) too
 		return mediaRow{}, network.NewConflictError(fmt.Sprintf("You have %d unfinished exports or frames; wait for one to finish.",
 			MaxOpenMediaJobs), nil)
 	}
 	row, err := one[mediaRow](ctx, tx, `INSERT INTO media_jobs (id, owner_id, kind, host, env, timeline_id, timeline_name,
-		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings, mix_id, save)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING `+mediaCols,
+		revision, parents, source_take_id, at, mode, reason, frames, take_ids, video_take_id, send_id, upscale, format, settings, mix_id, save,
+		stretch) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
+		RETURNING `+mediaCols,
 		j.ID, j.OwnerID, j.Kind, j.Host, j.Env, j.TimelineID, j.TimelineName, j.Revision, j.Parents, j.SourceTakeID, j.At, j.Mode,
-		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings, j.MixID, j.Save)
+		j.Reason, j.Frames, j.TakeIDs, j.VideoTakeID, j.SendID, j.Upscale, j.Format, j.Settings, j.MixID, j.Save, j.Stretch)
 	if err != nil || command.Kind == "" { // API 1.124: an export waiting for its upscales is sent when they end
 		return row, err
 	}
@@ -1046,9 +1049,10 @@ func projectMedia[D interface{ Base() message.ModelBase }](ctx context.Context, 
 	})
 }
 
-// applyMediaProgress keeps an export's latest frame count, and (API 1.163) a mix's seconds rendered.
+// applyMediaProgress keeps an export's latest frame count, (API 1.163) a mix's seconds rendered and (API 1.174) a
+// stretch's steps done.
 func applyMediaProgress(ctx context.Context, tx pgx.Tx, job mediaRow, data mediaProgress) error {
-	if (job.Kind != "export" && job.Kind != "mix") || data.Total < 1 {
+	if !slices.Contains([]string{"export", "mix", "stretch"}, job.Kind) || data.Total < 1 {
 		return nil
 	}
 	_, err := tx.Exec(ctx, `UPDATE media_jobs SET progress = $2 WHERE id = $1`, job.ID,
@@ -1175,6 +1179,9 @@ func storeMediaTake(ctx context.Context, tx pgx.Tx, store storage.Store, job med
 	}
 	if job.Kind == "mix" { // API 1.149
 		return storeMixTake(ctx, tx, job, id, r)
+	}
+	if job.Kind == "stretch" { // API 1.174
+		return storeStretchTake(ctx, tx, job, id, r)
 	}
 	prefix := exportPrefix(job)
 	v := r.Video

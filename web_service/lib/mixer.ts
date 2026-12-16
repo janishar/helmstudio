@@ -98,7 +98,12 @@ export function sectionHue(name: string): string {
 
 // ------------------------------------------------------------------ times
 
-export const clipEnd = (c: Pick<Clip, "at" | "in" | "out">) => c.at + c.out - c.in;
+/** A clip's stretch ratio (1: none). */
+export const ratioOf = (c: Pick<Clip, "stretch">) => c.stretch?.ratio ?? 1;
+/** A clip's length on the mix: its span of the take × its stretch (API 1.174). Every reader of a clip's end or length
+ * goes through this or clipEnd. */
+export const clipLen = (c: Pick<Clip, "in" | "out" | "stretch">) => (c.out - c.in) * ratioOf(c);
+export const clipEnd = (c: Pick<Clip, "at" | "in" | "out" | "stretch">) => c.at + clipLen(c);
 /** The mix's length: its last clip's end. */
 export const lengthOf = (d: MixDoc) =>
   Math.max(0, ...d.tracks.flatMap((t) => t.clips.map(clipEnd)));
@@ -539,7 +544,7 @@ export function loopRoom(d: MixDoc, id: string, end = 3600): number {
   if (!t || !c) return 0;
   const e = clipEnd(c);
   const stop = Math.min(end, 3600, ...t.clips.filter((x) => x.at >= e - 1e-9).map((x) => x.at));
-  return 1 + Math.max(0, Math.floor((stop - e + 1e-9) / (c.out - c.in)));
+  return 1 + Math.max(0, Math.floor((stop - e + 1e-9) / clipLen(c)));
 }
 
 /** Loop: the clip `times` in all, each copy right after the last (chained clip_duplicate with new_id). */
@@ -654,6 +659,16 @@ export function preview(d: MixDoc, ops: Op[]): MixDoc {
         else (m as Record<string, unknown>)[key] = v;
       }
       doc = { ...doc, master: m };
+    } else if (op.op === "clip" && op.set.stretch !== undefined) {
+      // a stretch shown while its knob or edge is dragged (and the Assistant's card drawn): the clip's new length
+      const st = op.set.stretch;
+      doc = {
+        ...doc,
+        tracks: doc.tracks.map((t) => ({
+          ...t,
+          clips: t.clips.map((c) => (c.id === op.id ? withStretch(c, st) : c)),
+        })),
+      };
     } else if (op.op === "mix")
       doc = { ...doc, ...(op.set.bpm !== undefined && { bpm: op.set.bpm ?? undefined }) };
   }
@@ -1117,3 +1132,80 @@ export const stopRegen = (mixId: string, regenId: string) =>
       params: { path: { mix_id: mixId, regen_id: regenId } },
     }),
   );
+
+// ------------------------------------------------------------------ stretch and pitch (API 1.174, plan 85 §2)
+
+export type Stretch = S<"MixStretch">;
+export type StretchState = S<"MixStretchState">;
+export const STRETCH = { min: 0.5, max: 2, st: 12 };
+/** A ratio kept to 0.001 in 0.5-2, semitones to 0.01 in ±12 (studio's rounding). */
+export const ratioIn = (r: number) =>
+  Math.round(Math.min(STRETCH.max, Math.max(STRETCH.min, r)) * 1000) / 1000;
+export const semisIn = (s: number) =>
+  Math.round(Math.min(STRETCH.st, Math.max(-STRETCH.st, s)) * 100) / 100;
+/** The clip with a stretch set over its own (fields absent kept; null or {1, 0} takes it off). */
+export function withStretch(c: Clip, set: Partial<Stretch> | null): Clip {
+  const was = c.stretch ?? { ratio: 1, semitones: 0, formants: false };
+  const next = set && { ...was, ...set };
+  const { stretch: _, ...rest } = c;
+  void _;
+  return next && (next.ratio !== 1 || next.semitones !== 0) ? { ...rest, stretch: next } : rest;
+}
+/** Formants on by default for a vocals stem or a voice take (README, Mixer: stretch). */
+export const formantsDefault = (t: Pick<Track, "stem"> | undefined, take?: S<"MixTake">) =>
+  t?.stem === "vocals" || take?.stem === "vocals" || take?.sound === "voice";
+/** "120% · +2 st" (a badge, a menu row); "90%"; "+2 st". `fine`: the Inspector's "120% · +2.0 st". */
+export function stretchText(s: Pick<Stretch, "ratio" | "semitones">, fine = false): string {
+  const parts: string[] = [];
+  if (s.ratio !== 1) parts.push(`${Math.round(s.ratio * 1000) / 10}%`);
+  if (s.semitones !== 0 || fine) {
+    const v = fine ? Math.abs(s.semitones).toFixed(1) : String(+Math.abs(s.semitones).toFixed(2));
+    parts.push(`${s.semitones < 0 ? MINUS : "+"}${v} st`);
+  }
+  if (fine && s.ratio === 1) parts.unshift("100%");
+  return parts.join(" · ");
+}
+const sameKey = (a: Pick<Stretch, "ratio" | "semitones" | "formants">, b: typeof a) =>
+  Math.abs(a.ratio - b.ratio) < 5e-4 &&
+  Math.abs(a.semitones - b.semitones) < 5e-3 &&
+  a.formants === b.formants;
+/** The state of a clip's stretch version (Mix.stretches), or none (not stretched, or not listed yet). */
+export const stretchOf = (m: Pick<Mix, "stretches">, c: Clip): StretchState | undefined =>
+  c.stretch
+    ? (m.stretches ?? []).find((s) => s.take_id === c.take_id && sameKey(s, c.stretch!))
+    : undefined;
+/** The ready versions made of a clip's take (Stretch ›'s rows), its own first when ready. */
+export const readyStretches = (m: Pick<Mix, "stretches">, take: string): StretchState[] =>
+  (m.stretches ?? []).filter((s) => s.take_id === take && s.state === "ready");
+/** The clip op that sets a stretch (null: off). */
+export const stretchOp = (id: string, set: Partial<Stretch> | null): Op => ({
+  op: "clip",
+  id,
+  set: { stretch: set },
+});
+/** ⌥ drag on an edge (XR6): the clip at its new length `len` (mix seconds), the pitch kept, as one edit. The end edge
+ * keeps the start; the start edge keeps the end (a clip_move, ordered so no step overlaps the next clip). */
+export function edgeStretchOps(c: Clip, side: "head" | "tail", len: number): Op[] {
+  const ratio = ratioIn(len / (c.out - c.in));
+  const op = stretchOp(c.id, { ratio });
+  if (side === "tail") return [op];
+  const end = clipEnd(c);
+  const at = ms(end - (c.out - c.in) * ratio);
+  const move: Op = { op: "clip_move", id: c.id, at };
+  return at < c.at ? [move, op] : [op, move];
+}
+/** POST …/stretch {clip}: starts a clip's stretch version again (Retry). */
+export const retryStretch = (mixId: string, clip: string) =>
+  ok(api.POST("/v1/studio/mixer/mixes/{mix_id}/stretch", { ...path(mixId), body: { clip } }));
+/** Stop (XR7): cancels its media job; the caller then takes the clip's stretch off (one revision). */
+export const cancelJob = (jobId: string) =>
+  ok(api.POST("/v1/studio/media-jobs/{job_id}/cancel", { params: { path: { job_id: jobId } } }));
+/** Delete unused…: the versions of a source no clip of any mix plays. */
+export const deleteUnusedStretches = (take: string) =>
+  ok(
+    api.DELETE("/v1/studio/takes/{take_id}/stretches", {
+      params: { path: { take_id: take }, query: { unused: true } },
+    }),
+  );
+/** Regenerate on a stretched clip is greyed (a regenerated range must align with the source). */
+export const RESET_STRETCH_FIRST = "Reset stretch first";

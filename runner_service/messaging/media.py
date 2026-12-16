@@ -59,6 +59,7 @@ DEADLINE_BASE, DEADLINE_PER_FRAME, DEADLINE_MAX = (
     1.0,
     6 * 3600.0,
 )  # seconds: how long ffmpeg may run
+RATE = 48000  # Hz: the stretch job works at this rate
 IMAGE_EXT = {"png": "png", "mjpeg": "jpg", "webp": "webp", "bmp": "bmp", "tiff": "tif"}
 
 
@@ -113,10 +114,11 @@ class MediaJobs:
                     extra = {"encoder": "copy"}
                 else:
                     await events.publish("status", {"status": "running"})
-                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio, "mix": self.mix}.get(
-                        data["kind"], self.frame
+                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio, "mix": self.mix,
+                           "stretch": self.stretch}.get(data["kind"], self.frame)  # fmt: skip
+                    result = await (
+                        job(data, events, tmp, cancel) if job in (self.mix, self.stretch) else job(data, tmp, cancel)
                     )
-                    result = await (job(data, events, tmp, cancel) if job == self.mix else job(data, tmp, cancel))
                 status = "succeeded"
         except Cancelled:
             status = "cancelled"
@@ -455,6 +457,35 @@ class MediaJobs:
         size, etag = await self._upload(key, out, "audio/mpeg" if fmt == "mp3" else "audio/wav", cancel)
         return {"key": key, "bytes": size, "etag": etag}
 
+    async def stretch(self, data: dict, events: MediaEvents, tmp: Path, cancel: asyncio.Event) -> dict:
+        """API 1.174 (README, Mixer: stretch): the input decoded to 48 kHz float (channels kept, over 2 downmixed to
+        stereo), pedalboard's time_stretch (Rubber Band R3, high quality; its factor shortens, so 1/ratio), cut or
+        padded to round(n × ratio) samples, written as stretch.flac 24-bit. Progress: 3 steps (decode, stretch, write)."""
+        (src,), (info,) = await self._fetch(data["inputs"][:1], tmp, cancel)
+        st, wav, out = data["stretch"], tmp / "in.wav", tmp / "stretch.flac"
+        channels = min(int((info["audio"] or {}).get("channels") or 2), 2)
+        argv = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-i", str(src),
+                "-map", "0:a:0", "-vn", "-map_metadata", "-1", "-ar", str(RATE), "-ac", str(channels),
+                "-c:a", "pcm_f32le", "-f", "wav", str(wav)]  # fmt: skip
+        await self._ffmpeg(argv, 1, _Quiet(), cancel, tmp)
+        step = 0
+
+        async def done() -> None:
+            nonlocal step
+            step += 1
+            if cancel.is_set():
+                raise Cancelled
+            await events.publish("progress", {"frames": step, "total": 3})
+
+        await done()
+        await asyncio.to_thread(_stretch, wav, out, st)  # a failure: handle() reports internal
+        await done()
+        await done()
+        key = f"{data['output_prefix']}stretch.flac"
+        size, etag = await self._upload(key, out, "audio/flac", cancel)
+        probed = await asyncio.to_thread(media.probe, out)
+        return {"key": key, "bytes": size, "etag": etag, "seconds": round(probed["seconds"], 3)}
+
     async def frame(self, data: dict, tmp: Path, cancel: asyncio.Event) -> dict:
         paths, infos = await self._fetch(data["inputs"][:1], tmp, cancel)
         index, frames = data["frame"]["index"], infos[0]["frames"]
@@ -604,6 +635,22 @@ class MediaJobs:
             size, etag = await self._upload(key, path, "audio/wav", cancel)
             stems.append({"index": i, "key": key, "bytes": size, "etag": etag, "seconds": round(seconds, 3)})
         return {"stems": stems}
+
+
+def _stretch(src: Path, dest: Path, st: dict) -> None:
+    """src (48 kHz float WAV) stretched, pitched and written to dest as 24-bit FLAC (blocking: in a thread)."""
+    import numpy as np
+    from pedalboard import time_stretch
+    from pedalboard.io import AudioFile
+
+    with AudioFile(str(src)) as f:
+        x = f.read(f.frames)  # (channels, n)
+    n = round(x.shape[1] * st["ratio"])
+    y = time_stretch(x, RATE, stretch_factor=1 / st["ratio"], pitch_shift_in_semitones=st["semitones"],
+                     high_quality=True, preserve_formants=st["formants"])  # fmt: skip
+    y = y[:, :n] if y.shape[1] >= n else np.pad(y, ((0, 0), (0, n - y.shape[1])))
+    with AudioFile(str(dest), "w", RATE, y.shape[0], bit_depth=24) as f:
+        f.write(y)
 
 
 def _passes(mx: dict):

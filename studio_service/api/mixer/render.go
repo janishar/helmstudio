@@ -72,6 +72,8 @@ type RenderOptions struct {
 	// NoTarget: a master with no loudness step (as mixed; the reference match and limiters kept)
 	NoTarget bool
 	Inputs   map[string]int
+	// Versions are each stretched clip's ready stretch version, by clip id (API 1.174): the take it reads (in Inputs)
+	Versions map[string]string
 }
 
 // Rendered are the tracks a render of mode plays: a mix or master the audible ones, stems and send every one not
@@ -125,12 +127,19 @@ func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 	if len(tracks) == 0 {
 		return Render{}, errors.New("Nothing plays: add a clip, or unmute a track.")
 	}
+	for _, i := range d.Reads(opts.Mode) { // API 1.174 (studio answers 409 first)
+		for k, c := range d.Tracks[i].Clips {
+			if c.Stretch != nil && opts.Versions[c.ID] == "" {
+				return Render{}, fmt.Errorf("Still stretching %s.", ClipName(d.Tracks[i], k))
+			}
+		}
+	}
 	seconds := round(d.Duration() + min(d.tail(tracks), MaxTail))
 	r := Render{Seconds: seconds, SampleRate: SampleRate}
 	total := int(math.Round(seconds * SampleRate))
 	if perTrack(opts.Mode) {
 		for _, s := range d.Stems() {
-			g := newGraph(opts.Inputs)
+			g := newGraph(opts)
 			outs := g.mixdown(d, s.Tracks, total)
 			if len(outs) == 1 {
 				g.add("[%s]atrim=end_sample=%d[out]", outs[0], total)
@@ -141,7 +150,7 @@ func BuildRender(d Doc, opts RenderOptions) (Render, error) {
 		}
 		return r, nil
 	}
-	g := newGraph(opts.Inputs)
+	g := newGraph(opts)
 	outs := g.mixdown(d, tracks, total)
 	m := d.Master
 	steps := append([]string{sum(len(outs))}, eqSteps(m.EQ)...)
@@ -283,14 +292,21 @@ func (d Doc) echoes(g *Delay) (float64, []float64) {
 	return step, decays
 }
 
-// graph is one ffmpeg run being built: its inputs (job input index, in -i order) and its filter chains.
+// graph is one ffmpeg run being built: its inputs (job input index, in -i order) and its filter chains; the stretched
+// clips' versions; the keys (API 1.174): a keyed strip's key label by its prefix ("" a key that is silent), a key
+// source's tap labels by its prefix.
 type graph struct {
 	jobInputs map[string]int
+	versions  map[string]string
 	inputs    []int
 	chains    []string
+	keyIn     map[string]string
+	keyOut    map[string][]string
 }
 
-func newGraph(inputs map[string]int) *graph { return &graph{jobInputs: inputs} }
+func newGraph(opts RenderOptions) *graph {
+	return &graph{jobInputs: opts.Inputs, versions: opts.Versions, keyIn: map[string]string{}, keyOut: map[string][]string{}}
+}
 
 func (g *graph) add(format string, a ...any) { g.chains = append(g.chains, fmt.Sprintf(format, a...)) }
 
@@ -318,6 +334,8 @@ func (g *graph) args() []string {
 // reach: the labels to sum on top, the top-level tracks' and groups' outputs, then each FX return.
 func (g *graph) mixdown(d Doc, tracks []int, total int) []string {
 	groups, fx := d.played(tracks)
+	xt, xg := d.keyExtras(tracks, groups)
+	g.keys(d, append(slices.Clone(tracks), xt...), append(slices.Clone(groups), xg...))
 	live := map[string]bool{}
 	for _, b := range fx {
 		live[b.ID] = true
@@ -353,7 +371,56 @@ func (g *graph) mixdown(d Doc, tracks []int, total int) []string {
 	for k, b := range fx {
 		top = append(top, g.fxReturn(d, b, k, sends[b.ID]))
 	}
+	g.unheard(d, xt, xg, total)
 	return top
+}
+
+// keys labels the keys of what the graph builds (tracks, groups): each keyed compressor that is on takes the next tap
+// of its source, <source prefix>y<n>, in document order; a source that is silent keys nothing ("").
+func (g *graph) keys(d Doc, tracks []int, groups []*Bus) {
+	built := map[string]bool{}
+	for _, i := range tracks {
+		built[d.Tracks[i].ID] = true
+	}
+	for _, b := range groups {
+		built[b.ID] = true
+	}
+	for _, k := range d.keyed() {
+		if !built[k.id] || !k.comp.On {
+			continue
+		}
+		p, src := d.prefix(k.id), d.prefix(*k.comp.Key)
+		if !d.keySounds(*k.comp.Key) {
+			g.keyIn[p] = ""
+			continue
+		}
+		label := src + "y" + strconv.Itoa(len(g.keyOut[src]))
+		g.keyIn[p], g.keyOut[src] = label, append(g.keyOut[src], label)
+	}
+}
+
+// unheard builds the key sources the graph does not play (keyExtras): their strips with no sends, each one's output
+// into its group when that is built here for a key too, else to anullsink.
+func (g *graph) unheard(d Doc, tracks []int, groups []*Bus, total int) {
+	ins := map[string][]string{}
+	route := func(out *string, label string) {
+		if out != nil && slices.ContainsFunc(groups, func(b *Bus) bool { return b.ID == *out }) {
+			ins[*out] = append(ins[*out], label)
+		} else {
+			g.add("[%s]anullsink", label)
+		}
+	}
+	for _, i := range tracks {
+		out, _ := g.track(d, i, total, nil)
+		route(d.Tracks[i].Out, out)
+	}
+	depth := func(b *Bus) int { return len(d.Chain(b.Out)) }
+	order := slices.Clone(groups)
+	slices.SortStableFunc(order, func(a, b *Bus) int { return depth(b) - depth(a) })
+	for _, b := range order {
+		out, _ := g.strip(d, d.prefix(b.ID), ins[b.ID], []string{sum(len(ins[b.ID]))}, b.chain(), nil)
+		route(b.Out, out)
+	}
 }
 
 // chainOf is a strip's settings as the render reads them: a track's or a group's.
@@ -381,9 +448,14 @@ func (g *graph) track(d Doc, i, total int, live map[string]bool) (string, map[st
 	for k, c := range t.Clips {
 		// API 1.155: a crossfade widens the clip by half of it at that edge, equal power (qsin) over all of it; while
 		// it plays the clip's own fade there does not
+		// API 1.174: a stretched clip reads its stretch version, its in and out × its ratio (the crossfades in mix seconds)
 		xin, xout := Xfades(t, k)
-		from, to := c.In-xin/2, c.Out+xout/2
-		steps := []string{fmt.Sprintf("[%s]atrim=start=%s:end=%s", g.input(c.TakeID), num(from), num(to)), "asetpts=PTS-STARTPTS",
+		take, r := c.TakeID, c.Ratio()
+		if c.Stretch != nil {
+			take = g.versions[c.ID]
+		}
+		from, to := c.In*r-xin/2, c.Out*r+xout/2
+		steps := []string{fmt.Sprintf("[%s]atrim=start=%s:end=%s", g.input(take), num(from), num(to)), "asetpts=PTS-STARTPTS",
 			"aresample=" + strconv.Itoa(SampleRate), "aformat=sample_fmts=fltp:channel_layouts=stereo"}
 		if c.GainDB != nil && *c.GainDB != 0 {
 			steps = append(steps, "volume="+db(*c.GainDB))
@@ -396,7 +468,7 @@ func (g *graph) track(d Doc, i, total int, live map[string]bool) (string, map[st
 		if xout > 0 {
 			steps = append(steps, fmt.Sprintf("afade=t=out:st=%s:d=%s:curve=qsin", num(to-from-xout), num(xout)))
 		} else if f := ptr(c.FadeOut); f > 0 {
-			steps = append(steps, fmt.Sprintf("afade=t=out:st=%s:d=%s:curve=tri", num(c.Out-c.In-f), num(f)))
+			steps = append(steps, fmt.Sprintf("afade=t=out:st=%s:d=%s:curve=tri", num(c.Len()-f), num(f)))
 		}
 		if at := int(math.Round((c.At - xin/2) * SampleRate)); at > 0 {
 			steps = append(steps, fmt.Sprintf("adelay=delays=%dS:all=1", at))
@@ -419,8 +491,21 @@ func (g *graph) track(d Doc, i, total int, live map[string]bool) (string, map[st
 func (g *graph) strip(d Doc, p string, ins, steps []string, c chainOf, live map[string]bool) (string, map[string]string) {
 	steps = append(steps, eqSteps(c.eq)...)
 	if cm := c.comp; cm != nil && cm.On {
-		steps = append(steps, fmt.Sprintf("acompressor=threshold=%s:ratio=%s:attack=3:release=250:makeup=%s:knee=8:link=maximum:detection=peak",
-			num(max(lin(cm.ThresholdDB), 0.000976563)), num(cm.Ratio), num(lin(cm.MakeupDB))))
+		law := fmt.Sprintf("threshold=%s:ratio=%s:attack=3:release=250:makeup=%s:knee=8:link=maximum:detection=peak",
+			num(max(lin(cm.ThresholdDB), 0.000976563)), num(cm.Ratio), num(lin(cm.MakeupDB)))
+		// API 1.174: a key from another strip's tap (sidechaincompress: two inputs, the chain split around it); a key
+		// that is silent leaves only the makeup
+		switch key, keyed := g.keyIn[p]; {
+		case !keyed:
+			steps = append(steps, "acompressor="+law)
+		case key == "":
+			if cm.MakeupDB != 0 {
+				steps = append(steps, "volume="+db(cm.MakeupDB))
+			}
+		default:
+			g.add("[%s]%s[%sz]", strings.Join(ins, "]["), strings.Join(steps, ","), p)
+			ins, steps = []string{p + "z", key}, []string{"sidechaincompress=" + law}
+		}
 	}
 	cur := p + "s"
 	g.add("[%s]%s[%s]", strings.Join(ins, "]["), strings.Join(steps, ","), cur)
@@ -450,11 +535,12 @@ func (g *graph) strip(d Doc, p string, ins, steps []string, c chainOf, live map[
 	if l := c.lim; l != nil && l.On {
 		steps = append(steps, limiter(l))
 	}
-	if len(pre) > 0 { // a pre-fader send: after the limiter, before the fader, its lane and the pan
+	if len(pre)+len(g.keyOut[p]) > 0 { // a pre-fader send or (API 1.174) key: after the limiter, before the fader, its lane and the pan
 		labels := []string{p + "m"}
 		for k := range pre {
 			labels = append(labels, fmt.Sprintf("%sk%d", p, k))
 		}
+		labels = append(labels, g.keyOut[p]...)
 		g.add("[%s]%s[%s]", cur, strings.Join(append(steps, fmt.Sprintf("asplit=%d", len(labels))), ","), strings.Join(labels, "]["))
 		for k, id := range pre {
 			level(labels[k+1], fmt.Sprintf("%sh%d", p, k), id)

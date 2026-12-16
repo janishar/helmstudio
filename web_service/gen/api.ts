@@ -1051,6 +1051,8 @@ export interface paths {
          *     element that uses it: the image drops out of that element (contracts/README.md, Elements).
          *     From 1.168, a slow-mo fill version (`fill_of`): every clip and block that played it goes back to its original
          *     (`frames` removed, a new revision of each sequence and board) in the same step (contracts/README.md, Slow-mo).
+         *     From 1.174 a take's Mixer stretch versions (`stretch_of`) go with it; a stretch version deleted alone leaves
+         *     its clips stretched, without a ready version (Retry makes it again).
          */
         delete: operations["studioDeleteTake"];
         options?: never;
@@ -1478,6 +1480,29 @@ export interface paths {
          *     Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown, another user's or deleted.
          */
         delete: operations["studioDeleteUnusedFills"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/takes/{take_id}/stretches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Mixer stretch: Delete unused: every stretch version of this source that no clip of any mix plays
+         * @description From 1.174 (contracts/README.md, Mixer: stretch). The take is the source; `unused=true` is required (422
+         *     `unused=true only`). Soft-deletes each stretch version of it whose key no clip of any of the caller's mixes
+         *     has; the source always stays. Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown,
+         *     another user's or deleted.
+         */
+        delete: operations["studioDeleteUnusedStretches"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4716,9 +4741,33 @@ export interface paths {
          *     its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
          *     /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, the
          *     or the open media jobs limit (from 1.163 the same request while its render is open answers that job, starting none); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
-         *     more than 8 tracks.
+         *     more than 8 tracks. From 1.174 409 while a clip's stretch version is not ready (`Still stretching Bass 1.`,
+         *     `Stretch failed on Bass 1: Retry or reset it.`).
          */
         post: operations["studioRenderMix"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/studio/mixer/mixes/{mix_id}/stretch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * From 1.174: start (again) a clip's stretch version: Retry after a failure, the Assistant's
+         * @description Contracts/README.md, Mixer: stretch. An edit that sets a clip's `stretch` starts its version itself; this
+         *     route starts it again (a failed or cancelled one) or answers the one ready or running. 202 the clip's
+         *     MixStretchState. 404 the mix or the clip unknown, another user's; 409 `No runner can stretch: start the
+         *     Mac's runner.`; 422 `Not stretched`.
+         */
+        post: operations["studioMixStretch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7227,6 +7276,13 @@ export interface components {
             fill_of?: string;
             /** @description from 1.168, with fill_of: the span, model, frames and fps it was made for */
             fill?: components["schemas"]["FillKey"];
+            /**
+             * Format: uuid
+             * @description from 1.174, a Mixer stretch version only (absent otherwise): its source take, the whole of it stretched and pitched (contracts/README.md, Mixer: stretch); hidden from GET /v1/studio/takes
+             */
+            stretch_of?: string;
+            /** @description from 1.174, with stretch_of: the ratio, semitones and formants it was made with */
+            stretch?: components["schemas"]["MixStretch"];
         } & (unknown & unknown & unknown & unknown);
         TakeCode: {
             style: components["schemas"]["CodeStyleRef"];
@@ -10495,7 +10551,7 @@ export interface components {
             /** @description rife, then gimm */
             models: components["schemas"]["FillCost"][];
         };
-        /** @description from 1.168: DELETE …/takes/{take_id}/fills?unused=true */
+        /** @description from 1.168: DELETE …/takes/{take_id}/fills?unused=true; from 1.174 …/stretches?unused=true */
         FillsDeleted: {
             deleted: number;
             bytes: number;
@@ -11682,10 +11738,10 @@ export interface components {
             }[];
         };
         /**
-         * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix's render (POST /v1/studio/mixer/mixes/{mix_id}/render)
+         * @description from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send's baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix's render (POST /v1/studio/mixer/mixes/{mix_id}/render); from 1.174 stretch: a Mixer clip's stretch version (contracts/README.md, Mixer: stretch)
          * @enum {string}
          */
-        MediaJobKind: "export" | "frame" | "mux" | "bake" | "audio" | "mix";
+        MediaJobKind: "export" | "frame" | "mux" | "bake" | "audio" | "mix" | "stretch";
         /** @enum {string} */
         MediaJobStatus: "queued" | "running" | "succeeded" | "failed" | "cancelled";
         MediaJob: {
@@ -12820,7 +12876,7 @@ export interface components {
             /** @description in the lane's range (MixLane) */
             v: number;
         };
-        /** @description a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in); `out` within the take */
+        /** @description a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in; from 1.174 at + (out - in) × stretch.ratio); `out` within the take */
         MixClip: {
             id: components["schemas"]["MixId"];
             /**
@@ -12837,6 +12893,46 @@ export interface components {
             fade_out?: number;
             /** @description from 1.155: an equal-power crossfade of this many seconds into the clip that starts at its end on its track, centred on the cut (each plays d/2 past it); dropped when no clip starts there */
             crossfade?: number;
+            /** @description from 1.174: its own length and pitch (contracts/README.md, Mixer: stretch); `in` and `out` stay in the take's seconds; absent: none */
+            stretch?: components["schemas"]["MixStretch"];
+        };
+        /** @description from 1.174: a clip played through Rubber Band (a stretch version); {ratio 1, semitones 0} is none (dropped) */
+        MixStretch: {
+            /** @description the clip's new length ÷ its own (1.2: 20 % longer, the pitch kept); kept to 0.001 */
+            ratio: number;
+            /** @description the pitch shift, kept to 0.01 (the length kept) */
+            semitones: number;
+            /** @description keep the formants (a voice stays natural when pitched) */
+            formants: boolean;
+        };
+        /** @description from 1.174: one stretch version a clip of the mix wants (by its source take and key), as it goes */
+        MixStretchState: {
+            /**
+             * Format: uuid
+             * @description the source take
+             */
+            take_id: string;
+            ratio: number;
+            semitones: number;
+            formants: boolean;
+            /** @enum {string} */
+            state: "running" | "ready" | "failed";
+            progress: number;
+            /**
+             * Format: uuid
+             * @description ready: the version take (in Mix.takes); the page and the render play it from in × ratio to out × ratio
+             */
+            version_id?: string;
+            /**
+             * Format: uuid
+             * @description running or failed: its media job (POST /v1/studio/media-jobs/{job_id}/cancel stops it)
+             */
+            job_id?: string;
+            /** @description failed: why */
+            error?: string;
+        };
+        MixStretchStart: {
+            clip: components["schemas"]["MixId"];
         };
         /** @description from 1.158 an 8-band parametric EQ (was 3 bands; migrated as bands 1-3): new: 1 low shelf 120 Hz, 2 bell 1.2 kHz, 3 high shelf 8 kHz at 0 dB (on), 4 low cut 30 Hz, 5 bell 250 Hz, 6 bell 3 kHz, 7 notch 6 kHz Q 4, 8 high cut 18 kHz (off); shelves and cuts Q 0.707, bells Q 1 */
         MixEQ: {
@@ -12864,6 +12960,8 @@ export interface components {
             threshold_db: number;
             ratio: number;
             makeup_db: number;
+            /** @description from 1.174: a sidechain: the track or group whose pre-fader sound drives it (contracts/README.md, Mixer: sidechain); absent: the strip keys itself */
+            key?: components["schemas"]["MixId"];
         };
         /** @description exactly one of time_ms and note (new: 1/8, 35 %, 20 %) */
         MixDelay: {
@@ -12929,7 +13027,7 @@ export interface components {
             doc: components["schemas"]["MixDoc"];
             /** @description its last clip's end */
             duration_s: number;
-            /** @description the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions` */
+            /** @description the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions`; from 1.174 every ready stretch version */
             takes: {
                 [key: string]: components["schemas"]["MixTake"];
             };
@@ -12939,6 +13037,8 @@ export interface components {
             };
             /** @description from 1.155: its regenerates running or failed, oldest first (always sent) */
             regens?: components["schemas"]["MixRegen"][];
+            /** @description from 1.174: one per distinct (take, ratio, semitones, formants) its clips' stretches want, in clip order (always sent); a ready one's version is in `takes` */
+            stretches?: components["schemas"]["MixStretchState"][];
             can_undo: boolean;
             can_redo: boolean;
             /** Format: date-time */
@@ -13205,6 +13305,12 @@ export interface components {
                  * @description from 1.155: another of its versions (Mix.versions; else 422 `Not a version of this clip`)
                  */
                 take_id?: string;
+                /** @description from 1.174: its length and pitch (fields absent are kept, from ratio 1, semitones 0 and formants on for a vocals stem or a voice take); {ratio 1, semitones 0} or null takes it off; the clip's end moves, refused when it then overlaps (`<track> is taken there.`); starts its stretch version (Mix.stretches) unless one is ready or running */
+                stretch?: {
+                    ratio?: number;
+                    semitones?: number;
+                    formants?: boolean;
+                } | null;
             };
         } | {
             /** @constant */
@@ -13248,6 +13354,8 @@ export interface components {
                 threshold_db?: number;
                 ratio?: number;
                 makeup_db?: number;
+                /** @description from 1.174: the track or group that drives it (null: itself); 422 `<strip> can't key itself.`, `That makes a loop: <a> keys <b>.`, `No track or group <id>.` */
+                key?: components["schemas"]["MixId"] | null;
             } | null;
         } | {
             /** @constant */
@@ -16615,6 +16723,35 @@ export interface operations {
         };
     };
     studioDeleteUnusedFills: {
+        parameters: {
+            query: {
+                unused: boolean;
+            };
+            header?: never;
+            path: {
+                /** @description take UUID (malformed = 404) */
+                take_id: components["parameters"]["TakeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description what went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillsDeleted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioDeleteUnusedStretches: {
         parameters: {
             query: {
                 unused: boolean;
@@ -21450,6 +21587,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MediaJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    studioMixStretch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description from 1.148: a mix's UUID (another user's or malformed = 404) */
+                mix_id: components["parameters"]["MixId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MixStretchStart"];
+            };
+        };
+        responses: {
+            /** @description its stretch version as it goes */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MixStretchState"];
                 };
             };
             401: components["responses"]["Unauthorized"];

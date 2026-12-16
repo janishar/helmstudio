@@ -3296,6 +3296,10 @@
             "facts": {
               "const": true,
               "description": "from API 1.104: this env also runs facts jobs (contracts/README.md, Take facts); absent = an older runner: studio sends it none"
+            },
+            "stretch": {
+              "const": true,
+              "description": "from API 1.174: this env also runs stretch jobs (pedalboard installed; contracts/README.md, Mixer: stretch); absent = an older runner: studio sends it none"
             }
           }
         }

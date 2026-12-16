@@ -1654,7 +1654,7 @@
        "set"
       ],
       "additionalProperties": false,
-      "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade and its version (take_id)",
+      "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade, its version (take_id) and its stretch",
       "properties": {
        "op": {
         "const": "clip"
@@ -1722,6 +1722,33 @@
           "type": "string",
           "format": "uuid",
           "description": "another of its versions (show_mix versions)"
+         },
+         "stretch": {
+          "description": "its own length and pitch, rendered as a stretch version (show_mix stretches: running, ready, failed): ratio 0.5-2 = new length ÷ its own (the pitch kept), semitones -12..12 (the length kept), formants keeps a voice natural; fields absent are kept; {ratio 1, semitones 0} or null takes it off; the clip's end moves (refused when it then overlaps)",
+          "oneOf": [
+           {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "ratio": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+             },
+             "semitones": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+             },
+             "formants": {
+              "type": "boolean"
+             }
+            }
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         }
        }
@@ -1901,7 +1928,7 @@
        "set"
       ],
       "additionalProperties": false,
-      "description": "compressor: a track's compressor (Gentle, Vocal, Punch are values); null takes it off",
+      "description": "compressor: a track's or group's compressor (Gentle, Vocal, Punch are values); null takes it off; key: a sidechain (the kick ducks the bass)",
       "properties": {
        "op": {
         "const": "compressor"
@@ -1934,6 +1961,18 @@
             "type": "number",
             "minimum": 0,
             "maximum": 24
+           },
+           "key": {
+            "oneOf": [
+             {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,40}$"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "description": "the track or group whose pre-fader sound drives it (null: itself); not itself, no loop"
            }
           }
          },
@@ -8378,8 +8417,8 @@
    }
   },
   "delete_take": {
-   "description": "Delete a take from your gallery. Cannot be undone. A slow-mo fill version: the clips playing it go back to their original. unused_fills with an original: every fill version of it no clip or block plays (the one in use and the original kept).",
-   "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone. unused_fills with an original: its fill versions no clip or block plays.",
+   "description": "Delete a take from your gallery. Cannot be undone. A slow-mo fill version: its clips go back to their original. unused_fills (an original): its fill versions nothing plays; unused_stretches (a source): its Mixer stretch versions no clip plays.",
+   "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone. unused_fills with an original: its fill versions no clip or block plays. unused_stretches with a source: its Mixer stretch versions no clip plays.",
    "surfaces": [
     "assistant",
     "mcp"
@@ -8390,7 +8429,8 @@
    "card": "delete",
    "routes": [
     "DELETE /v1/studio/takes/{take_id}",
-    "DELETE /v1/studio/takes/{take_id}/fills"
+    "DELETE /v1/studio/takes/{take_id}/fills",
+    "DELETE /v1/studio/takes/{take_id}/stretches"
    ],
    "input": {
     "type": "object",
@@ -8404,6 +8444,10 @@
      "unused_fills": {
       "type": "boolean",
       "description": "from 1.168: take_id is an original: delete its slow-mo fill versions no clip or block plays, not the take"
+     },
+     "unused_stretches": {
+      "type": "boolean",
+      "description": "from 1.174: take_id is a source: delete its Mixer stretch versions no clip of any mix plays, not the take"
      }
     },
     "required": [
@@ -8424,12 +8468,12 @@
         "minimum": 0
        }
       ],
-      "description": "the take's title, or with unused_fills how many went"
+      "description": "the take's title, or with unused_fills or unused_stretches how many went"
      },
      "bytes": {
       "type": "integer",
       "minimum": 0,
-      "description": "unused_fills: what went"
+      "description": "unused_fills or unused_stretches: what went"
      }
     },
     "required": [
@@ -10302,7 +10346,7 @@
    }
   },
   "show_mix": {
-   "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects, sends, output and automation, the buses (FX buses and groups), the master, sections, bpm, and its takes (title, seconds); from 1.155 versions (a clip take's versions) and regens (running or failed).",
+   "description": "One mix: revision, length, tracks with clips (a clip's stretch), strips (gain, pan, mute, solo), effects (a compressor's key), sends, output, automation, buses, master, sections, bpm, takes; versions, regens, and stretches (each stretch version running, ready or failed).",
    "surfaces": [
     "assistant",
     "mcp"

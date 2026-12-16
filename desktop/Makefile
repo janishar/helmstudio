@@ -143,6 +143,7 @@ app: out resources
 	chmod 755 $(APP)/Contents/Resources/vm/bin/limactl
 	plutil -replace CFBundleName -string helmstudio $(APP)/Contents/Info.plist
 	plutil -replace CFBundleDisplayName -string helmstudio $(APP)/Contents/Info.plist
+	plutil -replace NSMicrophoneUsageDescription -string 'helmstudio records your mic in the Mixer.' $(APP)/Contents/Info.plist  # plan 85
 	plutil -replace CFBundleIdentifier -string com.helmstudio.app $(APP)/Contents/Info.plist
 	plutil -replace CFBundleShortVersionString -string $$(node -p 'require("./package.json").version') $(APP)/Contents/Info.plist
 	# ad-hoc signatures: every Mach-O we added, helmstudio-vm (limactl) with the virtualization entitlement (vz), then the app

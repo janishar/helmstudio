@@ -6,7 +6,7 @@
 // the update check at a fake releases list; HELMSTUDIO_HIDE=1 (tests) never shows a window.
 import path from 'node:path';
 import fs from 'node:fs';
-import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, nativeTheme, shell, dialog, ipcMain, powerMonitor, session } from 'electron';
+import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, nativeTheme, shell, dialog, ipcMain, powerMonitor, session, systemPreferences } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { StepRunner, exec, pipe } from './steps';
 import { layout, loadSettings, stackSteps, Runners, openMode, tailOf, type RunnerState } from './stack';
@@ -921,6 +921,17 @@ ipcMain.handle('studio-set-link', async (e, link: unknown) => {
   return { restart: true };
 });
 // ponytail: any existing local path the page names is shown; the host's folder list lives in studio, not here
+// plan 85: the Mixer's Record asks macOS for the mic once (TCC), and Open goes to Privacy › Microphone; studio only
+ipcMain.handle('studio-mic-access', async (e) => {
+  if (!isStudio(e)) return 'unknown';
+  const s = systemPreferences.getMediaAccessStatus('microphone');
+  if (s !== 'not-determined') return s;
+  return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied';
+});
+ipcMain.on('studio-mic-settings', (e) => {
+  if (studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents)
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
+});
 ipcMain.handle('studio-reveal', (e, p: unknown) => {
   const abs = isStudio(e) && localPath(p, app.getPath('home'));
   if (!abs || !fs.existsSync(abs)) return false;
@@ -944,7 +955,13 @@ if (process.env.HELMSTUDIO_TEST === '1') (globalThis as Record<string, unknown>)
 app.whenReady().then(() => {
   // row 34: the studio is https with the stack's own cert; its session trusts exactly that cert (rules.trustsCert)
   const certFile = path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS, 'stack_tls_cert');
-  session.fromPartition('persist:studio').setCertificateVerifyProc((req, done) => {
+  // plan 85: the studio gets the mic (audio only), the clipboard and fullscreen; nothing else (rules.allowsPermission)
+  const studio = session.fromPartition('persist:studio');
+  studio.setPermissionRequestHandler((_wc, permission, done, d) =>
+    done(rules.allowsPermission(permission, d.requestingUrl, cfg.studioUrl, (d as { mediaTypes?: string[] }).mediaTypes)));
+  studio.setPermissionCheckHandler((_wc, permission, origin, d) =>
+    rules.allowsPermission(permission, origin, cfg.studioUrl, permission === 'media' ? [(d as { mediaType?: string }).mediaType ?? 'unknown'] : undefined));
+  studio.setCertificateVerifyProc((req, done) => {
     let ours: string | null = null;
     try {
       ours = fs.readFileSync(certFile, 'utf8');

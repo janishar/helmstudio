@@ -302,6 +302,8 @@ func (s *Service) regenPlanOf(ctx context.Context, tx pgx.Tx, row mixRow, body *
 		switch {
 		case !ok:
 			return refuse("That clip is gone.")
+		case c.Stretch != nil: // API 1.174: a regenerated range must align with the take
+			return refuse("Reset stretch first")
 		case t.Sound == nil || *t.Sound != "music":
 			return refuse("Music only")
 		}
@@ -1021,7 +1023,7 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string
 	if p.Mode == "new_part" { // API 1.156: a new track after the clip's, named by the part, one clip on the range
 		rc := p.Clips[0]
 		c, tr := d.Clip(rc.ID)
-		if c == nil || c.TakeID != rc.TakeID || *p.From < c.At-0.0005 || *p.To > c.End()+0.0005 {
+		if c == nil || c.TakeID != rc.TakeID || c.Stretch != nil || *p.From < c.At-0.0005 || *p.To > c.End()+0.0005 {
 			return nil, regenGone
 		}
 		tid := d.FreshID("t")
@@ -1033,7 +1035,7 @@ func regenOps(d mixer.Doc, p regenPlan, filed map[string]string, lens map[string
 	}
 	for _, rc := range p.Clips {
 		c, tr := d.Clip(rc.ID)
-		if c == nil || c.TakeID != rc.TakeID {
+		if c == nil || c.TakeID != rc.TakeID || c.Stretch != nil { // API 1.174: stretched since it was asked
 			return nil, regenGone
 		}
 		take := filed[rc.ID]

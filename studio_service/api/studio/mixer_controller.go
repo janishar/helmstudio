@@ -62,6 +62,7 @@ func (c *controller) mountMixer(group *gin.RouterGroup) {
 	group.POST("/mixer/mixes/:id/redo", idBody(c.service.RedoMix, http.StatusOK))
 	group.POST("/mixer/mixes/:id/render", idBody(c.service.RenderMix, http.StatusAccepted))         // API 1.149
 	group.POST("/mixer/mixes/:id/regenerate", idBody(c.service.RegenerateMix, http.StatusAccepted)) // API 1.155
+	group.POST("/mixer/mixes/:id/stretch", idBody(c.service.StretchMix, http.StatusAccepted))       // API 1.174
 	group.DELETE("/mixer/mixes/:id/regenerate/:regen", func(ctx *gin.Context) {
 		noContent(ctx, c.service.StopRegenerate(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"), ctx.Param("regen")))
 	})

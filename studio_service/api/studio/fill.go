@@ -630,6 +630,9 @@ func (s *Service) startBoardFills(ctx context.Context, tx pgx.Tx, caller common.
 // no other ready version of its key goes back to its original (fillReset). An original: its fill versions go with it
 // (no clip can play them once it is gone).
 func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID string) error {
+	if err := deleteStretchesOf(ctx, tx, takeID); err != nil { // API 1.174: a source's Mixer stretch versions go too
+		return err
+	}
 	var wid string
 	var raw []byte
 	if err := tx.QueryRow(ctx, `SELECT coalesce(made_with->>'workflow_id', ''), made_with FROM takes WHERE id = $1`,

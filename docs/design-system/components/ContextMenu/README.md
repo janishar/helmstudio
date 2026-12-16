@@ -133,3 +133,12 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
   **Copy command** (`host.command`, lucide `Copy`; added hosts only: a new one-time command, copied and opened in step
   2), then Unload all…, Evict all…, **Remove…** (`host.remove`, lucide `Trash2`, danger; greyed "Set in make-secrets"
   on a config host). A machine still waiting: Settings…, Unload all…, Evict all… greyed "Offline".
+
+### Mixer: mic, stretch, sidechain (alpha.18 row 9, plan 85; ContextMenus frame 39, MixerExtrasBoard XR11; not built)
+
+- A lane head: **Arm to record** (`strip.arm`, R). The record button's menu (right-click): Input › (`mix.record.input.*`),
+  Count-in › Off · 1 bar · 2 bars (`mix.record.count_in.*`), Click (`mix.record.click`), Offset… (`mix.record.offset`);
+  the Assistant does not press these.
+- A clip: **Stretch and pitch…** (`clip.stretch`), **Stretch ›** Original · versions · Delete unused… (`clip.stretch.*`);
+  stretching: Stop stretch, Regenerate part greyed "Reset stretch first"; failed: Retry.
+- The Comp chip: **Key ›** Itself, tracks, groups (`chip.key.*`); the strip itself greyed "Itself", a loop "Loop".

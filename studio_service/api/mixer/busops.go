@@ -170,6 +170,7 @@ func opBusDelete(d *Doc, f fields) string {
 	}
 	d.Buses = slices.DeleteFunc(d.Buses, func(x *Bus) bool { return x.ID == b.ID })
 	if b.Kind == "group" {
+		d.dropKeys(b.ID) // API 1.174: the compressors it keyed key themselves again
 		for _, t := range d.Tracks {
 			if t.Out != nil && *t.Out == b.ID {
 				t.Out = b.Out
