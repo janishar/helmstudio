@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/readme/hero.jpg" alt="helmstudio Create: a Qwen Image edit of @mara in a neon alley rendering live, with its references, takes, presets and LoRA" width="100%">
+  <img src="docs/images/readme/hero.jpg" alt="Create: an LTX-2.5 take of Mara under an umbrella, its takes strip, Use in, the prompt and Generate, Canvas and Quality on the right" width="100%">
 </p>
 
 ## What you can do
@@ -51,7 +51,7 @@
   compressor; cut bands up to 48 dB/oct; sidechain: the kick ducks the bass), record from a mic, time-stretch and
   pitch-shift a clip on its own, snap to the playhead and other clips, groups and FX buses (reverb, delay, chorus) with sends, automation, and a master with loudness. Split a
   song into stems, regenerate part of a stem or song (Repaint, Cover, New take) with versions to A/B, add a new part
-  that fits the song (Lego), loop a clip, then export the mixdown or send the mix or its stems to Magic.
+  that fits the song (Lego), loop a clip, then export the mixdown or send the mix or its stems to the Timeline or Magic.
 - **Turn an image into an SVG.** Image → SVG (Unlimited-SVG) makes logos and title art editable vectors; a code shot
   in the Vector style draws, assembles, morphs or pops them on the beat.
 - **Direct a film in Magic.** A board run like a film: a script broken down into characters, props, places and
@@ -79,7 +79,7 @@
   the sound. Open it from the Assistant drawer, dock it or
   drag it anywhere on the screen; the first launch opens it with a setup message. Stop frees it at once, and long runs
   go on in the background with a result card when they end.
-- **Set up in one place.** **Settings** sits at the foot of the rail: **You** (Account, Appearance, Memory, Storage: disk use
+- **Set up in one place.** **Settings** sits at the foot of the rail: **You** (Account, Appearance: theme and Wave or Bars waveforms, Memory, Storage: disk use
   in one place), and for admins **AI** (the Assistant, In pipelines, Providers, Plugins) and **Studio** (Users, Hosts,
   API keys). Editors open
   as dialogs.
@@ -90,7 +90,7 @@
   trim, level or join audio. Each edit is a new take with Undo, from the Gallery or by asking the Assistant.
 - **Extend it with plugins and skills.** Settings › Plugins turns on model providers and Assistant tools such as web
   search (no key needed), or, on the Mac, your own Claude plan through Claude Code you sign in to yourself (off
-  by default, only for you, no key to paste). Skills teach the Assistant a craft (Animator, Cinematic filmmaker, Long songs, Music video: a song to a finished
+  by default, only for you, no key to paste). Skills teach the Assistant a craft (Animator, Cinematic filmmaker, Code shots, Long songs, Music video: a song to a finished
   music video, and the always-on Magic director); add your own by
   dropping a folder into `~/.helm/plugins/`.
 - **See a workflow two ways.** Every workflow is a small graph of typed steps, shown as a **Studio** form or as a
@@ -98,7 +98,7 @@
 - **Run pipelines while you are away.** Chain workflows and run them over a list. Agent nodes judge each take
   against your checklist, rewrite the prompt and retry, and learn from the takes you keep.
 - **Keep everything in the Gallery.** Every take keeps the exact settings and inputs that made it: **What went in**
-  shows them, **Compare with original** wipes an edit against its source. Group takes by session. Star any take, clip or block, anywhere. Send any take to Create, a pipeline or the
+  shows them, **Compare with original** wipes an edit against its source. Group takes by similar, name or session. Star any take, clip or block, anywhere. Send any take to Create, a pipeline or the
   timeline.
 - **Cut on the Timeline.** Put takes in a sequence, direct new shots and voice lines in place, trim, blade and
   ripple, and export. **Export settings** has presets (YouTube, Reel 9:16, ProRes master) and chips for codec
@@ -106,8 +106,9 @@
   and Save to Gallery or Download. Clone a sequence to try another cut; an untitled one is named from its shots.
 - **Right-click anything.** Clips, takes, Magic blocks, nodes, chat answers, models and list rows each have their own menu with
   its shortcuts; text fields get Cut, Copy, Paste and Insert @….
-- **Manage models.** Download weights per machine, pick variants (Base, Turbo, Distilled, community fp8 / int8),
+- **Manage models.** Download weights per machine, pick variants (Base, Turbo, Distilled, int8, fp8),
   add optional add-ons, and upload LoRAs to a shared library. Image and video start on the fast Turbo variants.
+  Turn a model off to hide it everywhere until you turn it on.
   Keep weights in several folders per machine, such as an external drive; an unplugged one shows as not connected. Each host's memory budget is Automatic (the Mac's GPU
   limit) or your own number.
 - **Use it from Claude.** `helm mcp` gives Claude Code, Claude Desktop and other MCP clients the same tools as the
@@ -123,36 +124,42 @@
 
 ## A look inside
 
-<p><img src="docs/images/readme/magic.jpg" alt="Magic board The Last Tide: the pre-production strip, assets as sheets, the script, storyboard frames with panels, three shots with their joins and sound, Mara's voice lines, the music and sound lanes, the floating player and Shot 2's side panel" width="100%"></p>
+<p><img src="docs/images/readme/magic.jpg" alt="Magic board The Last Tide: the stage strip, assets, script scenes, storyboard frames with panels, three shots with joins, voice lines, music and sound lanes, the player and Shot 2's side panel" width="100%"></p>
 <p><b>Magic.</b> Direct a short film on one board: characters and places, a storyboard, shots, voice, music and sound in lanes, played as an animatic and exported in one step.</p>
 
-<p><img src="docs/images/readme/code-shots.jpg" alt="Create, Code: North Pier titles in the Cutline style at its stills, six stills along the bottom, Fix and Render, the style thumbs, options and credits on the right" width="100%"></p>
+<p><img src="docs/images/readme/code-shots.jpg" alt="Create, Code: a finished code shot in the Brushtale style, its Writing, Preview, Fixing, Sound and Rendering steps, the style and options on the right" width="100%"></p>
 <p><b>Code shots.</b> An AI writes the film as code; check its stills, Fix with one line, then Render.</p>
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/readme/assistant.jpg" alt="Create with the Assistant drawer: for a rainy London still of @mara it set the model, wrote the prompt and set the Blue hour lighting, and asks before generating"></td>
-    <td width="50%"><img src="docs/images/readme/timeline.jpg" alt="Timeline of the Winter fox film: the preview, a new shot directed in place, and the tracks with the tool row (Select, Trim, Blade, Range, Overwrite), Blade picked and its cut line"></td>
+    <td width="50%"><img src="docs/images/readme/assistant.jpg" alt="Create with the Assistant docked on the right: three starter asks, Auto and the Qwen4 35B model, LTX-2.5 in the model chip"></td>
+    <td width="50%"><img src="docs/images/readme/timeline.jpg" alt="Timeline of Rainy bus v3: the preview, the tool row (Select, Trim, Blade, Range, Overwrite), the tracks, and a New shot directed into the gap at 0:36"></td>
   </tr>
   <tr>
-    <td><b>Create + Assistant.</b> Ask for a rainy neon still of @mara: the Assistant fills the form, rings what it changed, and asks before it uses the GPU.</td>
-    <td><b>Timeline.</b> Cut the Winter fox film with Select, Trim, Blade, Range and Overwrite, snap and zoom, and direct a new shot into a gap.</td>
+    <td><b>Create + Assistant.</b> Ask in plain words: the Assistant fills the form, rings what it changed, and asks before it uses the GPU.</td>
+    <td><b>Timeline.</b> Cut a film with Select, Trim, Blade, Range and Overwrite, snap and zoom, and direct a new shot into a gap.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/readme/pipeline.jpg" alt="Pipeline graph for Winter fox clips: Qwen Image, a judge agent node with memory, LTX video, and the batch rows with their results"></td>
-    <td><img src="docs/images/readme/gallery.jpg" alt="Gallery: takes from the Neon rain, Winter fox, Dune runner and Outpost campaigns, and a take's settings, lineage and Use in actions"></td>
+    <td><img src="docs/images/readme/pipeline.jpg" alt="Pipeline graph Still to clip: Inputs, Qwen Image, a Judge agent node, LTX video, a Gate with its retry loop and Out, the Judge's settings, and Batch 12 waiting"></td>
+    <td><img src="docs/images/readme/gallery.jpg" alt="Gallery grouped by session: Making-of narration, Jungle song (folded), I Learned to Fly and No session"></td>
   </tr>
   <tr>
     <td><b>Pipelines.</b> Fox stills become clips while you are away. A judge checks each take, keeps the best, retries the rest, and waits for you when none pass.</td>
-    <td><b>Gallery.</b> Every take, from every campaign, with what made it, where it came from, and where it was used.</td>
+    <td><b>Gallery.</b> Every take with what made it, grouped by session, name or similar takes.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/readme/models.jpg" alt="Models: Qwen Image 2.1 and MiniMax H3 with their variants, sizes, hosts and add-ons"></td>
-    <td><img src="docs/images/readme/mac-app.jpg" alt="The Mac app: the start window and the menu-bar item in its ready, starting and something-down states"></td>
+    <td><img src="docs/images/readme/mixer.jpg" alt="Mixer, Hill theme mix: stem tracks with section markers, channel strips with effects and meters, the master at -14.2 LUFS, and the Vocals track panel"></td>
+    <td><img src="docs/images/readme/models.jpg" alt="Models: Qwen Image 2.1, LTX-2.5 and Stems with their variants, sizes and loaded state, Folders and Host mac"></td>
   </tr>
   <tr>
+    <td><b>Mixer.</b> Split a song into stems, mix them on channel strips with effects, and export or send to the Timeline or Magic.</td>
     <td><b>Models.</b> Variants, sizes, licences and which machine has them; downloads per host.</td>
-    <td><b>Mac app.</b> One window to start the studio, and a menu-bar item that keeps it running.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/readme/mac-app.jpg" alt="The Mac app first run: Setting up in dark and light, and the Models folder step"></td>
+  </tr>
+  <tr>
+    <td colspan="2"><b>Mac app.</b> Sets up the studio on first run; a menu-bar item keeps it running.</td>
   </tr>
 </table>
 
@@ -166,22 +173,26 @@ own licence.
 | Family | Makes | Mac | NVIDIA |
 |---|---|---|---|
 | [Qwen Image 2.1](https://helmstudio.in/models/qwen-image/) | Images, edits | Base, Turbo | Base, Turbo, fp8 |
-| [MiniMax H3 Image](https://helmstudio.in/models/minimax-h3-image/) | Images, edits | Base | Base, fp8 |
-| Ideogram 4.6 | Images with text, edits, colour palettes | Dev | none |
+| [MiniMax H3 Image](https://helmstudio.in/models/minimax-h3-image/) | Images, edits | Base int8, Base | Base, fp8 |
+| [Ideogram 4.6](https://helmstudio.in/models/ideogram/) | Images with text, edits, colour palettes | Dev | Dev (untested) |
 | [LTX-2.5](https://helmstudio.in/models/ltx/) | Video with sound | Distilled, Dev (MLX) | Distilled fp8, Dev int8 |
-| [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang), Turbo 8 and Turbo 4 LoRAs |
+| [MiniMax H3](https://helmstudio.in/models/minimax-h3/) | Video with sound | Base int8, Base (native `h3`), Turbo 8 and Turbo 4 LoRAs | Base fp8 (SGLang), Turbo 8 and Turbo 4 LoRAs |
 | [Qwen3-TTS](https://helmstudio.in/models/qwen3-tts/) | Voice-over, voice design, dialogue | Custom voice, Voice design | Custom voice, Voice design |
 | [ZONOS3](https://helmstudio.in/models/zonos3/) | Voice-over, dialogue | Mini | Mini |
-| ACE Music V1 Flash | Songs up to 10 min with their score, Cover, Retake | BF16 (MLX) | Declared (untested) |
-| ACE-Step 1.5 | Songs with lyrics, Repaint, Cover, Lego | 2B turbo, 2B base, XL turbo, XL sft, XL base | 2B turbo, 2B base, XL turbo, XL sft, XL base |
+| [ACE Music V1 Flash](https://helmstudio.in/models/ace-music/) | Songs up to 10 min with their score, Cover, Retake | BF16 (MLX) | Declared (untested) |
+| [ACE-Step 1.5](https://helmstudio.in/models/ace-step/) | Songs with lyrics, Repaint, Cover, Lego | 2B turbo, 2B base, XL turbo, XL sft, XL base | 2B turbo, 2B base, XL turbo, XL sft, XL base |
 | RIFE, GIMM-VFI | Slow-mo frame fill | RIFE 4.25, GIMM-VFI-R | RIFE 4.25, GIMM-VFI-R (untested) |
-| Unlimited-SVG | Image → SVG | Base | Base (untested) |
-| MiniMax Music 3 | Songs with lyrics | Base | Base |
-| YuE2-3B | Songs with lyrics (Plan Full, Melody or Off), instrumentals, covers (SheetSage2, dev and source installs), score editing | Base | Base (untested) |
-| Stable Audio 3 | Sound effects | Small SFX | Small SFX |
-| MMAudio | Sound from text or a video | Large 44k v2 | Large 44k v2 |
+| [Unlimited-SVG](https://helmstudio.in/models/unlimited-svg/) | Image → SVG | Base | Base (untested) |
+| [MiniMax Music 3](https://helmstudio.in/models/minimax-music3/) | Songs with lyrics | Base | Base |
+| [YuE2-3B](https://helmstudio.in/models/yue2/) | Songs with lyrics (Plan Full, Melody or Off), instrumentals, covers (SheetSage2, dev and source installs), score editing | Base | Base (untested) |
+| [Stable Audio 3](https://helmstudio.in/models/stable-audio-3/) | Sound effects | Small SFX | Small SFX |
+| [MMAudio](https://helmstudio.in/models/mmaudio/) | Sound from text or a video | Large 44k v2 | Large 44k v2 |
+| [Revoice](https://helmstudio.in/models/revoice/) | New voices for a video's speakers | Seed-VC v2, DiariZen, htdemucs | Same (untested) |
+| [SeedVR2](https://helmstudio.in/models/seedvr2/) | Video upscale | 3B, 7B | 3B, 7B (untested) |
+| Stems | Split a song into stems | htdemucs, BS-Roformer-SW | Same (untested) |
+| Real-ESRGAN, PiperSR | Export upscale | Fast, Sharp, Natural | Fast, Sharp (untested) |
 | [Ask](https://helmstudio.in/models/ask/) | Text answers about takes | Qwen3.8 27B, Qwen3-VL 8B | Qwen3-VL 8B |
-| Qwen3-Omni 30B | Listens to a take for the Assistant (llama.cpp) | GGUF Q8_0 | none |
+| [Qwen3-Omni 30B](https://helmstudio.in/models/qwen-omni/) | Listens to a take for the Assistant (llama.cpp) | GGUF Q8_0 | none |
 | Qwen2.5-Omni-3B | Listens when Qwen3-Omni cannot run (short answers) | GGUF Q8_0 | none |
 | Qwen3-ASR 1.7B | Writes down the speech for listening | Base | none |
 | Code shots | Films written as code (any writer: API provider, local server, Your Claude subscription) | Renders here | Not yet |
@@ -194,11 +205,11 @@ The full docs are at **[helmstudio.in](https://helmstudio.in)**.
 
 | Start | Use | Reference |
 |---|---|---|
-| [What is helmstudio](https://helmstudio.in/start/introduction/) | [Create](https://helmstudio.in/studio/create/) | [Architecture](https://helmstudio.in/reference/architecture/) |
-| [Install and run](https://helmstudio.in/start/install/) | [Assistant](https://helmstudio.in/studio/assistant/) | [API overview](https://helmstudio.in/reference/api/) |
+| [What is helmstudio](https://helmstudio.in/start/introduction/) | [Create](https://helmstudio.in/studio/create/) · [Code shots](https://helmstudio.in/studio/code-shots/) | [Architecture](https://helmstudio.in/reference/architecture/) |
+| [Install and run](https://helmstudio.in/start/install/) | [Magic](https://helmstudio.in/studio/magic/) · [Mixer](https://helmstudio.in/studio/mixer/) · [Assistant](https://helmstudio.in/studio/assistant/) | [API overview](https://helmstudio.in/reference/api/) |
 | [Hosts and runners](https://helmstudio.in/start/hosts/) | [Pipelines and batches](https://helmstudio.in/studio/pipelines/) | [MCP (use it from Claude)](https://helmstudio.in/mcp/) |
 | [The Mac app](https://helmstudio.in/start/mac-app/) | [Gallery](https://helmstudio.in/studio/gallery/) · [Timeline](https://helmstudio.in/studio/timeline/) | [MCP tools](https://helmstudio.in/mcp/tools/) · [helm CLI](https://helmstudio.in/mcp/helm-cli/) |
-| [Production on a Mac](https://helmstudio.in/start/production/) | [Models](https://helmstudio.in/studio/models/) · [Admin](https://helmstudio.in/studio/admin/) | [FAQ](https://helmstudio.in/help/faq/) · [Troubleshooting](https://helmstudio.in/help/troubleshooting/) |
+| [Production on a Mac](https://helmstudio.in/start/production/) | [Models](https://helmstudio.in/studio/models/) · [Settings](https://helmstudio.in/studio/settings/) | [FAQ](https://helmstudio.in/help/faq/) · [Troubleshooting](https://helmstudio.in/help/troubleshooting/) |
 
 The design plan and decisions live in [docs/](docs/README.md).
 
