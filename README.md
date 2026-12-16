@@ -8,7 +8,7 @@
   <strong>Wire the models. Direct the film.</strong><br>
   A local-first AI studio for images, video, voice, music and sound. It runs open-weight models on your own Mac and NVIDIA
   machines, and keeps every take with how it was made.<br>
-  <strong>New in alpha.17: MiniMax H3 Base fp8 on NVIDIA</strong> keeps SGLang loaded between runs and runs Turbo 4 Ref.
+  <strong>New in alpha.18:</strong> record from a mic, stretch and sidechain in the Mixer, Add a machine from Hosts, and Gallery grouped by session.
 </p>
 
 <p align="center">
@@ -48,7 +48,8 @@
   from its own code at a new size or length for 0 tokens. Use a code shot on a Magic block too, and add your own
   style packs as plugins. Any writer: an API provider, a local server or your Claude subscription.
 - **Mix in the Mixer.** A multitrack mixer next to Magic: channel strips (fader, pan, mute, solo, meters, 8-band EQ,
-  compressor; cut bands up to 48 dB/oct), snap to the playhead and other clips, groups and FX buses (reverb, delay, chorus) with sends, automation, and a master with loudness. Split a
+  compressor; cut bands up to 48 dB/oct; sidechain: the kick ducks the bass), record from a mic, time-stretch and
+  pitch-shift a clip on its own, snap to the playhead and other clips, groups and FX buses (reverb, delay, chorus) with sends, automation, and a master with loudness. Split a
   song into stems, regenerate part of a stem or song (Repaint, Cover, New take) with versions to A/B, add a new part
   that fits the song (Lego), loop a clip, then export the mixdown or send the mix or its stems to Magic.
 - **Turn an image into an SVG.** Image → SVG (Unlimited-SVG) makes logos and title art editable vectors; a code shot
@@ -97,7 +98,7 @@
 - **Run pipelines while you are away.** Chain workflows and run them over a list. Agent nodes judge each take
   against your checklist, rewrite the prompt and retry, and learn from the takes you keep.
 - **Keep everything in the Gallery.** Every take keeps the exact settings and inputs that made it: **What went in**
-  shows them, **Compare with original** wipes an edit against its source. Star any take, clip or block, anywhere. Send any take to Create, a pipeline or the
+  shows them, **Compare with original** wipes an edit against its source. Group takes by session. Star any take, clip or block, anywhere. Send any take to Create, a pipeline or the
   timeline.
 - **Cut on the Timeline.** Put takes in a sequence, direct new shots and voice lines in place, trim, blade and
   ripple, and export. **Export settings** has presets (YouTube, Reel 9:16, ProRes master) and chips for codec
@@ -259,7 +260,8 @@ cli/bin/helm login --url http://localhost:8300 --email <your ADMIN_EMAIL> \
 claude mcp add -s user helmstudio -- "$PWD/cli/bin/helm" mcp
 ```
 
-Add an NVIDIA machine: [Hosts and runners](https://helmstudio.in/start/hosts/). Production on a Mac:
+Add an NVIDIA PC or another Mac: Settings › Hosts › **Add a machine** gives one command to paste on it
+([Hosts and runners](https://helmstudio.in/start/hosts/)). Production on a Mac:
 [Run in production](https://helmstudio.in/start/production/).
 
 <details>
