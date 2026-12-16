@@ -319,7 +319,8 @@ var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 // to tens of thousands.
 func (s *Service) List(ctx context.Context, caller common.Caller, filter Filter) (dto.TakePage, error) {
 	// API 1.168: a Slow-mo fill version is the clip's, never the grid's
-	conds, args := []string{visible, `coalesce(t.made_with->>'workflow_id', '') NOT IN ('fill', 'echo-fill')`}, []any{}
+	// API 1.174: a Mixer stretch version is its clips', never the grid's
+	conds, args := []string{visible, `coalesce(t.made_with->>'workflow_id', '') NOT IN ('fill', 'echo-fill')`, `t.stretch IS NULL`}, []any{}
 	where := func(cond string, values ...any) {
 		for _, value := range values {
 			args = append(args, value)
@@ -1155,6 +1156,10 @@ func TakeDTO(signer *common.Signer, row model.Take) dto.Take {
 		if of, key, ok := FillOf(m.WorkflowID, m.Inputs); ok {
 			out.FillOf, out.Fill = &of, &key
 		}
+	}
+	var st dto.StretchOf // API 1.174: a Mixer stretch version
+	if json.Unmarshal(row.Stretch, &st) == nil && st.Of != "" {
+		out.StretchOf, out.Stretch = &st.Of, &st.StretchKey
 	}
 	if out.Parents == nil {
 		out.Parents = []string{}

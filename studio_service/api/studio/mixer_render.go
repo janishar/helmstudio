@@ -97,11 +97,21 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 		}
 		doc := row.doc()
 		// the takes it reads: the rendered tracks' clips, then a master's reference; each once, in that order
+		// API 1.174: and the key sources it builds; a stretched clip reads its ready stretch version (else 409)
+		reads := doc.Reads(body.Mode)
+		versions, err := stretchRefusal(ctx, tx, doc, reads)
+		if err != nil {
+			return err
+		}
 		var takes []string
-		for _, i := range doc.Rendered(body.Mode) {
+		for _, i := range reads {
 			for _, c := range doc.Tracks[i].Clips {
-				if !slices.Contains(takes, c.TakeID) {
-					takes = append(takes, c.TakeID)
+				take := c.TakeID
+				if c.Stretch != nil {
+					take = versions[c.ID]
+				}
+				if !slices.Contains(takes, take) {
+					takes = append(takes, take)
 				}
 			}
 		}
@@ -124,7 +134,8 @@ func (s *Service) RenderMix(ctx context.Context, caller common.Caller, id string
 			}
 			inputs = append(inputs, timeline.MediaInput{Key: rows[t].Key, Kind: "audio"})
 		}
-		render, err := mixer.BuildRender(doc, mixer.RenderOptions{Mode: body.Mode, LUFS: body.LUFS, NoTarget: body.NoTarget, Inputs: index})
+		render, err := mixer.BuildRender(doc, mixer.RenderOptions{Mode: body.Mode, LUFS: body.LUFS, NoTarget: body.NoTarget, Inputs: index,
+			Versions: versions})
 		if err != nil {
 			return network.NewUnprocessableError(err.Error(), nil)
 		}

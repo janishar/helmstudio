@@ -57,6 +57,8 @@ type fields struct {
 	Band    *int            `json:"band"`
 	BandSet json.RawMessage `json:"band_set"`
 	Reset   *bool           `json:"reset"`
+	// voice is whether a take is a voice take (API 1.174: a new stretch keeps its formants); never decoded
+	voice func(takeID string) bool
 }
 
 // opFields is each op's fields (MixOp): the ones it takes, then the required ones.
@@ -185,12 +187,16 @@ func refused(format string, a ...any) Applied { return Applied{Error: fmt.Sprint
 
 // Apply applies one op to doc, all or nothing; doc is not changed. The result holds every rule (Check), else the op
 // is refused with the rule it breaks.
-func Apply(doc Doc, op Op) Applied {
+func Apply(doc Doc, op Op) Applied { return ApplyWith(doc, op, nil) }
+
+// ApplyWith is Apply knowing which takes are voice takes (a new stretch on one keeps its formants; nil: none is).
+func ApplyWith(doc Doc, op Op, voice func(takeID string) bool) Applied {
 	if why := Shape(op); why != "" {
 		return refused("%s", why)
 	}
 	var f fields
 	_ = strict(op.Raw, &f)
+	f.voice = voice
 	d := doc.Clone()
 	if why := opApply[op.Name](&d, f); why != "" {
 		return refused("%s", why)
@@ -208,6 +214,7 @@ func tidy(d *Doc) {
 	for _, t := range d.Tracks {
 		for _, c := range t.Clips {
 			c.At, c.In, c.Out = round(c.At), round(c.In), round(c.Out)
+			normStretch(c)
 		}
 		sort.SliceStable(t.Clips, func(i, j int) bool { return t.Clips[i].At < t.Clips[j].At })
 		for lane, points := range t.Automation {
@@ -333,7 +340,7 @@ func opt[T comparable](dst **T, zeroClears bool) setter {
 // fits is whether span [at, end) is free on t but for the clips in except.
 func fits(t *Track, at, end float64, except ...string) bool {
 	for _, c := range t.Clips {
-		if !slices.Contains(except, c.ID) && at < c.End()-1e-9 && c.At < end-1e-9 {
+		if !slices.Contains(except, c.ID) && at < c.End()-gap && c.At < end-gap {
 			return false
 		}
 	}
@@ -436,6 +443,7 @@ func opTrackDelete(d *Doc, f fields) string {
 	if len(d.Tracks) == n {
 		return goneTrack
 	}
+	d.dropKeys(f.ID) // API 1.174: the compressors it keyed key themselves again
 	return ""
 }
 
@@ -518,7 +526,7 @@ func opClipMove(d *Doc, f fields) string {
 			return goneTrack
 		}
 	}
-	end := *f.At + c.Out - c.In
+	end := *f.At + c.Len()
 	if !fits(to, *f.At, end, c.ID) {
 		return to.Name + " is taken there."
 	}
@@ -530,7 +538,8 @@ func opClipMove(d *Doc, f fields) string {
 	return ""
 }
 
-// opClipTrim moves a clip's in (its head: the sound stays where it plays) or its out (its tail).
+// opClipTrim moves a clip's in (its head: the sound stays where it plays) or its out (its tail); a stretched clip's
+// edges move by the take's seconds × its ratio.
 func opClipTrim(d *Doc, f fields) string {
 	c, t := d.clip(f.ID)
 	if c == nil {
@@ -543,28 +552,62 @@ func opClipTrim(d *Doc, f fields) string {
 	if f.Out != nil {
 		out = *f.Out
 	}
-	at := c.At + in - c.In
+	r := c.Ratio()
+	at := c.At + (in-c.In)*r
 	switch {
 	case out-in < 0.01:
 		return "A clip's out is after its in."
-	case at < 0:
+	case at < -gap:
 		return "A clip can't start before 0:00."
-	case !fits(t, at, at+out-in, c.ID):
+	case !fits(t, at, at+(out-in)*r, c.ID):
 		return t.Name + " is taken there."
 	}
-	c.At, c.In, c.Out = at, in, out
-	if ptr(c.FadeIn)+ptr(c.FadeOut) > out-in { // fades shrink to fit what is left
+	c.At, c.In, c.Out = max(at, 0), in, out
+	if ptr(c.FadeIn)+ptr(c.FadeOut) > c.Len() { // fades shrink to fit what is left
 		c.FadeIn, c.FadeOut = nil, nil
 	}
 	return ""
 }
 
 func opClip(d *Doc, f fields) string {
-	c, _ := d.clip(f.ID)
+	c, t := d.clip(f.ID)
 	if c == nil {
 		return goneClip
 	}
-	return applySet(f.Set, map[string]setter{"gain_db": opt(&c.GainDB, true), "fade_in": opt(&c.FadeIn, true),
+	was := c.End()
+	why := applySet(f.Set, map[string]setter{"stretch": func(v json.RawMessage, null bool) error { // API 1.174
+		if null {
+			c.Stretch = nil
+			return nil
+		}
+		var p struct {
+			Ratio     *float64 `json:"ratio"`
+			Semitones *float64 `json:"semitones"`
+			Formants  *bool    `json:"formants"`
+		}
+		if err := strict(v, &p); err != nil {
+			return err
+		}
+		s := Stretch{Ratio: 1, Formants: t.Stem != nil && *t.Stem == "vocals" || f.voice != nil && f.voice(c.TakeID)}
+		if c.Stretch != nil {
+			s = *c.Stretch
+		}
+		if p.Ratio != nil {
+			s.Ratio = *p.Ratio
+		}
+		if p.Semitones != nil {
+			s.Semitones = *p.Semitones
+		}
+		if p.Formants != nil {
+			s.Formants = *p.Formants
+		}
+		if !in(s.Ratio, 0.5, 2) || !in(s.Semitones, -12, 12) {
+			return fmt.Errorf("ratio is 0.5 to 2, semitones -12 to 12")
+		}
+		c.Stretch = &s
+		normStretch(c)
+		return nil
+	}, "gain_db": opt(&c.GainDB, true), "fade_in": opt(&c.FadeIn, true),
 		"fade_out": opt(&c.FadeOut, true), "crossfade": opt(&c.Crossfade, true), // API 1.155: crossfade, take_id
 		"take_id": func(v json.RawMessage, null bool) error { // a version of its take: studio checks (Mix.versions)
 			if err := val(&c.TakeID)(v, null); err != nil {
@@ -575,6 +618,10 @@ func opClip(d *Doc, f fields) string {
 			}
 			return nil
 		}})
+	if why == "" && c.End() > was+gap && !fits(t, c.At, c.End(), c.ID) { // a longer stretch runs into the next clip
+		return t.Name + " is taken there."
+	}
+	return why
 }
 
 func opClipSplit(d *Doc, f fields) string {
@@ -590,14 +637,18 @@ func opClipSplit(d *Doc, f fields) string {
 	if why != "" {
 		return why
 	}
+	// a stretched clip (API 1.174) is cut in its take at in + (at − its at) ÷ ratio, kept to the millisecond; the
+	// second starts where the first then ends
+	r := c.Ratio()
+	cut := round(c.In + (at-c.At)/r)
 	second := clone(c)
-	second.ID, second.At, second.In, second.FadeIn = id, at, c.In+at-c.At, nil
-	c.Out, c.FadeOut, c.Crossfade = second.In, nil, nil // its crossfade (API 1.155) stays on the second
+	second.ID, second.At, second.In, second.FadeIn = id, c.At+(cut-c.In)*r, cut, nil
+	c.Out, c.FadeOut, c.Crossfade = cut, nil, nil // its crossfade (API 1.155) stays on the second
 	t.Clips = append(t.Clips, second)
-	if ptr(c.FadeIn) > c.Out-c.In {
+	if ptr(c.FadeIn) > c.Len() {
 		c.FadeIn = nil
 	}
-	if ptr(second.FadeOut) > second.Out-second.In {
+	if ptr(second.FadeOut) > second.Len() {
 		second.FadeOut = nil
 	}
 	return ""
@@ -656,7 +707,7 @@ func opEffect(d *Doc, f fields) string {
 		c := orNew(*s.comp, newCompressor)
 		*s.comp = c
 		return applySet(f.Set, map[string]setter{"on": val(&c.On), "threshold_db": val(&c.ThresholdDB), "ratio": val(&c.Ratio),
-			"makeup_db": val(&c.MakeupDB)})
+			"makeup_db": val(&c.MakeupDB), "key": opt(&c.Key, false)}) // API 1.174: a sidechain (Check: its rules)
 	case "delay":
 		if s.delay == nil {
 			return s.name + " has no delay."
