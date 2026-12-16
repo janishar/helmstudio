@@ -71,6 +71,7 @@ This section owns version numbers; other sections name libraries without them.
 | mlx | ≥ 0.32.4 (mlx-lm is not used: the llm pack runs text and images through mlx-vlm) |
 | mlx-vlm | ≥ 0.7.12 (Mac-only: the mlx env's extra `llm`, with llguidance for constrained JSON; `make runners` syncs it) |
 | numpy, pillow | ≥ 2.5.4, ≥ 13.0.0 |
+| pedalboard (runner base, also envs/code and envs/mlx; the Mixer's stretch job, plan 85: `time_stretch` on Rubber Band Library v3, R3 engine, with formant keeping; Spotify's wrapper) | 0.9.26 (exact; GPL-3.0, licence noted, not a filter; cp314 wheels for macOS arm64, Linux aarch64 and x86_64, Windows, about 5 MB each; numpy its only dependency, now in the runner base at ≥ 2.5.4) |
 | code_service tool set (plan 59, not built; its own venv in `/opt/tools` for the AI's scripts, apart from the service's; exact) | numpy 2.5.5, pandas 3.1.2, pillow 13.0.0, shapely 2.2.0, scipy 1.18.1, fonttools 4.69.1 |
 | playwright (code-exec's agent, `code_service/exec/uv.lock`, plan 59 phase 2; the runner's `code` env `runner_service/envs/code`, built in phase 1 with psutil >= 7.2.2 for its memory watch) | 1.64.1 (exact: the same release as web's `@playwright/test`, so Chromium build 1248 and its `chromium-headless-shell` (156.0.8078.4; Metal works in it, phase 0) serve both; move all three together, after the code goldens pass) |
 | h3.c (env native) | vendored at commit 4cafd17 in `runner_service/vendor/h3c/` (MIT; built by `make h3` with the Command Line Tools clang); a new pin means new goldens |

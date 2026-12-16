@@ -36,7 +36,7 @@ def _out(*args: str) -> str:
 
 
 def detect() -> dict | None:
-    """{ffmpeg: version, encoders: [...], thumbs: true, facts: true} when ffmpeg >= 6 has xfade, apad, amix, aac and an H.264
+    """{ffmpeg: version, encoders: [...], thumbs: true, facts: true, stretch: true with pedalboard} when ffmpeg >= 6 has xfade, apad, amix, aac and an H.264
     encoder, else None (this env runs no media jobs). Encoders as `usable` finds them, preferred first; `thumbs`
     (API 1.48): this runner also runs thumbs jobs; `facts` (API 1.104) facts jobs."""
     if not (FFMPEG and FFPROBE):
@@ -53,7 +53,16 @@ def detect() -> dict | None:
     if not h264 or "aac" not in encoders or not all(f in filters for f in NEEDS):
         return None
     more = [e for e in (*HEVC, "prores_ks") if e in encoders and usable(e)]
-    return {"ffmpeg": m.group(1)[:40], "encoders": h264 + more, "thumbs": True, "facts": True}
+    return {"ffmpeg": m.group(1)[:40], "encoders": h264 + more, "thumbs": True, "facts": True} | stretch()
+
+
+def stretch() -> dict:
+    """API 1.174: {stretch: true} when pedalboard imports (the Rubber Band time_stretch), else {}."""
+    try:
+        import pedalboard  # noqa: F401
+    except ImportError:
+        return {}
+    return {"stretch": True}
 
 
 def encoder_for(encoders: list[str], codec: str) -> str | None:
