@@ -563,10 +563,18 @@ func opClipTrim(d *Doc, f fields) string {
 		return t.Name + " is taken there."
 	}
 	c.At, c.In, c.Out = max(at, 0), in, out
-	if ptr(c.FadeIn)+ptr(c.FadeOut) > c.Len() { // fades shrink to fit what is left
+	fitFades(c)
+	return ""
+}
+
+// fitFades takes off the fades (both) and the crossfade that no longer fit a clip made shorter (a trim, a stretch).
+func fitFades(c *Clip) {
+	if ptr(c.FadeIn)+ptr(c.FadeOut) > c.Len() {
 		c.FadeIn, c.FadeOut = nil, nil
 	}
-	return ""
+	if c.Crossfade != nil && *c.Crossfade > c.Len() {
+		c.Crossfade = nil
+	}
 }
 
 func opClip(d *Doc, f fields) string {
@@ -606,6 +614,7 @@ func opClip(d *Doc, f fields) string {
 		}
 		c.Stretch = &s
 		normStretch(c)
+		fitFades(c) // a shorter clip keeps no fade longer than it, as a trim
 		return nil
 	}, "gain_db": opt(&c.GainDB, true), "fade_in": opt(&c.FadeIn, true),
 		"fade_out": opt(&c.FadeOut, true), "crossfade": opt(&c.Crossfade, true), // API 1.155: crossfade, take_id

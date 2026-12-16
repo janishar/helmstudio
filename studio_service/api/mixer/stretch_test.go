@@ -120,3 +120,20 @@ func TestStretchRender(t *testing.T) {
 		t.Fatal(g)
 	}
 }
+
+// TestStretchShorterFitsFades: a stretch that makes a clip shorter takes off fades longer than it, as a trim does
+// (review of plan 85: it was a 422 "its fades are longer than it").
+func TestStretchShorterFitsFades(t *testing.T) {
+	d := run(t, base(t), `{"op":"clip","id":"c1","set":{"fade_in":3,"fade_out":3}}`)
+	d = run(t, d, `{"op":"clip","id":"c1","set":{"stretch":{"ratio":0.5}}}`)
+	c := d.Tracks[0].Clips[0]
+	if c.FadeIn != nil || c.FadeOut != nil || !near(c.Len(), c.Out-c.In-(c.Out-c.In)/2) {
+		t.Fatalf("fades %v %v, len %v", c.FadeIn, c.FadeOut, c.Len())
+	}
+	// fades that still fit stay
+	d = run(t, base(t), `{"op":"clip","id":"c1","set":{"fade_in":1,"fade_out":1}}`)
+	d = run(t, d, `{"op":"clip","id":"c1","set":{"stretch":{"ratio":0.5}}}`)
+	if c := d.Tracks[0].Clips[0]; ptr(c.FadeIn) != 1 || ptr(c.FadeOut) != 1 {
+		t.Fatalf("%v %v", c.FadeIn, c.FadeOut)
+	}
+}

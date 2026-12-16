@@ -412,7 +412,7 @@ func storeStretchTake(ctx context.Context, tx pgx.Tx, job mediaRow, id string, r
 	}
 	st := mixer.Stretch(key)
 	rate := mixer.SampleRate
-	audio := gallerydto.AudioInfo{DurationS: r.Seconds, SampleRate: &rate, Channels: src.Channels}
+	audio := gallerydto.AudioInfo{DurationS: r.Seconds, SampleRate: &rate, Channels: stretchChannels(src.Channels)}
 	stretch := gallerydto.StretchOf{Of: *job.SourceTakeID, StretchKey: key}
 	title := fmt.Sprintf("%s · %s", cmp.Or(src.Title, "Take"), mixer.StretchText(&st))
 	if _, err := tx.Exec(ctx, `INSERT INTO takes (id, owner_id, kind, source, title, key, content_type, bytes, etag, ready,
@@ -423,4 +423,12 @@ func storeStretchTake(ctx context.Context, tx pgx.Tx, job mediaRow, id string, r
 	_, err = tx.Exec(ctx, `INSERT INTO take_parents (take_id, parent_id, owner_id, idx) VALUES ($1, $2, $3, 0)
 		ON CONFLICT DO NOTHING`, id, *job.SourceTakeID, job.OwnerID)
 	return id, "", err
+}
+
+// stretchChannels are a version's channels: its source's, at most 2 (the runner mixes more down to stereo).
+func stretchChannels(src *int) *int {
+	if src == nil || *src <= 2 {
+		return src
+	}
+	return new(2)
 }
