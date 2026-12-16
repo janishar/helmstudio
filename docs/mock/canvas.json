@@ -144,7 +144,7 @@
     },
     "Hosts.dc.html": {
       "expand": "fill",
-      "h": 960,
+      "h": 5200,
       "is_interactive": true,
       "title": "System \u00b7 Hosts",
       "w": 1440,
@@ -352,16 +352,6 @@
       "y": 0,
       "page": "timeline"
     },
-    "ExportSettings.dc.html": {
-      "expand": "fill",
-      "h": 4360,
-      "is_interactive": true,
-      "title": "Timeline \u00b7 export settings: presets, seven setting chips with popups, copy or re-encode, ProRes master, Reel, the Export keys, run and blocked states (alpha.11 row 10)",
-      "w": 1440,
-      "x": 4560,
-      "y": 0,
-      "page": "timeline"
-    },
     "Users.dc.html": {
       "expand": "fill",
       "h": 960,
@@ -369,7 +359,7 @@
       "title": "System \u00b7 Users",
       "w": 1440,
       "x": 0,
-      "y": 2400,
+      "y": 6640,
       "page": "models-admin"
     },
     "VideoSource.dc.html": {
@@ -479,7 +469,7 @@
       "title": "Hub \u00b7 In pipelines: session names",
       "w": 1440,
       "x": 1520,
-      "y": 2760,
+      "y": 2819,
       "page": "models-admin"
     },
     "Logo.dc.html": {
@@ -499,7 +489,7 @@
       "title": "Timeline \u00b7 editing tools and zoom: five UI options, blade, ripple, slip, frames, fit, snapping, shortcuts",
       "w": 1440,
       "x": 3040,
-      "y": 3280,
+      "y": 3320,
       "page": "timeline"
     },
     "Settings.dc.html": {
@@ -519,7 +509,7 @@
       "title": "Hub \u00b7 Providers: models, A rows or B chips, thinking per model",
       "w": 1440,
       "x": 1520,
-      "y": 4040,
+      "y": 4139,
       "page": "models-admin"
     },
     "CatsEasterEgg.dc.html": {
@@ -549,12 +539,12 @@
       "title": "Hub \u00b7 Plugins: the list, Your Claude subscription (starts itself on the Mac), Add as provider, skills",
       "w": 1440,
       "x": 0,
-      "y": 3480,
+      "y": 7720,
       "page": "models-admin"
     },
     "Magic.dc.html": {
       "expand": "fill",
-      "h": 5720,
+      "h": 7090,
       "is_interactive": true,
       "title": "Magic \u00b7 lanes: the page, Add, a block opened, move and join, the Assistant, Send to Timeline, the Assets row (concept)",
       "w": 1440,
@@ -564,7 +554,7 @@
     },
     "ContextMenus.dc.html": {
       "expand": "fill",
-      "h": 10380,
+      "h": 24400,
       "is_interactive": true,
       "title": "Right-click menus \u00b7 the rules, Timeline clip / gap / track / ruler / selection, Gallery, Create, Magic later",
       "w": 1440,
@@ -594,7 +584,7 @@
     },
     "Rail.dc.html": {
       "expand": "fill",
-      "h": 5463,
+      "h": 9800,
       "is_interactive": true,
       "title": "Rail (proposed) \u00b7 tools at the top, setup at the bottom, Assistant out of the rail (two variants), short window, phone",
       "w": 1440,
@@ -609,7 +599,7 @@
       "title": "Timeline and Magic \u00b7 audio fades: fade handles, crossfade between music blocks (a dip for older takes), ducking music under voice, the right-click rows (plan 41)",
       "w": 1440,
       "x": 3040,
-      "y": 7440,
+      "y": 7520,
       "page": "timeline"
     },
     "MagicCanvas.dc.html": {
@@ -629,7 +619,7 @@
       "title": "Timeline and Magic \u00b7 clip fit and speed: sequence settings (size, fps, fit), clips made at another size, a clip's and a block's own Fit and Time (slow or fast to fill), the right-click rows (plan 43, alpha.8 rows 12 and 13)",
       "w": 1440,
       "x": 4560,
-      "y": 10480,
+      "y": 10520,
       "page": "timeline"
     },
     "Gallery2.dc.html": {
@@ -644,7 +634,7 @@
     },
     "AssistantControl.dc.html": {
       "expand": "fill",
-      "h": 1850,
+      "h": 5000,
       "is_interactive": true,
       "title": "Assistant control \u00b7 the menu as actions, read more, checked work (plan 46)",
       "w": 1440,
@@ -664,12 +654,12 @@
     },
     "SoundAndDisable.dc.html": {
       "expand": "fill",
-      "h": 5028,
+      "h": 5200,
       "is_interactive": true,
       "title": "Magic and Timeline \u00b7 a video's own sound, detach, and Turn off (plan 44)",
       "w": 1440,
       "x": 6080,
-      "y": 4004,
+      "y": 4044,
       "page": "timeline"
     },
     "Revoice.dc.html": {
@@ -679,17 +669,17 @@
       "title": "Revoice \u00b7 new voices on a take, timing kept (plan 47)",
       "w": 1440,
       "x": 6080,
-      "y": 9112,
+      "y": 9364,
       "page": "timeline"
     },
     "Upscale.dc.html": {
       "expand": "fill",
-      "h": 4729,
+      "h": 5200,
       "is_interactive": true,
       "title": "Upscale \u00b7 a take made bigger with SeedVR2, sound kept (plan 48)",
       "w": 1440,
       "x": 6080,
-      "y": 14395,
+      "y": 14687,
       "page": "timeline"
     },
     "StoryboardPanels.dc.html": {
@@ -714,7 +704,7 @@
     },
     "BlockDialog.dc.html": {
       "expand": "fill",
-      "h": 7430,
+      "h": 8800,
       "is_interactive": true,
       "title": "Magic \u00b7 block dialog on one screen: shot, first and last, image, voice, music, chip popups (plan 53)",
       "w": 1440,
@@ -724,7 +714,7 @@
     },
     "SheetSpec.dc.html": {
       "expand": "fill",
-      "h": 8430,
+      "h": 9490,
       "is_interactive": true,
       "title": "Magic \u00b7 dynamic sheets: a spec of boxes per asset, drafted from its scenes (character, prop, place), layouts, a box, the Assistant's draft, What went in (plan 57)",
       "w": 1440,
@@ -732,15 +722,395 @@
       "y": 0,
       "page": "timeline"
     },
+    "ExportSettings.dc.html": {
+      "expand": "fill",
+      "h": 4360,
+      "is_interactive": true,
+      "title": "Timeline \u00b7 export settings: presets, seven setting chips with popups, copy or re-encode, ProRes master, Reel, the Export keys, run and blocked states (alpha.11 row 10)",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "timeline"
+    },
     "Storage.dc.html": {
       "expand": "fill",
-      "h": 5900,
+      "h": 18000,
       "is_interactive": true,
       "title": "Settings \u00b7 Storage: disks, use by kind, measuring, Clear caches (plan 78)",
       "w": 1440,
       "x": 4560,
       "y": 2400,
       "page": "models-admin"
+    },
+    "AceMusic.dc.html": {
+      "expand": "fill",
+      "h": 7200,
+      "is_interactive": true,
+      "title": "ACE Music",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "create-audio"
+    },
+    "AssistantBackground.dc.html": {
+      "expand": "fill",
+      "h": 5200,
+      "is_interactive": true,
+      "title": "Assistant \u00b7 background runs",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "page": "assistant"
+    },
+    "CodeShotStyles.dc.html": {
+      "expand": "fill",
+      "h": 8200,
+      "is_interactive": true,
+      "title": "Code shot styles",
+      "w": 1440,
+      "x": 13680,
+      "y": 0,
+      "page": "timeline"
+    },
+    "CodeShots.dc.html": {
+      "expand": "fill",
+      "h": 7000,
+      "is_interactive": true,
+      "title": "Code shots",
+      "w": 1440,
+      "x": 15200,
+      "y": 0,
+      "page": "timeline"
+    },
+    "CreateMusicSound.dc.html": {
+      "expand": "fill",
+      "h": 12966,
+      "is_interactive": true,
+      "title": "Create \u00b7 Music and Sound effects: ACE-Step 1.5, MiniMax Music 3, Stable Audio 3, MMAudio",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "create-audio"
+    },
+    "GalleryNameStacks.dc.html": {
+      "expand": "fill",
+      "h": 2900,
+      "is_interactive": true,
+      "title": "Gallery: name stacks",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "gallery"
+    },
+    "GallerySessions.dc.html": {
+      "expand": "fill",
+      "h": 3600,
+      "is_interactive": true,
+      "title": "Gallery: group by session",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "gallery"
+    },
+    "IdeogramAdvanced.dc.html": {
+      "expand": "fill",
+      "h": 7700,
+      "is_interactive": true,
+      "title": "Ideogram 4.6 \u00b7 Caption, boxes, Turbo, sizes",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "create-image"
+    },
+    "IdeogramOptions.dc.html": {
+      "expand": "fill",
+      "h": 6700,
+      "is_interactive": true,
+      "title": "Ideogram 4.6 \u00b7 Create, edit, palette, Models",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "create-image"
+    },
+    "ImageToSvgBoard.dc.html": {
+      "expand": "fill",
+      "h": 9800,
+      "is_interactive": true,
+      "title": "Image to SVG",
+      "w": 1440,
+      "x": 7600,
+      "y": 0,
+      "page": "create-image"
+    },
+    "MagicBoard.dc.html": {
+      "expand": "fill",
+      "h": 14200,
+      "is_interactive": true,
+      "title": "Magic board: the app look",
+      "w": 1440,
+      "x": 16720,
+      "y": 0,
+      "page": "timeline"
+    },
+    "MagicCodeShots.dc.html": {
+      "expand": "fill",
+      "h": 7420,
+      "is_interactive": true,
+      "title": "Magic \u00b7 code shots",
+      "w": 1440,
+      "x": 18240,
+      "y": 0,
+      "page": "timeline"
+    },
+    "MixerBoard.dc.html": {
+      "expand": "fill",
+      "h": 15000,
+      "is_interactive": true,
+      "title": "Mixer",
+      "w": 1440,
+      "x": 0,
+      "y": 0,
+      "page": "mixer"
+    },
+    "MixerBusesBoard.dc.html": {
+      "expand": "fill",
+      "h": 10200,
+      "is_interactive": true,
+      "title": "Mixer \u00b7 Buses",
+      "w": 1440,
+      "x": 1520,
+      "y": 0,
+      "page": "mixer"
+    },
+    "MixerExtrasBoard.dc.html": {
+      "expand": "fill",
+      "h": 9000,
+      "is_interactive": true,
+      "title": "Mixer \u00b7 Mic, stretch, sidechain",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "page": "mixer"
+    },
+    "MixerRegenerateBoard.dc.html": {
+      "expand": "fill",
+      "h": 7747,
+      "is_interactive": true,
+      "title": "Mixer \u00b7 Regenerate",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "mixer"
+    },
+    "MixerStripOptions.dc.html": {
+      "expand": "fill",
+      "h": 1900,
+      "is_interactive": true,
+      "title": "Mixer strip options",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "mixer"
+    },
+    "ModelFolders.dc.html": {
+      "expand": "fill",
+      "h": 4760,
+      "is_interactive": true,
+      "title": "Model folders",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "models-admin"
+    },
+    "RedesignAssistantGlobal.dc.html": {
+      "expand": "fill",
+      "h": 25400,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Assistant and global",
+      "w": 1440,
+      "x": 0,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignCards.dc.html": {
+      "expand": "fill",
+      "h": 5540,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Cards and media",
+      "w": 1440,
+      "x": 1520,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignCreate.dc.html": {
+      "expand": "fill",
+      "h": 15000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Create",
+      "w": 1440,
+      "x": 3040,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignCreateDeep.dc.html": {
+      "expand": "fill",
+      "h": 26000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Create deep",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignDialogs.dc.html": {
+      "expand": "fill",
+      "h": 4020,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Dialogs, toasts, states",
+      "w": 1440,
+      "x": 6080,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignHubFull.dc.html": {
+      "expand": "fill",
+      "h": 30000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Hub",
+      "w": 1440,
+      "x": 7600,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignHubSystem.dc.html": {
+      "expand": "fill",
+      "h": 18000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Hub and System",
+      "w": 1440,
+      "x": 9120,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignMagicDeep.dc.html": {
+      "expand": "fill",
+      "h": 32000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Magic deep",
+      "w": 1440,
+      "x": 10640,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignMagicTimeline.dc.html": {
+      "expand": "fill",
+      "h": 7440,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Magic and Timeline",
+      "w": 1440,
+      "x": 12160,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignMenus.dc.html": {
+      "expand": "fill",
+      "h": 6000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Menus",
+      "w": 1440,
+      "x": 13680,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignModelsSystem.dc.html": {
+      "expand": "fill",
+      "h": 22992,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Models System Settings",
+      "w": 1440,
+      "x": 15200,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignPipelinesEntry.dc.html": {
+      "expand": "fill",
+      "h": 13100,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Pipelines and entry",
+      "w": 1440,
+      "x": 16720,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignShell.dc.html": {
+      "expand": "fill",
+      "h": 4300,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Shell and elements",
+      "w": 1440,
+      "x": 18240,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignTakeDialogs.dc.html": {
+      "expand": "fill",
+      "h": 30000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Gallery and take dialogs",
+      "w": 1440,
+      "x": 19760,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignTimelinePipelinesDeep.dc.html": {
+      "expand": "fill",
+      "h": 34000,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Timeline and Pipelines deep",
+      "w": 1440,
+      "x": 21280,
+      "y": 0,
+      "page": "redesign"
+    },
+    "RedesignTokens.dc.html": {
+      "expand": "fill",
+      "h": 2240,
+      "is_interactive": true,
+      "title": "Redesign \u00b7 Tokens and theme",
+      "w": 1440,
+      "x": 22800,
+      "y": 0,
+      "page": "redesign"
+    },
+    "SlowmoFill.dc.html": {
+      "expand": "fill",
+      "h": 4400,
+      "is_interactive": true,
+      "title": "Slow-mo fill: RIFE, GIMM-VFI",
+      "w": 1440,
+      "x": 19760,
+      "y": 0,
+      "page": "timeline"
+    },
+    "ThemeOptions.dc.html": {
+      "expand": "fill",
+      "h": 6400,
+      "is_interactive": true,
+      "title": "Theme options \u00b7 flat dark and white",
+      "w": 1440,
+      "x": 4560,
+      "y": 0,
+      "page": "brand"
+    },
+    "WaveformLook.dc.html": {
+      "expand": "fill",
+      "h": 3450,
+      "is_interactive": true,
+      "title": "Waveform look \u00b7 Wave or Bars (plan 76)",
+      "w": 1440,
+      "x": 7600,
+      "y": 0,
+      "page": "mixer"
     }
   },
   "createdOnFiles": {
@@ -832,6 +1202,22 @@
       "y": -300,
       "maxW": 2960,
       "page": "mac-app"
+    },
+    "title-mixer": {
+      "x": 0,
+      "y": -300,
+      "text": "Mixer",
+      "kind": "title1",
+      "maxW": 1840,
+      "page": "mixer"
+    },
+    "title-redesign": {
+      "x": 0,
+      "y": -300,
+      "text": "Redesign",
+      "kind": "title1",
+      "maxW": 1840,
+      "page": "redesign"
     }
   },
   "order": [
@@ -857,7 +1243,6 @@
     "VoicePickerZonos3.dc.html",
     "Timeline.dc.html",
     "TimelineDialogs.dc.html",
-    "ExportSettings.dc.html",
     "TakeActions.dc.html",
     "TimelineAudio.dc.html",
     "TimelineAudioZonos3.dc.html",
@@ -889,7 +1274,6 @@
     "AdminAgents.dc.html",
     "ProvidersModels.dc.html",
     "Settings.dc.html",
-    "Storage.dc.html",
     "Assistant.dc.html",
     "Landing.dc.html",
     "SignIn.dc.html",
@@ -908,7 +1292,46 @@
     "StoryboardPanels.dc.html",
     "Preproduction.dc.html",
     "BlockDialog.dc.html",
-    "SheetSpec.dc.html"
+    "SheetSpec.dc.html",
+    "ExportSettings.dc.html",
+    "Storage.dc.html",
+    "AceMusic.dc.html",
+    "AssistantBackground.dc.html",
+    "CodeShotStyles.dc.html",
+    "CodeShots.dc.html",
+    "CreateMusicSound.dc.html",
+    "GalleryNameStacks.dc.html",
+    "GallerySessions.dc.html",
+    "IdeogramAdvanced.dc.html",
+    "IdeogramOptions.dc.html",
+    "ImageToSvgBoard.dc.html",
+    "MagicBoard.dc.html",
+    "MagicCodeShots.dc.html",
+    "MixerBoard.dc.html",
+    "MixerBusesBoard.dc.html",
+    "MixerExtrasBoard.dc.html",
+    "MixerRegenerateBoard.dc.html",
+    "MixerStripOptions.dc.html",
+    "ModelFolders.dc.html",
+    "RedesignAssistantGlobal.dc.html",
+    "RedesignCards.dc.html",
+    "RedesignCreate.dc.html",
+    "RedesignCreateDeep.dc.html",
+    "RedesignDialogs.dc.html",
+    "RedesignHubFull.dc.html",
+    "RedesignHubSystem.dc.html",
+    "RedesignMagicDeep.dc.html",
+    "RedesignMagicTimeline.dc.html",
+    "RedesignMenus.dc.html",
+    "RedesignModelsSystem.dc.html",
+    "RedesignPipelinesEntry.dc.html",
+    "RedesignShell.dc.html",
+    "RedesignTakeDialogs.dc.html",
+    "RedesignTimelinePipelinesDeep.dc.html",
+    "RedesignTokens.dc.html",
+    "SlowmoFill.dc.html",
+    "ThemeOptions.dc.html",
+    "WaveformLook.dc.html"
   ],
   "pages": [
     {
@@ -954,6 +1377,14 @@
     {
       "id": "mac-app",
       "name": "Mac app"
+    },
+    {
+      "id": "mixer",
+      "name": "Mixer"
+    },
+    {
+      "id": "redesign",
+      "name": "Redesign"
     }
   ],
   "title": "helmstudio-next UI mock"

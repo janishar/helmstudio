@@ -285,7 +285,7 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
   once and the transformer stays loaded. About 24 h. Gain mostly MiniMax H3 Image (~42 s a picture, ~30 %); LTX small;
   H3 video nothing after int8 (plan 71). Pick up with plan 74's defaults.
 
-## Sync the claude.ai artifacts · **moved to alpha.18 row 12** (2026-12-15) (owner, 2026-12-11: "add a backlog to upadte the artifact")
+## Sync the claude.ai artifacts · **moved to alpha.18 row 12** (2026-12-15) · **done 2026-12-16** (owner, 2026-12-11: "add a backlog to upadte the artifact")
 
 - The repo copies are the source now (CLAUDE.md "Design system"); the claude.ai Design System
   (https://claude.ai/artifact/ACz7ZcQyjdZ6NVFZc95Rk9) and the boards canvas
