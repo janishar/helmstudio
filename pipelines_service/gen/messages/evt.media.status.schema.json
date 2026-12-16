@@ -85,7 +85,7 @@
         "result": {
           "type": "object",
           "additionalProperties": false,
-          "description": "succeeded: an export's or a frame's take (key, width, height, bytes); (1.48) a thumbs job's `thumbs` (no key); (1.79) a mux's take: key mux.mp4 and its `video` (as an export's, poster mux.poster.png at frame 0, last mux.last.png); (1.82) a bake's: key bake.mp4, as an export's (bake.poster.png, bake.last.png, its thumb bake.thumb.webp); (1.104) a facts job's `facts` (no key); (1.131) an audio job's file: key audio.mp3 or audio.wav, bytes and etag (no width or height); (1.149) a mix job's: mix and master key mix.wav, bytes, etag, seconds; stems key stems.zip, bytes, etag; send `stems` (no key)",
+          "description": "succeeded: an export's or a frame's take (key, width, height, bytes); (1.48) a thumbs job's `thumbs` (no key); (1.79) a mux's take: key mux.mp4 and its `video` (as an export's, poster mux.poster.png at frame 0, last mux.last.png); (1.82) a bake's: key bake.mp4, as an export's (bake.poster.png, bake.last.png, its thumb bake.thumb.webp); (1.104) a facts job's `facts` (no key); (1.131) an audio job's file: key audio.mp3 or audio.wav, bytes and etag (no width or height); (1.149) a mix job's: mix and master key mix.wav, bytes, etag, seconds; stems key stems.zip, bytes, etag; send `stems` (no key); (1.174) a stretch job's: key stretch.flac, bytes, etag, seconds (its length)",
           "properties": {
             "key": {
               "allOf": [
@@ -93,7 +93,7 @@
                   "$ref": "defs.schema.json#/$defs/objectKey"
                 },
                 {
-                  "pattern": "/(export\\.mp4|export\\.mov|frame\\.png|mux\\.mp4|bake\\.mp4|audio\\.mp3|audio\\.wav|mix\\.wav|stems\\.zip)$"
+                  "pattern": "/(export\\.mp4|export\\.mov|frame\\.png|mux\\.mp4|bake\\.mp4|audio\\.mp3|audio\\.wav|mix\\.wav|stems\\.zip|stretch\\.flac)$"
                 }
               ]
             },
@@ -425,7 +425,7 @@
             "seconds": {
               "type": "number",
               "exclusiveMinimum": 0,
-              "description": "(1.149) a mix or master: the WAV's length"
+              "description": "(1.149) a mix or master: the WAV's length; (1.174) a stretch: the FLAC's length"
             },
             "stems": {
               "type": "array",
@@ -513,6 +513,16 @@
                     "properties": {
                       "key": {
                         "pattern": "/(mix\\.wav|stems\\.zip)$"
+                      }
+                    },
+                    "required": [
+                      "key"
+                    ]
+                  },
+                  {
+                    "properties": {
+                      "key": {
+                        "pattern": "/stretch\\.flac$"
                       }
                     },
                     "required": [
@@ -724,6 +734,62 @@
                   {
                     "required": [
                       "seconds"
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "required": [
+                "key",
+                "bytes",
+                "seconds"
+              ],
+              "properties": {
+                "key": {
+                  "pattern": "/stretches/[^/]+/stretch\\.flac$"
+                }
+              },
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "width"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "height"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "video"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "thumb"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "thumbs"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "facts"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "mode"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "stems"
                     ]
                   }
                 ]

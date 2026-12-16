@@ -144,7 +144,8 @@ export const zoomItems = (p: {
   { id: "zoom.fit", label: "Fit", keys: "⇧Z", checked: p.fitted, onPick: p.onFit },
 ];
 
-/** The zoom group: −, the span in view ("22 s", "Fit · 3:45"), + and Fit, drawn from `items`' zoom ones. */
+/** The zoom group: −, the span in view ("22 s", "Fit · 3:45"; the stage player's "×8"), + and Fit (when among
+ * `items`), drawn from `items`' zoom ones. */
 export function ZoomGroup({ items, text }: { items: MenuItem[]; text: string }) {
   const it = (id: string) => items.find((x) => x.id === id)!;
   return (
@@ -170,19 +171,21 @@ export function ZoomGroup({ items, text }: { items: MenuItem[]; text: string }) 
           </Svg>
         }
       />
-      <ItemButton
-        item={it("zoom.fit")}
-        iconOnly
-        toggle="none"
-        name="Zoom to fit"
-        className="fit"
-        glyph={
-          <Svg size={14}>
-            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
-          </Svg>
-        }
-        after={<span>Fit</span>}
-      />
+      {items.some((x) => x.id === "zoom.fit") && (
+        <ItemButton
+          item={it("zoom.fit")}
+          iconOnly
+          toggle="none"
+          name="Zoom to fit"
+          className="fit"
+          glyph={
+            <Svg size={14}>
+              <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            </Svg>
+          }
+          after={<span>Fit</span>}
+        />
+      )}
     </div>
   );
 }

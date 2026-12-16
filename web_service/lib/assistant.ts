@@ -285,7 +285,7 @@ export function argsError(screen: string, name: string, args: Record<string, unk
 /** navigate's targets (§22.4) and the query each one takes, with its allowed values (null: any text). */
 const QUERY: Record<string, Record<string, string[] | null>> = {
   "/": { s: null, reuse: null, use: null, w: null },
-  "/gallery": { batch: null },
+  "/gallery": { batch: null, group: ["session"] },
   "/timeline": { t: null },
   "/magic": { b: null },
   "/mixer": { m: null },

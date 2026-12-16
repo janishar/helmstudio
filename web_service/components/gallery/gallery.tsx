@@ -2,9 +2,10 @@
 // Gallery: every take of the user (docs/mock/Gallery.dc.html, plan 9.1). Search and chips filter the list (the API
 // ANDs them), pages load as the grid scrolls, images (and wav, mp3, m4a or flac audio) upload from the picker or by dropping them
 // on the grid, and the side panel shows the selected take with the actions that exist so far.
-import { useHydrated, useStoredFlag } from "@/lib/hydrated";
+import { useHostLabel } from "@/components/create/memory-chip";
+import { stored, useHydrated, useStoredFlag } from "@/lib/hydrated";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -96,6 +97,11 @@ import {
   UPLOAD_START,
   UPLOAD_TYPES,
   appendPage,
+  COLLAPSED_KEY,
+  groupKey,
+  mergeGroups,
+  SESSIONS_KEY,
+  sessionSections,
   fits,
   joinStack,
   mergeFresh,
@@ -172,12 +178,14 @@ export const PANEL = [
   "take.export_file",
 ];
 
-/** View ▾ Group section (RedesignCreate S7): None, Similar (lineage stacks, API 1.126) or Name (name stacks, API 1.139). */
-type Group = "none" | "similar" | "name";
+/** View ▾ Group section (RedesignCreate S7): None, Similar (lineage stacks, API 1.126), Name (name stacks, API 1.139)
+ * or Session (a heading per session, API 1.172). */
+type Group = "none" | "similar" | "name" | "session";
 const GROUPS: [Group, string][] = [
   ["none", "None"],
   ["similar", "Similar"],
   ["name", "Name"],
+  ["session", "Session"],
 ];
 /** View ▾ Sort section (S7): Longest from API 1.144. */
 const SORTS: NonNullable<Filter["order"]>[] = ["newest", "oldest", "longest", "starred", "name"];
@@ -246,6 +254,19 @@ const usesOf = (id: string) =>
     (r) => r.uses,
   );
 
+/** A session's takes that match the list's filters and search (Select all N, API 1.172). ponytail: one page of 200. */
+const sessionTakes = (sessionId: string, f: Filter, q: string) =>
+  ok(
+    api.GET("/v1/studio/takes", {
+      params: {
+        query: {
+          ...takeQuery({ ...f, stack: false, group: undefined, session_id: sessionId }, q),
+          limit: 200,
+        },
+      },
+    }),
+  ).then((p) => p.takes.map((t) => t.id));
+
 /** A stack's members that match the list's filters and search, as its tile counts them (API 1.126). ponytail: one
  * page of 200; a stack larger than that is not expected. */
 const membersOf = (stackId: string, f: Filter, q: string) =>
@@ -280,6 +301,8 @@ export function useTakePages(
       (!from || JSON.stringify(takeQuery(from, "")) === JSON.stringify(takeQuery(filter, q))),
   );
   const [next, setNext] = useState<string | null>(stands ? (initial?.next_cursor ?? null) : null);
+  // group=session (API 1.172): the sessions of the pages read, their titles and counts
+  const [groups, setGroups] = useState<S<"TakeGroup">[]>(stands ? (initial?.groups ?? []) : []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const sentinel = useRef<HTMLDivElement>(null);
@@ -305,6 +328,7 @@ export function useTakePages(
         .then((p) => {
           if (n !== seq.current) return;
           setTakes((old) => (cursor && old ? appendPage(old, p.takes) : p.takes));
+          setGroups((old) => (cursor ? mergeGroups(old, p.groups) : (p.groups ?? [])));
           setNext(p.next_cursor);
         })
         .catch((e) => n === seq.current && setError(message(e)))
@@ -338,6 +362,7 @@ export function useTakePages(
           if (n !== seq.current) return; // the filter or search changed meanwhile
           // a stack whose cover changed shows once; a count that changed is redrawn (API 1.126)
           setTakes((old) => old && mergeFresh(old, p.takes));
+          if (p.groups) setGroups((old) => mergeGroups(old, p.groups));
         })
         .catch(() => undefined);
     };
@@ -360,7 +385,7 @@ export function useTakePages(
     return () => io.disconnect();
   }, [next, loading, error, fetchPage]);
 
-  return { takes, setTakes, next, loading, error, query, fetchPage, sentinel };
+  return { takes, setTakes, next, loading, error, query, fetchPage, sentinel, groups, setGroups };
 }
 
 /** A take's marks as icons (plan 49): upscaled, edited, revoiced; the tooltip names each. */
@@ -635,8 +660,11 @@ export function Gallery({
   batch,
   take: shown,
   kind,
+  group: urlGroup,
 }: {
   initial?: S<"TakePage">;
+  /** API 1.172: `?group=session` (the Assistant's navigate) opens it grouped by session */
+  group?: "session";
   batch?: { id: string; title: string };
   /** plan 78: `?kind=` (Storage's Open in Gallery) starts on that kind */
   kind?: S<"TakeKind">;
@@ -688,32 +716,70 @@ export function Gallery({
   // Stack names (API 1.139): on by default (owner, 2026-12-06), its off remembered per viewer; wins over Stack, and
   // never sent with it. The two chips are one choice: picking either switches the other off
   const [byName, setByName] = useStoredFlag(NAMES_KEY);
+  // View ▾ › Group: Session (API 1.172; GallerySessions): off by default, remembered per viewer; wins over the others
+  const [bySession, setBySession] = useStoredFlag(SESSIONS_KEY, false);
   const [opened, setOpened] = useState<{ name: string; cover: string } | null>(null);
   // an opened name stack (API 1.139): its members are the takes that stack on its name and kind, listed by name_key
   const [nameOpen, setNameOpen] = useState<{ name: string; kind: Take["kind"] } | null>(null);
   const inStack = !!filter.stack_id || nameOpen !== null;
-  const nameTiles = byName && !inStack; // the list shows name stacks' tiles
+  const sessionView = bySession && !inStack; // the list shows a heading per session
+  const nameTiles = byName && !bySession && !inStack; // the list shows name stacks' tiles
   const listFilter = useMemo(
     () =>
       nameOpen
         ? { ...filter, name_key: nameOpen.name, kind: filter.kind || nameOpen.kind }
         : filter.stack_id
           ? filter
-          : byName
-            ? { ...filter, group: "name" as const }
-            : stacked
-              ? { ...filter, stack: true }
-              : filter,
-    [filter, stacked, byName, nameOpen],
+          : bySession
+            ? { ...filter, group: "session" as const }
+            : byName
+              ? { ...filter, group: "name" as const }
+              : stacked
+                ? { ...filter, stack: true }
+                : filter,
+    [filter, stacked, byName, bySession, nameOpen],
   );
-  const { takes, setTakes, next, loading, error, query, fetchPage, sentinel } = useTakePages(
-    listFilter,
-    q,
-    initial,
-    PAGE,
-    // what the page read on the server is (app/(app)/gallery/page.tsx)
-    { ...(batch && { batch_id: batch.id }), ...(kind && { kind }), group: PAGE_GROUP },
-  );
+  const { takes, setTakes, next, loading, error, query, fetchPage, sentinel, groups, setGroups } =
+    useTakePages(
+      listFilter,
+      q,
+      initial,
+      PAGE,
+      // what the page read on the server is (app/(app)/gallery/page.tsx)
+      {
+        ...(batch && { batch_id: batch.id }),
+        ...(kind && { kind }),
+        group: urlGroup ?? PAGE_GROUP,
+      },
+    );
+  // ?group=session (the Assistant's navigate) picks Session, as the View ▾ choice does: again on each navigation to it
+  // (a pick of another choice takes it out of the URL)
+  const asked = useSearchParams()?.get("group");
+  useEffect(() => {
+    if (asked !== "session") return;
+    setBySession(true);
+    setByName(false);
+    setStacked(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per URL; the setters are new each render
+  }, [asked]);
+  // the collapsed sessions (GallerySessions frame 2), by session id, on this device; "*": Collapse all, so sessions
+  // read later come collapsed too, until an Expand (the server reads none; sections are drawn only once Session, off
+  // on the server, is read)
+  const [shutIds, setShutIds] = useState<string[]>(() => {
+    const ids = stored.json<unknown>(COLLAPSED_KEY);
+    return Array.isArray(ids) ? ids.filter((k): k is string => typeof k === "string") : [];
+  });
+  const keep = (now: string[]) => {
+    stored.set(COLLAPSED_KEY, now.length ? JSON.stringify(now) : null);
+    setShutIds(now);
+  };
+  const shut = shutIds.includes("*")
+    ? [...new Set([...shutIds, ...groups.map(groupKey)])]
+    : shutIds;
+  const collapse = (keys: string[], on: boolean) =>
+    keep(
+      on ? [...new Set([...shut, ...keys])] : shut.filter((k) => k !== "*" && !keys.includes(k)),
+    );
   // Delete with Undo (Cards 2.11, RedesignCreate S8; no restore API): the takes hide at once, the DELETE goes when
   // the toast ends or the Gallery is left; `hidden` holds them until it answered (a failed one shows again)
   const [hidden, setHidden] = useState<string[]>([]);
@@ -793,7 +859,23 @@ export function Gallery({
   const uploadSeq = useRef(0);
   // only the rows near the screen are drawn (item 32): uploads first, then the takes, as the grid holds them
   const grid = useRef<HTMLDivElement>(null);
-  const win = useGridWindow(grid, uploads.length + (visible?.length ?? 0));
+  // the session headings stick under the header (GallerySessions frame 2): its height, kept as it changes
+  const head = useRef<HTMLDivElement>(null);
+  const [headH, setHeadH] = useState(0);
+  useEffect(() => {
+    const el = head.current;
+    if (!el || !sessionView || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setHeadH(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sessionView]);
+  // a session heading's Rename… or Delete session… (GallerySessions frame 3)
+  const [sessionAsk, setSessionAsk] = useState<{
+    g: S<"TakeGroup">;
+    ask: "rename" | "delete";
+  } | null>(null);
+  // by session the takes are drawn in their sections, unwindowed: the grid holds the uploads only
+  const win = useGridWindow(grid, uploads.length + (sessionView ? 0 : (visible?.length ?? 0)));
 
   // a take picked from another one's lineage may not be in the list loaded
   const outside =
@@ -1498,6 +1580,8 @@ export function Gallery({
       setStacked,
       byName,
       setByName,
+      bySession,
+      setBySession,
       batchTitle: batch?.title,
       placeTitle,
       takes: visible,
@@ -1552,11 +1636,18 @@ export function Gallery({
         ([k, label]) => ({ label, checked: filter.kind === k, onPick: () => toKind(k) }),
       ),
     });
-  // View ▾: one choice of None, Similar and Name (owner, 2026-12-06: the two groupings never both on)
-  const group: Group = byName ? "name" : stacked ? "similar" : "none";
+  // View ▾: one choice of None, Similar, Name and Session (owner, 2026-12-06: the groupings never both on)
+  const group: Group = bySession ? "session" : byName ? "name" : stacked ? "similar" : "none";
   const toGroup = (g: Group) => {
+    setBySession(g === "session");
     setByName(g === "name");
     setStacked(g === "similar");
+    // a picked choice wins over ?group= (a reload shows what is on screen)
+    const u = new URLSearchParams(location.search);
+    if (u.has("group") && g !== "session") {
+      u.delete("group");
+      history.replaceState(null, "", u.size ? `/gallery?${u}` : "/gallery");
+    }
   };
   const filtered = !!(
     filter.kind ||
@@ -1568,6 +1659,103 @@ export function Gallery({
     query.trim()
   );
 
+  /** A session heading's menu (GallerySessions frame 3, ContextMenus frame 37): its place's Open, Rename… and Delete
+   * session… on a Create project's, Collapse or Expand, Collapse all, Select all N. */
+  const sessionMenu = (e: React.MouseEvent, g: S<"TakeGroup">) => {
+    const key = groupKey(g);
+    const create = g.place?.kind === "create" && !!g.session_id;
+    const loaded = (visible ?? []).filter((t) => (t.session_id ?? "none") === key);
+    openMenu(e, {
+      title: g.session_id ? g.title || "Untitled" : "No session",
+      items: [
+        g.place && {
+          id: "session.open",
+          label: placeOpen(g.place),
+          icon: ArrowRight,
+          onPick: () => router.push(placeHref(g.place!)),
+        },
+        create && {
+          id: "session.rename",
+          label: "Rename…",
+          icon: Pencil,
+          onPick: () => setSessionAsk({ g, ask: "rename" }),
+        },
+        !!g.place && "-",
+        {
+          id: "session.collapse",
+          label: shut.includes(key) ? "Expand" : "Collapse",
+          onPick: () => collapse([key], !shut.includes(key)),
+        },
+        {
+          id: "session.collapse_all",
+          label: "Collapse all",
+          onPick: () => collapse(["*", ...groups.map(groupKey)], true),
+        },
+        {
+          id: "session.select_all",
+          // the number it picks: a session's up to 200; No session can't be asked for alone, so its loaded takes
+          label: `Select all ${g.session_id ? Math.min(g.count, 200) : loaded.length}`,
+          onPick: () =>
+            void act(async () => {
+              const ids = g.session_id
+                ? await sessionTakes(g.session_id, filter, query)
+                : loaded.map((t) => t.id);
+              setSelecting(true);
+              setPicked(new Set(ids));
+            }),
+        },
+        create && "-",
+        create && {
+          id: "session.delete",
+          label: "Delete session…",
+          icon: Trash2,
+          danger: true,
+          onPick: () => setSessionAsk({ g, ask: "delete" }),
+        },
+      ],
+    });
+  };
+  /** One take in the grid or a session's section (a session's takes show their time only, GallerySessions frame 2). */
+  const takeTile = (t: Take, sub?: string) => {
+    const on = selecting ? picked.has(t.id) : t.id === current?.id;
+    return (
+      <div key={t.id} role="listitem" className="min-w-0" onContextMenu={(e) => takeMenu(e, t)}>
+        {rows && t.kind === "audio" ? (
+          <AudioRow
+            take={t}
+            on={on}
+            selecting={selecting}
+            onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+            onPlay={() => {
+              setCurrentId(t.id);
+              setPlay(t.id);
+            }}
+          />
+        ) : (
+          <TakeCard
+            take={t}
+            on={on}
+            selecting={selecting}
+            onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
+            // a double-click opens a stack, else the full preview, as the expand button (item 31)
+            onDoubleClick={
+              selecting
+                ? undefined
+                : stackCount(t)
+                  ? () => openStack(t)
+                  : () => {
+                      setCurrentId(t.id);
+                      setFull(true);
+                    }
+            }
+            onOpen={selecting ? undefined : () => openStack(t)}
+            onMore={(e) => takeMenu(e, t)}
+            sub={sub ?? (inStack ? memberLine(t) : undefined)}
+          />
+        )}
+      </div>
+    );
+  };
   // TakeDialogs G8–G10: Edit takes the main column and the side; the Gallery keeps its list meanwhile
   const editTake = current && editing === current.id && canEdit(tools, current) ? current : null;
   return (
@@ -1604,7 +1792,10 @@ export function Gallery({
             {/* the header stays while the takes scroll (owner, 2026-11-30: "gallery make the header not scroll");
             RedesignCreate S7, TakeDialogs G1: one line (title, a short search, Kind with Audio ▾ holding its classes,
             Filter with its count, View ▾ with Group and Sort, Upload, Select, the count), then the filters that are on */}
-            <div className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-2 bg-[color-mix(in_srgb,var(--g)_88%,transparent)] px-5 pt-1 pb-3 backdrop-blur-md">
+            <div
+              ref={head}
+              className="sticky -top-4 z-10 -mx-5 -mt-4 flex flex-col gap-2 bg-[color-mix(in_srgb,var(--g)_88%,transparent)] px-5 pt-1 pb-3 backdrop-blur-md"
+            >
               <PageHeader
                 title="Gallery"
                 search={
@@ -1615,7 +1806,8 @@ export function Gallery({
                       value={q}
                       onChange={setQ}
                       busy={!!q.trim() && loading}
-                      className="h-10 w-[min(16vw,200px)]"
+                      // the line's give at narrow widths (1280: the title kept, the search narrower)
+                      className="h-10 w-[min(16vw,200px)] min-w-24 shrink"
                     />
                     <div className="seg" role="group" aria-label="Kind">
                       <button
@@ -1911,52 +2103,21 @@ export function Gallery({
                   <small className="mono px-2 text-micro text-t2">Uploads · now</small>
                 </div>
               ))}
-              {visible?.slice(...sliceFrom(win, uploads.length)).map((t) => {
-                const on = selecting ? picked.has(t.id) : t.id === current?.id;
-                return (
-                  <div
-                    key={t.id}
-                    role="listitem"
-                    className="min-w-0"
-                    onContextMenu={(e) => takeMenu(e, t)}
-                  >
-                    {rows && t.kind === "audio" ? (
-                      <AudioRow
-                        take={t}
-                        on={on}
-                        selecting={selecting}
-                        onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                        onPlay={() => {
-                          setCurrentId(t.id);
-                          setPlay(t.id);
-                        }}
-                      />
-                    ) : (
-                      <TakeCard
-                        take={t}
-                        on={on}
-                        selecting={selecting}
-                        onClick={() => (selecting ? toggle(t.id) : setCurrentId(t.id))}
-                        // a double-click opens a stack, else the full preview, as the expand button (item 31)
-                        onDoubleClick={
-                          selecting
-                            ? undefined
-                            : stackCount(t)
-                              ? () => openStack(t)
-                              : () => {
-                                  setCurrentId(t.id);
-                                  setFull(true);
-                                }
-                        }
-                        onOpen={selecting ? undefined : () => openStack(t)}
-                        onMore={(e) => takeMenu(e, t)}
-                        sub={inStack ? memberLine(t) : undefined}
-                      />
-                    )}
-                  </div>
-                );
-              })}
+              {!sessionView &&
+                visible?.slice(...sliceFrom(win, uploads.length)).map((t) => takeTile(t))}
             </div>
+            {sessionView && visible && (
+              <SessionSections
+                takes={visible}
+                groups={groups}
+                rows={rows}
+                shut={shut}
+                top={headH}
+                onToggle={(k) => collapse([k], !shut.includes(k))}
+                onMenu={sessionMenu}
+                tile={(t) => takeTile(t, shortTime(t.created_at))}
+              />
+            )}
 
             {takes === null && !error && (
               // plan 49: skeleton tiles, no text (the status is for screen readers)
@@ -2206,6 +2367,75 @@ export function Gallery({
       >
         <p className="m-0 text-ui text-t2">They leave the gallery and Create for good.</p>
       </Modal>
+      <Modal
+        open={sessionAsk?.ask === "rename"}
+        onClose={() => setSessionAsk(null)}
+        title="Rename session"
+      >
+        {sessionAsk?.ask === "rename" && sessionAsk.g.session_id && (
+          <RenameForm
+            title={sessionAsk.g.title}
+            onCancel={() => setSessionAsk(null)}
+            onSave={async (title) => {
+              const id = sessionAsk.g.session_id!;
+              const s = await ok(
+                api.PATCH("/v1/studio/sessions/{session_id}", {
+                  params: { path: { session_id: id } },
+                  body: { title },
+                }),
+              );
+              setGroups((list) =>
+                list.map((g) =>
+                  g.session_id === id
+                    ? { ...g, title: s.title, place: g.place && { ...g.place, title: s.title } }
+                    : g,
+                ),
+              );
+              // the loaded takes' place says the new name too
+              setTakes(
+                (list) =>
+                  list &&
+                  list.map((t) =>
+                    t.session_id === id && t.place?.id === id
+                      ? { ...t, place: { ...t.place, title: s.title } }
+                      : t,
+                  ),
+              );
+              setSessionAsk(null);
+            }}
+          />
+        )}
+      </Modal>
+      <Modal
+        open={sessionAsk?.ask === "delete"}
+        onClose={() => setSessionAsk(null)}
+        title={`Delete ${sessionAsk?.g.title || "Untitled"}?`}
+        foot={{
+          actions: (
+            <button
+              type="button"
+              className="danger h-key"
+              onClick={() => {
+                const id = sessionAsk?.g.session_id;
+                setSessionAsk(null);
+                if (id)
+                  void act(async () => {
+                    await ok(
+                      api.DELETE("/v1/studio/sessions/{session_id}", {
+                        params: { path: { session_id: id } },
+                      }),
+                    );
+                    fetchPage(null); // its takes stay, under No session
+                  });
+              }}
+            >
+              Delete
+            </button>
+          ),
+        }}
+      >
+        <p className="m-0 text-ui text-t2">Its takes stay, under No session.</p>
+      </Modal>
       <Modal open={modal === "rename" && !!current} onClose={() => setModal(null)} title="Rename">
         {current && (
           <RenameForm
@@ -2313,6 +2543,7 @@ export function TakePanel({
   const m = t.made_with;
   const loras = useLoras();
   const looks = useLooks();
+  const hostLabel = useHostLabel();
   const size = sizeSeed(t);
   // "Used in" is only on the take itself (GET /takes/{id}), not in lists
   const [children, setChildren] = useState<{ id: string; list: S<"TakeRef">[] } | null>(null);
@@ -2507,7 +2738,7 @@ export function TakePanel({
           )}
           {m && <Row label="Template" value={templateLine(m)} />}
           {t.code && codeRows(t).map(([k, v]) => <Row key={k} label={k} value={v} />)}
-          {m?.host && <Row label="Host" value={m.host} />}
+          {m?.host && <Row label="Host" value={hostLabel(m.host)} />}
           {!!m?.looks?.length && (
             <Row
               label="Looks"
@@ -2705,6 +2936,80 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 /** The Rename dialog's form (TakeDialogs G14): the title, trimmed; blank can't be saved. */
+/** The takes by session (API 1.172; GallerySessions frame 2): a heading per session (a caret, the title, the place
+ * pill, the count; it sticks under the header at `top`), its takes under it in the usual grid; a click collapses or
+ * expands it (a collapsed session's takes are not drawn), a right-click opens its menu. No session last. */
+export function SessionSections({
+  takes,
+  groups,
+  rows,
+  shut,
+  top,
+  onToggle,
+  onMenu,
+  tile,
+}: {
+  takes: Take[];
+  groups: S<"TakeGroup">[];
+  rows: boolean;
+  shut: string[];
+  top: number;
+  onToggle: (key: string) => void;
+  onMenu: (e: React.MouseEvent, g: S<"TakeGroup">) => void;
+  tile: (t: Take) => React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3.5">
+      {sessionSections(takes, groups).map(({ key, group: g, takes: list }) => {
+        const open = !shut.includes(key);
+        const title = g.session_id ? g.title || "Untitled" : "No session";
+        return (
+          <section key={key} aria-label={title} className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              aria-expanded={open}
+              style={{ top: Math.max(0, top - 16) }}
+              className="sticky z-[5] flex h-10 items-center gap-2.5 rounded-[12px_12px_12px_5px] bg-s1 pr-3 pl-2 text-left select-none"
+              onClick={() => onToggle(key)}
+              onContextMenu={(e) => onMenu(e, g)}
+            >
+              <ChevronDown
+                size={16}
+                aria-hidden
+                className={`shrink-0 text-t2 transition-transform ${open ? "" : "-rotate-90"}`}
+              />
+              <b
+                className={`truncate font-display text-[15px] leading-5 font-bold ${g.session_id ? "" : "text-t2"}`}
+              >
+                {title}
+              </b>
+              {g.place && (
+                <span className="shrink-0 rounded-full bg-s4 px-2 text-micro leading-5 font-semibold text-t2">
+                  {g.place.kind === "magic" ? "Magic" : "Create"}
+                </span>
+              )}
+              <span className="mono ml-auto text-meta text-t2">{g.count || list.length}</span>
+            </button>
+            {open && (
+              <div
+                role="list"
+                aria-label={title}
+                className={
+                  rows
+                    ? "grid grid-cols-1 gap-1"
+                    : "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3.5"
+                }
+              >
+                {list.map(tile)}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export function RenameForm({
   title,
   onSave,

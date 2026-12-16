@@ -4,11 +4,11 @@
 // other is picked; Cancel commits nothing), a clip's badge from its fills (SF3, SF4, SF7), Magic's slowedBy (a fill
 // shot trimmed longer, a plain shot dragged past its take) and the Timeline's playing fill.
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { SlowmoDialog } from "@/components/slowmo";
 import { slowedBy } from "@/components/magic/slowmo";
 import { playingFills } from "@/components/timeline/slowmo";
-import { fillState, type Fill, type FillPlan } from "@/lib/slowmo";
+import { fillState, filling, useFillWatch, type Fill, type FillPlan } from "@/lib/slowmo";
 import type { Doc, Op, Takes } from "@/lib/magic";
 import { answer } from "./helpers";
 
@@ -162,6 +162,27 @@ describe("a clip's fill", () => {
     } as never;
     expect(playingFills(longer, tl)).toEqual({});
   });
+
+  it("shows a new version rendering over a ready one while the ready one plays (alpha.18 row 8)", () => {
+    const list = [
+      fill({ state: "waiting", progress: null, run_id: "r2" }),
+      fill({ state: "ready", take_id: "f1", progress: null }),
+    ];
+    expect(fillState(list).badge?.text).toBe("Waiting");
+    expect(filling({ a: list })).toBe(true);
+    const doc = {
+      target: { width: 64, height: 64, fps: 24, sample_rate: 48000 },
+      tracks: [
+        {
+          kind: "video",
+          clips: [
+            { id: "a", take_id: "o", in: 0, out: 5, hold: 10, speed: "fill", frames: "rife" },
+          ],
+        },
+      ],
+    } as never;
+    expect(playingFills(doc, { fills: { a: list } } as never)).toEqual({ a: { take: "f1", from: 0 } });
+  });
 });
 
 describe("Magic", () => {
@@ -204,5 +225,32 @@ describe("Magic", () => {
       { op: "block", id: "s", set: { speed: "fill", frames: "rife" } },
     ];
     expect(slowedBy(board({}), board({ length: 240, speed: "fill" }), answered, takes)).toBeNull();
+  });
+});
+
+describe("a fill started elsewhere", () => {
+  it("reads the clip again once its take's open fill runs change, in any session (alpha.18 row 8)", async () => {
+    vi.useFakeTimers();
+    let runs: unknown[] = [];
+    const run = (id: string, take: string, workflow_id = "fill") => ({
+      id,
+      workflow_id,
+      status: "queued",
+      inputs: { "fill.source": { take_id: take, in: 0, out: 2 } },
+    });
+    answer("GET", { "/v1/studio/queue": () => ({ data: { runs, hosts: [] } }) });
+    const reload = vi.fn();
+    renderHook(() => useFillWatch(["o"], reload));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    runs = [run("x", "other"), run("y", "o", "upscale")]; // another take's fill, a run that is no fill
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(reload).not.toHaveBeenCalled();
+    runs = [run("r", "o")]; // started
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(reload).toHaveBeenCalledTimes(1);
+    runs = []; // landed or failed
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(reload).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
   });
 });

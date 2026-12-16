@@ -32,8 +32,6 @@ import zipfile
 from fractions import Fraction
 from pathlib import Path
 
-from botocore.exceptions import ClientError, HTTPClientError
-from botocore.exceptions import ConnectionError as BotoConnectionError
 from PIL import Image
 
 from config import ENV, HOST
@@ -61,25 +59,7 @@ DEADLINE_BASE, DEADLINE_PER_FRAME, DEADLINE_MAX = (
     1.0,
     6 * 3600.0,
 )  # seconds: how long ffmpeg may run
-UPLOAD_TRIES = 3  # attempts at the final upload: a link that drops at the end of a long export retries the upload…
-UPLOAD_BACKOFF = (5.0, 20.0)  # …seconds before attempts 2 and 3, never the render (alpha.11 row 7)
-THROTTLES = {"SlowDown", "Throttling", "ThrottlingException", "RequestTimeout", "TooManyRequestsException"}
-
-
-def retryable(e: BaseException | None) -> bool:
-    """Whether a failed upload may land on another try: a dropped or timed-out connection, a 5xx, a 429 or a
-    throttle; never a refusal that stays (403, a missing bucket) or a local error. boto3's S3UploadFailedError is
-    raised while handling the ClientError it came from, so the chain is walked."""
-    while e is not None:
-        if isinstance(e, (HTTPClientError, BotoConnectionError)):
-            return True
-        if isinstance(e, ClientError):
-            status = e.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0
-            return status >= 500 or status == 429 or e.response.get("Error", {}).get("Code") in THROTTLES
-        e = e.__cause__ or e.__context__
-    return False
-
-
+RATE = 48000  # Hz: the stretch job works at this rate
 IMAGE_EXT = {"png": "png", "mjpeg": "jpg", "webp": "webp", "bmp": "bmp", "tiff": "tif"}
 
 
@@ -134,10 +114,11 @@ class MediaJobs:
                     extra = {"encoder": "copy"}
                 else:
                     await events.publish("status", {"status": "running"})
-                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio, "mix": self.mix}.get(
-                        data["kind"], self.frame
+                    job = {"thumbs": self.thumbs, "facts": self.facts, "audio": self.audio, "mix": self.mix,
+                           "stretch": self.stretch}.get(data["kind"], self.frame)  # fmt: skip
+                    result = await (
+                        job(data, events, tmp, cancel) if job in (self.mix, self.stretch) else job(data, tmp, cancel)
                     )
-                    result = await (job(data, events, tmp, cancel) if job == self.mix else job(data, tmp, cancel))
                 status = "succeeded"
         except Cancelled:
             status = "cancelled"
@@ -205,24 +186,17 @@ class MediaJobs:
         return paths, infos
 
     async def _upload(self, key: str, path: Path, content_type: str, cancel: asyncio.Event) -> tuple[int, str]:
-        """The rendered file at `path` to `key` (alpha.11 row 7): at most UPLOAD_TRIES attempts, UPLOAD_BACKOFF
-        apart — a connection that drops at the end of a long export retries the upload alone, never the render, and
-        the verified output stays on disk until the upload lands; a permanent refusal fails at once (retryable). A
-        cancel between attempts ends it."""
-        for attempt in range(UPLOAD_TRIES):
+        """The rendered file at `path` to `key`: the store retries a transient failure for about 2 min (alpha.11 row
+        7, alpha.18 row 4) — the upload alone, never the render; the verified output stays on disk until it lands. A
+        cancel while it waits ends it (Cancelled)."""
+        if cancel.is_set():
+            raise Cancelled
+        try:
+            return await self.store.upload(key, path, content_type, stop=cancel.is_set)
+        except Exception as e:
             if cancel.is_set():
-                raise Cancelled
-            try:
-                return await self.store.upload(key, path, content_type)
-            except Exception as e:
-                if attempt == UPLOAD_TRIES - 1 or not retryable(e):
-                    raise
-                wait = UPLOAD_BACKOFF[min(attempt, len(UPLOAD_BACKOFF) - 1)]
-                log.warning(
-                    "upload of %s failed (attempt %d of %d); retrying in %g s", key, attempt + 1, UPLOAD_TRIES, wait
-                )
-                with contextlib.suppress(asyncio.TimeoutError):
-                    await asyncio.wait_for(cancel.wait(), timeout=wait)
+                raise Cancelled from None
+            raise MediaError("internal", f"could not save the file ({type(e).__name__})") from e
 
     async def export(
         self,
@@ -443,6 +417,8 @@ class MediaJobs:
             readers.cancel()
         if proc.returncode:
             raise MediaError("ffmpeg", media.last_line(err.decode(errors="replace")))
+        if not at and sent != total:  # alpha.18 row 4: every frame written, so the job reads Saving, not a stale count
+            await events.publish("progress", {"frames": total, "total": total})
         return err.decode(errors="replace")
 
     @staticmethod
@@ -480,6 +456,35 @@ class MediaJobs:
         key = f"{data['output_prefix']}audio.{fmt}"
         size, etag = await self._upload(key, out, "audio/mpeg" if fmt == "mp3" else "audio/wav", cancel)
         return {"key": key, "bytes": size, "etag": etag}
+
+    async def stretch(self, data: dict, events: MediaEvents, tmp: Path, cancel: asyncio.Event) -> dict:
+        """API 1.174 (README, Mixer: stretch): the input decoded to 48 kHz float (channels kept, over 2 downmixed to
+        stereo), pedalboard's time_stretch (Rubber Band R3, high quality; its factor shortens, so 1/ratio), cut or
+        padded to round(n × ratio) samples, written as stretch.flac 24-bit. Progress: 3 steps (decode, stretch, write)."""
+        (src,), (info,) = await self._fetch(data["inputs"][:1], tmp, cancel)
+        st, wav, out = data["stretch"], tmp / "in.wav", tmp / "stretch.flac"
+        channels = min(int((info["audio"] or {}).get("channels") or 2), 2)
+        argv = ["-hide_banner", "-nostdin", "-loglevel", "error", "-y", "-protocol_whitelist", "file", "-i", str(src),
+                "-map", "0:a:0", "-vn", "-map_metadata", "-1", "-ar", str(RATE), "-ac", str(channels),
+                "-c:a", "pcm_f32le", "-f", "wav", str(wav)]  # fmt: skip
+        await self._ffmpeg(argv, 1, _Quiet(), cancel, tmp)
+        step = 0
+
+        async def done() -> None:
+            nonlocal step
+            step += 1
+            if cancel.is_set():
+                raise Cancelled
+            await events.publish("progress", {"frames": step, "total": 3})
+
+        await done()
+        await asyncio.to_thread(_stretch, wav, out, st)  # a failure: handle() reports internal
+        await done()
+        await done()
+        key = f"{data['output_prefix']}stretch.flac"
+        size, etag = await self._upload(key, out, "audio/flac", cancel)
+        probed = await asyncio.to_thread(media.probe, out)
+        return {"key": key, "bytes": size, "etag": etag, "seconds": round(probed["seconds"], 3)}
 
     async def frame(self, data: dict, tmp: Path, cancel: asyncio.Event) -> dict:
         paths, infos = await self._fetch(data["inputs"][:1], tmp, cancel)
@@ -630,6 +635,22 @@ class MediaJobs:
             size, etag = await self._upload(key, path, "audio/wav", cancel)
             stems.append({"index": i, "key": key, "bytes": size, "etag": etag, "seconds": round(seconds, 3)})
         return {"stems": stems}
+
+
+def _stretch(src: Path, dest: Path, st: dict) -> None:
+    """src (48 kHz float WAV) stretched, pitched and written to dest as 24-bit FLAC (blocking: in a thread)."""
+    import numpy as np
+    from pedalboard import time_stretch
+    from pedalboard.io import AudioFile
+
+    with AudioFile(str(src)) as f:
+        x = f.read(f.frames)  # (channels, n)
+    n = round(x.shape[1] * st["ratio"])
+    y = time_stretch(x, RATE, stretch_factor=1 / st["ratio"], pitch_shift_in_semitones=st["semitones"],
+                     high_quality=True, preserve_formants=st["formants"])  # fmt: skip
+    y = y[:, :n] if y.shape[1] >= n else np.pad(y, ((0, 0), (0, n - y.shape[1])))
+    with AudioFile(str(dest), "w", RATE, y.shape[0], bit_depth=24) as f:
+        f.write(y)
 
 
 def _passes(mx: dict):

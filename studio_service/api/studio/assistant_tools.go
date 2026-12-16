@@ -306,6 +306,8 @@ func (s *Service) assistantTool(ctx context.Context, req *message.ToolsRequest) 
 		out = s.exportTimelineTool(ctx, caller, req.Args)
 	case req.Tool == "cancel_runs": // no card: stopping needs no asking
 		out = s.cancelRunsTool(ctx, caller, req.Args)
+	case req.Tool == "manage_hosts": // API 1.173: remove's delete card first; add and rename at once
+		out = s.manageHostsTool(ctx, caller, req)
 	case isMixTool(req.Tool): // API 1.148: the Mixer's (edit_mix, restore_mix and delete_mix preview first)
 		out = s.mixTool(ctx, caller, req)
 	case isMagicTool(req.Tool):
@@ -366,8 +368,9 @@ type toolArgs struct {
 // leaves the gallery through its own route (another user's or a gone take: a 404 as everywhere).
 func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req *message.ToolsRequest, confirmed bool) message.ToolsReply {
 	var a struct {
-		TakeID      string `json:"take_id"`
-		UnusedFills bool   `json:"unused_fills"` // API 1.168: an original's Slow-mo versions no clip plays
+		TakeID          string `json:"take_id"`
+		UnusedFills     bool   `json:"unused_fills"`     // API 1.168: an original's Slow-mo versions no clip plays
+		UnusedStretches bool   `json:"unused_stretches"` // API 1.174: a source's Mixer stretch versions no clip plays
 	}
 	if err := json.Unmarshal(req.Args, &a); err != nil || !utility.IsUUID(a.TakeID) {
 		return toolErr("invalid", "args: take_id is required")
@@ -395,13 +398,20 @@ func (s *Service) deleteTakeTool(ctx context.Context, caller common.Caller, req 
 		if a.UnusedFills { // 1.168: the card names what goes
 			preview["title"] = "Unused slow-mo of " + cmp.Or(t.Title, t.Kind)
 		}
+		if a.UnusedStretches { // 1.174
+			preview["title"] = "Unused stretches of " + cmp.Or(t.Title, t.Kind)
+		}
 		if t.Place != nil {
 			preview["place"] = t.Place.Title
 		}
 		return message.ToolsReply{Preview: preview}
 	}
-	if a.UnusedFills { // 1.168: Delete unused, the used check studio's
-		body, failed := s.localCall(ctx, caller, http.MethodDelete, path+"/fills?unused=true", nil)
+	if a.UnusedFills || a.UnusedStretches { // 1.168, 1.174: Delete unused, the used check studio's
+		what := "/fills"
+		if a.UnusedStretches {
+			what = "/stretches"
+		}
+		body, failed := s.localCall(ctx, caller, http.MethodDelete, path+what+"?unused=true", nil)
 		if failed != nil {
 			return *failed
 		}

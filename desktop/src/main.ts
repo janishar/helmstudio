@@ -6,7 +6,7 @@
 // the update check at a fake releases list; HELMSTUDIO_HIDE=1 (tests) never shows a window.
 import path from 'node:path';
 import fs from 'node:fs';
-import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, nativeTheme, shell, dialog, ipcMain, powerMonitor, session } from 'electron';
+import { app, BrowserWindow, Tray, Menu, Notification, nativeImage, nativeTheme, shell, dialog, ipcMain, powerMonitor, session, systemPreferences } from 'electron';
 import type { IpcMainEvent, IpcMainInvokeEvent, MenuItemConstructorOptions } from 'electron';
 import { StepRunner, exec, pipe } from './steps';
 import { layout, loadSettings, stackSteps, Runners, openMode, tailOf, type RunnerState } from './stack';
@@ -14,6 +14,7 @@ import * as updates from './update';
 import { spellingOf, isWord } from './spelling';
 import { localPath, tilde } from './folders';
 import * as rules from './rules';
+import { forward, listenAddress, LINK_PORTS, type Forwarder } from './forward';
 import * as cc from './claude';
 import shipped from '../stack.json';
 import type { Cfg, Cmd, Exec, Issue, PageSnap, PipeOpts, RunnerIssue, RunOpts, Snap, Snapshot, TitledError, Upd } from './types';
@@ -30,6 +31,7 @@ let fakeFail: string | null | undefined = process.env.HELMSTUDIO_FAKE_FAIL; // f
 const p = layout(home, res);
 const settings = loadSettings(p);
 rules.applyPorts(cfg, settings.ports); // 2c: the ports picked when another app held one
+rules.applyLink(cfg, settings.link); // plan 83: the direct link, if set
 const logFile = path.join(p.logs, 'app.log');
 const studioOrigin = () => new URL(cfg.studioUrl).origin;
 
@@ -497,6 +499,7 @@ async function startUp(again?: 'restart' | 'resize') {
     }
     phase = 'ready';
     stackUp = true;
+    startForward();
     outage.record(true, Date.now());
     checkDisk();
     const visible = setupWin?.isVisible();
@@ -692,9 +695,26 @@ async function askQuit(via: 'menu' | 'cmdq') {
   quitEntirely();
 }
 
+// Plan 83: the link address's ports forwarded to the VM's (Lima's) 127.0.0.1 ones; closed, then opened again for the
+// current link (none: off). A listen error is logged; an address that is not this Mac's is returned
+let linkFwd: Forwarder | null = null;
+async function startForward(): Promise<string | null> {
+  linkFwd?.close();
+  linkFwd = null;
+  if (!settings.link) return null;
+  try {
+    linkFwd = await forward(await listenAddress(settings.link), LINK_PORTS, logError);
+  } catch (err) {
+    logError(err);
+    return (err as Error).message;
+  }
+  return null;
+}
+
 // then: what runs after the stack stopped, before the app exits (the update's swap)
 async function quitEntirely(then = () => {}) {
   if (phase === 'stopping') return;
+  linkFwd?.close();
   updAbort?.abort();
   phase = 'stopping';
   quitting = true;
@@ -878,7 +898,40 @@ ipcMain.handle('studio-choose-folder', async (e, current: unknown) => {
   });
   return r.canceled ? null : tilde(r.filePaths[0], home);
 });
+// Plan 83: the Link chip's address (or null = off), from the studio page only: kept, then the stack restarts to use it
+// (the cert gets the address, Kong and storage listen on it, studio reports it); Later keeps it for the next start
+ipcMain.handle('studio-set-link', async (e, link: unknown) => {
+  if (!isStudio(e)) return { error: 'Not from the studio.' };
+  const error = stack.setLink(link);
+  if (error) return { error };
+  if (phase === 'ready') {
+    const err = await startForward();
+    if (err) return { error: err };
+  }
+  if (phase !== 'ready') return { later: true };
+  const { response } = await dialog.showMessageBox(studioWin!, {
+    message: 'Restart the stack now?',
+    detail: 'Running jobs stop.',
+    buttons: ['Restart now', 'Later'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response !== 0) return { later: true };
+  restartWith('restart');
+  return { restart: true };
+});
 // ponytail: any existing local path the page names is shown; the host's folder list lives in studio, not here
+// plan 85: the Mixer's Record asks macOS for the mic once (TCC), and Open goes to Privacy › Microphone; studio only
+ipcMain.handle('studio-mic-access', async (e) => {
+  if (!isStudio(e)) return 'unknown';
+  const s = systemPreferences.getMediaAccessStatus('microphone');
+  if (s !== 'not-determined') return s;
+  return (await systemPreferences.askForMediaAccess('microphone')) ? 'granted' : 'denied';
+});
+ipcMain.on('studio-mic-settings', (e) => {
+  if (studioWin && !studioWin.isDestroyed() && e.sender === studioWin.webContents)
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone');
+});
 ipcMain.handle('studio-reveal', (e, p: unknown) => {
   const abs = isStudio(e) && localPath(p, app.getPath('home'));
   if (!abs || !fs.existsSync(abs)) return false;
@@ -902,7 +955,13 @@ if (process.env.HELMSTUDIO_TEST === '1') (globalThis as Record<string, unknown>)
 app.whenReady().then(() => {
   // row 34: the studio is https with the stack's own cert; its session trusts exactly that cert (rules.trustsCert)
   const certFile = path.join(p.stack, 'deploy', cfg.composeEnv.HELM_SECRETS, 'stack_tls_cert');
-  session.fromPartition('persist:studio').setCertificateVerifyProc((req, done) => {
+  // plan 85: the studio gets the mic (audio only), the clipboard and fullscreen; nothing else (rules.allowsPermission)
+  const studio = session.fromPartition('persist:studio');
+  studio.setPermissionRequestHandler((_wc, permission, done, d) =>
+    done(rules.allowsPermission(permission, d.requestingUrl, cfg.studioUrl, (d as { mediaTypes?: string[] }).mediaTypes)));
+  studio.setPermissionCheckHandler((_wc, permission, origin, d) =>
+    rules.allowsPermission(permission, origin, cfg.studioUrl, permission === 'media' ? [(d as { mediaType?: string }).mediaType ?? 'unknown'] : undefined));
+  studio.setCertificateVerifyProc((req, done) => {
     let ours: string | null = null;
     try {
       ours = fs.readFileSync(certFile, 'utf8');

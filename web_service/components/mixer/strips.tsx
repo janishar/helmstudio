@@ -37,6 +37,7 @@ import {
   busColours,
   busTag,
   chipValue,
+  stripOf,
   dbText,
   eqX,
   eqY,
@@ -434,7 +435,7 @@ export type StripAct = {
   doc: MixDoc;
   sel: string[];
   /** the open popup: a strip's effect (a track's, group's, FX bus's or the master's: `track` its id) */
-  popup: { track: string; fx: Effect | "reference" } | null;
+  popup: { track: string; fx: Effect | "reference" | "stretch" } | null;
   openPopup: (p: { track: string; fx: Effect | "reference" } | null, at?: DOMRect) => void;
   /** the strips whose lane is open (a track's, a bus's) */
   lanes: string[];
@@ -620,6 +621,7 @@ export function Strip({
   const dim = s.mute || off || (group ? !busAudible(a.doc, s as Bus) : !audible(a.doc, s as Track));
   const out = s.out ? a.doc.buses.find((b) => b.id === s.out) : undefined;
   const pan = s.pan ?? 0;
+  const keyName = s.compressor?.key ? stripOf(a.doc, s.compressor.key)?.name : undefined;
   return (
     <div
       className={`mx-st${group ? " bu-grp" : ""}${a.sel.includes(s.id) ? " sel" : ""}${dim ? " dimd" : ""}${s.mute ? " mute" : ""}${off ? " is-off" : ""}`}
@@ -656,13 +658,19 @@ export function Strip({
                 e.stopPropagation();
                 openMenu(e, { title: `${name} · ${label}`, items: a.menu(`chip:${s.id}:${fx}`) });
               }}
+              title={fx === "compressor" && keyName ? `Comp ← ${keyName}` : undefined}
             >
               <i />
               {label}
-              <em>{chipValue(s, fx)}</em>
+              <em>{fx === "compressor" && keyName ? keyName : chipValue(s, fx)}</em>
             </button>
           );
-        })}
+        }).flatMap((b, i) =>
+          // a keyed compressor (XR10): its ducking under its LED row
+          CHIPS[i][0] === "compressor" && keyName && s.compressor?.on
+            ? [b, <KeyGr key="sc-gr" track={s.id} />]
+            : [b],
+        )}
       </div>
       <SendRows s={s} name={name} a={a} />
       <Knob
@@ -961,7 +969,7 @@ export function MasterStrip({
 // ------------------------------------------------------------------ effect popups (MX4)
 
 /** A popup's Reset (`mx-rst`): a quiet icon before its switch, greyed when already at defaults. */
-function ResetBtn({
+export function ResetBtn({
   name,
   ops,
   onSet,
@@ -985,7 +993,7 @@ function ResetBtn({
 }
 
 /** A knob with its caps label over it and its value under it (`mx-kc`). */
-function KnobCell({
+export function KnobCell({
   label,
   text,
   dim,
@@ -999,6 +1007,20 @@ function KnobCell({
       <small>{label}</small>
       <Knob {...k} label={label} size={44} />
       <b>{text}</b>
+    </span>
+  );
+}
+
+/** A keyed compressor's ducking on its strip (`sc-gr`, XR10): the reduction from the right, live. */
+function KeyGr({ track }: { track: string }) {
+  const bar = useRef<HTMLElement>(null);
+  useLevels((l) => {
+    const r = Math.min(0, l.gr[track]?.compressor ?? 0);
+    if (bar.current) bar.current.style.width = `${Math.min(100, (-r / 24) * 100)}%`;
+  });
+  return (
+    <span className="sc-gr" aria-hidden>
+      <b ref={bar} style={{ width: 0 }} />
     </span>
   );
 }
@@ -1501,6 +1523,32 @@ export function EffectPopup({
               {...k("makeup_db")}
             />
           </div>
+          {owner !== "master" && (
+            <div className="sc-key">
+              <small>Key</small>
+              <span className="grow" />
+              {(() => {
+                const key = s.compressor?.key;
+                const kn = key ? stripOf(doc, key)?.name : undefined;
+                return (
+                  <button
+                    type="button"
+                    className={`c sm${kn ? " on" : ""}`}
+                    aria-haspopup="menu"
+                    aria-label={`Key: ${kn ?? "Itself"}`}
+                    onClick={(e) => {
+                      const k = menu(`chip:${owner}:compressor`).find(
+                        (i) => i && i !== "-" && i.id === "chip.key.menu",
+                      );
+                      if (k && k !== "-") openMenu(e, { title: "Key", items: k.items ?? [] });
+                    }}
+                  >
+                    {kn ?? "Itself"} ▾
+                  </button>
+                );
+              })()}
+            </div>
+          )}
           <Gr track={owner} kind="compressor" />
           <div className="row">
             {Object.entries(COMP_PRESETS).map(([n, p]) => (

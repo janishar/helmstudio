@@ -1,6 +1,7 @@
 package mixer
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -126,19 +127,49 @@ type stripView struct {
 	out              *string
 	eq               *EQ
 	comp, delay, lim any
+	key              *string // the compressor's key (API 1.174), apart from comp
 	effect           *Effect
 	sends            map[string]*Send
 	lanes            map[string][]Point
 }
 
 func trackView(t *Track) stripView {
+	comp, key := unkeyed(t.Compressor)
 	return stripView{t.Name, string(must([]any{t.Stem, t.Colour})), t.GainDB, t.Pan, t.Mute, t.Solo, t.Off, t.Out, t.EQ,
-		t.Compressor, t.Delay, t.Limiter, nil, t.Sends, t.Automation}
+		comp, t.Delay, t.Limiter, key, nil, t.Sends, t.Automation}
 }
 
 func busView(b *Bus) stripView {
-	return stripView{b.Name, string(must(b.Colour)), b.GainDB, b.Pan, b.Mute, b.Solo, b.Off, b.Out, b.EQ, b.Compressor,
-		b.Delay, b.Limiter, b.Effect, b.Sends, b.Automation}
+	comp, key := unkeyed(b.Compressor)
+	return stripView{b.Name, string(must(b.Colour)), b.GainDB, b.Pan, b.Mute, b.Solo, b.Off, b.Out, b.EQ, comp,
+		b.Delay, b.Limiter, key, b.Effect, b.Sends, b.Automation}
+}
+
+// unkeyed is a compressor without its key (as any: nil for none), and its key.
+func unkeyed(c *Compressor) (any, *string) {
+	if c == nil {
+		return nil, nil
+	}
+	x := *c
+	x.Key = nil
+	return &x, c.Key
+}
+
+// StretchText is a stretch as the clip's badge says it: "120 % · +2 st", "80 %", "−1.5 st".
+func StretchText(s *Stretch) string {
+	var out []string
+	if s.Ratio != 1 {
+		out = append(out, fmt.Sprintf("%g %%", math.Round(s.Ratio*1000)/10))
+	}
+	if s.Semitones != 0 {
+		out = append(out, strings.ReplaceAll(fmt.Sprintf("%+g st", s.Semitones), "-", "−"))
+	}
+	return strings.Join(out, " · ")
+}
+
+// stripOf is a track's or group's name on a, else on b.
+func stripOf(a, b Doc, id string) string {
+	return cmp.Or(b.stripName(id), a.stripName(id), id)
 }
 
 // busName is bus id's name on a, else on b.
@@ -233,6 +264,16 @@ func describeStrip(add func(string, ...any), a, b Doc, was, now stripView) {
 			if i < len(was.eq.Bands) && was.eq.Bands[i] != band {
 				add("%s EQ band %d %s", n, i+1, bandText(band))
 			}
+		}
+	}
+	if !same(was.key, now.key) && now.comp != nil { // API 1.174 (a compressor reset says itself)
+		switch {
+		case now.key != nil:
+			add("%s compressor keyed by %s", n, stripOf(a, b, *now.key))
+		case was.key != nil && b.stripName(*was.key) == "":
+			add("%s key off (%s deleted)", n, stripOf(a, b, *was.key))
+		default:
+			add("%s compressor key off", n)
 		}
 	}
 	for _, e := range []struct {
@@ -342,6 +383,23 @@ func Describe(a, b Doc) string {
 		add("moved buses")
 	}
 	c := DiffDocs(a, b).Clips
+	for _, t := range b.Tracks { // API 1.174: a stretch is named, not counted as a changed clip
+		for k, x := range t.Clips {
+			was, on := a.clip(x.ID)
+			if was == nil || same(was.Stretch, x.Stretch) {
+				continue
+			}
+			if x.Stretch == nil {
+				add("%s stretch off", ClipName(t, k))
+			} else {
+				add("%s stretch %s", ClipName(t, k), StretchText(x.Stretch))
+			}
+			y := *was
+			if y.Stretch = x.Stretch; on.ID == t.ID && same(y, *x) {
+				c.Changed = slices.DeleteFunc(c.Changed, func(id string) bool { return id == x.ID })
+			}
+		}
+	}
 	for _, x := range []struct {
 		n    int
 		verb string

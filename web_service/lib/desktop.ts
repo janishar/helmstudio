@@ -16,6 +16,12 @@ export type Desktop = {
   showLog?: () => void;
   /** the studio's theme, so the app's own windows follow it (plan 62 HubSystem S12; components/kit.tsx DesktopTheme) */
   setTheme?: (theme: string) => void;
+  /** plan 83 A10: set the stack's link address (null = off); the app re-issues the cert and restarts Kong and storage */
+  setLink?: (address: string | null) => Promise<void>;
+  /** plan 85: macOS's mic access, asked once when not determined (before getUserMedia); and System Settings ›
+   * Privacy › Microphone (the Mixer's "Mic off in System Settings" Open) */
+  micAccess?: () => Promise<"granted" | "denied" | "restricted" | "not-determined" | "unknown">;
+  openMicSettings?: () => void;
 };
 
 export const desktop = () => (globalThis as { helmDesktop?: Desktop }).helmDesktop;

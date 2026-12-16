@@ -19,3 +19,14 @@ A confirm the user just asked for from a toolbar key (Magic's "Run the board?" a
 greyed with its reason otherwise). Under them the size in mono ("4096 × 2304") and the range "256–8192 · step 16"
 (`t2`); typed sizes past the rules show the reason in `bad` ("Over 4096 × 4096", "Past 6:1"). The chip reads
 "16:9 · 4K".
+
+**Popups under the foot** (plan 83, Hosts A2, built): when a dialog's foot chips sit under its fields (Add a machine's
+Link and Machine), their popups open **under** the chip (`bottom span-right`, outside the dialog), so they never cover a
+field. Rows are `hopt`: a tick, the name, an optional mono `t2` line under it (Direct's link address), or greyed with
+its reason at the right ("No link set"). Picking a row closes the popup.
+
+**Link popup** (Hosts header, A10, built): `chip sm` "Link: off" / "Link: <address>" opens a 340px popup under it
+(`bottom span-left`): Address (mono, "tailnet name or LAN IP"), "4443 NATS · TLS" and "8334 Storage · TLS" (mono 12
+`t2`). In the Mac app (`helmDesktop.setLink`): a `warn` line "Restarts Kong and storage", Turn off (ghost, when set) and
+Save (key). A compose stack: the command block `make up STACK_LINK=<address>` with Copy, and Turn off (clears the
+field).

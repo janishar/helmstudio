@@ -407,6 +407,7 @@
     "magic_kinds",
     "make_code_shot",
     "make_views",
+    "manage_hosts",
     "mix_frame",
     "mix_revisions",
     "model_jobs",

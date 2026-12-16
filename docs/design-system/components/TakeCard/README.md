@@ -72,3 +72,7 @@ Merged on alpha.11 (tip 4616a2bc, API 1.145). The code is the reference where th
 
 - An SVG take's card: the **SVG badge** (`svg-badge`: `s3` pill, 10px bold, 0.06em tracking, `t1`) at the
   picture's top left, 8px in (hidden while selecting: the tick sits there); the take panel's picture shows it too.
+
+Session sections (built, alpha.18 row 1, API 1.172; docs/mock/GallerySessions.dc.html): with View ▾ › Group: Session the
+grid becomes a section per session, its SessionHeading (design system README, Gallery sessions) then its cards in the
+same auto grid; a card there shows its time only under its name (the heading names the place).

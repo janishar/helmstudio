@@ -7,7 +7,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { Clock3, Dices, Plus, X } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
 import { RunOnChip } from "@/components/create/run-on";
-import { useHosts } from "@/components/create/memory-chip";
+import { useHosts, useHostLabel } from "@/components/create/memory-chip";
 import { TextArea } from "@/components/expand-text";
 import { AtText, BOX } from "@/components/magic/at-text";
 import { LinkGlyph } from "@/components/magic/icons";
@@ -57,6 +57,8 @@ export function ChipPop({
   width = 280,
   chip,
   below,
+  area,
+  className = "",
   children,
 }: {
   label: string;
@@ -67,6 +69,10 @@ export function ChipPop({
   chip?: { className: string; body: ReactNode };
   /** opens under the chip (the top bar), not above it (the foot) */
   below?: boolean;
+  /** the popup's position-area in place of `below`'s ("bottom span-left": a chip at the page's right edge) */
+  area?: string;
+  /** more classes on the popup */
+  className?: string;
   children: ReactNode;
 }) {
   const id = "cp" + useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -95,13 +101,13 @@ export function ChipPop({
         popover="auto"
         role="dialog"
         aria-label={label}
-        className="pop cpop"
+        className={`pop cpop ${className}`}
         onToggle={(e) => setOpen((e as unknown as { newState: string }).newState === "open")}
         style={
           {
             positionAnchor: `--${id}`,
-            positionArea: below ? "bottom span-right" : "top span-right",
-            [below ? "marginTop" : "marginBottom"]: 6,
+            positionArea: area ?? (below ? "bottom span-right" : "top span-right"),
+            [below || area?.startsWith("bottom") ? "marginTop" : "marginBottom"]: 6,
             width,
           } as React.CSSProperties
         }
@@ -191,6 +197,7 @@ export function EstimateLine({
   /** the variant's title */
   variant?: string;
 }) {
+  const hostLabel = useHostLabel();
   const seconds = est?.seconds ?? packSeconds(model, block, doc);
   return (
     <span
@@ -205,7 +212,7 @@ export function EstimateLine({
     >
       <Clock3 size={13} aria-hidden />
       <b>{seconds == null ? "Time unknown" : estText(seconds)}</b>
-      {est?.host ? ` · ${est.host}` : ""}
+      {est?.host ? ` · ${hostLabel(est.host)}` : ""}
       {addon ? ` · ${addon}` : ""}
       {variant ? ` · ${variant}` : ""}
     </span>

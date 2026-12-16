@@ -27,7 +27,7 @@ function tick() {
     })
     .catch(() => undefined);
 }
-function subscribe(f: () => void) {
+function subscribe(f: () => void, now = true) {
   shared.subs.add(f);
   if (shared.subs.size === 1) {
     const t = setInterval(tick, 10_000);
@@ -40,7 +40,8 @@ function subscribe(f: () => void) {
       document.removeEventListener("visibilitychange", tick);
     };
   }
-  tick(); // a new reader reads them now (a page opened since the last poll)
+  // a new reader reads them now (a page opened since the last poll); a label reader only when it starts the poll
+  if (now || shared.subs.size === 1) tick();
   return () => {
     shared.subs.delete(f);
     if (shared.subs.size) return;
@@ -48,6 +49,18 @@ function subscribe(f: () => void) {
     shared.round++;
     shared.hosts = null;
   };
+}
+
+/** A host's name as shown (plan 83): its label, else its id. Rides the shared poll without a read of its own, so
+ * every chip of a list can ask. */
+const quiet = (f: () => void) => subscribe(f, false);
+export function useHostLabel(): (host: string) => string {
+  const hosts = useSyncExternalStore(
+    quiet,
+    () => shared.hosts,
+    () => null,
+  );
+  return (host) => hosts?.find((h) => h.host === host && h.label)?.label || host;
 }
 
 /** The runner hosts, refreshed every 10 s while the tab is visible (they rewrite their state that often) and at once

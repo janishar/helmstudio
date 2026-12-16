@@ -414,7 +414,8 @@ type Media struct {
 	FFmpeg   string   `json:"ffmpeg"`
 	Encoders []string `json:"encoders"`
 	Thumbs   bool     `json:"thumbs,omitempty"`
-	Facts    bool     `json:"facts,omitempty"` // API 1.104: it runs facts jobs (Take facts)
+	Facts    bool     `json:"facts,omitempty"`   // API 1.104: it runs facts jobs (Take facts)
+	Stretch  bool     `json:"stretch,omitempty"` // API 1.174: it runs stretch jobs (the Mixer's stretch versions)
 }
 
 // ModelsDisk is the volume holding a runner's models root (API 1.16).

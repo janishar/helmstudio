@@ -889,5 +889,10 @@
  "docs": {
   "sections": []
  },
- "lastChange": {"by": "Claude", "at": "2026-12-09T23:59:30Z", "via": "Claude Code", "note": "Plan 69 phase 5: ScoreEditor built (web_service/components/take/score.tsx), AbcText (textarea with a line-number gutter), Edit score… row and the take panel Score fold"}
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-16T10:40:00Z",
+  "via": "Claude Code",
+  "note": "alpha.18 row 12: synced every component file changed since 2026-12-12 (MixerExtras, SlowmoFill, StorageBar added; ExportDialog, ChannelStrip, StemWaveform, Wave and others updated; bundle.css)"
+ }
 }

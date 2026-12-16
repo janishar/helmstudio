@@ -8,6 +8,6 @@ Sound's variations as a grid on the stage. Variations are cheap, so Sound starts
 
 The consumer provides the variations (seed, length, audio), which are kept and the handlers.
 
-Wave look (plan 76, board WaveformLook W3; not built, the default): `wb` holds the Wave (design system "Waveform look")
+Wave look (plan 76, board WaveformLook W3; built, the default: `Bars` in `create/audio.tsx`, an SVG of n × 5 columns; Repaint's outside part at 35%): `wb` holds the Wave (design system "Waveform look")
 in `a2`'s two tones in place of the bars; the kept ring stays `a2`. The stage player (WavePlayer) the same, the part not
 played yet at 40% (W2).

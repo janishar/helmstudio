@@ -19,7 +19,11 @@
 #
 # Settings (environment or .env): HELMSTUDIO_PORT (8300, on 127.0.0.1 only; NATS_HOST_PORT 4322 and S3_HOST_PORT 8433
 # too, for host runners; HELMSTUDIO_GPU_HOST, gpu, their host name), PUBLIC_BASE_URL (the address people
-# open, e.g. behind a TLS proxy; then also WEB_COOKIE_SECURE=true), REMOTE_MODELS=on (remote model providers).
+# open, e.g. behind a TLS proxy; then also WEB_COOKIE_SECURE=true), REMOTE_MODELS=on (remote model providers),
+# HELMSTUDIO_LINK (a tailnet or LAN address of this machine: machines added in Settings › Studio › Hosts join there,
+# TLS only, on 4443 (NATS) and 8334 (S3 https); unset, both stay on 127.0.0.1; an IPv4 or a name, never 0.0.0.0 or
+# IPv6). Compose publishes on an IP only: with a name (a tailnet or .local one) also set HELMSTUDIO_LINK_BIND to its
+# IPv4 (`tailscale ip -4`, or the LAN address).
 #
 # How it runs without the source: the `secrets` step (the helmstudio-setup image) makes the stack's secrets once into
 # the volume `keys` with the same .tools/make-secrets as a source install (never overwriting one), gives each service
@@ -43,6 +47,8 @@ services:
       HELMSTUDIO_ADMIN_EMAIL: ${HELMSTUDIO_ADMIN_EMAIL:-}
       HELMSTUDIO_ADMIN_PASSWORD: ${HELMSTUDIO_ADMIN_PASSWORD:-}
       HELMSTUDIO_GPU_HOST: ${HELMSTUDIO_GPU_HOST:-gpu}  # the NVIDIA host runners' name (its NATS users, S3 identity)
+      STACK_LINK: ${HELMSTUDIO_LINK:-}                # the link address, in the stack cert's names (checked)
+      STACK_LINK_BIND: ${HELMSTUDIO_LINK_BIND:-}      # its IPv4, when the link is a name (checked)
     volumes: [keys:/stack/deploy/secrets, config:/config]
     logging: *log
 
@@ -72,8 +78,15 @@ services:
       KONG_DNS_VALID_TTL: "5"
       KONG_DNS_NOT_FOUND_TTL: "1"
       KONG_DNS_STALE_TTL: "1"
+      # plan 83, the direct link: a TLS stream to NATS (kong.yml nats-link) for machines added in the app
+      KONG_STREAM_LISTEN: "0.0.0.0:4443 ssl"
+      KONG_SSL_CERT: /run/secrets/stack_tls_cert
+      KONG_SSL_CERT_KEY: /run/secrets/stack_tls_key
+    volumes: [{type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/kong}}]
     networks: {default: {ipv4_address: "${HELM_NET:-172.30.97}.10"}}
-    ports: ["127.0.0.1:${HELMSTUDIO_PORT:-8300}:8000"]   # the app; NATS and S3 also, on loopback, for host runners
+    ports:
+      - "127.0.0.1:${HELMSTUDIO_PORT:-8300}:8000"   # the app; NATS and S3 also, on loopback, for host runners
+      - "${HELMSTUDIO_LINK_BIND:-${HELMSTUDIO_LINK:-127.0.0.1}}:4443:4443"   # the link's NATS (TLS only), on the link address alone
     healthcheck: {test: [CMD, kong, health], interval: 5s, timeout: 5s, retries: 20}
     depends_on:
       auth: {condition: service_healthy}
@@ -119,6 +132,14 @@ services:
       S3_ACCESS_KEY_ID_FILE: /run/secrets/s3_access_key_id
       S3_SECRET_ACCESS_KEY_FILE: /run/secrets/s3_secret_access_key
       STUDIO_REMOTE_MODELS: ${REMOTE_MODELS:-off}
+      # plan 83 (Add a machine): the auth callout, the kick user, the CA a machine pins, the link, the join's git ref
+      NATS_CALLOUT_URL_FILE: /run/secrets/nats_callout_url
+      NATS_CALLOUT_SEED_FILE: /run/secrets/nats_callout_seed
+      NATS_HOSTKICK_URL_FILE: /run/secrets/nats_hostkick_url
+      STUDIO_TLS_CA_FILE: /run/secrets/tls_ca
+      STUDIO_CONFIG_HOSTS_FILE: /run/secrets/config_hosts
+      STUDIO_STACK_LINK: ${HELMSTUDIO_LINK:-}
+      STUDIO_JOIN_REF: v${HELMSTUDIO_VERSION:-0.1.0-alpha.4}
     volumes:
       - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/studio}}
       - {type: volume, source: config, target: /plugins, read_only: true, volume: {subpath: plugins}}   # the built-in plugins
@@ -277,7 +298,7 @@ services:
     restart: unless-stopped
     logging: *log
     mem_limit: 512m
-    entrypoint: [sh, -c, 'for u in admin auth studio runner runner_mac_torch runner_mac_mlx runner_mac_native runner_mac_code pipelines code; do export NATS_$$(echo $$u | tr a-z A-Z)_PASSWORD="$$(cat /run/secrets/nats_$${u}_password)"; done; exec nats-server -c /etc/nats/nats.conf']
+    entrypoint: [sh, -c, 'for u in admin auth studio runner runner_mac_torch runner_mac_mlx runner_mac_native runner_mac_code pipelines code; do export NATS_$$(echo $$u | tr a-z A-Z)_PASSWORD="$$(cat /run/secrets/nats_$${u}_password)"; done; exec nats-server -c /etc/nats/nats-tls.conf']   # TLS for whoever asks (added machines); plain for the stack
     volumes:
       - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/nats}}
       - {type: volume, source: config, target: /etc/nats, read_only: true, volume: {subpath: nats}}
@@ -324,11 +345,17 @@ services:
     restart: unless-stopped
     logging: *log
     mem_limit: 1g
-    entrypoint: [sh, -c, 'export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/s3_access_key_id)" AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/s3_secret_access_key)"; exec weed -logtostderr=true server -dir=/data -volume.max=0 -master.volumeSizeLimitMB=1024 -s3 -s3.port=8333 -s3.config=/run/secrets/s3_config -ip=seaweedfs -ip.bind=0.0.0.0']
+    environment: {GOMEMLIMIT: 400MiB}                 # with -s3.concurrentUploadLimitMB: a multi-GB save stays near 400 MiB (deploy/docker-compose.yml)
+    entrypoint: [sh, -c, 'export AWS_ACCESS_KEY_ID="$$(cat /run/secrets/s3_access_key_id)" AWS_SECRET_ACCESS_KEY="$$(cat /run/secrets/s3_secret_access_key)"; exec weed -logtostderr=true server -dir=/data -volume.max=0 -master.volumeSizeLimitMB=1024 -s3 -s3.port=8333 -s3.concurrentUploadLimitMB=128 -s3.config=/run/secrets/s3_config -s3.iam.readOnly=false -s3.iam.selfServiceRequiresGrant=true -s3.port.https=8334 -s3.cert.file=/run/secrets/stack_tls_cert -s3.key.file=/run/secrets/stack_tls_key -ip=seaweedfs -ip.bind=0.0.0.0']
+    # plan 83: IAM writes on (studio makes and deletes added machines' keys live; a key cannot make keys for itself),
+    # https on 8334 for added machines (the tunnel's 127.0.0.1:8443, the link address's 8334)
     volumes:
       - {type: volume, source: keys, target: /run/secrets, read_only: true, volume: {subpath: run/seaweedfs}}
       - seaweeddata:/data
-    ports: ["127.0.0.1:${S3_HOST_PORT:-8433}:8333"]     # the S3 API, for the host runners
+    ports:
+      - "127.0.0.1:${S3_HOST_PORT:-8433}:8333"          # the S3 API, for the host runners
+      - "127.0.0.1:${S3_TLS_HOST_PORT:-8443}:8334"      # https, for the GPU host tunnel
+      - "${HELMSTUDIO_LINK_BIND:-${HELMSTUDIO_LINK:-127.0.0.1}}:8334:8334"   # https on the link address
     healthcheck: {test: [CMD, wget, -qO-, http://localhost:8333/healthz], interval: 3s, timeout: 3s, retries: 30}
     depends_on:
       secrets: {condition: service_completed_successfully}

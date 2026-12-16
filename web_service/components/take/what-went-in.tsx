@@ -4,6 +4,7 @@
 // then Prompt and Lyrics (each with Copy), Inputs (the input thumbs, template, host, LoRAs, size · seed, render time,
 // song) and Made from; Copy all and Reuse settings at the foot. A Magic block with no take yet: Model reads, what it
 // would send (the agent view's `reads`), else its prompt.
+import { useHostLabel } from "@/components/create/memory-chip";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Copy } from "lucide-react";
@@ -44,6 +45,7 @@ export function WhatWentIn({
   onTake?: (t: S<"Take">) => void;
 }) {
   const [got, setGot] = useState<Got | null>(null);
+  const hostLabel = useHostLabel();
   useEffect(() => {
     let stop = false;
     const done = (g: Got) => !stop && setGot(g);
@@ -84,7 +86,7 @@ export function WhatWentIn({
   const song = t && soundOf(t) === "music" ? songLine(t).split(" · ").slice(1).join(" · ") : "";
   const rows: [string, string][] = [
     ...(m ? [["Template", templateLine(m)] as [string, string]] : []),
-    ...(m?.host ? [["Host", m.host] as [string, string]] : []),
+    ...(m?.host ? [["Host", hostLabel(m.host)] as [string, string]] : []),
     ...(m
       ? [
           [

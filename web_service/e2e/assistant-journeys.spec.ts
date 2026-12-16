@@ -148,6 +148,11 @@ async function replied(text: string | RegExp, p = page) {
   await expect(drawer(p).getByText(text).last()).toBeVisible({ timeout: 40_000 });
   await expect(working(p)).toBeHidden();
 }
+/** A reply after a change: the Assistant reads its change back and calls check before it answers (plan 46 §3, API
+ * 1.118; a done without it is sent back once), so the script checks before its last reply. */
+const CHECK = { tool_calls: [{ tool: "check", args: { state: "matched", text: "Read it back" } }] };
+const scriptChecked = (model: string, ...replies: object[]) =>
+  script(model, ...replies.slice(0, -1), CHECK, replies.at(-1)!);
 /** New chat asks the old chat's summary with one call without tools: wait for it so it eats no script. */
 async function newChat(p = page) {
   const n = sent(MODEL).length;
@@ -260,7 +265,7 @@ test("J1 I open the assistant, ask what is on this screen, read the answer and c
 
 test("J2 make a portrait of an old fisherman, then make it warmer, then undo and redo that", async () => {
   await open();
-  script(
+  scriptChecked(
     MODEL,
     {
       content: "Writing it.",
@@ -276,7 +281,7 @@ test("J2 make a portrait of an old fisherman, then make it warmer, then undo and
   await expect(prompt()).toHaveValue("portrait of an old fisherman");
 
   const warm = "portrait of an old fisherman, warm golden hour light";
-  script(
+  scriptChecked(
     MODEL,
     {
       content: "Warmer.",
@@ -343,7 +348,7 @@ test("J3 use this image and create video through ltx 10 sec", async () => {
 
   // the same request on Echo image to video: First frame, 10 s (over the fake's 5 s), then the Generate card
   n = sent(MODEL).length;
-  script(
+  scriptChecked(
     MODEL,
     {
       content: "Putting it in as the first frame.",
@@ -524,7 +529,7 @@ test("J6 I come back later in a new window, find my chat, and start a new one", 
 test("J7 I tell it a preference and a new chat remembers it", async () => {
   await page.reload(); // the newest chat (the one J6 started)
   await open();
-  script(
+  scriptChecked(
     MODEL,
     {
       content: "Noted.",
@@ -580,7 +585,7 @@ test("J8 take me to the timeline and put my last 3 takes in order", async () => 
   const titles = ["shot one harbour", "shot two boat", "shot three gulls"];
   const ids = await echoTakes(titles);
   await open();
-  script(
+  scriptChecked(
     MODEL,
     { content: "Opening Timeline.", tool_calls: [{ tool: "navigate", args: { to: "/timeline" } }] },
     {
@@ -680,7 +685,7 @@ test("J9 I say Not now to a card, leave while one waits, and say yes to a delete
   const found = await api(page).get("/v1/studio/takes?q=gulls");
   const gull = found.takes[0].id;
   n = sent(MODEL).length;
-  script(
+  scriptChecked(
     MODEL,
     { content: "Deleting it.", tool_calls: [{ tool: "delete", args: { take_ids: [gull] } }] },
     { content: "Deleted." },
@@ -733,9 +738,9 @@ test("J10 the provider refuses or is down: the error is in plain words and I can
 
   script(MODEL, { status: 503 }, { status: 503 }, { status: 503 }, { status: 503 });
   await say("are you there?");
-  await expect(notes.last()).toHaveText(/is busy\. Try again in a minute\./, {
-    timeout: 60_000,
-  });
+  // plan 62 G6: "<provider> busy" with Retry; the provider's words behind Details
+  await expect(notes.last()).toContainText(/ busy/, { timeout: 60_000 });
+  await expect(notes.last().getByRole("button", { name: "Retry" })).toBeVisible();
   await shot("j10-provider-down");
 
   // a tool that is not offered, twice
@@ -895,7 +900,7 @@ test("J15 on a phone: a bottom sheet that shrinks to one line while it acts", as
     await expect(drawer(p).getByRole("button", { name: "Shrink" })).toBeVisible();
     await expect(drawer(p).getByLabel(/^Sees:/)).toHaveCount(0);
     await shot("j15-phone-sheet", p);
-    script(
+    scriptChecked(
       MODEL,
       {
         content: "Writing it.",
@@ -925,7 +930,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   await open();
   // c · read at the next step: the next model call has my words, its answer follows them
   let n = sent(MODEL).length;
-  script(
+  scriptChecked(
     MODEL,
     {
       delay_s: 6,
@@ -955,7 +960,7 @@ test("J16 I write while it works: it reads me at the next step, or takes it as t
   await say("add a red bus behind her");
   const waiting = drawer().getByLabel("Waiting for the next step");
   await expect(waiting).toHaveCount(1);
-  await expect(waiting).toContainText("at the next step");
+  await expect(waiting).toContainText("Next step");
   await shot("j16-steer-waiting");
   await replied("Done: a red bus behind her.");
   await expect(drawer().getByText("Next step")).toHaveCount(0);
@@ -1016,7 +1021,7 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   const bar = (p = page) => p.getByRole("button", { name: /^Open the Assistant/ });
 
   // a · formatting, Copy, one-line steps (board frame 10a, 10c)
-  script(
+  scriptChecked(
     MODEL,
     {
       content: "Setting it up.",
@@ -1056,7 +1061,8 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   await say("Make the whole park scene");
   await replied("Animate shots 2 and 3");
   await expect(drawer().getByRole("list", { name: "Plan" }).getByRole("listitem")).toHaveCount(4);
-  const sum = drawer().getByRole("button", { name: /^3 steps · 1 memory$/ });
+  // the three changes and their check
+  const sum = drawer().getByRole("button", { name: /^4 steps · 1 memory$/ });
   await expect(sum).toHaveAttribute("aria-expanded", "false");
   await shot("d1-plan-and-folded");
   await sum.click();
@@ -1106,9 +1112,10 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
     .getByRole("listitem")
     .filter({ hasText: "Widower film" });
   await row.getByRole("button", { name: "More for this item" }).click();
-  await expect(drawer().getByRole("menuitem", { name: "Edit" })).toBeVisible();
+  // the shared menu, on the page (plan 62 P2)
+  await expect(page.getByRole("menuitem", { name: "Edit" })).toBeVisible();
   await shot("d1-memory-menu");
-  await drawer().getByRole("menuitem", { name: "Delete" }).click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
   await drawer().getByRole("button", { name: "Close Memory" }).click();
 
@@ -1123,7 +1130,8 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
   await tc.click();
   await shot("d1-timecodes");
 
-  // g · on a phone: 44 px taps in the sheet, and Minimize is a 44 px bar
+  // g · on a phone: 44 px taps in the sheet; Minimize with nothing going on leaves no bar (plan 62 G9: idle, no
+  // pill), and the rail's Assistant opens it again
   const p = await ctx.newPage();
   try {
     await p.setViewportSize({ width: 375, height: 812 });
@@ -1133,9 +1141,10 @@ test("J17 answers that read well, older steps folded, full screen, the minimized
     expect((await min.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await shot("d1-phone-sheet", p);
     await min.click();
-    expect((await bar(p).boundingBox())!.height).toBe(44);
+    await expect(drawer(p)).toBeHidden();
+    await expect(bar(p)).toHaveCount(0);
     await shot("d1-phone-minimized", p);
-    await bar(p).click();
+    await dock(p).click();
     await expect(drawer(p)).toBeVisible();
   } finally {
     await p.close();
@@ -1156,7 +1165,7 @@ test("J18 Auto mode: the switch and a generation that runs by itself with Undo (
 
   // b · a workflow never run has no time estimate: its first generation still asks; Yes runs it
   const make = (done: string) =>
-    script(
+    scriptChecked(
       MODEL,
       {
         content: "Making it.",

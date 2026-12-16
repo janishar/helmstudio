@@ -26,8 +26,11 @@ import {
   virtualWindow,
   wheelZoom,
   zoomAbout,
+  playerZoomMax,
+  followScroll,
+  timeX,
 } from "@/lib/timeline-tools";
-import { peakAt, peaksOf, pyramid } from "@/lib/timeline-detail";
+import { peakAt, peaksOf, pyramid, waveAt, wavePaths, waveTones } from "@/lib/timeline-detail";
 
 const g = new Grid({ fps: 24, sample_rate: 48000 });
 const ev = (code: string, m = "") => ({
@@ -256,11 +259,88 @@ it("filmstrip tiles and peaks", () => {
   expect(bucketFrame(1.02, 1.1, 24)).toBe(bucketFrame(1, 1.1, 24));
   const sine = new Float32Array(8000).map((_, i) => (i < 4000 ? 0.1 : 0.9) * Math.sin(i));
   const p = pyramid([sine]);
-  expect(p[0].length).toBe(125);
-  expect(p.at(-1)!.length).toBe(1);
+  expect(p.levels[0].max.length).toBe(125);
+  expect(p.levels.at(-1)!.max.length).toBe(1);
   expect(peakAt(p, 0, 0.4)).toBeLessThanOrEqual(0.1);
   expect(peakAt(p, 0.6, 0.9)).toBeGreaterThan(0.8);
-  expect(peakAt(p, 0, 1)).toBeCloseTo(p.at(-1)![0], 6);
+  const all = Math.max(...sine.map(Math.abs));
+  expect(peakAt(p, 0, 1)).toBeCloseTo(all, 6);
+  // peakAt is today's max |x| (plan 76 W3): each span's loudest sample, whatever level it reads
+  for (const [a, b] of [
+    [0, 0.4],
+    [0.6, 0.9],
+    [0.1, 0.13],
+    [0.5, 0.508],
+  ])
+    expect(peakAt(p, a, b)).toBe(
+      Math.max(
+        ...sine
+          .slice(
+            ...[a, b].map((t, i) => {
+              // the buckets the level reads, as before: whole buckets of 64 × 2^l samples
+              const span = (b - a) * 8000;
+              let l = 0;
+              while (l + 1 < p.levels.length && 64 * 2 ** (l + 1) * 4 <= span) l++;
+              const size = 64 * 2 ** l;
+              return (i ? Math.ceil((t * 8000) / size) : Math.floor((t * 8000) / size)) * size;
+            }),
+          )
+          .map(Math.abs),
+      ),
+    );
+});
+
+it("the Wave's data: signed min and max, RMS (plan 76 W3)", () => {
+  const sine = new Float32Array(8000).map((_, i) => 0.8 * Math.sin((2 * Math.PI * 440 * i) / 8000));
+  const p = pyramid([sine, sine]);
+  const [lo, hi, rms] = waveAt(p, 0.2, 0.7);
+  expect(lo).toBeCloseTo(-hi, 2);
+  expect(hi).toBeCloseTo(0.8, 2);
+  expect(rms).toBeCloseTo(hi / Math.SQRT2, 2);
+  // an offset signal: top and bottom differ
+  const off = pyramid([sine.map((v) => 0.1 + v / 2)]);
+  const [lo2, hi2] = waveAt(off, 0, 1);
+  expect(hi2).toBeCloseTo(0.5, 2);
+  expect(lo2).toBeCloseTo(-0.3, 2);
+  expect(peakAt(off, 0, 1)).toBeCloseTo(0.5, 2);
+  // a short last bucket counts its own samples; past the end is silence
+  const tail = pyramid([new Float32Array(100).fill(0.5)]);
+  expect(waveAt(tail, 0, 1)[2]).toBeCloseTo(0.5, 5);
+  expect(waveAt(tail, 2, 3)).toEqual([0, 0, 0]);
+});
+
+it("the Wave's two shapes: min..max, the RMS inside it, silence a 1 px line (plan 76 W4)", () => {
+  const [peak, rms] = wavePaths(
+    [
+      [-0.5, 1, 0.4],
+      [0, 0, 0],
+    ],
+    100,
+    50,
+  );
+  expect(peak).toBe("M0 0h1V75h-1ZM1 49.5h1V50.5h-1Z");
+  expect(rms).toBe("M0 30h1V70h-1Z");
+  // RMS past min or max stays inside the min..max shape
+  expect(wavePaths([[0.4, 0.5, 0.45]], 100, 50)).toEqual(["M0 25h1V30h-1Z", "M0 27.5h1V30h-1Z"]);
+  // the two tones: the colour 60% with black, 70% with white
+  expect(waveTones("#ff8552")).toEqual(["rgb(153 80 49)", "rgb(255 170 134)"]);
+});
+
+it("the stage player's zoom, time-to-x map and follow (plan 76 §6 W10)", () => {
+  // fit ×1 up to one 8 ms bucket a column; a short take still ×1 at least
+  expect(playerZoomMax(120, 800)).toBeCloseTo(18.75, 6);
+  expect(playerZoomMax(5, 800)).toBe(1);
+  expect(playerZoomMax(120, 0)).toBe(1);
+  // the map: at ×8 on 800 px a 120 s take is 6,400 px wide
+  expect(timeX(60, 120, 800 * 8)).toBe(3200);
+  expect(timeX(0, 0, 800)).toBe(0);
+  // follow: the playhead centred mid-take, stopped at both ends
+  expect(followScroll(60, 120, 800, 8)).toBe(2800);
+  expect(followScroll(1, 120, 800, 8)).toBe(0);
+  expect(followScroll(119.9, 120, 800, 8)).toBe(5600);
+  // a zoom about a point keeps the time under it (the pinch's anchor)
+  const s = zoomAbout(2800, 300, (800 * 8) / 120, (800 * 10) / 120, 0);
+  expect(((s + 300) / (800 * 10)) * 120).toBeCloseTo(((2800 + 300) / (800 * 8)) * 120, 6);
 });
 
 it("decodes at most 2 takes' peaks at once, however many strips ask in one render (§27.8)", async () => {

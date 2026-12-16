@@ -104,7 +104,7 @@ class FakeStore:
     async def put(self, key: str, data: bytes, content_type: str) -> None:
         self.objects[key] = (data, content_type)
 
-    async def upload(self, key: str, path, content_type: str) -> tuple[int, str]:
+    async def upload(self, key: str, path, content_type: str, stop=None) -> tuple[int, str]:
         import hashlib
 
         data = Path(path).read_bytes()

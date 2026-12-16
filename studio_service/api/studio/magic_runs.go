@@ -1517,6 +1517,7 @@ type magicRunRow struct {
 	Upscale                  *upscaleKey     // API 1.124: an upscale run's key, or the upscale a draft run queues
 	Panel                    *string         // API 1.127: a frame's panel
 	Code                     json.RawMessage // API 1.138: a Code shot's run's runs.code
+	TakeW, TakeH             []int           // each take's own size, in Takes' order (0 unknown)
 }
 
 // takeFits is whether a take of kind takeKind joins a block of kind (API 1.85): a voice, music or sound block takes
@@ -1554,7 +1555,11 @@ func boardRuns(ctx context.Context, tx pgx.Tx, boardID string, d magic.Doc) ([]m
 			ORDER BY n.key LIMIT 1), m.tail::float8,
 		coalesce((SELECT array_agg(coalesce((coalesce(t.video, t.audio)->>'duration_s')::float8, 0) ORDER BY o.idx)
 			FROM run_outputs o JOIN takes t ON t.id = o.take_id AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
-		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale, m.panel, r.code
+		m.width, m.height, m.fps, m.revoice_of::text, m.upscale_of::text, m.draft, m.upscale, m.panel, r.code,
+		coalesce((SELECT array_agg(coalesce(t.width, 0) ORDER BY o.idx) FROM run_outputs o JOIN takes t ON t.id = o.take_id
+			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}'),
+		coalesce((SELECT array_agg(coalesce(t.height, 0) ORDER BY o.idx) FROM run_outputs o JOIN takes t ON t.id = o.take_id
+			AND t.deleted_at IS NULL WHERE o.run_id = m.run_id), '{}')
 		FROM (SELECT *, row_number() OVER (PARTITION BY block, turn, panel, label ORDER BY created_at DESC) AS n FROM magic_runs
 			WHERE board_id = $1 AND asset IS NULL) m
 		JOIN runs r ON r.id = m.run_id AND r.deleted_at IS NULL
@@ -1606,7 +1611,13 @@ func madeAt(d magic.Doc, b *magic.Block, runs []magicRunRow) *dto.MagicMadeAt {
 		if r.Width == nil || r.Height == nil || r.FPS == nil {
 			return nil
 		}
-		if t := d.Target; *r.Width == t.Width && *r.Height == t.Height && *r.FPS == t.FPS {
+		t := d.Target
+		if *r.Width == t.Width && *r.Height == t.Height && *r.FPS == t.FPS {
+			return nil
+		}
+		// run under another canvas but its take already at the board's size (its request set the size): no badge
+		if i := slices.Index(r.Takes, take); *r.FPS == t.FPS && i < len(r.TakeW) && i < len(r.TakeH) &&
+			r.TakeW[i] == t.Width && r.TakeH[i] == t.Height {
 			return nil
 		}
 		return &dto.MagicMadeAt{Width: *r.Width, Height: *r.Height, FPS: *r.FPS}

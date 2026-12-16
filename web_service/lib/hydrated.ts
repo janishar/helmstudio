@@ -37,13 +37,14 @@ export const stored = {
   },
 };
 
-/** A flag on by default whose "off" is remembered in this browser ("0"): the side panels and the settings drawer.
+/** A flag on by default whose "off" is remembered in this browser ("0"): the side panels and the settings drawer;
+ * `on` false: off by default, its "on" remembered ("1").
  * Returns the flag, its setter (remembered) and a setter for this visit only. */
-export function useStoredFlag(key: string) {
+export function useStoredFlag(key: string, on = true) {
   const saved = useSyncExternalStore(
     noSubscribe,
-    () => stored.get(key) !== "0",
-    () => true,
+    () => (on ? stored.get(key) !== "0" : stored.get(key) === "1"),
+    () => on,
   );
   const [set, setOnly] = useState<boolean | null>(null);
   const save = (on: boolean) => {
@@ -52,3 +53,23 @@ export function useStoredFlag(key: string) {
   };
   return [set ?? saved, save, setOnly as (on: boolean) => void] as const;
 }
+
+/** The waveform look (plan 76), kept on this device: Wave (Audacity's, the default) or Bars (`hs-wave` "bars"). */
+export type WaveLook = "wave" | "bars";
+const WAVE_KEY = "hs-wave";
+const waveSubs = new Set<() => void>();
+const onWave = (f: () => void) => {
+  waveSubs.add(f);
+  window.addEventListener("storage", f);
+  return () => {
+    waveSubs.delete(f);
+    window.removeEventListener("storage", f);
+  };
+};
+export const waveLook = (): WaveLook => (stored.get(WAVE_KEY) === "bars" ? "bars" : "wave");
+/** Every mounted waveform hears it at once. */
+export function setWaveLook(look: WaveLook) {
+  stored.set(WAVE_KEY, look);
+  for (const f of [...waveSubs]) f();
+}
+export const useWaveLook = () => useSyncExternalStore(onWave, waveLook, () => "wave" as WaveLook);

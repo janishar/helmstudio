@@ -2,6 +2,7 @@
 // Send to Timeline (MagicBoard frame 9; plan 39 phase G, API 1.82): the dialog (what goes, the joins kept or baked,
 // the effects, the warnings, the bake estimate), the sends list with each one's revision and its right-click menu, the
 // toast while a send bakes and once it is sent, and the morph (frame 4b): its block over its join and its dialog.
+import { useHostLabel } from "@/components/create/memory-chip";
 import { SavedTextArea } from "@/components/expand-text";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -363,6 +364,7 @@ function SendBody({
   onClose: () => void;
   onSent: (s: Send) => void;
 }) {
+  const hostLabel = useHostLabel();
   const [plan, setPlan] = useState<SendPlan | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState("");
@@ -475,7 +477,7 @@ function SendBody({
               Bake {bakes}
               {plan.bake_seconds != null ? ` · ${estText(plan.bake_seconds, true)}` : ""}
             </b>
-            {plan.host ? ` · ${plan.host}` : ""}
+            {plan.host ? ` · ${hostLabel(plan.host)}` : ""}
           </span>
         )}
         <span className="grow" />
@@ -654,6 +656,7 @@ export function MorphDialog({
   estimate?: Estimate;
   onClose: () => void;
 }) {
+  const hostLabel = useHostLabel();
   const d = act.doc;
   const t = id ? d.transitions.find((x) => x.id === id && x.kind === "morph") : undefined;
   const short = (bid: string) => d.blocks.find((b) => b.id === bid)?.name.split(" · ")[0] ?? bid;
@@ -770,7 +773,7 @@ export function MorphDialog({
             {estimate?.seconds != null && (
               <span className="est">
                 <b>{estText(estimate.seconds, true)}</b>
-                {estimate.host ? ` · ${estimate.host}` : ""}
+                {estimate.host ? ` · ${hostLabel(estimate.host)}` : ""}
               </span>
             )}
             <button

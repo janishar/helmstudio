@@ -94,16 +94,54 @@ type Clip struct {
 	FadeOut *float64 `json:"fade_out,omitempty"`
 	// API 1.155: an equal-power crossfade of this many seconds into the clip starting at its end, centred on the cut
 	Crossfade *float64 `json:"crossfade,omitempty"`
+	// API 1.174: its own length and pitch, played from its stretch version; In and Out stay in the take's seconds
+	Stretch *Stretch `json:"stretch,omitempty"`
 }
 
+// Stretch is a clip's stretch and pitch (MixStretch, API 1.174): Ratio its new length ÷ its own (0.5-2, kept to
+// 0.001), Semitones its pitch (−12..12, kept to 0.01), Formants Rubber Band's preserve_formants.
+type Stretch struct {
+	Ratio     float64 `json:"ratio"`
+	Semitones float64 `json:"semitones"`
+	Formants  bool    `json:"formants"`
+}
+
+// Ratio is the clip's stretch ratio, 1 without one.
+func (c *Clip) Ratio() float64 {
+	if c.Stretch == nil {
+		return 1
+	}
+	return c.Stretch.Ratio
+}
+
+// Len is the clip's length on the mix: (out − in) × its ratio.
+func (c *Clip) Len() float64 { return (c.Out - c.In) * c.Ratio() }
+
 // End is the clip's end on the mix.
-func (c *Clip) End() float64 { return c.At + c.Out - c.In }
+func (c *Clip) End() float64 { return c.At + c.Len() }
+
+// normStretch keeps a stretch to 0.001 and 0.01 and drops one that changes nothing (ratio 1, semitones 0).
+func normStretch(c *Clip) {
+	if s := c.Stretch; s != nil {
+		s.Ratio, s.Semitones = math.Round(s.Ratio*1000)/1000, math.Round(s.Semitones*100)/100
+		if s.Ratio == 1 && s.Semitones == 0 {
+			c.Stretch = nil
+		}
+	}
+}
+
+// ClipName is clip k of t as the mixer says it: its track's name and its place on it ("Bass 1").
+func ClipName(t *Track, k int) string { return fmt.Sprintf("%s %d", t.Name, k+1) }
 
 // MaxCrossfade is a clip's longest crossfade, seconds.
 const MaxCrossfade = 1.0
 
-// touches is whether clip b starts where a ends (within 1 ms).
-func touches(a, b *Clip) bool { return math.Abs(b.At-a.End()) < 0.0005 }
+// gap is how close two clip edges count as one: under a millisecond (times are kept to it; a stretched clip's end is
+// not on it, API 1.174).
+const gap = 0.0009
+
+// touches is whether clip b starts where a ends (within gap).
+func touches(a, b *Clip) bool { return math.Abs(b.At-a.End()) < gap }
 
 // Xfades are the crossfades at clip k's edges on t (API 1.155): into it (the clip before's, when that one ends where
 // k starts) and out of it (its own, when the next starts at its end); 0 none. Each plays half of it past the cut.
@@ -126,7 +164,8 @@ func dropCrossfades(d *Doc) {
 			if c.Crossfade == nil {
 				continue
 			}
-			if k+1 >= len(t.Clips) || !touches(c, t.Clips[k+1]) || t.Clips[k+1].In < *c.Crossfade/2-1e-9 {
+			// the next clip plays half of it before its in: from its version's in × ratio when stretched (API 1.174)
+			if k+1 >= len(t.Clips) || !touches(c, t.Clips[k+1]) || t.Clips[k+1].In*t.Clips[k+1].Ratio() < *c.Crossfade/2-1e-9 {
 				c.Crossfade = nil
 			}
 		}
@@ -153,12 +192,14 @@ type Band struct {
 // ShelfQ is a shelf's Q that is the old 3-band EQ's slope 1 (1/√2, written 0.707; rendered as slope 1).
 const ShelfQ = 0.707
 
-// Compressor is a track's compressor.
+// Compressor is a track's or group's compressor; Key (API 1.174) a sidechain: the track or group whose pre-fader sound
+// drives it (absent: itself).
 type Compressor struct {
 	On          bool    `json:"on"`
 	ThresholdDB float64 `json:"threshold_db"`
 	Ratio       float64 `json:"ratio"`
 	MakeupDB    float64 `json:"makeup_db"`
+	Key         *string `json:"key,omitempty"`
 }
 
 // Send is a track's or group's send to an FX bus: after the pan (post, as the old reverb send), or pre-fader (after
@@ -248,6 +289,9 @@ func (d Doc) filled() Doc {
 	for _, t := range d.Tracks {
 		if t.Clips == nil {
 			t.Clips = []*Clip{}
+		}
+		for _, c := range t.Clips {
+			normStretch(c)
 		}
 		if len(t.Automation) == 0 {
 			t.Automation = nil
@@ -581,20 +625,25 @@ func Check(d Doc) string {
 				return cw + ": times are 0 to 3600 s"
 			case c.Out-c.In < 0.01:
 				return cw + ": out must be after in"
-			case k > 0 && c.At < t.Clips[k-1].End()-1e-9:
+			case k > 0 && c.At < t.Clips[k-1].End()-gap:
 				return cw + ": it overlaps the clip before it"
+			case c.Stretch != nil && (!in(c.Stretch.Ratio, 0.5, 2) || !in(c.Stretch.Semitones, -12, 12)):
+				return cw + ": stretch: ratio 0.5 to 2, semitones -12 to 12"
 			case c.GainDB != nil && !in(*c.GainDB, -60, 12):
 				return cw + ": gain_db is -60 to 12"
 			case c.FadeIn != nil && !in(*c.FadeIn, 0, 10), c.FadeOut != nil && !in(*c.FadeOut, 0, 10):
 				return cw + ": fades are 0 to 10 s"
-			case ptr(c.FadeIn)+ptr(c.FadeOut) > c.Out-c.In+1e-9:
+			case ptr(c.FadeIn)+ptr(c.FadeOut) > c.Len()+1e-9:
 				return cw + ": its fades are longer than it"
 			case c.Crossfade != nil && (*c.Crossfade <= 0 || *c.Crossfade > MaxCrossfade):
 				return cw + ": crossfade is more than 0 and at most 1 s"
-			case c.Crossfade != nil && *c.Crossfade > c.Out-c.In+1e-9:
+			case c.Crossfade != nil && *c.Crossfade > c.Len()+1e-9:
 				return cw + ": its crossfade is longer than it"
 			}
 		}
+	}
+	if why := d.checkKeys(); why != "" {
+		return why
 	}
 	for i, s := range d.Sections {
 		w := fmt.Sprintf("sections[%d]", i)

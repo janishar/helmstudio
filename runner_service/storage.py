@@ -2,12 +2,36 @@
 
 import asyncio
 import hashlib
+import logging
+import time
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import ClientError, HTTPClientError
+from botocore.exceptions import ConnectionError as BotoConnectionError
 
 import config
+
+log = logging.getLogger("storage")
+
+# alpha.18 row 4: a file upload retried on a transient error for about 2 min (seconds before each new attempt), from
+# the file again: a storage restart mid-save (seaweedfs re-electing its leader) outlasts boto3's own retries
+UPLOAD_BACKOFF = (5.0, 10.0, 20.0, 30.0, 30.0, 30.0)
+THROTTLES = {"SlowDown", "Throttling", "ThrottlingException", "RequestTimeout", "TooManyRequestsException"}
+
+
+def retryable(e: BaseException | None) -> bool:
+    """Whether a failed upload may land on another try: a dropped or timed-out connection, a 5xx, a 429 or a
+    throttle; never a refusal that stays (403, a missing bucket) or a local error. boto3's S3UploadFailedError is
+    raised while handling the ClientError it came from, so the chain is walked."""
+    while e is not None:
+        if isinstance(e, (HTTPClientError, BotoConnectionError)):
+            return True
+        if isinstance(e, ClientError):
+            status = e.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0
+            return status >= 500 or status == 429 or e.response.get("Error", {}).get("Code") in THROTTLES
+        e = e.__cause__ or e.__context__
+    return False
 
 
 class Store:
@@ -41,20 +65,47 @@ class Store:
             ContentType=content_type,
         )
 
-    async def upload(self, key: str, path, content_type: str) -> tuple[int, str]:
+    async def upload(self, key: str, path, content_type: str, stop=None) -> tuple[int, str]:
         """Stream the file at `path` to `key` from disk (multipart past 64 MiB, 64 MiB parts: a long export's reel
         uploads in parts, each part retried on its own, never held in memory and never past S3's 5 GB single-PUT
-        cap): (bytes, the stored object's ETag)."""
+        cap): (bytes, the stored object's ETag). A transient failure (retryable) starts the whole file again after
+        each UPLOAD_BACKOFF wait; the last one, a permanent one, or `stop()` true while waiting raises it."""
         from boto3.s3.transfer import TransferConfig
 
-        def send() -> tuple[int, str]:
+        def leftovers() -> None:
+            """Abort this key's unfinished multipart uploads (a failed attempt's parts, GBs on a big export); best
+            effort: an error leaves them."""
+            try:
+                r = self.s3.list_multipart_uploads(Bucket=config.S3_BUCKET, Prefix=key)
+                for u in r.get("Uploads", []):
+                    if u.get("Key") == key:
+                        self.s3.abort_multipart_upload(Bucket=config.S3_BUCKET, Key=key, UploadId=u["UploadId"])
+            except Exception:
+                log.warning("could not abort the leftover parts of %s", key, exc_info=True)
+
+        def send(retry: bool) -> tuple[int, str]:
+            if retry:
+                leftovers()
             self.s3.upload_file(str(path), config.S3_BUCKET, key, ExtraArgs={"ContentType": content_type},
                                 Config=TransferConfig(multipart_threshold=64 << 20,
                                                       multipart_chunksize=64 << 20))  # fmt: skip
             head = self.s3.head_object(Bucket=config.S3_BUCKET, Key=key)
+            if retry:
+                leftovers()
             return head["ContentLength"], head["ETag"].strip('"')
 
-        return await asyncio.to_thread(send)
+        for n, wait in enumerate((*UPLOAD_BACKOFF, None)):
+            try:
+                return await asyncio.to_thread(send, n > 0)
+            except Exception as e:
+                if wait is None or not retryable(e) or (stop and stop()):
+                    raise
+                log.warning("upload of %s failed (%s); retrying in %g s", key, type(e).__name__, wait)
+                end = time.monotonic() + wait
+                while time.monotonic() < end:
+                    if stop and stop():
+                        raise
+                    await asyncio.sleep(min(0.25, wait))
 
     async def get(self, key: str, limit: int, etag: str | None = None) -> bytes | None:
         """The object at `key` (at most limit + 1 bytes, so a larger one shows), or None when it is missing or, with

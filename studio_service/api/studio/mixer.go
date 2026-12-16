@@ -155,7 +155,7 @@ func (s *Service) checkMixTakes(ctx context.Context, tx pgx.Tx, ownerID string, 
 			switch {
 			case c.Out > t.DurationS+0.01:
 				return network.NewUnprocessableError(c.ID+" runs past its take's end.", nil)
-			case c.Out+out/2 > t.DurationS+0.01: // API 1.155: it plays half its crossfade past its out
+			case c.Out+out/2/c.Ratio() > t.DurationS+0.01: // API 1.155: it plays half its crossfade past its out (1.174: in mix seconds)
 				return network.NewUnprocessableError(c.ID+"'s crossfade runs past its take's end.", nil)
 			}
 		}
@@ -266,6 +266,15 @@ func (s *Service) mixDTO(ctx context.Context, tx pgx.Tx, row mixRow, doc mixer.D
 	}
 	if len(out.Versions) == 0 {
 		out.Versions = nil
+	}
+	var versions map[string]string
+	if err == nil { // API 1.174: its stretches, each ready version one of the takes
+		out.Stretches, versions, err = mixStretches(ctx, tx, doc)
+	}
+	for _, v := range versions {
+		if !slices.Contains(ids, v) {
+			ids = append(ids, v)
+		}
 	}
 	if err == nil {
 		out.Takes, _, err = s.mixTakes(ctx, tx, row.OwnerID, ids)
@@ -403,6 +412,9 @@ func (s *Service) CreateMix(ctx context.Context, caller common.Caller, body *dto
 			VALUES ($1, $2, 1, $3, 'user', $4, 'create')`, row.ID, caller.ID, data, common.ViaOf(caller.Via)); err != nil {
 			return err
 		}
+		if err := s.startStretches(ctx, tx, caller.ID, doc); err != nil { // API 1.174
+			return err
+		}
 		out, err = s.mixDTO(ctx, tx, row, doc)
 		return err
 	})
@@ -485,6 +497,13 @@ func (s *Service) EditMix(ctx context.Context, caller common.Caller, id string, 
 		out = dto.MixEditResult{Revision: row.Revision, DryRun: body.DryRun, Diff: mixer.DiffDocs(before, doc),
 			Summary: summary, Warnings: []string{}}
 		if body.DryRun {
+			// API 1.174: a stretch not ready yet renders first (nothing starts)
+			if out.Warnings, err = stretchWarnings(ctx, tx, doc); err != nil {
+				return err
+			}
+			if out.Warnings == nil {
+				out.Warnings = []string{}
+			}
 			out.Mix, err = s.mixDTO(ctx, tx, row, doc) // what it would be: nothing is written
 			return err
 		}
@@ -500,6 +519,9 @@ func (s *Service) EditMix(ctx context.Context, caller common.Caller, id string, 
 		}
 		undo := row.Revision
 		if err := storeMix(ctx, tx, &row, doc, userWrite(caller, ops), &undo, nil); err != nil {
+			return err
+		}
+		if err := s.startStretches(ctx, tx, row.OwnerID, doc); err != nil { // API 1.174
 			return err
 		}
 		if row.Name == untitledMix { // still untitled: it names itself from its first take, once
@@ -524,8 +546,18 @@ func (s *Service) EditMix(ctx context.Context, caller common.Caller, id string, 
 // applyMix applies ops in order to before (all or nothing) and checks the takes the result names.
 func (s *Service) applyMix(ctx context.Context, tx pgx.Tx, row mixRow, before mixer.Doc, ops []mixer.Op) (mixer.Doc, error) {
 	doc := before
+	voices := map[string]bool{}
+	voice := func(id string) bool { // API 1.174: a new stretch on a voice take keeps its formants
+		if v, ok := voices[id]; ok {
+			return v
+		}
+		takes, _, _ := s.mixTakes(ctx, tx, row.OwnerID, []string{id})
+		t, ok := takes[id]
+		voices[id] = ok && t.Sound != nil && *t.Sound == "voice"
+		return voices[id]
+	}
 	for i, op := range ops {
-		r := mixer.Apply(doc, op)
+		r := mixer.ApplyWith(doc, op, voice)
 		if r.Error != "" {
 			return doc, &MagicEditError{Detail: r.Error, OpIndex: i}
 		}
@@ -608,10 +640,15 @@ func (s *Service) restoreMix(ctx context.Context, caller common.Caller, id strin
 		current := row.Revision
 		switch {
 		case target != nil:
-			return storeMix(ctx, tx, row, doc, userWrite(caller, "restore"), &current, nil)
+			err = storeMix(ctx, tx, row, doc, userWrite(caller, "restore"), &current, nil)
 		case undo:
-			return storeMix(ctx, tx, row, doc, userWrite(caller, "undo"), toUndo, &current)
+			err = storeMix(ctx, tx, row, doc, userWrite(caller, "undo"), toUndo, &current)
+		default:
+			err = storeMix(ctx, tx, row, doc, userWrite(caller, "redo"), &current, toRedo)
 		}
-		return storeMix(ctx, tx, row, doc, userWrite(caller, "redo"), &current, toRedo)
+		if err != nil {
+			return err
+		}
+		return s.startStretches(ctx, tx, row.OwnerID, doc) // API 1.174
 	})
 }

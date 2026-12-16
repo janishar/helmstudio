@@ -87,6 +87,7 @@ describe("Gallery filters", () => {
       "None",
       "Similar",
       "Name",
+      "Session",
       "Newest",
       "Oldest",
       "Longest",

@@ -1,6 +1,7 @@
 // Slow-mo (API 1.168, contracts/README.md "Slow-mo"; plan 79, board docs/mock/SlowmoFill.dc.html): a slowed video
 // clip's new frames by RIFE or GIMM-VFI, rendered as a fill version from its original take. The popup's choice, its
 // device memory, a version's words and the fill route's plan.
+import { useEffect, useRef } from "react";
 import { api, ok, type S } from "@/lib/api";
 import { about } from "@/lib/upscale";
 
@@ -136,3 +137,55 @@ export const filling = (fills: Record<string, Fill[]> | undefined) =>
   Object.values(fills ?? {}).some((l) =>
     l.some((f) => f.current && (f.state === "waiting" || f.state === "running")),
   );
+
+/** The fill workflows (studio's gallery.FillWorkflows). */
+const FILL_WORKFLOWS = ["fill", "echo-fill"];
+const WATCH_MS = 5000;
+
+/** The caller's open fill runs of `takes` in any session (GET /v1/studio/queue): their ids, sorted, joined. */
+export async function openFills(takes: string[]): Promise<string> {
+  const q = await ok(api.GET("/v1/studio/queue"));
+  return q.runs
+    .filter((r) => {
+      const src = (r.inputs as Record<string, unknown>)["fill.source"] as { take_id?: string } | undefined;
+      return FILL_WORKFLOWS.includes(r.workflow_id) && !!src?.take_id && takes.includes(src.take_id);
+    })
+    .map((r) => r.id)
+    .sort()
+    .join(",");
+}
+
+/** alpha.18 row 8: a fill run of a slowed clip's or shot's take starts or ends in another session (a board's, a
+ * sequence's, the fill route's): `reload` once the caller's open fill runs of `takes` change. Session events only
+ * reach the surface whose session holds the run. ponytail: polls the queue every 5 s while a slowed one is shown;
+ * an owner-wide run stream if that ever costs. */
+export function useFillWatch(takes: string[], reload: () => unknown) {
+  const key = [...new Set(takes)].sort().join(",");
+  const fn = useRef(reload);
+  useEffect(() => {
+    fn.current = reload;
+  }, [reload]);
+  useEffect(() => {
+    if (!key) return;
+    const ids = key.split(",");
+    let last: string | undefined;
+    let gone = false;
+    const tick = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      openFills(ids).then(
+        (now) => {
+          if (gone) return;
+          if (last !== undefined && now !== last) void Promise.resolve(fn.current()).catch(() => undefined);
+          last = now;
+        },
+        () => undefined,
+      );
+    };
+    tick();
+    const t = setInterval(tick, WATCH_MS);
+    return () => {
+      gone = true;
+      clearInterval(t);
+    };
+  }, [key]);
+}

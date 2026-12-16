@@ -2,6 +2,7 @@
 // The Timeline screen's dialogs (docs/mock/TimelineDialogs.dc.html): Sequences (switch, rename, clone, delete), New
 // sequence, Re-render (a preset over the selected clips) and Export (the plan first, then the job's progress, cancel
 // and the exported take in the media viewer).
+import { useHostLabel } from "@/components/create/memory-chip";
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import {
@@ -907,6 +908,7 @@ function ExportBody({
   ext: string;
   setExt: (e: string) => void;
 }) {
+  const hostLabel = useHostLabel();
   const t = tl.target;
   // the preview strip's picture: the first V1 shot that plays (on, online) with a take's thumbnail
   // ponytail: ignores the In–out range (needs clip start times); pick from the range start if that matters
@@ -1428,11 +1430,11 @@ function ExportBody({
           label="Runs on"
           Icon={Cpu}
           k="var(--ok)"
-          value={host ?? `Auto · ${plan.host ?? "none"}`}
+          value={host ? hostLabel(host) : `Auto · ${plan.host ? hostLabel(plan.host) : "none"}`}
         >
           <Row
             on={!host}
-            mono={host ? undefined : (plan.host ?? undefined)}
+            mono={host || !plan.host ? undefined : hostLabel(plan.host)}
             onPick={() => setHost(null)}
           >
             Auto
@@ -1446,7 +1448,7 @@ function ExportBody({
               mono={r.encoder ?? "—"}
               onPick={() => setHost(r.host)}
             >
-              {r.host}
+              {hostLabel(r.host)}
             </Row>
           ))}
         </Chip>
@@ -1529,27 +1531,33 @@ function ExportBody({
           )}
         </span>,
         <>
-          <span className="seg" role="group" aria-label="Save to" title="Save to">
-            {(
-              [
-                ["gallery", "Gallery", ImageIcon],
-                ["download", "Download", Download],
-              ] as const
-            ).map(([v, label, Icon]) => (
-              <button
-                key={v}
-                type="button"
-                className="gap-1.5"
-                aria-pressed={save === v}
-                onClick={() => {
-                  stored.set(SAVE_KEY, v);
-                  setSave(v);
-                }}
-              >
-                <Icon size={13} aria-hidden />
-                {label}
-              </button>
-            ))}
+          {/* alpha.18 row 3 (T1c-f): Download + an Upscale clears its upscales once the file is saved */}
+          <span className="flex flex-col items-center gap-1">
+            <span className="seg" role="group" aria-label="Save to" title="Save to">
+              {(
+                [
+                  ["gallery", "Gallery", ImageIcon],
+                  ["download", "Download", Download],
+                ] as const
+              ).map(([v, label, Icon]) => (
+                <button
+                  key={v}
+                  type="button"
+                  className="gap-1.5"
+                  aria-pressed={save === v}
+                  onClick={() => {
+                    stored.set(SAVE_KEY, v);
+                    setSave(v);
+                  }}
+                >
+                  <Icon size={13} aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </span>
+            {save === "download" && upRow && (
+              <span className="font-mono text-[11px] text-t2">Upscales cleared after download</span>
+            )}
           </span>
           <button type="button" className="ghost h-key" onClick={onClose}>
             Cancel

@@ -1,0 +1,25 @@
+# Overlay (-f): the direct link (plan 83, section 1b): a machine on the tailnet or the LAN joins the stack at STACK_LINK
+# (a Tailscale name or 100.x address, a LAN IP or .local name): `make up STACK_LINK=<addr>` (or STACK_LINK= in
+# deploy/.env) adds this file and compose/tls.yml. Two TLS-only ports, published on that address only (never 0.0.0.0):
+# - 4443: Kong's TLS stream (kong.yml, nats-link) to NATS's client port; NATS's own port, which also takes plain
+#   clients, stays on 127.0.0.1. Runners connect TLS first and verify the stack's CA.
+# - 8334: SeaweedFS's https S3 port (compose/tls.yml); 8333 (http) stays on 127.0.0.1.
+# Compose publishes on an IP only: STACK_LINK_BIND is the address published on, the Makefile's resolution of a
+# STACK_LINK name to its one non-loopback IPv4 unless set (make-secrets refuses wildcards and IPv6 in both).
+# The Mac app runs the stack in a VM where the address does not exist: it sets STACK_LINK_BIND=127.0.0.1 and forwards.
+# Logins are per host (the auth callout); the cert names the address (make-secrets: STACK_LINK in its SANs).
+services:
+  kong:
+    environment:
+      KONG_STREAM_LISTEN: "0.0.0.0:4443 ssl"
+      KONG_SSL_CERT: /run/secrets/stack_tls_cert
+      KONG_SSL_CERT_KEY: /run/secrets/stack_tls_key
+    ports: ["${STACK_LINK_BIND:-${STACK_LINK:?STACK_LINK: the link address}}:4443:4443"]
+    secrets: [stack_tls_cert, stack_tls_key]
+
+  seaweedfs:
+    ports: ["${STACK_LINK_BIND:-${STACK_LINK:?STACK_LINK: the link address}}:8334:8334"]
+
+secrets:
+  stack_tls_cert: {file: "${HELM_SECRETS:-secrets}/stack_tls_cert"}
+  stack_tls_key: {file: "${HELM_SECRETS:-secrets}/stack_tls_key"}

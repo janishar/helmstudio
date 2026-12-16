@@ -100,6 +100,35 @@ function applyPorts(cfg: Cfg, ports: Record<string, unknown> | undefined = {}) {
 
 const validPort = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1024 && n <= 65535;
 
+// Plan 83 (direct link): the one address the stack also listens on for other machines' runners (NATS TLS 4443, storage
+// 8334), a tailnet or .local name or a LAN IPv4. Never empty, 0.0.0.0, a wildcard or a path: it is a bind address.
+// Returns the address as kept (names lower-cased), or null when it is not one
+function validLink(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const a = v.trim().toLowerCase();
+  const octets = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(a);
+  if (octets) {
+    const n = octets.slice(1).map(Number);
+    return n.every((x) => x <= 255) && n[0] !== 0 && n[0] < 224 ? a : null; // not 0.x (any), multicast or broadcast
+  }
+  if (a.length > 253 || !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/.test(a)) return null;
+  return /[a-z]/.test(a.slice(a.lastIndexOf('.') + 1)) ? a : null; // a name ends in a letter; digits only is a bad IP
+}
+
+// the link on the config, in place: STACK_LINK (make-secrets' cert name, studio's HostList.link, link.yml's bind) and
+// the compose file that opens the two ports; off (null) removes both
+const LINK_FILE = 'deploy/compose/link.yml';
+function applyLink(cfg: Cfg, link: string | null | undefined) {
+  const a = validLink(link);
+  cfg.composeFiles = cfg.composeFiles.filter((f) => f !== LINK_FILE);
+  if (a) {
+    cfg.composeEnv.STACK_LINK = a;
+    cfg.composeEnv.STACK_LINK_BIND = '127.0.0.1'; // in the VM the address does not exist: main.ts forwards it (forward.ts)
+    cfg.composeFiles.push(LINK_FILE);
+  } else (delete cfg.composeEnv.STACK_LINK, delete cfg.composeEnv.STACK_LINK_BIND);
+  return cfg;
+}
+
 // 2c: the first port another app holds, with its name and the next free port to suggest; null when all are free.
 // holder(port) -> null (free) | {name, ours}: one our own VM or runners hold is free for this check
 export type Holder = { name: string | null; ours: boolean } | null;
@@ -181,6 +210,20 @@ function trustsCert(host: string, presented: string, ours: string | null, studio
   }
 }
 
+// plan 85 (open point 14): what the studio window's page may have. Electron grants every permission unless a handler
+// says otherwise; the studio gets only what it uses: the mic (audio, never the camera) for the Mixer's Record, the
+// clipboard (Copy, Paste) and fullscreen; every other origin and permission is denied. origin: the requester's
+const STUDIO_PERMISSIONS = ['clipboard-sanitized-write', 'clipboard-read', 'fullscreen'];
+function allowsPermission(permission: string, origin: string, studioUrl: string, mediaTypes?: string[]): boolean {
+  let ours = false;
+  try {
+    ours = new URL(origin).origin === new URL(studioUrl).origin;
+  } catch {} // not a URL
+  if (!ours) return false;
+  if (permission === 'media') return !!mediaTypes?.length && mediaTypes.every((t) => t === 'audio');
+  return STUDIO_PERMISSIONS.includes(permission);
+}
+
 // colima start's arguments: vz, Docker, ports forwarded on 127.0.0.1 only (Lima's default; no --network-address). On
 // a stopped VM Colima 0.10 applies new --cpu and --memory, grows the disk to --disk and ignores a smaller one
 const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
@@ -188,4 +231,4 @@ const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
   '--cpu', `${cpus}`, '--memory', `${memoryGB}`, '--disk', `${diskGB}`, '--mount-type', 'virtiofs',
 ];
 
-export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, portClash, lsofHolder, missingVolume, httpUrl, trustsCert };
+export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, validLink, applyLink, portClash, lsofHolder, missingVolume, httpUrl, trustsCert, allowsPermission };

@@ -91,7 +91,7 @@ func FrameAt(d Doc, t float64, lufs map[string]float64) Frame {
 				continue
 			}
 			into := t - c.At
-			off := round(c.In + into)
+			off := round(c.In + into/c.Ratio()) // API 1.174: a stretched clip's second of its take
 			ft.Clip, ft.TakeID, ft.OffsetS = &c.ID, &c.TakeID, &off
 			level := tr.GainDB
 			if lane := tr.Automation["volume"]; len(lane) > 0 {

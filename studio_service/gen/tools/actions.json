@@ -153,7 +153,7 @@
         "maximum": 500
        },
        "query": {
-        "description": "The target's URL params, each only on its route: / s (a session id), reuse (a take id), use (a take id) with w (a workflow id), the two always together; /gallery batch; /timeline t; /pipelines/{id} view studio; a row attempt; /models tab loras; /settings tab account, appearance, memory, assistant, pipelines, providers, plugins, users, hosts or keys (all but the first three are admins'); /admin tab hosts, keys or providers. To pick a workflow on Create, go to / and call switchTo there. /magic b (a board id).",
+        "description": "The target's URL params, each only on its route: / s (a session id), reuse (a take id), use (a take id) with w (a workflow id), the two always together; /gallery batch, group (session: grouped by session); /timeline t; /pipelines/{id} view studio; a row attempt; /models tab loras; /settings tab account, appearance, memory, assistant, pipelines, providers, plugins, users, hosts or keys (all but the first three are admins'); /admin tab hosts, keys or providers. To pick a workflow on Create, go to / and call switchTo there. /magic b (a board id); /mixer m (a mix id, from list_mixes).",
         "type": "object",
         "additionalProperties": {
          "type": "string",
@@ -170,7 +170,9 @@
           "view",
           "attempt",
           "tab",
-          "b"
+          "b",
+          "m",
+          "group"
          ]
         }
        }
@@ -418,12 +420,18 @@
      }
     },
     "newSession": {
-     "description": "Start a new session.",
+     "description": "Start a new session and open it (title: its name, a few words). Call it first, before change, when the user starts a new piece unrelated to the open session (a new song, film or idea), so its takes and settings do not land in that session; stay in the open session to iterate on what it holds.",
      "effect": "line",
      "input": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {}
+      "properties": {
+       "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+       }
+      }
      }
     },
     "renameWorkflow": {
@@ -3734,7 +3742,7 @@
      }
     },
     "filter": {
-     "description": "Filter takes; stack groups versions, group=name by name, stack_id opens one, place narrows to a project, board or batch.",
+     "description": "Filter takes; stack groups versions, group=name by name, group=session by session, stack_id opens one, place narrows to a project, board or batch.",
      "effect": "line",
      "input": {
       "type": "object",
@@ -3771,9 +3779,10 @@
        "group": {
         "enum": [
          "none",
-         "name"
+         "name",
+         "session"
         ],
-        "description": "the Stack names switch: takes whose names match as one item (API 1.139)"
+        "description": "View › Group: name = takes whose names match as one item (API 1.139); session = a heading per session (API 1.172)"
        },
        "stack_id": {
         "type": "string",
@@ -4111,6 +4120,36 @@
     "place.open": {
      "on": [
       "place"
+     ]
+    },
+    "session.open": {
+     "on": [
+      "session"
+     ]
+    },
+    "session.rename": {
+     "on": [
+      "session"
+     ]
+    },
+    "session.collapse": {
+     "on": [
+      "session"
+     ]
+    },
+    "session.collapse_all": {
+     "on": [
+      "session"
+     ]
+    },
+    "session.select_all": {
+     "on": [
+      "session"
+     ]
+    },
+    "session.delete": {
+     "on": [
+      "session"
      ]
     },
     "takes.add_to_timeline": {
@@ -6331,6 +6370,41 @@
     "ruler.snapping": {
      "on": [
       "ruler"
+     ]
+    },
+    "clip.stretch": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.original": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.version": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.delete_unused": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.stop": {
+     "on": [
+      "clip"
+     ]
+    },
+    "clip.stretch.retry": {
+     "on": [
+      "clip"
+     ]
+    },
+    "chip.key.*": {
+     "on": [
+      "chip"
      ]
     }
    }

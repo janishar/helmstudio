@@ -89,7 +89,7 @@ export type CreateCtx = {
     on: string,
   ) => { title: string; items: MenuEntry[]; load?: () => Promise<MenuEntry[]> } | null;
   setView: (v: "studio" | "graph") => void;
-  newSession: () => Promise<string>;
+  newSession: (title?: string) => Promise<string>;
   session?: S<"StudioSession">;
   takes: Take[];
   shownTake?: Take;
@@ -579,9 +579,12 @@ export function createTools(c: CreateCtx): ScreenSpec {
         c.setView(view === "graph" ? "graph" : "studio");
         return done(`Opened ${view === "graph" ? "Graph" : "Studio"} view`);
       },
-      newSession: async () => {
-        const id = await c.newSession();
-        return done("Started a new session", { result: { session_id: id } });
+      newSession: async ({ title } = {}) => {
+        const name = typeof title === "string" && title.trim() ? title.trim().slice(0, 80) : undefined;
+        const id = await c.newSession(name);
+        return done(name ? `Started a new session · ${name}` : "Started a new session", {
+          result: { session_id: id },
+        });
       },
       renameWorkflow: async ({ title }) => {
         if (!w || !own)

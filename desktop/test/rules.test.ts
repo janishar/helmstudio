@@ -149,3 +149,16 @@ test('row 34: the studio session trusts exactly the stack\'s cert, on the studio
   assert.equal(r.trustsCert('127.0.0.1', 'junk', A, url), false);
   assert.equal(r.trustsCert('127.0.0.1', A, 'junk', url), false);
 });
+
+test('plan 85: the studio gets the mic (audio only), the clipboard and fullscreen; nothing else, no other origin', () => {
+  const url = cfg.studioUrl;
+  const page = new URL('/mixer', url).toString();
+  assert.equal(r.allowsPermission('media', page, url, ['audio']), true);
+  assert.equal(r.allowsPermission('media', page, url, ['audio', 'video']), false);
+  assert.equal(r.allowsPermission('media', page, url, ['video']), false);
+  assert.equal(r.allowsPermission('media', page, url, []), false);
+  assert.equal(r.allowsPermission('media', 'https://evil.example/', url, ['audio']), false);
+  for (const p of ['clipboard-sanitized-write', 'clipboard-read', 'fullscreen']) assert.equal(r.allowsPermission(p, page, url), true, p);
+  for (const p of ['geolocation', 'notifications', 'midi', 'openExternal', 'display-capture']) assert.equal(r.allowsPermission(p, page, url), false, p);
+  assert.equal(r.allowsPermission('fullscreen', 'not a url', url), false);
+});

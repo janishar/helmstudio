@@ -359,17 +359,11 @@ func dropStaleFrames(d magic.Doc, seconds func(string) (float64, bool)) {
 	}
 }
 
-// usedKeys are the keys every clip and block of the caller plays a fill with, by original (Delete unused keeps them).
+// usedFills are the fill versions every clip and block of the caller plays (set.ready of its original and key, as
+// show and export resolve it), by take id with how many play it; Delete unused keeps only these.
 // ponytail: reads every live sequence and board of the caller; a used-fills table if that grows slow.
-func usedKeys(ctx context.Context, tx pgx.Tx, ownerID string) (map[string][]gallerydto.FillKey, error) {
-	out := map[string][]gallerydto.FillKey{}
-	add := func(wants []fillWant) {
-		for _, w := range wants {
-			if w.key.Model != "" {
-				out[w.orig] = append(out[w.orig], w.key)
-			}
-		}
-	}
+func usedFills(ctx context.Context, tx pgx.Tx, ownerID string) (map[string]int, error) {
+	var wants []fillWant
 	docs, err := collect[json.RawMessage](ctx, tx, `SELECT doc FROM timelines WHERE deleted_at IS NULL
 		AND doc::text ~ '"frames": ?"'`)
 	if err != nil {
@@ -378,7 +372,7 @@ func usedKeys(ctx context.Context, tx pgx.Tx, ownerID string) (map[string][]gall
 	for _, raw := range docs {
 		var d timeline.Doc
 		if json.Unmarshal(raw, &d) == nil {
-			add(timelineWants(d, nil)) // stored documents are normalized: frames is only on slowed video clips
+			wants = append(wants, timelineWants(d, nil)...) // stored documents are normalized: frames is only on slowed video clips
 		}
 	}
 	boards, err := collect[json.RawMessage](ctx, tx, `SELECT doc FROM magic_boards WHERE deleted_at IS NULL
@@ -395,14 +389,38 @@ func usedKeys(ctx context.Context, tx pgx.Tx, ownerID string) (map[string][]gall
 		if err != nil {
 			return nil, err
 		}
-		add(boardWants(d, secs))
+		wants = append(wants, boardWants(d, secs)...)
 	}
-	return out, nil
+	var origs []string
+	for _, w := range wants {
+		if w.key.Model != "" && !slices.Contains(origs, w.orig) {
+			origs = append(origs, w.orig)
+		}
+	}
+	set, err := readFills(ctx, tx, origs)
+	if err != nil {
+		return nil, err
+	}
+	return set.played(wants), nil
+}
+
+// played counts, by take id, the ready versions wants play (set.ready of each slowed want).
+func (set fillSet) played(wants []fillWant) map[string]int {
+	out := map[string]int{}
+	for _, w := range wants {
+		if t := set.ready(w.orig, w.key); w.key.Model != "" && t != nil {
+			out[t.id]++
+		}
+	}
+	return out
 }
 
 // fillsOf answers each want's fill versions (every ready version of its original, newest first) and its own run
-// while it waits, runs or failed; with the ready versions' ids.
-func fillsOf(set fillSet, wants []fillWant, used map[string][]gallerydto.FillKey) (map[string][]dto.SlowmoFill, []string) {
+// while it waits, runs or failed; with the ready versions' ids. An open run of its key is listed (first, current) even
+// over a ready version of that key (a new version forced by the fill route or a run), so the shot and the clip show
+// it loading whatever started it; the ready one stays current too (it plays until the new one lands). A failed run
+// shows only when no ready version of its key exists.
+func fillsOf(set fillSet, wants []fillWant, used map[string]int) (map[string][]dto.SlowmoFill, []string) {
 	out, ids := map[string][]dto.SlowmoFill{}, []string{}
 	for _, w := range wants {
 		list := []dto.SlowmoFill{}
@@ -417,18 +435,16 @@ func fillsOf(set fillSet, wants []fillWant, used map[string][]gallerydto.FillKey
 				f.RunID = &t.runID
 			}
 			f.Current = current != nil && current.id == t.id
-			for _, k := range used[w.orig] {
-				if k.Same(t.key) {
-					f.Uses++
-				}
-			}
+			f.Uses = used[t.id]
 			f.Used = f.Uses > 0
 			list = append(list, f)
 			if !slices.Contains(ids, t.id) {
 				ids = append(ids, t.id)
 			}
 		}
-		if r := set.run(w.orig, w.key); w.key.Model != "" && current == nil && r != nil {
+		r := set.run(w.orig, w.key)
+		landed := r != nil && slices.ContainsFunc(set.takes[w.orig], func(t fillTake) bool { return t.runID == r.id })
+		if w.key.Model != "" && r != nil && !landed && (current == nil || r.status != "failed") { // landed: its take is listed
 			f := slowmoFill(r.key)
 			f.RunID, f.State, f.Progress, f.Error, f.Current = &r.id, map[string]string{"queued": "waiting"}[r.status], r.progress, r.err, true
 			if f.State == "" {
@@ -469,9 +485,9 @@ func fillsAnswer[T any](ctx context.Context, tx pgx.Tx, ownerID string, wants []
 	if err != nil {
 		return nil, nil, err
 	}
-	used := map[string][]gallerydto.FillKey{}
+	used := map[string]int{}
 	if len(set.takes) > 0 {
-		if used, err = usedKeys(ctx, tx, ownerID); err != nil {
+		if used, err = usedFills(ctx, tx, ownerID); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -614,6 +630,9 @@ func (s *Service) startBoardFills(ctx context.Context, tx pgx.Tx, caller common.
 // no other ready version of its key goes back to its original (fillReset). An original: its fill versions go with it
 // (no clip can play them once it is gone).
 func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID string) error {
+	if err := deleteStretchesOf(ctx, tx, takeID); err != nil { // API 1.174: a source's Mixer stretch versions go too
+		return err
+	}
 	var wid string
 	var raw []byte
 	if err := tx.QueryRow(ctx, `SELECT coalesce(made_with->>'workflow_id', ''), made_with FROM takes WHERE id = $1`,
@@ -621,10 +640,7 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 		return err
 	}
 	if !slices.Contains(gallery.FillWorkflows, wid) {
-		_, err := tx.Exec(ctx, `WITH gone AS (UPDATE takes SET deleted_at = clock_timestamp() WHERE deleted_at IS NULL
-			AND made_with->>'workflow_id' = ANY($1) AND made_with->'inputs'->'fill.source'->>'take_id' = $2 RETURNING id)
-			DELETE FROM run_outputs WHERE take_id IN (SELECT id FROM gone)`, gallery.FillWorkflows, takeID)
-		return err
+		return deleteFillsOf(ctx, tx, takeID)
 	}
 	var made gallerydto.MadeWith
 	_ = json.Unmarshal(raw, &made)
@@ -637,6 +653,14 @@ func (s *Service) FillDeleted(ctx context.Context, tx pgx.Tx, ownerID, takeID st
 		return err
 	}
 	return fillReset(ctx, tx, ownerID, orig, key, "slow-mo deleted")
+}
+
+// deleteFillsOf soft-deletes every fill version of the original takeID (and their run output rows).
+func deleteFillsOf(ctx context.Context, tx pgx.Tx, takeID string) error {
+	_, err := tx.Exec(ctx, `WITH gone AS (UPDATE takes SET deleted_at = clock_timestamp() WHERE deleted_at IS NULL
+		AND made_with->>'workflow_id' = ANY($1) AND made_with->'inputs'->'fill.source'->>'take_id' = $2 RETURNING id)
+		DELETE FROM run_outputs WHERE take_id IN (SELECT id FROM gone)`, gallery.FillWorkflows, takeID)
+	return err
 }
 
 // fillCancelled is cancelRun's hook: a fill run stopped puts the clips and blocks it rendered for back on their
@@ -733,16 +757,23 @@ func (s *Service) DeleteUnusedFills(ctx context.Context, caller common.Caller, t
 		if err != nil || len(set.takes[takeID]) == 0 {
 			return err
 		}
-		used, err := usedKeys(ctx, tx, caller.ID)
+		used, err := usedFills(ctx, tx, caller.ID)
 		if err != nil {
 			return err
 		}
 		for _, t := range set.takes[takeID] {
-			if slices.ContainsFunc(used[takeID], t.key.Same) {
+			if used[t.id] > 0 {
 				continue
 			}
-			if _, err := tx.Exec(ctx, `UPDATE takes SET deleted_at = clock_timestamp() WHERE id = $1`, t.id); err != nil {
+			// a sequence or board that holds the version itself as a clip's or block's take plays it too
+			tag, err := tx.Exec(ctx, `UPDATE takes SET deleted_at = clock_timestamp() WHERE id = $1
+				AND NOT EXISTS (SELECT 1 FROM timelines WHERE deleted_at IS NULL AND strpos(doc::text, $1::text) > 0)
+				AND NOT EXISTS (SELECT 1 FROM magic_boards WHERE deleted_at IS NULL AND strpos(doc::text, $1::text) > 0)`, t.id)
+			if err != nil {
 				return err
+			}
+			if tag.RowsAffected() == 0 {
+				continue
 			}
 			if _, err := tx.Exec(ctx, `DELETE FROM run_outputs WHERE take_id = $1`, t.id); err != nil {
 				return err

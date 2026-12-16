@@ -66,7 +66,20 @@ test.beforeAll(async ({ browser }) => {
   await signIn(page, user);
   // the user's first code shot, Brushtale: Recent's one style
   fake("POST", "/__script", {
-    [MODEL]: ["check", "finish"].map((tool) => ({ tool_calls: [{ tool, args: {} }], when: TOKEN })),
+    // the finish changes the page first: the writer's starter guard fails a shot left as the style's starter
+    [MODEL]: [
+      [{ tool: "check", args: {} }],
+      [
+        {
+          tool: "edit_file",
+          args: {
+            path: "index.html",
+            edits: [{ find: "</body>", replace: "<!-- the shot -->\n</body>" }],
+          },
+        },
+        { tool: "finish", args: {} },
+      ],
+    ].map((tool_calls) => ({ tool_calls, when: TOKEN })),
   });
   const r = await page.request.post("/api/v1/studio/code/shots", {
     data: {
@@ -114,7 +127,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(card).toContainText("Titles, openings, credits");
   await expect(inspector.locator(".cs-qr .q")).toHaveCount(5);
   await expect(inspector.locator(".cs-qr .q").nth(1)).toHaveAttribute("aria-label", "Brushtale");
-  await expect(inspector.getByRole("button", { name: "All 16" })).toBeVisible();
+  await expect(inspector.getByRole("button", { name: "All 17" })).toBeVisible();
   await page.screenshot({ path: `${SHOTS}/1-inspector.png` });
 
   // frame 2: Recent, then the built-in pack; ringed and focused on the chosen style, its loop playing
@@ -122,7 +135,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   const dlg = page.getByRole("dialog", { name: "Styles" });
   await expect(dlg.getByRole("heading", { level: 3 })).toHaveText([
     "Recent1",
-    "helmstudio · 1.1.016",
+    "helmstudio · 1.1.017",
   ]);
   await expect(ringed(page)).toHaveText("Cutline");
   await expect(dlg.locator(".cs-st.rg")).toBeFocused();
@@ -166,7 +179,7 @@ test("the Style card, the browser, search, 2D/3D, arrows and ↵, the menu, Esc"
   await expect(tabletop).toBeFocused();
 
   // frame 4: All opens it again; Esc: the menu, then the search, then the browser
-  await inspector.getByRole("button", { name: "All 16" }).click();
+  await inspector.getByRole("button", { name: "All 17" }).click();
   await page.keyboard.press("/");
   await page.keyboard.type("crank");
   await page.keyboard.press("ArrowDown");
@@ -212,10 +225,11 @@ test("an admin: off and unreadable packs, + Styles, Pack ›, and a chosen style
   await expect(dlg.getByRole("heading", { level: 3 })).toContainText(["Fake styles · 0.1.0off1"]);
   await expect(dlg.getByText("can't read")).toBeVisible();
   await expect(dlg.getByTitle("Settings › Plugins")).toContainText("+ Styles");
+  // scrolled first: a scroll closes an open menu
+  await dlg.locator(".pane").evaluate((el) => (el.scrollTop = el.scrollHeight));
   await dlg.getByTitle("Pack is off").click({ button: "right", force: true }); // aria-disabled: not usable, its menu still opens
   await admin.getByRole("menuitem", { name: "Pack" }).click();
   await expect(admin.getByRole("menuitem", { name: "Enable" })).toBeVisible();
-  await dlg.locator(".pane").evaluate((el) => (el.scrollTop = el.scrollHeight));
   await admin.screenshot({ path: `${SHOTS}/4-admin.png` });
   // Enable from the menu: Paper is usable; pick it, then Disable its pack from the card's menu
   await admin.getByRole("menuitem", { name: "Enable" }).click();

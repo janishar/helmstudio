@@ -453,6 +453,7 @@ export function FullScreen({
             sections={take.audio?.sections}
             space
             autoPlay
+            zoomKeys
           />
         </div>
       ) : (

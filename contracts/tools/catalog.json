@@ -1654,7 +1654,7 @@
        "set"
       ],
       "additionalProperties": false,
-      "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade and its version (take_id)",
+      "description": "clip: a clip's level and fades (0 or null takes one off); its crossfade, its version (take_id) and its stretch",
       "properties": {
        "op": {
         "const": "clip"
@@ -1722,6 +1722,33 @@
           "type": "string",
           "format": "uuid",
           "description": "another of its versions (show_mix versions)"
+         },
+         "stretch": {
+          "description": "its own length and pitch, rendered as a stretch version (show_mix stretches: running, ready, failed): ratio 0.5-2 = new length ÷ its own (the pitch kept), semitones -12..12 (the length kept), formants keeps a voice natural; fields absent are kept; {ratio 1, semitones 0} or null takes it off; the clip's end moves (refused when it then overlaps)",
+          "oneOf": [
+           {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+             "ratio": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+             },
+             "semitones": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+             },
+             "formants": {
+              "type": "boolean"
+             }
+            }
+           },
+           {
+            "type": "null"
+           }
+          ]
          }
         }
        }
@@ -1901,7 +1928,7 @@
        "set"
       ],
       "additionalProperties": false,
-      "description": "compressor: a track's compressor (Gentle, Vocal, Punch are values); null takes it off",
+      "description": "compressor: a track's or group's compressor (Gentle, Vocal, Punch are values); null takes it off; key: a sidechain (the kick ducks the bass)",
       "properties": {
        "op": {
         "const": "compressor"
@@ -1934,6 +1961,18 @@
             "type": "number",
             "minimum": 0,
             "maximum": 24
+           },
+           "key": {
+            "oneOf": [
+             {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,40}$"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "description": "the track or group whose pre-fader sound drives it (null: itself); not itself, no loop"
            }
           }
          },
@@ -3025,6 +3064,113 @@
     ]
    }
   },
+  "manage_hosts": {
+   "description": "Admin: add a machine (answers its one-time join command, shown once; no key), rename a host (its label), or remove an app-added machine (revokes its logins at once, after the user's Yes on the card). hosts lists them.",
+   "mcp_description": "Admin: add a machine (answers its one-time join command, shown once; no key), rename a host (its label), or remove an app-added machine (revokes its logins at once; the client asks first). hosts lists them.",
+   "surfaces": [
+    "assistant",
+    "mcp"
+   ],
+   "served_by": "studio",
+   "read_only": false,
+   "roles": [
+    "admin"
+   ],
+   "card": "delete",
+   "routes": [
+    "POST /v1/studio/admin/hosts",
+    "PATCH /v1/studio/admin/hosts/{host}",
+    "DELETE /v1/studio/admin/hosts/{host}"
+   ],
+   "input": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "action": {
+      "enum": [
+       "add",
+       "rename",
+       "remove"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,15}$",
+      "description": "add: the new machine's id (2-16 lower-case letters and digits, fixed for good; not mac or fake); rename, remove: the host"
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 40,
+      "description": "add, rename: the name shown for it; null clears it"
+     },
+     "machine": {
+      "enum": [
+       "nvidia",
+       "mac"
+      ],
+      "description": "add: nvidia (Linux or Windows WSL2) or mac (Apple Silicon)"
+     },
+     "link": {
+      "enum": [
+       "tunnel",
+       "direct"
+      ],
+      "description": "add: tunnel (the stack opens an SSH tunnel to it; needs ssh) or direct (it dials the stack's link address on the tailnet or LAN; needs a link set)"
+     },
+     "ssh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "target"
+      ],
+      "properties": {
+       "target": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._-]+@[A-Za-z0-9.:_-]+$",
+        "description": "user@address"
+       },
+       "port": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 65535,
+        "description": "default 22"
+       }
+      },
+      "description": "add with link tunnel: where the stack's machine reaches it by SSH"
+     }
+    },
+    "required": [
+     "action",
+     "name"
+    ]
+   },
+   "output": {
+    "oneOf": [
+     {
+      "$ref": "../openapi.yaml#/components/schemas/HostCommand"
+     },
+     {
+      "$ref": "../openapi.yaml#/components/schemas/HostLabel"
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "removed": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "removed"
+      ]
+     }
+    ]
+   },
+   "destructive": true
+  },
   "storage": {
    "description": "Disk use: your takes by kind (count, size); for an admin also every host's disks, models (biggest first, the drive each is on), caches, the app, the database, and when they were last measured (Settings › Storage measures).",
    "surfaces": [
@@ -3047,7 +3193,7 @@
    }
   },
   "search_takes": {
-   "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places); group=name lists name stacks, name_key one's members.",
+   "description": "Search your takes (the Gallery): words in the title, prompt, @elements, workflow or model; stack_id lists a take's versions; place a project's, board's or batch's (list_places); group=name lists name stacks, name_key one's members; group=session lists takes by session, with groups.",
    "surfaces": [
     "assistant",
     "mcp"
@@ -3102,9 +3248,10 @@
      "group": {
       "enum": [
        "none",
-       "name"
+       "name",
+       "session"
       ],
-      "description": "name (API 1.139) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); none (default) groups nothing"
+      "description": "name (API 1.139) = one item per name stack: takes whose titles match once their version or take marker is removed (contracts/README.md, Name stacks); session (API 1.172) = takes ordered by session, newest session first, no session last, with groups [{session_id, title, place, count}] (contracts/README.md, Session groups); none (default) groups nothing"
      },
      "name_key": {
       "type": "string",
@@ -6337,7 +6484,7 @@
        "gallery",
        "download"
       ],
-      "description": "from 1.171, Save to: gallery (absent) keeps a take; download: the file only, no take kept (the job's url, about an hour). helm mcp only, with out (the file saved there); the Assistant takes gallery only"
+      "description": "from 1.171, Save to: gallery (absent) keeps a take; download: the file only, no take kept (the job's url, about an hour; its upscales deleted, the clips back on their takes). helm mcp only, with out (the file saved there); the Assistant takes gallery only"
      },
      "out": {
       "type": "string",
@@ -8270,8 +8417,8 @@
    }
   },
   "delete_take": {
-   "description": "Delete a take from your gallery. Cannot be undone. A slow-mo fill version: the clips playing it go back to their original. unused_fills with an original: every fill version of it no clip or block plays (the one in use and the original kept).",
-   "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone. unused_fills with an original: its fill versions no clip or block plays.",
+   "description": "Delete a take from your gallery. Cannot be undone. A slow-mo fill version: its clips go back to their original. unused_fills (an original): its fill versions nothing plays; unused_stretches (a source): its Mixer stretch versions no clip plays.",
+   "mcp_description": "Delete a take from your gallery. No card over MCP: it deletes at once (the client asks before the call). Cannot be undone. unused_fills with an original: its fill versions no clip or block plays. unused_stretches with a source: its Mixer stretch versions no clip plays.",
    "surfaces": [
     "assistant",
     "mcp"
@@ -8282,7 +8429,8 @@
    "card": "delete",
    "routes": [
     "DELETE /v1/studio/takes/{take_id}",
-    "DELETE /v1/studio/takes/{take_id}/fills"
+    "DELETE /v1/studio/takes/{take_id}/fills",
+    "DELETE /v1/studio/takes/{take_id}/stretches"
    ],
    "input": {
     "type": "object",
@@ -8296,6 +8444,10 @@
      "unused_fills": {
       "type": "boolean",
       "description": "from 1.168: take_id is an original: delete its slow-mo fill versions no clip or block plays, not the take"
+     },
+     "unused_stretches": {
+      "type": "boolean",
+      "description": "from 1.174: take_id is a source: delete its Mixer stretch versions no clip of any mix plays, not the take"
      }
     },
     "required": [
@@ -8316,12 +8468,12 @@
         "minimum": 0
        }
       ],
-      "description": "the take's title, or with unused_fills how many went"
+      "description": "the take's title, or with unused_fills or unused_stretches how many went"
      },
      "bytes": {
       "type": "integer",
       "minimum": 0,
-      "description": "unused_fills: what went"
+      "description": "unused_fills or unused_stretches: what went"
      }
     },
     "required": [
@@ -10194,7 +10346,7 @@
    }
   },
   "show_mix": {
-   "description": "One mix: revision, length, every track with its clips, strip (gain, pan, mute, solo), effects, sends, output and automation, the buses (FX buses and groups), the master, sections, bpm, and its takes (title, seconds); from 1.155 versions (a clip take's versions) and regens (running or failed).",
+   "description": "One mix: revision, length, tracks with clips (a clip's stretch), strips (gain, pan, mute, solo), effects (a compressor's key), sends, output, automation, buses, master, sections, bpm, takes; versions, regens, and stretches (each stretch version running, ready or failed).",
    "surfaces": [
     "assistant",
     "mcp"

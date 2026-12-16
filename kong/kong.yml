@@ -72,3 +72,15 @@ services:
               verification_urls: [http://auth:8080/verify/apikey]
               timeout_ms: 2000
               bypass_paths: ['^/']
+
+  # plan 83: the direct link's NATS (deploy/compose/link.yml): a TLS stream listener (KONG_STREAM_LISTEN <addr>:4443
+  # ssl, the stack's cert) that ends TLS and forwards to NATS's client port on the compose network; matched by port (a
+  # client dialing an IP sends no SNI). Unused while no stream listener is set (every other stack).
+  - name: nats-link
+    protocol: tcp
+    host: nats
+    port: 4222
+    routes:
+      - name: nats-link
+        protocols: [tls]
+        destinations: [{port: 4443}]

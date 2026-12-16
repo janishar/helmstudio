@@ -125,34 +125,36 @@ type Model struct {
 
 // Take is one item of the caller's gallery: signed links only, never the key.
 type Take struct {
-	ID          string     `json:"id"`
-	Kind        string     `json:"kind"`
-	Source      string     `json:"source"`
-	Title       string     `json:"title"`
-	URL         string     `json:"url"`
-	ThumbURL    string     `json:"thumb_url"`
-	ContentType string     `json:"content_type"`
-	Width       *int       `json:"width"`
-	Height      *int       `json:"height"`
-	Bytes       int64      `json:"bytes"`
-	CreatedAt   time.Time  `json:"created_at"`
-	Starred     bool       `json:"starred"`
-	SessionID   *string    `json:"session_id"`
-	RunID       *string    `json:"run_id"`
-	MadeWith    *MadeWith  `json:"made_with"`
-	Parents     []string   `json:"parents"`
-	Children    *[]TakeRef `json:"children,omitempty"` // only GET /takes/{id}
-	BatchID     *string    `json:"batch_id,omitempty"`
-	StackID     string     `json:"stack_id"`          // API 1.126 (contracts/README.md, Stacks)
-	Stack       *TakeStack `json:"stack,omitempty"`   // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
-	Place       *TakePlace `json:"place,omitempty"`   // API 1.126 (contracts/README.md, Places)
-	Code        *TakeCode  `json:"code,omitempty"`    // API 1.137: a code shot's style, writer and tokens
-	FillOf      *string    `json:"fill_of,omitempty"` // API 1.168: a Slow-mo fill version's original
-	Fill        *FillKey   `json:"fill,omitempty"`    // API 1.168: its span, model, frames and fps
-	Format      string     `json:"format,omitempty"`  // API 1.153, kind image: svg for an SVG take; absent = png
-	Svg         *TakeSvg   `json:"svg,omitempty"`     // API 1.153, format svg only: its .svg, signed
-	Score       *TakeScore `json:"score,omitempty"`   // API 1.162, a YuE2 take with a score: its .abc, signed
-	Video       *VideoInfo `json:"video,omitempty"`   // kind video only
+	ID          string      `json:"id"`
+	Kind        string      `json:"kind"`
+	Source      string      `json:"source"`
+	Title       string      `json:"title"`
+	URL         string      `json:"url"`
+	ThumbURL    string      `json:"thumb_url"`
+	ContentType string      `json:"content_type"`
+	Width       *int        `json:"width"`
+	Height      *int        `json:"height"`
+	Bytes       int64       `json:"bytes"`
+	CreatedAt   time.Time   `json:"created_at"`
+	Starred     bool        `json:"starred"`
+	SessionID   *string     `json:"session_id"`
+	RunID       *string     `json:"run_id"`
+	MadeWith    *MadeWith   `json:"made_with"`
+	Parents     []string    `json:"parents"`
+	Children    *[]TakeRef  `json:"children,omitempty"` // only GET /takes/{id}
+	BatchID     *string     `json:"batch_id,omitempty"`
+	StackID     string      `json:"stack_id"`             // API 1.126 (contracts/README.md, Stacks)
+	Stack       *TakeStack  `json:"stack,omitempty"`      // API 1.126: only on the items of GET /takes?stack=true (1.139: or group=name)
+	Place       *TakePlace  `json:"place,omitempty"`      // API 1.126 (contracts/README.md, Places)
+	Code        *TakeCode   `json:"code,omitempty"`       // API 1.137: a code shot's style, writer and tokens
+	FillOf      *string     `json:"fill_of,omitempty"`    // API 1.168: a Slow-mo fill version's original
+	Fill        *FillKey    `json:"fill,omitempty"`       // API 1.168: its span, model, frames and fps
+	StretchOf   *string     `json:"stretch_of,omitempty"` // API 1.174: a Mixer stretch version's source take
+	Stretch     *StretchKey `json:"stretch,omitempty"`    // API 1.174: the ratio, semitones and formants it was made with
+	Format      string      `json:"format,omitempty"`     // API 1.153, kind image: svg for an SVG take; absent = png
+	Svg         *TakeSvg    `json:"svg,omitempty"`        // API 1.153, format svg only: its .svg, signed
+	Score       *TakeScore  `json:"score,omitempty"`      // API 1.162, a YuE2 take with a score: its .abc, signed
+	Video       *VideoInfo  `json:"video,omitempty"`      // kind video only
 	// only GET /takes/{id}: the judge decisions that weighed it, newest first (API 1.14)
 	Decisions *[]TakeDecision `json:"decisions,omitempty"`
 	// only GET /takes/{id}, a video or audio take: its facts (API 1.104, openapi TakeFacts); null until made
@@ -393,8 +395,18 @@ func (b *TakeUse) Validate() string {
 
 // TakePage is a page of takes, newest first.
 type TakePage struct {
-	Takes      []Take  `json:"takes"`
-	NextCursor *string `json:"next_cursor"`
+	Takes      []Take       `json:"takes"`
+	NextCursor *string      `json:"next_cursor"`
+	Groups     *[]TakeGroup `json:"groups,omitempty"` // API 1.172: on every group=session page (maybe []), else absent
+}
+
+// TakeGroup is a session in a page of GET /takes?group=session (API 1.172; contracts/README.md, Session groups): nil
+// SessionID is the takes with no session.
+type TakeGroup struct {
+	SessionID *string    `json:"session_id"`
+	Title     string     `json:"title"`
+	Place     *TakePlace `json:"place"`
+	Count     int        `json:"count"`
 }
 
 // TakeReuse is the settings that made a take, as a RunRequest.
@@ -605,6 +617,19 @@ type TakeCode struct {
 	Tokens int     `json:"tokens"`
 	RunID  string  `json:"run_id"`
 	Sound  *string `json:"sound,omitempty"` // plan 59 phase 6: music or music_effects (absent: off)
+}
+
+// StretchKey is a Mixer stretch version's key (MixStretch, API 1.174).
+type StretchKey struct {
+	Ratio     float64 `json:"ratio"`
+	Semitones float64 `json:"semitones"`
+	Formants  bool    `json:"formants"`
+}
+
+// StretchOf is a takes row's stretch column: the source and the key (API 1.174).
+type StretchOf struct {
+	Of string `json:"of"`
+	StretchKey
 }
 
 // FillKey is a Slow-mo fill version's key (API 1.168, openapi FillKey): the span in..out of its original rendered to

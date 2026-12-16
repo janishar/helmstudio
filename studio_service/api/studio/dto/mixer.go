@@ -27,12 +27,14 @@ type Mix struct {
 	Takes     map[string]MixTake `json:"takes"`
 	// API 1.155 (plan 66): a clip take's versions (oldest first; only with more than itself) and the regenerates
 	// running or failed
-	Versions  map[string][]string `json:"versions,omitempty"`
-	Regens    []MixRegen          `json:"regens"`
-	CanUndo   bool                `json:"can_undo"`
-	CanRedo   bool                `json:"can_redo"`
-	CreatedAt time.Time           `json:"created_at"`
-	UpdatedAt time.Time           `json:"updated_at"`
+	Versions map[string][]string `json:"versions,omitempty"`
+	Regens   []MixRegen          `json:"regens"`
+	// API 1.174: one per distinct stretch its clips want, in clip order (always sent)
+	Stretches []MixStretchState `json:"stretches"`
+	CanUndo   bool              `json:"can_undo"`
+	CanRedo   bool              `json:"can_redo"`
+	CreatedAt time.Time         `json:"created_at"`
+	UpdatedAt time.Time         `json:"updated_at"`
 }
 
 // MixRegenerate is POST /mixer/mixes/{id}/regenerate (API 1.155, plan 66).
@@ -119,6 +121,32 @@ type MixRegen struct {
 	Error     *string   `json:"error,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	Model     string    `json:"-"` // the model it runs (the Assistant's card): an ACE-Step variant or yue2
+}
+
+// MixStretchState is one stretch version a clip of the mix wants, as it goes (API 1.174).
+type MixStretchState struct {
+	TakeID    string  `json:"take_id"`
+	Ratio     float64 `json:"ratio"`
+	Semitones float64 `json:"semitones"`
+	Formants  bool    `json:"formants"`
+	State     string  `json:"state"` // running | ready | failed
+	Progress  float64 `json:"progress"`
+	VersionID *string `json:"version_id,omitempty"`
+	JobID     *string `json:"job_id,omitempty"`
+	Error     *string `json:"error,omitempty"`
+}
+
+// MixStretchStart is POST /mixer/mixes/{id}/stretch (API 1.174).
+type MixStretchStart struct {
+	Clip string `json:"clip"`
+}
+
+// Validate requires the clip.
+func (b *MixStretchStart) Validate() string {
+	if b.Clip == "" {
+		return "clip is required"
+	}
+	return ""
 }
 
 // MixTake is a take the document names, as the mixer reads it.

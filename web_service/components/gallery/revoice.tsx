@@ -8,6 +8,7 @@
 // …/revoice) with its estimate. Then the steps from the run's phases, Stop; the new take next to the original, A / B
 // in step, the sync line from its report. Phase 2: a span drawn on a speaker's strip by dragging, its edges moved
 // (that speaker's `spans` sent), and Speakers under More (Auto, 1 to 8: a new scan with `max_speakers`).
+import { useHostLabel } from "@/components/create/memory-chip";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Check, Mic, Pause, Play, Square, TriangleAlert } from "lucide-react";
 import { openMenu, type Item } from "@/components/context-menu";
@@ -1141,6 +1142,7 @@ function Running({
   onAgain: () => void;
   onClose: () => void;
 }) {
+  const hostLabel = useHostLabel();
   const left = run.progress?.eta_s;
   return (
     <>
@@ -1153,7 +1155,9 @@ function Running({
           />
         </span>
         <span className="mfoot-st">
-          {[left ? `${Math.round(left)} s left` : "", run.host ?? ""].filter(Boolean).join(" · ")}
+          {[left ? `${Math.round(left)} s left` : "", run.host ? hostLabel(run.host) : ""]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
         <span className="grow" />
         {error ? (

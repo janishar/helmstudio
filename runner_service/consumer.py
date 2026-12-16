@@ -182,7 +182,7 @@ class Consumer:
                                                                     "height": meta["height"], "bytes": len(png)}}  # fmt: skip
                     ctype = CONTENT_TYPES.get(ext) or mimetypes.types_map[f".{ext}"]
                     if isinstance(body, Path):  # API 1.136: a file on disk (a code shot), streamed in parts
-                        sizes.append((await self.store.upload(key, body, ctype))[0])
+                        sizes.append((await self.store.upload(key, body, ctype, stop=lambda: self.cancel_requested))[0])
                     else:
                         await self.store.put(key, body, ctype)
 

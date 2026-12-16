@@ -103,12 +103,20 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/takes/:id/speakers", c.getSpeakersHandler) // API 1.122: Revoice
 	group.POST("/takes/:id/speakers", c.findSpeakersHandler)
 	group.POST("/takes/:id/revoice", c.revoiceHandler)
-	group.POST("/takes/:id/upscale", c.upscaleHandler)           // API 1.124: Upscale
-	group.POST("/takes/:id/fill", c.fillHandler)                 // API 1.168: Slow-mo
-	group.DELETE("/takes/:id/fills", c.deleteUnusedFillsHandler) // API 1.168: Delete unused
-	group.POST("/takes/:id/stems", c.stemsHandler)               // API 1.150: Split stems
-	group.GET("/takes/:id/score", c.getScoreHandler)             // API 1.162: a YuE2 take's score
-	group.POST("/takes/:id/score", c.scoreHandler)               // API 1.162: render an edited score
+	group.POST("/takes/:id/upscale", c.upscaleHandler)            // API 1.124: Upscale
+	group.POST("/takes/:id/fill", c.fillHandler)                  // API 1.168: Slow-mo
+	group.DELETE("/takes/:id/fills", c.deleteUnusedFillsHandler)  // API 1.168: Delete unused
+	group.DELETE("/takes/:id/stretches", func(ctx *gin.Context) { // API 1.174: the Mixer's stretch versions, Delete unused
+		if ctx.Query("unused") != "true" {
+			sendError(ctx, network.NewUnprocessableError("unused=true only", nil))
+			return
+		}
+		out, err := c.service.DeleteUnusedStretches(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("id"))
+		reply(ctx, http.StatusOK, out, err)
+	})
+	group.POST("/takes/:id/stems", c.stemsHandler)   // API 1.150: Split stems
+	group.GET("/takes/:id/score", c.getScoreHandler) // API 1.162: a YuE2 take's score
+	group.POST("/takes/:id/score", c.scoreHandler)   // API 1.162: render an edited score
 	group.GET("/batches/:id/chat", c.getChatHandler)
 	group.POST("/batches/:id/chat", c.postChatHandler)
 	group.GET("/model-sources", c.modelSourcesHandler)
@@ -147,6 +155,10 @@ func (c *controller) MountRoutes(group *gin.RouterGroup) {
 	group.GET("/admin/model-jobs", c.listModelJobsHandler)
 	group.GET("/admin/model-jobs/:job_id", c.getModelJobHandler)
 	group.POST("/admin/model-jobs/:job_id/cancel", c.cancelModelJobHandler)
+	group.POST("/admin/hosts", c.addHostHandler)                   // API 1.173
+	group.POST("/admin/hosts/:host/command", c.hostCommandHandler) // API 1.173
+	group.PATCH("/admin/hosts/:host", c.labelHostHandler)          // API 1.173
+	group.DELETE("/admin/hosts/:host", c.removeHostHandler)        // API 1.173
 	group.POST("/admin/hosts/:host/unload", c.adminUnloadHandler)
 	group.PUT("/admin/hosts/:host/settings", c.putHostSettingsHandler)
 	group.PUT("/admin/hosts/:host/pins", c.putHostPinsHandler)
@@ -1490,4 +1502,45 @@ func (c *controller) putHostPinsHandler(ctx *gin.Context) {
 		out, err = c.service.PutHostPins(ctx.Request.Context(), caller, ctx.Param("host"), body)
 	}
 	reply(ctx, http.StatusOK, out, err)
+}
+
+// addHostHandler: POST /admin/hosts (API 1.173) — 201.
+func (c *controller) addHostHandler(ctx *gin.Context) {
+	caller, body, err := adminBody[dto.HostAdd](ctx)
+	var out dto.HostCommand
+	if err == nil {
+		out, err = c.service.AddHost(ctx.Request.Context(), caller, body)
+	}
+	reply(ctx, http.StatusCreated, out, err)
+}
+
+// hostCommandHandler: POST /admin/hosts/{host}/command (API 1.173) — 201; the body is optional.
+func (c *controller) hostCommandHandler(ctx *gin.Context) {
+	caller := common.MustCaller(ctx)
+	body, err := &dto.HostCommandPost{}, error(nil)
+	if !caller.IsAdmin() {
+		err = errAdmin
+	} else if ctx.Request.ContentLength != 0 {
+		body, err = strictBody[dto.HostCommandPost](ctx, false)
+	}
+	var out dto.HostCommand
+	if err == nil {
+		out, err = c.service.HostCommand(ctx.Request.Context(), caller, ctx.Param("host"), body)
+	}
+	reply(ctx, http.StatusCreated, out, err)
+}
+
+// labelHostHandler: PATCH /admin/hosts/{host} (API 1.173).
+func (c *controller) labelHostHandler(ctx *gin.Context) {
+	caller, body, err := adminBody[dto.HostLabelPut](ctx)
+	var out dto.HostLabel
+	if err == nil {
+		out, err = c.service.LabelHost(ctx.Request.Context(), caller, ctx.Param("host"), body)
+	}
+	reply(ctx, http.StatusOK, out, err)
+}
+
+// removeHostHandler: DELETE /admin/hosts/{host} (API 1.173) — 204.
+func (c *controller) removeHostHandler(ctx *gin.Context) {
+	noContent(ctx, c.service.RemoveHost(ctx.Request.Context(), common.MustCaller(ctx), ctx.Param("host")))
 }

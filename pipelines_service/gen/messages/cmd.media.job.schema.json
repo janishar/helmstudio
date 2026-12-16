@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://helmstudio.local/contracts/messages/cmd.media.job.schema.json",
-  "title": "studio → a runner: one media job (a sequence's export, a video take's frame, from 1.48 thumbnails, from 1.79 a mux, from 1.82 a bake, from 1.131 an audio file, or from 1.149 a mix)",
-  "description": "From API 1.17 (contracts/README.md, Timeline: media jobs). Subject cmd.media.<host>.<env> (stream CMD, work queue; durable media-<host>-<env>, max_ack_pending 1, ack wait 60 s), Nats-Msg-Id <job_id>:1. `owner_id` = the user. Sent at once to the env studio chose (one whose hosts key has `media`). The runner works on it in a worker apart from runs and model jobs (ffmpeg on CPU or the media engine: no model, no GPU memory, no admission; it never counts as holding weights), sends `+WIP` every 10 s, checks KV `cancels` key <job_id> before it starts and at least every 2 s, publishes evt.media.status running, evt.media.progress, then one terminal status, waits for its ack, then acks the command. A redelivery starts over. From 1.79 a mux (contracts/README.md, Music and sound: Save with the video): the video's picture copied (H.264), the sound encoded as AAC 48 kHz stereo, cut or padded with silence to the video's length. Never bytes or URLs: inputs are object keys under u/<owner_id>/, outputs go under output_prefix. From 1.82 a bake (contracts/README.md, Magic: Send to Timeline): a short clip studio's graph renders from one or two takes (a Magic send's fade, wipe or dissolve between two shots, a lane's fade in or out, a shot's effects), conformed and verified as an export is. From 1.131 an audio job (contracts/README.md, Audio downloads): one audio take as audio.mp3 (libmp3lame, 320 kbps CBR) or audio.wav (16-bit PCM), its sample rate and channels kept. From 1.149 a mix (contracts/README.md, Mixer: render): studio's graphs of one mix revision, one per output file (the mix, its master, each track's stem), each rendered to a 48 kHz stereo 16-bit WAV; a master's graph holds `{match}` and `{loudness}`, which the runner fills (README).",
+  "title": "studio → a runner: one media job (a sequence's export, a video take's frame, from 1.48 thumbnails, from 1.79 a mux, from 1.82 a bake, from 1.131 an audio file, from 1.149 a mix, or from 1.174 a stretch)",
+  "description": "From API 1.17 (contracts/README.md, Timeline: media jobs). Subject cmd.media.<host>.<env> (stream CMD, work queue; durable media-<host>-<env>, max_ack_pending 1, ack wait 60 s), Nats-Msg-Id <job_id>:1. `owner_id` = the user. Sent at once to the env studio chose (one whose hosts key has `media`). The runner works on it in a worker apart from runs and model jobs (ffmpeg on CPU or the media engine: no model, no GPU memory, no admission; it never counts as holding weights), sends `+WIP` every 10 s, checks KV `cancels` key <job_id> before it starts and at least every 2 s, publishes evt.media.status running, evt.media.progress, then one terminal status, waits for its ack, then acks the command. A redelivery starts over. From 1.79 a mux (contracts/README.md, Music and sound: Save with the video): the video's picture copied (H.264), the sound encoded as AAC 48 kHz stereo, cut or padded with silence to the video's length. Never bytes or URLs: inputs are object keys under u/<owner_id>/, outputs go under output_prefix. From 1.82 a bake (contracts/README.md, Magic: Send to Timeline): a short clip studio's graph renders from one or two takes (a Magic send's fade, wipe or dissolve between two shots, a lane's fade in or out, a shot's effects), conformed and verified as an export is. From 1.131 an audio job (contracts/README.md, Audio downloads): one audio take as audio.mp3 (libmp3lame, 320 kbps CBR) or audio.wav (16-bit PCM), its sample rate and channels kept. From 1.149 a mix (contracts/README.md, Mixer: render): studio's graphs of one mix revision, one per output file (the mix, its master, each track's stem), each rendered to a 48 kHz stereo 16-bit WAV; a master's graph holds `{match}` and `{loudness}`, which the runner fills (README). From 1.174 a stretch (contracts/README.md, Mixer: stretch): one audio take decoded by ffmpeg to 48 kHz float, then time-stretched and pitch-shifted whole by pedalboard's time_stretch (Rubber Band R3, high quality) and written as stretch.flac (24-bit, its channels kept); only to an env whose hosts key has media.stretch.",
   "allOf": [
     {
       "$ref": "envelope.schema.json"
@@ -36,7 +36,8 @@
             "bake",
             "facts",
             "audio",
-            "mix"
+            "mix",
+            "stretch"
           ]
         },
         "inputs": {
@@ -63,7 +64,7 @@
               }
             }
           },
-          "description": "every distinct object the job reads, once each (the runner downloads each into a 0700 temp dir); args name them by index. An export of empty slots only (black and silence) reads none; a frame job reads exactly one; (1.32) an audio take on an audio track is kind audio: a WAV (from 1.38 also an mp3 or an m4a), mixed as a video's sound is (resampled to target.sample_rate, stereo, gain, mute, at / in / out); (1.48) a thumbs job reads 1-20, each kind image (an image take's file or a video's poster); (1.79) a mux job reads exactly 2: inputs[0] the video (kind video), inputs[1] the sound (kind audio); (1.82) a bake job reads 1 or 2, each kind video or image; (1.104) a facts job reads 1-4, each kind video or audio (a take's file); (1.131) an audio job reads exactly 1, kind audio (an audio take's file: WAV, MP3 or m4a); (1.149) a mix job reads 1-1000, each kind audio (each take the mix names once, the reference too)"
+          "description": "every distinct object the job reads, once each (the runner downloads each into a 0700 temp dir); args name them by index. An export of empty slots only (black and silence) reads none; a frame job reads exactly one; (1.32) an audio take on an audio track is kind audio: a WAV (from 1.38 also an mp3 or an m4a), mixed as a video's sound is (resampled to target.sample_rate, stereo, gain, mute, at / in / out); (1.48) a thumbs job reads 1-20, each kind image (an image take's file or a video's poster); (1.79) a mux job reads exactly 2: inputs[0] the video (kind video), inputs[1] the sound (kind audio); (1.82) a bake job reads 1 or 2, each kind video or image; (1.104) a facts job reads 1-4, each kind video or audio (a take's file); (1.131) an audio job reads exactly 1, kind audio (an audio take's file: WAV, MP3 or m4a); (1.149) a mix job reads 1-1000, each kind audio (each take the mix names once, the reference too); (1.174) a stretch job reads exactly 1, kind audio (the source take's file)"
         },
         "output_prefix": {
           "allOf": [
@@ -71,7 +72,7 @@
               "$ref": "defs.schema.json#/$defs/objectPrefix"
             }
           ],
-          "description": "export: u/<owner_id>/exports/<job_id>/ (export.mp4 or, from API 1.140 for ProRes and from 1.142 a mov container, export.mov, export.poster.png, export.last.png); frame: u/<owner_id>/frames/<job_id>/ (frame.png); (1.48) thumbs: u/<owner_id>/thumbs/<job_id>/ (<i>.webp per input index); (1.79) mux: u/<owner_id>/muxes/<job_id>/ (mux.mp4, mux.poster.png, mux.last.png); (1.82) bake: u/<owner_id>/bakes/<job_id>/ (bake.mp4, bake.poster.png, bake.last.png, bake.thumb.webp); (1.104) facts: u/<owner_id>/facts/<job_id>/ (<i>.jpg per video input); (1.131) audio: u/<owner_id>/audio/<job_id>/ (audio.mp3 or audio.wav); (1.149) mix: u/<owner_id>/mixes/<job_id>/ (mix.wav; stems.zip; send: <i>.wav per output)"
+          "description": "export: u/<owner_id>/exports/<job_id>/ (export.mp4 or, from API 1.140 for ProRes and from 1.142 a mov container, export.mov, export.poster.png, export.last.png); frame: u/<owner_id>/frames/<job_id>/ (frame.png); (1.48) thumbs: u/<owner_id>/thumbs/<job_id>/ (<i>.webp per input index); (1.79) mux: u/<owner_id>/muxes/<job_id>/ (mux.mp4, mux.poster.png, mux.last.png); (1.82) bake: u/<owner_id>/bakes/<job_id>/ (bake.mp4, bake.poster.png, bake.last.png, bake.thumb.webp); (1.104) facts: u/<owner_id>/facts/<job_id>/ (<i>.jpg per video input); (1.131) audio: u/<owner_id>/audio/<job_id>/ (audio.mp3 or audio.wav); (1.149) mix: u/<owner_id>/mixes/<job_id>/ (mix.wav; stems.zip; send: <i>.wav per output); (1.174) stretch: u/<owner_id>/stretches/<job_id>/ (stretch.flac)"
         },
         "export": {
           "type": "object",
@@ -468,6 +469,31 @@
                   "maximum": 1
                 }
               }
+            }
+          }
+        },
+        "stretch": {
+          "type": "object",
+          "required": [
+            "ratio",
+            "semitones",
+            "formants"
+          ],
+          "additionalProperties": false,
+          "description": "(1.174) kind stretch only: the output's length is the input's × ratio (within 1 ms: the runner checks it), its pitch moved by semitones; formants: Rubber Band's preserve_formants",
+          "properties": {
+            "ratio": {
+              "type": "number",
+              "minimum": 0.5,
+              "maximum": 2
+            },
+            "semitones": {
+              "type": "number",
+              "minimum": -12,
+              "maximum": 12
+            },
+            "formants": {
+              "type": "boolean"
             }
           }
         }
@@ -868,6 +894,72 @@
                     "bake"
                   ]
                 }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "stretch"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "stretch"
+            ],
+            "properties": {
+              "inputs": {
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "properties": {
+                    "kind": {
+                      "const": "audio"
+                    }
+                  }
+                }
+              },
+              "output_prefix": {
+                "pattern": "/stretches/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/$"
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "export"
+                  ]
+                },
+                {
+                  "required": [
+                    "frame"
+                  ]
+                },
+                {
+                  "required": [
+                    "bake"
+                  ]
+                },
+                {
+                  "required": [
+                    "mix"
+                  ]
+                },
+                {
+                  "required": [
+                    "audio"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "stretch"
               ]
             }
           }

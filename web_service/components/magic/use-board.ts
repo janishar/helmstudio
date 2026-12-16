@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { api, ApiError, message, ok, okOr, type S } from "@/lib/api";
 import { followSession } from "@/lib/runs";
+import { useFillWatch } from "@/lib/slowmo";
 import { isOutage, onBack, OUTAGE_TEXT, whenUp } from "@/lib/health";
 import { firstHint } from "@/components/create/sessions";
 import {
@@ -159,8 +160,9 @@ const toSnapshot = (s: S<"MagicSnapshot">): Snapshot => ({
   at: s.made_at,
   rev: s.revision,
 });
-/** The sample board as studio can keep it: its blocks are drafts (its takes are pictures in this browser). */
-function sampleDoc(): Doc {
+/** The sample board as studio can keep it: its blocks and panels are drafts (its takes are pictures in this browser,
+ * not take ids studio accepts). */
+export function sampleDoc(): Doc {
   const d = sampleBoard().doc;
   return {
     ...d,
@@ -169,7 +171,11 @@ function sampleDoc(): Doc {
       ...b,
       takes: [],
       pinned: undefined,
-      request: { ...b.request, model: undefined },
+      request: {
+        ...b.request,
+        model: undefined,
+        panels: b.request.panels?.map((p) => ({ ...p, takes: {} })),
+      },
     })),
     assets: d.assets.map((a) => ({ ...a, sheet: [] })),
   };
@@ -295,6 +301,11 @@ export function useApiBoard():
   useEffect(() => {
     naming.current = untitled;
   }, [untitled]);
+  // alpha.18 row 8: a fill of a slowed shot's take started from another session (a sequence's, the fill route's)
+  useFillWatch(
+    (wire?.doc.blocks ?? []).flatMap((b) => (b.kind === "video" && b.frames ? b.takes : [])),
+    refresh,
+  );
   // the board's runs move through its session's events (status, progress, outputs): read it again on them
   const session = wire?.session_id ?? null;
   useEffect(() => {

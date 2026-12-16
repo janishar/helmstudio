@@ -62,7 +62,7 @@ HTTP_SCHEMAS = [
     "BatchPick", "BatchRowRetry", "BatchReview", "RowExecution", "RowState",
     "LibraryItem", "LibraryItemList", "LibraryItemCreate", "LibraryItemUpdate",
     "Lora", "LoraList", "LoraPatch", "LoraUploadCreate", "LoraUpload",
-    "HostList",
+    "HostList", "HostAdd", "HostCommand",  # 1.173: app-added hosts
     "Decision", "DecisionList", "MemoryItem", "MemoryList", "MemoryCreate", "MemoryPatch", "BatchAgain",
     "ChatMessage", "ChatPage", "ChatPost", "Provider", "ProviderPut", "ProviderList", "ProviderTest", "ModelSourceList",
     "ProviderPreset", "ProviderPresetList", "ProviderFetch", "ProviderKey",  # 1.51

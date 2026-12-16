@@ -5,6 +5,19 @@
 No NVIDIA image ships. The stack runs in Docker as usual, and the GPU runners run on the machine itself, from
 source, on the card's own driver (like the Mac's `make runners`). On Windows do all of this inside WSL2 (Ubuntu).
 
+## Join an existing stack (Add a machine)
+
+If a stack already runs somewhere else, skip the steps below. In the studio: Settings › Studio › Hosts › **Add a
+machine**, pick NVIDIA, copy the command and paste it here:
+
+```sh
+git clone -b <ref> https://github.com/janishar/helmstudio && cd helmstudio && .tools/join-host hj_… [--stack <addr>]
+```
+
+It checks the driver, `uv`, `ffmpeg`, `git` and `make`, joins, and starts the runners. `--stack <addr>` is the direct
+link (tailnet or LAN); without it the stack opens an SSH tunnel to this machine. Details:
+[deploy/gpu-host/README.md](../../deploy/gpu-host/README.md).
+
 ## 1. Install
 
 - **NVIDIA driver**, recent enough for CUDA 13, with its tools: `nvidia-smi` must work (on WSL2 install the Windows

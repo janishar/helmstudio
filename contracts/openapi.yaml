@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: helmstudio — public API
-  version: 1.171.0
+  version: 1.174.0
   description: |
     Public HTTP contract of helmstudio (the paths behind Kong): `/v1/studio/*` is served by studio_service,
     `/files/*` by files_service, `/auth/*` by auth_service. contract_tests/ checks them against this file. Design:
@@ -1089,7 +1089,9 @@ paths:
         `cached_gb` and each resident component's `pinned_why`; for an admin (and only then) every entry adds
         `admin` (the host's settings, the env's policy in effect, the current run, idle since, unload pending, the
         Hub token's presence), and a baked entry shows another user's LoRA with its `lora_id` and `strength` (`name`
-        still null) so it can be named for Unload and Pin (contracts/README.md, Hosts admin).
+        still null) so it can be named for Unload and Pin (contracts/README.md, Hosts admin). From 1.173 (plan 83)
+        every entry adds `label` and `added`; for an admin the list adds `machines` (the app-added hosts, joined or
+        not, with their join state) and `link` (the stack's link address).
       responses:
         '200': {description: hosts, content: {application/json: {schema: {$ref: '#/components/schemas/HostList'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -1133,7 +1135,8 @@ paths:
         `stack` (contracts/README.md, Stacks); a cursor belongs to its `stack` too. From 1.126 `place` and
         `source=magic` (contracts/README.md, Places). From 1.139 `group=name` lists one item per name group — takes
         whose titles match once their version or take marker is removed, and `name_key` lists one name group's members
-        exactly (contracts/README.md, Name stacks).
+        exactly (contracts/README.md, Name stacks). From 1.172 `group=session` lists the takes by session, with the
+        page's `groups` (contracts/README.md, Session groups).
       parameters:
         - {name: kind, in: query, required: false, schema: {type: string, enum: [image, video, audio, music, sound, voice]}, description: 'a take kind, or from 1.79 a sound class: audio takes of that class (`Take.sound`; contracts/README.md, Music and sound)'}
         - {name: source, in: query, required: false, schema: {type: string, enum: [create, upload, pipeline, import, export, frame, tool, bake, mix, magic]}, description: 'a TakeSource; from 1.126 `magic` (a filter only, no take has it): the takes of a Magic board''s runs and its baked clips (`bake`), and `create` leaves those runs'' takes out (contracts/README.md, Places)'}
@@ -1145,7 +1148,7 @@ paths:
         - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'text search over title, prompt and (from 1.27) element handles, workflow and model; blank = no filter'}
         - {name: order, in: query, required: false, schema: {type: string, enum: [newest, oldest, starred, name, longest], default: newest}, description: 'from 1.44: the Gallery''s sort; longest from 1.144'}
         - {name: stack, in: query, required: false, schema: {type: boolean, default: false}, description: 'from 1.126: true = one item per stack: its cover, with `stack.count` the members that match (contracts/README.md, Stacks)'}
-        - {name: group, in: query, required: false, schema: {type: string, enum: [none, name], default: none}, description: 'from 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks)'}
+        - {name: group, in: query, required: false, schema: {type: string, enum: [none, name, session], default: none}, description: 'from 1.172: `session` = every take, ordered by its session (sessions newest first by their newest matching take, takes with no session last), then `order` inside; the page carries `groups` (contracts/README.md, Session groups). From 1.139: `name` = one item per **name group** — takes of one kind whose titles match once a media file extension and their trailing version, take or copy markers are removed (`_v2`, ` v3`, `_final`, ` - copy`, `copy 2`, `(1)`, `(copy)`, `take 2`; a bare digit run is a name), spaces and case ignored — its cover with `stack.count` and `stack.name`; `none` (default) groups nothing. Sent instead of `stack` (contracts/README.md, Name stacks)'}
         - {name: name_key, in: query, required: false, schema: {type: string, maxLength: 200}, description: 'from 1.139: only the takes whose title stacks on this name — one name stack''s members, listed exactly, no near matches (the value is a member''s `stack.name`; the rule normalises both sides); sent when a name stack is opened, with its `kind` (contracts/README.md, Name stacks)'}
         - {name: stack_id, in: query, required: false, schema: {type: string, format: uuid}, description: 'from 1.126: only the members of this stack (`Take.stack_id`); unknown or another user''s matches nothing'}
         - {$ref: '#/components/parameters/Cursor'}
@@ -1210,6 +1213,8 @@ paths:
         element that uses it: the image drops out of that element (contracts/README.md, Elements).
         From 1.168, a slow-mo fill version (`fill_of`): every clip and block that played it goes back to its original
         (`frames` removed, a new revision of each sequence and board) in the same step (contracts/README.md, Slow-mo).
+        From 1.174 a take's Mixer stretch versions (`stretch_of`) go with it; a stretch version deleted alone leaves
+        its clips stretched, without a ready version (Retry makes it again).
       parameters: [{$ref: '#/components/parameters/TakeId'}]
       responses:
         '204': {description: deleted}
@@ -1622,6 +1627,26 @@ paths:
         `unused=true only`). Soft-deletes, as a take delete does, each fill version of it that no clip of any of the
         caller's sequences and no block of any board plays; the one in use and the original are always kept.
         Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown, another user's or deleted.
+      parameters:
+        - {$ref: '#/components/parameters/TakeId'}
+        - {name: unused, in: query, required: true, schema: {type: boolean}}
+      responses:
+        '200': {description: 'what went', content: {application/json: {schema: {$ref: '#/components/schemas/FillsDeleted'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/takes/{take_id}/stretches:
+    delete:
+      tags: [studio]
+      operationId: studioDeleteUnusedStretches
+      summary: 'Mixer stretch: Delete unused: every stretch version of this source that no clip of any mix plays'
+      description: |
+        From 1.174 (contracts/README.md, Mixer: stretch). The take is the source; `unused=true` is required (422
+        `unused=true only`). Soft-deletes each stretch version of it whose key no clip of any of the caller's mixes
+        has; the source always stays. Nothing to delete is 200 `{deleted: 0, bytes: 0}`. 404 the take unknown,
+        another user's or deleted.
       parameters:
         - {$ref: '#/components/parameters/TakeId'}
         - {name: unused, in: query, required: true, schema: {type: boolean}}
@@ -3151,6 +3176,96 @@ paths:
         '503': {$ref: '#/components/responses/Unavailable'}
 
   # ------------------------------------------------------------------ studio: hosts admin (API 1.16, contracts/README.md, Hosts admin)
+  /v1/studio/admin/hosts:
+    post:
+      tags: [studio]
+      operationId: studioAdminAddHost
+      summary: Add a machine (an app-added host) and make its one-time join command
+      description: |
+        From 1.173 (plan 83; contracts/README.md, App-added hosts). Admin only (403). Makes the host row (`added`
+        app, `join` waiting) and a join token (`hj_…`, single use, 1 h; only its hash is kept) and answers the
+        command to paste on the machine, once: the token is in `command`, never a key. `machine` picks the command
+        (nvidia: Linux or WSL2, envs torch and native; mac: Apple Silicon, envs mlx, torch and native). `link`
+        tunnel adds `stack_command` (the SSH tunnel line to run on the stack's machine, from `ssh`); direct puts the
+        stack's link address in the command (`--stack <link>`). No NATS user or S3 key exists until the machine
+        redeems the token (`req.hosts.join`). 409 `<name> is taken` (a host with a hosts key, a config host or an
+        app-added one). 422 `name must be 2-16 lower-case letters and digits, starting with a letter`, `<name> is
+        reserved` (`mac`, `fake`), `ssh is needed for a tunnel`, `no link address is set` (direct without one).
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HostAdd'}}}
+      responses:
+        '201': {description: 'the host and its command (shown once)', content: {application/json: {schema: {$ref: '#/components/schemas/HostCommand'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminRequired'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/admin/hosts/{host}:
+    patch:
+      tags: [studio]
+      operationId: studioAdminLabelHost
+      summary: Set a host's label (Rename)
+      description: |
+        From 1.173 (plan 83). Admin only (403). The label is what every screen shows for the host (Hosts, Models,
+        run details); the name stays its id. Any host: app-added, config (make-secrets) or the stack's own; the label
+        is studio's. `label` null or blank clears it (the name shows). 404 for a host that has neither a hosts key
+        nor a row. 422 `label must be at most 40 characters`.
+      parameters: [{$ref: '#/components/parameters/HostId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/HostLabelPut'}}}
+      responses:
+        '200': {description: the host's label, content: {application/json: {schema: {$ref: '#/components/schemas/HostLabel'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+    delete:
+      tags: [studio]
+      operationId: studioAdminRemoveHost
+      summary: Remove an app-added host, revoking its NATS login and storage key at once
+      description: |
+        From 1.173 (plan 83). Admin only (403). Deletes the host's S3 user and every key of it, then its row and any
+        join token (the callout refuses its logins from then on), kicks its live NATS connections and drops its hosts
+        keys (they would go offline after 30 s anyway). A run the host held is retried once on another host or
+        fails, as for a lost host. Its label, settings and pins go with it. 404 for an unknown host; 409 `Remove in
+        make-secrets` for a config host (and the stack's own `mac`, `fake`).
+      parameters: [{$ref: '#/components/parameters/HostId'}]
+      responses:
+        '204': {description: removed}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/admin/hosts/{host}/command:
+    post:
+      tags: [studio]
+      operationId: studioAdminHostCommand
+      summary: A new join command for an app-added host (Copy command)
+      description: |
+        From 1.173 (plan 83). Admin only (403). A new token (1 h, single use) replaces any unused one, which stops
+        working at once. For a host that already joined, redeeming it rotates the host's credentials (a reinstalled
+        machine): its old NATS passwords and S3 key stop working. The body may change `link` and `ssh` (absent = as
+        before); `machine` and the name stay. Same answer as Add. 404 unknown host; 409 `Remove in make-secrets` for
+        a config host; 422 as for Add.
+      parameters: [{$ref: '#/components/parameters/HostId'}]
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/HostCommandPost'}}}
+      responses:
+        '201': {description: 'the new command (shown once)', content: {application/json: {schema: {$ref: '#/components/schemas/HostCommand'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/AdminRequired'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
   /v1/studio/admin/hosts/{host}/unload:
     post:
       tags: [studio]
@@ -4688,13 +4803,36 @@ paths:
         its own audio track (`MediaJob.timeline_id` once it succeeded; at most 8 tracks). 202 the job (GET
         /v1/studio/media-jobs/{job_id}). 409 when `revision` is not the current one, no live host can run it, the
         or the open media jobs limit (from 1.163 the same request while its render is open answers that job, starting none); 422 when nothing plays, the reference take is gone, a take is not ready, or a send has
-        more than 8 tracks.
+        more than 8 tracks. From 1.174 409 while a clip's stretch version is not ready (`Still stretching Bass 1.`,
+        `Stretch failed on Bass 1: Retry or reset it.`).
       parameters: [{$ref: '#/components/parameters/MixId'}]
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/MixRender'}}}
       responses:
         '202': {description: the job, content: {application/json: {schema: {$ref: '#/components/schemas/MediaJob'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+
+  /v1/studio/mixer/mixes/{mix_id}/stretch:
+    post:
+      tags: [studio]
+      operationId: studioMixStretch
+      summary: 'From 1.174: start (again) a clip''s stretch version: Retry after a failure, the Assistant''s'
+      description: |
+        Contracts/README.md, Mixer: stretch. An edit that sets a clip's `stretch` starts its version itself; this
+        route starts it again (a failed or cancelled one) or answers the one ready or running. 202 the clip's
+        MixStretchState. 404 the mix or the clip unknown, another user's; 409 `No runner can stretch: start the
+        Mac's runner.`; 422 `Not stretched`.
+      parameters: [{$ref: '#/components/parameters/MixId'}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MixStretchStart'}}}
+      responses:
+        '202': {description: 'its stretch version as it goes', content: {application/json: {schema: {$ref: '#/components/schemas/MixStretchState'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
@@ -5111,6 +5249,7 @@ components:
     ModelId: {name: model, in: path, required: true, schema: {type: string}, description: 'a model id of the registry (`qwen-image-2.1`; unknown or malformed = 404)'}
     ModelJobId: {name: job_id, in: path, required: true, schema: {type: string}, description: model job UUID (malformed = 404)}
     HostName: {name: host, in: path, required: true, schema: {type: string}, description: 'a host name of the KV hosts (`mac`; unknown or malformed = 404)'}
+    HostId: {name: host, in: path, required: true, schema: {type: string}, description: 'from 1.173: a host name, of the KV hosts or of an app-added host not joined yet (`lab`; unknown or malformed = 404)'}
     LibraryItemId: {name: item_id, in: path, required: true, schema: {type: string}, description: library item UUID (malformed = 404)}
     LookFamily: {name: family, in: path, required: true, schema: {type: string}, description: 'a starter look''s or (1.30) voice''s family (the part of its id before `/`; malformed = 404)'}
     StarterLookId: {name: look_id, in: path, required: true, schema: {type: string}, description: 'the pack''s look or (1.30) voice id (the part after `/`; malformed = 404)'}
@@ -6870,6 +7009,8 @@ components:
             ram_gb: {type: number, minimum: 0}
             gpu_limit_gb: {type: [number, 'null'], minimum: 0, description: 'from 1.75: the macOS GPU memory limit (sysctl iogpu.wired_limit_mb) when one is set; null when unset, on other hosts and from older runners (absent)'}
         admin: {$ref: '#/components/schemas/HostAdmin'}
+        label: {type: [string, 'null'], maxLength: 40, description: 'from 1.173: the admin''s label for the host (the same on every entry of it), shown in its place everywhere; null = show `host`'}
+        added: {type: string, enum: [app, config], description: 'from 1.173: app = added from Settings › Hosts (Remove works); config = the stack''s own or a make-secrets host. Absent from older studios = config'}
     HostAdmin:
       type: object
       required: [settings, policy, run, idle_since, unload_pending, hub_token]
@@ -6911,7 +7052,75 @@ components:
     HostList:
       type: object
       required: [hosts]
-      properties: {hosts: {type: array, items: {$ref: '#/components/schemas/Host'}}}
+      properties:
+        hosts: {type: array, items: {$ref: '#/components/schemas/Host'}}
+        machines: {type: array, items: {$ref: '#/components/schemas/HostMachine'}, description: 'from 1.173, admins only (absent for others): every app-added host, oldest first, joined or not (a host waiting for its machine has no entry in `hosts`)'}
+        link: {type: [string, 'null'], description: 'from 1.173, admins only: the stack''s link address for direct joins (a tailnet name or IP, a LAN IP or .local name); null = not set (Direct is off). Set by the Mac app''s stack settings or `make up STACK_LINK=<addr>`'}
+    HostMachineKind: {type: string, enum: [nvidia, mac], description: 'from 1.173: nvidia = Linux or Windows WSL2 with an NVIDIA GPU (envs torch, native); mac = Apple Silicon (envs mlx, torch, native)'}
+    HostLinkKind: {type: string, enum: [tunnel, direct], description: 'from 1.173: tunnel = the stack opens an SSH tunnel to the machine (`stack_command`); direct = the machine dials the stack''s link address'}
+    HostSsh:
+      type: object
+      required: [target, port]
+      additionalProperties: false
+      description: 'from 1.173: where the stack''s machine reaches the new machine by SSH (key auth), for the tunnel line'
+      properties:
+        target: {type: string, minLength: 3, maxLength: 200, pattern: '^[A-Za-z0-9._-]+@[A-Za-z0-9.:_-]+$', examples: [ali@203.0.113.7]}
+        port: {type: integer, minimum: 1, maximum: 65535, default: 22}
+    HostAdd:
+      type: object
+      required: [name, machine, link]
+      additionalProperties: false
+      properties:
+        name: {type: string, pattern: '^[a-z][a-z0-9]{1,15}$', description: 'the host''s id, fixed for good (subjects, durables, keys); not `mac` or `fake`'}
+        label: {type: [string, 'null'], maxLength: 40, description: 'shown in its place; null or absent = the name'}
+        machine: {$ref: '#/components/schemas/HostMachineKind'}
+        link: {$ref: '#/components/schemas/HostLinkKind'}
+        ssh: {$ref: '#/components/schemas/HostSsh'}
+    HostCommandPost:
+      type: object
+      additionalProperties: false
+      properties:
+        link: {$ref: '#/components/schemas/HostLinkKind'}
+        ssh: {$ref: '#/components/schemas/HostSsh'}
+    HostCommand:
+      type: object
+      required: [host, command, stack_command, expires_at]
+      additionalProperties: false
+      description: 'from 1.173: shown once; `command` holds the one-time join token, never a key'
+      properties:
+        host: {$ref: '#/components/schemas/HostMachine'}
+        command: {type: string, description: 'the line to paste on the machine: clone at the release tag, then `.tools/join-host hj_…` (`--stack <link>` for direct); a Mac''s starts with the Command Line Tools check'}
+        stack_command: {type: [string, 'null'], description: 'tunnel only: the line to run on the stack''s machine, `.tools/gpu-host-tunnel start <target> <port>`; null for direct'}
+        expires_at: {type: string, format: date-time, description: 'the token''s end (1 h)'}
+    HostJoin: {type: [string, 'null'], enum: [waiting, joining, expired, null], description: 'from 1.173: waiting = a token not used yet; joining = the token was used, no runner of the host has reported yet; expired = the token ran out unused (Copy command makes a new one); null = joined (a runner reported)'}
+    HostMachine:
+      type: object
+      required: [host, label, machine, link, join, expires_at, created_at]
+      additionalProperties: false
+      description: 'from 1.173: an app-added host'
+      properties:
+        host: {type: string, pattern: '^[a-z][a-z0-9]{1,15}$'}
+        label: {type: [string, 'null'], maxLength: 40}
+        machine: {$ref: '#/components/schemas/HostMachineKind'}
+        link: {$ref: '#/components/schemas/HostLinkKind'}
+        ssh: {oneOf: [{$ref: '#/components/schemas/HostSsh'}, {type: 'null'}]}
+        join: {$ref: '#/components/schemas/HostJoin'}
+        expires_at: {type: [string, 'null'], format: date-time, description: 'the current token''s end; null when none is pending'}
+        joined_at: {type: [string, 'null'], format: date-time, description: 'when the machine last redeemed a token'}
+        created_at: {type: string, format: date-time}
+    HostLabelPut:
+      type: object
+      required: [label]
+      additionalProperties: false
+      properties:
+        label: {type: [string, 'null'], maxLength: 40, description: 'null or blank = no label'}
+    HostLabel:
+      type: object
+      required: [host, label]
+      additionalProperties: false
+      properties:
+        host: {type: string}
+        label: {type: [string, 'null']}
 
     # ---------------------------------------------------------- studio: takes (the gallery) and uploads
     TakeKind: {type: string, enum: [image, video, audio]}
@@ -7043,6 +7252,8 @@ components:
         code: {$ref: '#/components/schemas/TakeCode', description: 'from 1.137, a code shot''s take only (absent otherwise): Made with''s style, writer and tokens; the Code mark'}
         fill_of: {type: string, format: uuid, description: 'from 1.168, a slow-mo fill version only (absent otherwise): its original take (contracts/README.md, Slow-mo); hidden from GET /v1/studio/takes'}
         fill: {$ref: '#/components/schemas/FillKey', description: 'from 1.168, with fill_of: the span, model, frames and fps it was made for'}
+        stretch_of: {type: string, format: uuid, description: 'from 1.174, a Mixer stretch version only (absent otherwise): its source take, the whole of it stretched and pitched (contracts/README.md, Mixer: stretch); hidden from GET /v1/studio/takes'}
+        stretch: {$ref: '#/components/schemas/MixStretch', description: 'from 1.174, with stretch_of: the ratio, semitones and formants it was made with'}
     TakeCode:
       type: object
       required: [style, dim, writer, tokens, run_id]
@@ -7405,6 +7616,17 @@ components:
       properties:
         takes: {type: array, items: {$ref: '#/components/schemas/Take'}}
         next_cursor: {type: [string, 'null'], description: 'pass as `cursor` for the next page; null on the last page'}
+        groups: {type: array, items: {$ref: '#/components/schemas/TakeGroup'}, description: 'from 1.172, on every `group=session` page (empty when it has no takes), absent otherwise: the sessions of this page''s takes, in the page''s order (contracts/README.md, Session groups)'}
+    TakeGroup:
+      type: object
+      description: 'From 1.172 (contracts/README.md, Session groups): a session in a page of GET /v1/studio/takes?group=session.'
+      required: [session_id, title, place, count]
+      additionalProperties: false
+      properties:
+        session_id: {type: [string, 'null'], format: uuid, description: 'null: the takes with no session (uploads, imports, exports, frames, a deleted session''s), always last'}
+        title: {type: string, maxLength: 200, description: 'its Magic board''s name, else the session''s title; "" with no session'}
+        place: {oneOf: [{$ref: '#/components/schemas/TakePlace'}, {type: 'null'}], description: 'a Create project or a Magic board (not a deleted board''s); null with no session'}
+        count: {type: integer, minimum: 1, description: 'its takes that match the list''s filters, on every page'}
     TakePatch:
       type: object
       additionalProperties: false
@@ -9972,7 +10194,7 @@ components:
       type: object
       additionalProperties: false
       required: [deleted, bytes]
-      description: 'from 1.168: DELETE …/takes/{take_id}/fills?unused=true'
+      description: 'from 1.168: DELETE …/takes/{take_id}/fills?unused=true; from 1.174 …/stretches?unused=true'
       properties:
         deleted: {type: integer, minimum: 0}
         bytes: {type: integer, minimum: 0}
@@ -11012,7 +11234,7 @@ components:
               model: {type: string, enum: [auto, anime, general, natural, 3b]}
               seconds: {type: number, minimum: 0}
               reason: {type: [string, 'null'], description: 'set: the row is greyed, e.g. `Mac only` (no live Mac runner can run Natural), `Shot 3 over 20 s` (3b: the first below-size clip over 20 s), `Over 2048 a side` (3b, a size past 2048), `No Upscale model: Models` (its weights on no live host); auto is greyed only when every other row is'}
-    MediaJobKind: {type: string, enum: [export, frame, mux, bake, audio, mix], description: 'from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send''s baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix''s render (POST /v1/studio/mixer/mixes/{mix_id}/render)'}
+    MediaJobKind: {type: string, enum: [export, frame, mux, bake, audio, mix, stretch], description: 'from 1.79 mux: Save with the video (POST /v1/studio/takes/{take_id}/mux); from 1.82 bake: a Magic send''s baked join, lane fade or effects (contracts/README.md, Magic: Send to Timeline); from 1.131 audio: an audio take converted for a download (POST /v1/studio/takes/{take_id}/file); from 1.149 mix: a mix''s render (POST /v1/studio/mixer/mixes/{mix_id}/render); from 1.174 stretch: a Mixer clip''s stretch version (contracts/README.md, Mixer: stretch)'}
     MediaJobStatus: {type: string, enum: [queued, running, succeeded, failed, cancelled]}
     MediaJob:
       type: object
@@ -11924,7 +12146,7 @@ components:
       type: object
       required: [id, take_id, at, in, out]
       additionalProperties: false
-      description: 'a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in); `out` within the take'
+      description: 'a take from `in` to `out` seconds, playing from `at` on the mix (its end: at + out - in; from 1.174 at + (out - in) × stretch.ratio); `out` within the take'
       properties:
         id: {$ref: '#/components/schemas/MixId'}
         take_id: {type: string, format: uuid, description: 'your audio take'}
@@ -11935,6 +12157,37 @@ components:
         fade_in: {type: number, minimum: 0, maximum: 10, description: 'seconds; both fades within the clip'}
         fade_out: {type: number, minimum: 0, maximum: 10}
         crossfade: {type: number, exclusiveMinimum: 0, maximum: 1, description: 'from 1.155: an equal-power crossfade of this many seconds into the clip that starts at its end on its track, centred on the cut (each plays d/2 past it); dropped when no clip starts there'}
+        stretch: {$ref: '#/components/schemas/MixStretch', description: 'from 1.174: its own length and pitch (contracts/README.md, Mixer: stretch); `in` and `out` stay in the take''s seconds; absent: none'}
+    MixStretch:
+      type: object
+      required: [ratio, semitones, formants]
+      additionalProperties: false
+      description: 'from 1.174: a clip played through Rubber Band (a stretch version); {ratio 1, semitones 0} is none (dropped)'
+      properties:
+        ratio: {type: number, minimum: 0.5, maximum: 2, description: 'the clip''s new length ÷ its own (1.2: 20 % longer, the pitch kept); kept to 0.001'}
+        semitones: {type: number, minimum: -12, maximum: 12, description: 'the pitch shift, kept to 0.01 (the length kept)'}
+        formants: {type: boolean, description: 'keep the formants (a voice stays natural when pitched)'}
+    MixStretchState:
+      type: object
+      required: [take_id, ratio, semitones, formants, state, progress]
+      additionalProperties: false
+      description: 'from 1.174: one stretch version a clip of the mix wants (by its source take and key), as it goes'
+      properties:
+        take_id: {type: string, format: uuid, description: 'the source take'}
+        ratio: {type: number}
+        semitones: {type: number}
+        formants: {type: boolean}
+        state: {type: string, enum: [running, ready, failed]}
+        progress: {type: number, minimum: 0, maximum: 1}
+        version_id: {type: string, format: uuid, description: 'ready: the version take (in Mix.takes); the page and the render play it from in × ratio to out × ratio'}
+        job_id: {type: string, format: uuid, description: 'running or failed: its media job (POST /v1/studio/media-jobs/{job_id}/cancel stops it)'}
+        error: {type: string, description: 'failed: why'}
+    MixStretchStart:
+      type: object
+      required: [clip]
+      additionalProperties: false
+      properties:
+        clip: {$ref: '#/components/schemas/MixId'}
     MixEQ:
       type: object
       required: ['on', bands]
@@ -11969,6 +12222,7 @@ components:
         threshold_db: {type: number, minimum: -60, maximum: 0}
         ratio: {type: number, minimum: 1, maximum: 20}
         makeup_db: {type: number, minimum: 0, maximum: 24}
+        key: {$ref: '#/components/schemas/MixId', description: 'from 1.174: a sidechain: the track or group whose pre-fader sound drives it (contracts/README.md, Mixer: sidechain); absent: the strip keys itself'}
     MixDelay:
       type: object
       required: ['on', feedback, mix, ping_pong]
@@ -12031,9 +12285,10 @@ components:
         revision: {type: integer, minimum: 1}
         doc: {$ref: '#/components/schemas/MixDoc'}
         duration_s: {type: number, minimum: 0, description: 'its last clip''s end'}
-        takes: {type: object, additionalProperties: {$ref: '#/components/schemas/MixTake'}, description: 'the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions`'}
+        takes: {type: object, additionalProperties: {$ref: '#/components/schemas/MixTake'}, description: 'the takes the document names, by id (one deleted since is left out); from 1.155 also every take of `versions`; from 1.174 every ready stretch version'}
         versions: {type: object, additionalProperties: {type: array, minItems: 2, items: {type: string, format: uuid}}, description: 'from 1.155: a clip take''s versions, oldest first (its stack''s audio takes of the same stem part and length within 10 ms), only for a take that has more than itself; the `clip` op''s `take_id` picks one'}
         regens: {type: array, items: {$ref: '#/components/schemas/MixRegen'}, description: 'from 1.155: its regenerates running or failed, oldest first (always sent)'}
+        stretches: {type: array, items: {$ref: '#/components/schemas/MixStretchState'}, description: 'from 1.174: one per distinct (take, ratio, semitones, formants) its clips'' stretches want, in clip order (always sent); a ready one''s version is in `takes`'}
         can_undo: {type: boolean}
         can_redo: {type: boolean}
         created_at: {type: string, format: date-time}
@@ -12221,7 +12476,7 @@ components:
         - type: object
           required: [op, id, set]
           additionalProperties: false
-          description: 'a clip''s level and fades (0 or null takes one off); from 1.155 its crossfade and its version (take_id)'
+          description: 'a clip''s level and fades (0 or null takes one off); from 1.155 its crossfade and its version (take_id); from 1.174 its stretch'
           properties:
             op: {const: clip}
             id: {$ref: '#/components/schemas/MixId'}
@@ -12234,6 +12489,16 @@ components:
                 fade_out: {oneOf: [{type: number, minimum: 0, maximum: 10}, {type: 'null'}]}
                 crossfade: {oneOf: [{type: number, minimum: 0, maximum: 1}, {type: 'null'}], description: 'from 1.155: seconds into the clip starting at its end (0 or null takes it off)'}
                 take_id: {type: string, format: uuid, description: 'from 1.155: another of its versions (Mix.versions; else 422 `Not a version of this clip`)'}
+                stretch:
+                  description: 'from 1.174: its length and pitch (fields absent are kept, from ratio 1, semitones 0 and formants on for a vocals stem or a voice take); {ratio 1, semitones 0} or null takes it off; the clip''s end moves, refused when it then overlaps (`<track> is taken there.`); starts its stretch version (Mix.stretches) unless one is ready or running'
+                  oneOf:
+                    - type: object
+                      additionalProperties: false
+                      properties:
+                        ratio: {type: number, minimum: 0.5, maximum: 2}
+                        semitones: {type: number, minimum: -12, maximum: 12}
+                        formants: {type: boolean}
+                    - {type: 'null'}
         - {type: object, required: [op, id, at], additionalProperties: false, description: 'a clip in two at mix time `at` (inside it); the second `new_id`', properties: {op: {const: clip_split}, id: {$ref: '#/components/schemas/MixId'}, at: {$ref: '#/components/schemas/MixSeconds'}, new_id: {$ref: '#/components/schemas/MixId'}}}
         - {type: object, required: [op, id], additionalProperties: false, description: 'a copy of a clip right after it on its track; to loop a clip N times, chain N-1 of them, each from the last copy (id the previous new_id)', properties: {op: {const: clip_duplicate}, id: {$ref: '#/components/schemas/MixId'}, new_id: {$ref: '#/components/schemas/MixId'}}}
         - {type: object, required: [op, ids], additionalProperties: false, description: 'clips', properties: {op: {const: clip_delete}, ids: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {$ref: '#/components/schemas/MixId'}}}}
@@ -12263,7 +12528,7 @@ components:
         - type: object
           required: [op, track, set]
           additionalProperties: false
-          description: 'a track''s or (from 1.158) group''s compressor (Gentle, Vocal, Punch are values); null takes it off'
+          description: 'a track''s or (from 1.158) group''s compressor (Gentle, Vocal, Punch are values); null takes it off; from 1.174 its key (a sidechain)'
           properties:
             op: {const: compressor}
             track: {$ref: '#/components/schemas/MixId'}
@@ -12276,6 +12541,7 @@ components:
                     threshold_db: {type: number, minimum: -60, maximum: 0}
                     ratio: {type: number, minimum: 1, maximum: 20}
                     makeup_db: {type: number, minimum: 0, maximum: 24}
+                    key: {oneOf: [{$ref: '#/components/schemas/MixId'}, {type: 'null'}], description: 'from 1.174: the track or group that drives it (null: itself); 422 `<strip> can''t key itself.`, `That makes a loop: <a> keys <b>.`, `No track or group <id>.`'}
                 - {type: 'null'}
         - type: object
           required: [op, track, set]

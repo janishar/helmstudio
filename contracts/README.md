@@ -985,6 +985,65 @@ or presigned URLs, which the claim-check rule (never signed URLs in messages) ru
   firewalled to its GPU hosts. A runner with `NATS_CA_FILE` set refuses a `NATS_URL` that is not `tls://`, and with
   `S3_CA_FILE` set an `S3_ENDPOINT` that is not `https://` (it exits at start: never a plain fallback).
 
+### App-added hosts (API 1.173; plan 83, board docs/mock/Hosts.dc.html A1-A10; owner 2026-12-15: "build it"; normative)
+
+Settings › Studio › Hosts › **Add a machine** (admins only) makes a host without make-secrets, a NATS restart or a
+SeaweedFS restart. The hosts above (make-secrets: `gcp`, `fakeb`, the release stack's `gpu`) stay **config hosts**
+(`added: config`); hosts made from the app are **app hosts** (`added: app`). Names and subjects are exactly those
+above; only where the credentials live differs.
+
+- **Names.** `^[a-z][a-z0-9]{1,15}$`, not `mac` or `fake`, not an existing host (409). The name is the id for good;
+  Rename sets a **label** (studio's, any host, ≤ 40 characters), shown in the name's place everywhere.
+- **Machine kinds.** `nvidia` (Linux or Windows WSL2: envs `torch`, `native`; `make runners-nvidia`, host processes,
+  no CUDA image) and `mac` (Apple Silicon: envs `mlx`, `torch`, `native`; the Mac app's runners on Metal; env `code`
+  stays on the stack's Mac).
+- **Join token.** `hj_<32 random bytes, base64url>.<host>.<sha256 of the stack CA, hex>`, single use, 1 h; studio keeps
+  only its sha256, `expires_at` and `used_at`. Redeeming is one atomic `UPDATE … WHERE used_at IS NULL AND expires_at
+  > now()`: a second use, an expired token or a removed host is refused and nothing is minted. A new command (POST
+  …/command) voids the unused one; redeeming for a host that already joined rotates its credentials. The token is in
+  the command and the `manage_hosts` tool's `add` reply (short-lived, single use); no key ever is.
+- **The join.** On the machine, `.tools/join-host hj_…` connects TLS first (the tunnel's `127.0.0.1:4222`, or
+  `--stack <link>:4443`) as user `join_<host>` with the token as password, pins the CA by the token's fingerprint,
+  and requests `hosts.join.<host>` (`messages/req.hosts.join.schema.json`): the reply (to its own inbox, over TLS)
+  holds its NATS passwords, S3 key and `tls_ca`, written to its `deploy/secrets/` (0600). It then starts its runners.
+- **NATS: the auth callout.** nats.conf's `authorization.auth_callout` (issuer: the public key of
+  `nats_callout_seed`, an account nkey from make-secrets; `account: HELM`) sends every login that is not a static user
+  to studio's callout user (`$SYS.REQ.USER.AUTH`, nothing else). Every static user (HELM's, each `HOST_<H>`'s,
+  `callout`, `hostkick`) is listed in `auth_users` and never reaches the callout. Studio approves `runner_<h>_<e>`
+  (password checked against its argon2id hash) and `join_<h>` (an unused, unexpired token; JWT expiry 2 min) into
+  the one shared account **`HOSTS`** (`max_connections: 64`), signing a user JWT with exactly the permissions above
+  for its host and env, except the inbox: **app hosts use `_INBOX_H.<user>`** (subscribe `_INBOX_H.<user>.>`; the
+  runner's `NATS_INBOX_PREFIX`), and the limits `subs: 100`, `payload: 1 MB` as user limits; `join_<h>` may only
+  publish `hosts.join.<h>` (subscribe `_INBOX_join_<h>.>`). HELM exports to `HOSTS` once, by wildcard (the JetStream
+  API, ack, flow-control and direct-get subjects, `evt.run.>`, `evt.model.>`, `evt.media.>`, `dlq.cmd.>`,
+  `$KV.registry.>`, `$KV.hosts.>`, `hosts.join.*`; streams `_INBOX_H.>` and the `MAX_DELIVERIES` advisories), each
+  user's permissions narrowing them to its own host; HELM imports `runner.unload.>` from `HOSTS` (the local runners'
+  unload subjects still answer). Unknown users, wrong passwords and removed hosts are refused; a join token takes one
+  login (a second is refused; a new command or Remove closes the old one's), and only a token so claimed is redeemed;
+  a runner's login lasts 15 minutes, then it logs in again. No per-name throttle (anyone could lock a host out):
+  password checks wait in a bounded pool. The callout down = no new app-host
+  logins; static users and connected hosts are not affected.
+- **Remove** (admins; app hosts only, a config host is 409 `Remove in make-secrets`): deletes the host's S3 keys and
+  user, its row and token (the callout refuses it from then on), and kicks its connections through the system
+  account user `hostkick` (publish only `$SYS.REQ.SERVER.PING.CONNZ` and `$SYS.REQ.SERVER.*.KICK`). A run it held is
+  retried once elsewhere or fails, as for a lost host.
+- **Object store.** studio, with the stack's admin key, calls SeaweedFS's IAM API on the S3 port: `CreateUser
+  runner-<h>`, `CreateAccessKey`, `PutUserPolicy` (inline: the policy `runner` above; IAM cannot attach a
+  `-s3.config` policy); Remove and rotate delete every key (`ListAccessKeys`, `DeleteAccessKey`) then the user. The
+  identities live in the filer, apply at once and survive restarts, beside the `-s3.config` ones. SeaweedFS runs with
+  `-s3.iam.readOnly=false` (else IAM writes are refused) and `-s3.iam.selfServiceRequiresGrant=true` (else any key may
+  make more keys for itself and outlive Remove).
+- **Tools.** `manage_hosts` (admin; assistant and helm mcp; card `delete`, destructive): `action` add | rename |
+  remove with `name`, `label`, `machine`, `link`, `ssh`, the routes above; `hosts` stays the read-only list for
+  everyone (a tool with admin routes must be admin-only).
+- **Direct link** (plan 83, 1b). One link address per stack (a tailnet name or IP, a LAN IP or `.local` name;
+  `HostList.link`), set by the Mac app or `make up STACK_LINK=<addr>`. The stack then listens there only, never on
+  `0.0.0.0`: Kong's stream listener `<addr>:4443 ssl` (route `protocols: [tls]` matched by destination port: a client
+  dialing an IP sends no SNI) ends TLS and forwards to `nats:4222`; SeaweedFS's TLS-only `8334` on `<addr>:8334`
+  (never 8333). The server cert carries the address as a SAN; make-secrets keeps the CA key (`tls_ca_key`, 0600) so a
+  new address re-issues only the server cert. Runners connect `tls_handshake_first` and verify `tls_ca`; NATS's
+  `handshake_first` delay makes a link connect take about 1 s.
+
 ## Takes, the gallery and uploads (plan 9.1, 17.2)
 
 - **Every run output is a take.** The projector, applying `evt.run.output`, inserts the take in the same transaction
@@ -1126,6 +1185,34 @@ A second, separate grouping: takes whose **names** are nearly the same show as o
   `group=name&name_key=<stack.name>&kind=<kind>&limit=1`.
 - **The Assistant and helm mcp**: `search_takes` takes `group` (`name`) and `name_key` (one name stack's members);
   the Gallery's `filter` action takes `group`.
+
+## Session groups (API 1.172; alpha.18 row 1, board docs/mock/GallerySessions.dc.html; owner 2026-12-14: "new feature in next alpha gallery group by the session"; normative)
+
+The Gallery's View ▾ › Group has a fourth choice, **Session**: a heading per session, its takes under it.
+
+- **`GET /v1/studio/takes?group=session`** lists every matching take (no stacks), ordered by its session: sessions by
+  their newest matching take, newest first (whatever `order` is), then the session id; the takes with **no session**
+  (uploads, imports, exports, frames, a deleted session's) last. Inside a session `order` sorts the takes as it does
+  the plain list. The filters, `q` and `kind` apply to the takes first; a session with no match is not listed. A
+  cursor belongs to its order and to `group=session` (as `group=name`'s). A session ranks by its newest matching take
+  made by the first page's time (kept in the cursor; a session with only newer takes by its newest), so a take made
+  while paging never moves a session across the cursor and no take is skipped. Sent instead of `stack`, never with it.
+- **`groups`**: each `group=session` page (and only it) carries `[{session_id, title, place, count}]`, one per session with a take on that page, in
+  the page's order. `title` the Magic board's name, else the session's; `place` the Create project or the Magic board
+  (as `Take.place`; null for a deleted board's session); `count` the session's matching takes on every page. The
+  takes with no session are one group: `session_id` null, `title` "", `place` null. Owner scoping as everywhere: only
+  the caller's takes and sessions.
+- **The Gallery**: Session is one choice with None, Similar and Name (stacks off while it is on), remembered per
+  viewer. A heading where the session changes: a caret, the title, the place pill (Create or Magic), the count; it
+  sticks under the header. A click on it collapses or expands it; the collapsed sessions are kept per viewer on the
+  device, by session id; a collapsed session's takes are not drawn, paging goes on past them. Its right-click menu
+  (ContextMenus frame 37): Open project or Open board (`session.open`), Rename… (Create only, `session.rename`: PATCH
+  /v1/studio/sessions/{session_id}), Collapse or Expand (`session.collapse`), Collapse all (`session.collapse_all`),
+  Select all N (`session.select_all`), then Delete session… (Create only, danger, a confirm; `session.delete`: DELETE
+  /v1/studio/sessions/{session_id}; its takes stay, under No session). No session: Expand or Collapse, Collapse all,
+  Select all N. `/gallery?group=session` opens it grouped.
+- **The Assistant and helm mcp**: `search_takes` takes `group: session` and its answer carries `groups`; the Gallery's
+  `filter` action takes `group: session`; `navigate` takes `/gallery` with `group: session`.
 
 ## Places (API 1.126; plan 49 phase 3, board docs/mock/Gallery2.dc.html frames 1, 3, 4 and 5; owner 2026-11-30; normative)
 
@@ -1663,7 +1750,8 @@ drops it, as the Timeline's normalize does. Send carries it onto the V1 clip.
   or video block with a take (slowed or not, so Delete unused stays reachable), every fill version of its take
   (newest first) with `{take_id, run_id, model, rate, in, out, frames, fps, state (ready | waiting | running |
   failed), progress, error, current, used, uses, bytes}` and, while slowed, its own run while it waits, runs or
-  failed; `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
+  failed (first; a waiting or running one even over a ready version of its key, whatever started it: both are current, the
+  ready one plays until the new one lands; a failed one only when no ready version of its key exists); `current` marks its own key, `used` a ready one some clip or block of the caller plays, `uses` how many. Every ready one is in `takes` (TimelineTake and MagicTake carry `fill_of` and `fill`).
 - **The route** `POST /v1/studio/takes/{take_id}/fill` FillRequest `{model, in, out, frames, fps, plan, timeline_id
   | board_id}`: with `plan: true` → 200 FillPlan `{frames, models: [rife, gimm]}`, each `{model, seconds, peak_gb,
   present, reason}` (`Not downloaded`, `Runner off` (GIMM-VFI is vendored since the merge into alpha.16, 2026-12-13); null
@@ -5014,6 +5102,11 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   transaction), so the take sweep removes its objects and row after `Grace` (1 h); no new table or sweep. The job keeps
   `take_id` null and, once it succeeded, `url`: the file, signed from its stored key, for that hour (then the GET
   answers without `url`). The Gallery, search and pickers never list it.
+- **Download with Upscale** (alpha.18 row 3): in that same transaction each V1 clip still on the take its
+  Upscale-them-first run made goes back to the take it was upscaled from, with its in, out, hold and speed as before
+  the replace (the upscale dropped from its picks; studio's write, Undo skips it), and each such made take no live
+  sequence or board holds is deleted as a take delete does, its Slow-mo versions with it (swept after `Grace` with the
+  export's). Only this job's runs' takes; never an original. Gallery keeps them on the clips.
 - **The web**: the dialog's foot Seg Gallery · Download (title "Save to"), last pick in the browser, first time
   Gallery; on success the browser saves `url` (named after the file name field); done "Downloaded", size · mode,
   Again (the file again while `url` lasts), Close.
@@ -5036,7 +5129,8 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
 - **The runner** consumes durable `media-<host>-<env>` in a worker apart from runs and model jobs (one at a time), sends
   `+WIP` every 10 s, publishes `evt.media.status` running (with `encoder`), `evt.media.progress` (`frame=N` of
   `-progress pipe:1`; at most every 2 s and only when the count moved, or an input finished downloading: a stalled
-  job goes silent and studio fails it), then one terminal status, waits for its ack, then acks. A command naming a
+  job goes silent and studio fails it; alpha.18: one more with `frames` = `total` when ffmpeg ends, so the web reads
+  `Saving` while the file is stored), then one terminal status, waits for its ack, then acks. A command naming a
   key or `output_prefix` outside `u/<owner_id>/` or with a `..` segment is dead-lettered (`objectKey`, the claim-check
   rule). It downloads each input once into a 0700 temp dir (from 1.32 an input may be kind `audio`: an audio take on an audio track, a WAV (from 1.38 also an mp3 or an m4a) with a sound and no picture, else `input`; its sound is mixed as a video's is) (an export of empty slots only has none; at most 8 GB each and 32 GiB
   in all, never past the disk's free space less 2 GiB: else `input`; a cancel is checked between and during
@@ -5045,7 +5139,9 @@ The plan's and the export's `settings` (ExportSettings; `export_settings` and `e
   substitutes the placeholders, checks the argument allowlist (`invalid`), runs ffmpeg in its own process group (output
   capped by `-fs` 32 GiB; a deadline of 600 s + 1 s per frame, at most 6 hours: `ffmpeg`, `timed out`), then verifies the output (size, fps
   and sample rate equal the target; duration within one frame of `frames`: else `verify`), writes the poster (frame at
-  a tenth of the length) and the last frame, uploads them under `output_prefix` (the MP4 streamed from disk), removes the temp dir (on success,
+  a tenth of the length) and the last frame, uploads them under `output_prefix` (the MP4 streamed from disk; alpha.18:
+  a transient storage error starts the file again, for ~2 min of waits plus each re-upload's time, then `internal`
+  `could not save the file`), removes the temp dir (on success,
   failure and cancel). Cancel: KV `cancels` key `<job_id>` (checked before start and every 2 s): SIGTERM to the group,
   10 s, SIGKILL; `cancelled`. A redelivery starts over. Studio: a job whose env's hosts key is gone or older than 60 s is
   cancelled by studio (from 1.18 failed `host_lost` instead: Several hosts, host loss) (on a cancel, a delete of its sequence or the sweep) with its command purged (the subject
@@ -5996,7 +6092,8 @@ seconds; old takes are fitted, never re-run by the change.
   length within one frame of the kept one counts as the same (rounding).
 - **made_at** (`MagicStatus.made_at`, the agent view's block `made_at`: {width, height, fps}): present when the block's
   shown take came from a board run made for another canvas (any of the three differs); absent for the board's
-  canvas, an upload (`take_add`), no run, or a voice, music or sound block (a sound does not depend on the canvas). It is not a status: the board shows a grey badge `made at 848 × 480 · 24
+  canvas, a take already at the board's size and fps (a run whose request set that size under an older canvas; owner,
+  2026-12-14: "why it says 720p"), an upload (`take_add`), no run, or a voice, music or sound block (a sound does not depend on the canvas). It is not a status: the board shows a grey badge `made at 848 × 480 · 24
   fps`; the fix list lists such blocks as neutral rows (grey, not counted in the amber warning count) with Run and
   `Run again at the new size` (an ordinary `…/run` of those blocks, under the ask rule above the run limit); a new run
   made for the board's canvas clears it, and an undo of the canvas op clears it too.
@@ -6722,6 +6819,45 @@ it"; plan 66's "Decided by the owner").
     none). `MixRegen.via` is `lego` and `track` the part for both. The estimate: the base's measured rate on the
     seconds heard (the range plus 30 s each side).
   - Fake: echo-repaint stands in (its source the first context take, its span the range).
+
+### Mixer: stretch, sidechain and record (API 1.174; alpha.18 row 9, plan 85, board docs/mock/MixerExtrasBoard.dc.html XR1-XR12, ContextMenus 39; normative)
+
+Owner, 2026-12-16: "Mic, stretch, sidechain"; plan 85 approved "Approve, build it".
+
+- **Stretch** (`MixClip.stretch {ratio, semitones, formants}`): ratio 0.5-2 is the clip's new length ÷ its own (kept
+  to 0.001), semitones −12..12 (0.01), formants Rubber Band's preserve_formants. `in`/`out` stay in the source take's
+  seconds; the clip's end is `at + (out − in) × ratio` (every overlap rule, crossfade and the render read it).
+  `{ratio 1, semitones 0}` or null takes it off. The `clip` op's `set.stretch` keeps fields absent (from ratio 1,
+  semitones 0, formants on for a vocals or backing_vocals stem or a speech take, else off); an end that then overlaps
+  the next clip is 422 `<track> is taken there.`.
+- **Stretch version**: a take with `stretch_of` (the source) and `stretch` (its key), the **whole** source through
+  pedalboard's `time_stretch` (Rubber Band R3, high quality), FLAC 24-bit at 48 kHz, its channels kept; kind audio,
+  hidden from `GET /v1/studio/takes`, deleted with its source. Its job is a media job `stretch` (cmd.media.job, only
+  to an env whose hosts key has `media.stretch`; output `u/<owner>/stretches/<job_id>/stretch.flac`; progress 3 steps:
+  decode, stretch, write), not counted in the open media jobs limit. A write (edits, undo, redo, restore) that leaves
+  a clip with a stretch starts its job after the commit unless one with the same source and key is ready or running
+  (idempotent: another clip with the same key reuses it). With no runner that can stretch the state is failed `No
+  runner can stretch: start the Mac's runner.`; `POST …/mixes/{mix_id}/stretch {clip}` starts it again (202
+  MixStretchState). `Mix.stretches` lists one state per distinct key in clip order; a ready one's `version_id` is in
+  `Mix.takes`. The page and the render play the version from `in × ratio` to `out × ratio` (preview = render).
+  While one is not ready, `render` is 409 `Still stretching <clip>.` (failed: `Stretch failed on <clip>: Retry or reset
+  it.`; `<clip>` is the track's name and the clip's place on it, `Bass 1`). Stop: the media job's cancel, then the
+  clip's `stretch: null`. `DELETE /v1/studio/takes/{take_id}/stretches?unused=true` soft-deletes the versions no clip
+  of any of the caller's mixes plays. try_mix_edit warns `Bass 1 renders a stretch` for a key not ready yet.
+- **Sidechain** (`MixCompressor.key`, a track's or group's id): the key is the source's **pre-fader** tap (after its
+  inserts, where a pre send leaves: before its fader, volume lane and pan). Refused (422): itself (`<strip> can't key
+  itself.`), an unknown id (`No track or group <id>.`), a loop through outputs and keys together (`That makes a loop:
+  <a> keys <b>.`: a group keying a track or group inside it, two strips keying each other). Deleting the source drops
+  the key in the same op (summary `<strip> key off (<source> deleted)`). A muted or off source keys nothing (the
+  compressor then only applies its makeup); solo never silences a key: the render builds the source's chain for its
+  key even when it is not heard. Render: the source's pre tap `asplit` gains one output per strip it keys, and the
+  keyed compressor is `[main][key]sidechaincompress=` with acompressor's options (threshold, ratio, attack 3, release
+  250, makeup, knee 8, link maximum, detection peak). The page runs a keyed compressor as an AudioWorklet porting
+  ffmpeg's compressor law; unkeyed ones stay Web Audio's.
+- **Record** (no contract change): the page captures the input as PCM (an AudioWorklet), writes a 24-bit WAV (mono
+  for a mono input) and uploads it **as is** (`POST /v1/studio/uploads` `audio/wav`, never optimised to m4a), then
+  one `clip_add` at the start time less the reported latency. The Assistant and helm mcp do not record (the mic is the
+  user's): a file made elsewhere goes in with `upload`, then `clip_add`.
 
 ## YuE2 songs (API 1.162; alpha.14 row 6, plan 69, boards docs/mock/CreateMusicSound.dc.html 8e, ContextMenus 32, MixerRegenerateBoard RG8; normative)
 

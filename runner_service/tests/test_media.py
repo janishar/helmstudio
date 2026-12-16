@@ -18,6 +18,7 @@ from botocore.exceptions import ClientError, ConnectionClosedError
 from conftest import CONTRACTS, FakeJS, FakeKV, FakeMsg, FakeStore
 from PIL import Image
 
+import storage
 from core import media
 from core.media import MediaError
 from messaging import media as media_jobs
@@ -501,36 +502,9 @@ async def test_a_cancel_during_the_downloads_stops_before_the_next(clips):
     assert events[-1]["data"]["status"] == "cancelled" and store.reads == [f"{U}runs/a/1/0.mp4"]
 
 
-async def test_a_dropped_connection_retries_the_upload_and_not_the_render(clips, monkeypatch):
-    """alpha.11 row 7 (plan 58.4): the connection drops at the end of the export (ConnectionClosedError, what the
-    owner's 7:00 reel hit): the upload alone is retried; ffmpeg runs once — every input is downloaded exactly once
-    and the verified output stays on disk until the upload lands."""
-    monkeypatch.setattr(media_jobs, "UPLOAD_BACKOFF", (0.01, 0.01))
-
-    class Flaky(FakeStore):
-        def __init__(self) -> None:
-            super().__init__()
-            self.uploads = 0
-
-        async def upload(self, key, path, content_type):
-            self.uploads += 1
-            if self.uploads < 3:
-                raise ConnectionClosedError(endpoint_url="https://s3.example", error={})
-            return await super().upload(key, path, content_type)
-
-    store = Flaky()
-    store.objects[f"{U}runs/a/1/0.mp4"] = (clips["a"], "video/mp4")
-    ex = {"mode": "conform", "frames": 24, "samples": 48000,
-          "args": [*HEAD, "-i", "{in:0}", "-vf", CONFORM, "{venc}", *TAIL]}  # fmt: skip
-    end = (await run(command([("runs/a/1/0.mp4", "video")], ex), store))[-1]["data"]
-    assert end["status"] == "succeeded", end
-    assert store.uploads == 3 and store.reads == [f"{U}runs/a/1/0.mp4"]  # the render ran once
-    assert PREFIX + "export.mp4" in store.objects
-
-
-async def test_an_upload_that_never_lands_fails_the_job_after_three_tries(clips, tmp_path, monkeypatch):
-    """Three dropped attempts end the job (internal): the render is not run again, and the temp dir still goes."""
-    monkeypatch.setattr(media_jobs, "UPLOAD_BACKOFF", (0.01, 0.01))
+async def test_an_upload_that_never_lands_fails_the_job_and_the_render_runs_once(clips, tmp_path, monkeypatch):
+    """The store gave up (its retries are tests/test_store_upload.py): the job fails (internal), the render ran once and
+    the temp dir still goes."""
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
     class Dead(FakeStore):
@@ -538,7 +512,7 @@ async def test_an_upload_that_never_lands_fails_the_job_after_three_tries(clips,
             super().__init__()
             self.uploads = 0
 
-        async def upload(self, key, path, content_type):
+        async def upload(self, key, path, content_type, stop=None):
             self.uploads += 1
             raise ConnectionClosedError(endpoint_url="https://s3.example", error={})
 
@@ -546,11 +520,35 @@ async def test_an_upload_that_never_lands_fails_the_job_after_three_tries(clips,
     store.objects[f"{U}runs/a/1/0.mp4"] = (clips["a"], "video/mp4")
     ex = {"mode": "conform", "frames": 24, "samples": 48000,
           "args": [*HEAD, "-i", "{in:0}", "-vf", CONFORM, "{venc}", *TAIL]}  # fmt: skip
-    end = (await run(command([("runs/a/1/0.mp4", "video")], ex), store))[-1]["data"]
-    assert end["status"] == "failed" and end["failure"]["class"] == "internal", end
-    assert "ConnectionClosedError" in end["failure"]["detail"]
-    assert store.uploads == 3 and store.reads == [f"{U}runs/a/1/0.mp4"]
+    events = await run(command([("runs/a/1/0.mp4", "video")], ex), store)
+    end = events[-1]["data"]
+    assert end["status"] == "failed", end
+    assert end["failure"] == {"class": "internal", "detail": "could not save the file (ConnectionClosedError)"}
+    # alpha.18 row 4: every frame counted once ffmpeg ends, before the save (the job reads Saving)
+    last = [e["data"] for e in events if e["type"] == "evt.media.progress"][-1]
+    assert (last["frames"], last["total"]) == (24, 24)
+    assert store.uploads == 1 and store.reads == [f"{U}runs/a/1/0.mp4"]
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_a_cancel_while_the_store_retries_cancels_the_job(clips):
+    """alpha.18 row 4: Stop while the store waits to retry a save ends the job cancelled, not failed."""
+    kv = FakeKV()
+    ex = {"mode": "conform", "frames": 24, "samples": 48000,
+          "args": [*HEAD, "-i", "{in:0}", "-vf", CONFORM, "{venc}", *TAIL]}  # fmt: skip
+    cmd = command([("runs/a/1/0.mp4", "video")], ex)
+
+    class Waiting(FakeStore):
+        async def upload(self, key, path, content_type, stop=None):
+            await kv.put(cmd["job_id"], b"now")  # Stop pressed while the save is failing
+            while not stop():
+                await asyncio.sleep(0.01)
+            raise ConnectionClosedError(endpoint_url="https://s3.example", error={})
+
+    store = Waiting()
+    store.objects[f"{U}runs/a/1/0.mp4"] = (clips["a"], "video/mp4")
+    events = await asyncio.wait_for(run(cmd, store, kv=kv), 30)
+    assert events[-1]["data"]["status"] == "cancelled", events[-1]
 
 
 def _client_error(status: int, code: str) -> ClientError:
@@ -571,35 +569,14 @@ def _wrapped(status: int, code: str) -> S3UploadFailedError:
 def test_only_an_upload_that_can_land_later_is_retried():
     """Review of row 7: a dropped connection, a 5xx, a 429 or a throttle retries; a 403, a missing bucket or a
     local error fails at once — also when boto3 wraps the ClientError in S3UploadFailedError."""
-    assert media_jobs.retryable(ConnectionClosedError(endpoint_url="https://s3.example", error={}))
-    assert media_jobs.retryable(_client_error(503, "ServiceUnavailable"))
-    assert media_jobs.retryable(_client_error(429, "TooManyRequests"))
-    assert media_jobs.retryable(_client_error(400, "RequestTimeout"))
-    assert media_jobs.retryable(_wrapped(500, "InternalError"))
-    assert not media_jobs.retryable(_client_error(403, "AccessDenied"))
-    assert not media_jobs.retryable(_wrapped(404, "NoSuchBucket"))
-    assert not media_jobs.retryable(FileNotFoundError("export.mp4"))
-
-
-async def test_a_refused_upload_fails_at_once(clips, monkeypatch):
-    """A 403 is not retried: one attempt, the job fails, the render ran once."""
-    monkeypatch.setattr(media_jobs, "UPLOAD_BACKOFF", (0.01, 0.01))
-
-    class Denied(FakeStore):
-        def __init__(self) -> None:
-            super().__init__()
-            self.uploads = 0
-
-        async def upload(self, key, path, content_type):
-            self.uploads += 1
-            raise _wrapped(403, "AccessDenied")
-
-    store = Denied()
-    store.objects[f"{U}runs/a/1/0.mp4"] = (clips["a"], "video/mp4")
-    ex = {"mode": "conform", "frames": 24, "samples": 48000,
-          "args": [*HEAD, "-i", "{in:0}", "-vf", CONFORM, "{venc}", *TAIL]}  # fmt: skip
-    end = (await run(command([("runs/a/1/0.mp4", "video")], ex), store))[-1]["data"]
-    assert end["status"] == "failed" and store.uploads == 1 and store.reads == [f"{U}runs/a/1/0.mp4"], end
+    assert storage.retryable(ConnectionClosedError(endpoint_url="https://s3.example", error={}))
+    assert storage.retryable(_client_error(503, "ServiceUnavailable"))
+    assert storage.retryable(_client_error(429, "TooManyRequests"))
+    assert storage.retryable(_client_error(400, "RequestTimeout"))
+    assert storage.retryable(_wrapped(500, "InternalError"))
+    assert not storage.retryable(_client_error(403, "AccessDenied"))
+    assert not storage.retryable(_wrapped(404, "NoSuchBucket"))
+    assert not storage.retryable(FileNotFoundError("export.mp4"))
 
 
 def test_venc_per_encoder_and_nvenc_only_when_it_encodes(monkeypatch):

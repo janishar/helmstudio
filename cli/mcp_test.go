@@ -125,7 +125,7 @@ func TestMCPToolsAreTheCatalogs(t *testing.T) {
 			t.Errorf("%s: annotations %+v, catalog read_only %v destructive %v", name, a, ct.ReadOnly, ct.Destructive)
 		}
 	}
-	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora", "clear_caches"} {
+	for _, name := range []string{"delete_take", "delete_run", "delete_session", "edit_timeline", "restore_timeline", "edit_board", "restore_board", "stop_batch", "delete_timeline", "edit_library_item", "save_workflow", "edit_lora", "clear_caches", "manage_hosts"} {
 		if a := got[name].Annotations; a.ReadOnlyHint || !*a.DestructiveHint {
 			t.Errorf("%s: not destructive: %+v", name, a)
 		}
@@ -223,6 +223,15 @@ func TestMCPSearchTakesByClass(t *testing.T) {
 	}
 	if res, _ := call(t, cs, "search_takes", map[string]any{"place": place}); res.IsError || got != place {
 		t.Fatalf("search_takes %s, place %q", text(res), got)
+	}
+	// API 1.172: group session is sent as is; the answer's groups come back
+	f.extra["GET /v1/studio/takes"] = func(w http.ResponseWriter, r *http.Request) {
+		got = r.URL.Query().Get("group")
+		fmt.Fprint(w, `{"takes":[],"next_cursor":null,"groups":[{"session_id":null,"title":"","place":null,"count":2}]}`)
+	}
+	if res, _ := call(t, cs, "search_takes", map[string]any{"group": "session"}); res.IsError || got != "session" ||
+		!strings.Contains(text(res), `"groups"`) {
+		t.Fatalf("search_takes %s, group %q", text(res), got)
 	}
 	line := take{ID: "t1", Kind: "audio", Source: "create", Sound: "music", CreatedAt: "now", Title: "a song"}.line()
 	if !strings.Contains(line, " music create ") {
@@ -367,6 +376,17 @@ func TestMCPWrites(t *testing.T) {
 	}
 	if res, out := call(t, cs, "delete_take", map[string]any{"take_id": id, "unused_fills": true}); res.IsError || out["deleted"] != float64(3) {
 		t.Fatalf("delete_take unused_fills %v %s", out, text(res))
+	}
+	// API 1.174: unused_stretches is Delete unused on a Mixer source
+	f.extra["DELETE /v1/studio/takes/"+id+"/stretches"] = func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("unused") != "true" {
+			w.WriteHeader(422)
+			return
+		}
+		fmt.Fprint(w, `{"deleted":2,"bytes":800}`)
+	}
+	if res, out := call(t, cs, "delete_take", map[string]any{"take_id": id, "unused_stretches": true}); res.IsError || out["deleted"] != float64(2) {
+		t.Fatalf("delete_take unused_stretches %v %s", out, text(res))
 	}
 	res, _ := call(t, cs, "pick", map[string]any{"batch_id": id, "row": 5, "reject": true})
 	if !res.IsError || !strings.Contains(text(res), "row 5 is not waiting") {

@@ -41,6 +41,8 @@ def test_hosts_data_shape(api):
         "machine",
         "device",  # API 1.18: the device and, cuda only, host RAM
         "host_ram",
+        "label",  # API 1.173: its label and how it was added
+        "added",
     }
     item = {"component", "model", "variant", "precision", "gb", "pinned"}
     by_host = defaultdict(list)

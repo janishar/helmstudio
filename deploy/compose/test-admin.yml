@@ -15,6 +15,7 @@ services:
   studio:
     environment:
       STUDIO_PLUGINS_DIRS: /plugins:/fake-plugins
+      STUDIO_HOSTS_FAKE: "on"   # plan 83: app-added hosts also get env fake (the contract test's fake runner joins as one)
     # API 1.64: a test ~/.helm/plugins, never the real one
     volumes: [../contract_tests/fake_plugins:/fake-plugins:ro, ../contract_tests/fake_helm/plugins:/helm-plugins:ro]
   # plan 59 phase 5: the workspace reads style packs from the same test ~/.helm/plugins as studio

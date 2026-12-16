@@ -20,8 +20,10 @@ ENV = os.environ.get("RUNNER_ENV", "fake")
 PUBLISHED_BY = f"runner {ENV} {VERSION}"
 
 NATS_URL = os.environ.get("NATS_URL", "nats://localhost:4222")  # nats://runner:<password>@nats:4222
-# nats.conf lets each runner user subscribe only to _INBOX_<user>.>
-INBOX_PREFIX = f"_INBOX_{urlparse(NATS_URL).username or 'runner'}"
+# nats.conf lets each runner user subscribe only to _INBOX_<user>.>; an app-added host (plan 83) gets
+# NATS_INBOX_PREFIX=_INBOX_H from its join, so its inbox is _INBOX_H.<user>.> (account HOSTS imports _INBOX_H.>)
+_NATS_USER = urlparse(NATS_URL).username or "runner"
+INBOX_PREFIX = f"{p}.{_NATS_USER}" if (p := os.environ.get("NATS_INBOX_PREFIX")) else f"_INBOX_{_NATS_USER}"
 HEALTH_PORT = int(os.environ.get("HEALTH_PORT", "8081"))
 # loopback only: the health check asks from inside the same host or container; a GPU host uses host networking
 HEALTH_HOST = os.environ.get("HEALTH_HOST", "127.0.0.1")

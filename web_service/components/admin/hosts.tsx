@@ -2,9 +2,22 @@
 // Settings › Hosts (plan 62 P5; RedesignHubSystem S8, ModelsSystem M13, M14): each GPU host's card with its envs,
 // the shared memory budget and what fills it, the current run, its resident components (Pin, Unload… from each row's
 // ⋯), Settings… (a dialog: the memory budget, what stays loaded after a run, the idle timeout), Unload all… and
-// Evict all…. No side panel. Refreshed every 3 s while the tab is visible.
+// Evict all…. No side panel. Refreshed every 3 s while the tab is visible. Plan 83 (Hosts A1-A10): Add a machine, the
+// Link chip, a label beside the id, a waiting machine's card, Rename…, Copy command and Remove… (host-add.tsx).
 import { useCallback, useEffect, useState } from "react";
-import { Monitor, MoreHorizontal, Pin, PinOff, Server, Settings2, X } from "lucide-react";
+import {
+  Copy,
+  Monitor,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  Server,
+  Settings2,
+  Trash2,
+  X,
+} from "lucide-react";
+import { AddMachine, LinkChip, RemoveHost, RenameHost } from "@/components/admin/host-add";
 import { openMenu } from "@/components/context-menu";
 import { EmptyState, ErrorNote, Info, Modal, PageHeader } from "@/components/kit";
 import { api, message, ok, type S } from "@/lib/api";
@@ -19,7 +32,9 @@ import {
   duration,
   hostCards,
   isPinned,
+  joinState,
   machineText,
+  minutesLeft,
   pinRef,
   queuedCount,
   settingsOf,
@@ -55,6 +70,9 @@ const evictAll = (host: string): Confirm => ({
 /** The hosts, polled every 3 s while visible; `reload` reads them at once (after a change). */
 function useAdminHosts() {
   const [hosts, setHosts] = useState<S<"Host">[] | null>(null);
+  // API 1.173 (admins): the app-added machines and the stack's link; `link` undefined = an older studio (no chip)
+  const [machines, setMachines] = useState<S<"HostMachine">[]>([]);
+  const [link, setLink] = useState<string | null | undefined>(undefined);
   const [queued, setQueued] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const [error, setError] = useState("");
@@ -66,6 +84,8 @@ function useAdminHosts() {
     ok(api.GET("/v1/studio/hosts"))
       .then((h) => {
         setHosts(h.hosts);
+        setMachines(h.machines ?? []);
+        setLink("link" in h ? (h.link ?? null) : undefined);
         setNow(Date.now());
         setError("");
       })
@@ -81,11 +101,15 @@ function useAdminHosts() {
       document.removeEventListener("visibilitychange", tick);
     };
   }, [reload]);
-  return { hosts, queued, now, error, reload };
+  return { hosts, machines, link, queued, now, error, reload };
 }
 
 export function HostsAdmin({ host = "" }: { host?: string }) {
-  const { hosts, queued, now, error, reload } = useAdminHosts();
+  const { hosts, machines, link, queued, now, error, reload } = useAdminHosts();
+  // Add a machine: open (null = the form; a command = step 2 after Copy command); Rename…; Remove…
+  const [adding, setAdding] = useState<S<"HostCommand"> | null | false>(false);
+  const [renaming, setRenaming] = useState<{ host: string; label: string | null } | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [names, setNames] = useState<Record<string, string>>({});
   // the host whose Settings dialog is open (?host= opens it: Upscale's "Memory budget" link)
@@ -104,6 +128,31 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
   }, []);
   const cards = hostCards(hosts ?? []);
   const card = cards.find((c) => c.host === editing);
+  // an added machine with no live card yet: its own small card (A1)
+  const waiting = machines.filter((m) => !cards.some((c) => c.host === m.host));
+
+  async function newCommand(host: string) {
+    const m = machines.find((x) => x.host === host);
+    try {
+      const r = await ok(
+        api.POST("/v1/studio/admin/hosts/{host}/command", {
+          params: { path: { host } },
+          body: m ? { link: m.link, ...(m.ssh && { ssh: m.ssh }) } : {},
+        }),
+      );
+      void navigator.clipboard?.writeText(r.command).catch(() => undefined);
+      setActionError("");
+      setAdding(r);
+      reload();
+    } catch (e) {
+      setActionError(message(e));
+    }
+  }
+  const acts: HostActs = {
+    rename: (host, label) => setRenaming({ host, label }),
+    command: (host) => void newCommand(host),
+    remove: setRemoving,
+  };
 
   async function unload(c: Confirm) {
     setConfirm(null);
@@ -146,16 +195,26 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <PageHeader title="Hosts">
-        <span className="chip h-chip-sm">
-          Running {cards.filter((c) => c.state === "running").length}
-        </span>
-        {queued !== null && <span className="chip h-chip-sm">Queued {queued}</span>}
-        <Info>
-          One run at a time per host, across its envs, because they share its memory. The dispatcher
-          prefers a host that already has the run&apos;s components loaded, then the one idle
-          longest. Only admins can pin or unload.
-        </Info>
+      <PageHeader
+        title="Hosts"
+        context={
+          <>
+            <span className="chip h-chip-sm">
+              Running {cards.filter((c) => c.state === "running").length}
+            </span>
+            {queued !== null && <span className="chip h-chip-sm">Queued {queued}</span>}
+            <Info>
+              One run at a time per host, across its envs, because they share its memory. The
+              dispatcher prefers a host that already has the run&apos;s components loaded, then the
+              one idle longest. Only admins can pin or unload.
+            </Info>
+          </>
+        }
+      >
+        {link !== undefined && <LinkChip key={link ?? ""} link={link} onSaved={reload} />}
+        <button type="button" className="key h-key px-[18px]" onClick={() => setAdding(null)}>
+          Add a machine
+        </button>
       </PageHeader>
       {notice && (
         <p role="status" className="mono m-0 text-meta text-t2">
@@ -164,7 +223,9 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
       )}
       {error && <ErrorNote onRetry={reload}>{error}</ErrorNote>}
       {actionError && <ErrorNote>{actionError}</ErrorNote>}
-      {hosts && !cards.length && <EmptyState>No runner has reported a host yet.</EmptyState>}
+      {hosts && !cards.length && !waiting.length && (
+        <EmptyState>No runner has reported a host yet.</EmptyState>
+      )}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(380px,100%),1fr))] items-start gap-[18px]">
         {cards.map((c) => (
           <HostSection
@@ -176,9 +237,42 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
             onPin={(e) => void pin(c, e)}
             onConfirm={setConfirm}
             onSettings={() => setEditing(c.host)}
+            acts={acts}
           />
         ))}
+        {waiting.map((m) => (
+          <WaitingCard key={m.host} m={m} hosts={hosts ?? []} now={now} acts={acts} />
+        ))}
       </div>
+      {adding !== false && (
+        <AddMachine
+          open
+          onClose={() => setAdding(false)}
+          start={adding}
+          hosts={hosts ?? []}
+          machines={machines}
+          link={link ?? null}
+          now={now}
+          onChange={reload}
+        />
+      )}
+      <RenameHost
+        host={renaming?.host ?? null}
+        label={renaming?.label ?? null}
+        onClose={() => setRenaming(null)}
+        onSaved={() => {
+          setRenaming(null);
+          reload();
+        }}
+      />
+      <RemoveHost
+        host={removing}
+        onClose={() => setRemoving(null)}
+        onRemoved={() => {
+          setRemoving(null);
+          reload();
+        }}
+      />
       <Modal
         open={!!card}
         onClose={() => setEditing("")}
@@ -227,6 +321,131 @@ export function HostsAdmin({ host = "" }: { host?: string }) {
 }
 
 const ROW = "flex justify-between gap-2.5 text-[13px]";
+
+/** What a host's menu does beyond its card (plan 83). */
+type HostActs = {
+  rename: (host: string, label: string | null) => void;
+  command: (host: string) => void;
+  remove: (host: string) => void;
+};
+
+/** Rename…, Copy command (an added host) and Remove… (greyed on a make-secrets host), A6. */
+const planItems = (host: string, label: string | null, app: boolean, acts: HostActs) => ({
+  rename: {
+    id: "host.rename",
+    label: "Rename…",
+    icon: Pencil,
+    onPick: () => acts.rename(host, label),
+  },
+  command: app && {
+    id: "host.command",
+    label: "Copy command",
+    icon: Copy,
+    onPick: () => acts.command(host),
+  },
+  remove: {
+    id: "host.remove",
+    label: "Remove…",
+    icon: Trash2,
+    danger: true,
+    off: app ? undefined : "Set in make-secrets",
+    onPick: () => acts.remove(host),
+  },
+});
+
+/** A card's title (A1): the label, the id small beside it; never cut at normal lengths (it wraps). */
+function HostTitle({ host, label }: { host: string; label: string | null }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+      <h2 className="m-0 font-display text-title [overflow-wrap:anywhere]">{label || host}</h2>
+      {label && <span className="mono text-[12px] text-t2">{host}</span>}
+    </span>
+  );
+}
+
+const TILE = {
+  mac: "linear-gradient(155deg,#c9ced9,#5b6478)",
+  gpu: "linear-gradient(155deg,#7af5d6,#12967f)",
+};
+
+/** An added machine before its first runner reports (A1): label and id, its link, Waiting · Joining · Expired, the
+ * clock and Copy command. */
+function WaitingCard({
+  m,
+  hosts,
+  now,
+  acts,
+}: {
+  m: S<"HostMachine">;
+  hosts: S<"Host">[];
+  now: number;
+  acts: HostActs;
+}) {
+  const state = joinState(m, hosts, now);
+  const items = planItems(m.host, m.label, true, acts);
+  const menu = (ev: React.MouseEvent) =>
+    openMenu(ev, {
+      title: `${m.label || m.host}${m.label ? ` · ${m.host}` : ""}`,
+      items: [
+        { id: "host.settings", label: "Settings…", icon: Settings2, off: "Offline" },
+        items.rename,
+        items.command,
+        "-",
+        { id: "host.unload_all", label: "Unload all…", icon: X, danger: true, off: "Offline" },
+        { id: "host.evict_all", label: "Evict all…", icon: X, danger: true, off: "Offline" },
+        items.remove,
+      ],
+    });
+  const Icon = m.machine === "mac" ? Monitor : Server;
+  const tag = { waiting: "Waiting", joining: "Joining", expired: "Expired", connected: "Offline" }[
+    state
+  ];
+  return (
+    <section
+      aria-label={`${m.host} ${tag}`}
+      onContextMenu={menu}
+      className="panel flex min-w-0 flex-col gap-3.5 p-4"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          className="tile size-10 rounded-[13px] saturate-[.4]"
+          style={{ "--tile": m.machine === "mac" ? TILE.mac : TILE.gpu } as React.CSSProperties}
+        >
+          <Icon size={20} strokeWidth={1.75} />
+        </span>
+        <div className="flex min-w-0 flex-auto flex-col gap-0.5">
+          <HostTitle host={m.host} label={m.label} />
+          <span className="mono text-[12px] text-t2">
+            {m.link === "tunnel" ? "Tunnel" : "Direct"}
+          </span>
+        </div>
+        <span
+          className={`tag inline-flex items-center gap-1.5 ${state === "expired" ? "text-bad" : ""}`}
+        >
+          <span
+            className={`size-[7px] rounded-full ${state === "waiting" || state === "joining" ? "bg-warn" : state === "expired" ? "bg-bad" : "bg-t2"}`}
+          />
+          {tag}
+        </span>
+        <button type="button" className="mo" aria-label={`More for ${m.host}`} onClick={menu}>
+          <MoreHorizontal size={16} aria-hidden />
+        </button>
+      </div>
+      <div className="flex items-center gap-2">
+        {state === "waiting" && (
+          <span className="mono text-[12px] text-t2">
+            Expires in {minutesLeft(m.expires_at, now)} min
+          </span>
+        )}
+        <span className="grow" />
+        <button type="button" className="chip h-chip-sm" onClick={() => acts.command(m.host)}>
+          Copy command
+        </button>
+      </div>
+    </section>
+  );
+}
 const VAL = "mono text-right text-[12px] text-t2";
 
 /** A host's card (S8, M13): no side panel; Settings…, Unload all… and Evict all… from its ⋯ and right-click, each
@@ -239,9 +458,11 @@ function HostSection({
   onPin,
   onConfirm,
   onSettings,
+  acts,
 }: {
   c: HostCard;
   onSettings: () => void;
+  acts: HostActs;
   now: number;
   owner: string;
   entryName: (e: HostEntry) => string;
@@ -255,11 +476,14 @@ function HostSection({
   const cachedEnvs = c.envs.filter((e) => (e.cached_gb ?? 0) > 0);
   const pending = c.envs.some((e) => e.admin?.unload_pending);
   const off = c.state === "offline" ? "Offline" : undefined;
+  const items = planItems(c.host, c.label, c.added === "app", acts);
   const menu = (ev: React.MouseEvent) =>
     openMenu(ev, {
-      title: c.host,
+      title: c.label ? `${c.label} · ${c.host}` : c.host,
       items: [
         { id: "host.settings", label: "Settings…", icon: Settings2, onPick: onSettings },
+        items.rename,
+        items.command,
         "-",
         {
           id: "host.unload_all",
@@ -277,6 +501,7 @@ function HostSection({
           off,
           onPick: () => onConfirm(evictAll(c.host)),
         },
+        items.remove,
       ],
     });
   return (
@@ -291,16 +516,14 @@ function HostSection({
           className="tile size-10 rounded-[13px]"
           style={
             {
-              "--tile": mac
-                ? "linear-gradient(155deg,#c9ced9,#5b6478)"
-                : "linear-gradient(155deg,#7af5d6,#12967f)",
+              "--tile": mac ? TILE.mac : TILE.gpu,
             } as React.CSSProperties
           }
         >
           <Icon size={20} strokeWidth={1.75} />
         </span>
         <div className="flex min-w-0 flex-auto flex-col gap-0.5">
-          <h2 className="m-0 font-display text-title">{c.host}</h2>
+          <HostTitle host={c.host} label={c.label} />
           <span className="mono text-[12px] text-t2">{machineText(c.machine)}</span>
         </div>
         {c.state === "running" ? (
