@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// ponytail: ssh is given: the catalog's `default: 22` on ssh.port makes the SDK add an empty ssh (no target) when absent, so every call fails validation without one; fix in the contract.
+// ssh.port has no default in the catalog (row 6): studio takes 22 when it is absent.
 // manage_hosts over helm mcp (API 1.173): add answers the command, rename the label, remove {removed}.
 func TestMCPManageHosts(t *testing.T) {
 	f, cs, _ := mcpSession(t, "")
@@ -38,7 +38,7 @@ func TestMCPManageHosts(t *testing.T) {
 		}
 		outs[in["action"].(string)] = out
 	}
-	want := "POST /v1/studio/admin/hosts map[link:tunnel machine:nvidia name:gpu2 ssh:map[port:22 target:me@10.0.0.2]]\nPATCH /v1/studio/admin/hosts/gpu2 map[label:Desk]\nDELETE /v1/studio/admin/hosts/gpu2 map[]"
+	want := "POST /v1/studio/admin/hosts map[link:tunnel machine:nvidia name:gpu2 ssh:map[target:me@10.0.0.2]]\nPATCH /v1/studio/admin/hosts/gpu2 map[label:Desk]\nDELETE /v1/studio/admin/hosts/gpu2 map[]"
 	if strings.Join(got, "\n") != want {
 		t.Fatalf("calls:\n%s", strings.Join(got, "\n"))
 	}
