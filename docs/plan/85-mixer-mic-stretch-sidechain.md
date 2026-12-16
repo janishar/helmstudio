@@ -8,7 +8,7 @@ the backlog: not planned here). Boards first: this doc, its index row, the relea
 [MixerExtrasBoard](../mock/MixerExtrasBoard.dc.html) (XR1-XR12), [ContextMenus](../mock/ContextMenus.dc.html) frame 39
 and the design system. No service code until the owner approves the frames.
 
-**Status:** Built on feat/mixer-extras (2026-12-16; owner: "Approve, build it", all 14 defaults as written). Service gates green; contract tests and the full suite not run yet; no browser or Mac app check yet.
+**Status:** Built on feat/mixer-extras (2026-12-16; owner: "Approve, build it", all 14 defaults as written), review fixes in; gates green: touched contract tests 159 passed, full `make test` 989 passed, 118 skipped. Real user test next.
 
 **Verdict.** Three Mixer features on plans 64-68's mix document. **Record**: arm a track (R on its head), press
 Record (R): an optional one-bar count-in, then the browser's input is captured as lossless PCM, and on Stop it
@@ -251,7 +251,12 @@ extras, not in that venv; unrelated); web 2481 passed; desktop 71 passed; cli al
 fails at HEAD before this row too (plan 83's fixture: `port:22`); pipelines 212 passed; lint green everywhere;
 `make contracts-check` green.
 
-**Left open**: contract tests (test_mixer_extras.py written, not run) and the full suite; the real user test in the
+**Review fixes** (1b757998, 7405bb39): one mic open at a time (a late capture closed); Stop flushes the worklet's
+last partial chunk; the popup keeps a ⌥-dragged ratio exact (sent only when Length is touched); a key behind a muted
+group keys nothing on the page too; a stretch that shortens a clip drops fades longer than it (as a trim); a version's
+channels at most 2.
+
+**Left open**: the real user test in the
 browser and the Mac app (worklets from Blob URLs, mic permission, latency, Monitor routing); keyed-worklet CPU with many
 keyed strips unmeasured; a submenu id for Stretch › (contract follow-up); a failed auto-started stretch is tried again
 on every write that keeps its key; Docker runner image not rebuilt (pedalboard + numpy, about 5 MB + numpy).
