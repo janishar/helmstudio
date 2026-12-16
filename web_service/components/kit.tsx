@@ -427,7 +427,12 @@ export function PageHeader({
 }) {
   return (
     <header className="flex h-header shrink-0 items-center gap-2.5">
-      <h1 className="m-0 mr-1.5 min-w-0 truncate font-display text-display">{title}</h1>
+      {/* a page's name keeps its width (at 1280 the Gallery's crowded line shrank it to nothing); a built title truncates */}
+      <h1
+        className={`m-0 mr-1.5 truncate font-display text-display ${typeof title === "string" ? "shrink-0" : "min-w-0"}`}
+      >
+        {title}
+      </h1>
       {context}
       {tabs}
       {search}

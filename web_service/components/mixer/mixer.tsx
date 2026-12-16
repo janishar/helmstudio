@@ -1065,7 +1065,7 @@ function Mixer({ m }: { m: ReturnType<typeof useMix> }) {
             arm: (t) => rec.toggleArm(t),
             recLane: (track) => (
               <RecLane
-                rec={recRef.current}
+                rec={rec}
                 track={track}
                 pps={pps}
                 time={() => timeNow.current}

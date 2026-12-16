@@ -176,6 +176,9 @@ export function addModule(ctx: BaseAudioContext, name: string, source: string): 
   return p;
 }
 
+/** Makes an AudioWorkletNode on the capture's context (the engine's `worklet`: Tone's context is not the browser's). */
+export type Worklet = (name: string, options?: AudioWorkletNodeOptions) => AudioWorkletNode;
+
 type Chunk = { t: number; chs: Float32Array[] | null; flush?: boolean };
 /** A peak a chunk (≈ 43 ms at 48 kHz): the meter, and the red clip's live wave. */
 export type Level = { peak: [number, number]; clip: boolean };
@@ -193,10 +196,11 @@ export class Capture {
   private constructor(
     private ctx: AudioContext,
     readonly stream: MediaStream,
+    worklet: Worklet,
   ) {
     this.source = ctx.createMediaStreamSource(stream);
     const chs = Math.min(2, stream.getAudioTracks()[0]?.getSettings().channelCount ?? 1);
-    this.node = new AudioWorkletNode(ctx, "hs-capture", {
+    this.node = worklet("hs-capture", {
       numberOfInputs: 1,
       numberOfOutputs: 1,
       channelCount: chs,
@@ -240,7 +244,7 @@ export class Capture {
   }
 
   /** Asks for the input (`device` "" the default) and opens it on `ctx`. Throws getUserMedia's error. */
-  static async open(ctx: AudioContext, device?: string): Promise<Capture> {
+  static async open(ctx: AudioContext, worklet: Worklet, device?: string): Promise<Capture> {
     await addModule(ctx, "hs-capture", CAPTURE);
     // the meter runs before Play: wake the context (allowed after a press; else it waits for one)
     if (ctx.state !== "running") void ctx.resume().catch(() => undefined);
@@ -252,7 +256,7 @@ export class Capture {
         autoGainControl: false,
       },
     });
-    return new Capture(ctx, stream);
+    return new Capture(ctx, stream, worklet);
   }
 
   get channels() {

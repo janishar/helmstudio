@@ -110,18 +110,21 @@ test("S1 the admin finds skills, built in and in ~/.helm/plugins, and turns Anim
   await admin.getByRole("button", { name: "Rescan", exact: true }).first().click();
   await expect(admin.getByRole("status")).toBeVisible(); // what the Rescan found (or "No new plugins.")
 
-  // yours: the test HELM_HOME's fake-skill, Off until turned on
-  const fake = row(admin, /fake-skill/);
+  // yours: the test HELM_HOME's fake-skill, Off until turned on (alpha.12 row 31: a row is its title, kind, state and
+  // description; where it comes from is the aside's Source)
+  const fake = row(admin, /^Fake skill/);
   await expect(fake).toContainText("Skill");
-  await expect(fake).toContainText("yours");
   await expect(fake).toContainText("Off");
+  await fake.getByRole("button", { name: "Fake skill", exact: true }).click();
+  await expect(admin.getByRole("complementary", { name: "Plugin: Fake skill" })).toContainText(
+    /Yours · .*fake-skill/,
+  );
 
   const anim = row(admin, /^Animator/);
-  await expect(anim).toContainText("0.2.0 · built in · plugins/animator");
   await expect(anim).toContainText("Skill");
   // plan 33: no on/off on the rows; a skill is turned on in Settings › Assistant, its only home (its aside's link)
   await expect(anim.getByRole("button", { name: /^(Enable|Disable)$/ })).toHaveCount(0);
-  await anim.getByRole("button", { name: "Animator" }).click();
+  await anim.getByRole("button", { name: "Animator", exact: true }).click();
   await admin
     .getByRole("complementary", { name: "Plugin: Animator" })
     .getByRole("link", { name: "Turned on in Settings › Assistant" })
@@ -138,7 +141,7 @@ test("S1 the admin finds skills, built in and in ~/.helm/plugins, and turns Anim
   await expect(anim).toContainText("On");
 
   // its aside, as the board's "A skill · the aside": no switch, where it is turned on
-  await anim.getByRole("button", { name: "Animator" }).click();
+  await anim.getByRole("button", { name: "Animator", exact: true }).click();
   const aside = admin.getByRole("complementary", { name: "Plugin: Animator" });
   await expect(aside.getByRole("switch")).toHaveCount(0);
   await expect(
@@ -149,7 +152,7 @@ test("S1 the admin finds skills, built in and in ~/.helm/plugins, and turns Anim
   await expect(aside).toContainText("Built in · plugins/animator");
   await expect(aside).toContainText("SKILL.md · camera-moves.md");
   await expect(aside).toContainText("Recipes");
-  await expect(aside).toContainText("MAY DO");
+  await expect(aside).toContainText("May do");
 
   // where skills come from, in Add plugin
   await admin.getByRole("button", { name: "Add plugin" }).click();

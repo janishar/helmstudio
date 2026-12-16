@@ -47,14 +47,11 @@ async function generate(text: string, take: string | RegExp = `Take, ${text}`) {
 }
 
 /** The gallery card of a take, by its title. */
-const card = (title: string | RegExp) =>
-  grid().getByRole("button", {
-    // a starred card's name starts with "starred", a video's with its length
-    name:
-      typeof title === "string"
-        ? new RegExp(`(^|\\s)${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} `)
-        : title,
-  });
+const card = (title: string) =>
+  // a card shows a short name ("Fox" for "Fox, the keeper") and its session after it; its tooltip is the full title
+  grid()
+    .getByRole("button")
+    .and(grid().getByTitle(title, { exact: true }));
 
 async function openGallery() {
   await nav("Gallery").click();
@@ -108,7 +105,7 @@ test("j04 find yesterday's picture in the Gallery and see how it was made", asyn
   await expect(card("a red fox in snow")).toBeVisible();
   await expect(card("a fox at dusk")).toHaveCount(0);
   await card("a red fox in snow").click();
-  await expect(panel().getByRole("heading", { name: "Made with" })).toBeVisible();
+  await expect(panel().getByText("Made with", { exact: true })).toBeVisible();
   await expect(panel().getByRole("paragraph")).toHaveText("a red fox in snow");
   await expect(panel()).toContainText("Template");
   await expect(panel()).toContainText("Echo");
@@ -154,12 +151,17 @@ test("j06 upload my own photo and use it as the first frame of a clip", async ()
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await (await chooser).setFiles({ name: "my-photo.png", mimeType: type, buffer: body });
-  await expect(card(/(^|\s)my-photo/)).toBeVisible();
-  await expect(card(/(^|\s)my-photo/)).toContainText("Upload");
-  await card(/(^|\s)my-photo/).click();
-  await expect(panel().getByRole("heading", { name: "Uploaded" })).toBeVisible();
+  await expect(card("my-photo")).toBeVisible();
+  await expect(card("my-photo")).toContainText("Upload");
+  await card("my-photo").click();
+  await expect(panel()).toContainText("Image · 512 × 512 · Uploaded");
   await shot("j06-uploaded");
-  await panel().getByRole("link", { name: "Echo image to video" }).click();
+  // plan 62 P2: Use in › is a menu of the workflows that take it
+  await panel().getByRole("button", { name: "Use in ›" }).click();
+  await page
+    .getByRole("menu", { name: "my-photo" })
+    .getByRole("menuitem", { name: "Echo image to video" })
+    .click();
   await expect(page.getByRole("button", { name: /^Workflow: Echo image to video/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^First frame: my-photo/ })).toBeVisible();
   await shot("j06-upload-first-frame");
@@ -174,9 +176,14 @@ test("j07 keep the good one: star it, the Starred filter shows it, rename it", a
     "true",
   );
   await expect(card("a red fox in snow").getByRole("img", { name: "starred" })).toBeVisible();
-  const filters = page.getByRole("group", { name: "Filters" });
-  await filters.getByRole("button", { name: "Starred" }).click();
-  await expect(grid().getByRole("button")).toHaveCount(1);
+  // TakeDialogs G2: Starred is a switch in Filter's popover; what is on shows as chips under the header
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Filter" })
+    .getByRole("button", { name: "Starred" })
+    .click();
+  await page.keyboard.press("Escape");
+  await expect(grid().locator(".tcard")).toHaveCount(1); // the starred one only
   await panel().getByRole("button", { name: "Rename" }).click();
   const dlg = page.getByRole("dialog", { name: "Rename" });
   await dlg.getByLabel("Title").fill("Fox, the keeper");
@@ -184,7 +191,10 @@ test("j07 keep the good one: star it, the Starred filter shows it, rename it", a
   await expect(dlg).toBeHidden();
   await expect(card("Fox, the keeper")).toBeVisible();
   await shot("j07-starred-renamed");
-  await filters.getByRole("button", { name: "All" }).click();
+  await page
+    .getByRole("group", { name: "Filters on" })
+    .getByRole("button", { name: "Clear Starred" })
+    .click();
 });
 
 test("j08 leave Create half-written and come back: my prompt is still there", async () => {
@@ -210,9 +220,11 @@ test("j09 tidy my sessions: rename, start a new one, go back, delete one", async
   const current = (await sessionButton().getAttribute("aria-label"))!
     .replace(/^Session: /, "")
     .replace(/\. Change session$/, "");
+  // a session row's ⋯ menu: Open, Rename, Delete (the shared menu)
   await sessions()
-    .getByRole("button", { name: `Rename ${current}` })
+    .getByRole("button", { name: `More for ${current}` })
     .click();
+  await page.getByRole("menuitem", { name: "Rename" }).click();
   await sessions().getByLabel("Session title").fill("Fox shoot");
   await sessions().getByLabel("Session title").press("Enter");
   await expect(sessionButton()).toHaveAccessibleName("Session: Fox shoot. Change session");
@@ -236,11 +248,10 @@ test("j09 tidy my sessions: rename, start a new one, go back, delete one", async
   await expect(prompt()).toHaveValue("a draft I have not run yet");
 
   await sessionButton().click();
-  // Rename and Delete show on the row under the pointer
-  await sessions().getByRole("button", { name: pine, exact: true }).hover();
   await sessions()
-    .getByRole("button", { name: `Delete ${pine}` })
+    .getByRole("button", { name: `More for ${pine}` })
     .click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.getByRole("dialog", { name: "Delete this session?" });
   await expect(confirm).toContainText("Its takes stay in the gallery.");
   await shot("j09-delete-session-card");
@@ -258,7 +269,8 @@ test("j10 throw away a bad take: Delete in the Gallery, it is gone there and in 
   await card("a fox at dusk").click();
   // Delete with Undo (plan 62 P3): from ⋯, no confirm; the toast's × sends it
   await panel().getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: /^Delete/ }).click();
+  // by its key: the pointer's way to the menu's last row crosses Save as… ›, whose submenu opens over it
+  await page.getByRole("menuitem", { name: /^Delete/ }).press("Enter");
   await expect(card("a fox at dusk")).toHaveCount(0);
   await page.locator(".toast").getByRole("button", { name: "Close" }).click();
   await shot("j10-take-deleted");
@@ -272,15 +284,15 @@ test("j11 clean up several at once: select two, star them, delete them", async (
   await openGallery();
   await page.getByRole("button", { name: "Select", exact: true }).click();
   await card("a lone pine").click();
-  await card(/(^|\s)my-photo/).click();
+  await card("my-photo").click();
   const sel = page.getByRole("group", { name: "Selection" });
   await expect(sel).toContainText("2 selected");
   await sel.getByRole("button", { name: "Star" }).click();
   await expect(card("a lone pine").getByRole("img", { name: "starred" })).toBeVisible();
-  await expect(card(/(^|\s)my-photo/).getByRole("img", { name: "starred" })).toBeVisible();
+  await expect(card("my-photo").getByRole("img", { name: "starred" })).toBeVisible();
   await sel.getByRole("button", { name: "Delete" }).click();
   await expect(card("a lone pine")).toHaveCount(0);
-  await expect(card(/(^|\s)my-photo/)).toHaveCount(0);
+  await expect(card("my-photo")).toHaveCount(0);
   await shot("j11-deleted-undo");
   await page.locator(".toast").getByRole("button", { name: "Close" }).click();
   await sel.getByRole("button", { name: "Done" }).click();
@@ -289,15 +301,21 @@ test("j11 clean up several at once: select two, star them, delete them", async (
 
 test("j12 save a look from a take and pick it in Create", async () => {
   await card("Fox, the keeper").click();
-  await panel().getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name: /^Save as…/ }).click();
-  await page.getByRole("menuitem", { name: "Look" }).click();
+  // by keys, again until it takes: the menu redraws once its offers are read, which shuts an open Save as… ›
+  await page.mouse.move(0, 0);
+  await panel().getByRole("button", { name: "More" }).press("Enter");
   const dlg = page.getByRole("dialog", { name: "Save as look" });
+  await expect(async () => {
+    await page.getByRole("menuitem", { name: /^Save as…/ }).press("ArrowRight", { timeout: 2000 });
+    await page.getByRole("menuitem", { name: "Look" }).press("Enter", { timeout: 2000 });
+    await expect(dlg).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
   await dlg.getByLabel("Name").fill("Golden fox");
   await dlg.getByRole("group", { name: "Group" }).getByRole("button", { name: "Lighting" }).click();
   await dlg.getByRole("button", { name: "Save" }).click();
-  await expect(dlg.getByRole("status")).toContainText("Saved Golden fox in Lighting");
-  await dlg.getByRole("button", { name: "Close" }).last().click();
+  // TakeDialogs G14: saved, it closes and a toast names the group
+  await expect(dlg).toBeHidden();
+  await expect(page.locator(".toast")).toContainText("Saved · Lighting");
 
   await nav("Create").click();
   await page.getByRole("tab", { name: "Image" }).click();
@@ -308,7 +326,7 @@ test("j12 save a look from a take and pick it in Create", async () => {
   const looks = page.getByRole("dialog", { name: "Looks" });
   await looks.getByRole("button", { name: /^Golden fox/ }).click();
   await shot("j12-look-picker");
-  await looks.getByRole("button", { name: "Use 1" }).click();
+  await looks.getByRole("button", { name: "Use", exact: true }).click();
   await expect(page.getByRole("button", { name: "Lighting: Golden fox" })).toBeVisible();
   await shot("j12-look-chosen");
 });
@@ -316,7 +334,8 @@ test("j12 save a look from a take and pick it in Create", async () => {
 test("j13 see what my clip was made from and jump to that picture", async () => {
   await openGallery();
   await card("the fox runs").click();
-  await expect(panel().getByRole("heading", { name: "Lineage" })).toBeVisible();
+  // Lineage is a fold, shut until opened
+  await panel().getByText("Lineage", { exact: true }).click();
   const parent = panel().getByRole("button", { name: "Reference 1: Fox, the keeper" });
   await expect(parent).toBeVisible();
   await expect
@@ -485,12 +504,15 @@ test("j16 repaint a part: Repaint on the strip, a section takes its range, the n
   // the take's right-click menu (3d)
   await newest().click({ button: "right" });
   await expect.poll(menu).toContain("Repaint…");
+  // the shared group order (plan 62 P2)
   expect(await menu()).toEqual([
     "Play",
-    "Use in",
+    "Reuse settings",
+    "What went in",
     "Repaint…",
     "Cover…",
     "Extend…",
+    "Use in",
     "Download",
     "Delete",
   ]);
@@ -501,9 +523,9 @@ test("j16 repaint a part: Repaint on the strip, a section takes its range, the n
 test("j17 make 4 sounds, keep one, vary it; the variation's menu", async () => {
   test.setTimeout(120_000);
   await page.getByRole("tab", { name: "Sound" }).click();
-  await expect(composer().getByRole("group", { name: "How many variations" })).toContainText(
-    "4 / 8",
-  );
+  const many = composer().getByRole("group", { name: "How many variations" });
+  await expect(many).toContainText("×4");
+  await expect(many).toHaveAttribute("title", "Up to 8");
   await composer().getByPlaceholder("Describe the sound").fill("A heavy wooden door creaks open");
   await composer().getByRole("textbox", { name: "Avoid" }).fill("music");
   await page.getByRole("button", { name: /^Generate/ }).click();
@@ -519,12 +541,15 @@ test("j17 make 4 sounds, keep one, vary it; the variation's menu", async () => {
   // its menu: Vary… in place of Cover… (4b)
   await first.click({ button: "right" });
   await expect.poll(menu).toContain("Vary…");
+  // the shared group order (plan 62 P2)
   expect(await menu()).toEqual([
     "Play",
-    "Use in",
+    "Reuse settings",
+    "What went in",
     "Repaint…",
     "Vary…",
     "Extend…",
+    "Use in",
     "Download",
     "Delete",
   ]);

@@ -41,10 +41,22 @@ const put = async (p: Page, path: string, data: unknown) => {
   expect(r.ok(), `PUT ${path}: ${r.status()} ${await r.text()}`).toBeTruthy();
   return r.json();
 };
+const SHOT_EDIT = {
+  path: "index.html",
+  edits: [{ find: "</body>", replace: "<!-- the shot -->\n</body>" }],
+};
 /** The writer's next turns, taken only by this shot (its brief carries TOKEN). */
 const turns = (...tools: string[]) =>
   fake("POST", "/__script", {
-    [MODEL]: tools.map((tool) => ({ tool_calls: [{ tool, args: {} }], when: TOKEN })),
+    // a finish changes the page first: the writer's starter guard fails a shot left as the style's starter
+    // (contract_tests finish())
+    [MODEL]: tools.map((tool) => ({
+      tool_calls: [
+        ...(tool === "finish" ? [{ tool: "edit_file", args: SHOT_EDIT }] : []),
+        { tool, args: {} },
+      ],
+      when: TOKEN,
+    })),
   });
 
 test.beforeAll(async ({ browser }) => {

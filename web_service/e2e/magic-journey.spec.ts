@@ -80,7 +80,8 @@ test("add a shot at a point on the empty lane and generate it", async () => {
   // the fake runner makes its take; the board's session events bring it to the block
   await expect(shot).toContainText("Done", { timeout: 60_000 });
   // opened: its take, then its run history behind History (plan 53)
-  await shot.dblclick();
+  // on its name: the block's middle holds its sound chip (a strip, alpha.17), whose double-click stays its own
+  await shot.getByText("Shot 4", { exact: true }).dblclick();
   const opened = page.getByRole("dialog", { name: "Video · Shot 4" });
   await expect(opened.getByRole("listitem", { name: /^Take 1/ })).toBeVisible();
   await opened.getByRole("button", { name: /^History/ }).click();

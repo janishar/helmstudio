@@ -135,6 +135,8 @@ describe("Sidechain on the strip (XR10)", () => {
     const comp = r.getByRole("button", { name: "Comp" });
     expect(comp.textContent).toBe("CompKick");
     expect(comp.getAttribute("title")).toBe("Comp ← Kick");
+    // the key names the compressor only, not the other chips
+    expect(r.getByRole("button", { name: /^EQ/ }).getAttribute("title")).toBeNull();
     expect(r.container.querySelector(".sc-gr")).toBeTruthy();
   });
 });
