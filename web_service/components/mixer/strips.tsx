@@ -658,7 +658,7 @@ export function Strip({
                 e.stopPropagation();
                 openMenu(e, { title: `${name} · ${label}`, items: a.menu(`chip:${s.id}:${fx}`) });
               }}
-              title={keyName ? `Comp ← ${keyName}` : undefined}
+              title={fx === "compressor" && keyName ? `Comp ← ${keyName}` : undefined}
             >
               <i />
               {label}
