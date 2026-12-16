@@ -210,6 +210,20 @@ function trustsCert(host: string, presented: string, ours: string | null, studio
   }
 }
 
+// plan 85 (open point 14): what the studio window's page may have. Electron grants every permission unless a handler
+// says otherwise; the studio gets only what it uses: the mic (audio, never the camera) for the Mixer's Record, the
+// clipboard (Copy, Paste) and fullscreen; every other origin and permission is denied. origin: the requester's
+const STUDIO_PERMISSIONS = ['clipboard-sanitized-write', 'clipboard-read', 'fullscreen'];
+function allowsPermission(permission: string, origin: string, studioUrl: string, mediaTypes?: string[]): boolean {
+  let ours = false;
+  try {
+    ours = new URL(origin).origin === new URL(studioUrl).origin;
+  } catch {} // not a URL
+  if (!ours) return false;
+  if (permission === 'media') return !!mediaTypes?.length && mediaTypes.every((t) => t === 'audio');
+  return STUDIO_PERMISSIONS.includes(permission);
+}
+
 // colima start's arguments: vz, Docker, ports forwarded on 127.0.0.1 only (Lima's default; no --network-address). On
 // a stopped VM Colima 0.10 applies new --cpu and --memory, grows the disk to --disk and ignores a smaller one
 const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
@@ -217,4 +231,4 @@ const colimaStart = (profile: string, { cpus, memoryGB, diskGB }: Vm) => [
   '--cpu', `${cpus}`, '--memory', `${memoryGB}`, '--disk', `${diskGB}`, '--mount-type', 'virtiofs',
 ];
 
-export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, validLink, applyLink, portClash, lsofHolder, missingVolume, httpUrl, trustsCert };
+export { vmOf, vmLimits, checkVm, colimaStart, backoff, stopped, answers, Outage, diskRule, quitAsks, hostPorts, applyPorts, validPort, validLink, applyLink, portClash, lsofHolder, missingVolume, httpUrl, trustsCert, allowsPermission };
