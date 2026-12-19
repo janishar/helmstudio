@@ -352,3 +352,13 @@ Rows 1-5 need hardware this Mac has not got (a paid GPU session, which needs the
 - **Moved to alpha.18 row 6 (2026-12-15).** **Add a machine from Settings › Hosts** (owner, 2026-12-13: "curious how man i manually add host?", then "yes add it to backlog"): today a remote GPU host needs the developer steps in deploy/gpu-host/README.md (make gpu-host-secrets, runner setup, an SSH tunnel), and its name comes from old credentials (the JarvisLabs VM showed as "gcp"). An "Add a machine" button: name it, the app makes its NATS user and storage login, then shows one command to paste on the GPU machine (driver check, runner as a host process, models, the tunnel or a direct TLS link); remove and rename a host there too.
 
 - **Done 2026-12-13 (alpha.17 row 4).** **Studio unloads the warm SGLang model before each run** (found 2026-12-13 on the JarvisLabs H3 fp8 batch; owner: "one put in backlog"): studio's pre-run memory check counts the already-loaded component the run is about to use (minimax-h3 base-fp8 transformer_ref2va) as extra, asks the runner to unload it, and the run reloads it (~44 s plus start-up, about 1 min of each ~17 min shot). Count a resident component the run needs as in place, not on top.
+
+## Keep loaded for back-to-back runs (owner, 2026-12-19: "add keep loaded to the backlog")
+
+- Ideogram runs in sequence (`alone` + `unload_after` in its model.yaml): each run frees the transformer, loads the
+  text encoder from disk, unloads it, then loads the transformer from disk again. Peak 15-19 GB int8, ~10 s more a run
+  (82 s vs 72 s resident, plan 77 W0).
+- A "Keep loaded" option per model: text encoder and transformer stay resident between runs (~29 GB int8), dropped on
+  memory pressure or when another model needs the room. Same idea fits H3 Image and Qwen Image. Overlaps
+  [batch runs](#batch-runs-for-models-that-swap-parts-owner-2026-12-11-drop-it-to-backlog) (plan 74). Needs a board
+  first (where the switch sits).
